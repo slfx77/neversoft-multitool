@@ -122,11 +122,19 @@ internal static partial class ModelDocumentGeometryAdapter
                        ?? textureProvider?.Invoke(textureChecksum);
             if (pngBytes != null)
             {
+                // glTF has no additive/subtractive blend, so approximate them the same way the
+                // RW BSP path does (ApplyRwMaterial): convert the texture to a black/white plate
+                // with luminance-driven alpha and render it as BLEND. Subtractive (tree shadows)
+                // -> black darkens the ground; additive (glow) -> white adds light. The converted
+                // plate is cached under a DISTINCT name (null checksum) so it never overwrites the
+                // shared checksum-keyed texture used by opaque draws of the same source.
+                var (texPng, texName, texKey) =
+                    ResolveWorldzoneBlendTexture(leaf, pngBytes, textureChecksum);
                 renderMaterial.TextureIndex ??= AddTexture(
                     document,
-                    ResolveQbName(textureChecksum, $"tex_{textureChecksum:X8}"),
-                    pngBytes,
-                    textureChecksum,
+                    texName,
+                    texPng,
+                    texKey,
                     Ps2ClampToWrap((uint)(leaf.DmaClamp1 & 0x3)),
                     Ps2ClampToWrap((uint)((leaf.DmaClamp1 >> 2) & 0x3)));
             }
@@ -147,6 +155,35 @@ internal static partial class ModelDocumentGeometryAdapter
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
             ApplyPs2FixedBlendAlpha(renderMaterial, leaf.DmaAlpha1);
         }
+    }
+
+    /// <summary>
+    ///     For worldzone leaves whose GS ALPHA is additive (a0 b2 d1) or subtractive (a2 b0 d1),
+    ///     return a luminance-to-alpha "blend plate" (black for subtractive, white for additive)
+    ///     cached under a distinct name so BLEND rendering approximates the darken/glow the GS
+    ///     produces. All other leaves (opaque asphalt/grass base, standard alpha) pass through
+    ///     unchanged, keyed by texture checksum. Billboards are never converted.
+    /// </summary>
+    private static (byte[] Png, string Name, uint? CacheKey) ResolveWorldzoneBlendTexture(
+        Ps2GeomLeaf leaf,
+        byte[] pngBytes,
+        uint textureChecksum)
+    {
+        var baseName = ResolveQbName(textureChecksum, $"tex_{textureChecksum:X8}");
+        if (leaf.IsBillboard)
+            return (pngBytes, baseName, textureChecksum);
+
+        var alphaBlend = (byte)(leaf.DmaAlpha1 & 0xFF);
+        var aField = alphaBlend & 0x03;
+        var bField = (alphaBlend >> 2) & 0x03;
+        var dField = (alphaBlend >> 6) & 0x03;
+
+        if (aField == 2 && bField == 0 && dField == 1) // subtractive -> black plate darkens
+            return (MeshTextureHelper.ConvertBlendTexture(pngBytes, 0, 0, 0), baseName + "__blendsub", null);
+        if (aField == 0 && bField == 2 && dField == 1) // additive -> white plate adds light
+            return (MeshTextureHelper.ConvertBlendTexture(pngBytes, 255, 255, 255), baseName + "__blendadd", null);
+
+        return (pngBytes, baseName, textureChecksum);
     }
 
     private static string ClassifyPs2GeomEffectiveAlphaMode(

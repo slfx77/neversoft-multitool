@@ -37,6 +37,58 @@ Conversion + `glb-render` inspection, current HEAD (post-v1.2.1 alpha fix `884d0
   - **5 small object MDLs skipped** in z_bh (`FindMdlVifStart` rejects 880–2,944-byte props as "not a PAK MDL").
 - What's left: the "missing parts" is now **subjective** — needs the user to point at specific regions. The one cleanly-identifiable lead is the 5 skipped small object MDLs. Everything else may be the by-design tri cap. Reopen only with a specific visual target.
 
+### 🔶 THAW worldzone BLENDING — glTF fix IMPLEMENTED 2026-07-03; visual validation pending
+
+- **Implemented (this session):** `ApplyPs2GeomMaterial` now converts additive/subtractive worldzone
+  textures to a luminance-alpha blend plate (`ResolveWorldzoneBlendTexture`): subtractive (tree
+  shadows, GS a2b0d1) → `ConvertBlendTexture(png,0,0,0)` (black, darkens); additive (glow, a0b2d1) →
+  `(png,255,255,255)` (white). Cached under a DISTINCT name (`__blendsub`/`__blendadd`, null checksum)
+  so the shared checksum-keyed opaque texture is never overwritten. Mirrors the shipped RW BSP path
+  (`ApplyRwMaterial` `forBsp` branch). Builds clean; PS2 geom/alpha/semantics tests pass (0 failures).
+- **Blender:** the worldzone MATERIAL already carries `ps2_gs` metadata with `leaf.DmaAlpha1`
+  (`GetOrCreatePs2WorldzoneMaterial` line 286 via `MakePs2GsMetadata`), and the material dedup key
+  (`Ps2WorldzoneMaterialKey`) includes `DmaAlpha1`, so subtractive/additive/opaque get distinct
+  materials. `import_package._ps2_alpha_classification` already decodes a2b0d1/a0b2d1 → the Blender
+  importer classifies the recipe. So NO Blender code change was needed for classification.
+- **REMAINING (validate next):**
+  1. **Visual validation** — the `mesh` command does NOT convert `DATAP.WAD` directly ("Unrecognized
+     mesh extension"); the main `z_sm` level must be **extracted from the WAD first** (unpack), then
+     converted. Render the z_sm glb and diff the tree-shadow / grass / asphalt surfaces against the GS
+     render (143551) which is now tone-parity ground truth ([[gsdump-reference-bias-native]]).
+  2. **Blender double-process check** — the `ModelDocument` texture is SHARED by both exporters. The
+     glTF fix converts the texture to a black/white plate; the Blender "subtractive" recipe INVERTS the
+     texture (import_package ~L410-430, "invert_color"). If Blender inverts the pre-converted black
+     plate → white → wrong. The shipped RW BSP path has the IDENTICAL setup (convert + subtractive
+     recipe), so this is either fine by precedent or a latent RW BSP bug too. **Must open a converted
+     worldzone in Blender to confirm.** If wrong, make the texture conversion glTF-export-specific
+     (do it in `GltfModelExporter` from the material's `ps2_gs`/blend metadata) instead of mutating the
+     shared `ModelDocument` texture.
+  3. Grass-with-dirt (std alpha, α-tested) and asphalt (opaque) were assessed as likely-correct; revisit
+     if the z_sm render shows otherwise.
+
+### (original diagnosis) THAW worldzone BLENDING — user-clarified 2026-07-03
+
+- **User steer:** the worldzone conversion's main problem isn't missing geometry, it's **blending** — specifically **tree shadows, grass-with-dirt-patches, and asphalt**. The GS captures (143551 etc.) are from **Santa Monica (`z_sm`)**, which is where these surfaces look worst. Target both `.glb` AND `.blend`.
+- **Diagnosis (from 143551 worldzone-ground materials + `Ps2GeomRenderSemantics.ClassifyWorldzoneAlphaMode`):**
+  | surface | GS blend | current glTF map | issue |
+  |---|---|---|---|
+  | asphalt / grass base | `Cs` (opaque, a2b2) | OPAQUE | ✓ fine |
+  | grass + dirt patches | std alpha, α-tested (ate1/atst5) | BLEND | probably ok (α-test + soft edge) |
+  | **tree shadows** | **SUBTRACTIVE `Cd−Cs·As`** (a2 b0 d1) | **BLEND** | ✗ overlays a dark quad instead of *darkening* |
+  | night/glow overlays | **ADDITIVE `Cs·As+Cd`** (a0 b2 d1) | BLEND (→ NightOverlay layer) | ✗ over-alpha instead of *adding light* |
+  - Root cause: glTF has only OPAQUE/MASK/BLEND — `ClassifyWorldzoneAlphaMode` collapses additive+subtractive+std → `"BLEND"` (line ~60). Tree shadows (subtractive) and glow (additive) are the visibly-broken ones; asphalt/grass base are correct.
+- **Confirmed fix plan (both formats):**
+  1. **`.blend`:** emit the *correct* blend — a Subtract mix node for subtractive shadows, an Add node for additive glow. Precedent: RW BSP path already does luminance-to-alpha for additive (`Ps2GeomDestinationAlphaSynthesis` / material writer).
+  2. **`.glb`:** best-effort approximation — subtractive → dark BLEND with alpha ≈ shadow-texture luminance (darken ≈ `Cs·As`); additive → emissive + BLEND (the RW BSP luminance-to-alpha trick). Inherently approximate; document it.
+  3. Thread the distinct blend class (additive/subtractive/std) from `Ps2GeomRenderSemantics` through to BOTH material writers instead of collapsing to a single `alphaMode` string. Gate so the (correct) opaque asphalt/grass base path is untouched.
+  4. **Validate** against the GS renderer (now tone-parity ground truth, see [[gsdump-reference-bias-native]]): render the converted `z_sm` glb from a viewpoint near 143551 and compare the shadow/grass/asphalt surfaces.
+- **Exact fix sites found (2026-07-03) — mirror the PROVEN RW BSP path:**
+  - The RW BSP path already does this correctly: `ModelDocumentGeometryAdapter.ApplyMaterial.cs` `ApplyRwMaterial` lines 304-312 — `forBsp && IsSubtractive → MeshTextureHelper.ConvertBlendTexture(png, 0,0,0)` (black + luminance-alpha → BLEND → darkens), `IsAdditive → ConvertBlendTexture(png, 255,255,255)` (white glow). Blender: `import_package.py._metadata_blend_hint` reads `rw_gs_alpha`/`ps2_gs` metadata → "additive"/"subtractive" → proper nodes.
+  - **glTF gap:** the worldzone path `ApplyPs2GeomMaterial` (same file, line 103) classifies via `ClassifyWorldzoneAlphaMode` but NEVER applies the `ConvertBlendTexture` additive/subtractive treatment. Add it, keyed on `Ps2GeomRenderSemantics` additive/subtractive detection (a0b2d1 / a2b0d1) of `leaf.DmaAlpha1`.
+    - ⚠ **Texture-sharing complication:** worldzone textures are cached by checksum (`renderMaterial.TextureIndex ??= AddTexture(document, name, png, checksum, ...)`). Converting a shared PNG in place would corrupt other materials using the same texture. The converted (blend) texture must be added under a DISTINCT cache key (e.g. `checksum` + a "blend-black"/"blend-white" suffix), like RW BSP adds per-material. Do NOT mutate the shared cached texture.
+  - **Blender gap:** worldzone primitives attach only `Ps2WorldzoneLeafRenderMetadata` (`Ps2Worldzone.cs:131`), which `_metadata_blend_hint` doesn't read for blend class. Attach `RwGsAlphaRenderMetadata{IsAdditive,IsSubtractive,IsBlend}` (or a `ps2_gs` `Ps2GsRenderMetadata` carrying the raw ALPHA register — `_ps2_alpha_classification` already decodes a0b2d1/a2b0d1) to the worldzone primitive so the existing importer path fires.
+- **Working example:** `z_sm` main level, nested inside `DATAP.WAD` (726 MB; on-disk `z_sm_*` paks are shops/IGCs, not the level). Convert straight from the WAD per [[thaw_worldzone_archive_discovery]]. Files to touch: `ModelDocumentGeometryAdapter.ApplyMaterial.cs` (`ApplyPs2GeomMaterial`), `ModelDocumentGeometryAdapter.Ps2Worldzone.cs` (metadata attach), and `MeshTextureHelper.ConvertBlendTexture` (reuse as-is). No `import_package.py` change needed once the metadata is attached.
+
 ---
 
 ## Done (for reference) ✅
