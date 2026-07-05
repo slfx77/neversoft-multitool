@@ -143,11 +143,56 @@ internal static class MeshExportCliOptions
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
         float worldzoneScale = 1f)
     {
-        var stem = outputStem ?? Path.GetFileNameWithoutExtension(file);
+        return ExportFromSource(
+            new FileSystemAssetSource(file),
+            Path.GetFileName(file),
+            output,
+            sourceKind,
+            format,
+            blenderHelperPath,
+            cancellationToken,
+            outputStem ?? Path.GetFileNameWithoutExtension(file),
+            ps2SubFormat,
+            hasPlacedPsxCompanion,
+            texturePath,
+            skeletonPath,
+            ddxPath,
+            psxPath,
+            ddmTexturePath,
+            worldzoneTimeOfDay,
+            worldzoneScale);
+    }
+
+    /// <summary>
+    ///     Convert a mesh from an arbitrary <see cref="AssetSource" /> (file OR archive
+    ///     entry). Lets the CLI convert THAW worldzone PAKs nested inside DATAP.WAD directly,
+    ///     the same way the GUI does — an <see cref="ArchiveAssetSource" /> keeps its backend
+    ///     so companion textures are sibling-gathered from the same archive (no extraction).
+    /// </summary>
+    public static MeshExportResult ExportFromSource(
+        AssetSource source,
+        string fileName,
+        string output,
+        ModelSourceKind sourceKind,
+        MeshOutputFormat format,
+        string? blenderHelperPath,
+        CancellationToken cancellationToken,
+        string? outputStem = null,
+        Ps2SceneSubFormat ps2SubFormat = Ps2SceneSubFormat.None,
+        bool hasPlacedPsxCompanion = false,
+        string? texturePath = null,
+        string? skeletonPath = null,
+        string? ddxPath = null,
+        string? psxPath = null,
+        string? ddmTexturePath = null,
+        WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
+        float worldzoneScale = 1f)
+    {
+        var stem = outputStem ?? Path.GetFileNameWithoutExtension(fileName);
         var document = Parser.Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(file),
-            FileName = Path.GetFileName(file),
+            Source = source,
+            FileName = fileName,
             OutputStem = stem,
             SourceKind = sourceKind,
             Ps2SubFormat = ps2SubFormat,

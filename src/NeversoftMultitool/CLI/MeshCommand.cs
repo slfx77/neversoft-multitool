@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
@@ -156,6 +157,10 @@ public static class MeshCommand
         {
             if (TryDetect(file, psxPath, out var candidate, out var reason))
                 candidates.Add(candidate);
+            else if (TryScanArchiveWorldzones(file, candidates))
+            {
+                // Archive (e.g. DATAP.WAD) opened; any nested worldzone PAKs were added.
+            }
             else if (File.Exists(file))
                 skipped.Add((file, reason ?? "Unsupported mesh format"));
         }
@@ -193,7 +198,26 @@ public static class MeshCommand
 
             try
             {
-                var result = MeshExportCliOptions.ExportFile(
+                var result = candidate.Source != null
+                    ? MeshExportCliOptions.ExportFromSource(
+                        candidate.Source,
+                        candidate.DisplayName ?? candidate.File,
+                        output,
+                        candidate.SourceKind,
+                        format,
+                        blenderHelperPath,
+                        cancellationToken,
+                        candidate.OutputStem,
+                        candidate.Ps2SubFormat,
+                        candidate.HasPlacedPsxCompanion,
+                        texturePath,
+                        skeletonPath,
+                        ddxPath,
+                        psxPath,
+                        ddmTexturePath,
+                        worldzoneTimeOfDay,
+                        coordinateScale)
+                    : MeshExportCliOptions.ExportFile(
                     candidate.File,
                     output,
                     candidate.SourceKind,
@@ -268,7 +292,62 @@ public static class MeshCommand
                || OrdinalFileName.HasSuffix(name, ".ddm")
                || OrdinalFileName.HasSuffix(name, ".psx")
                || OrdinalFileName.HasSuffix(name, ".skn")
-               || OrdinalFileName.HasSuffix(name, ".bsp");
+               || OrdinalFileName.HasSuffix(name, ".bsp")
+               // WAD/PRE/PKR archives can hold THAW worldzone PAKs (z_*.pak.ps2 in DATAP.WAD);
+               // scanned for nested worldzones via TryScanArchiveWorldzones.
+               || OrdinalFileName.HasSuffix(name, ".wad")
+               || OrdinalFileName.HasSuffix(name, ".pre")
+               || OrdinalFileName.HasSuffix(name, ".pkr");
+    }
+
+    /// <summary>
+    ///     If <paramref name="file" /> is an archive (WAD/PRE/PKR/PAK), probe every nested
+    ///     .pak/.pak.ps2 entry as a THAW worldzone container and add one converter candidate
+    ///     per worldzone PAK — reading straight from the archive (the <see cref="ArchiveAssetSource" />
+    ///     retains its backend so companion textures are sibling-gathered, no extraction).
+    ///     Mirrors the GUI's MeshConverterTabFileScanner.ScanArchive. Returns true if the file
+    ///     was a recognized archive (whether or not it contained worldzones).
+    /// </summary>
+    private static bool TryScanArchiveWorldzones(string file, List<MeshCandidate> candidates)
+    {
+        var backend = ArchiveAssetBackend.TryOpen(file);
+        if (backend == null)
+            return false;
+
+        var archiveName = Path.GetFileName(file);
+        foreach (var entry in backend.Entries)
+        {
+            if (!OrdinalFileName.HasSuffix(entry.Name, ".pak.ps2") &&
+                !OrdinalFileName.HasSuffix(entry.Name, ".pak"))
+            {
+                continue;
+            }
+
+            byte[] bytes;
+            try
+            {
+                bytes = backend.ReadEntryBytes(entry);
+            }
+            catch
+            {
+                continue;
+            }
+
+            if (!Ps2WorldzoneDetection.IsWorldzonePak(bytes))
+                continue;
+
+            candidates.Add(new MeshCandidate(
+                $"{archiveName}::{entry.Name}",
+                ModelSourceKind.Ps2Worldzone,
+                MeshExportCliOptions.StripKnownExtension(entry.Name, [".pak.ps2", ".pak"]),
+                "THAW PS2 Worldzone",
+                Ps2SceneSubFormat.PakWorldzone,
+                HasPlacedPsxCompanion: false,
+                Source: new ArchiveAssetSource(backend, entry),
+                DisplayName: entry.Name));
+        }
+
+        return true;
     }
 
     private static bool TryDetect(
@@ -465,5 +544,7 @@ public static class MeshCommand
         string OutputStem,
         string DisplayFormat,
         Ps2SceneSubFormat Ps2SubFormat = Ps2SceneSubFormat.None,
-        bool HasPlacedPsxCompanion = false);
+        bool HasPlacedPsxCompanion = false,
+        AssetSource? Source = null,
+        string? DisplayName = null);
 }

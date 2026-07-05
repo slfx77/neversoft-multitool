@@ -66,6 +66,31 @@ Conversion + `glb-render` inspection, current HEAD (post-v1.2.1 alpha fix `884d0
   3. Grass-with-dirt (std alpha, α-tested) and asphalt (opaque) were assessed as likely-correct; revisit
      if the z_sm render shows otherwise.
 
+### ✅ CLI can now convert worldzones straight from DATAP.WAD (2026-07-03)
+
+The GUI already discovered/converted worldzone PAKs nested inside `DATAP.WAD`; the CLI `mesh` command
+rejected `.wad` ("Unrecognized mesh extension"). Fixed by `MeshCommand.TryScanArchiveWorldzones`
+(opens WAD/PRE/PKR via `ArchiveAssetBackend.TryOpen`, probes nested `.pak/.pak.ps2` entries with
+`Ps2WorldzoneDetection.IsWorldzonePak`, adds one candidate per worldzone with an `ArchiveAssetSource`)
++ `MeshExportCliOptions.ExportFromSource` (source-based export so the archive backend sibling-gathers
+companion textures — no extraction). Result: `mesh DATAP.WAD` → **105/105 worldzones, 1,582,228 tris**,
+textured (z_sm_net = 51,631 tris, 623 textures). Mirrors GUI `MeshConverterTabFileScanner.ScanArchive`.
+
+### ⚠ FINDING (2026-07-03): worldzone static geometry uses NO subtractive/additive blend
+
+Ran the additive/subtractive blend fix above across all 105 DATAP.WAD zones: **0 `__blendsub`/`__blendadd`
+textures produced** (detection is identical to the existing `ClassifyWorldzoneRenderLayer` NightOverlay
+check, so it's not a detector bug). So the tree shadows in GS capture 143551 are **dynamic engine decals
+drawn at runtime** (the PSMT4 subtractive @0x35e0 staging area — a character/shadow-system draw), NOT part
+of the static `z_*.pak.ps2` geometry the converter extracts. **Implication:** the additive/subtractive
+glTF fix is correct + harmless (mirrors RW BSP, fires only when those modes occur) but is a **no-op for
+THAW worldzones**. The worldzone "tree shadow / grass / asphalt" blend trouble the user sees is therefore
+one of: (a) dynamic decals that aren't in the worldzone file at all (can't be extracted — reproduce the
+shadow in-viewer separately, or accept), or (b) the **standard BLEND/MASK handling** of the 421 BLEND /
+71 MASK worldzone materials (z_sm_net) — e.g. wrong MASK cutoff, wrong BLEND alpha, or draw-order/depth
+sorting. **Next:** re-diagnose against a z_sm render — is the visible defect on a static surface (fixable
+in the BLEND/MASK path) or the dynamic shadow (out of scope for the static converter)?
+
 ### (original diagnosis) THAW worldzone BLENDING — user-clarified 2026-07-03
 
 - **User steer:** the worldzone conversion's main problem isn't missing geometry, it's **blending** — specifically **tree shadows, grass-with-dirt-patches, and asphalt**. The GS captures (143551 etc.) are from **Santa Monica (`z_sm`)**, which is where these surfaces look worst. Target both `.glb` AND `.blend`.
