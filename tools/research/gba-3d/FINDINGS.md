@@ -1701,6 +1701,51 @@ route: the engine's world→screen code (skater world position at the collision
 query chained to the OAM position), not a data fit. The fitted origins are kept
 under `TestOutput/gba-origin/iou_results.json` as search keys only.
 
+## OPEN DEFECT (2026-09-03): THPS4's water climbs the pier walls
+
+Reported from `gba-level` output for THPS4 level 05 (parent record `0x080B0E4C`,
+4096x2400, the marina). Along the pier walls the sea is drawn as a 16-pixel
+STAIRCASE climbing the wall face, above the waterline, over wood that should be
+solid. Reproduced exactly: a fresh render is byte-identical to the reported PNG,
+and a Python reimplementation of `RenderColourSurface` reproduces the shipped
+image to 0 of 9,830,400 differing pixels, so the analysis below is of the shipped
+path itself.
+
+**Ruled out, each by measurement:**
+
+- *Plane order.* The stepped pixels are painted by plane 0 (the ground map) with
+  water metatiles 5-12; across the whole level the overlay plane paints just 17
+  sea-coloured pixels. Water is drawn first and the overlay second, as intended.
+- *Overlay alignment.* Scanning the overlay against the ground over every shift in
+  {-16,-8,0,+8,+16} squared, the best (-8,-8) leaves 35,716 sea pixels in the test
+  window against 35,796 at zero offset — 0.2%, noise. The overlay is where it belongs,
+  and its own boundary metatiles are clean isometric wedges that DO smooth part of
+  the waterline.
+- *The blank-cell skips.* Metatile 0 and tile 0 are genuinely all-zero in this cart
+  (all four of metatile 0's tile refs are 0; tile 0's 32 bytes are zero), so
+  skipping them is correct here.
+- *The row-RLE decode.* Every row consumes exactly to its declared width. Rows
+  legitimately SHARE stream offsets (110 distinct offsets over 150 rows, one shared
+  by 15), so "row ends where the next begins" is not a valid check and its
+  mismatches are deduplication, not corruption.
+- *The 4bpp path*, already pixel-pinned by the corpus hashes.
+
+**What the data says:** the ground map itself places water metatiles at those
+cells and the overlay is empty there. The level record's only unread pointers are
+`+0x30`, a BGR555 palette shared by all eight levels, and `+0x2C`, a per-level
+table whose first entry is `{count 8, 3, then 1,2,3…14}` — the water metatiles are
+an ANIMATION SET, 8 frames, which the engine presumably cycles. Neither is a third
+map.
+
+**Not settled:** whether the stepped waterline is authentic art or an upstream
+decode error. The cart's own occlusion mask marks 5,673 of the 11,560 stepped-water
+pixels as foreground scenery against 0 of 120,000 open-sea control pixels, which is
+suggestive — but it is NOT proof, because the occlusion asset's registration to the
+colour art is exactly the unproven art-origin problem recorded above, so the two
+images may be offset by an unknown amount. Settling this needs an emulator capture
+of level 05; the retained AT6E captures never reach it (their most water-like frame
+is a road bridge).
+
 ## Next steps (current, in order)
 
 1. **THPS4-through-Sk8land rider models, and the THPS3 texture page.** THPS3's
