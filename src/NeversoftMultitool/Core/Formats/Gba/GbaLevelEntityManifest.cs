@@ -17,7 +17,13 @@ public sealed record GbaLevelEntitySnapshot(
     int Field4,
     int Field5,
     int Field6,
-    int Field7);
+    int Field7,
+    int Type,
+    bool IsGap,
+    int? GapId,
+    string? GapName,
+    int? GapScore,
+    string? GapCategory);
 
 /// <summary>One level record's table.</summary>
 public sealed record GbaLevelEntityTableSnapshot(
@@ -40,7 +46,16 @@ public sealed record GbaLevelEntityManifest(
     int EntityCount,
     string FieldInterpretationStatus,
     string GeometryApplicationStatus,
-    IReadOnlyList<GbaLevelEntityTableSnapshot> Levels);
+    IReadOnlyList<GbaLevelEntityTableSnapshot> Levels,
+    int GapTableOffset,
+    int GapNameCount,
+    int GapCategoryCount,
+    int GapEntityCount,
+    int UnresolvedGapEntityCount,
+    IReadOnlyList<GbaGapSnapshot> Gaps);
+
+/// <summary>One named gap from the cartridge's own gap table.</summary>
+public sealed record GbaGapSnapshot(int Id, string Name, int Score, string? Category, uint Flags);
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(GbaLevelEntityManifest))]
