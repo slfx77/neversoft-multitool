@@ -28,6 +28,17 @@ probe scripts themselves were throwaway and have been retired):
 - `event.onmemorywrite(fn, addr)` — write watchpoint. **Do not watch a high-churn
   address (the framebuffer) every frame — it hangs the emulator.** Watch a narrow
   range and unregister the callback after the first burst of writes.
+- **Only ONE write callback is live at a time in this build.** Registering
+  thirteen returned thirteen distinct GUIDs and every hit came from the last one;
+  a single watch at an address that had reported nothing then fired immediately.
+  So a multi-watch run can never support "nothing writes here" — watch one
+  address per run. The callback's own `address`/`value` arguments are nil for the
+  mGBA core, so close over the address you registered and read the value yourself.
+- **DMA writes fire no callback at all.** A region filled by DMA looks untouched.
+  Trap the routine that programs the transfer instead.
+- **IO registers read as junk through the System Bus** — `memory.read_u32_le(
+  0x040000D8)` returned `0x22802280`. Take DMA source/destination from the
+  registers of the code that programs them, not by reading IO back.
 - `memory.read_bytes_as_array(addr, len, "System Bus")` — dump memory (EWRAM/IWRAM/
   VRAM/ROM through the bus). IO-register reads via the bus can be unreliable.
 
