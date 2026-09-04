@@ -3,6 +3,8 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 
+using NeversoftMultitool.Tests.Helpers;
+
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
 /// <summary>
@@ -132,7 +134,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
         var native = new GbaLevelNativeSource(carve[1].Data, rom, schoolRecord, "School II", "");
         var document = ModelDocument.CreateNative("1_school_ii", ModelSourceKind.GbaLevel, native);
         GbaLevelGeometryWriter.Populate(document, native);
-        Assert.Equal(52753, document.TriangleCount);
+        Assert.Equal(52753, GbaLevels.SurfaceTriangles(document));
 
         // And a level whose art fills its canvas is untouched — the Hangar keeps
         // exactly the geometry it had before any coverage test existed.
@@ -140,7 +142,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
         var hangar = new GbaLevelNativeSource(carve[0].Data, rom, hangarRecord, "Hangar", "");
         var hangarDocument = ModelDocument.CreateNative("0_hangar", ModelSourceKind.GbaLevel, hangar);
         GbaLevelGeometryWriter.Populate(hangarDocument, hangar);
-        Assert.Equal(14739, hangarDocument.TriangleCount);
+        Assert.Equal(14739, GbaLevels.SurfaceTriangles(hangarDocument));
     }
 
     /// <summary>
@@ -206,7 +208,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
         GbaLevelGeometryWriter.Populate(document, native);
 
         // The engine-exact surface with skirts: pinned so a decode regression shows.
-        Assert.Equal(14739, document.TriangleCount);
+        Assert.Equal(14739, GbaLevels.SurfaceTriangles(document));
         Assert.Single(document.Materials);
         Assert.Single(document.Textures);
         Assert.NotNull(document.Textures[0].PngBytes);

@@ -113,6 +113,20 @@ public static class GbaCollisionSurface
             return result;
         }
 
+        /// <summary>
+        ///     The surface height in 20.12 fixed point at one exact point inside a
+        ///     cell, <paramref name="u" /> and <paramref name="v" /> being sub-cell
+        ///     offsets in <see cref="CellSpan" /> units. This is the same evaluation
+        ///     <see cref="SampleCell" /> does, without quantizing the point onto a
+        ///     sample grid — an entity sits where it sits.
+        /// </summary>
+        public int HeightAt(ReadOnlySpan<byte> rom, int x, int y, int u, int v)
+        {
+            var record = _records[_cellRecordIndex[y * Width + x]];
+            var (a, b) = ShapeTransform(record[0], Math.Clamp(u, 0, CellSpan - 1), Math.Clamp(v, 0, CellSpan - 1));
+            return _cpu.Run(rom, ReadAccessor(rom, record[2]), a, b, record);
+        }
+
         /// <summary>True when the cell's surface is not a single flat plane.</summary>
         public bool IsSloped(ReadOnlySpan<byte> rom, int x, int y)
         {
