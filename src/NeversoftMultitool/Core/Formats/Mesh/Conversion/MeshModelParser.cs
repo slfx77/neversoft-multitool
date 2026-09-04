@@ -395,6 +395,8 @@ public sealed class MeshModelParser : IModelParser
             return ParseGbaThps3Rider(request, record, rom);
         if (record.Length == Gba.GbaThps4RiderModel.DirectoryRecordSize)
             return ParseGbaThps4Model(request, record, rom);
+        if (record.Length == Gba.GbaS3dModel.HeaderSize)
+            return ParseGbaS3dModel(request, record, rom);
 
         var model = Gba.GbaSkaterModel.TryLocate(rom)
                     ?? throw new InvalidOperationException("The companion ROM does not carry the skater model");
@@ -455,6 +457,22 @@ public sealed class MeshModelParser : IModelParser
         var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;
         if (clip < 0 || !GbaThps4RiderAnimatedWriter.TryPopulate(document, native, clip))
             GbaThps4RiderGeometryWriter.Populate(document, native);
+        return document;
+    }
+
+    /// <summary>
+    ///     A carved THUG / THUG2 / Sk8land model: its S3D header plus the ROM
+    ///     companion. This generation has no directory, so the header is the
+    ///     record and the writer re-locates the model by matching it.
+    /// </summary>
+    private static ModelDocument ParseGbaS3dModel(MeshImportRequest request, byte[] record, byte[] rom)
+    {
+        var native = new GbaS3dNativeSource(record, rom);
+        var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.GbaModel, native);
+
+        var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;
+        if (clip < 0 || !GbaS3dAnimatedWriter.TryPopulate(document, native, clip))
+            GbaS3dGeometryWriter.Populate(document, native);
         return document;
     }
 

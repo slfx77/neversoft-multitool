@@ -181,11 +181,17 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         var carve = GbaLevelCarver.Carve(rom);
         Assert.Contains(carve, e => e.Path == GbaLevelCarver.RomEntryPath);
 
-        // THPS4 alone among the later carts also carries the S3D model complex,
-        // so its carve adds six .chr.gba records and their own ROM companion.
+        // Every later cart also carries 3D models, so its carve adds one .chr.gba
+        // record each plus their own ROM companion: THPS4's six-entry S3D v6
+        // directory, and the v11 census of the three carts after it.
+        var isThps4 = build.Contains("Pro Skater 4", StringComparison.Ordinal);
+        var expectedModels = isThps4 ? 6
+            : build.Contains("Underground 2", StringComparison.Ordinal) ? 4
+            : build.Contains("Underground", StringComparison.Ordinal) ? 9
+            : 4;
         var models = carve.Count(e => e.Path.EndsWith(MeshTypeDetector.GbaModelSuffix, StringComparison.Ordinal));
-        Assert.Equal(build.Contains("Pro Skater 4", StringComparison.Ordinal) ? 6 : 0, models);
-        Assert.Equal(expectedLevels + 1 + (models > 0 ? models + 1 : 0), carve.Count);
+        Assert.Equal(expectedModels, models);
+        Assert.Equal(expectedLevels + 1 + models + 1, carve.Count);
 
         var rendered = 0;
         foreach (var (path, data) in carve)
@@ -194,7 +200,11 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
                 continue;
             if (path.EndsWith(MeshTypeDetector.GbaModelSuffix, StringComparison.Ordinal))
             {
-                Assert.Equal(GbaThps4RiderModel.DirectoryRecordSize, data.Length);
+                // THPS4 carves its directory entry; the v11 carts have no
+                // directory, so the record is the model's own header.
+                Assert.Equal(
+                    isThps4 ? GbaThps4RiderModel.DirectoryRecordSize : GbaS3dModel.HeaderSize,
+                    data.Length);
                 continue;
             }
 

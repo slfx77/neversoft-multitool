@@ -1746,13 +1746,67 @@ images may be offset by an unknown amount. Settling this needs an emulator captu
 of level 05; the retained AT6E captures never reach it (their most water-like frame
 is a road bridge).
 
+## SHIPPED (2026-09-03/04): every remaining rider — THPS4's `S3D` v6 and THUG / THUG2 / Sk8land's v11
+
+This closes step 1 below and **supersedes** the "the poses are not [closed]" half
+of the v6 section above: THPS4's pose stream is not a compact transform encoding.
+Its 19-word header states four per-part vertex and face counts as BYTES inside
+words 4 and 5, and 38.4 bytes/frame is the AVERAGE over a stream whose animated
+part is one small piece; read per part, the frame stride is exact. Six models
+carve (`models/NN_{rider,model}.chr.gba`) and the rider's 202 clips export.
+
+**The v11 generation is located by closure, not by its tag.** Header = 37 u32 =
+`0x94`, stated in `w[3]`, every offset record-relative: `{tag, frameStride,
+frameCount, headerSize, staticEnd, faceCount[7], 0, vertexCount[7], 0,
+staticVertexOffset[7], 0, frameOffset[7], 0}`. Faces are the family's 12-byte
+record with the material moved to byte 3 (THPS3/THPS4 keep it at byte 10), and
+indices are **part-local**. Static blocks chain from the face bank's end at
+`3·ceil4(v)` each and must land exactly on `staticEnd`; a frame is a 4-byte
+header then, per part, either the animated part's `3·ceil4(v)` bytes or an 8-byte
+`{translation, 5 undecoded}` record, summing to the stated stride; clips are
+`{u16 frameStart, u16 frameCount}` and, unlike the earlier carts, index frames
+DIRECTLY — no tick→frame remap — forming an exact contiguous partition, so the
+table self-terminates.
+
+With the tag test removed and the header size left free, a 4-byte-aligned scan of
+THUG, THUG2, Sk8land, THPS3 and Downhill Jam (48 MiB, ~94,000 candidates past the
+pre-gate) accepts **exactly the 17 tagged records and nothing else**, both ways.
+The discriminating rung is the per-part index closure: before it the ladder
+stands at 111 accepts / 94 false positives, after it 17 / 0. Note the rung is
+`max == count-1`, deliberately weaker than "every index used" — THUG's
+`0x0869A3EC` and its Sk8land twin leave six of 173 vertices unreferenced, and the
+stronger form rejects them.
+
+Census: THUG 9 models, THUG2 4, Sk8land 4. THUG's and Sk8land's riders are the
+same record byte for byte (4 parts, 218 verts, 300 faces, 5,816 frames, stride
+352, 202 clips, 2,052,136 bytes); THUG2's is its own 7-part rig (245/365/4,968/
+388/193). All nine THUG models convert with 0 glTF validator errors.
+
+### The validation that could not pass by accident: it is a shopping cart
+
+The rider's part 3 (49 vertices, 34 faces, the only user of colours 142/143)
+renders as an unmistakable **shopping cart** — a fan-triangulated basket, a
+wheeled frame, four diamond wheels and a handle rail — and THUG2 ships one too
+across its parts 5 and 6. Clip 200 poses the skater sitting in it. A garbled
+decode does not produce that, so the whole ladder (part split, part-local
+indices, static-block chaining, per-frame rigid records) is confirmed by
+recognition rather than by counts alone.
+
+The cart is parked: its translation is `(-1,-3,0)` on 5,683 of 5,816 frames and
+lifts to `z = 21` only over frames 5711-5815, which are exactly clips 197-201.
+**No field gates its drawing** — the frame header's fourth byte is 0 on every
+frame, and the rigid record's byte 7 reads 15 inside the riding clips exactly as
+it does outside them. Per-part visibility is runtime state here as it is on PS1,
+so the export keeps the geometry and the parked cart overlaps the skater in the
+other clips. Pinned by `GbaS3dModelTests`.
+
 ## Next steps (current, in order)
 
-1. **THPS4-through-Sk8land rider models, and the THPS3 texture page.** THPS3's
-   rider ships (above); its 64×64 page and OBJ palette are the open appearance
-   item. THPS4 shares the library, so its `S3D` v6 model should close under the
-   same directory/mesh/face grammar; THUG/THUG2/Sk8land share an `S3D\x0B` header
-   family. Reject loose header-like matches unless vertex/face/pose closes.
+1. **The rider texture pages.** Every cart's rider now decodes and animates, so
+   appearance is the open item: the 64×64 page is composited into IWRAM at load
+   and occurs nowhere in ROM raw or LZ77, and the OBJ palette binding is
+   unresolved. Materials stay diagnostic colours until the compositor is found
+   (see the render-job section above for the watch to run).
 2. **Exact THPS3-through-Sk8land art/collision registration.** Their visible art
    and collision geometry are both decoded, but no stored art origin has been
    proven. Current GLB UVs centre the isometric projection as an explicitly
