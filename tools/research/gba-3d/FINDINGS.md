@@ -1911,10 +1911,49 @@ Also ruled out, extending the earlier search: the page is not the output of ANY
 BIOS codec — all 5,750 candidate LZ77/Huffman/RLE headers in the ROM were decoded
 and searched, not just LZ77 — and it is not present in EWRAM at capture time.
 
-**Remaining to ship textured riders:** implement the cart codec's cases 1-3/8, and
-resolve the slot-to-stream binding (trap `0x0802D09A` across a character change
-and correlate `r1` with the record's slot). The captured page is an exact oracle,
-so a rebuild can be checked byte for byte.
+### The parts are ORDINARY BIOS LZ77, and the rebuild is verified (2026-09-04)
+
+**There is no bespoke codec.** The dispatcher's cases are BIOS SVC thunks —
+`0x08049694` is SVC `0x11` (LZ77UnCompWram), `0x08049690` SVC `0x12`,
+`0x0804968C` SVC `0x13` (Huffman), `0x080496A0`/`0x0804969C` SVC `0x14`/`0x15`
+(RLE), `0x08049688`-`0x08049680` SVC `0x16`-`0x18` (the diff filters). Case 0 is
+the raw DMA copy.
+
+So the art is findable, and it was found: the four part rectangles captured off
+the running game (their source bytes read out of the blit's scratch) all appear as
+**plain BIOS LZ77 streams in the ROM**, three at exactly the addresses the trace
+recorded — `0x0834CAE0`, `0x0834DDB8`, `0x0835CB70`. The earlier search failed
+because it looked for the ASSEMBLED page, which the per-part palette offset
+guarantees can never be in the ROM.
+
+**The layout table is indexed by PART ID, which is the record's own index** — its
+fifth word is something else, and reading that word as the id is what made the
+first rebuild attempt score zero. The eleven records at `0x0816815C` tile the
+64×64 atlas exactly: `(0,0,21,21) (21,0,11,11) (32,0,11,11) (21,11,11,10)
+(32,11,11,10) (0,21,43,21) (0,42,5,11) (0,53,5,11) (5,42,16,22) (21,42,43,22)
+(43,0,21,42)`. The pairing is proven by the trace: `r5` stepped
+`0x0816815C+0x14*i` while `r1` walked the part list's ids 0,1,2,3,4,5,8.
+
+**Per-character part lists** start at `0x081674A8`, stride 12:
+`{u32 partId, u32 artPointer, u32 palettePointer}`, terminated by part id 11 with
+null pointers. Eleven such lists sit consecutively; characters share most parts and
+differ in a few (the head). The palette is the block immediately BEFORE the art —
+n BGR555 entries then four zero bytes — so a part carries its own colours, and two
+parts with byte-identical palettes get the same base.
+
+**Verified by reconstruction.** In the retained frame-8400 capture the page sits at
+IWRAM `0x030047D0` (it is not at a fixed address — the frame-633 build put it at
+`0x030048F8`), and with that base three parts of list `0x081674A8` reproduce the
+captured page **byte for byte** as `art + constant`. Every wrong base and every
+wrong id mapping scores zero, so this is a decode rather than a fit; the three that
+match are the parts this character shares with that list, which is also why the
+other five do not.
+
+**Left to ship textured riders:** the palette-base allocator (bases are per
+DISTINCT palette — part 5 at 140, parts 0 and 2 sharing 164 = 140+24 — and a plain
+accumulate-from-128 in list order does not reproduce them, so the caller's running
+sum at `0x0802D05E`-`0x0802D074` needs reading), and which part list belongs to a
+given character. Both are checkable against the captured page byte for byte.
 
 **A BizHawk 2.6.3 gotcha that invalidates earlier negatives:** this build appears
 to keep only ONE memory-write callback live. Thirteen watches registered fine
