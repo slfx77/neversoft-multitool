@@ -1800,13 +1800,81 @@ it does outside them. Per-part visibility is runtime state here as it is on PS1,
 so the export keeps the geometry and the parked cart overlaps the skater in the
 other clips. Pinned by `GbaS3dModelTests`.
 
+## MEASURED (2026-09-04): the page compositor, its part table, and why the page is not in ROM
+
+The write watch proposed above was run (BizHawk 2.6.3, `TestOutput/gba-page/`).
+It found the compositor, and the answer explains every earlier negative.
+
+**The page is an atlas, not the render target.** They are separate 4,096-byte
+buffers and could be confused: IWRAM `0x03004800` is the texture page, while the
+skater the player sees is rendered into VRAM `0x06010AC0` (OAM object 13, tile
+86). Rendering VRAM in GBA tile order shows the finished textured skater;
+rendering the IWRAM page in tile order is noise and in LINEAR order is the atlas.
+They agree on 44 of 4,096 bytes, so the atlas really is a texture, not a frame.
+
+**The page is assembled by an IWRAM blit at `0x03000710`** (ARM), whose whole body
+is `dst[y][x] = paletteBase + src[y][x]`:
+
+```
+03000710  push {r4-r7,lr}          ; blit(r0=src, r1=page, r2=stride, r3=x,
+03000714  ldr  ip,[sp,#0x14]       ;      [sp+0]=y, [sp+4]=w, [sp+8]=h, [sp+12]=base)
+0300071C  mla  r2, r7, ip, r3      ; dest = page + stride*y + x
+03000754  ldrb r3,[r0,r2]
+03000758  add  r3, r6, r3          ; <- the per-part palette base
+0300075C  strb r3,[r1,r2]
+```
+
+**That `add` is why the assembled page is not in the ROM.** Each part carries a
+different base (observed 0x8C, 0xA4, 0xBC, 0xC4, 0xEC, 0xF4), so no page row is
+any ROM run plus one constant — confirmed by searching every 64-byte page row's
+difference signature (offset-invariant) against the whole ROM: 0 matches.
+
+**The part table is in ROM at `0x0816815C`, stride 0x14**, and is a clean atlas
+partition — `{u32 x, u32 y, u32 w, u32 h, u32 slot}`:
+
+```
+0816815C   0, 0,21,21   slot 2      08168198  21,11,11,10  slot 7
+08168170  21, 0,11,11   slot 3      081681AC  32,11,11,10  slot 4
+08168184  32, 0,11,11   slot 2      081681C0   0,21,43,21   slot 1
+```
+
+The records the live trace captured at the call site match these word for word.
+The fifth word is a small index, not a pointer, so the art address is computed
+from it plus a per-character base — that binding is the one piece still open.
+
+**The art streams are in ROM at `0x0832xxxx`-`0x0835xxxx`** and are decoded one
+part at a time into stack scratch, then blitted. The caller is `0x0802D0A4`;
+`0x0802D09A` calls the cart's own decompressor with `r0` = scratch, `r1` = the
+stream. Traced stream headers: `0x00004400`, `0x0001BC10`, `0x00007C10`,
+`0x00003C00`, `0x00038810` — the BIOS header SHAPE (`{u8 type<<4 | flags, u24
+decompressed size}`) but the cart's own dispatcher at **`0x08044464`**, which
+takes the top nibble of byte 0, bounds it at 8 and jumps through a 9-entry table
+at `0x08044494`. Case 0 is a raw DMA copy (`0x84000000 | ((size-4)>>2)` into
+`0x040000D4`), which is why the fill was invisible to write watches; cases 1-3
+and 8 call thunks `0x0804968C`-`0x080496A0`.
+
+Also ruled out, extending the earlier search: the page is not the output of ANY
+BIOS codec — all 5,750 candidate LZ77/Huffman/RLE headers in the ROM were decoded
+and searched, not just LZ77 — and it is not present in EWRAM at capture time.
+
+**Remaining to ship textured riders:** implement the cart codec's cases 1-3/8, and
+resolve the slot-to-stream binding (trap `0x0802D09A` across a character change
+and correlate `r1` with the record's slot). The captured page is an exact oracle,
+so a rebuild can be checked byte for byte.
+
+**A BizHawk 2.6.3 gotcha that invalidates earlier negatives:** this build appears
+to keep only ONE memory-write callback live. Thirteen watches registered fine
+(distinct GUIDs) yet every hit came from the last one, and a single watch at an
+address that had reported nothing then fired immediately. Never conclude "nothing
+writes here" from a multi-watch run. IO reads through the System Bus are likewise
+junk (`memory.read_u32_le(0x040000D8)` returned `0x22802280`).
+
 ## Next steps (current, in order)
 
-1. **The rider texture pages.** Every cart's rider now decodes and animates, so
-   appearance is the open item: the 64×64 page is composited into IWRAM at load
-   and occurs nowhere in ROM raw or LZ77, and the OBJ palette binding is
-   unresolved. Materials stay diagnostic colours until the compositor is found
-   (see the render-job section above for the watch to run).
+1. **The rider texture pages** — now a bounded implementation task rather than a
+   search: the compositor, its part table and the stream headers are all located
+   (above). What is left is the cart's codec cases 1-3/8 and the slot-to-stream
+   binding, both checkable against the captured page.
 2. **Exact THPS3-through-Sk8land art/collision registration.** Their visible art
    and collision geometry are both decoded, but no stored art origin has been
    proven. Current GLB UVs centre the isometric projection as an explicitly
