@@ -78,6 +78,14 @@ public static class GbaLevelEntitiesCommand
         var levels = new List<GbaLevelEntityTableSnapshot>();
         var total = 0;
 
+        // The gap table names the negative-type records. It is the engine's own
+        // join: the gap constructor masks the type word and searches this table.
+        var gapTable = GbaGapTable.Find(rom);
+        var gapsById = GbaGapTable.ByIdOf(gapTable);
+        var gapCategories = GbaGapTable.CategoriesOf(gapTable);
+        var gapEntities = 0;
+        var unresolvedGaps = 0;
+
         for (var i = 0; i < records.Count; i++)
         {
             var entities = GbaLevelEntityTable.TryRead(rom, records[i]);
@@ -94,9 +102,27 @@ public static class GbaLevelEntitiesCommand
                 GbaLevelEntityTable.TableOffset(rom, records[i]),
                 entities.Count,
                 [
-                    .. entities.Select(e => new GbaLevelEntitySnapshot(
-                        e.WorldX, e.WorldY, e.CellX, e.CellY,
-                        e.Field2, e.Field3, e.Field4, e.Field5, e.Field6, e.Field7))
+                    .. entities.Select(e =>
+                    {
+                        if (!e.IsGap)
+                        {
+                            return new GbaLevelEntitySnapshot(
+                                e.WorldX, e.WorldY, e.CellX, e.CellY,
+                                e.Field2, e.Field3, e.Field4, e.Field5, e.Field6, e.Field7,
+                                e.Type, false, null, null, null, null);
+                        }
+
+                        gapEntities++;
+                        var known = gapsById.TryGetValue(e.GapId, out var gap);
+                        if (!known) unresolvedGaps++;
+                        return new GbaLevelEntitySnapshot(
+                            e.WorldX, e.WorldY, e.CellX, e.CellY,
+                            e.Field2, e.Field3, e.Field4, e.Field5, e.Field6, e.Field7,
+                            e.Type, true, e.GapId,
+                            known ? gap.Name : null,
+                            known ? gap.Score : null,
+                            gapCategories.GetValueOrDefault(e.GapId));
+                    })
                 ]));
 
             if (verbose)
@@ -116,14 +142,24 @@ public static class GbaLevelEntitiesCommand
             GbaLevelEntityTable.RawUnitsPerCell,
             records.Count,
             total,
-            // The fields are read, not understood. Only worldX/worldY are
-            // established (every record lands inside its own collision grid);
-            // field2 is signed so it is a coordinate, fields 3-5 are unread
-            // magnitudes, field6 is an id banded on decimal thousands, and
-            // field7 is always a multiple of 0x1000 with five distinct values.
-            "notDecoded",
+            // Partly decoded now, and only where the engine's own code says so:
+            // worldX/worldY are established, the last word is the type the walk at
+            // 0x08014304 dispatches on, and a negative type is a trick gap whose id
+            // resolves in the cartridge's gap table. Fields 2-5 remain unread, and
+            // no field is a height — the engine computes an entity's Z from its X
+            // and Y through the collision query at 0x08023168.
+            "partiallyDecoded",
             "notApplied",
-            levels);
+            levels,
+            gapTable.Count > 0 ? gapTable[0].Offset : -1,
+            gapsById.Count,
+            gapTable.Count(g => g.IsCategory),
+            gapEntities,
+            unresolvedGaps,
+            [
+                .. gapTable.Where(g => !g.IsCategory).Select(g => new GbaGapSnapshot(
+                    g.Id, g.Name, g.Score, gapCategories.GetValueOrDefault(g.Id), g.Flags))
+            ]);
 
         var json = JsonSerializer.Serialize(manifest, GbaLevelEntityJsonContext.Default.GbaLevelEntityManifest);
         var target = outputPath ?? Path.Combine(
