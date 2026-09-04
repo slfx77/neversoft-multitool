@@ -134,7 +134,7 @@ internal static class CharacterAnimationConverter
                 // A GBA rider is a morph model with no skeleton; the pane's rig
                 // size is its vertex count, and every clip fits it.
                 var rom = character.Source.TryReadCompanion(GbaLevelCarver.RomEntryName);
-                return rom == null ? null : GbaRiderClips.TryGetVertexCount(rom);
+                return rom == null ? null : GbaRiderClips.TryGetVertexCount(rom, character.Source.ReadBytes());
             }
 
             if (character.IsNdsGeometry)

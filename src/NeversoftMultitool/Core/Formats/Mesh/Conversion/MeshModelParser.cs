@@ -388,10 +388,13 @@ public sealed class MeshModelParser : IModelParser
                   ?? throw new InvalidOperationException(
                       $"Missing '{Gba.GbaLevelCarver.RomEntryName}' companion — carved GBA characters " +
                       "must stay beside the ROM they were carved from");
-        // Two carts carve a .chr.gba, told apart by record length: THPS2's 0x4C
-        // roster record and THPS3's 0x14 rider-directory record.
+        // Three carts carve a .chr.gba, told apart by record length: THPS2's 0x4C
+        // roster record, THPS3's 0x14 rider-directory record, and THPS4's 8-byte
+        // model-directory record.
         if (record.Length == Gba.GbaThps3RiderModel.DirectoryRecordSize)
             return ParseGbaThps3Rider(request, record, rom);
+        if (record.Length == Gba.GbaThps4RiderModel.DirectoryRecordSize)
+            return ParseGbaThps4Model(request, record, rom);
 
         var model = Gba.GbaSkaterModel.TryLocate(rom)
                     ?? throw new InvalidOperationException("The companion ROM does not carry the skater model");
@@ -436,6 +439,22 @@ public sealed class MeshModelParser : IModelParser
         var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;
         if (clip < 0 || !GbaThps3RiderAnimatedWriter.TryPopulate(document, native, clip))
             GbaThps3RiderGeometryWriter.Populate(document, native);
+        return document;
+    }
+
+    /// <summary>
+    ///     A carved THPS4 model: its 8-byte directory record plus the ROM
+    ///     companion. The writer resolves which of the six models the record names
+    ///     by matching it against the ROM's own directory.
+    /// </summary>
+    private static ModelDocument ParseGbaThps4Model(MeshImportRequest request, byte[] record, byte[] rom)
+    {
+        var native = new GbaThps4RiderNativeSource(record, rom);
+        var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.GbaModel, native);
+
+        var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;
+        if (clip < 0 || !GbaThps4RiderAnimatedWriter.TryPopulate(document, native, clip))
+            GbaThps4RiderGeometryWriter.Populate(document, native);
         return document;
     }
 

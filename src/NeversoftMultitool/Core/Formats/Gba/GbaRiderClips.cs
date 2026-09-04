@@ -17,9 +17,18 @@ public static class GbaRiderClips
     ///     distinct pose frames, and the proven trick name if one owns it.</summary>
     public readonly record struct Entry(int Index, int TickCount, int DistinctFrames, string? TrickName);
 
-    /// <summary>Every clip of the ROM's rider in table order, or null when the ROM
-    ///     carries no rider this tool decodes.</summary>
-    public static IReadOnlyList<Entry>? TryList(ReadOnlySpan<byte> rom)
+    /// <summary>
+    ///     Every clip of the ROM's rider in table order, or null when the ROM
+    ///     carries no rider this tool decodes.
+    /// </summary>
+    /// <param name="rom">The cart.</param>
+    /// <param name="record">
+    ///     The carved character record, where the caller has it. THPS2's roster all
+    ///     shares one clip table and THPS3 has a single rider, so those ignore it;
+    ///     THPS4 carries six models with their own tables, and an empty record
+    ///     there means model 0, the playable rider.
+    /// </param>
+    public static IReadOnlyList<Entry>? TryList(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record = default)
     {
         var thps2 = GbaSkaterModel.TryLocate(rom);
         if (thps2 != null)
@@ -54,7 +63,42 @@ public static class GbaRiderClips
             return entries;
         }
 
+        var thps4 = TryFindThps4Model(rom, record);
+        if (thps4 != null)
+        {
+            var entries = new List<Entry>(thps4.ClipCount);
+            foreach (var clip in GbaThps4RiderModel.ReadClips(thps4))
+            {
+                var distinct = clip.TickCount == 0
+                    ? 0
+                    : GbaThps4RiderModel.ClipFrames(thps4, clip).Distinct().Count();
+                entries.Add(new Entry(clip.Index, clip.TickCount, distinct, TrickName: null));
+            }
+
+            return entries;
+        }
+
         return null;
+    }
+
+    /// <summary>The THPS4 model a carved record names, or model 0 when none is given.</summary>
+    private static GbaThps4RiderModel.ModelInfo? TryFindThps4Model(
+        ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
+    {
+        var complex = GbaThps4RiderModel.TryLocate(rom);
+        if (complex == null)
+            return null;
+        if (record.Length != GbaThps4RiderModel.DirectoryRecordSize)
+            return complex.Rider;
+
+        foreach (var model in complex.Models)
+        {
+            var at = complex.DirectoryOffset + model.Index * GbaThps4RiderModel.DirectoryRecordSize;
+            if (rom.Slice(at, GbaThps4RiderModel.DirectoryRecordSize).SequenceEqual(record))
+                return model;
+        }
+
+        return complex.Rider;
     }
 
     /// <summary>
@@ -62,13 +106,15 @@ public static class GbaRiderClips
     ///     as the rig size, since a morph model has no skeleton and every clip
     ///     always fits the one mesh.
     /// </summary>
-    public static int? TryGetVertexCount(ReadOnlySpan<byte> rom)
+    public static int? TryGetVertexCount(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record = default)
     {
         var thps2 = GbaSkaterModel.TryLocate(rom);
         if (thps2 != null)
             return thps2.VertCounts.Sum(static count => count);
         var thps3 = GbaThps3RiderModel.TryLocate(rom);
-        return thps3?.Rider.VertexCount;
+        if (thps3 != null)
+            return thps3.Rider.VertexCount;
+        return TryFindThps4Model(rom, record)?.VertexCount;
     }
 
     /// <summary>The clip's export name: the trick where one owns it, else the synthetic label.</summary>
@@ -79,9 +125,9 @@ public static class GbaRiderClips
 
     /// <summary>The export name of one clip index, or the synthetic label when the
     ///     ROM carries no decodable rider.</summary>
-    public static string ExportName(ReadOnlySpan<byte> rom, int clipIndex)
+    public static string ExportName(ReadOnlySpan<byte> rom, int clipIndex, ReadOnlySpan<byte> record = default)
     {
-        var entries = TryList(rom);
+        var entries = TryList(rom, record);
         return entries != null && clipIndex >= 0 && clipIndex < entries.Count
             ? ExportName(entries[clipIndex])
             : $"anim_{clipIndex}";

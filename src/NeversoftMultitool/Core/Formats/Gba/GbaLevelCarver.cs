@@ -200,6 +200,24 @@ public static class GbaLevelCarver
                     rom.AsSpan(offset, GbaLaterLevelArt.ArtRecordStride).ToArray()));
             }
 
+            // THPS4 additionally carries the S3D model complex; its directory
+            // record resolves the whole model through the ROM companion (see
+            // GbaThps4RiderModel). The other three later carts have none, so
+            // TryLocate declining is the gate.
+            var complex = GbaThps4RiderModel.TryLocate(rom);
+            if (complex != null)
+            {
+                foreach (var entry in complex.Models)
+                {
+                    var at = complex.DirectoryOffset + entry.Index * GbaThps4RiderModel.DirectoryRecordSize;
+                    result.Add((
+                        $"models/{entry.Index:D2}_{(entry.Index == 0 ? "rider" : "model")}.chr.gba",
+                        rom.AsSpan(at, GbaThps4RiderModel.DirectoryRecordSize).ToArray()));
+                }
+
+                result.Add(("models/" + RomEntryName, rom));
+            }
+
             result.Add((RomEntryPath, rom));
             return result;
         }

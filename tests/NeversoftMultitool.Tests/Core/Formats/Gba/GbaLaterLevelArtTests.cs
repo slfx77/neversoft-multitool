@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Rendering.Level2d;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
@@ -178,13 +179,25 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
 
         Assert.True(GbaLevelCarver.IsVvLevelRom(rom));
         var carve = GbaLevelCarver.Carve(rom);
-        Assert.Equal(expectedLevels + 1, carve.Count); // levels + rom.gbarom
         Assert.Contains(carve, e => e.Path == GbaLevelCarver.RomEntryPath);
+
+        // THPS4 alone among the later carts also carries the S3D model complex,
+        // so its carve adds six .chr.gba records and their own ROM companion.
+        var models = carve.Count(e => e.Path.EndsWith(MeshTypeDetector.GbaModelSuffix, StringComparison.Ordinal));
+        Assert.Equal(build.Contains("Pro Skater 4", StringComparison.Ordinal) ? 6 : 0, models);
+        Assert.Equal(expectedLevels + 1 + (models > 0 ? models + 1 : 0), carve.Count);
 
         var rendered = 0;
         foreach (var (path, data) in carve)
         {
-            if (path == GbaLevelCarver.RomEntryPath) continue;
+            if (path == GbaLevelCarver.RomEntryPath || path == "models/" + GbaLevelCarver.RomEntryName)
+                continue;
+            if (path.EndsWith(MeshTypeDetector.GbaModelSuffix, StringComparison.Ordinal))
+            {
+                Assert.Equal(GbaThps4RiderModel.DirectoryRecordSize, data.Length);
+                continue;
+            }
+
             Assert.EndsWith(GbaLevelCarver.LevelSuffix, path);
             Assert.Equal(GbaLaterLevelArt.ArtRecordStride, data.Length);
 

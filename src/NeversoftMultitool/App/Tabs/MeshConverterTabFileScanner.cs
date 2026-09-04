@@ -648,12 +648,16 @@ internal static class MeshConverterTabFileScanner
     {
         // THPS2: every character is the same 8-sub-object mesh, emitted as one
         // mesh node. THPS3: the one rider, two parts (rider + deck), one node.
+        // THPS4: one of six S3D models, up to three parts, one node.
         return ScanGbaRecord(
                    source, displayPath, rootDir, GbaSkaterModel.CharacterRecordSize, "GBA Character",
                    objectCount: GbaSkaterModel.SubObjectCount, meshCount: 1)
                ?? ScanGbaRecord(
                    source, displayPath, rootDir, GbaThps3RiderModel.DirectoryRecordSize, "GBA Character",
-                   objectCount: 2, meshCount: 1);
+                   objectCount: 2, meshCount: 1)
+               ?? ScanGbaRecord(
+                   source, displayPath, rootDir, GbaThps4RiderModel.DirectoryRecordSize, "GBA Character",
+                   objectCount: GbaThps4RiderModel.MaxParts, meshCount: 1);
     }
 
     private static MeshFileEntry? ScanGbaRecord(

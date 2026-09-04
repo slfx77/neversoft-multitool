@@ -234,8 +234,9 @@ internal static class MeshExportCliOptions
         if (!options.IncludeAllGbaAnimations && options.GbaAnimationIndices is not { Count: > 0 })
             return [];
 
-        var rom = new FileSystemAssetSource(file).TryReadCompanion(GbaLevelCarver.RomEntryName);
-        var clips = rom == null ? null : GbaRiderClips.TryList(rom);
+        var source = new FileSystemAssetSource(file);
+        var rom = source.TryReadCompanion(GbaLevelCarver.RomEntryName);
+        var clips = rom == null ? null : GbaRiderClips.TryList(rom, source.ReadBytes());
         if (clips == null)
             return [];
 
@@ -306,8 +307,9 @@ internal static class MeshExportCliOptions
 
     private static string GbaClipName(string file, int clip)
     {
-        var rom = new FileSystemAssetSource(file).TryReadCompanion(GbaLevelCarver.RomEntryName);
-        return rom == null ? $"anim_{clip}" : GbaRiderClips.ExportName(rom, clip);
+        var source = new FileSystemAssetSource(file);
+        var rom = source.TryReadCompanion(GbaLevelCarver.RomEntryName);
+        return rom == null ? $"anim_{clip}" : GbaRiderClips.ExportName(rom, clip, source.ReadBytes());
     }
 
     private static string SafeClipName(string name)
