@@ -2,6 +2,8 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
+using NeversoftMultitool.Tests.Helpers;
+
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
 /// <summary>
@@ -105,6 +107,6 @@ public sealed class GbaLevelGrazedFaceTests(TestPaths paths)
         var document = ModelDocument.CreateNative("0_hangar", ModelSourceKind.GbaLevel, native);
         GbaLevelGeometryWriter.Populate(document, native);
 
-        Assert.Equal(14739, document.TriangleCount);
+        Assert.Equal(14739, GbaLevels.SurfaceTriangles(document));
     }
 }

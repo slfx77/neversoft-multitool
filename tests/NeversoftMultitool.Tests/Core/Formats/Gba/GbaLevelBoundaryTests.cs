@@ -2,6 +2,8 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
+using NeversoftMultitool.Tests.Helpers;
+
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
 /// <summary>
@@ -43,10 +45,9 @@ public sealed class GbaLevelBoundaryTests(TestPaths paths)
         var off = Build(rom, carve[0].Data, false);
 
         // Default output is exactly what it was before the ring existed.
-        Assert.Equal(14739, off.TriangleCount);
+        Assert.Equal(14739, GbaLevels.SurfaceTriangles(off));
 
-        var group = Assert.Single(off.VisibilityGroups);
-        Assert.Equal(GbaLevelGeometryWriter.BoundaryGroupId, group.Id);
+        var group = GbaLevels.Group(off, GbaLevelGeometryWriter.BoundaryGroupId);
         Assert.False(group.DefaultEnabled);
         Assert.False(group.IsEnabled);
 
@@ -70,7 +71,7 @@ public sealed class GbaLevelBoundaryTests(TestPaths paths)
         var on = Build(rom, carve[0].Data, true);
 
         Assert.True(on.TriangleCount > off.TriangleCount);
-        Assert.True(Assert.Single(on.VisibilityGroups).IsEnabled);
+        Assert.True(GbaLevels.Group(on, GbaLevelGeometryWriter.BoundaryGroupId).IsEnabled);
 
         // Still one material and one texture: the ring is the same level art, not a
         // second surface with a second claim about how it looks.
@@ -89,9 +90,11 @@ public sealed class GbaLevelBoundaryTests(TestPaths paths)
         for (var level = 0; level < 9; level++)
         {
             var off = Build(rom, carve[level].Data, false);
-            var group = Assert.Single(off.VisibilityGroups);
+            var group = GbaLevels.Group(off, GbaLevelGeometryWriter.BoundaryGroupId);
             Assert.False(group.IsEnabled);
-            Assert.True(Build(rom, carve[level].Data, true).TriangleCount > off.TriangleCount);
+            Assert.True(
+                GbaLevels.SurfaceTriangles(Build(rom, carve[level].Data, true))
+                > GbaLevels.SurfaceTriangles(off));
         }
     }
 }

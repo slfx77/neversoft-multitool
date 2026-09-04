@@ -266,6 +266,19 @@ internal static class GbaLevelGeometryWriter
         }
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, native.LevelName, mesh);
+
+        // The entity table is THPS2's, and so is the concrete grid that can answer a
+        // height query at an exact point, so the marker layer keys on that grid type
+        // rather than on a cart name.
+        if (grid is GbaCollisionSurface.Grid thps2Grid)
+        {
+            var showEntities = visibilityOverrides != null
+                               && visibilityOverrides.TryGetValue(GbaLevelEntityMarkers.GroupId, out var entitiesOn)
+                               && entitiesOn;
+            GbaLevelEntityMarkers.Populate(
+                document, rom, trueRecord, thps2Grid, materialIndex, Scale, showEntities);
+        }
+
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
 
         if (boundaryCells > 0)

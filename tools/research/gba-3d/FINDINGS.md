@@ -982,6 +982,60 @@ fitting them — locate the code that loads record `+0x150` (a BizHawk read-watc
 on the table address is the cheapest route, as it was for the art transform) and
 transcribe the walk. Do not emit rail geometry from a fitted layout.
 
+## SOLVED (2026-09-04): the entity table is trick GAPS and collectibles — read from the engine
+
+This closes the "next step" above by the route it named: a read watch, not a fit.
+
+A BizHawk read watch on Hangar's table (`0x084E0FE4`) fires once, at `0x08014342`,
+inside the walk at **`0x08014304`**. The walk reads the count, allocates one
+pointer per record, and per 16-byte record does `ldr r0,[r7,#0x0C]` and dispatches
+on the SIGN of that word, stepping `r7` by 0x10. So **the last four bytes are ONE
+type word** — the recorded reading of "field 6 = banded id, field 7 = quantized
+orientation" is superseded; field 7's "multiple of 0x1000, five values" shape was
+the type's flag nibble all along.
+
+`0x080147C4` copies the record into the object and settles every field's role:
+type→+4, X→+8, Y→+0x0A, field2→+0x0C, fields 3/4/5→+0x10/+0x12/+0x14.
+
+**Negative type = a trick gap.** `0x0801033C` masks with `0x3FFFFFFF` and searches
+a table of `{u32 flags, i16 id, u16 score, char* name}` — id -2 a category header,
+-1 the terminator. That table is THPS2's gap list: **215 entries, 41 category
+headers, 174 named gaps** under AIR GAPS, GRIND GAPS, MANUAL GAPS, LIP GAPS, LINES
+and OTHER GAPS. **All 388 gap records across the 14 level records resolve in it,
+nothing left over** — "[STAGE RAIL 2 RAIL]", "[PLANTER 2 BENCH]", "[STEEP RAIL
+LINE]". Bit 30 is not part of the id (the mask drops it): 152 ids appear under both
+the `0x8…` and `0xC…` spellings, which is what the earlier "id pairs" observation
+was seeing.
+
+**The other 122 records are collectibles**, and their per-level shape says so:
+types 0-4 appear exactly five times in each level (S-K-A-T-E), one level-specific
+type appears five times more, type `0x10` once, and eight `0x2…`/`0x3…` types once
+each. They are the cubes — fields 3/4/5 all 48, exactly one collision cell.
+
+**No field is a height.** `0x0801D96C` takes the object's X and Y, calls the height
+query at `0x08023168`, and stores the result as the object's Z. The engine puts an
+entity on the collision surface. That is why the "the object's base rests on the
+surface" oracle could never beat its control: there was nothing stored to test.
+
+Shipped: `Core/Formats/Gba/GbaGapTable.cs` (located by its own shape, not an
+address), `GbaLevelEntity.Type`/`IsGap`/`GapId`, and the inspector now reports each
+record's gap name, score and category. `GbaGapTableTests` pins all of it.
+
+### Rails are still not FOUND, and now for a second measured reason
+
+The entity table is gaps and collectibles, so it is not where rails live. A second
+check closes the collision side properly: each cell record is 32 bytes of which the
+surface reader uses six, so the spare bytes were tested against the 143 GRIND GAP
+positions — a grind gap sits on a rail, so a "grindable" marker would show up
+there. **No byte value separates grind-gap cells from the level-wide
+distribution.** All that separates them is being non-flat: 23.8% of grind-gap cells
+carry the flat `(shape 0, accessor 0)` record against 70.9% level-wide, which only
+says gaps are near structures.
+
+So rails are absent from the collision grid (established 2026-08-27), from its cell
+records, and from the entity table. What THPS2 does give is **where** they are: the
+GRIND GAPS volumes, named, 143 records over 65 distinct gaps.
+
 ## SURVEYED (2026-08-30, historical): how far the THPS2 implementation reached
 
 This section records the pre-decode baseline. Its “THPS2-only today” conclusion
