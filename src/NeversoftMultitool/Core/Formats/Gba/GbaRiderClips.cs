@@ -63,6 +63,15 @@ public static class GbaRiderClips
             return entries;
         }
 
+        var s3d = TryFindS3dModel(rom, record);
+        if (s3d != null)
+        {
+            var entries = new List<Entry>(s3d.ClipCount);
+            foreach (var clip in GbaS3dModel.ReadClips(s3d))
+                entries.Add(new Entry(clip.Index, clip.FrameCount, clip.FrameCount, TrickName: null));
+            return entries;
+        }
+
         var thps4 = TryFindThps4Model(rom, record);
         if (thps4 != null)
         {
@@ -79,6 +88,26 @@ public static class GbaRiderClips
         }
 
         return null;
+    }
+
+    /// <summary>The S3D model whose header this record is, or the cart's rider
+    ///     (the only multi-part model) when none is given.</summary>
+    private static GbaS3dModel.ModelInfo? TryFindS3dModel(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
+    {
+        // FindModels needs the array; the span here is always over one.
+        var models = GbaS3dModel.FindModels(rom.ToArray());
+        if (models.Count == 0)
+            return null;
+        if (record.Length == GbaS3dModel.HeaderSize)
+        {
+            foreach (var model in models)
+            {
+                if (rom.Slice(model.Offset, GbaS3dModel.HeaderSize).SequenceEqual(record))
+                    return model;
+            }
+        }
+
+        return models.FirstOrDefault(m => m.Parts.Count > 1) ?? models[0];
     }
 
     /// <summary>The THPS4 model a carved record names, or model 0 when none is given.</summary>
@@ -114,7 +143,8 @@ public static class GbaRiderClips
         var thps3 = GbaThps3RiderModel.TryLocate(rom);
         if (thps3 != null)
             return thps3.Rider.VertexCount;
-        return TryFindThps4Model(rom, record)?.VertexCount;
+        return TryFindS3dModel(rom, record)?.VertexCount
+               ?? TryFindThps4Model(rom, record)?.VertexCount;
     }
 
     /// <summary>The clip's export name: the trick where one owns it, else the synthetic label.</summary>
