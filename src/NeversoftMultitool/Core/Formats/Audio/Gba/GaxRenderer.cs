@@ -38,4 +38,14 @@ public static class GaxRenderer
         sampleRate = synth.OutputRateHz;
         return synth.Render(options.MaxSeconds);
     }
+
+    /// <summary>
+    ///     The hardware rate a request resolves to, without rendering the song.
+    ///     The engine selects a timer period from a small fixed set, so the
+    ///     requested rate only picks an entry and the played rate is that entry's.
+    ///     A browsing caller needs the played rate to describe a song truthfully.
+    /// </summary>
+    public static int ResolveOutputRateHz(
+        byte[] rom, GbaGaxMusic.GaxSongHeader header, int requestedRateHz) =>
+        new GaxSynth(rom, header, requestedRateHz).OutputRateHz;
 }

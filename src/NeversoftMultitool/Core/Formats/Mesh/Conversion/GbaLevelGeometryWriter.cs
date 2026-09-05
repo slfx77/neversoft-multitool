@@ -277,6 +277,13 @@ internal static class GbaLevelGeometryWriter
                                && entitiesOn;
             GbaLevelEntityMarkers.Populate(
                 document, rom, trueRecord, thps2Grid, materialIndex, Scale, showEntities);
+
+            // The rails are level geometry the game plays, so they are on unless
+            // the caller turns them off.
+            var showRails = visibilityOverrides == null
+                            || !visibilityOverrides.TryGetValue(GbaRailGeometryWriter.GroupId, out var railsOn)
+                            || railsOn;
+            GbaRailGeometryWriter.Populate(document, rom, thps2Grid, materialIndex, Scale, showRails);
         }
 
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);

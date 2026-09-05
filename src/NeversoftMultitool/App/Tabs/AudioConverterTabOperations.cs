@@ -1,5 +1,7 @@
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
+using NeversoftMultitool.Core.Formats.Audio.Gba;
 using NeversoftMultitool.Core.Formats.Vid1;
 
 namespace NeversoftMultitool;
@@ -57,6 +59,16 @@ internal static class AudioConverterTabOperations
             }
 
             return false;
+        }
+
+        // A GBA cartridge is audio only when it carries the GAX engine, and the
+        // signature is a string anywhere in the image, so the gate reads it - the
+        // same way the DEE/SMO probes read theirs.
+        if (ext == ".gba")
+        {
+            if (data != null)
+                return GbaGaxCatalog.IsSupported(data);
+            return File.Exists(path) && GbaGaxCatalog.IsSupported(File.ReadAllBytes(path));
         }
 
         return SupportedExtensions.Contains(ext);
@@ -131,6 +143,7 @@ internal static class AudioConverterTabOperations
             ".kat" => "KAT",
             ".sfx" => "SFX",
             ".seq" => "SEQ",
+            ".gba" => "GAX",
             "" when data != null && WiiDspAudio.IsWiiDsp(data) => "DSP",
             "" => "VAG",
             _ => HandheldAudioFormatSupport.DetectFormat(extension)
@@ -192,8 +205,69 @@ internal static class AudioConverterTabOperations
             "KAT" => EnumerateKatChildren(parent, data),
             "XA" => EnumerateXaChannels(data, parent),
             "FSB3" => EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(data)),
+            "GAX" => EnumerateGaxChildren(parent, data),
             _ => []
         };
+    }
+
+    // A GBA ROM is a bank of songs and stored samples; the rows are the catalog's,
+    // so the tab and the gba-audio/gba-music commands name and decode alike.
+    private static List<AudioSampleEntry> EnumerateGaxChildren(AudioFileEntry parent, byte[] data)
+    {
+        return GbaGaxCatalog.Enumerate(data)
+            .Select(entry => new AudioSampleEntry
+            {
+                Parent = parent,
+                SampleIndex = entry.Ordinal,
+                SampleName = entry.Name,
+                GaxEntry = entry,
+                Encoding = entry.Encoding,
+                SampleRate = entry.SampleRate,
+                Channels = 1,
+                DataSize = entry.DataSize,
+                DurationSeconds = entry.DurationSeconds
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    ///     Writes every song and sample of a GAX ROM under one directory named
+    ///     for the ROM, with exactly the stems the two CLI commands write.
+    /// </summary>
+    private static AudioConvertResult ConvertGaxRom(byte[] data, string outputStem, string outputDir)
+    {
+        var entries = GbaGaxCatalog.Enumerate(data);
+        if (entries.Count == 0)
+            return new AudioConvertResult { Skipped = true, ErrorMessage = "Not a GAX Sound Engine ROM" };
+
+        var dir = Path.Combine(outputDir, outputStem);
+        Directory.CreateDirectory(dir);
+        var written = 0;
+        foreach (var entry in entries)
+        {
+            var pcm = GbaGaxCatalog.Render(data, entry, out var rate);
+            if (pcm.Length == 0)
+                continue;
+            WavWriter.WritePcm16(Path.Combine(dir, entry.Name + ".wav"), rate, 1, pcm);
+            written++;
+        }
+
+        return new AudioConvertResult
+        {
+            Success = written > 0,
+            SamplesWritten = written,
+            ErrorMessage = written > 0 ? null : "No GAX content rendered"
+        };
+    }
+
+    private static string? ConvertGaxPreview(byte[] data, GbaGaxEntry entry, string stem, string tempDir)
+    {
+        var pcm = GbaGaxCatalog.Render(data, entry, out var rate);
+        if (pcm.Length == 0)
+            return null;
+        var path = Path.Combine(tempDir, $"{stem}_{entry.Name}.wav");
+        WavWriter.WritePcm16(path, rate, 1, pcm);
+        return path;
     }
 
     private static List<AudioSampleEntry> EnumerateFsbChildren(
@@ -429,6 +503,7 @@ internal static class AudioConverterTabOperations
             "FSB3" => Fsb3AudioBank.ConvertToWav(data, outputStem, outputDir),
             "KAT" => ConvertKatBank(entry, data, outputStem, outputDir),
             "SEQ" => ConvertSeqSong(entry, data, outputStem, outputDir),
+            "GAX" => ConvertGaxRom(data, outputStem, outputDir),
             _ => new AudioConvertResult { ErrorMessage = "Unknown format" }
         };
     }
@@ -636,6 +711,7 @@ internal static class AudioConverterTabOperations
             "XA" => XaExtractor.ExtractChannelToWav(data, stem, sample.SampleIndex, tempDir),
             "FSB3" => Fsb3AudioBank.ConvertSingleToWav(
                 data, stem, sample.SampleIndex, tempDir),
+            "GAX" when sample.GaxEntry is { } gax => ConvertGaxPreview(data, gax, stem, tempDir),
             _ => null
         };
     }

@@ -2009,12 +2009,157 @@ address that had reported nothing then fired immediately. Never conclude "nothin
 writes here" from a multi-watch run. IO reads through the System Bus are likewise
 junk (`memory.read_u32_le(0x040000D8)` returned `0x22802280`).
 
+### THPS4's rider page is SOLVED and shipped (2026-09-05)
+
+Read out of the walker at `0x0803D20C` and its three part callers, then checked
+against the data. **The tables:** a nine-entry slot table at `0x080C5568`, each
+entry pointing at an array of 36-byte option records `{u32 id, u32 parts*, u32
+decals*, u32, -1, u32, u32, 0, 0}` that ends on a first word of `0xFFFFFFFF`
+(12/14/15/27/4/5/6/15/36 options); both lists are 12-byte `{u8 partId, 3, u32
+art, u32 palette}` entries ending on part id 7 — the parts list carries body
+parts 0-4, the decals list parts 8-11. A part-5 deck-art table of 190 entries sits
+at `0x080C55A4`. **The art:** every one of the 202 distinct streams is a BIOS RLE
+stream (`0x30`) expanding to exactly 4,096 bytes — a whole transparent-keyed page,
+not a rectangle — which is why the THPS3 layout shape is absent. **The palette
+rule** is the prefix sum THPS3 has, seeded at `0xA0`: sizes `24,8,16,16,8,24,72`
+at `0x080C8334`, parts 0 and 6 short-circuiting to the seed, so parts 0-5 tile OBJ
+entries 160-255 *exactly*. The closure that ties the size table to the art: every
+part's highest texel index equals its own size (24/8/16/16/8) across all 202
+streams. **The fence-post is in the code:** `subs r2, r4, #1` before the blit, so
+texel k lands on `base + k - 1` and the window is consumed exactly; the palette
+upload DMAs `size` words from `palette + 2` (the block is `{u16 0x7C1F, size ×
+BGR555, u16}`). Decal parts 8-11 take a fixed add of 3 (or `0xCF` for part 11)
+with no palette upload, so they are read but not painted.
+
+**Verified by the rider's own coordinates:** with slot 8's first outfit plus deck
+entry 0, ≥97% of the rider's authored texels land on painted page texels, while
+a page carrying only its first part leaves it mostly in holes. Shipped as
+`GbaThps4RiderTexturePage` + `GbaBiosRle`; the THPS4 rider now exports textured.
+Which outfit and deck a character wears is runtime state, so the first of each is
+a stated choice.
+
+### THUG, THUG2 and Sk8land pages are THPS4's mechanism, and all three ship (2026-09-05)
+
+The skip-zero page writer's eight-group instruction shape (`ldrb; cmp #0; beq;
+adds; strb` ×8 then `adds r2,#8; cmp r2,#0x3f; ble`) occurs exactly once in each
+of THPS4, THUG, THUG2 and Sk8land and nowhere in THPS2, THPS3 or Downhill Jam —
+found by byte-pattern search. In the three later carts the standalone copy
+(THUG `0x08025048`, THUG2 `0x08033E08`, Sk8land `0x0802E39C`) is DEAD: no BL, no
+pool word, no IWRAM-image reference reaches it. The live compositor is the
+*apply* routine immediately before it (THUG `0x08024F7C`, THUG2 `0x08033D3C`,
+Sk8land `0x0802E2CC`): alloc 4,096, decompress `entry[+4]` through the cart's
+dispatcher (THUG `0x080421B0`, THUG2 `0x080527E0`, Sk8land `0x08050FCC`), then the
+inlined writer storing `src + base - 1`. Its *compose* caller walks a job of
+12-byte `{u32 partId, u32 art, u32 pal}` entries and takes the base from an
+explicit per-part **base table** that is the 160-seeded prefix sum of a **size
+table** — precomputed where THPS4 sums at run time:
+
+| cart | sizes | bases | slots | pro slot | decks |
+|---|---|---|---|---|---|
+| THUG (BTOE) | `0x0805D1C4` = 24,8,16,16,8,24 | `0x0805D1EC` = 160,184,192,208,224,232,… | `0x0805F368` ×10 | 9 (27 options) | `0x0805F390` ×28 (entry 17 is the EWRAM custom deck) |
+| THUG2 (B2TE) | `0x08072BF4` = same | `0x08072C1C` = same | `0x08073DE8` ×9 | 8 (11) | `0x08073E0C` ×10 |
+| Sk8land (BH9E) | `0x0806AF3C` = 16,8,16,16,16,24 | `0x0806AF64` = 160,176,184,200,216,232,… | `0x0806D674` ×10 | 9 (9) | `0x0806D69C` ×8 |
+
+Options are 32-byte records `{parts*, decals*, flags, 0xFFFFFFFF, …}` whose
+array ends on a record with fourth word `0xFFFFFFFE`; lists end on part id 10.
+Pro *k* is the pro slot's option *k* (THUG's roster decoder `0x08026758` writes
+`{kind 1, sel[0]=sel[1]=k}`) with deck entry *k* appended last. Every reachable
+art stream is a BIOS RLE stream expanding to exactly 4,096 bytes — THUG 166,
+THUG2 83, Sk8land 162 distinct — and a pro's page paints 3,898-4,041 texels with
+every non-zero texel inside its part's window. Rendered, the pages are faces,
+arms, shirts, jeans and legible deck brands ("almost", "BOOTLEG"); the per-material
+palette-region purity of the rider's authored UVs is 0.94-0.98 against 0.51-0.83
+for transposed/flipped/row-shuffled pages, and THUG's own 16-point material sample
+table at `0x0805D214` lands 11 of 13 rider materials inside their UV footprints
+(permutation control max 6). Shipped as `GbaS3dRiderTexturePage`, one profile
+per cart selected on the game code and accepted only when its closure holds on
+the image. Not read out: the decal lists' fixed-add rule (THUG2/Sk8land), the
+two 72-colour `flags = 0xFFFFFFFF` options, and a live capture for any of the
+three.
+
+**Corrections to the THPS4 write-up above, from an adversarial re-derivation:**
+per-stream maximum texel is `<= size` (186/186; a label shuffle holds for ~130)
+with equality only part-wide; the palette block holds one colour per texel value
+used, padded to 4, with the art immediately after, so the `size`-word upload
+pads a few unreferenced entries from the RLE header for 21 streams; the option
+record's fourth word is `-1` in 132 of 134 and words 7/8 vary by slot; a pro's
+faithful default is slot-8 option `2k` (outfit byte `g[0x6D2+k]`, toggled to
+`2k+1` — the 36 options are 18 pros × 2); and OBJ entries 4-7, which the decal
+parts 8-10 index, are the level palette's `0x0000, 0x6B5A, 0xCA52, 0xB18C`
+(black and greys) uploaded as one 160-entry block from `0x082EAE80` by every
+level, so decals are now painted from it.
+
+### THPS2 rails are IN THE CARTRIDGE, and the grid does know about them (2026-09-05)
+
+The 2026-08-27 conclusion — rails absent from the grid, its records and the
+entity table — was reached by testing the record's spare BYTES. They are not
+bytes: the material vtable at `0x08745028` has FIVE slots per material
+`{height, slot1, slot2, slot3, slot4}`, the collision query dispatches through
+slots 1-4 as well as 0 (seven sites at `0x08023262`..`0x08023BE4`), and **slot
+3/4 are per-material special-surface handlers**. Materials 25-29, 32 duplicate
+ordinary materials' height functions and add the pair `(0x0800AB85, 0x0800AD49)`;
+33 and 34 wrap them. That pair is the **rail handler**, and it reads a table:
+
+- the cell record's word 1 bit 20 selects whether the u32 at `+0x18` (set) or
+  `+0x1C` (clear) is the **rail-set index** (11,464 of 11,465 corpus cells clear);
+- a rail set is a 64-byte record at `0x0874E024 + index*64` holding up to four
+  16-byte placements `{u32 axis ∈ 0x10/0x20/0x40/0x80, u32 flags (bit 1 mirrors
+  the along-axis), u32 offset, u32 profile*}` walked until a null profile;
+- a profile is `{u32 start, u32 end, u32 cross, u8 id, 3, u32 c3, c2, c1, c0}` and
+  the rail's height is `c0 + c1·t/S + c2·(t/S)² + c3·(t/S)³` with `S = 0x3000`,
+  each product divided through `0x08037950` (the divide-by-cell hook), `t` being
+  the along-axis in-cell coordinate plus the placement's offset — a six-cell
+  handrail is the same profile placed in six cells with offsets stepping by
+  `0x3000`. Axis `0x10/0x20` run along the second shape-transformed coordinate
+  with the cross position as-is / mirrored (`0x2FFE - cross`), `0x40/0x80` along
+  the first. The dispatcher `0x08023810` applies the record's D4 shape to the
+  in-cell offset first, exactly as the height query does.
+- On a match (cross within threshold, `start ≤ t < end`, height within
+  threshold) the handler snaps the skater's cross position and height to the line
+  and writes the profile's id byte to `0x030039FC`; on no match it tail-calls the
+  base material's generic slot-3 function.
+
+Census: 83 set records (82 non-empty), 67 profiles at `0x0874F4E4`..`0x0874FDA4`,
+`c3 = 0` in all, `c2 ≠ 0` in one; 522 of 11,465 corpus cells are rail cells
+(Hangar 66 of 589 — the halfpipe copings — School II 15 of 1,800).
+
+**What the control says, and what it does not.** Grind-gap records come in
+PAIRS: flag `0x8000` is the start volume and `0xC000` the end (196 + 192 records,
+136 clean pairs), so the rail lies on the segment BETWEEN them, not under either
+record — which is why the earlier "under the record" test found nothing. Along
+those segments rail cells run at 12.9% against a 4.55% population, 27-28% on the
+Hangar and Skate Heaven — enriched, not separated. The reason is structural, not
+a decode error: slot 3 is a per-material grind/lip query and most materials
+(1-24, 30, 31) carry their OWN handlers that derive a grindable edge from the
+cell's shape (ledges, copings); the placed-rail table is one contributor. School
+II's staircase handrails are on cells of materials 0/11/16, which is why the
+handrails the user reported are still not drawn.
+
+**Shipped:** `GbaRailTable` + `GbaRailGeometryWriter` draw the PLACED rails on the
+THPS2 collision GLB as thin bars behind a default-ON `gba-rails` group. The
+grindable edges the other handlers imply are the next step: execute each
+material's slot-3 handler through `GbaThumbCpu` over a fine sample of the cell
+and read back where it returns a line, exactly as the height functions are run
+today.
+
+### GAX audio reaches the Audio tab (2026-09-05)
+
+`GbaGaxCatalog` (Core) presents a ROM as songs-then-samples with the CLI's own
+stems, resolves a song's hardware rate without rendering, and renders any row;
+the Audio tab gates `.gba` on `GbaGaxCatalog.IsSupported`, lists the rows as
+children of the ROM, previews one, and converts a ROM to `<stem>/song_NN.wav` +
+`bank_NN_sample_NNN.wav`. Pinned to agree byte for byte with `gba-audio` /
+`gba-music` on all seven carts (160/101/113/79/81/109/155 samples).
+
 ## Next steps (current, in order)
 
-1. **The rider texture pages** — now a bounded implementation task rather than a
-   search: the compositor, its part table and the stream headers are all located
-   (above). What is left is the cart's codec cases 1-3/8 and the slot-to-stream
-   binding, both checkable against the captured page.
+1. **The rider texture pages** — all six Vicarious Visions carts ship textured.
+   Left: the later carts' decal fixed-add rule, and a live capture of a THUG-line
+   page to make those rebuilds live-verified as THPS3's is.
+1b. **The rest of the rails** — the placed-rail table is drawn; the grindable
+   edges the other materials' slot-3 handlers imply (ledges, copings, School II's
+   handrails) need those handlers executed through `GbaThumbCpu`. The later carts'
+   rail systems are unlocated.
 2. **Exact THPS3-through-Sk8land art/collision registration.** Their visible art
    and collision geometry are both decoded, but no stored art origin has been
    proven. Current GLB UVs centre the isometric projection as an explicitly

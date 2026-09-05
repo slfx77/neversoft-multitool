@@ -73,6 +73,9 @@ public static class GbaCollisionSurface
 
         public int SurfaceAt(int x, int y) => CellAt(x, y).Material;
 
+        /// <summary>The cell's whole 32-byte record, for readers of its other fields.</summary>
+        public ReadOnlyMemory<byte> RecordAt(int x, int y) => _records[_cellRecordIndex[y * Width + x]];
+
         /// <summary>The cell at grid position (x, y).</summary>
         public GbaCollisionCell CellAt(int x, int y)
         {
@@ -192,13 +195,45 @@ public static class GbaCollisionSurface
         _ => (ShapeSpan - u, v)
     };
 
+    /// <summary>
+    ///     The inverse of <see cref="ShapeTransform" />: the sub-cell offset that the
+    ///     shape maps onto <paramref name="a" />/<paramref name="b" />. Every D4 element
+    ///     has one, which is what lets a position stated in the accessor's own space
+    ///     be put back on the cell.
+    /// </summary>
+    public static (int U, int V) InverseShapeTransform(int shape, int a, int b) => (shape & 7) switch
+    {
+        0 => (a, b),
+        1 => (b, ShapeSpan - a),
+        2 => (ShapeSpan - a, ShapeSpan - b),
+        3 => (ShapeSpan - b, a),
+        4 => (b, a),
+        5 => (a, ShapeSpan - b),
+        6 => (ShapeSpan - b, ShapeSpan - a),
+        _ => (ShapeSpan - a, b)
+    };
+
+    /// <summary>
+    ///     One word of a material's five-slot vtable record: slot 0 is the height
+    ///     accessor, slots 1-4 the behaviours the collision query dispatches through.
+    /// </summary>
+    public static uint MaterialSlot(ReadOnlySpan<byte> rom, int material, int slot)
+    {
+        if (material < 0 || material >= MaterialCount || slot is < 0 or > 4)
+            throw new InvalidDataException($"collision material {material} slot {slot} is out of range");
+        var offset = (int)(MaterialVtable - RomBase) + material * MaterialStride + slot * 4;
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
+
+    /// <summary>How many materials the cartridge's vtable holds.</summary>
+    public static int MaterialTableCount => MaterialCount;
+
     // Slot 0 of the material's vtable is its height accessor; the low bit is the THUMB flag.
     private static uint ReadAccessor(ReadOnlySpan<byte> rom, int material)
     {
         if (material >= MaterialCount)
             throw new InvalidDataException($"collision material {material} is out of range");
-        var offset = (int)(MaterialVtable - RomBase) + material * MaterialStride;
-        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4)) & ~1u;
+        return MaterialSlot(rom, material, 0) & ~1u;
     }
 
     private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint address) =>

@@ -301,7 +301,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         // A bank has no truthful aggregate timeline; its independent child
         // durations resolve lazily when the bank is expanded.
         var entries = _parentFiles
-            .Where(static parent => parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA"))
+            .Where(static parent => parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX"))
             .ToList();
         if (entries.Count == 0) return;
 

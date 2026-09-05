@@ -1,4 +1,5 @@
 using System.Numerics;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -8,10 +9,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     stream's frame 0, plus each rigid part (the rider's head and deck) at that
 ///     frame's translation. Faces group into one primitive per material byte.
 ///     Every corner carries its authored texture coordinate — 6.2 fixed-point
-///     texels of the library's 64×64 page — but the page is composited at load and
-///     appears nowhere in the ROM, so the materials are <b>diagnostic</b> colours
-///     named as such, exactly as THPS3's rider ships. Normals are computed facets;
-///     the format stores none.
+///     texels of the library's 64×64 page — and the page itself is rebuilt from
+///     the ROM by <see cref="GbaThps4RiderTexturePage" /> the way the game
+///     composites it at load, for one stated outfit and deck. Where that cannot be
+///     built the materials fall back to <b>diagnostic</b> colours named as such.
+///     Normals are computed facets; the format stores none.
 ///
 ///     <para><b>The rigid parts' rotation is not applied</b> (see
 ///     <see cref="GbaThps4RiderModel" /> — one part corroborates a Euler
@@ -40,15 +42,39 @@ internal static class GbaThps4RiderGeometryWriter
         var pose = PoseOf(model, StaticFrame);
         var normals = morphTargets == null ? null : AverageVertexNormals(faces, bases, pose);
 
+        // The rider's page is composited into IWRAM at load and rebuildable from the
+        // ROM; which outfit and deck a character wears is runtime state, so the
+        // first of each is a STATED choice. The other models share no page.
+        int? pageTexture = null;
+        if (model.Index == 0
+            && GbaThps4RiderTexturePage.TryBuildRider(native.Rom) is { } page)
+        {
+            document.Textures.Add(new ModelTexture
+            {
+                Name = name + "_page",
+                PngBytes = ImageWriter.WritePngToMemory(
+                    GbaRiderPage.Size, GbaRiderPage.Size, page.ToRgba()),
+                WrapU = ModelTextureWrap.ClampToEdge,
+                WrapV = ModelTextureWrap.ClampToEdge
+            });
+            pageTexture = document.Textures.Count - 1;
+        }
+
         var mesh = new ModelMesh { Name = name };
         foreach (var group in faces.GroupBy(static f => f.Material).OrderBy(static g => g.Key))
         {
             var materialIndex = document.Materials.Count;
-            document.Materials.Add(new RenderMaterial
-            {
-                Name = $"{name}_m{group.Key:D2}_debug",
-                BaseColor = DiagnosticColour(group.Key)
-            });
+            document.Materials.Add(pageTexture == null
+                ? new RenderMaterial
+                {
+                    Name = $"{name}_m{group.Key:D2}_debug",
+                    BaseColor = DiagnosticColour(group.Key)
+                }
+                : new RenderMaterial
+                {
+                    Name = $"{name}_m{group.Key:D2}",
+                    TextureIndex = pageTexture.Value
+                });
 
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
