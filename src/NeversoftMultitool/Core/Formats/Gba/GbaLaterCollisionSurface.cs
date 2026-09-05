@@ -113,6 +113,17 @@ public static class GbaLaterCollisionSurface
         /// <summary>The index of the 40-byte height object used by this cell.</summary>
         public int HeightSurfaceAt(int x, int y) => CellAt(x, y).HeightSurface;
 
+        /// <summary>
+        ///     The cell record's u16 at +8: the rail-list node this cell starts from, or
+        ///     0xFFFF for none (see <see cref="GbaLaterRailNetwork" />).
+        /// </summary>
+        public int RailListIndexAt(int x, int y)
+        {
+            ValidateCell(x, y);
+            var record = _records[_cellRecordIndex[y * Width + x]];
+            return BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(8, 2));
+        }
+
         public int[] SampleCell(ReadOnlySpan<byte> rom, int x, int y, int samples)
         {
             ValidateCell(x, y);

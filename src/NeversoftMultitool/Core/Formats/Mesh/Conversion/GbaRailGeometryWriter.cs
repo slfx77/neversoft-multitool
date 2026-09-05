@@ -130,7 +130,7 @@ internal static class GbaRailGeometryWriter
         new((float)(worldY * scale), (float)(z * scale), (float)(worldX * scale));
 
     /// <summary>A square-section bar from <paramref name="p0" /> to <paramref name="p1" />.</summary>
-    private static void AddBar(List<ModelVertex> vertices, List<int> indices, Vector3 p0, Vector3 p1, float radius)
+    internal static void AddBar(List<ModelVertex> vertices, List<int> indices, Vector3 p0, Vector3 p1, float radius)
     {
         var axis = Vector3.Normalize(p1 - p0);
         var reference = MathF.Abs(Vector3.Dot(axis, Vector3.UnitY)) > 0.9f ? Vector3.UnitX : Vector3.UnitY;

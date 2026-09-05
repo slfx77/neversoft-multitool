@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
@@ -30,7 +31,7 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
                 "47x37/935/93,44x43/636/93,54x44/1046/102,43x43/741/88," +
                 "54x44/515/41,50x46/948/95,39x47/1022/138,30x20/69/12",
                 "DD4B0474390A5118E0324D764F908FD4A7CD80718BEB4BCADBD2294EF31BBEBB",
-                1836, 124928, 122879, 54637, 3620, 2097, 226,
+                1836, 124928, 122879, 54215, 3620, 2097, 226,
                 "52D5F127F6C8402C4CE61EE2A99774FC1CD9C10093DCE39661AD881AD50F94DE"),
             ["Tony Hawk's Underground (USA, Europe).gba"] = new(
                 "40x40/1024/48,40x40/435/34,40x40/197/22,40x40/961/82," +
@@ -246,7 +247,9 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
         var collision = GbaCollisionRenderer.Render(rom, GbaLaterLevelArt.FindLevels(rom)[0]);
         Assert.NotNull(collision);
         var expected = Expectations[file];
-        Assert.Equal(expected.FirstMeshTriangles, document.TriangleCount);
+        // The surface alone: the rail layer beside it is pinned by its own tests.
+        Assert.Equal(expected.FirstMeshTriangles, GbaLevels.SurfaceTriangles(document));
+        Assert.True(GbaLevels.RailTriangles(document) > 0);
         Assert.Equal(expected.RenderWidth, collision.Value.Width);
         Assert.Equal(expected.RenderHeight, collision.Value.Height);
         Assert.Equal(expected.RenderOmitted, collision.Value.OmittedCells);
