@@ -207,7 +207,10 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
         GbaThps3RiderGeometryWriter.Populate(document, native);
         Assert.Equal(243, document.TriangleCount);
         Assert.Equal(14, document.Materials.Count); // one per material byte
-        Assert.All(document.Materials, m => Assert.EndsWith("_debug", m.Name));
+        // The page is rebuilt from the ROM now, so the materials carry it rather
+        // than the diagnostic colours they used to fall back to.
+        Assert.Single(document.Textures);
+        Assert.All(document.Materials, m => Assert.NotNull(m.TextureIndex));
         Assert.All(document.Meshes.SelectMany(m => m.Primitives).SelectMany(p => p.Vertices), v =>
         {
             Assert.InRange(v.TexCoord.X, 0f, 1f);

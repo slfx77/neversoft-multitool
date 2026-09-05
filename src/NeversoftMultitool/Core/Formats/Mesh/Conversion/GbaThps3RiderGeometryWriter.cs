@@ -1,4 +1,5 @@
 using System.Numerics;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -8,8 +9,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     frame 0 plus the deck at frame 0's deck translation, faces grouped into one
 ///     primitive per material byte. Every corner carries its authored texture
 ///     coordinate (6.2 fixed-point texels of the library's 64×64 page, normalised
-///     by 256), but the page itself is not located in the ROM, so the materials
-///     are <b>diagnostic</b> colours keyed by the material byte, named so, with no
+///     by 256), and the page itself is now rebuilt from the ROM by
+///     <see cref="GbaRiderTexturePage" /> and attached. Where it cannot be built
+///     the materials fall back to <b>diagnostic</b> colours keyed by the material byte, named so, with no
 ///     image. Normals are computed facets (the format stores none). With morph
 ///     targets the same base mesh carries one clip's distinct frames — see
 ///     <see cref="GbaThps3RiderAnimatedWriter" />.
@@ -35,16 +37,41 @@ internal static class GbaThps3RiderGeometryWriter
         var pose = PoseOf(rom, model, StaticFrame);
         var normals = morphTargets == null ? null : AverageVertexNormals(faces, pose);
 
+        // The page the rasterizer samples is composited into IWRAM at load, but it
+        // is rebuildable from the ROM: see GbaRiderTexturePage. Which part list a
+        // given character uses is chosen at runtime, so the first list is a STATED
+        // choice, not a claim about who this is.
+        var page = GbaRiderTexturePage.TryBuild(rom, GbaRiderTexturePage.FirstPartList);
+        int? pageTexture = null;
+        if (page != null)
+        {
+            document.Textures.Add(new ModelTexture
+            {
+                Name = MeshName + "_page",
+                PngBytes = ImageWriter.WritePngToMemory(
+                    GbaRiderPage.Size, GbaRiderPage.Size, page.Value.ToRgba()),
+                WrapU = ModelTextureWrap.ClampToEdge,
+                WrapV = ModelTextureWrap.ClampToEdge
+            });
+            pageTexture = document.Textures.Count - 1;
+        }
+
         var mesh = new ModelMesh { Name = MeshName };
         foreach (var group in faces.GroupBy(static f => f.Material).OrderBy(static g => g.Key))
         {
             var material = group.Key;
             var materialIndex = document.Materials.Count;
-            document.Materials.Add(new RenderMaterial
-            {
-                Name = $"{MeshName}_m{material:D2}_debug",
-                BaseColor = DiagnosticColour(material)
-            });
+            document.Materials.Add(pageTexture == null
+                ? new RenderMaterial
+                {
+                    Name = $"{MeshName}_m{material:D2}_debug",
+                    BaseColor = DiagnosticColour(material)
+                }
+                : new RenderMaterial
+                {
+                    Name = $"{MeshName}_m{material:D2}",
+                    TextureIndex = pageTexture.Value
+                });
 
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
