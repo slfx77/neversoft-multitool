@@ -199,7 +199,8 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         var document = ModelDocument.CreateNative("00_rider", ModelSourceKind.GbaModel, native);
         GbaS3dGeometryWriter.Populate(document, native);
         Assert.Equal(300, document.TriangleCount);
-        Assert.All(document.Materials, m => Assert.EndsWith("_debug", m.Name));
+        // The rider wears its rebuilt page now, so nothing is a diagnostic colour.
+        Assert.All(document.Materials, m => Assert.DoesNotContain("_debug", m.Name, StringComparison.Ordinal));
         Assert.Empty(document.Animations);
         Assert.All(document.Meshes.SelectMany(m => m.Primitives).SelectMany(p => p.Vertices), v =>
         {

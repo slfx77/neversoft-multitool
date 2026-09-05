@@ -48,6 +48,100 @@ public static class GbaLevelArtProjection
     private const int OriginField = 0x64;
 
     /// <summary>
+    ///     THPS3's origin records follow its nine level records: <c>0x240</c> bytes
+    ///     each, opening with the level's id word (<c>0x16F</c>-<c>0x175</c> for
+    ///     levels 0-6, <c>0x177</c> for Training, 0 for the empty ninth) and holding
+    ///     the origin at <c>+0x238/+0x23C</c> as 20.12 raw units (px = raw / 256).
+    ///     The loader at <c>0x0800DC0C</c> copies them to <c>0x0200015C/0x02000160</c>
+    ///     and every sprite projection adds them. Level 8's record is empty and the
+    ///     game draws it with Foundry's.
+    /// </summary>
+    public const int Thps3OriginRecordStride = 0x240;
+
+    public const int Thps3OriginField = 0x238;
+    public const int Thps3LevelIdBase = 0x16F;
+    public const int Thps3LevelIdEnd = 0x180;
+    public const int Thps3LevelCount = 9;
+
+    /// <summary>
+    ///     THPS4 keeps a <c>0x1624</c>-byte record per parent slot at
+    ///     <see cref="Thps4OriginTable" /> with the origin at <c>+0x161C/+0x1620</c>;
+    ///     the loader at <c>0x0801D64A</c> reads it into <c>0x02000540/0x02000544</c>
+    ///     for six projection sites. The slot is the level's index in the parent
+    ///     table at <see cref="Thps4ParentTable" /> (stride <c>0x3C</c>). Slots 1-6
+    ///     carry exactly THPS3's levels 2-7 origins, the ported levels.
+    /// </summary>
+    public const int Thps4OriginTable = 0x080B1360;
+
+    public const int Thps4OriginRecordStride = 0x1624;
+    public const int Thps4OriginField = 0x161C;
+    public const int Thps4ParentTable = 0x080B0D98;
+    public const int Thps4ParentRecordStride = 0x3C;
+    public const int Thps4SlotCount = 9;
+
+    private const uint RomBase = 0x08000000;
+    private const int RawPerPixel = 256;
+    private const int MinOriginPixels = -1024;
+    private const int MaxOriginPixels = 8192;
+    private const string Thps4GameCode = "AT6E";
+
+    /// <summary>
+    ///     THPS3's stored origin for a level, in pixels; level 8 falls back to level
+    ///     0's the way the game does. Null when the record does not carry its id.
+    /// </summary>
+    public static (double X, double Y)? TryReadThps3Origin(ReadOnlySpan<byte> rom, GbaThps3LevelArt.Thps3Level level)
+    {
+        var table = level.LevelRecordOffset - level.Index * GbaThps3LevelArt.LevelRecordStride
+                    + Thps3LevelCount * GbaThps3LevelArt.LevelRecordStride;
+        foreach (var index in new[] { level.Index, 0 })
+        {
+            var record = table + index * Thps3OriginRecordStride;
+            if (record < 0 || record + Thps3OriginRecordStride > rom.Length)
+                return null;
+            var id = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(record, 4));
+            if (id < Thps3LevelIdBase || id >= Thps3LevelIdEnd)
+                continue;
+            var origin = ReadRawOrigin(rom, record + Thps3OriginField);
+            if (origin != null)
+                return origin;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     THPS4's stored origin for a level, in pixels, or null on any other cart
+    ///     or when the level's parent record is not a slot of the parent table.
+    /// </summary>
+    public static (double X, double Y)? TryReadThps4Origin(ReadOnlySpan<byte> rom, GbaLaterLevelArt.LaterLevel level)
+    {
+        if (rom.Length < 0xB0 || System.Text.Encoding.ASCII.GetString(rom.Slice(0xAC, 4)) != Thps4GameCode)
+            return null;
+        var parentTable = Thps4ParentTable - (int)RomBase;
+        var delta = level.LevelRecordOffset - parentTable;
+        if (delta < 0 || delta % Thps4ParentRecordStride != 0)
+            return null;
+        var slot = delta / Thps4ParentRecordStride;
+        if (slot >= Thps4SlotCount)
+            return null;
+        var record = Thps4OriginTable - (int)RomBase + slot * Thps4OriginRecordStride;
+        if (record + Thps4OriginRecordStride > rom.Length)
+            return null;
+        return ReadRawOrigin(rom, record + Thps4OriginField);
+    }
+
+    private static (double X, double Y)? ReadRawOrigin(ReadOnlySpan<byte> rom, int at)
+    {
+        var x = BinaryPrimitives.ReadInt32LittleEndian(rom.Slice(at, 4));
+        var y = BinaryPrimitives.ReadInt32LittleEndian(rom.Slice(at + 4, 4));
+        var px = x / (double)RawPerPixel;
+        var py = y / (double)RawPerPixel;
+        if (px is < MinOriginPixels or > MaxOriginPixels || py is < MinOriginPixels or > MaxOriginPixels)
+            return null;
+        return (px, py);
+    }
+
+    /// <summary>
     ///     The level's art origin in whole pixels, or null when the record does not
     ///     reach far enough to carry one.
     /// </summary>

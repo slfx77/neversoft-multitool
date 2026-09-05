@@ -2142,6 +2142,84 @@ material's slot-3 handler through `GbaThumbCpu` over a fine sample of the cell
 and read back where it returns a line, exactly as the height functions are run
 today.
 
+### THPS3 through Sk8land share ONE rail system, and all five ship rails (2026-09-05)
+
+THPS2's placement/profile tables do not exist in the later carts (a shape scan
+re-finds THPS2's own and nothing else). What they have instead is read out of
+the engine and closes exactly. A cell record's **u16 at `+8`** — THPS3's
+"detail" word, unnamed in the later parser — is an index into a pool of 8-byte
+`{rail*, next*}` list nodes, or `0xFFFF` for none; the pool is the collision
+header's `+0x1C` pointer on THPS4-Sk8land and the level record's `+0x48` on
+THPS3. The walker (THPS4 `0x0800D5D4`, THPS3 `0x080082C8`, THUG `0x0803F37A`,
+THUG2 `0x0804F41A`, Sk8land `0x0804D79A`) computes the cell from the skater's
+position, walks the list, gates each rail on a runtime enable byte indexed by
+`flags >> 8`, and calls the rail's own **snap handler** through a `bx r4` thunk
+with a tolerance (`0x6C0` to acquire, `0x300` to hold). A **rail is 48 bytes**:
+`{snapHandler, tangentHandler, u32 flags, P0.xyz, P1.xyz, C.xyz}` in signed
+20.12 world units (`0x3000` per cell).
+
+The handler pairs, read from THPS4's code and confirmed by geometry in every cart:
+
+| pair | THPS3 | THPS4 | THUG | THUG2 | Sk8land | invariant |
+|---|---|---|---|---|---|---|
+| line P0-P1 (C = midpoint residue) | 1806 | 1861 | 2267 | 2061 | 2451 | C == mid 1805 / 1825 / 2267 / 2061 / 2451 |
+| quarter-ellipse arc about corner C | 423 | 268 | 217 | 277 | 461 | C == corner 422 / 227 / 217 / 276 / 434 |
+| ground-following line (z from the height query) | 23 | 10 | 4 | 16 | 162 | |
+| gated line (flags 4) | 12 | 0 | 12 | 15 | 16 | |
+| point at C (flags 5, the hydrant gaps) | 0 | 0 | 0 | 58 | 52 | |
+| arc variant | 6 | 0 | 1 | 0 | 11 | |
+
+Snap-handler addresses (THUMB bit set as stored): THPS3 line `0x08006251` arc
+`0x08006559` ground `0x080069B9` gated `0x08006C19` variant `0x08006749`; THPS4
+`0x0800B5A5` / `0x0800B8AD` / `0x0800BCC9`; THUG `0x0802EC39` / `0x0802EF79` /
+`0x0802F459` / `0x0802F6B9` / `0x0802F1BD`; THUG2 `0x0803DAED` / `0x0803DE2D` /
+`0x0803E321` / `0x0803E5E5`, point `0x0803E5A1`; Sk8land `0x08039931` /
+`0x08039C79` / `0x0803A179` / `0x0803A451`, point `0x0803A405`, variant
+`0x08039EC1`.
+
+**Closure, re-derived independently of the agent that found it:** in every
+level of all five carts the node pool is exactly `maxIndex + 1` contiguous
+nodes, all of which the cells' lists walk; every rail pointer lands in ROM;
+every endpoint lies inside its grid (2,270 / 2,139 / 2,501 / 2,427 / 3,153
+rails over 9 / 9 / 11 / 8 / 15 headers, including a few unreferenced test
+grids). The control: GRIND-gap trigger volumes from each cart's own gap table
+sit a median 0.12-0.31 world units from a rail polyline (84-96% within half a
+cell) against 2.1-4.1 units for random points (22-39%). The same cell record's
+u16 at `+6`, which the shipped parser calls the material, is likewise an index
+into the header's `+0x18` pool of trigger-volume nodes (28/32-byte volumes) —
+noted, not yet decoded.
+
+**Shipped** as `GbaLaterRailNetwork` + `GbaLaterRailGeometryWriter`: lines,
+arcs (the quarter ellipse), ground lines (sampled from the collision surface),
+and point posts, on by default; rails with a non-zero enable index or the gated
+pair go behind a default-off "conditional" group. An arc record whose centre is
+not a corner is drawn as its chord and counted. Not read out: the enable
+tables' meaning per index, and the arc variant's exact curve (drawn as an arc
+where its centre is a corner).
+
+### THPS3 and THPS4 store their art origins, and now register exactly (2026-09-05)
+
+The silhouette fit was the wrong instrument; the field was in the loader.
+**THPS3:** `0x0800DC0C`-`0x0800DC2E` reads `0x080B1840 + level*0x240 + {0x238,
+0x23C}` — a `0x240`-byte record per level, right after the nine `0x70` level
+records, opening with the level's id word (`0x16F`-`0x175`, then `0x177` for Training; `0x176` is the unused Foundry-extra) — into
+`0x0200015C/0x02000160`, and the sprite projection (`0x08001BF4`, `0x08001C08`
+and six more sites) computes `screenX = ((wy - wx) + ox - camX) >> 8`,
+`screenY = (((wx + wy) >> 1) - z + oy - camY) >> 8`: THPS2's transform, with the
+origin in 20.12 (px = raw / 256). Origins: Foundry (768,1000), Suburbia
+(2400,856), Rio (1727,152), Airport (1775,320), L.A. (2016,0), Tokyo
+(1776,1000), The Zone (2560,999), Training (767,999); level 8's record is zero
+and the game draws it with Foundry's. Live-cell corners land in-canvas
+96.5-100% through the stored origin against 86% through (0,0).
+**THPS4:** the loader `0x0801D64A` reads `0x080B1360 + slot*0x1624 + {0x161C,
+0x1620}` (slot = the parent's index in the `0x3C` table at `0x080B0D98`) into
+`0x02000540/0x02000544` for six projection sites; slots 1-6 are exactly THPS3's
+levels 2-7 origins, the ported levels. **THUG, THUG2 and Sk8land:** the
+projection idiom occurs nowhere in their THUMB code (the same scans recover
+THPS3's and THPS4's sites), so their origin is in the IWRAM-copied ARM blob or
+runtime state, and they stay centred. Shipped in `GbaLevelArtProjection`; the
+writer now registers THPS3 and THPS4 exactly and culls their undrawn quads.
+
 ### GAX audio reaches the Audio tab (2026-09-05)
 
 `GbaGaxCatalog` (Core) presents a ROM as songs-then-samples with the CLI's own
@@ -2156,14 +2234,14 @@ children of the ROM, previews one, and converts a ROM to `<stem>/song_NN.wav` +
 1. **The rider texture pages** — all six Vicarious Visions carts ship textured.
    Left: the later carts' decal fixed-add rule, and a live capture of a THUG-line
    page to make those rebuilds live-verified as THPS3's is.
-1b. **The rest of the rails** — the placed-rail table is drawn; the grindable
+1b. **The rest of THPS2's rails** — the placed-rail table is drawn; the grindable
    edges the other materials' slot-3 handlers imply (ledges, copings, School II's
-   handrails) need those handlers executed through `GbaThumbCpu`. The later carts'
-   rail systems are unlocated.
-2. **Exact THPS3-through-Sk8land art/collision registration.** Their visible art
-   and collision geometry are both decoded, but no stored art origin has been
-   proven. Current GLB UVs centre the isometric projection as an explicitly
-   approximate preview and never use art alpha to remove real collision quads.
+   handrails) need those handlers executed through `GbaThumbCpu`. The later
+   carts' rails all ship; their trigger-volume pool (cell `+6`) is next.
+2. **Exact THUG/THUG2/Sk8land art/collision registration.** THPS3 and THPS4 now
+   register through their stored origins; the three later carts keep theirs
+   outside THUMB code (the IWRAM-copied ARM blob is the next place to read) and
+   stay centred, never using art alpha to remove real collision quads.
 3. **THPS3 live-state collision contributions.** The parser labels every cell
    whose height accessor reads a live object/player manager and evaluates it in a
    deterministic empty-scene state. A runtime capture/import path could reproduce

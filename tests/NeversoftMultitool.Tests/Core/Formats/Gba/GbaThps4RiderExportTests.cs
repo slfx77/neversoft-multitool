@@ -64,7 +64,8 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         var stat = parser.Parse(Request(null));
         Assert.Equal(239, stat.TriangleCount);
         Assert.Empty(stat.Animations);
-        Assert.All(stat.Materials, m => Assert.EndsWith("_debug", m.Name));
+        // The rider wears its rebuilt page now, so nothing is a diagnostic colour.
+        Assert.All(stat.Materials, m => Assert.DoesNotContain("_debug", m.Name, StringComparison.Ordinal));
         Assert.All(stat.Meshes.SelectMany(m => m.Primitives).SelectMany(p => p.Vertices), v =>
         {
             Assert.InRange(v.TexCoord.X, 0f, 1f);

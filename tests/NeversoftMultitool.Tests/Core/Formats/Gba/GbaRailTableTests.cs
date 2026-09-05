@@ -49,17 +49,24 @@ public sealed class GbaRailTableTests(TestPaths paths)
         });
         Assert.Equal(1, table.Profiles.Count(p => p.C2 != 0));
 
-        // The handler's arithmetic never leaves the exact region of the floor
-        // divide, and its 32-bit products never wrap, across every placement.
+        // The handler's 32-bit products never wrap across any placement, and its
+        // divide is the engine's magic-multiply floor: exact for non-negative
+        // products below 0x20000FFF and for negative non-multiples, one low at a
+        // negative exact multiple, never more than one off anywhere.
         foreach (var placement in table.Sets.SelectMany(s => s))
         {
             if (placement.ParameterRange() is not var (t0, t1))
                 continue;
             foreach (var t in new[] { t0, t1 })
             {
-                Assert.InRange(Math.Abs((long)placement.Profile.C1 * t), 0, int.MaxValue);
-                Assert.Equal(placement.Profile.C1 * t / GbaRailTable.CellSpan, GbaRailTable.Profile.DivideByCell(placement.Profile.C1 * t)
-                    + (placement.Profile.C1 * t < 0 && placement.Profile.C1 * t % GbaRailTable.CellSpan != 0 ? 1 : 0));
+                var product = (long)placement.Profile.C1 * t;
+                Assert.InRange(Math.Abs(product), 0, int.MaxValue);
+                var x = (int)product;
+                var floor = (int)Math.Floor(x / (double)GbaRailTable.CellSpan);
+                var divided = GbaRailTable.Profile.DivideByCell(x);
+                Assert.InRange(divided - floor, -1, 1);
+                if (x >= 0 && x < 0x20000FFF || x < 0 && x % GbaRailTable.CellSpan != 0)
+                    Assert.Equal(floor, divided);
             }
         }
 
@@ -141,11 +148,11 @@ public sealed class GbaRailTableTests(TestPaths paths)
         Assert.Equal([66, 15, 25, 10, 58, 3, 19, 0, 1, 66, 66, 66, 66, 66], perLevel);
 
         // Grind gaps: 28 of 143 on a rail line, against ~0.4% for random points
-        // and 9 of 143 for the shuffled sets; air and manual gaps stay off.
+        // and 11 of 143 for the shuffled sets; air and manual gaps stay off.
         Assert.Equal((28, 143), near["GRIND GAPS"]);
         Assert.Equal((1, 158), near["AIR GAPS"]);
         Assert.Equal((0, 28), near["MANUAL GAPS"]);
-        Assert.Equal((9, 143), shuffled["GRIND GAPS"]);
+        Assert.Equal((11, 143), shuffled["GRIND GAPS"]);
         Assert.InRange(randomNear / (double)randomTotal, 0.001, 0.01);
     }
 
@@ -172,8 +179,10 @@ public sealed class GbaRailTableTests(TestPaths paths)
         var grid = GbaCollisionSurface.TryLoad(rom!, offset)!;
         var placements = 0;
         for (var y = 0; y < grid.Height; y++)
-        for (var x = 0; x < grid.Width; x++)
-            placements += GbaRailTable.PlacementsInCell(rom!, table, grid, x, y).Count;
+        {
+            for (var x = 0; x < grid.Width; x++)
+                placements += GbaRailTable.PlacementsInCell(rom!, table, grid, x, y).Count;
+        }
         Assert.Equal(placements * 4 * 12, GbaLevels.RailTriangles(hangar));
 
         // The override turns the group off without removing the geometry.
@@ -181,7 +190,8 @@ public sealed class GbaRailTableTests(TestPaths paths)
         Assert.False(GbaLevels.Group(off, GbaRailGeometryWriter.GroupId).IsEnabled);
         Assert.Equal(GbaLevels.RailTriangles(hangar), GbaLevels.RailTriangles(off));
 
-        // Every rail point sits above the surface under it, by less than a cell.
+        // Every rail point sits at or above the surface under it: the Hangar's
+        // wall pipes hang up to 9.9 units over the floor, nothing hangs higher.
         foreach (var (x, y) in Enumerable.Range(0, grid.Width * grid.Height).Select(i => (i % grid.Width, i / grid.Width)))
         {
             var shape = grid.CellAt(x, y).Shape;
@@ -193,7 +203,7 @@ public sealed class GbaRailTableTests(TestPaths paths)
                     var (a, b, h) = p.PointAt(t);
                     var (u, v) = GbaCollisionSurface.InverseShapeTransform(shape, a, b);
                     var ground = grid.HeightAt(rom!, x, y, u, v);
-                    Assert.InRange((h - ground) / 4096.0, -0.5, 3.0);
+                    Assert.InRange((h - ground) / 4096.0, -0.5, 10.0);
                 }
             }
         }

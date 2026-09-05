@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
+using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
@@ -158,7 +159,11 @@ public sealed class GbaThps3CollisionSurfaceTests(TestPaths paths)
         var document = ModelDocument.CreateNative("foundry", ModelSourceKind.GbaLevel, native);
         GbaLevelGeometryWriter.Populate(document, native);
 
-        Assert.Equal(21_790, document.TriangleCount);
+        // The surface alone: the rail layer beside it is pinned by its own tests.
+        // 21,790 with the centred projection; the stored origin registers the art
+        // exactly and lets 60 undrawn quads go, as THPS2's does.
+        Assert.Equal(21_550, GbaLevels.SurfaceTriangles(document));
+        Assert.True(GbaLevels.RailTriangles(document) > 0);
         Assert.Single(document.Materials);
         Assert.Single(document.Textures);
         Assert.True(document.Textures[0].PngBytes?.Length > 1_000);

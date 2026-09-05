@@ -20,10 +20,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     projection is the iso view direction, so front-facing surfaces are textured
 ///     exactly; surfaces the iso view grazes (steep walls parallel to the view)
 ///     stretch their art strip, which is the honest limit of a single pre-rendered
-///     view. THPS3 through American Sk8land use the same isometric basis, but no
-///     equivalent stored origin has yet been identified; their projected collision
-///     bounds are centred on the art canvas. Vertical skirts between cells make
-///     ledges and walls solid.</para>
+///     view. THPS3 and THPS4 store their origins too — in a table after THPS3's
+///     level records and in THPS4's per-slot records (see
+///     <see cref="GbaLevelArtProjection" />) — so they register exactly as well;
+///     THUG, THUG2 and Sk8land keep no such field in their THUMB code, so their
+///     projected collision bounds are centred on the art canvas. Vertical skirts
+///     between cells make ledges and walls solid.</para>
 ///
 ///     <para>The one-cell out-of-bounds kill-wall ring (base height above
 ///     <see cref="GbaCollisionRenderer.OutOfBoundsHeight" />) is omitted, exactly as
@@ -119,12 +121,17 @@ internal static class GbaLevelGeometryWriter
             TextureIndex = document.Textures.Count - 1
         });
 
-        // THPS2 stores the exact art origin, so its transparency can safely remove
-        // collision quads the authored isometric view never draws (School II has a
-        // deep notch between its building wings). THPS3/later origins are not decoded:
-        // its centred projection is useful as a texture preview, but must never be
-        // allowed to delete real collision geometry.
-        var hasExactArtOrigin = later == null && thps3 == null;
+        // THPS2, THPS3 and THPS4 store the exact art origin, so their transparency
+        // can safely remove collision quads the authored isometric view never draws
+        // (School II has a deep notch between its building wings). The THUG family's
+        // origin is not decoded: its centred projection is useful as a texture
+        // preview, but must never be allowed to delete real collision geometry.
+        var exactOrigin = later is { } laterForOrigin
+            ? GbaLevelArtProjection.TryReadThps4Origin(rom, laterForOrigin)
+            : thps3 is { } thps3ForOrigin
+                ? GbaLevelArtProjection.TryReadThps3Origin(rom, thps3ForOrigin)
+                : GbaLevelArtProjection.TryReadOrigin(rom, trueRecord);
+        var hasExactArtOrigin = exactOrigin != null;
         var undrawn = hasExactArtOrigin
             ? GbaLevelArtCoverage.BuildUndrawnMask(art.Rgba, art.Width, art.Height)
             : null;
@@ -166,10 +173,7 @@ internal static class GbaLevelGeometryWriter
             heights[index] = values;
         }
 
-        var origin = hasExactArtOrigin
-            ? GbaLevelArtProjection.TryReadOrigin(rom, trueRecord)
-              ?? throw new InvalidDataException("The level record carries no art origin")
-            : CentreProjectionOnArt(grid, heights, live, art);
+        var origin = exactOrigin ?? CentreProjectionOnArt(grid, heights, live, art);
 
         var vertices = new List<ModelVertex>();
         var indices = new List<int>();
@@ -267,9 +271,18 @@ internal static class GbaLevelGeometryWriter
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, native.LevelName, mesh);
 
+        // The rails are level geometry the game plays, so they are on unless the
+        // caller turns them off; the runtime-gated ones stay off until asked for.
+        var showRails = visibilityOverrides == null
+                        || !visibilityOverrides.TryGetValue(GbaRailGeometryWriter.GroupId, out var railsOn)
+                        || railsOn;
+        var showConditionalRails = visibilityOverrides != null
+                                   && visibilityOverrides.TryGetValue(GbaLaterRailGeometryWriter.ConditionalGroupId, out var conditionalOn)
+                                   && conditionalOn;
+
         // The entity table is THPS2's, and so is the concrete grid that can answer a
         // height query at an exact point, so the marker layer keys on that grid type
-        // rather than on a cart name.
+        // rather than on a cart name. Each cart family keeps its rails its own way.
         if (grid is GbaCollisionSurface.Grid thps2Grid)
         {
             var showEntities = visibilityOverrides != null
@@ -277,13 +290,19 @@ internal static class GbaLevelGeometryWriter
                                && entitiesOn;
             GbaLevelEntityMarkers.Populate(
                 document, rom, trueRecord, thps2Grid, materialIndex, Scale, showEntities);
-
-            // The rails are level geometry the game plays, so they are on unless
-            // the caller turns them off.
-            var showRails = visibilityOverrides == null
-                            || !visibilityOverrides.TryGetValue(GbaRailGeometryWriter.GroupId, out var railsOn)
-                            || railsOn;
             GbaRailGeometryWriter.Populate(document, rom, thps2Grid, materialIndex, Scale, showRails);
+        }
+        else if (grid is GbaLaterCollisionSurface.Grid laterGrid
+                 && GbaLaterRailNetwork.Read(rom, laterGrid) is { } laterRails)
+        {
+            GbaLaterRailGeometryWriter.Populate(
+                document, rom, laterRails, grid, materialIndex, Scale, showRails, showConditionalRails);
+        }
+        else if (grid is GbaThps3CollisionSurface.Grid thps3Grid
+                 && GbaLaterRailNetwork.Read(rom, thps3Grid) is { } thps3Rails)
+        {
+            GbaLaterRailGeometryWriter.Populate(
+                document, rom, thps3Rails, grid, materialIndex, Scale, showRails, showConditionalRails);
         }
 
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
