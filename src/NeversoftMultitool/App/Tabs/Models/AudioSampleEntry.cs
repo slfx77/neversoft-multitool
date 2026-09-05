@@ -1,3 +1,5 @@
+using NeversoftMultitool.Core.Formats.Audio.Gba;
+
 namespace NeversoftMultitool;
 
 /// <summary>
@@ -18,6 +20,9 @@ public sealed class AudioSampleEntry : IListEntry
 
     /// <summary>The exact sheet whose cue produced this row.</summary>
     internal AudioCueSheetBinding? CueSheet { get; init; }
+
+    /// <summary>The GAX catalog row this child is, when the parent is a GBA ROM.</summary>
+    internal GbaGaxEntry? GaxEntry { get; init; }
 
     public required string Encoding { get; init; }
     public required int SampleRate { get; init; }
