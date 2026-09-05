@@ -1949,11 +1949,58 @@ wrong id mapping scores zero, so this is a decode rather than a fit; the three t
 match are the parts this character shares with that list, which is also why the
 other five do not.
 
-**Left to ship textured riders:** the palette-base allocator (bases are per
-DISTINCT palette — part 5 at 140, parts 0 and 2 sharing 164 = 140+24 — and a plain
-accumulate-from-128 in list order does not reproduce them, so the caller's running
-sum at `0x0802D05E`-`0x0802D074` needs reading), and which part list belongs to a
-given character. Both are checkable against the captured page byte for byte.
+### The palette base, and what the layout record's fifth word is
+
+Reading the caller's prologue settles both. `0x0802D012` takes the part id, scales
+it by 20 and indexes the layout table; `0x0802D020` loads the record's FIFTH word
+and uses it two ways — as an index into a second array at **`0x08168138`**, and as
+the COUNT of words to add up. `0x0802D02A` seeds the accumulator with **128**. So:
+
+```
+paletteBase = 128 + sum(paletteSizes[0 .. fifthWord-1])
+paletteSizes @ 0x08168138 = 12, 24, 24, 8, 8, 4, 28, 8, 12, ...
+```
+
+The fifth word is a **prefix index into the palette-size array**, not an id — which
+is why two parts that share a palette (0 and 2, both fifth = 2) get the same base,
+and why the bases are not a hash: identical palettes can sum identically while
+sitting at different bases.
+
+Checked against all four traced blits: part 5 → 140, parts 0 and 2 → 164, part 10 →
+208, every one exact. (The 208 blit is part 10, whose rectangle is the 21×42 one
+the trace actually carried; attributing it to part 8 was the last error here.)
+
+**Everything needed to rebuild a page statically is now in hand:** the layout table
+(record index = part id), the size array and the 128 seed for the base, the
+per-character part list, and LZ77 art with its own palette in front of it. Page
+pixel = `base + art[j*w + i]`, and OBJ palette entries `base .. base+n-1` are that
+part's colours. What is still runtime-selected is which part list a given character
+uses. **SHIPPED** as `Core/Formats/Gba/GbaRiderTexturePage.cs`: the THPS3 rider now
+exports wearing its own skin.
+
+### The parts come in TWO storage forms, and the header says which
+
+A part is either a BIOS LZ77 stream expanding to one byte per texel (header type
+`0x10`), or the dispatcher's RAW case (type `0x00`) carrying **two texels per byte,
+high nibble first**, `size - 4` bytes at `art + 4`. The nibble order is measured,
+not chosen: against the captured page, high-first reproduces every row of all five
+raw parts of one character and low-first reproduces one row in eleven. With both
+forms decoded, all eight of that character's parts reconstruct byte for byte.
+
+### THPS4 does the same thing with its own writer (next step)
+
+THPS4's page is written from ROM `0x080045A4` (the hit lands at `0x0800460C`
+inside its unrolled body), called from `0x0803DAF6`, with the page base in `r8` =
+`0x030033E4` — the address the render job states. It is the same shape: `dst =
+base + src`, the caller carries the identical prefix-sum loop, and `r0` at the
+write held 164 and 174, palette bases in the same range. Two differences to
+transcribe: the seed is `0xA0` (160, not 128), and the copy is
+transparency-aware — it skips a source byte of 0 instead of writing it, so index 0
+is a hole rather than a colour. The writer walks 64 bytes per row (`cmp r2,#0x3F`),
+so THPS4's parts look like full-width strips rather than THPS3's rectangles. Its
+layout and size tables still need locating; the THPS3 layout shape is NOT present
+in THPS4, THUG, THUG2 or Sk8land (a scan for a non-overlapping 20-byte-record
+partition of a 64x64 page finds none), so each later cart needs its own trap.
 
 **A BizHawk 2.6.3 gotcha that invalidates earlier negatives:** this build appears
 to keep only ONE memory-write callback live. Thirteen watches registered fine
