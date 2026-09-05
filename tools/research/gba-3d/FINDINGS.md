@@ -2246,9 +2246,19 @@ children of the ROM, previews one, and converts a ROM to `<stem>/song_NN.wav` +
    whose height accessor reads a live object/player manager and evaluates it in a
    deterministic empty-scene state. A runtime capture/import path could reproduce
    moving or optional geometry instead of only its authored base.
-4. **Downhill Jam rider and placed-object completion.** Emit animated GLB tracks from the decoded
-   pose frames, decode the packed normals and palette/ramp binding, and locate
-   the meshes/references behind the course's bounded 16-byte object records.
+4. **Downhill Jam rider skins and placed objects** — FOUND, not yet built: the
+   cart has a 341-entry resource table at `0x087395E8` (`{kind 1 | 0x12345678,
+   size, rel, 0}`, data at `table + rel - 4`; resolver `0x08004244`); model k is
+   resource `0x10E + 2k` and its SKIN `0x10F + 2k`, an LZSS stream (LSB-first
+   flags, 12-bit ring, seed `0xFEE`, `0x20` prefill; decoder `0x08000FC0`) that
+   expands to exactly `0x600` bytes = a 256-entry BGR555 palette (48 used) then
+   a 32x32 8bpp page, reproducing the frame-4800 capture's page at IWRAM
+   `0x03005AF4` 1024/1024. Face byte 3 bit 7 set = FLAT colour (bit 5 =
+   double-sided), clear = textured — the shipped rule is inverted. Placed
+   objects are sprites (dispatcher `0x0801BE60`, sheets in resources
+   `0x11`-`0x17`, BG palette 240-255 from resource `0x2C`). Also on record: a
+   THPS3 gate-hook polarity error (19 cells: `HookThps3ObjectIdExists` should
+   return `r1 & 1` for a fresh game).
 5. **Lower-priority THPS2 fidelity work.** Decode the skater u16 normal encoding,
    the 0x80 face flag and clipless sibling mesh; finish remaining HUD/font/sprite
    palette binding and the minority detail-plane residue.
