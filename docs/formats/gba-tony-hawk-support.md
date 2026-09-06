@@ -129,8 +129,11 @@ separates the two is the GBA's own 160-pixel screen height, a backdrop being
 wider than the display only when it scrolls. THPS3 yields a skate-shop interior,
 THPS4 the Vicarious Visions logo, THUG a city skyline and two menu plates,
 THUG2 a menu plate and Sk8land a Los Angeles street. Every cartridge in the line
-yields front-end art: 13 / 1 / 1 / 3 / 1 / 1 / 68. The desktop **Texture** tab
-lists and extracts whichever of these a `.gba` holds.
+yields front-end art: 13 / 1 / 1 / 3 / 1 / 1 / 68. Downhill Jam additionally
+yields its destructible street props — a trash can, a traffic cone, a
+barricade, a fire hydrant and a mailbox, each with the four frames of its own
+destruction — bound to their object types by the engine's own dispatcher. The
+desktop **Texture** tab lists and extracts whichever of these a `.gba` holds.
 
 Audio is reachable from the CLI and from the desktop Audio tab for all seven
 games. The tab lists a GAX ROM as one expandable row whose children are its
