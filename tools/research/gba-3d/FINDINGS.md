@@ -2406,6 +2406,43 @@ are on a fresh game, instead of standing open as playfield floor. Nothing else
 in the census moves: the runtime-dependent object and cell counts, the retained
 per-level maxima and seven of the nine levels are unchanged.
 
+## OPEN (2026-09-06): the later carts' S-K-A-T-E and C-O-M-B-O letters are not extracted
+
+Reported by the user, and the cartridges say so themselves. Goal text in THUG2:
+"Collect the S-K-A-T-E letters I've hidden around the level" and "see if you can
+find all of the C-O-M-B-O letters in one trick". String census over the line —
+`S-K-A-T-E` / `C-O-M-B-O`: THPS2 2/0, THPS3 1/0, THPS4 1/1, THUG 2/2, THUG2 9/9
+(plus 3 x "COMBO LETTER"), Sk8land 2/2, DHJ 0/0. So every cart from THPS4 on
+ships both letter words; THPS2 and THPS3 ship SKATE only.
+
+**What ships today.** THPS2 places its entity table and groups the markers by the
+gap table's categories, with every non-gap record flattened into one
+`COLLECTIBLES` group. That flattening loses real structure: the type word's bits
+28-29 are a class selector (the engine masks with `0xCFFFFFFF` at `0x0801D830`),
+and the census splits THPS2's collectibles into **three** classes — one with ids
+0-4 appearing exactly once per level, one at `0x20000000 | 0..4` also once per
+level, and one at `0x30000005..7`. Hangar has 24 collectibles across those
+classes. THPS3 through Sk8land place **nothing**: their levels export as surface
+plus rails only.
+
+**The later carts' table is located but not decoded.** The collision complex's
+0x30-byte header carries ten pointers and only four are consumed — grid (+0x08),
+records (+0x0C), surfaces (+0x10) and the rail node pool (+0x1C). **`+0x24` is a
+per-level placement table** of 12-byte records `{u16 id, u16 set, u16 x, u16 y,
+s16 z, u16 0}`, 40-60 records per level, every coordinate inside the level's own
+grid and z signed about zero. Its shape is strikingly uniform: in **all seven**
+THUG2 levels there are exactly **two sets each holding ids 0-9**, spread right
+across the map, alongside a handful of higher ids (53 appears once in every set).
+Ten items x two sets is the right shape for two five-letter words, or for one
+ten-letter layout per difficulty tier.
+
+**Not claimed:** which id range is SKATE and which is COMBO, what `set` selects,
+and where the letter sprite art lives — the sibling unread pointers (`+0x14`,
+`+0x18`, `+0x20`, `+0x28`, `+0x2C`) hold further structured level data but no
+obvious tile blocks. Settle the id->letter mapping against the goal table that
+owns the text before emitting anything, and do not label a marker "S" on the
+strength of the count alone.
+
 ## Next steps (current, in order)
 
 1. **The rider texture pages** — all six Vicarious Visions carts ship textured.
