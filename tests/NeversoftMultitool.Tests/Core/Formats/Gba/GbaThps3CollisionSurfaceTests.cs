@@ -117,7 +117,7 @@ public sealed class GbaThps3CollisionSurfaceTests(TestPaths paths)
         Assert.Equal(15_756, cells);
         var hash = Convert.ToHexString(digest.GetHashAndReset());
         Assert.Equal("54,213,58,54,154,39,116,16,27", string.Join(',', seenCounts));
-        Assert.Equal("9160B83902DC22C80CDB194FED53358711A394DDE70E47738E991386AB333A62", hash);
+        Assert.Equal("85E3E75F80489AAF34EC39551D109814592FC309C57ADB9EF71447482D012D5B", hash);
         Assert.Equal("0,8,1,5,10,0,18,0,0", string.Join(',', runtimeObjectCounts));
         Assert.Equal("0,179,196,28,259,0,43,0,0", string.Join(',', runtimeCellCounts));
 
@@ -127,9 +127,16 @@ public sealed class GbaThps3CollisionSurfaceTests(TestPaths paths)
         // never silently eat authored playfield geometry.
         Assert.Equal("79872,91136,34816,83968,66560,118784,83968,65536,0",
             string.Join(',', highestAtOrBelowThirty));
-        Assert.Equal("204800,256000,256000,256000,182272,220933,256000,256000,151551",
+        Assert.Equal("204800,217088,256000,217088,182272,220933,256000,256000,151551",
             string.Join(',', lowestAboveThirty));
-        Assert.Equal("218,511,512,859,492,160,201,42,302", string.Join(',', aboveThirtyCounts));
+        // Suburbia gains 15 omitted cells and Airport 4 -- the 19 cells whose
+        // height object asks whether a named level object is present. The cart's
+        // own accessor answers that with the id's low bit in an empty scene, not
+        // with a flat false, so those gates now read closed as they do on a fresh
+        // game instead of standing open. Nothing else in this census moves: the
+        // runtime-dependent counts, the retained maxima and seven of the nine
+        // levels are unchanged.
+        Assert.Equal("218,526,512,863,492,160,201,42,302", string.Join(',', aboveThirtyCounts));
     }
 
     [Fact]

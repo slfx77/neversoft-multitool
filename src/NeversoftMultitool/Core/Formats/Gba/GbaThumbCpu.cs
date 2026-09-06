@@ -59,10 +59,12 @@ internal sealed class GbaThumbCpu
     // span. The level query and several interpolating height objects share it.
     private const uint HookThps3DivideByCell = 0x080004E0;
 
-    // Two THPS3 height-object types consult live gameplay state: one asks the
-    // dynamic-geometry manager for a height and one tests whether a named level
-    // object exists. An offline level has neither live manager, so these hooks
-    // model the same false result returned by an empty runtime scene.
+    // Three THPS3 height-object types consult live gameplay state: one asks the
+    // dynamic-geometry manager for a height and two test whether a named level
+    // object is currently present. An offline level has no live manager, so these
+    // hooks model an empty runtime scene -- which is not the same as returning
+    // false everywhere: see HookThps3ObjectIdExists, whose caller states the
+    // answer it wants in the id's low bit.
     private const uint HookThps3DynamicHeightQuery = 0x0804568C;
     private const uint HookThps3ObjectIdExists = 0x08010CBC;
     private const uint HookThps3ObjectByteExists = 0x08010D00;
@@ -440,9 +442,16 @@ internal sealed class GbaThumbCpu
                 _r[0] = IntegerSqrt(_r[0]);
                 return returnTo;
             case HookThps3DynamicHeightQuery:
-            case HookThps3ObjectIdExists:
             case HookThps3ObjectByteExists:
                 _r[0] = 0;
+                return returnTo;
+            case HookThps3ObjectIdExists:
+                // This one is not simply "absent". Read at 0x08010CBC it tests
+                // whether a counter lies inside the object's own window and then
+                // compares that against `1 & ~id`, so the id's low bit states which
+                // answer the caller wants. An empty scene never satisfies the
+                // window, so the function returns 1 exactly for an odd id.
+                _r[0] = _r[1] & 1;
                 return returnTo;
             default:
                 if (target < RomBase || target >= RomBase + (uint)rom.Length)
