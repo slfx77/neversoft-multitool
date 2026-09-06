@@ -2334,12 +2334,19 @@ and their container remains the open item.
    whose height accessor reads a live object/player manager and evaluates it in a
    deterministic empty-scene state. A runtime capture/import path could reproduce
    moving or optional geometry instead of only its authored base.
-4. **Downhill Jam placed objects** — FOUND, not yet built: they are sprites
-   (dispatcher `0x0801BE60`, sheets in resources `0x11`-`0x17`, BG palette
-   240-255 from resource `0x2C`), so the 16-byte records the course parser
-   already reads have art to bind. The riders' skins shipped 2026-09-06 (above).
-   Also still on record: a THPS3 gate-hook polarity error (19 cells:
-   `HookThps3ObjectIdExists` should return `r1 & 1` for a fresh game).
+4. **Downhill Jam placed objects** — the recorded lead does not survive
+   rendering. It said they are sprites with sheets in resources `0x11`-`0x17`
+   and a BG palette in `0x2C` (dispatcher `0x0801BE60`). `0x13`-`0x17` are each
+   exactly 4,096 bytes, which is 128 4bpp tiles, and `0x2C` really is a
+   512-byte palette opening on the magenta key — but **all four plain readings
+   of that data render as noise**: 4bpp 8x8 tiles (every palette bank tried),
+   8bpp 8x8 tiles, linear 4bpp and linear 8bpp. So those resources are not raw
+   sprite pixels at that layer; they are more likely OAM/frame tables, or
+   payloads the dispatcher expands a second time. Read `0x0801BE60` before
+   trying another layout. The riders' skins and the cart's 68 front-end screens
+   shipped 2026-09-06 (above). Also still on record: a THPS3 gate-hook polarity
+   error (19 cells: `HookThps3ObjectIdExists` should return `r1 & 1` for a
+   fresh game).
 5. **Lower-priority THPS2 fidelity work.** Decode the skater u16 normal encoding,
    the 0x80 face flag and clipless sibling mesh; finish remaining HUD/font/sprite
    palette binding and the minority detail-plane residue.
