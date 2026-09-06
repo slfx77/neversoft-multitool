@@ -107,6 +107,24 @@ NeversoftMultitool gba-dhj-model downhill-jam.gba --output dhj-riders
 NeversoftMultitool gba-dhj-model downhill-jam.gba --output one-pose --index 19 --clip 79 --frame 0
 ```
 
+Front-end art — logos, title cards, menu backdrops, portraits — comes out of
+either engine through one command, because the two carts pack it differently and
+nothing else about it differs:
+
+```text
+NeversoftMultitool gba-image game.gba --output screens
+```
+
+THPS2 stores its 13 screens as BIOS-LZ77 streams found by sweeping the ROM, and
+ships the line's only skateboard decks, portraits and venue photos. Downhill Jam
+numbers its art inside the cartridge's resource table instead, and yields 68
+full-screen images: both studio logos, the legal screen, the title card,
+character portraits, level-select and finish cards, the world map and the
+cross-promotional ads. Each is a 512-byte palette followed by 240x160 indices,
+with palette index 0 exported transparent. THPS3 through Sk8land moved their
+front-end art to a container that is still undecoded and yield none. The desktop
+**Texture** tab lists and extracts whichever of these a `.gba` holds.
+
 Audio is reachable from the CLI and from the desktop Audio tab for all seven
 games. The tab lists a GAX ROM as one expandable row whose children are its
 songs then its stored samples, under exactly the stems the commands write:
