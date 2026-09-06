@@ -357,8 +357,9 @@ content) + `Core/Formats/Texture/Gba/GbaRomImages.cs` (scanner/decoder) + CLI
 screens with an aggregate RGBA digest + a 7-cart count sweep). All 13 decode
 pixel-perfect.
 
-**Cross-cart divergence (engine evolution):** THPS2 is the ONLY cart with
-BIOS-LZ77 full-screen art. THPS3 has 463 LZ77 streams but **0** of these screens
+**Cross-cart divergence (engine evolution):** THPS2 is the only cart with
+BIOS-LZ77 full-screen art (Downhill Jam's art was later found in its resource
+table instead — see the 2026-09-06 section below). THPS3 has 463 LZ77 streams but **0** of these screens
 (distinctive 884-byte ×159 shape instead); THPS4→DHJ have only 53–69 LZ77 streams
 total (DHJ just 3) — the later carts moved most art off BIOS LZ77 to a different
 packaging. The scanner returns empty for them (pinned), and cracking the later
@@ -2274,6 +2275,47 @@ reproducing those 16 live slots returns **0** matches, and the best window
 anywhere holds 5 of the 7 colours, which is chance. So the export ships the
 cartridge's own placeholders rather than one captured player's outfit; the pros,
 whose palettes are complete, render as recognizable skaters.
+
+## SHIPPED (2026-09-06): Downhill Jam's front-end art — 68 full-screen images
+
+The recorded position was that only THPS2 ships extractable front-end art and
+"the later carts moved most art off BIOS LZ77 to a different packaging". For
+Downhill Jam that packaging is now open, and it is not a container at all: the
+art is **numbered content in the cart's own resource table**, the same directory
+the rider skins come out of. Expanding the table is the whole method — no sweep,
+no signature.
+
+Of the 341 entries, 210 are raw and 131 compressed, and every compressed one
+opens with the same `0x01234567`. Nothing states an expanded size (the fourth
+record word is zero in all 341), so a stream runs until **its own stored payload**
+is exhausted; decoding to a fixed cap instead walks into the neighbouring
+resource and returns megabytes of garbage, which is what a first census did.
+Bounded properly, 68 entries expand to a 512-byte BGR555 palette followed by
+240x160 indices: both studio logos, the Activision logo, the legal screen, the
+title card, nine character portraits, the level-select and FINISH cards, the
+world map, the create-a-skater screens, and cross-promotional ads for Ford
+Racing and The Berenstain Bears. Palette index 0 is the transparency key exactly
+as in the skins — the portraits are three-quarters index 0 and its stored colour
+varies from file to file, so painting it produces the magenta/green/white
+backgrounds a first render showed.
+
+**Where a padded image starts was got wrong by eye first.** Thirty files carry
+extra bytes (16 in 24 of them, 1 in six). Rendering one of them with the extras
+taken as a *header* produced a crisp, plausible mountain scene while the forward
+reading looked washed out, and that judgement was accepted for a while. It was
+wrong: scoring both readings by horizontal continuity — the same test that picks
+the `.fnt` nibble order and the THPS2 image pixel order — puts the forward
+reading ahead on **28 of the 30** discriminating files, the two exceptions being
+sparse portraits where the measure has almost nothing to work with. Re-rendered
+forward, all 68 are clean, and the header reading visibly shears a strip off the
+right edge of every padded file. The extras are trailing pad.
+
+Shipped as `GbaDhjResources` (the table and its expansion), `GbaDhjImages` (the
+screens) and `GbaScreenArt` — one seam both packagings reach, so a cart is never
+reported as having no art because the wrong scanner was asked. Routed through
+`gba-image` and the desktop Texture tab. THPS2 is unchanged at 13 screens / 123
+decks / 15 portraits / 14 venue photos; THPS3 through Sk8land still yield none
+and their container remains the open item.
 
 ## Next steps (current, in order)
 
