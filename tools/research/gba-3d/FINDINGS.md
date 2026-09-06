@@ -2385,6 +2385,27 @@ with `4 * size * size`. The other object types load their art from a pointer the
 level fills in at run time instead of from a numbered resource, so they are not
 claimed. Routed through `gba-image` into a `props/` folder.
 
+## FIXED (2026-09-06): 19 THPS3 gate cells stood open when a fresh game closes them
+
+The collision evaluator hooks three THPS3 accessors that consult live gameplay
+state, and all three returned a flat zero for "an empty scene". Read at
+`0x08010CBC`, one of them is not that simple. `Thps3ObjectIdExists(record, id)`
+tests whether a counter at `0x02000070` lies strictly inside the object's own
+`[lo, hi)` window — two tables the record points at, indexed by
+`((id >> 1) & 0xFF) * 4` — and then compares that verdict against `1 & ~id`
+before returning. **The id's low bit states which answer the caller wants.** In
+an empty scene the counter is zero, so the window is never satisfied and the
+function returns `id & 1`, not zero. Its sibling `0x08010D00` returns the raw
+verdict and really is zero, which is why only one of the three moved.
+
+The fix is one line, and the census confirms the recorded prediction exactly:
+**Suburbia gains 15 omitted cells and Airport 4** — the 19 cells the round-2
+finding named, split the way it named them (15/4), reached here by reading the
+function rather than by taking the claim. Those gates now read closed, as they
+are on a fresh game, instead of standing open as playfield floor. Nothing else
+in the census moves: the runtime-dependent object and cell counts, the retained
+per-level maxima and seven of the nine levels are unchanged.
+
 ## Next steps (current, in order)
 
 1. **The rider texture pages** — all six Vicarious Visions carts ship textured.
@@ -2402,9 +2423,10 @@ claimed. Routed through `gba-image` into a `props/` folder.
    whose height accessor reads a live object/player manager and evaluates it in a
    deterministic empty-scene state. A runtime capture/import path could reproduce
    moving or optional geometry instead of only its authored base.
-4. **THPS3 gate-hook polarity** — still on record, not yet built: 19 cells
-   (Suburbia 15, Airport 4) evaluate the wrong fresh-game state;
-   `HookThps3ObjectIdExists` should return `r1 & 1`.
+4. **Downhill Jam object types that take a runtime pointer.** Five of the 55
+   bind a numbered sprite resource and now ship; the rest load their art from a
+   pointer the level fills in at load, so binding them needs the course loader,
+   not the dispatcher.
 5. **Lower-priority THPS2 fidelity work.** Decode the skater u16 normal encoding,
    the 0x80 face flag and clipless sibling mesh; finish remaining HUD/font/sprite
    palette binding and the minority detail-plane residue.

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Texture.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
@@ -126,7 +127,9 @@ public sealed class GbaDhjCourseTests(TestPaths paths)
         var course = courses[0];
 
         var visual = GbaDhjCourseGeometryWriter.BuildVisual(rom, course, "course_00");
-        Assert.Equal(11, visual.Textures.Count);
+        // Eleven course texture pages, plus the sprite sheet of each prop type
+        // this course places.
+        Assert.Equal(13, visual.Textures.Count);
 
         // The course mesh is a node of its own, and the placed-object markers
         // added beside it must not disturb a single one of its triangles: 39
@@ -143,20 +146,28 @@ public sealed class GbaDhjCourseTests(TestPaths paths)
             Assert.InRange(vertex.TexCoord.Y, 0f, 1f);
         });
 
-        // The markers are a sibling root node holding one eight-triangle
-        // octahedron per placed-object record, grouped by the record's raw type
-        // byte. Course zero stores 138 records across 19 distinct ids.
+        // The markers are a sibling root node grouped by the record's raw type
+        // byte. Course zero stores 138 records across 19 distinct ids. A type the
+        // engine's dispatcher binds to a sprite sheet is drawn as that prop - a
+        // two-triangle upright quad - and the rest keep the eight-triangle
+        // octahedron, since nothing says what they are.
         var markerMesh = Assert.Single(visual.Meshes,
             static mesh => mesh.Name == "course_00_placed_objects");
         Assert.Equal(19, markerMesh.Primitives.Count);
-        Assert.Equal(course.ObjectCount * 8,
+        var propTypes = GbaDhjSprites.Read(rom).Select(static s => s.ObjectType).ToHashSet();
+        var placed = GbaDhjCourse.ReadObjects(rom, course);
+        var props = placed.Count(o => propTypes.Contains(o.Type));
+        Assert.True(props > 0, "course zero places at least one decoded prop");
+        Assert.Equal(
+            (placed.Length - props) * 8 + props * 2,
             markerMesh.Primitives.Sum(static primitive => primitive.TriangleCount));
         Assert.All(markerMesh.Primitives, static primitive =>
             Assert.StartsWith("placed_object_type_", primitive.Name, StringComparison.Ordinal));
         Assert.Equal(["course_00", "course_00_placed_objects"],
             visual.Nodes.Select(static node => node.Name));
-        Assert.Equal(101, visual.Materials.Count); // 82 course materials + 19 marker types.
-        Assert.Equal(14_180 + 138 * 8, visual.TriangleCount);
+        Assert.Equal(101, visual.Materials.Count); // 82 course materials + 19 object types.
+        Assert.Equal(
+            14_180 + (placed.Length - props) * 8 + props * 2, visual.TriangleCount);
 
         var collision = GbaDhjCourseGeometryWriter.BuildCollision(
             rom, course, "course_00_collision");

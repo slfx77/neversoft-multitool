@@ -1,6 +1,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Texture.Gba;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -115,22 +116,39 @@ internal static class GbaDhjCourseGeometryWriter
         if (objects.Length == 0)
             return;
 
+        // The engine's object dispatcher binds some type ids to a sprite sheet.
+        // Those types get the prop the game actually draws, standing (frame 0);
+        // the rest keep the blank marker, since nothing says what they are.
+        var sprites = GbaDhjSprites.Read(rom)
+            .Where(static sprite => sprite.Frame == 0)
+            .ToDictionary(static sprite => sprite.ObjectType);
+
         var mesh = new ModelMesh { Name = name + PlacedObjectNodeSuffix };
         foreach (var group in objects
                      .GroupBy(static placed => placed.Type)
                      .OrderBy(static group => group.Key))
         {
-            var material = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
-            {
-                Name = $"{name}_placed_object_type_{group.Key:D3}",
-                BaseColor = TypeMarkerColour(group.Key),
-                DoubleSided = true,
-                Unlit = true
-            });
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
-            foreach (var placed in group)
-                AddMarkerOctahedron(vertices, indices, ToGlb(placed));
+            int material;
+            if (sprites.TryGetValue(group.Key, out var sprite))
+            {
+                material = AddPropMaterial(document, sprite, name);
+                foreach (var placed in group)
+                    AddPropQuad(vertices, indices, ToGlb(placed));
+            }
+            else
+            {
+                material = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
+                {
+                    Name = $"{name}_placed_object_type_{group.Key:D3}",
+                    BaseColor = TypeMarkerColour(group.Key),
+                    DoubleSided = true,
+                    Unlit = true
+                });
+                foreach (var placed in group)
+                    AddMarkerOctahedron(vertices, indices, ToGlb(placed));
+            }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, $"placed_object_type_{group.Key:D3}", material, vertices, indices);
@@ -208,6 +226,51 @@ internal static class GbaDhjCourseGeometryWriter
     /// </summary>
     internal static Vector3 ToGlb(GbaDhjCourse.PlacedObject placed) =>
         new(placed.X * Scale, placed.Y * Scale, -placed.Z * Scale);
+
+    /// <summary>
+    ///     The prop sheet the engine draws for this object type, as an unlit
+    ///     alpha-tested material. Palette index 0 is the transparency key, so the
+    ///     quad shows the prop's silhouette rather than a 32x32 square.
+    /// </summary>
+    private static int AddPropMaterial(ModelDocument document, GbaDhjSprites.Sprite sprite, string name)
+    {
+        var textureIndex = ModelDocumentGeometryAdapter.AddTexture(
+            document,
+            $"{name}_prop_{sprite.ObjectType:D3}",
+            ImageWriter.WritePngToMemory(sprite.Size, sprite.Size, sprite.Rgba),
+            wrapU: ModelTextureWrap.ClampToEdge,
+            wrapV: ModelTextureWrap.ClampToEdge,
+            nearestFilter: true);
+        return ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
+        {
+            Name = $"{name}_prop_{sprite.ObjectType:D3}",
+            TextureIndex = textureIndex,
+            AlphaMode = ModelAlphaMode.Mask,
+            AlphaCutoff = 0.5f,
+            DoubleSided = true,
+            Unlit = true
+        });
+    }
+
+    /// <summary>
+    ///     An upright quad standing on the record's authored point, carrying the
+    ///     type's sprite. The record stores a point and no extent, so the quad is
+    ///     the marker's own size rather than a decoded footprint; it stands on the
+    ///     point rather than being centred on it, which is where a street prop is.
+    /// </summary>
+    private static void AddPropQuad(List<ModelVertex> vertices, List<int> indices, Vector3 foot)
+    {
+        const float r = PlacedObjectMarkerRadius;
+        var first = vertices.Count;
+        vertices.Add(Corner(foot + new Vector3(-r, 0f, 0f), new Vector2(0f, 1f)));
+        vertices.Add(Corner(foot + new Vector3(r, 0f, 0f), new Vector2(1f, 1f)));
+        vertices.Add(Corner(foot + new Vector3(r, 2f * r, 0f), new Vector2(1f, 0f)));
+        vertices.Add(Corner(foot + new Vector3(-r, 2f * r, 0f), new Vector2(0f, 0f)));
+        indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
+    }
+
+    private static ModelVertex Corner(Vector3 position, Vector2 uv) =>
+        new(position, new Vector3(0f, 0f, 1f), new Vector4(1f, 1f, 1f, 1f), uv);
 
     /// <summary>
     ///     Eight-triangle octahedron centred on the record's authored point. It
