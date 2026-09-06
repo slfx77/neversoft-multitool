@@ -128,7 +128,7 @@ internal static class TextureTabTextureOperations
             TextureFileFormat.Pvr => PvrFileDecoder.DecodeToRgba(data) != null ? 1 : 0,
             TextureFileFormat.N64Tex => N64TexFile.IsN64Texture(data) ? 1 : 0,
             TextureFileFormat.Fnt => TryParseFnt(data)?.Glyphs.Length ?? 0,
-            TextureFileFormat.GbaImage => GbaRomImages.ScanFullScreenImages(data).Count,
+            TextureFileFormat.GbaImage => GbaScreenArt.Read(data).Count,
             TextureFileFormat.NdsTextureBank =>
                 NdsTextureCompanions.TryParseBank(source, data, out var nds, out _) ? nds.Count : 0,
             _ => PsxLibrary.EnumerateTextures(data).Count
@@ -282,10 +282,10 @@ internal static class TextureTabTextureOperations
             }
             case TextureFileFormat.GbaImage:
             {
-                var images = GbaRomImages.ScanFullScreenImages(data);
+                var images = GbaScreenArt.Read(data);
                 if (textureIndex < 0 || textureIndex >= images.Count)
                     return null;
-                return (images[textureIndex].Rgba, GbaRomImages.ScreenWidth, GbaRomImages.ScreenHeight);
+                return (images[textureIndex].Rgba, GbaScreenArt.Width, GbaScreenArt.Height);
             }
             default:
                 return PsxLibrary.ExtractTextureAt(data, textureIndex, source.EntryName);
@@ -651,14 +651,14 @@ internal static class TextureTabTextureOperations
 
     private static List<PsxTextureEntry> BuildGbaEntries(byte[] data, PsxFileEntry parent)
     {
-        return GbaRomImages.ScanFullScreenImages(data)
+        return GbaScreenArt.Read(data)
             .Select((image, index) => new PsxTextureEntry
             {
                 Parent = parent,
                 NameHash = 0,
-                Width = GbaRomImages.ScreenWidth,
-                Height = GbaRomImages.ScreenHeight,
-                PaletteType = $"GBA 8bpp {image.Layout}",
+                Width = GbaScreenArt.Width,
+                Height = GbaScreenArt.Height,
+                PaletteType = "GBA 8bpp",
                 Index = index,
                 ResolvedName = image.Name
             })
@@ -813,7 +813,7 @@ internal static class TextureTabTextureOperations
         string outputDir,
         string stem)
     {
-        var images = GbaRomImages.ScanFullScreenImages(data);
+        var images = GbaScreenArt.Read(data);
         if (images.Count == 0)
             return (0, 0, false, false);
 
@@ -827,7 +827,7 @@ internal static class TextureTabTextureOperations
         {
             ImageWriter.WritePng(
                 Path.Combine(dir, image.Name + ".png"),
-                GbaRomImages.ScreenWidth, GbaRomImages.ScreenHeight, image.Rgba);
+                GbaScreenArt.Width, GbaScreenArt.Height, image.Rgba);
             written++;
         }
 
