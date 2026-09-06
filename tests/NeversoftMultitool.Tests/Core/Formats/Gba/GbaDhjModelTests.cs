@@ -353,10 +353,13 @@ public sealed class GbaDhjModelTests(TestPaths paths)
         // The two records that collapsed when all raw part-local vertices were
         // overlaid become valid connector triangles after pose assembly.
         Assert.Equal(110, document.TriangleCount);
-        Assert.Equal(13, document.Materials.Count);
+        // Model 19 is a create-a-skater body: one double-sided textured material
+        // and sixteen flat palette fills, its faces grouped by what they draw
+        // with rather than by the thirteen authored parts.
+        Assert.Equal(17, document.Materials.Count);
         Assert.Single(document.Meshes);
-        Assert.Equal(13, document.Meshes[0].Primitives.Count);
-        Assert.All(document.Materials, material => Assert.EndsWith("_debug", material.Name));
+        Assert.Equal(17, document.Meshes[0].Primitives.Count);
+        Assert.DoesNotContain(document.Materials, material => material.Name.EndsWith("_debug", StringComparison.Ordinal));
 
         var allVertices = document.Meshes
             .SelectMany(static mesh => mesh.Primitives)
@@ -367,10 +370,17 @@ public sealed class GbaDhjModelTests(TestPaths paths)
         Assert.InRange(boundsHeight, 402f, 405f);
 
         // The authored texture coordinates reach the document, normalized by the
-        // page edge. Nothing is bound to them: the rider's texture page has not
-        // been located in ROM, so this model carries mapping and no image.
-        Assert.All(document.Materials, material => Assert.Null(material.TextureIndex));
-        Assert.Empty(document.Textures);
+        // page edge, and the skin's own 32x32 page is bound to the textured faces
+        // only; the flat faces carry their palette colour and no image.
+        Assert.Single(document.Textures);
+        Assert.Equal("rider_19_skin_2s", document.Materials[0].Name);
+        Assert.Equal(0, document.Materials[0].TextureIndex);
+        Assert.True(document.Materials[0].DoubleSided);
+        Assert.All(document.Materials.Skip(1), material =>
+        {
+            Assert.Null(material.TextureIndex);
+            Assert.Contains("_flat_", material.Name);
+        });
         Assert.Contains(allVertices, vertex => vertex.TexCoord != System.Numerics.Vector2.Zero);
         var deckCorners = document.Meshes[0].Primitives[0].Vertices;
         Assert.All(deckCorners, vertex =>

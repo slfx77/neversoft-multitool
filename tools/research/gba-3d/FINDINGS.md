@@ -2229,6 +2229,52 @@ children of the ROM, previews one, and converts a ROM to `<stem>/song_NN.wav` +
 `bank_NN_sample_NNN.wav`. Pinned to agree byte for byte with `gba-audio` /
 `gba-music` on all seven carts (160/101/113/79/81/109/155 samples).
 
+## SHIPPED (2026-09-06): the Downhill Jam riders wear their skins
+
+Each rider model is paired with a **skin** in the cart's own resource table, and
+that pairing is positional: the 341-entry table at `0x087395E8` holds
+`{u32 kind (1 raw / 0x12345678 compressed), u32 size, u32 rel, 0}` with data at
+`table + rel - 4` (resolver `0x08004244`), model *k* is resource `0x10E + 2k` —
+the `JBOG` record whose `+0x38` is the model header the parser already finds —
+and its skin is the next entry, `0x10F + 2k`: `{u32 0x01234567, LZSS stream}`.
+The stream is the ordinary Okumura LZSS the PRE archives use (the cart's own ARM
+decoder is at `0x08000FC0`) and expands to exactly `0x600` bytes: 256 BGR555
+palette entries then a 32x32 8bpp page. All 24 close within 3 bytes of pad;
+**byte-shuffled payloads close 0 of 24**, so the closure is a real gate. Skin
+`0x135` (model 19) reproduces the frame-4800 capture's page at IWRAM
+`0x03005AF4` byte for byte once the loader's marker, 128, is added to every
+texel — the loader at `0x0801AB04` does exactly that and uploads the colours to
+BG palette 128 upward.
+
+**The shade byte is read out of the engine, not fitted.** The ARM face consumer
+at `0x08000C0C` tests bit 7 and computes a palette index *only when it is set*:
+`(shade & 0x1F) | (bit6 ? 0x20 : 0)`, plus the 128 base, with `shade & 0xE0`
+passed alongside as the mode. Bit 7 clear draws through the page. **The shipped
+rule was inverted**, which is why every face had been exporting as a diagnostic
+group colour. Census over all 24 models: 151 textured faces, 2,423 flat.
+
+**A skin owns 48 colours and no more.** Slots 48-255 of the decoded palette are a
+grey ramp stepping one level per eight entries that is **byte-identical in all 24
+files**, and the live hardware palette holds unrelated banked colours where they
+would land (176 begins another 16-colour bank, opening on the same green key).
+The engine's 6-bit flat index can nonetheless reach 62, which 36 faces across
+models 4, 5 and 9 do; those are exported as `_flat_NN_unbound` with a neutral
+colour, because the colour they draw is not in this file. Pins live in
+`GbaDhjSkinTests`.
+
+**Create-a-skater bodies keep their placeholders.** Models 0-9 are the pros, one
+skin each and only slot 0 — the green key the rasterizer skips — left pure;
+models 10-17 share one skin and 18-23 another, each with nine pure-key slots.
+Comparing model 19's stored palette against the live capture, **16** of its 48
+slots differ and they collapse onto **7** distinct live colours in pairs and
+triples, i.e. the profile fills a small set of customization channels (hue in
+the placeholder, two shades per channel) at load. That is runtime state, and the cart
+stores no default for it: sweeping every 48-entry window in ROM for one
+reproducing those 16 live slots returns **0** matches, and the best window
+anywhere holds 5 of the 7 colours, which is chance. So the export ships the
+cartridge's own placeholders rather than one captured player's outfit; the pros,
+whose palettes are complete, render as recognizable skaters.
+
 ## Next steps (current, in order)
 
 1. **The rider texture pages** — all six Vicarious Visions carts ship textured.
@@ -2246,19 +2292,12 @@ children of the ROM, previews one, and converts a ROM to `<stem>/song_NN.wav` +
    whose height accessor reads a live object/player manager and evaluates it in a
    deterministic empty-scene state. A runtime capture/import path could reproduce
    moving or optional geometry instead of only its authored base.
-4. **Downhill Jam rider skins and placed objects** — FOUND, not yet built: the
-   cart has a 341-entry resource table at `0x087395E8` (`{kind 1 | 0x12345678,
-   size, rel, 0}`, data at `table + rel - 4`; resolver `0x08004244`); model k is
-   resource `0x10E + 2k` and its SKIN `0x10F + 2k`, an LZSS stream (LSB-first
-   flags, 12-bit ring, seed `0xFEE`, `0x20` prefill; decoder `0x08000FC0`) that
-   expands to exactly `0x600` bytes = a 256-entry BGR555 palette (48 used) then
-   a 32x32 8bpp page, reproducing the frame-4800 capture's page at IWRAM
-   `0x03005AF4` 1024/1024. Face byte 3 bit 7 set = FLAT colour (bit 5 =
-   double-sided), clear = textured — the shipped rule is inverted. Placed
-   objects are sprites (dispatcher `0x0801BE60`, sheets in resources
-   `0x11`-`0x17`, BG palette 240-255 from resource `0x2C`). Also on record: a
-   THPS3 gate-hook polarity error (19 cells: `HookThps3ObjectIdExists` should
-   return `r1 & 1` for a fresh game).
+4. **Downhill Jam placed objects** — FOUND, not yet built: they are sprites
+   (dispatcher `0x0801BE60`, sheets in resources `0x11`-`0x17`, BG palette
+   240-255 from resource `0x2C`), so the 16-byte records the course parser
+   already reads have art to bind. The riders' skins shipped 2026-09-06 (above).
+   Also still on record: a THPS3 gate-hook polarity error (19 cells:
+   `HookThps3ObjectIdExists` should return `r1 & 1` for a fresh game).
 5. **Lower-priority THPS2 fidelity work.** Decode the skater u16 normal encoding,
    the 0x80 face flag and clipless sibling mesh; finish remaining HUD/font/sprite
    palette binding and the minority detail-plane residue.
