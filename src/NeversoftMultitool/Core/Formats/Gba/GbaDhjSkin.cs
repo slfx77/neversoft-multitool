@@ -8,15 +8,11 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     address and the 48-colour palette the page indexes, read from the
 ///     cartridge's resource table.
 ///
-///     <para><b>Where it is.</b> Downhill Jam keeps a 341-entry resource table at
-///     <see cref="ResourceTable" /> — 16-byte entries <c>{u32 kind (1 raw,
-///     0x12345678 compressed), u32 size, u32 rel, 0}</c> whose data sits at
-///     <c>table + rel - 4</c> (resolver <c>0x08004244</c>; the table pointer is
-///     copied to IWRAM <c>0x03002810</c> at init). Rider model <i>k</i> is
-///     resource <c>0x10E + 2k</c> — its data is the <c>JBOG</c> record whose
-///     <c>+0x38</c> is the model header the parser locates — and its skin is the
-///     next resource, <c>0x10F + 2k</c>: <c>{u32 0x01234567, LZSS stream}</c>.
-///     The word the model parser keys its end on is this resource's magic.</para>
+///     <para><b>Where it is.</b> In <see cref="GbaDhjResources" />, the cart's own
+///     directory. Rider model <i>k</i> is resource <c>0x10E + 2k</c> — its data is
+///     the <c>JBOG</c> record whose <c>+0x38</c> is the model header the parser
+///     locates — and its skin is the next resource, <c>0x10F + 2k</c>. The word
+///     the model parser keys its end on is that resource's compression magic.</para>
 ///
 ///     <para><b>What it is.</b> The stream is the ordinary Okumura LZSS the PRE
 ///     archives use (<see cref="LzssDecoder" />; the cart's own ARM decoder is at
@@ -37,12 +33,6 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 /// </summary>
 public static class GbaDhjSkin
 {
-    public const int ResourceTable = 0x087395E8;
-    public const int ResourceEntryBytes = 16;
-    public const uint RawKind = 1;
-    public const uint CompressedKind = 0x12345678;
-    public const uint SkinMagic = 0x01234567;
-
     /// <summary>The first model's resource id; model k is this + 2k, its skin one more.</summary>
     public const int ModelResourceBase = 0x10E;
 
@@ -57,12 +47,7 @@ public static class GbaDhjSkin
     /// <summary>The green the page's index 0 carries: the key the rasterizer skips.</summary>
     public const ushort KeyColour = 0x03E0;
 
-    private const uint RomBase = 0x08000000;
-    private const int MaxResources = 1024;
     private const int MaxPadBytes = 3;
-
-    /// <summary>One resource-table entry, its data already resolved to a ROM offset.</summary>
-    public readonly record struct Resource(int Index, uint Kind, int Size, int DataOffset);
 
     /// <summary>
     ///     A decoded skin. <see cref="Palette" /> is the whole 256-entry block the
@@ -126,31 +111,6 @@ public static class GbaDhjSkin
     }
 
     /// <summary>
-    ///     The resource table, read until an entry stops being one: a kind other
-    ///     than raw or compressed, or data outside the ROM.
-    /// </summary>
-    public static IReadOnlyList<Resource> ReadResourceTable(ReadOnlySpan<byte> rom)
-    {
-        var table = ResourceTable - (int)RomBase;
-        var resources = new List<Resource>();
-        while (resources.Count < MaxResources && table + (resources.Count + 1) * ResourceEntryBytes <= rom.Length)
-        {
-            var at = table + resources.Count * ResourceEntryBytes;
-            var kind = ReadU32(rom, at);
-            var size = (int)ReadU32(rom, at + 4);
-            var rel = (int)ReadU32(rom, at + 8);
-            if (kind != RawKind && kind != CompressedKind)
-                break;
-            var data = table + rel - 4;
-            if (size <= 0 || data < 0 || data + size > rom.Length)
-                break;
-            resources.Add(new Resource(resources.Count, kind, size, data));
-        }
-
-        return resources;
-    }
-
-    /// <summary>
     ///     The skin paired with a model, or null when the pairing or the decode
     ///     does not close: the model's own resource must be the <c>JBOG</c> record
     ///     its header sits in, the skin must open with the magic, and the stream
@@ -159,19 +119,19 @@ public static class GbaDhjSkin
     /// </summary>
     public static Skin? TryRead(ReadOnlySpan<byte> rom, GbaDhjModel.ModelInfo model)
     {
-        var resources = ReadResourceTable(rom);
+        var resources = GbaDhjResources.Read(rom);
         var modelIndex = ModelResourceBase + 2 * model.Index;
         var skinIndex = modelIndex + 1;
         if (skinIndex >= resources.Count)
             return null;
 
         var modelResource = resources[modelIndex];
-        if (modelResource.Kind != RawKind || modelResource.DataOffset != model.HeaderOffset - ModelHeaderInJbog)
+        if (modelResource.Kind != GbaDhjResources.RawKind || modelResource.DataOffset != model.HeaderOffset - ModelHeaderInJbog)
             return null;
 
         var skinResource = resources[skinIndex];
-        if (skinResource.Kind != CompressedKind || skinResource.Size <= 4
-            || ReadU32(rom, skinResource.DataOffset) != SkinMagic)
+        if (!skinResource.IsCompressed || skinResource.Size <= 4
+            || ReadU32(rom, skinResource.DataOffset) != GbaDhjResources.CompressedMagic)
         {
             return null;
         }

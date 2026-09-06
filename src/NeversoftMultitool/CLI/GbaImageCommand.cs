@@ -6,10 +6,12 @@ using Spectre.Console;
 namespace NeversoftMultitool.CLI;
 
 /// <summary>
-///     Extracts the full-screen menu / title / logo images that the Vicarious
-///     Visions GBA Tony Hawk engine stores as BIOS-LZ77 streams, to PNG. The images
-///     are located by content (a stream decoding to 240×160 paletted bytes), so no
-///     filename table is needed; see <see cref="GbaRomImages" />.
+///     Extracts the full-screen menu / title / logo images from a GBA Tony Hawk
+///     cartridge to PNG. The Vicarious Visions carts store theirs as BIOS-LZ77
+///     streams located by content (a stream decoding to 240x160 paletted bytes),
+///     so no filename table is needed; see <see cref="GbaRomImages" />. Downhill
+///     Jam's Visual Impact engine numbers its art instead, and it is read out of
+///     the cartridge's own resource table; see <see cref="GbaDhjImages" />.
 /// </summary>
 public static class GbaImageCommand
 {
@@ -61,7 +63,7 @@ public static class GbaImageCommand
             return 1;
         }
 
-        var images = GbaRomImages.ScanFullScreenImages(rom);
+        var images = GbaScreenArt.Read(rom);
         var decks = GbaSpriteArt.ExtractDecks(rom);
         var portraits = GbaSpriteArt.ExtractPortraits(rom);
         var venues = GbaSpriteArt.ExtractVenuePhotos(rom);
@@ -77,11 +79,9 @@ public static class GbaImageCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             var path = Path.Combine(dir, image.Name + ".png");
-            ImageWriter.WritePng(path, GbaRomImages.ScreenWidth, GbaRomImages.ScreenHeight, image.Rgba);
+            ImageWriter.WritePng(path, GbaScreenArt.Width, GbaScreenArt.Height, image.Rgba);
             if (verbose)
-                AnsiConsole.MarkupLine(
-                    $"  {image.Name}.png  0x{image.RomOffset:X8}  {image.Layout}  "
-                    + $"pal 0x{image.PaletteOffset:X8} ({image.PaletteColors} colours)");
+                AnsiConsole.MarkupLine($"  {image.Name}.png");
         }
 
         if (decks.Count > 0)

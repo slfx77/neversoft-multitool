@@ -56,7 +56,7 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
         for (var index = 0; index < models.Count; index++)
         {
             var skin = skins[index]!;
-            var resource = GbaDhjSkin.ReadResourceTable(rom)[skin.ResourceIndex];
+            var resource = GbaDhjResources.Read(rom)[skin.ResourceIndex];
             var payload = rom.AsSpan(resource.DataOffset + 4, resource.Size - 4).ToArray();
             var random = new Random(index);
             for (var i = payload.Length - 1; i > 0; i--)
@@ -207,12 +207,12 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
         Assert.SkipWhen(loaded == null, "Downhill Jam GBA ROM sample not available");
         var (rom, models) = loaded!.Value;
 
-        var resources = GbaDhjSkin.ReadResourceTable(rom);
+        var resources = GbaDhjResources.Read(rom);
         Assert.Equal(341, resources.Count);
         Assert.All(models, model =>
         {
             var record = resources[GbaDhjSkin.ModelResourceBase + 2 * model.Index];
-            Assert.Equal(GbaDhjSkin.RawKind, record.Kind);
+            Assert.Equal(GbaDhjResources.RawKind, record.Kind);
             Assert.Equal(model.HeaderOffset - GbaDhjSkin.ModelHeaderInJbog, record.DataOffset);
         });
 
