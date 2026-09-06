@@ -121,9 +121,16 @@ numbers its art inside the cartridge's resource table instead, and yields 68
 full-screen images: both studio logos, the legal screen, the title card,
 character portraits, level-select and finish cards, the world map and the
 cross-promotional ads. Each is a 512-byte palette followed by 240x160 indices,
-with palette index 0 exported transparent. THPS3 through Sk8land moved their
-front-end art to a container that is still undecoded and yield none. The desktop
-**Texture** tab lists and extracts whichever of these a `.gba` holds.
+with palette index 0 exported transparent.
+
+THPS3 through American Sk8land pack a menu backdrop the way they pack a level,
+in the same tiled art record, so the level compositor draws it unchanged; what
+separates the two is the GBA's own 160-pixel screen height, a backdrop being
+wider than the display only when it scrolls. THPS3 yields a skate-shop interior,
+THPS4 the Vicarious Visions logo, THUG a city skyline and two menu plates,
+THUG2 a menu plate and Sk8land a Los Angeles street. Every cartridge in the line
+yields front-end art: 13 / 1 / 1 / 3 / 1 / 1 / 68. The desktop **Texture** tab
+lists and extracts whichever of these a `.gba` holds.
 
 Audio is reachable from the CLI and from the desktop Audio tab for all seven
 games. The tab lists a GAX ROM as one expandable row whose children are its

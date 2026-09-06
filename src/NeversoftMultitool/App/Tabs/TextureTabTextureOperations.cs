@@ -285,7 +285,7 @@ internal static class TextureTabTextureOperations
                 var images = GbaScreenArt.Read(data);
                 if (textureIndex < 0 || textureIndex >= images.Count)
                     return null;
-                return (images[textureIndex].Rgba, GbaScreenArt.Width, GbaScreenArt.Height);
+                return (images[textureIndex].Rgba, images[textureIndex].Width, images[textureIndex].Height);
             }
             default:
                 return PsxLibrary.ExtractTextureAt(data, textureIndex, source.EntryName);
@@ -656,8 +656,8 @@ internal static class TextureTabTextureOperations
             {
                 Parent = parent,
                 NameHash = 0,
-                Width = GbaScreenArt.Width,
-                Height = GbaScreenArt.Height,
+                Width = image.Width,
+                Height = image.Height,
                 PaletteType = "GBA 8bpp",
                 Index = index,
                 ResolvedName = image.Name
@@ -827,7 +827,7 @@ internal static class TextureTabTextureOperations
         {
             ImageWriter.WritePng(
                 Path.Combine(dir, image.Name + ".png"),
-                GbaScreenArt.Width, GbaScreenArt.Height, image.Rgba);
+                image.Width, image.Height, image.Rgba);
             written++;
         }
 
