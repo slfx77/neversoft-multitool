@@ -67,7 +67,9 @@ public static class GbaImageCommand
         var decks = GbaSpriteArt.ExtractDecks(rom);
         var portraits = GbaSpriteArt.ExtractPortraits(rom);
         var venues = GbaSpriteArt.ExtractVenuePhotos(rom);
-        if (images.Count == 0 && decks.Count == 0 && portraits.Count == 0 && venues.Count == 0)
+        var props = GbaDhjSprites.Read(rom);
+        if (images.Count == 0 && decks.Count == 0 && portraits.Count == 0 && venues.Count == 0
+            && props.Count == 0)
         {
             AnsiConsole.MarkupLine("[yellow]No extractable image art found[/] in this ROM");
             return 0;
@@ -114,9 +116,19 @@ public static class GbaImageCommand
                 GbaSpriteArt.GbaVenuePhoto.Size, GbaSpriteArt.GbaVenuePhoto.Size, venue.Rgba);
         }
 
+        if (props.Count > 0)
+            Directory.CreateDirectory(Path.Combine(dir, "props"));
+        foreach (var prop in props)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ImageWriter.WritePng(
+                Path.Combine(dir, "props", prop.Name + ".png"), prop.Size, prop.Size, prop.Rgba);
+        }
+
         AnsiConsole.MarkupLine(
             $"Extracted [green]{images.Count}[/] screens, [green]{decks.Count}[/] decks, "
-            + $"[green]{portraits.Count}[/] portraits, [green]{venues.Count}[/] venue photos "
+            + $"[green]{portraits.Count}[/] portraits, [green]{venues.Count}[/] venue photos, "
+            + $"[green]{props.Count}[/] prop frames "
             + $"to [green]{Markup.Escape(dir)}[/]");
         return 0;
     }

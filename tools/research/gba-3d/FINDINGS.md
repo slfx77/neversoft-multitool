@@ -2351,6 +2351,40 @@ With `GbaScreenArt` in front, **all seven cartridges now yield front-end art**:
 13 / 1 / 1 / 3 / 1 / 1 / 68. A front-end asset authored taller than the screen
 would be missed by the height gate, and that is the honest limit of the census.
 
+## SHIPPED (2026-09-06): Downhill Jam's destructible props — read out of the dispatcher
+
+The recorded lead said the cart's placed objects are sprites "in resources
+`0x11`-`0x17`" with a palette in `0x2C`. Rendering that directly **refuted every
+plain reading** — 4bpp 8x8 tiles at every palette bank, 8bpp tiles, linear 4bpp
+and linear 8bpp all come out as noise. The answer was in the code the lead
+already named.
+
+`0x0801BE60` is the object dispatcher: `ldrb r0,[r7,#6]` takes the type byte
+from the 16-byte placed-object record, bounds it at 54, and jumps through a
+55-entry table at `0x0801BE94` (30 distinct handlers; the unused types share one
+arm). A handler is a short prologue that **states its own geometry**:
+`movs rX,#size` at its first halfword and `movs r0,#resource` at `+0x0C`, then
+`bl 0x08004244` — the resource resolver. Afterwards it does `ldrh r1,[r7,#8]`,
+`asr #2`, `lsl #10` and adds that to the resolved pointer, so **frames are 1,024
+bytes apart**; at the stated size of 32 that is exactly one byte per pixel. The
+earlier readings failed because they were 4bpp and tile-ordered; the data is
+linear 8bpp.
+
+Five types bind this way — 50-54 to resources `0x13`-`0x17`, each 4,096 bytes =
+four 32x32 frames, palette from `0x2C` with index 0 the key. They are a **trash
+can, a traffic cone, a barricade, a fire hydrant and a mailbox, each with the
+frames of its own destruction**. The recognition is the validation, and the
+census carries a second one no mis-framed reading could satisfy: drawn area
+falls monotonically across all four frames of all five props
+(596/590/495/301, 371/197/122/48, 395/346/217/121, 313/235/120/44,
+217/179/100/36).
+
+`GbaDhjSprites` reads the size and the resource id **out of the instruction
+stream** rather than tabling them, and gates on the resource's length agreeing
+with `4 * size * size`. The other object types load their art from a pointer the
+level fills in at run time instead of from a numbered resource, so they are not
+claimed. Routed through `gba-image` into a `props/` folder.
+
 ## Next steps (current, in order)
 
 1. **The rider texture pages** — all six Vicarious Visions carts ship textured.
@@ -2368,19 +2402,9 @@ would be missed by the height gate, and that is the honest limit of the census.
    whose height accessor reads a live object/player manager and evaluates it in a
    deterministic empty-scene state. A runtime capture/import path could reproduce
    moving or optional geometry instead of only its authored base.
-4. **Downhill Jam placed objects** — the recorded lead does not survive
-   rendering. It said they are sprites with sheets in resources `0x11`-`0x17`
-   and a BG palette in `0x2C` (dispatcher `0x0801BE60`). `0x13`-`0x17` are each
-   exactly 4,096 bytes, which is 128 4bpp tiles, and `0x2C` really is a
-   512-byte palette opening on the magenta key — but **all four plain readings
-   of that data render as noise**: 4bpp 8x8 tiles (every palette bank tried),
-   8bpp 8x8 tiles, linear 4bpp and linear 8bpp. So those resources are not raw
-   sprite pixels at that layer; they are more likely OAM/frame tables, or
-   payloads the dispatcher expands a second time. Read `0x0801BE60` before
-   trying another layout. The riders' skins and the cart's 68 front-end screens
-   shipped 2026-09-06 (above). Also still on record: a THPS3 gate-hook polarity
-   error (19 cells: `HookThps3ObjectIdExists` should return `r1 & 1` for a
-   fresh game).
+4. **THPS3 gate-hook polarity** — still on record, not yet built: 19 cells
+   (Suburbia 15, Airport 4) evaluate the wrong fresh-game state;
+   `HookThps3ObjectIdExists` should return `r1 & 1`.
 5. **Lower-priority THPS2 fidelity work.** Decode the skater u16 normal encoding,
    the 0x80 face flag and clipless sibling mesh; finish remaining HUD/font/sprite
    palette binding and the minority detail-plane residue.
