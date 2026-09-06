@@ -254,7 +254,10 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
         Assert.Equal(expected.RenderHeight, collision.Value.Height);
         Assert.Equal(expected.RenderOmitted, collision.Value.OmittedCells);
         Assert.Equal(expected.RenderSha, Convert.ToHexString(SHA256.HashData(collision.Value.Rgba)));
-        Assert.Single(document.Materials);
+        // One textured material for the surface itself. The level-object markers
+        // beside it carry their own flat colours and are pinned by their own tests.
+        Assert.Single(document.Materials, material =>
+            !material.Name.StartsWith("object__", StringComparison.Ordinal));
         Assert.Single(document.Textures);
         Assert.True(document.Textures[0].PngBytes?.Length > 1_000);
     }

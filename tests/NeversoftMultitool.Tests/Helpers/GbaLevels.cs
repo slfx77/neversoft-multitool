@@ -13,7 +13,7 @@ internal static class GbaLevels
     /// </summary>
     public static int SurfaceTriangles(ModelDocument document) =>
         document.Meshes
-            .Where(m => !IsEntityLayer(m) && !IsRailLayer(m))
+            .Where(m => !IsEntityLayer(m) && !IsRailLayer(m) && !IsObjectLayer(m))
             .SelectMany(m => m.Primitives)
             .Sum(p => p.TriangleCount);
 
@@ -30,6 +30,13 @@ internal static class GbaLevels
 
     private static bool IsRailLayer(ModelMesh mesh) =>
         (mesh.Name ?? string.Empty).StartsWith("rails__", StringComparison.Ordinal);
+
+    /// <summary>Triangles in the later carts' level-object marker layer.</summary>
+    public static int ObjectMarkerTriangles(ModelDocument document) =>
+        document.Meshes.Where(IsObjectLayer).SelectMany(m => m.Primitives).Sum(p => p.TriangleCount);
+
+    private static bool IsObjectLayer(ModelMesh mesh) =>
+        (mesh.Name ?? string.Empty).StartsWith("object__", StringComparison.Ordinal);
 
     /// <summary>The visibility group with this id.</summary>
     public static ModelVisibilityGroup Group(ModelDocument document, string id) =>

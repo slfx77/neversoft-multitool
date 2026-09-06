@@ -292,11 +292,18 @@ internal static class GbaLevelGeometryWriter
                 document, rom, trueRecord, thps2Grid, materialIndex, Scale, showEntities);
             GbaRailGeometryWriter.Populate(document, rom, thps2Grid, materialIndex, Scale, showRails);
         }
-        else if (grid is GbaLaterCollisionSurface.Grid laterGrid
-                 && GbaLaterRailNetwork.Read(rom, laterGrid) is { } laterRails)
+        else if (grid is GbaLaterCollisionSurface.Grid laterGrid)
         {
-            GbaLaterRailGeometryWriter.Populate(
-                document, rom, laterRails, grid, materialIndex, Scale, showRails, showConditionalRails);
+            var showObjects = visibilityOverrides != null
+                              && visibilityOverrides.TryGetValue(GbaLaterObjectMarkers.GroupId, out var objectsOn)
+                              && objectsOn;
+            GbaLaterObjectMarkers.Populate(
+                document, rom, laterGrid, materialIndex, Scale, showObjects);
+            if (GbaLaterRailNetwork.Read(rom, laterGrid) is { } laterRails)
+            {
+                GbaLaterRailGeometryWriter.Populate(
+                    document, rom, laterRails, grid, materialIndex, Scale, showRails, showConditionalRails);
+            }
         }
         else if (grid is GbaThps3CollisionSurface.Grid thps3Grid
                  && GbaLaterRailNetwork.Read(rom, thps3Grid) is { } thps3Rails)

@@ -171,6 +171,23 @@ public static class GbaLaterCollisionSurface
             return result;
         }
 
+        /// <summary>
+        ///     The engine's height at one point inside a cell, in signed 20.12
+        ///     fixed point. <paramref name="u" /> and <paramref name="v" /> are
+        ///     cell-local coordinates spanning <see cref="GbaThumbCpu.CellSpan" />.
+        /// </summary>
+        public int HeightAt(ReadOnlySpan<byte> rom, int x, int y, int u, int v)
+        {
+            ValidateCell(x, y);
+            var cell = CellAt(x, y);
+            var surface = _surfaces[cell.HeightSurface];
+            var accessor = _accessors[cell.HeightSurface];
+            var (a, b) = ShapeTransform(cell.Shape, u, v);
+            return checked(cell.BaseHeight + _cpu.Run(
+                rom, accessor, a, b, surface, _surfaceBankAddress,
+                _runtimeWords, _runtimeObjectBankAddress, _runtimeBytes));
+        }
+
         public bool IsSloped(ReadOnlySpan<byte> rom, int x, int y)
         {
             var samples = SampleCell(rom, x, y, 3);

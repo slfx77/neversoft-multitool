@@ -2443,6 +2443,43 @@ obvious tile blocks. Settle the id->letter mapping against the goal table that
 owns the text before emitting anything, and do not label a marker "S" on the
 strength of the count alone.
 
+## SHIPPED (2026-09-06): the later carts' level objects
+
+Chasing the user's question about SKATE and COMBO letters turned up the table
+that places them. The collision complex's 0x30-byte header carries ten pointers;
+the surface reader consumes three (cell grid, cell records, surface bank) and the
+rail network a fourth at `+0x1C`. **`+0x24` is the level-object table** — 12-byte
+records `{u16 type, u16 group, u16 x, u16 y, s16 z, u16 0}`, coordinates counting
+48 units to a collision cell exactly as the THPS2 entity table does.
+
+It is in all four cartridges and in every playable level of each: THPS4 761
+objects over 8 levels, THUG 504 over 10, THUG2 359 over 7, Sk8land 169 over 12.
+Every record of every level lands inside its own grid, which is the property the
+walk terminates on. The control holds too: of the other eleven header slots, not
+one walks a table as long as this one does.
+
+**Ids 0-9 travel together.** Every level that places any of them places all ten —
+`playable == lettersEverywhere` in the pins, across all four carts. That is the
+right shape for the two five-letter words these games' goal text names ("Collect
+the S-K-A-T-E letters", "all of the C-O-M-B-O letters"), but nothing in the table
+says which id is which letter, so markers are named by the raw id and coloured by
+a deterministic hue that means nothing on its own.
+
+**The stored z is read and NOT applied.** These records carry a height where
+THPS2's do not, but its unit does not settle: measured against the ground beneath
+each object, the best-fitting scale differs by cartridge (THUG2 tightest at 128
+raw/unit with median offset 0.12 and IQR 1.57 against a control IQR of 3.38;
+Sk8land centres best at 64) and no scale puts the objects cleanly on the floor —
+unsurprising, since collectibles hover and some sit on rails or rooftops. So a
+marker takes the height this level's own collision surface has at the record's X
+and Y, the same rule the THPS2 entity layer uses, and the record's z is carried
+but unapplied. Fitting a scale here would be a fit, not a decode.
+
+Shipped as `GbaLaterObjectTable` + `GbaLaterObjectMarkers` behind the default-OFF
+`gba-level-objects` group, and `GbaLaterCollisionSurface.Grid` gained the
+point-height query the marker layer needs. Six of the ten header pointers remain
+unread.
+
 ## Next steps (current, in order)
 
 1. **The rider texture pages** — all six Vicarious Visions carts ship textured.
