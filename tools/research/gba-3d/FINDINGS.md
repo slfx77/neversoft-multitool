@@ -2317,6 +2317,40 @@ reported as having no art because the wrong scanner was asked. Routed through
 decks / 15 portraits / 14 venue photos; THPS3 through Sk8land still yield none
 and their container remains the open item.
 
+## SHIPPED (2026-09-06): the later carts' front-end art — every cart in the line now yields some
+
+With Downhill Jam's art open, THPS3 through Sk8land were the last five carts
+reporting nothing. The recorded position — that they "moved most art off BIOS
+LZ77 to a different packaging" and that cracking it "is its own research arc" —
+was half right: the packaging did change, but not into anything new. **They pack
+a menu backdrop exactly the way they pack a level**, in the same parent record
+of a tile pool, a 2x2 metatile table, row-RLE metatile map planes and a
+256-colour palette that `GbaLaterLevelArt` has been compositing since
+2026-08-31. A menu screen is a very small level, and the shipped compositor
+draws it unchanged.
+
+So no decode was needed at all — only a way to find the records the level table
+does not point at. A candidate is a record whose tile dimensions are sane, whose
+tile counts are consistent and whose four asset pointers land in the ROM; the
+compositor is the real gate, since it returns null on any inconsistency between
+map, metatile table and tile pool. **What separates a screen from a level is the
+GBA's own screen height**: every front-end record is exactly 160 pixels tall,
+and may be wider than the display when it scrolls.
+
+Census: THPS3 1 (736x160), THPS4 1 (240x160), THUG 3 (1200x160 + two 240x160),
+THUG2 1 (1200x160), Sk8land 1 (1856x160). They are self-evidencing — Sk8land's
+is a Los Angeles street with legible shop signage (VANS, a STOP sign, "SPACE
+AVAILABLE CALL 555-6301"), THPS3's is a skate shop with legible brand logos
+(billabong, globe, CIRCA) over a wall of decks, THPS4's is the Vicarious Visions
+logo, THUG's is a blue city skyline, THUG2's a skull-and-globe menu plate. A
+scan costs about 1.4 s per cart.
+
+`GbaLaterScreenArt` holds the scan and `GbaLaterLevelArt.RenderColourRecord`
+composites any record of the shape, whether or not the level table owns it.
+With `GbaScreenArt` in front, **all seven cartridges now yield front-end art**:
+13 / 1 / 1 / 3 / 1 / 1 / 68. A front-end asset authored taller than the screen
+would be missed by the height gate, and that is the honest limit of the census.
+
 ## Next steps (current, in order)
 
 1. **The rider texture pages** — all six Vicarious Visions carts ship textured.

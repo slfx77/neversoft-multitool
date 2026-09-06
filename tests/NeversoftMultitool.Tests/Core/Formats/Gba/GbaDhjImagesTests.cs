@@ -134,7 +134,7 @@ public sealed class GbaDhjImagesTests(TestPaths paths)
         Assert.All(GbaScreenArt.Read(dhj!), screen =>
         {
             Assert.StartsWith("dhj_image_", screen.Name, StringComparison.Ordinal);
-            Assert.Equal(GbaScreenArt.Width * GbaScreenArt.Height * 4, screen.Rgba.Length);
+            Assert.Equal(screen.Width * screen.Height * 4, screen.Rgba.Length);
         });
     }
 

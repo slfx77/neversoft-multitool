@@ -4,31 +4,36 @@ namespace NeversoftMultitool.Core.Formats.Texture.Gba;
 ///     Every full-screen image a GBA Tony Hawk cartridge holds, whichever way it
 ///     packs them.
 ///
-///     <para>The two engines in the line disagree about packaging and about
-///     nothing else: a screen is 240x160 8bpp with a 15-bit palette either way.
-///     The six Vicarious Visions carts store theirs as BIOS-LZ77 streams a raw
-///     sweep can find (<see cref="GbaRomImages" />) - and only THPS2 actually
-///     ships any - while Downhill Jam's Visual Impact engine numbers its art
-///     inside the cartridge's resource table (<see cref="GbaDhjImages" />).
-///     Callers that just want the pictures should come here rather than pick a
-///     scanner, so a cart is never silently reported as having no art because the
-///     wrong one was asked.</para>
+///     <para>All three packagings in the line meet here. THPS2 stores full-screen
+///     BIOS-LZ77 streams a raw sweep can find (<see cref="GbaRomImages" />);
+///     THPS3 through American Sk8land build their menus out of the same tiled art
+///     record their levels use (<see cref="GbaLaterScreenArt" />); and Downhill
+///     Jam's Visual Impact engine numbers its art inside the cartridge's resource
+///     table (<see cref="GbaDhjImages" />). Callers that just want the pictures
+///     should come here rather than pick a scanner, so a cart is never silently
+///     reported as having no art because the wrong one was asked — which is
+///     exactly what had been happening to six of the seven.</para>
 /// </summary>
 public static class GbaScreenArt
 {
-    public const int Width = GbaRomImages.ScreenWidth;
-    public const int Height = GbaRomImages.ScreenHeight;
+    /// <summary>
+    ///     One decoded screen. Width varies: a menu backdrop that scrolls is wider
+    ///     than the display, so only the height is always the hardware's.
+    /// </summary>
+    public readonly record struct Screen(string Name, int Width, int Height, byte[] Rgba);
 
-    /// <summary>One decoded screen, named stably for export.</summary>
-    public readonly record struct Screen(string Name, byte[] Rgba);
-
-    /// <summary>All of them, in the order the cart's own structure gives.</summary>
+    /// <summary>All of them, in the order each cart's own structure gives.</summary>
     public static List<Screen> Read(ReadOnlySpan<byte> rom)
     {
         var screens = GbaRomImages.ScanFullScreenImages(rom)
-            .Select(static image => new Screen(image.Name, image.Rgba))
+            .Select(static image => new Screen(
+                image.Name, GbaRomImages.ScreenWidth, GbaRomImages.ScreenHeight, image.Rgba))
             .ToList();
-        screens.AddRange(GbaDhjImages.Read(rom).Select(static image => new Screen(image.Name, image.ToRgba())));
+        screens.AddRange(GbaLaterScreenArt.Read(rom)
+            .Select(static image => new Screen(image.Name, image.Width, image.Height, image.Rgba)));
+        screens.AddRange(GbaDhjImages.Read(rom)
+            .Select(static image => new Screen(
+                image.Name, GbaDhjImages.Width, GbaDhjImages.Height, image.ToRgba())));
         return screens;
     }
 }

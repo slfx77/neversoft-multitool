@@ -79,9 +79,9 @@ public static class GbaImageCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             var path = Path.Combine(dir, image.Name + ".png");
-            ImageWriter.WritePng(path, GbaScreenArt.Width, GbaScreenArt.Height, image.Rgba);
+            ImageWriter.WritePng(path, image.Width, image.Height, image.Rgba);
             if (verbose)
-                AnsiConsole.MarkupLine($"  {image.Name}.png");
+                AnsiConsole.MarkupLine($"  {image.Name}.png  {image.Width}x{image.Height}");
         }
 
         if (decks.Count > 0)
