@@ -17,7 +17,15 @@ public static class LzssDecoder
     /// <param name="compressed">The compressed input bytes.</param>
     /// <param name="decompressedSize">Expected output size in bytes.</param>
     /// <returns>Decompressed byte array of exactly <paramref name="decompressedSize" /> bytes.</returns>
-    public static byte[] Decode(ReadOnlySpan<byte> compressed, int decompressedSize)
+    public static byte[] Decode(ReadOnlySpan<byte> compressed, int decompressedSize) =>
+        Decode(compressed, decompressedSize, out _);
+
+    /// <summary>
+    ///     Decompresses LZSS-encoded data and reports how many input bytes the
+    ///     decode consumed, so a caller can check that a stream closes on its
+    ///     payload rather than trusting a length.
+    /// </summary>
+    public static byte[] Decode(ReadOnlySpan<byte> compressed, int decompressedSize, out int consumed)
     {
         var output = new byte[decompressedSize];
         var textBuf = new byte[RingBufferSize + MatchLimit - 1];
@@ -81,6 +89,7 @@ public static class LzssDecoder
                 $"LZSS stream ended after {outPos} of {decompressedSize} decompressed bytes.");
         }
 
+        consumed = inPos;
         return output;
     }
 

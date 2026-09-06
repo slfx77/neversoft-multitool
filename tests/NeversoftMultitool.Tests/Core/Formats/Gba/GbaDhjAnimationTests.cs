@@ -53,7 +53,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
         // Every primitive of the morphing mesh carries the same targets, named by
         // the pose record they came from.
         var mesh = document.Meshes[channel.MeshIndex];
-        Assert.Equal(13, mesh.Primitives.Count);
+        Assert.Equal(17, mesh.Primitives.Count);
         foreach (var primitive in mesh.Primitives)
         {
             Assert.NotNull(primitive.MorphTargets);
@@ -149,9 +149,12 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
     private static List<List<int>> SourceVertexOrder(
         ReadOnlySpan<byte> rom, GbaDhjModel.ModelInfo model)
     {
+        // Primitives are partitioned by what a face DRAWS WITH, not by its
+        // authored group, so this mirrors the writer's own key to check that a
+        // morph delta lands on the corner it came from.
         var order = new List<List<int>>();
         foreach (var group in GbaDhjModel.ReadFaces(rom, model)
-                     .GroupBy(static face => face.Group)
+                     .GroupBy(face => GbaDhjModelGeometryWriter.MaterialKeyOf(face, hasSkin: true))
                      .OrderBy(static group => group.Key))
         {
             var sources = new List<int>();
@@ -260,9 +263,9 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
 
         Assert.Empty(document.Animations);
         Assert.Equal(110, document.TriangleCount);
-        Assert.Equal(13, document.Materials.Count);
+        Assert.Equal(17, document.Materials.Count);
         var primitives = document.Meshes.SelectMany(static mesh => mesh.Primitives).ToList();
-        Assert.Equal(13, primitives.Count);
+        Assert.Equal(17, primitives.Count);
         Assert.All(primitives, static primitive => Assert.Null(primitive.MorphTargets));
 
         // The single-pose route keeps its flat per-face normals: all three corners

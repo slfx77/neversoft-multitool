@@ -246,8 +246,9 @@ public static class GbaDhjModelCommand
             : $"Applied clip {clipIndex}, frame {frameIndex} with the engine's 13-part transform.";
         AnsiConsole.MarkupLine(
             $"[grey]{Markup.Escape(applied)} "
-            + "Group colours are diagnostic; the game's palette/ramp binding is not decoded. "
-            + "Vertices carry their authored texture coordinates, but the rider's texture page "
-            + "has not been located in ROM, so the GLBs have UVs and no image.[/]");
+            + "Each rider wears the skin paired with its model: a 32x32 page bound to the faces "
+            + "whose shade byte draws through it, and the skin's own 48 colours on the faces that "
+            + "draw flat. A create-a-skater body keeps the nine placeholder colours its profile "
+            + "fills at load, and a face indexing past the skin's colours is left unbound.[/]");
     }
 }

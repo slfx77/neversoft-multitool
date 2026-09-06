@@ -1,4 +1,5 @@
 using System.Numerics;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -80,16 +81,28 @@ internal static class GbaDhjModelGeometryWriter
         };
         var mesh = new ModelMesh { Name = name };
 
-        foreach (var group in faces.GroupBy(static face => face.Group).OrderBy(static group => group.Key))
+        // The rider's skin - its page and palette - is the resource paired with
+        // the model; with it, a face is either textured or a flat palette colour,
+        // as its shade byte says. Without it the authored groups keep their
+        // diagnostic colours.
+        var skin = GbaDhjSkin.TryRead(rom, model);
+        int? pageTexture = null;
+        if (skin != null)
         {
-            var groupIndex = group.Key;
-            var materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
+            document.Textures.Add(new ModelTexture
             {
-                Name = $"{name}_group_{groupIndex:D2}_debug",
-                BaseColor = GroupColours[groupIndex % GroupColours.Length],
-                DoubleSided = true,
-                Unlit = true
+                Name = name + "_skin",
+                PngBytes = ImageWriter.WritePngToMemory(GbaDhjSkin.PageSize, GbaDhjSkin.PageSize, skin.ToRgba()),
+                WrapU = ModelTextureWrap.ClampToEdge,
+                WrapV = ModelTextureWrap.ClampToEdge
             });
+            pageTexture = document.Textures.Count - 1;
+        }
+
+        foreach (var group in faces.GroupBy(face => MaterialKeyOf(face, skin != null)).OrderBy(static group => group.Key))
+        {
+            var key = group.Key;
+            var materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, MaterialFor(name, key, skin, pageTexture));
 
             var primitiveVertices = new List<ModelVertex>();
             var indices = new List<int>();
@@ -125,13 +138,81 @@ internal static class GbaDhjModelGeometryWriter
             }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
-                mesh, $"group_{groupIndex:D2}", materialIndex, primitiveVertices, indices,
+                mesh, PrimitiveNameOf(key), materialIndex, primitiveVertices, indices,
                 morphTargets: sources == null ? null : morphTargets!.ForPrimitive(sources));
         }
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
         return document;
+    }
+
+    /// <summary>
+    ///     What a face is drawn with. The face consumer at ROM <c>0x08000C0C</c>
+    ///     tests shade-byte bit 7: set means a FLAT colour at palette index
+    ///     <c>(b &amp; 0x1F) + (b &amp; 0x40 ? 32 : 0)</c>, clear means textured
+    ///     through the vertices' page coordinates, with bit 5 skipping the
+    ///     rasterizer's backface test. Without a skin the authored group is the key.
+    /// </summary>
+    /// <returns>Kind 0 = diagnostic group, 1 = textured (value = double-sided flag), 2 = flat (value = palette index).</returns>
+    internal static (int Kind, int Value) MaterialKeyOf(GbaDhjModel.Face face, bool hasSkin)
+    {
+        if (!hasSkin)
+            return (0, face.Group);
+        var shade = face.ShadeCode;
+        if ((shade & 0x80) != 0)
+            return (2, (shade & 0x1F) + ((shade & 0x40) != 0 ? 32 : 0));
+        return (1, (shade & 0x20) != 0 ? 1 : 0);
+    }
+
+    private static string PrimitiveNameOf((int Kind, int Value) key) => key.Kind switch
+    {
+        0 => $"group_{key.Value:D2}",
+        1 => key.Value == 0 ? "skin" : "skin_2s",
+        _ => $"flat_{key.Value:D2}"
+    };
+
+    private static RenderMaterial MaterialFor(string name, (int Kind, int Value) key, GbaDhjSkin.Skin? skin, int? pageTexture)
+    {
+        switch (key.Kind)
+        {
+            case 1 when pageTexture != null:
+                return new RenderMaterial
+                {
+                    Name = name + (key.Value == 0 ? "_skin" : "_skin_2s"),
+                    TextureIndex = pageTexture.Value,
+                    DoubleSided = key.Value != 0,
+                    Unlit = true
+                };
+            case 2 when skin?.OwnedColour(key.Value) is { } colour:
+                var (r, g, b) = GbaDhjSkin.ToRgb(colour);
+                return new RenderMaterial
+                {
+                    Name = $"{name}_flat_{key.Value:D2}",
+                    BaseColor = Rgb(r, g, b),
+                    DoubleSided = true,
+                    Unlit = true
+                };
+            case 2:
+                // The index reaches past the 48 colours the skin carries, into a
+                // palette bank it does not own. The face is drawn by the game;
+                // its colour is not in this file, so none is claimed.
+                return new RenderMaterial
+                {
+                    Name = $"{name}_flat_{key.Value:D2}_unbound",
+                    BaseColor = Rgb(0x80, 0x80, 0x80),
+                    DoubleSided = true,
+                    Unlit = true
+                };
+            default:
+                return new RenderMaterial
+                {
+                    Name = $"{name}_group_{key.Value:D2}_debug",
+                    BaseColor = GroupColours[key.Value % GroupColours.Length],
+                    DoubleSided = true,
+                    Unlit = true
+                };
+        }
     }
 
     /// <summary>
