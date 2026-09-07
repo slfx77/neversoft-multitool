@@ -24,6 +24,15 @@ public sealed class NdsSkinAssignment
     public required int SkeletonIndex { get; init; }
     public required IReadOnlyDictionary<int, int> BoneByProvenance { get; init; }
 
+    /// <summary>Use original joint-local coordinates with identity inverse binds.</summary>
+    public bool UseLocalPositions { get; init; }
+
+    /// <summary>
+    ///     Source triangles drawable at bind or any accepted source frame. A
+    ///     collapsed bind can hide geometry that expands later in the clip.
+    /// </summary>
+    internal IReadOnlyDictionary<NdsGeometryGroup, bool[]>? DrawableTrianglesByGroup { get; init; }
+
     public ModelBoneInfluences InfluenceOf(in NdsVertex vertex)
     {
         return ModelBoneInfluences.Single(
@@ -52,7 +61,9 @@ internal static class NdsGeometryWriter
         IReadOnlyList<NdsGeometryGroup> groups,
         NdsTextureSource? textures = null,
         NdsSkinAssignment? skin = null,
-        string namePrefix = "")
+        string namePrefix = "",
+        string resourceNamePrefix = "",
+        NativeRenderMetadata? primitiveMetadata = null)
     {
         var index = 0;
         foreach (var group in groups)
@@ -61,7 +72,8 @@ internal static class NdsGeometryWriter
                 continue;
 
             var name = $"{namePrefix}mesh_{index:D3}";
-            var material = BuildMaterial(document, group.Material, index, textures);
+            var material = BuildMaterial(
+                document, group.Material, index, textures, resourceNamePrefix);
             var materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, material);
 
             var mesh = new ModelMesh { Name = name };
@@ -77,11 +89,21 @@ internal static class NdsGeometryWriter
                 var c = group.Vertices[group.Indices[i + 2]];
                 if (influences != null)
                 {
-                    ModelDocumentGeometryAdapter.AddSkinnedTriangle(
-                        vertices, indices, influences,
-                        Convert(a, scale), skin!.InfluenceOf(a),
-                        Convert(b, scale), skin.InfluenceOf(b),
-                        Convert(c, scale), skin.InfluenceOf(c));
+                    if (skin!.UseLocalPositions)
+                    {
+                        bool? drawable = skin.DrawableTrianglesByGroup != null
+                            ? skin.DrawableTrianglesByGroup[group][i / 3]
+                            : null;
+                        AddLocalSkinnedTriangle(vertices, indices, influences, a, b, c, scale, skin, drawable);
+                    }
+                    else
+                    {
+                        ModelDocumentGeometryAdapter.AddSkinnedTriangle(
+                            vertices, indices, influences,
+                            Convert(a, scale), skin.InfluenceOf(a),
+                            Convert(b, scale), skin.InfluenceOf(b),
+                            Convert(c, scale), skin.InfluenceOf(c));
+                    }
                 }
                 else
                 {
@@ -97,8 +119,10 @@ internal static class NdsGeometryWriter
                     SkeletonIndex = skin!.SkeletonIndex,
                     Influences = [.. influences]
                 };
-            ModelDocumentGeometryAdapter.AddPrimitive(
+            var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, name, materialIndex, vertices, indices, binding);
+            if (primitive != null && primitiveMetadata != null)
+                primitive.NativeMetadata.Add(primitiveMetadata);
             ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
             index++;
         }
@@ -106,13 +130,45 @@ internal static class NdsGeometryWriter
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
     }
 
+    private static void AddLocalSkinnedTriangle(
+        List<ModelVertex> vertices, List<int> indices, List<ModelBoneInfluences> influences,
+        NdsVertex a, NdsVertex b, NdsVertex c, Vector2 scale, NdsSkinAssignment skin, bool? drawable)
+    {
+        // Test the same posed geometry as the static writer. Coordinates in
+        // different joint frames may coincide locally yet form a valid triangle
+        // after skinning; the ordinary raw-position filter would silently drop it.
+        // Animated callers supply the union of bind and all accepted frame
+        // selections, so a source triangle hidden only at bind is not lost.
+        if (!(drawable ?? IsDrawableTriangle(a, b, c)))
+            return;
+
+        var offset = vertices.Count;
+        vertices.Add(Convert(a with { Position = a.LocalPosition }, scale));
+        vertices.Add(Convert(b with { Position = b.LocalPosition }, scale));
+        vertices.Add(Convert(c with { Position = c.LocalPosition }, scale));
+        influences.Add(skin.InfluenceOf(a));
+        influences.Add(skin.InfluenceOf(b));
+        influences.Add(skin.InfluenceOf(c));
+        indices.Add(offset);
+        indices.Add(offset + 1);
+        indices.Add(offset + 2);
+    }
+
+    internal static bool IsDrawableTriangle(NdsVertex a, NdsVertex b, NdsVertex c) =>
+        !ModelDocumentGeometryAdapter.IsDegenerate(
+            Convert(a, Vector2.One).Position, Convert(b, Vector2.One).Position, Convert(c, Vector2.One).Position);
+
     private static RenderMaterial BuildMaterial(
-        ModelDocument document, NdsMaterialKey key, int index, NdsTextureSource? textures)
+        ModelDocument document,
+        NdsMaterialKey key,
+        int index,
+        NdsTextureSource? textures,
+        string resourceNamePrefix)
     {
         var alpha = key.Alpha;
         var material = new RenderMaterial
         {
-            Name = MaterialName(key, index),
+            Name = resourceNamePrefix + MaterialName(key, index),
             // Polygon alpha 0 means "wireframe" on hardware, not invisible; only
             // genuine 1..30 values are translucent.
             BaseColor = new Vector4(1f, 1f, 1f, alpha is > 0 and < 31 ? alpha / 31f : 1f),
@@ -120,7 +176,8 @@ internal static class NdsGeometryWriter
             DoubleSided = DisplaysBothFaces(key.PolygonAttr)
         };
 
-        var texture = TryAddTexture(document, key, textures, out var entry);
+        var texture = TryAddTexture(
+            document, key, textures, resourceNamePrefix, out var entry);
         if (texture.HasValue)
         {
             material.TextureIndex = texture.Value;
@@ -155,7 +212,10 @@ internal static class NdsGeometryWriter
     ///     which discards rather than blends them.
     /// </summary>
     private static int? TryAddTexture(
-        ModelDocument document, NdsMaterialKey key, NdsTextureSource? textures,
+        ModelDocument document,
+        NdsMaterialKey key,
+        NdsTextureSource? textures,
+        string resourceNamePrefix,
         out NdsTextureEntry? boundEntry)
     {
         boundEntry = null;
@@ -192,12 +252,14 @@ internal static class NdsGeometryWriter
 
         return ModelDocumentGeometryAdapter.AddTexture(
             document,
-            $"tex_{entry.PixelId:x8}",
+            $"{resourceNamePrefix}tex_{entry.PixelId:x8}",
             ImageWriter.WritePngToMemory(entry.Width, entry.Height, rgba),
             entry.PixelId,
             Wrap(key.RepeatS, key.MirrorS),
             Wrap(key.RepeatT, key.MirrorT),
-            nearestFilter: true);
+            distinguishChecksumVariantsByContent: resourceNamePrefix.Length > 0,
+            nearestFilter: true,
+            distinguishChecksumVariantsByName: resourceNamePrefix.Length > 0);
     }
 
     private static void FlipRows(byte[] rgba, int width, int height)
