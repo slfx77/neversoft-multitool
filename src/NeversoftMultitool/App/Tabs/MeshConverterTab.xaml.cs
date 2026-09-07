@@ -32,6 +32,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private readonly MeshConverterTabAnimationExporter _animExporter;
     private readonly MeshConverterTabAnimationPanel _animPanel;
     private readonly MeshConverterTabBatchRunner _batchRunner;
+    private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
 
     // One scan serves both 3D tabs; this one renders its own slice of it.
@@ -87,9 +88,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         RefreshBlendExportAvailability();
         UserSettings.Changed += OnUserSettingsChanged;
 
-        _animExporter = new MeshConverterTabAnimationExporter(ConversionProgress, CancelButton);
-        _batchRunner = new MeshConverterTabBatchRunner(
-            ConversionProgress, ConvertButton, CancelButton, DispatcherQueue);
+        _operationCoordinator = new MeshConverterTabOperationCoordinator(
+            ConversionProgress, ConvertButton, CancelButton);
+        _animExporter = new MeshConverterTabAnimationExporter(
+            _operationCoordinator,
+            _animPanel.AcquireSourceLeases);
+        _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
 
         ModelViewer.ModelLoaded += ModelViewer_ModelLoaded;
         _scan.Changed += OnScanSessionChanged;
@@ -125,8 +129,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         _preview?.Dispose();
         _preview = null;
         _animPanel.Dispose();
-        _animExporter.Dispose();
-        _batchRunner.Dispose();
+        _operationCoordinator.Dispose();
     }
 
     // ─── Scanning ─────────────────────────────────────────────────────────
@@ -143,7 +146,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(
-            [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".nds", ".gob"]);
+            [".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".nds", ".gob", ".dz"]);
         if (path == null) return;
 
         InputPathText.Text = path;
@@ -414,25 +417,83 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         var completedAsOwner = false;
         try
         {
-            var path = await FilePickerHelper.PickFileAsync([".ske", ".ps2", ".ngc", ".xbx"]);
+            var isNativeXenSkin = entry.IsThawXenSkin || entry.IsLaterXenSkin;
+            var isPspSkin = entry.Format.StartsWith("PSP (", StringComparison.Ordinal);
+            var pickerExtensions = entry.IsLaterPs3Skin
+                ? new[] { ".ps3" }
+                : isNativeXenSkin
+                    ? new[] { ".xen" }
+                    : isPspSkin
+                        ? new[] { ".ske" }
+                    : [".ske", ".ps2", ".ngc", ".xbx"];
+            var path = await FilePickerHelper.PickFileAsync(pickerExtensions);
             if (path == null || !IsCurrentXbxSkeletonOperation(entry, cts, generation))
                 return;
 
             var fileName = Path.GetFileName(path);
-            if (!SkeletonAssetLoader.IsSkeletonFileName(fileName))
+            var validFileName = entry.IsLaterPs3Skin
+                ? SkeletonAssetLoader.IsExplicitLaterPs3MeshSkeletonFileName(fileName)
+                : isPspSkin
+                    ? SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(fileName)
+                : SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(
+                    fileName, isNativeXenSkin);
+            if (!validFileName)
             {
-                failure = "Choose an extracted .ske, .ske.ps2, .ske.ngc, or .ske.xbx skeleton file.";
+                failure = entry.IsLaterPs3Skin
+                    ? "Choose an exact .ske.ps3 skeleton file for this Project 8 PS3 skin."
+                    : isNativeXenSkin
+                        ? "Choose an exact .ske.xen skeleton file for this Xbox 360 skin."
+                        : isPspSkin
+                            ? "Choose an extracted plain .ske that belongs to this PSP skin."
+                        : "Choose an extracted .ske, .ske.ps2, .ske.ngc, or .ske.xbx skeleton file.";
                 return;
             }
 
-            var skeleton = await Task.Run(
-                () => SkeletonAssetLoader.Parse(fileName, File.ReadAllBytes(path)),
+            var loaded = await Task.Run(
+                () =>
+                {
+                    var bytes = File.ReadAllBytes(path);
+                    var isExactThawXen = SkeletonAssetLoader.IsExactThawXenMeshSkeleton(
+                        fileName, bytes);
+                    var isExactLaterXen = SkeletonAssetLoader.IsExactLaterXenMeshSkeleton(
+                        fileName, bytes);
+                    var isExactLaterPs3 = SkeletonAssetLoader.IsExactLaterPs3MeshSkeleton(
+                        fileName, bytes);
+                    if (entry.IsThawXenSkin && !isExactThawXen)
+                    {
+                        throw new InvalidDataException(
+                            "The selected .ske.xen is not the exact THAW Xbox 360 layout.");
+                    }
+                    if (entry.IsLaterXenSkin && !isExactLaterXen)
+                    {
+                        throw new InvalidDataException(
+                            "The selected .ske.xen is not the exact Project 8/Proving Ground layout.");
+                    }
+                    if (entry.IsLaterPs3Skin && !isExactLaterPs3)
+                    {
+                        throw new InvalidDataException(
+                            "The selected .ske.ps3 is not the exact Project 8 PS3 layout.");
+                    }
+
+                    return (
+                        Skeleton: SkeletonAssetLoader.Parse(fileName, bytes),
+                        isExactThawXen,
+                        isExactLaterXen,
+                        isExactLaterPs3);
+                },
                 cts.Token);
             if (!IsCurrentXbxSkeletonOperation(entry, cts, generation))
                 return;
 
-            installed = new XbxSkeletonSelection(fileName, skeleton);
+            installed = new XbxSkeletonSelection(
+                fileName,
+                loaded.Skeleton,
+                fileName,
+                loaded.isExactThawXen,
+                loaded.isExactLaterXen,
+                loaded.isExactLaterPs3);
             entry.XbxSkeletonSelection = installed;
+            InvalidateAnimationStateForXbxSkeletonChange(entry);
             BeginXbxSkeletonPreview(entry, installed);
         }
         catch (OperationCanceledException)
@@ -463,7 +524,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
         try
         {
-            await LoadStaticPreviewAsync(entry, preserveCamera: true);
+            await ReloadSelectedRowAfterXbxSkeletonChangeAsync(entry, installed);
         }
         finally
         {
@@ -487,6 +548,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         var completedAsOwner = false;
         try
         {
+            var isNativeXenSkin = entry.IsThawXenSkin || entry.IsLaterXenSkin;
+            var isPspSkin = entry.Format.StartsWith("PSP (", StringComparison.Ordinal);
             var path = await FilePickerHelper.PickFileAsync(
                 ArchiveSourceRigCatalog.PickerExtensions);
             if (path == null || !IsCurrentXbxSkeletonOperation(entry, cts, generation))
@@ -496,15 +559,25 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             using var catalog = await Task.Run(
                 () => ArchiveSourceRigCatalog.Open(
                     path,
-                    SkeletonAssetLoader.IsSkeletonFileName,
+                    name => entry.IsLaterPs3Skin
+                        ? SkeletonAssetLoader.IsExplicitLaterPs3MeshSkeletonFileName(name)
+                        : isPspSkin
+                            ? SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(name)
+                        : SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(
+                            name, isNativeXenSkin),
                     cts.Token),
                 cts.Token);
             if (!IsCurrentXbxSkeletonOperation(entry, cts, generation))
                 return;
             if (catalog.Candidates.Count == 0)
             {
-                failure =
-                    "The archive contains no .ske, .ske.ps2, .ske.ngc, or .ske.xbx entries.";
+                failure = entry.IsLaterPs3Skin
+                    ? "The archive contains no candidate .ske.ps3 entries."
+                    : isNativeXenSkin
+                        ? "The archive contains no candidate .ske.xen entries."
+                        : isPspSkin
+                            ? "The archive contains no plain .ske entries for this PSP skin."
+                        : "The archive contains no .ske, .ske.ps2, .ske.ngc, or .ske.xbx entries.";
                 return;
             }
 
@@ -520,8 +593,40 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             }
 
             XbxSkeletonStatusText.Text = "Validating skeleton…";
-            var skeleton = await Task.Run(
-                () => SkeletonAssetLoader.Load(candidate.Source),
+            var loaded = await Task.Run(
+                () =>
+                {
+                    var sourceName = candidate.Source.EntryName;
+                    var bytes = candidate.Source.ReadBytes();
+                    var isExactThawXen = SkeletonAssetLoader.IsExactThawXenMeshSkeleton(
+                        sourceName, bytes);
+                    var isExactLaterXen = SkeletonAssetLoader.IsExactLaterXenMeshSkeleton(
+                        sourceName, bytes);
+                    var isExactLaterPs3 = SkeletonAssetLoader.IsExactLaterPs3MeshSkeleton(
+                        sourceName, bytes);
+                    if (entry.IsThawXenSkin && !isExactThawXen)
+                    {
+                        throw new InvalidDataException(
+                            "The selected .ske.xen is not the exact THAW Xbox 360 layout.");
+                    }
+                    if (entry.IsLaterXenSkin && !isExactLaterXen)
+                    {
+                        throw new InvalidDataException(
+                            "The selected .ske.xen is not the exact Project 8/Proving Ground layout.");
+                    }
+                    if (entry.IsLaterPs3Skin && !isExactLaterPs3)
+                    {
+                        throw new InvalidDataException(
+                            "The selected .ske.ps3 is not the exact Project 8 PS3 layout.");
+                    }
+
+                    return (
+                        Skeleton: SkeletonAssetLoader.Parse(sourceName, bytes),
+                        SourceName: sourceName,
+                        IsExactThawXen: isExactThawXen,
+                        IsExactLaterXen: isExactLaterXen,
+                        IsExactLaterPs3: isExactLaterPs3);
+                },
                 cts.Token);
             if (!IsCurrentXbxSkeletonOperation(entry, cts, generation))
                 return;
@@ -529,8 +634,15 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             // Consume the selected entry while the catalog still owns every
             // root/nested backend. Only the parsed rig and full virtual label
             // survive disposal, so preview and batch work retain no handles.
-            installed = new XbxSkeletonSelection(candidate.DisplayName, skeleton);
+            installed = new XbxSkeletonSelection(
+                candidate.DisplayName,
+                loaded.Skeleton,
+                loaded.SourceName,
+                loaded.IsExactThawXen,
+                loaded.IsExactLaterXen,
+                loaded.IsExactLaterPs3);
             entry.XbxSkeletonSelection = installed;
+            InvalidateAnimationStateForXbxSkeletonChange(entry);
             BeginXbxSkeletonPreview(entry, installed);
         }
         catch (OperationCanceledException)
@@ -561,7 +673,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
         try
         {
-            await LoadStaticPreviewAsync(entry, preserveCamera: true);
+            await ReloadSelectedRowAfterXbxSkeletonChangeAsync(entry, installed);
         }
         finally
         {
@@ -582,10 +694,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
         InvalidateXbxSkeletonOperation();
         entry.XbxSkeletonSelection = null;
+        InvalidateAnimationStateForXbxSkeletonChange(entry);
         BeginXbxSkeletonPreview(entry, selection: null);
         try
         {
-            await LoadStaticPreviewAsync(entry, preserveCamera: true);
+            await ReloadSelectedRowAfterXbxSkeletonChangeAsync(entry, selection: null);
         }
         finally
         {
@@ -602,6 +715,53 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         ApplyXbxSkeletonControlState();
         RenderPngButton.IsEnabled = false;
         RenderGifButton.IsEnabled = false;
+    }
+
+    private void InvalidateAnimationStateForXbxSkeletonChange(MeshFileEntry entry)
+    {
+        var isPsp = entry.Format.StartsWith("PSP (", StringComparison.Ordinal);
+        if (!entry.IsThawXenSkin && !entry.IsLaterXenSkin && !entry.IsLaterPs3Skin && !isPsp)
+            return;
+
+        entry.SkeletonBoneCount = null;
+        entry.SkeletonProbed = false;
+        _suppressAnimationSelectionChanged = true;
+        try
+        {
+            AnimationListView.SelectedItem = null;
+            _animPanel.Reset(isPsp
+                ? entry.HasAuthoredPspCutAnimationRig
+                    ? "Authored CUT mesh rig selected — reloading owned animation segments…"
+                    : "PSP animations require the authored CUT rig — reopen the CUT to restore it."
+                : entry.HasExactXbxAnimationRig
+                    ? "Exact native mesh rig selected — reloading animations…"
+                    : "Install an exact platform-matching mesh rig to browse animations.");
+        }
+        finally
+        {
+            _suppressAnimationSelectionChanged = false;
+        }
+    }
+
+    private async Task ReloadSelectedRowAfterXbxSkeletonChangeAsync(
+        MeshFileEntry entry,
+        XbxSkeletonSelection? selection)
+    {
+        await LoadStaticPreviewAsync(entry, preserveCamera: true);
+        if (!IsCurrentSelectedEntryState(entry, selection)
+            || !entry.IsAnimatableCharacter)
+        {
+            return;
+        }
+
+        // The static request above immediately cancels any preview built with
+        // the replaced rig. Discovery then rebuilds the pane from the same
+        // retained selection and upgrades that preview to the first valid clip.
+        await LoadAnimationPaneAndPreviewAsync(
+            entry,
+            selection,
+            preserveCamera: true,
+            loadStaticWhenEmpty: false);
     }
 
     private void CompleteXbxSkeletonPreview(
@@ -814,6 +974,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             await LoadAnimationPreviewAsync(
                 entry,
                 activeAnimation,
+                entry.XbxSkeletonSelection,
                 preserveCamera: true);
         }
         else
@@ -871,30 +1032,67 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             return;
         }
 
+        var xbxSkeletonSelection = entry.XbxSkeletonSelection;
         ApplyXbxSkeletonControlState();
         ResetVisibilityGroups(entry);
         _preview ??= new MeshConverterTabPreview(ModelViewer);
         await _preview.InitializeAsync();
-        if (!ReferenceEquals(FilesListView.SelectedItem, entry))
+        if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
             return;
         await ModelViewer.SetLightingModeAsync("day");
-        if (!ReferenceEquals(FilesListView.SelectedItem, entry))
+        if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
             return;
 
         if (!entry.IsAnimatableCharacter)
         {
             _animPanel.Reset("Selected file has no skeleton — pick a skinned character to browse animations.");
             await LoadStaticPreviewAsync(entry);
+            if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
+                return;
             UpdateRenderButtons();
             return;
+        }
+
+        if (!await LoadAnimationPaneAndPreviewAsync(
+                entry,
+                xbxSkeletonSelection,
+                preserveCamera: false,
+                loadStaticWhenEmpty: true))
+        {
+            return;
+        }
+
+        UpdateRenderButtons();
+    }
+
+    private bool IsCurrentSelectedEntryState(
+        MeshFileEntry entry,
+        XbxSkeletonSelection? expectedTargetRig) =>
+        ReferenceEquals(FilesListView.SelectedItem, entry)
+        && ReferenceEquals(entry.XbxSkeletonSelection, expectedTargetRig);
+
+    private async Task<bool> LoadAnimationPaneAndPreviewAsync(
+        MeshFileEntry entry,
+        XbxSkeletonSelection? expectedTargetRig,
+        bool preserveCamera,
+        bool loadStaticWhenEmpty)
+    {
+        if (!IsCurrentSelectedEntryState(entry, expectedTargetRig)
+            || !entry.IsAnimatableCharacter)
+        {
+            return false;
         }
 
         // Character path: bring the Animations pane forward, resolve the
         // skeleton + discover animations, then auto-preview the first match.
         PanelSelector.SelectedItem = AnimationsPanelItem;
         var completed = await _animPanel.LoadForCharacterAsync(entry);
-        if (!completed || !ReferenceEquals(FilesListView.SelectedItem, entry))
-            return;
+        if (!completed
+            || !IsCurrentSelectedEntryState(entry, expectedTargetRig)
+            || !ReferenceEquals(_animPanel.Character, entry))
+        {
+            return false;
+        }
 
         var firstMatch = _animPanel.FirstMatch;
         if (firstMatch != null)
@@ -906,36 +1104,39 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             // requested. Reconcile selection explicitly and load the preview
             // here rather than relying on a SelectionChanged side effect.
             if (!await ReconcileAnimationSelectionAsync(
-                    entry, firstMatch, expectedSourceRig)
-                || !ReferenceEquals(FilesListView.SelectedItem, entry)
+                    entry, firstMatch, expectedSourceRig, expectedTargetRig)
+                || !IsCurrentSelectedEntryState(entry, expectedTargetRig)
                 || !ReferenceEquals(_animPanel.Character, entry)
                 || !ReferenceEquals(_animPanel.SourceRig, expectedSourceRig)
                 || !_animPanel.Animations.Contains(firstMatch))
-                return;
+                return false;
 
-            await LoadAnimationPreviewAsync(entry, firstMatch);
+            await LoadAnimationPreviewAsync(
+                entry, firstMatch, expectedTargetRig, preserveCamera);
         }
-        else
+        else if (loadStaticWhenEmpty)
         {
             // No matching animations — show the mesh statically so the user
             // always sees something.
-            await LoadStaticPreviewAsync(entry);
+            await LoadStaticPreviewAsync(entry, preserveCamera: preserveCamera);
         }
 
-        UpdateRenderButtons();
+        return IsCurrentSelectedEntryState(entry, expectedTargetRig)
+               && ReferenceEquals(_animPanel.Character, entry);
     }
 
     private Task<bool> ReconcileAnimationSelectionAsync(
         MeshFileEntry character,
         AnimationListEntry animation,
-        SkaAnimationSourceRig? expectedSourceRig)
+        SkaAnimationSourceRig? expectedSourceRig,
+        XbxSkeletonSelection? expectedTargetRig)
     {
         var completion = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously);
 
         void ApplySelection()
         {
-            if (!ReferenceEquals(FilesListView.SelectedItem, character) ||
+            if (!IsCurrentSelectedEntryState(character, expectedTargetRig) ||
                 !ReferenceEquals(_animPanel.Character, character) ||
                 !ReferenceEquals(_animPanel.SourceRig, expectedSourceRig) ||
                 !_animPanel.Animations.Contains(animation))
@@ -1025,18 +1226,26 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             return;
         }
 
-        await LoadAnimationPreviewAsync(character, entry);
+        await LoadAnimationPreviewAsync(
+            character, entry, character.XbxSkeletonSelection);
         UpdateRenderButtons();
     }
 
     private async Task LoadAnimationPreviewAsync(
         MeshFileEntry character,
         AnimationListEntry entry,
+        XbxSkeletonSelection? expectedTargetRig,
         bool preserveCamera = false)
     {
+        // This method runs synchronously until its first await, so the source is
+        // pinned before a selection/reset event can dispose its archive catalog.
+        using var sourceLeases = _animPanel.AcquireSourceLeases([entry.Probe]);
         ClearActiveAnimation();
 
         if (_preview == null)
+            return;
+
+        if (!IsCurrentSelectedEntryState(character, expectedTargetRig))
             return;
 
         if (!entry.MatchesSkeleton)
@@ -1053,8 +1262,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             GetVisibilityOverridesSnapshot(character),
             preserveCamera,
             sourceRig,
-            OneShotCheckBox.IsChecked == true);
-        if (!ReferenceEquals(FilesListView.SelectedItem, character) ||
+            OneShotCheckBox.IsChecked == true,
+            expectedTargetRig);
+        if (!IsCurrentSelectedEntryState(character, expectedTargetRig) ||
             !ReferenceEquals(_animPanel.Character, character) ||
             !ReferenceEquals(_animPanel.SourceRig, sourceRig))
         {
@@ -1087,24 +1297,24 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private async void ChooseAnimSourceRig_Click(object sender, RoutedEventArgs e)
     {
         var character = _animPanel.Character;
-        if (character is not { IsPs2Scene: true } ||
+        if (character == null || !character.SupportsAnimationSourceRig ||
             !ReferenceEquals(FilesListView.SelectedItem, character)) return;
 
+        var expectedTargetRig = character.XbxSkeletonSelection;
+        bool CharacterRemainsSelected() =>
+            IsCurrentSelectedEntryState(character, expectedTargetRig)
+            && ReferenceEquals(_animPanel.Character, character);
+
         // FileOpenPicker filters on the final suffix, so compound skeleton
-        // names require broad .ps2/.ngc filters followed by a strict name gate.
-        var path = await FilePickerHelper.PickFileAsync([".ske", ".ps2", ".ngc"]);
-        if (path == null || !ReferenceEquals(_animPanel.Character, character) ||
-            !ReferenceEquals(FilesListView.SelectedItem, character)) return;
+        // names require broad platform filters followed by a strict name gate.
+        var path = await FilePickerHelper.PickFileAsync([".ske", ".ps2", ".ngc", ".xen", ".ps3"]);
+        if (path == null || !CharacterRemainsSelected()) return;
         if (!ArchiveSourceRigCatalog.IsCandidateEntryName(Path.GetFileName(path)))
         {
             AnimDiscoveryStatusText.Text =
-                "Choose an extracted .ske, .ske.ps2, or .ske.ngc skeleton file.";
+                "Choose an extracted .ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3 skeleton file.";
             return;
         }
-
-        bool CharacterRemainsSelected() =>
-            ReferenceEquals(_animPanel.Character, character)
-            && ReferenceEquals(FilesListView.SelectedItem, character);
 
         if (!await _animPanel.TrySetSourceRigAsync(
                 new FileSystemAssetSource(path), CharacterRemainsSelected)) return;
@@ -1115,16 +1325,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private async void ChooseAnimArchiveSourceRig_Click(object sender, RoutedEventArgs e)
     {
         var character = _animPanel.Character;
-        if (character is not { IsPs2Scene: true } ||
+        if (character == null || !character.SupportsAnimationSourceRig ||
             !ReferenceEquals(FilesListView.SelectedItem, character)) return;
+
+        var expectedTargetRig = character.XbxSkeletonSelection;
+        bool CharacterRemainsSelected() =>
+            IsCurrentSelectedEntryState(character, expectedTargetRig)
+            && ReferenceEquals(_animPanel.Character, character);
 
         var path = await FilePickerHelper.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions);
-        if (path == null || !ReferenceEquals(_animPanel.Character, character) ||
-            !ReferenceEquals(FilesListView.SelectedItem, character)) return;
-
-        bool CharacterRemainsSelected() =>
-            ReferenceEquals(_animPanel.Character, character)
-            && ReferenceEquals(FilesListView.SelectedItem, character);
+        if (path == null || !CharacterRemainsSelected()) return;
 
         var installed = await _animPanel.TryAcquireSourceRigAsync(
             async (validateSourceAsync, token) =>
@@ -1134,7 +1344,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                 if (!CharacterRemainsSelected()) return null;
                 if (catalog.Candidates.Count == 0)
                     throw new InvalidDataException(
-                        "The archive contains no .ske, .ske.ps2, or .ske.ngc entries.");
+                        "The archive contains no .ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3 entries.");
 
                 var candidate = await ArchiveSourceRigDialog.ShowAsync(
                     XamlRoot, catalog.Candidates, token);
@@ -1159,9 +1369,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
     private async Task ReconcileAfterSourceRigChangeAsync(MeshFileEntry character)
     {
+        var expectedTargetRig = character.XbxSkeletonSelection;
         var expectedSourceRig = _animPanel.SourceRig;
         bool IsCurrent(AnimationListEntry? expectedEntry = null) =>
-            ReferenceEquals(FilesListView.SelectedItem, character)
+            IsCurrentSelectedEntryState(character, expectedTargetRig)
             && ReferenceEquals(_animPanel.Character, character)
             && ReferenceEquals(_animPanel.SourceRig, expectedSourceRig)
             && (expectedEntry == null || _animPanel.Animations.Contains(expectedEntry));
@@ -1172,10 +1383,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         if (firstMatch != null)
         {
             if (!await ReconcileAnimationSelectionAsync(
-                    character, firstMatch, expectedSourceRig)
+                    character,
+                    firstMatch,
+                    expectedSourceRig,
+                    expectedTargetRig)
                 || !IsCurrent(firstMatch))
                 return;
-            await LoadAnimationPreviewAsync(character, firstMatch);
+            await LoadAnimationPreviewAsync(
+                character, firstMatch, expectedTargetRig);
             if (!IsCurrent(firstMatch)) return;
         }
         else
@@ -1223,7 +1438,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         if (entry == null || character == null || _preview == null)
             return;
 
-        await LoadAnimationPreviewAsync(character, entry, preserveCamera: true);
+        await LoadAnimationPreviewAsync(
+            character,
+            entry,
+            character.XbxSkeletonSelection,
+            preserveCamera: true);
     }
 
     private void AnimFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1346,11 +1565,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
-    private async void CancelButton_Click(object sender, RoutedEventArgs e)
+    private void CancelButton_Click(object sender, RoutedEventArgs e)
     {
-        await _batchRunner.CancelAsync();
-        _animExporter.Cancel();
-        MainWindow.Instance?.SetStatus("Operation cancelled");
+        _operationCoordinator.CancelCurrent();
     }
 
     /// <summary>

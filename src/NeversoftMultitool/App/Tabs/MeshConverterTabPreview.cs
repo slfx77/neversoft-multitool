@@ -102,8 +102,9 @@ internal sealed class MeshConverterTabPreview : IDisposable
                     worldzoneTimeOfDay,
                     visibilityOverrides: visibilityOverrides,
                     includeLevelObjects: includeLevelObjects,
-                    preparedSkeleton: xbxSkeletonSelection?.Skeleton,
-                    includeCollisionOverlay: includeCollisionOverlay), token);
+                    xbxSkeletonSelection: xbxSkeletonSelection,
+                    includeCollisionOverlay: includeCollisionOverlay,
+                    cancellationToken: token), token);
 
             if (token.IsCancellationRequested || !IsCurrentPreview(cts)) return null;
 
@@ -162,7 +163,8 @@ internal sealed class MeshConverterTabPreview : IDisposable
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         bool preserveCamera = false,
         SkaAnimationSourceRig? animationSourceRig = null,
-        bool oneShot = false)
+        bool oneShot = false,
+        XbxSkeletonSelection? retainedXbxTargetRig = null)
     {
         var cts = await ReplacePreviewCancellationAsync();
         if (cts == null) return null;
@@ -180,7 +182,12 @@ internal sealed class MeshConverterTabPreview : IDisposable
         {
             var result = await Task.Run(
                 () => CharacterAnimationConverter.BuildAnimatedGlb(
-                    character, [animation], visibilityOverrides, animationSourceRig, oneShot),
+                    character,
+                    [animation],
+                    visibilityOverrides,
+                    animationSourceRig,
+                    oneShot,
+                    retainedXbxTargetRig),
                 token);
 
             if (token.IsCancellationRequested || !IsCurrentPreview(cts)) return null;

@@ -10,7 +10,10 @@ public enum Level2dLayer
     CollisionHeightfield,
 
     /// <summary>The collision lattice and material tint drawn over the authored art.</summary>
-    CollisionOverArt
+    CollisionOverArt,
+
+    /// <summary>A game's native collision debug picture; does not imply an occupancy or physics model.</summary>
+    CollisionDiagnostic
 }
 
 /// <summary>One rendered 2D level image: row-major RGBA, 4 bytes per pixel.</summary>

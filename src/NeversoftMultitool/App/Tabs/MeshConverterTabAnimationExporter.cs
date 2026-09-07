@@ -1,5 +1,3 @@
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -12,29 +10,9 @@ namespace NeversoftMultitool;
 ///     tab's progress bar and Cancel button.
 /// </summary>
 internal sealed class MeshConverterTabAnimationExporter(
-    ProgressBar progressBar,
-    Button cancelButton) : IDisposable
+    MeshConverterTabOperationCoordinator operationCoordinator,
+    Func<IEnumerable<AnimationProbe>, IDisposable> acquireSourceLeases)
 {
-    private CancellationTokenSource? _cts;
-    private IGlobalProgressScope? _progressScope;
-
-    public void Dispose()
-    {
-        _cts?.Dispose();
-        _cts = null;
-        _progressScope?.Dispose();
-        _progressScope = null;
-    }
-
-    public void Cancel()
-    {
-        var cts = _cts;
-        if (cts == null) return;
-        _cts = null;
-        cts.Cancel();
-        cts.Dispose();
-    }
-
     public async Task ExportGlbAsync(
         MeshFileEntry character,
         IReadOnlyList<AnimationProbe> animations,
@@ -48,13 +26,19 @@ internal sealed class MeshConverterTabAnimationExporter(
             return;
         }
 
+        // Acquire synchronously before the save picker yields to the UI. A row
+        // or character switch may then request catalog disposal without closing
+        // archive handles beneath the eventual deferred decode.
+        using var sourceLeases = acquireSourceLeases(animations);
+
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
+        var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var outputPath = await FilePickerHelper.PickSaveFileAsync(
             characterStem,
             ("glTF model", [".glb"]));
         if (outputPath == null) return;
 
-        var cts = BeginOperation("Exporting animated GLB");
+        var operation = operationCoordinator.Begin("Exporting animated GLB", indeterminate: true);
         try
         {
             // GBA clips animate by morphing, and a glTF weights track addresses
@@ -63,9 +47,9 @@ internal sealed class MeshConverterTabAnimationExporter(
             {
                 var written = await Task.Run(
                     () => ExportGbaClipFiles(
-                        character, animations, outputPath, MeshOutputFormat.Glb, cts.Token),
-                    cts.Token);
-                MainWindow.Instance?.SetStatus(written > 0
+                        character, animations, outputPath, MeshOutputFormat.Glb, operation.Token),
+                    operation.Token);
+                operation.SetStatus(written > 0
                     ? $"Exported {written} clip(s) beside {Path.GetFileName(outputPath)}"
                     : "No GBA clips could be exported.");
                 return;
@@ -73,30 +57,35 @@ internal sealed class MeshConverterTabAnimationExporter(
 
             var result = await Task.Run(
                 () => CharacterAnimationConverter.BuildAnimatedGlb(
-                    character, animations, visibilityOverrides, animationSourceRig, oneShot),
-                cts.Token);
+                    character,
+                    animations,
+                    visibilityOverrides,
+                    animationSourceRig,
+                    oneShot,
+                    retainedXbxTargetRig),
+                operation.Token);
 
             if (result.GlbBytes == null)
             {
-                MainWindow.Instance?.SetStatus(result.Error ?? "Convert failed.");
+                operation.SetStatus(result.Error ?? "Convert failed.");
                 return;
             }
 
-            await File.WriteAllBytesAsync(outputPath, result.GlbBytes, cts.Token);
-            MainWindow.Instance?.SetStatus(
+            await File.WriteAllBytesAsync(outputPath, result.GlbBytes, operation.Token);
+            operation.SetStatus(
                 $"Exported {animations.Count} animation(s) → {Path.GetFileName(outputPath)}");
         }
         catch (OperationCanceledException)
         {
-            MainWindow.Instance?.SetStatus("Export cancelled");
+            operation.SetStatus("Export cancelled");
         }
         catch (Exception ex)
         {
-            MainWindow.Instance?.SetStatus($"Export failed: {ex.Message}");
+            operation.SetStatus($"Export failed: {ex.Message}");
         }
         finally
         {
-            EndOperation(cts);
+            operation.Complete();
         }
     }
 
@@ -113,7 +102,10 @@ internal sealed class MeshConverterTabAnimationExporter(
             return;
         }
 
+        using var sourceLeases = acquireSourceLeases(animations);
+
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
+        var retainedXbxTargetRig = character.XbxSkeletonSelection;
         var outputPath = await FilePickerHelper.PickSaveFileAsync(
             characterStem,
             ("Blender model", [".blend"]));
@@ -123,7 +115,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         if (string.IsNullOrEmpty(outputDir)) return;
         var outputStem = Path.GetFileNameWithoutExtension(outputPath);
 
-        var cts = BeginOperation("Exporting .blend");
+        var operation = operationCoordinator.Begin("Exporting .blend", indeterminate: true);
         try
         {
             // Same reason as the GLB path: a GBA rider animates by morphing and a
@@ -134,9 +126,9 @@ internal sealed class MeshConverterTabAnimationExporter(
             {
                 var writtenClips = await Task.Run(
                     () => ExportGbaClipFiles(
-                        character, animations, outputPath, MeshOutputFormat.Blend, cts.Token),
-                    cts.Token);
-                MainWindow.Instance?.SetStatus(writtenClips > 0
+                        character, animations, outputPath, MeshOutputFormat.Blend, operation.Token),
+                    operation.Token);
+                operation.SetStatus(writtenClips > 0
                     ? $"Exported {writtenClips} clip(s) beside {Path.GetFileName(outputPath)}"
                     : "No GBA clips could be exported.");
                 return;
@@ -145,7 +137,12 @@ internal sealed class MeshConverterTabAnimationExporter(
             var result = await Task.Run(() =>
             {
                 var (document, error) = CharacterAnimationConverter.BuildDocument(
-                    character, animations, visibilityOverrides, animationSourceRig, oneShot);
+                    character,
+                    animations,
+                    visibilityOverrides,
+                    animationSourceRig,
+                    oneShot,
+                    retainedXbxTargetRig);
                 if (document == null)
                     throw new InvalidOperationException(error ?? "Convert failed.");
 
@@ -154,25 +151,25 @@ internal sealed class MeshConverterTabAnimationExporter(
                     OutputDirectory = outputDir,
                     Format = MeshOutputFormat.Blend,
                     OutputStem = outputStem,
-                    CancellationToken = cts.Token
+                    CancellationToken = operation.Token
                 });
-            }, cts.Token);
+            }, operation.Token);
 
-            MainWindow.Instance?.SetStatus(result.OutputPaths.Count > 0
+            operation.SetStatus(result.OutputPaths.Count > 0
                 ? $"Exported {animations.Count} animation(s) → {Path.GetFileName(result.OutputPaths[0])}"
                 : "Blend export produced no output.");
         }
         catch (OperationCanceledException)
         {
-            MainWindow.Instance?.SetStatus("Export cancelled");
+            operation.SetStatus("Export cancelled");
         }
         catch (Exception ex)
         {
-            MainWindow.Instance?.SetStatus($"Blend export failed: {ex.Message}");
+            operation.SetStatus($"Blend export failed: {ex.Message}");
         }
         finally
         {
-            EndOperation(cts);
+            operation.Complete();
         }
     }
 
@@ -239,40 +236,4 @@ internal sealed class MeshConverterTabAnimationExporter(
         return new string(name.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').ToArray()).Trim('_');
     }
 
-    private CancellationTokenSource BeginOperation(string label)
-    {
-        var previousCts = _cts;
-        var cts = new CancellationTokenSource();
-        _cts = cts;
-        previousCts?.Cancel();
-        previousCts?.Dispose();
-
-        _progressScope?.Dispose();
-        _progressScope = GlobalProgress.Begin(label, indeterminate: true);
-
-        progressBar.Value = 0;
-        progressBar.IsIndeterminate = true;
-        progressBar.Visibility = Visibility.Visible;
-        cancelButton.Visibility = Visibility.Visible;
-        return cts;
-    }
-
-    private void EndOperation(CancellationTokenSource cts)
-    {
-        progressBar.IsIndeterminate = false;
-        progressBar.Visibility = Visibility.Collapsed;
-        cancelButton.Visibility = Visibility.Collapsed;
-
-        // A superseding BeginOperation installs a new CTS before the old
-        // operation's finally runs — its scope must survive this EndOperation.
-        // (_cts == null means this op was cancelled: still ours to close.)
-        if (_cts == null || ReferenceEquals(_cts, cts))
-        {
-            _progressScope?.Dispose();
-            _progressScope = null;
-        }
-
-        if (ReferenceEquals(_cts, cts)) _cts = null;
-        cts.Dispose();
-    }
 }

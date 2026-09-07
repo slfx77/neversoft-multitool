@@ -7,7 +7,8 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 public static class Level2dViewPolicy
 {
     /// <summary>Whether this level has an authored picture to show at all.</summary>
-    public static bool Supports(string fileName) => GbaLevel2dSource.Supports(fileName);
+    public static bool Supports(string fileName) =>
+        GbaLevel2dSource.Supports(fileName) || GbcLevel2dSource.Supports(fileName);
 
     /// <summary>
     ///     Whether the 2D view is the one to open on.
@@ -25,6 +26,7 @@ public static class Level2dViewPolicy
         Level2dLayer.Art => "Artwork",
         Level2dLayer.CollisionHeightfield => "Collision",
         Level2dLayer.CollisionOverArt => "Collision over artwork",
+        Level2dLayer.CollisionDiagnostic => "Collision diagnostic",
         _ => layer.ToString()
     };
 
@@ -34,6 +36,7 @@ public static class Level2dViewPolicy
         Level2dLayer.Art => "",
         Level2dLayer.CollisionHeightfield => "_collision",
         Level2dLayer.CollisionOverArt => "_overlay",
+        Level2dLayer.CollisionDiagnostic => "_collision-diagnostic",
         _ => "_" + layer.ToString().ToLowerInvariant()
     };
 }

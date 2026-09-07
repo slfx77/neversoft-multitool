@@ -1,7 +1,9 @@
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Rendering.Level2d;
 
 namespace NeversoftMultitool;
 
@@ -9,6 +11,7 @@ public class MeshFileEntry : BaseFileEntry
 {
     private bool _isChecked = true;
     private int _triangleCount;
+    private XbxSkeletonSelection? _xbxSkeletonSelection;
 
     public required string FileName { get; init; }
     public required string FilePath { get; init; }
@@ -74,10 +77,39 @@ public class MeshFileEntry : BaseFileEntry
     internal bool XbxHasSkinnedSectors { get; init; }
 
     /// <summary>
+    ///     Immutable scan-time proof that this is the exact THAW Xbox 360 native
+    ///     skin layout. A .xen suffix alone never enables a Xen rig picker.
+    /// </summary>
+    internal bool IsThawXenSkin { get; init; }
+
+    /// <summary>
+    ///     Immutable scan-time proof for the descriptor-bearing Project 8 /
+    ///     Proving Ground Xbox 360 native skin profile. This enables only manual
+    ///     mesh-rig binding; later animation discovery remains deliberately closed.
+    /// </summary>
+    internal bool IsLaterXenSkin { get; init; }
+
+    /// <summary>
+    ///     Immutable scan-time proof for the descriptor-bearing Project 8 PS3
+    ///     native skin plus its exact same-owner VRAM companion.
+    /// </summary>
+    internal bool IsLaterPs3Skin { get; init; }
+
+    /// <summary>
     ///     Per-entry, fully parsed manual skeleton selection. Replacing this
     ///     single immutable record keeps preview and batch snapshots coherent.
     /// </summary>
-    internal XbxSkeletonSelection? XbxSkeletonSelection { get; set; }
+    internal XbxSkeletonSelection? XbxSkeletonSelection
+    {
+        get => _xbxSkeletonSelection;
+        set
+        {
+            if (ReferenceEquals(_xbxSkeletonSelection, value)) return;
+            _xbxSkeletonSelection = value;
+            SkeletonBoneCount = null;
+            SkeletonProbed = false;
+        }
+    }
 
     internal bool IsPlacedLevel => HasPlacedPsxCompanion;
 
@@ -100,7 +132,8 @@ public class MeshFileEntry : BaseFileEntry
         HasSupportedLevelObjectCompanion,
         N64MaxBoundsRadius,
         ObjectCount,
-        IsNdsLevel || IsNdsCollision);
+        IsNdsLevel || IsNdsCollision,
+        IsGbcLevel);
 
     /// <summary>True when this row is level-scale content (see <see cref="MeshLevelPolicy" />).</summary>
     internal bool IsLevelContent => MeshLevelPolicy.IsLevelContent(LevelFacts);
@@ -108,8 +141,13 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsPsx => Format == "PSX";
     internal bool IsN64Model => Format == "N64";
     internal bool IsGbaLevel => Format == "GBA Level";
+    internal bool IsGbcLevel => GbcLevelSource != null;
+    internal GbcLevel2dSource? GbcLevelSource { get; init; }
     internal bool IsGbaModel => Format == "GBA Character";
     internal bool IsNdsGeometry => Format == "DS";
+
+    /// <summary>A content-validated native PSP static-world container.</summary>
+    internal bool IsPspLevel => Format.StartsWith("PSP Level (", StringComparison.Ordinal);
 
     /// <summary>A whole DS level — a synthetic row over one model set, not one file.</summary>
     internal bool IsNdsLevel => Format == "DS Level";
@@ -128,7 +166,8 @@ public class MeshFileEntry : BaseFileEntry
     /// <summary>
     ///     True only for an inline or exact-owner collision surface whose
     ///     coordinate contract is proven. NGC scenes additionally require an
-    ///     exact source-order render-pool binding before the overlay is offered.
+    ///     exact source-order render-pool binding; N64 bundles require the
+    ///     measured world-scale role and complete active matrix ownership.
     /// </summary>
     internal bool HasSupportedCollisionOverlayCompanion =>
         CollisionOverlayResolver.HasSupportedCompanion(
@@ -138,17 +177,56 @@ public class MeshFileEntry : BaseFileEntry
                 ? ModelSourceKind.Ddm
                 : IsPsx
                     ? ModelSourceKind.Psx
-                    : IsRwBsp
-                        ? ModelSourceKind.RenderWareBsp
-                        : IsPs2Geom
-                            ? ModelSourceKind.Ps2Geom
-                            : IsXbxScene
-                                ? ModelSourceKind.XbxScene
-                                : ModelSourceKind.Generic);
+                    : IsN64Model
+                        ? ModelSourceKind.N64Model
+                        : IsRwBsp
+                            ? ModelSourceKind.RenderWareBsp
+                            : IsPs2Geom
+                                ? ModelSourceKind.Ps2Geom
+                                : IsXbxScene
+                                    ? ModelSourceKind.XbxScene
+                                    : IsNdsLevel
+                                        ? ModelSourceKind.NdsLevel
+                                        : ModelSourceKind.Generic);
 
     // Skeleton resolution cache for the Animations panel (probed once per entry).
     internal int? SkeletonBoneCount { get; set; }
     internal bool SkeletonProbed { get; set; }
+
+    /// <summary>
+    ///     Exact native animation domain retained with the click-time mesh rig.
+    ///     Later Xen/PS3 rows require matching exact source-rig provenance as a
+    ///     separate gate before any animation can be attached.
+    /// </summary>
+    internal SkaCharacterAnimationTargetDomain ExactXbxAnimationTarget =>
+        SkaCharacterAnimationPolicy.ResolveExactXbxTarget(
+            IsThawXenSkin,
+            IsLaterXenSkin,
+            IsLaterPs3Skin,
+            XbxSkeletonSelection?.SourceEntryName,
+            XbxSkeletonSelection?.IsExactThawXen == true,
+            XbxSkeletonSelection?.IsExactLaterXen == true,
+            XbxSkeletonSelection?.IsExactLaterPs3 == true);
+
+    internal bool HasExactThawXenAnimationRig =>
+        ExactXbxAnimationTarget == SkaCharacterAnimationTargetDomain.ThawXen;
+
+    internal bool HasExactXbxAnimationRig =>
+        ExactXbxAnimationTarget != SkaCharacterAnimationTargetDomain.None;
+
+    /// <summary>
+    ///     Only an automatically retained physical-CUT ownership proof enables
+    ///     PSP animation discovery. PAK and manually selected rigs do not inherit it.
+    /// </summary>
+    internal bool HasAuthoredPspCutAnimationRig =>
+        Format.StartsWith("PSP (", StringComparison.Ordinal)
+        && XbxHasSkinnedSectors
+        && XbxSkeletonSelection?.IsAuthoredPspCut == true;
+
+    internal bool SupportsAnimationSourceRig =>
+        SkaCharacterAnimationPolicy.SupportsSourceRig(
+            IsPs2Scene,
+            HasExactXbxAnimationRig);
 
     /// <summary>
     ///     Formats that can drive the Animations panel: skinned meshes with a
@@ -165,20 +243,24 @@ public class MeshFileEntry : BaseFileEntry
         // always match the rig; discovery still fails closed on a ROM that
         // carries no model complex.
         || IsGbaModel
-        || (IsNdsGeometry && NdsHasClips);
+        || (IsNdsGeometry && NdsHasClips)
+        || HasExactXbxAnimationRig
+        || HasAuthoredPspCutAnimationRig;
 
     internal bool IsPs2Scene => Format is "PS2 (THPS4)" or "PS2 (THUG)"
         or "PS2 (THUG2)" or "PS2 (THAW)" or "PS2 (pre-compiled)";
 
     internal bool IsPs2Geom => Format == "PS2 GEOM";
 
-    internal bool IsXbxScene => Format.StartsWith("Xbox (", StringComparison.Ordinal)
-                                || Format.StartsWith("PC (", StringComparison.Ordinal)
-                                || Format.StartsWith("GameCube (", StringComparison.Ordinal)
-                                || Format.StartsWith("PSP (", StringComparison.Ordinal);
+    internal bool IsXbxScene => XbxSceneFormatPolicy.IsSceneFormat(Format);
 
     internal bool SupportsExplicitXbxSkeleton =>
-        XbxSkeletonEligibility.Supports(Format, XbxHasSkinnedSectors);
+        XbxSkeletonEligibility.Supports(
+            Format,
+            XbxHasSkinnedSectors,
+            IsThawXenSkin,
+            IsLaterXenSkin,
+            IsLaterPs3Skin);
 
     public string FormatDisplay => Format;
     public string ObjectsDisplay => ObjectCount.ToString("N0");

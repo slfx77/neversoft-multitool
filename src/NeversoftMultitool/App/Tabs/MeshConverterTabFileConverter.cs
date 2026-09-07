@@ -42,8 +42,9 @@ internal static class MeshConverterTabFileConverter
         float worldzoneScale = 1f,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         bool includeLevelObjects = true,
-        Ps2Skeleton? preparedSkeleton = null,
-        bool includeCollisionOverlay = false)
+        XbxSkeletonSelection? xbxSkeletonSelection = null,
+        bool includeCollisionOverlay = false,
+        CancellationToken cancellationToken = default)
     {
         var (glbBytes, triangles, _) = ConvertToGlbPreview(
             entry,
@@ -51,8 +52,9 @@ internal static class MeshConverterTabFileConverter
             worldzoneScale,
             visibilityOverrides,
             includeLevelObjects,
-            preparedSkeleton,
-            includeCollisionOverlay);
+            xbxSkeletonSelection,
+            includeCollisionOverlay,
+            cancellationToken);
         return (glbBytes, triangles);
     }
 
@@ -63,8 +65,9 @@ internal static class MeshConverterTabFileConverter
             float worldzoneScale = 1f,
             IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
             bool includeLevelObjects = true,
-            Ps2Skeleton? preparedSkeleton = null,
-            bool includeCollisionOverlay = false)
+            XbxSkeletonSelection? xbxSkeletonSelection = null,
+            bool includeCollisionOverlay = false,
+            CancellationToken cancellationToken = default)
     {
         var effectiveWorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(
             entry.IsPakWorldzone, worldzoneScale);
@@ -74,10 +77,13 @@ internal static class MeshConverterTabFileConverter
             effectiveWorldzoneScale,
             visibilityOverrides,
             includeLevelObjects,
-            preparedSkeleton,
-            includeCollisionOverlay));
+            xbxSkeletonSelection,
+            includeCollisionOverlay,
+            cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
         var groups = document.VisibilityGroups.ToArray();
         var (glbBytes, triangles) = ModelExportService.BuildGlbBytes(document);
+        cancellationToken.ThrowIfCancellationRequested();
         return (glbBytes, triangles, groups);
     }
 
@@ -91,7 +97,7 @@ internal static class MeshConverterTabFileConverter
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         string? blenderHelperPath = null,
         bool includeLevelObjects = true,
-        Ps2Skeleton? preparedSkeleton = null,
+        XbxSkeletonSelection? xbxSkeletonSelection = null,
         bool includeCollisionOverlay = false,
         CancellationToken cancellationToken = default)
     {
@@ -103,8 +109,10 @@ internal static class MeshConverterTabFileConverter
             effectiveWorldzoneScale,
             visibilityOverrides,
             includeLevelObjects,
-            preparedSkeleton,
-            includeCollisionOverlay));
+            xbxSkeletonSelection,
+            includeCollisionOverlay,
+            cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
         return ModelExportService.Export(
             document,
             new MeshExportRequest
@@ -125,11 +133,16 @@ internal static class MeshConverterTabFileConverter
         float worldzoneScale = 1f,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         bool includeLevelObjects = true,
-        Ps2Skeleton? preparedSkeleton = null,
-        bool includeCollisionOverlay = false)
+        XbxSkeletonSelection? xbxSkeletonSelection = null,
+        bool includeCollisionOverlay = false,
+        CancellationToken cancellationToken = default)
     {
+        var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
+            entry.SupportsExplicitXbxSkeleton,
+            xbxSkeletonSelection);
         return new MeshImportRequest
         {
+            CancellationToken = cancellationToken,
             Source = entry.Source,
             FileName = entry.FileName,
             OutputStem = GetOutputStem(entry),
@@ -142,9 +155,11 @@ internal static class MeshConverterTabFileConverter
             WorldzoneTimeOfDay = worldzoneTimeOfDay,
             WorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(
                 entry.IsPakWorldzone, worldzoneScale),
-            PreparedSkeleton = entry.SupportsExplicitXbxSkeleton
-                ? preparedSkeleton
-                : null
+            PreparedSkeleton = preparedSkeleton.Skeleton,
+            PreparedSkeletonSourceName = preparedSkeleton.SourceEntryName,
+            PreparedSkeletonIsExactThawXen = preparedSkeleton.IsExactThawXen,
+            PreparedSkeletonIsExactLaterXen = preparedSkeleton.IsExactLaterXen,
+            PreparedSkeletonIsExactLaterPs3 = preparedSkeleton.IsExactLaterPs3
         };
     }
 

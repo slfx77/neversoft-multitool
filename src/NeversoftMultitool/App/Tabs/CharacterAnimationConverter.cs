@@ -9,6 +9,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
@@ -34,10 +35,16 @@ internal static class CharacterAnimationConverter
         IReadOnlyList<AnimationProbe> animations,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         SkaAnimationSourceRig? animationSourceRig = null,
-        bool oneShot = false)
+        bool oneShot = false,
+        XbxSkeletonSelection? retainedXbxTargetRig = null)
     {
         var (document, error) = BuildDocument(
-            character, animations, visibilityOverrides, animationSourceRig, oneShot);
+            character,
+            animations,
+            visibilityOverrides,
+            animationSourceRig,
+            oneShot,
+            retainedXbxTargetRig);
         if (document == null)
             return new Result(null, 0, error);
 
@@ -65,14 +72,43 @@ internal static class CharacterAnimationConverter
         IReadOnlyList<AnimationProbe> animations,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         SkaAnimationSourceRig? animationSourceRig = null,
-        bool oneShot = false)
+        bool oneShot = false,
+        XbxSkeletonSelection? retainedXbxTargetRig = null)
     {
         if (animations.Count == 0)
             return new DocumentResult(null, "No animations selected.");
 
-        if (animationSourceRig != null && !character.IsPs2Scene)
+        // Capture the immutable mesh-rig selection once. A GUI clear/replace can
+        // happen while this document is built on a worker; provenance and bone
+        // data must describe the same click-time selection throughout.
+        var xbxSkeletonSelection = retainedXbxTargetRig ?? character.XbxSkeletonSelection;
+        var xbxTarget = SkaCharacterAnimationPolicy.ResolveExactXbxTarget(
+            character.IsThawXenSkin,
+            character.IsLaterXenSkin,
+            character.IsLaterPs3Skin,
+            xbxSkeletonSelection?.SourceEntryName,
+            xbxSkeletonSelection?.IsExactThawXen == true,
+            xbxSkeletonSelection?.IsExactLaterXen == true,
+            xbxSkeletonSelection?.IsExactLaterPs3 == true);
+        var hasExactXbxTarget = xbxTarget != SkaCharacterAnimationTargetDomain.None;
+
+        if (animationSourceRig != null
+            && !SkaCharacterAnimationPolicy.SupportsSourceRig(
+                character.IsPs2Scene, hasExactXbxTarget))
+        {
             return new DocumentResult(null,
-                "An explicit animation source rig is supported only for PS2-scene characters.");
+                "An explicit animation source rig is supported only for PS2-scene characters "
+                + "or an exact native Xbox 360/PS3 skin with its exact mesh rig.");
+        }
+
+        if (!SkaCharacterAnimationPolicy.HasCompatibleExactLaterSourceRig(
+                xbxTarget, animationSourceRig))
+        {
+            return new DocumentResult(null,
+                "Later native targets using Project 8 animation require a platform-matching "
+                + "exact later animation "
+                + "source rig; target-rig track-count matching is not accepted.");
+        }
 
         if (character.IsRwDff)
             return BuildRwDff(character, animations, visibilityOverrides);
@@ -80,6 +116,19 @@ internal static class CharacterAnimationConverter
         if (character.IsPs2Scene)
             return BuildPs2Scene(
                 character, animations, visibilityOverrides, animationSourceRig);
+
+        if (character.Format.StartsWith("PSP (", StringComparison.Ordinal)
+            && xbxSkeletonSelection?.IsAuthoredPspCut == true)
+            return BuildPsp(character, xbxSkeletonSelection, animations, visibilityOverrides);
+
+        if (hasExactXbxTarget)
+            return BuildNextGenScene(
+                character,
+                xbxSkeletonSelection!,
+                xbxTarget,
+                animations,
+                visibilityOverrides,
+                animationSourceRig);
 
         if (character.IsN64Model && character.N64HasEmbeddedAnimations)
             return BuildN64(character, animations, oneShot);
@@ -101,10 +150,19 @@ internal static class CharacterAnimationConverter
     ///     Resolve the skeleton bone count for a character (used to filter the
     ///     animation list). Returns null when no skeleton is found.
     /// </summary>
-    public static int? GetSkeletonBoneCount(MeshFileEntry character)
+    public static int? GetSkeletonBoneCount(
+        MeshFileEntry character, XbxSkeletonSelection? retainedXbxTargetRig = null)
     {
         try
         {
+            var xbxSkeletonSelection = retainedXbxTargetRig ?? character.XbxSkeletonSelection;
+            if (character.ExactXbxAnimationTarget != SkaCharacterAnimationTargetDomain.None
+                || character.Format.StartsWith("PSP (", StringComparison.Ordinal)
+                && xbxSkeletonSelection?.IsAuthoredPspCut == true)
+            {
+                return xbxSkeletonSelection!.Skeleton.Bones.Length;
+            }
+
             if (character.IsRwDff)
             {
                 var clump = RwDffFile.Parse(character.Source.ReadBytes());
@@ -155,6 +213,141 @@ internal static class CharacterAnimationConverter
         }
 
         return null;
+    }
+
+    private static DocumentResult BuildPsp(
+        MeshFileEntry character,
+        XbxSkeletonSelection targetRig,
+        IReadOnlyList<AnimationProbe> animations,
+        IReadOnlyDictionary<string, bool>? visibilityOverrides)
+    {
+        if (!targetRig.IsAuthoredPspCut
+            || character.Source is not ArchiveAssetSource characterSource
+            || !PspCutAnimationCatalog.TryRead(characterSource.Backend, out var catalog)
+            || catalog == null)
+        {
+            return new DocumentResult(null,
+                "PSP animation requires an authored skin and rig from the same physical CUT.");
+        }
+
+        var owned = catalog.Clips.Where(clip =>
+            PspCutAnimationCatalog.MatchesSkin(characterSource, clip.Owner)
+            && string.Equals(clip.Owner.SkeletonEntryName, targetRig.SourceEntryName,
+                StringComparison.OrdinalIgnoreCase)).ToArray();
+        var indices = new List<int>();
+        foreach (var probe in animations)
+        {
+            // Preserve exact source identity as well as the numeric segment.
+            // A probe from another object/archive cannot borrow a matching rig
+            // size or reuse an index from this object's owned sequence.
+            if (probe.PspCutSegmentIndex is not { } index || index < 0
+                || probe.Source is not ArchiveAssetSource clipSource
+                || !ReferenceEquals(clipSource.Backend, characterSource.Backend)
+                || !owned.Any(clip => clip.Segment.Index == index
+                                      && ReferenceEquals(clip.Entry, clipSource.Entry)))
+            {
+                return new DocumentResult(null,
+                    "A selected PSP animation segment does not belong to this CUT object.");
+            }
+            if (!indices.Contains(index))
+                indices.Add(index);
+        }
+
+        if (indices.Count == 0)
+            return new DocumentResult(null, "No owned PSP CUT animation segments were selected.");
+
+        var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = character.Source,
+            FileName = fileName,
+            OutputStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName),
+            SourceKind = ModelSourceKind.XbxScene,
+            PreparedSkeleton = targetRig.Skeleton,
+            PreparedSkeletonSourceName = targetRig.SourceEntryName,
+            PspCutAnimationIndices = indices,
+            VisibilityOverrides = visibilityOverrides
+        });
+        return document.Animations.Count > 0
+            ? new DocumentResult(document, null)
+            : new DocumentResult(null, "The selected owned PSP CUT segments did not decode.");
+    }
+
+    private static DocumentResult BuildNextGenScene(
+        MeshFileEntry character,
+        XbxSkeletonSelection targetRig,
+        SkaCharacterAnimationTargetDomain targetDomain,
+        IReadOnlyList<AnimationProbe> animations,
+        IReadOnlyDictionary<string, bool>? visibilityOverrides,
+        SkaAnimationSourceRig? animationSourceRig)
+    {
+        SkaAnimationBindingPlan bindingPlan;
+        try
+        {
+            bindingPlan = SkaAnimationBindingPlan.Create(targetRig.Skeleton, animationSourceRig);
+        }
+        catch (InvalidDataException ex)
+        {
+            return new DocumentResult(null,
+                $"Animation rig cannot bind to this character: {ex.Message}");
+        }
+
+        if (SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(targetDomain)
+            && (bindingPlan.BoneMap is not { } laterBoneMap
+                || laterBoneMap.MappedBoneCount != laterBoneMap.SourceBoneCount))
+        {
+            return new DocumentResult(null,
+                "This later-native Project 8 animation route requires every source-rig QbKey "
+                + "and parent edge "
+                + "to map to the target rig; partial retargeting is not accepted.");
+        }
+
+        var stem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
+        var named = new List<(string Name, SkaAnimation Animation)>();
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var probe in animations)
+        {
+            var animation = TryParseAnimation(probe);
+            if (animation == null ||
+                !bindingPlan.MatchesTrackCount(animation.BoneTracks.Length) ||
+                (SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(targetDomain)
+                 && (!animation.IsNextGenWrappedFormat || animation.Version != 0x28)))
+            {
+                continue;
+            }
+
+            var animationName = AnimationExportName.ForMesh(
+                stem, StripAnimExtension(probe.ResolvedDisplayName), usedNames);
+            named.Add((animationName, animation));
+        }
+
+        if (named.Count == 0)
+            return new DocumentResult(null, "No animations matched the character's skeleton.");
+
+        var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = character.Source,
+            FileName = fileName,
+            OutputStem = stem,
+            SourceKind = ModelSourceKind.XbxScene,
+            PreparedSkeleton = targetRig.Skeleton,
+            PreparedSkeletonSourceName = targetRig.SourceEntryName,
+            PreparedSkeletonIsExactThawXen = targetRig.IsExactThawXen,
+            PreparedSkeletonIsExactLaterXen = targetRig.IsExactLaterXen,
+            PreparedSkeletonIsExactLaterPs3 = targetRig.IsExactLaterPs3,
+            SkaSourceSkeletonSourceName = animationSourceRig?.SourceEntryName,
+            SkaSourceSkeletonIsExactLaterXen = animationSourceRig?.IsExactLaterXen == true,
+            SkaSourceSkeletonIsExactLaterPs3 = animationSourceRig?.IsExactLaterPs3 == true,
+            SkaAnimations = named,
+            SkaQbKeyBoneMap = bindingPlan.BoneMap,
+            VisibilityOverrides = visibilityOverrides
+        });
+
+        return document.Animations.Count > 0
+            ? new DocumentResult(document, null)
+            : new DocumentResult(null,
+                "The selected animations did not bind to the exact native mesh rig.");
     }
 
     private static DocumentResult BuildN64(
@@ -450,13 +643,15 @@ internal static class CharacterAnimationConverter
         {
             var bytes = probe.Source.ReadBytes();
 
-            // Filesystem animations can use a nearby compression table. Archive
-            // sources cannot resolve one here: uncompressed clips still parse,
-            // while compressed clips are rejected and omitted.
-            SkaCompressTable? table = null;
-            var fsPath = probe.Source.FileSystemPath;
-            if (fsPath != null)
-                table = SkaCommand.FindCompressTable(fsPath);
+            var table = SkaFile.RequiresCompressionTable(bytes)
+                ? probe.Source switch
+                {
+                    ArchiveAssetSource archiveSource =>
+                        SkaArchiveCompressionTableResolver.TryResolve(archiveSource),
+                    { FileSystemPath: { } fsPath } => SkaCommand.FindCompressTable(fsPath),
+                    _ => null
+                }
+                : null;
 
             return Thps4PcDatAnimationFile.IsCandidateFileName(probe.Source.EntryName)
                 ? Thps4PcDatAnimationFile.ParseExact(bytes, table)

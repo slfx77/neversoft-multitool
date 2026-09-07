@@ -32,6 +32,10 @@
     import * as THREE from 'three';
     import { GLTFLoader } from './three/loaders/GLTFLoader.js';
     import { OrbitControls } from './three/controls/OrbitControls.js';
+    import { createPspNativePoseController } from './psp-native-pose.js';
+    import { preparePspAuthoredMips } from './psp-authored-mips.js';
+    import { applyPspGeAlphaTests } from './psp-ge-alpha.js';
+    import { applyPspGeBlending } from './psp-ge-blend.js';
 
     const status = document.getElementById('status');
     const host = document.getElementById('canvas-host');
@@ -177,6 +181,28 @@
     let playing = false;
     let timeTimer = null;
     let lastPostedTime = -1;
+    let pspNativePose = null;
+    const pspNativeCulling = new Map();
+
+    function syncPspNativeCulling() {
+      if (pspNativePose && pspNativePose.active && modelRoot) {
+        modelRoot.traverse(obj => {
+          if (!obj.isSkinnedMesh) return;
+          if (!pspNativeCulling.has(obj)) pspNativeCulling.set(obj, obj.frustumCulled);
+          // Three caches a skinned bounding sphere. Native actor-world motion
+          // can leave it after the first frame; keep this scoped to native clips.
+          obj.frustumCulled = false;
+        });
+      } else {
+        for (const [obj, culled] of pspNativeCulling) {
+          obj.frustumCulled = culled;
+          obj.boundingBox = null;
+          obj.boundingSphere = null;
+        }
+        pspNativeCulling.clear();
+      }
+    }
+    let pspNativeWarnings = [];
     let textureWibbleMeshes = [];
     let textureWibbleFrame = 0;
     let textureWibblesEnabled = true;
@@ -242,6 +268,9 @@
     renderer.setAnimationLoop(() => {
       const dt = clock.getDelta();
       if (mixer && playing) mixer.update(dt);
+      // Native affine locals replace the portable TRS AFTER its mixer update
+      // and BEFORE hierarchy accumulation / the renderer's skin palette upload.
+      if (pspNativePose) pspNativePose.apply(currentAnimTime());
       updatePsxTextureWibbles(Math.min(dt, 0.1));
       updatePsxColourPulses();
       updatePsxGpuShaderUniforms();
@@ -283,11 +312,23 @@
       // manually and fall back to the full object when nothing else exists.
       const box = new THREE.Box3();
       const meshBox = new THREE.Box3();
-      root.updateWorldMatrix(true, true);
+      // Refresh ancestors first, then use the recursive updateMatrixWorld path:
+      // SkinnedMesh overrides it to refresh attached bindMatrixInverse values.
+      root.updateWorldMatrix(true, false);
+      root.updateMatrixWorld(true);
       root.traverse(obj => {
         if (!obj.isMesh || obj.userData.neversoftSkyMesh) return;
-        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
-        meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+        if (obj.isSkinnedMesh) {
+          // Raw POSITION bounds need not resemble a skinned pose (for example
+          // local vertices with identity inverse binds and a zero-scale joint).
+          // Recompute per mesh, per framing request; geometry may be shared and
+          // the cached posed box may belong to an earlier animation frame.
+          obj.computeBoundingBox();
+          meshBox.copy(obj.boundingBox).applyMatrix4(obj.matrixWorld);
+        } else {
+          if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+          meshBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+        }
         box.union(meshBox);
       });
       if (box.isEmpty()) box.setFromObject(root);
@@ -787,6 +828,12 @@
     }
 
     let modelLoadGeneration = 0;
+    let pspAuthoredMips = null;
+    let pspMipWarnings = [];
+    let pspAlphaTests = [];
+    let pspAlphaWarnings = [];
+    let pspBlendHandles = [];
+    let pspBlendWarnings = [];
 
     function updatePsxGpuShaderUniforms() {
       if (psxGpuMaterials.length === 0) return;
@@ -1661,7 +1708,9 @@ if (psxFlags.z < 0.5) {
       // the dominant cause (isotropic mip selection at grazing incidence)
       // and alpha-to-coverage renders distant partial alpha as partial MSAA
       // coverage instead of a cliff at 0.5. The PS1-fidelity nearest/no-mip
-      // path self-excludes via generateMipmaps === false.
+      // path self-excludes via generateMipmaps === false. PSP's authored hard
+      // alpha tests must also survive legacy/malformed-mip fallback textures;
+      // their coverage is not a generic foliage visibility heuristic.
       const maxAniso = renderer.capabilities.getMaxAnisotropy();
       root.traverse(obj => {
         if (!obj.isMesh) return;
@@ -1669,6 +1718,7 @@ if (psxFlags.z < 0.5) {
           ? obj.material
           : obj.material ? [obj.material] : [];
         for (const material of materials) {
+          if (material.userData?.neversoftPspGeMaterial?.kind === 'psp_ge_material') continue;
           if (!(material.alphaTest > 0) || !material.map) continue;
           if (material.map.generateMipmaps === false) continue;
           material.alphaToCoverage = true;
@@ -1685,8 +1735,21 @@ if (psxFlags.z < 0.5) {
 
     function unloadCurrent() {
       cancelModelLoad();
+      for (const handle of pspAlphaTests) handle.dispose();
+      pspAlphaTests = [];
+      pspAlphaWarnings = [];
+      for (const handle of pspBlendHandles) handle.dispose();
+      pspBlendHandles = [];
+      pspBlendWarnings = [];
+      if (pspAuthoredMips) pspAuthoredMips.dispose();
+      pspAuthoredMips = null;
+      pspMipWarnings = [];
       stopTimeLoop();
       playing = false;
+      if (pspNativePose) pspNativePose.dispose();
+      pspNativePose = null;
+      syncPspNativeCulling();
+      pspNativeWarnings = [];
       if (mixer) {
         mixer.stopAllAction();
         mixer = null;
@@ -1856,62 +1919,163 @@ if (psxFlags.z < 0.5) {
           bytes[i] = binary.charCodeAt(i);
         }
 
-        new GLTFLoader().parse(bytes.buffer, '', gltf => {
-          if (loadGeneration !== modelLoadGeneration) {
-            disposeModel(gltf.scene);
-            return;
-          }
-          modelRoot = gltf.scene;
-          // Read the scene-level pulse table BEFORE applyPsxSkyDomes reparents
-          // sky nodes out of this root.
-          const pulseChannels =
-            (gltf.scene.userData && gltf.scene.userData.neversoftColourPulseChannels) || [];
-          applyPsxSemiTransparentUnlit(modelRoot);
-          // Clone-swaps before the PS1 GPU patch, like the PSX unlit pass.
-          applyNativeSubtractiveUnlit(modelRoot);
-          applyPsxSkyDomes(modelRoot);
-          // After the sky reparent — billboards stay in modelRoot.
-          collectAxialBillboards(modelRoot);
-          configurePsxGpuVertexColors(modelRoot);
-          configurePsxTextureWibbles(modelRoot);
-          configurePsxColourPulses(modelRoot, pulseChannels);
-          applyNativeMaterialBlending(modelRoot);
-          applyNeversoftRenderOrder(modelRoot);
-          // After configurePsxGpuVertexColors (psxGpuMaterials must exist so
-          // the pass can skip the PS1-patched materials).
-          applyNeversoftDepthBias(modelRoot);
-          // After the PSX nearest/no-mip gate so PS1 textures self-exclude.
-          applyMaskCutoutStability(modelRoot);
-          // Sky nodes moved to the sky scene — give them the same PS1
-          // colour/wibble/blend treatments there.
-          configurePsxGpuVertexColors(skySceneRoot);
-          configurePsxTextureWibbles(skySceneRoot);
-          configurePsxColourPulses(skySceneRoot, pulseChannels);
-          applyNativeMaterialBlending(skySceneRoot);
-          applyMaskCutoutStability(skySceneRoot);
-          // After every material swap/clone above so the session-lived flag
-          // lands on the final material instances.
-          applyWireframe();
-          refreshBackground();
-          scene.add(modelRoot);
-          frameModel(modelRoot);
-          if (!restoreCameraState(cameraState)) applyDefaultControlMode();
-          canvas.focus();
+        new GLTFLoader().parse(bytes.buffer, '', async gltf => {
+          let preparedMips = null;
+          try {
+            if (loadGeneration !== modelLoadGeneration) {
+              disposeModel(gltf.scene);
+              return;
+            }
+            // Install authored images before cutout/sampler material tweaks.
+            // Decode may outlive a new selection; stale loads never own the UI
+            // or a current model's texture objects.
+            preparedMips = await preparePspAuthoredMips(gltf.scene,
+              gltf.scene.userData && gltf.scene.userData.neversoftPspGeMipChains, {
+                isCurrent: () => loadGeneration === modelLoadGeneration,
+                warn: message => {
+                  if (loadGeneration !== modelLoadGeneration) return;
+                  pspMipWarnings.push(message);
+                  console.warn(message);
+                  status.textContent = message;
+                  status.classList.remove('hidden');
+                }
+              });
+            if (loadGeneration !== modelLoadGeneration) {
+              preparedMips.dispose();
+              disposeModel(gltf.scene);
+              return;
+            }
+            pspAuthoredMips = preparedMips;
+            modelRoot = gltf.scene;
+            // Read the scene-level pulse table BEFORE applyPsxSkyDomes reparents
+            // sky nodes out of this root.
+            const pulseChannels =
+              (gltf.scene.userData && gltf.scene.userData.neversoftColourPulseChannels) || [];
+            applyPsxSemiTransparentUnlit(modelRoot);
+            // Clone-swaps before the PS1 GPU patch, like the PSX unlit pass.
+            applyNativeSubtractiveUnlit(modelRoot);
+            applyPsxSkyDomes(modelRoot);
+            // After the sky reparent — billboards stay in modelRoot.
+            collectAxialBillboards(modelRoot);
+            configurePsxGpuVertexColors(modelRoot);
+            configurePsxTextureWibbles(modelRoot);
+            configurePsxColourPulses(modelRoot, pulseChannels);
+            applyNativeMaterialBlending(modelRoot);
+            applyNeversoftRenderOrder(modelRoot);
+            // After configurePsxGpuVertexColors (psxGpuMaterials must exist so
+            // the pass can skip the PS1-patched materials).
+            applyNeversoftDepthBias(modelRoot);
+            // After the PSX nearest/no-mip gate so PS1 textures self-exclude.
+            applyMaskCutoutStability(modelRoot);
+            // Sky nodes moved to the sky scene — give them the same PS1
+            // colour/wibble/blend treatments there.
+            configurePsxGpuVertexColors(skySceneRoot);
+            configurePsxTextureWibbles(skySceneRoot);
+            configurePsxColourPulses(skySceneRoot, pulseChannels);
+            applyNativeMaterialBlending(skySceneRoot);
+            applyMaskCutoutStability(skySceneRoot);
+            // Standard glTF cannot combine an alpha test and BLEND. Apply the
+            // supported PSP floating-point test to final material instances,
+            // after clone-swaps and generic cutout/alpha-to-coverage tweaks.
+            const warnPspAlpha = message => {
+              if (loadGeneration !== modelLoadGeneration) return;
+              pspAlphaWarnings.push(message);
+              console.warn(message);
+              status.textContent = message;
+              status.classList.remove('hidden');
+            };
+            const warnPspBlend = message => {
+              if (loadGeneration !== modelLoadGeneration) return;
+              pspBlendWarnings.push(message);
+              console.warn(message);
+              status.textContent = message;
+              status.classList.remove('hidden');
+            };
+            for (const root of [modelRoot, skySceneRoot]) {
+              // These five GE RGB equations cannot be expressed by glTF's
+              // alpha modes. Their consumer also owns the preceding alpha
+              // test; the standard-source-alpha consumer remains independent.
+              pspBlendHandles.push(applyPspGeBlending(root, { warn: warnPspBlend }));
+              pspAlphaTests.push(applyPspGeAlphaTests(root, { warn: warnPspAlpha }));
+            }
+            // After every material swap/clone above so the session-lived flag
+            // lands on the final material instances.
+            applyWireframe();
+            refreshBackground();
+            scene.add(modelRoot);
+            frameModel(modelRoot);
+            if (!restoreCameraState(cameraState)) applyDefaultControlMode();
+            canvas.focus();
 
-          clips = gltf.animations || [];
-          const names = clips.map(c => c.name);
-          let duration = 0;
-          if (clips.length > 0) {
-            mixer = new THREE.AnimationMixer(modelRoot);
-            activeAction = mixer.clipAction(clips[0]);
-            activeAction.play();
-            duration = clips[0].duration || 0;
-            playing = true;
-            startTimeLoop();
-          }
+            clips = gltf.animations || [];
+            // This bundled GLTFLoader does not copy animation extras onto its
+            // AnimationClips. Resolve raw JSON by emitted animation index, and
+            // exact objects by node association rather than sanitized names.
+            const nativeDescriptors = (gltf.parser.json.animations || [])
+              .map(animation => animation.extras && animation.extras.neversoftPspNativePose);
+            if (nativeDescriptors.some(value => value != null)) {
+              const nodesByIndex = new Map();
+              const ambiguousNodes = new Set();
+              for (const [object, association] of gltf.parser.associations) {
+                if (!Number.isInteger(association.nodes)) continue;
+                if (nodesByIndex.has(association.nodes)) ambiguousNodes.add(association.nodes);
+                else nodesByIndex.set(association.nodes, object);
+              }
+              for (const index of ambiguousNodes) nodesByIndex.delete(index);
+              const warnNativePose = (index, message) => {
+                const warning = 'PSP clip ' + index + ': native pose unavailable; portable fallback. ' + message;
+                pspNativeWarnings.push(warning);
+                console.warn(warning);
+                if (mixer) mixer.update(0);
+                syncPspNativeCulling();
+                status.textContent = warning;
+                status.classList.remove('hidden');
+              };
+              try {
+                pspNativePose = createPspNativePoseController(nativeDescriptors, nodesByIndex,
+                  (gltf.parser.json.nodes || []).length, warnNativePose);
+              } catch (error) {
+                warnNativePose(-1, error.message);
+              }
+            }
+            const names = clips.map(c => c.name);
+            let duration = 0;
+            if (clips.length > 0) {
+              mixer = new THREE.AnimationMixer(modelRoot);
+              activeAction = mixer.clipAction(clips[0]);
+              if (pspNativePose) pspNativePose.setClip(0);
+              activeAction.play();
+              mixer.update(0);
+              if (pspNativePose) pspNativePose.apply(currentAnimTime());
+              syncPspNativeCulling();
+              if ((pspNativePose && pspNativePose.active)
+                  || modelRoot.getObjectByProperty('isSkinnedMesh', true)) {
+                // The initial frame above preceded mixer sampling. Ordinary
+                // glTF skins need the sampled t=0 bounds just like native PSP.
+                frameModel(modelRoot);
+                if (!restoreCameraState(cameraState)) applyDefaultControlMode();
+              }
+              duration = clips[0].duration || 0;
+              playing = true;
+              startTimeLoop();
+            }
 
-          status.classList.add('hidden');
-          postLoaded(names, duration);
+            if (pspNativeWarnings.length === 0 && pspMipWarnings.length === 0
+                && pspAlphaWarnings.length === 0 && pspBlendWarnings.length === 0) status.classList.add('hidden');
+            postLoaded(names, duration);
+          } catch (error) {
+            // GLTFLoader does not await an async onLoad callback. Own failures
+            // after mip decoding here, including cleanup of canceled loads.
+            const wasCurrent = loadGeneration === modelLoadGeneration;
+            if (modelRoot === gltf.scene) unloadCurrent();
+            else {
+              if (preparedMips) preparedMips.dispose();
+              disposeModel(gltf.scene);
+            }
+            if (!wasCurrent) return;
+            status.textContent = 'Failed to load model: ' + error.message;
+            status.classList.remove('hidden');
+          }
         }, () => {
           if (loadGeneration !== modelLoadGeneration) return;
           status.textContent = 'Failed to load model';
@@ -1925,32 +2089,42 @@ if (psxFlags.z < 0.5) {
 
     function playAnim() {
       playing = true;
+      if (pspNativePose) pspNativePose.apply(currentAnimTime());
       startTimeLoop();
     }
 
     function pauseAnim() {
       playing = false;
+      if (pspNativePose) pspNativePose.apply(currentAnimTime());
       stopTimeLoop();
       post({ type: 'time', value: currentAnimTime() });
     }
 
     function seekAnim(t) {
+      if (!Number.isFinite(t)) return;
       if (activeAction) {
-        activeAction.time = t;
-        if (mixer && !playing) mixer.update(0);
+        activeAction.time = Math.max(0, Math.min(t, activeAction.getClip().duration));
+        if (mixer) mixer.update(0);
+        if (pspNativePose) pspNativePose.apply(currentAnimTime());
       }
       if (!playing)
-        post({ type: 'time', value: t });
+        post({ type: 'time', value: currentAnimTime() });
     }
 
     function setAnim(name) {
       if (!mixer) return;
       const clip = clips.find(c => c.name === name);
       if (!clip) return;
+      if (pspNativePose) pspNativePose.restore();
       if (activeAction) activeAction.stop();
       activeAction = mixer.clipAction(clip);
+      if (pspNativePose) pspNativePose.setClip(clips.indexOf(clip));
       activeAction.play();
-      if (!playing) mixer.update(0);
+      mixer.update(0);
+      if (pspNativePose) pspNativePose.apply(currentAnimTime());
+      syncPspNativeCulling();
+      if ((pspNativePose && pspNativePose.active)
+          || modelRoot.getObjectByProperty('isSkinnedMesh', true)) frameModel(modelRoot);
       postLoaded(clips.map(c => c.name), clip.duration || 0);
     }
 

@@ -12,6 +12,20 @@ public sealed class PsxTextureEntry : IListEntry
     public required string PaletteType { get; init; }
     public required int Index { get; init; }
     public string? ResolvedName { get; init; }
+    public string? ImageKind { get; init; }
+    public int? SourceContextIndex { get; init; }
+    public int? SourceFrameIndex { get; init; }
+    public int? SourceClothingIndex { get; init; }
+    public int? FontSheetIndex { get; init; }
+    public int? PaletteStyleIndex { get; init; }
+    public int? PixelOriginOffsetX { get; init; }
+    public int? PixelOriginOffsetY { get; init; }
+    public int? ObjectAnchorX { get; init; }
+    public int? ObjectAnchorY { get; init; }
+    public string? CoordinatePolicy { get; init; }
+
+    public string? AnchorDisplay => ObjectAnchorX is { } x && ObjectAnchorY is { } y
+        ? $"Object anchor: ({x}, {y}) · canvas origin: ({PixelOriginOffsetX}, {PixelOriginOffsetY})" : null;
 
     public string ParentFileName => Parent.FileName;
 
