@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 
@@ -19,7 +20,7 @@ public class SkaNextGenParserTests(TestPaths paths)
     private const string PgPs3 = "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)";
 
     [Fact]
-    public void Parse_P8Wrapper_RoutesPlatformKeysThroughSharedSkaApi()
+    public void Parse_P8Wrapper_ConjugatesPlatformQuaternionIntoLocalConvention()
     {
         var data = BuildP8PlatformFixture();
 
@@ -33,22 +34,72 @@ public class SkaNextGenParserTests(TestPaths paths)
         Assert.True(animation.IsNextGenWrappedFormat);
         Assert.True(animation.IsThawFormat);
         Assert.Single(animation.BoneTracks);
-        Assert.Equal(Quaternion.Identity, Assert.Single(animation.BoneTracks[0].RotationKeys).Rotation);
+        var rotation = Assert.Single(animation.BoneTracks[0].RotationKeys).Rotation;
+        Assert.Equal(-0.25f, rotation.X);
+        Assert.Equal(0.5f, rotation.Y);
+        Assert.Equal(-0.125f, rotation.Z);
+        Assert.Equal(MathF.Sqrt(1f - 0.25f * 0.25f - 0.5f * 0.5f - 0.125f * 0.125f),
+            rotation.W);
         Assert.Equal(new Vector3(1, 2, 3),
             Assert.Single(animation.BoneTracks[0].TranslationKeys).Translation);
     }
 
     [Fact]
-    public void Parse_PgWrapper_DecodesSingleFrameVectorVariant()
+    public void Parse_PgWrapper_ConjugatesSingleFrameQuaternionIntoLocalConvention()
     {
         var data = BuildPgSingleFrameFixture();
 
         Assert.True(SkaFile.IsSkaFile(data));
         var animation = SkaFile.Parse(data);
         Assert.Equal(0x48u, animation.Version);
-        Assert.Equal(Quaternion.Identity, Assert.Single(animation.BoneTracks[0].RotationKeys).Rotation);
+        Assert.Equal(new Quaternion(-0.5f, 0.5f, -0.5f, 0.5f),
+            Assert.Single(animation.BoneTracks[0].RotationKeys).Rotation);
         Assert.Equal(new Vector3(1, 2, 3),
             Assert.Single(animation.BoneTracks[0].TranslationKeys).Translation);
+    }
+
+    [Fact]
+    public void Parse_P8Wrapper_ConjugatesSingleFrameQuaternionIntoLocalConvention()
+    {
+        var animation = SkaFile.Parse(BuildP8SingleFrameFixture());
+
+        Assert.Equal(new Quaternion(-0.5f, 0.5f, -0.5f, 0.5f),
+            Assert.Single(animation.BoneTracks[0].RotationKeys).Rotation);
+    }
+
+    [Fact]
+    public void Parse_PgWrapper_ConjugatesPlatformQuaternionIntoLocalConvention()
+    {
+        var animation = SkaFile.Parse(BuildPgPlatformFixture());
+        var rotation = Assert.Single(animation.BoneTracks[0].RotationKeys).Rotation;
+
+        Assert.Equal(-0.25f, rotation.X);
+        Assert.Equal(0.5f, rotation.Y);
+        Assert.Equal(-0.125f, rotation.Z);
+        Assert.Equal(MathF.Sqrt(1f - 0.25f * 0.25f - 0.5f * 0.5f - 0.125f * 0.125f),
+            rotation.W);
+    }
+
+    [Fact]
+    public void Parse_P8Wrapper_ConjugatesCompressedQuaternionIntoLocalConvention()
+    {
+        var animation = SkaFile.Parse(BuildCompressedQuaternionFixture(0x28));
+        var rotation = Assert.Single(animation.BoneTracks[0].RotationKeys).Rotation;
+
+        Assert.Equal(-0.25f, rotation.X);
+        Assert.Equal(0.5f, rotation.Y);
+        Assert.Equal(-0.125f, rotation.Z);
+    }
+
+    [Fact]
+    public void Parse_PgWrapper_ConjugatesCompressedQuaternionIntoLocalConvention()
+    {
+        var animation = SkaFile.Parse(BuildCompressedQuaternionFixture(0x48));
+        var rotation = Assert.Single(animation.BoneTracks[0].RotationKeys).Rotation;
+
+        Assert.Equal(-0.25f, rotation.X);
+        Assert.Equal(0.5f, rotation.Y);
+        Assert.Equal(-0.125f, rotation.Z);
     }
 
     [Fact]
@@ -119,6 +170,54 @@ public class SkaNextGenParserTests(TestPaths paths)
             PgPs3,
             Path.Combine("PS3_GAME", "USRDIR", "DATA", "COMPRESSED", "PS3", "CUTSCENES",
                 "BAM_MUGGING_CAM0.PAK", "cutscene_00000100.ska.ps3"));
+    }
+
+    [CorpusFact]
+    public void Parse_PgBoardDefault_ConjugatedRotationMatchesItsExactNamedRig()
+    {
+        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
+        var skeletonPath = Path.Combine(
+            paths.SampleBuildsDir!, PgX360, "DATA", "COMPRESSED", "ZONES", "global.pak",
+            "board.ske.xen");
+        var clipPath = Path.Combine(
+            paths.SampleBuildsDir!, PgX360, "DATA", "COMPRESSED", "PAK", "perm_anims.pak",
+            "board_default.ska.xen");
+        Assert.SkipWhen(!File.Exists(skeletonPath) || !File.Exists(clipPath),
+            "PG board skeleton/default animation fixtures are not available");
+
+        var skeleton = NextGenSkeletonFile.Parse(File.ReadAllBytes(skeletonPath));
+        var animation = SkaFile.Parse(
+            File.ReadAllBytes(clipPath), SkaCommand.FindCompressTable(clipPath));
+        Assert.Equal(7, skeleton.Bones.Length);
+        Assert.Equal(0x48u, animation.Version);
+        Assert.Equal(7, animation.BoneTracks.Length);
+
+        var minimumConvertedDot = 1f;
+        var minimumSerializedDot = 1f;
+        var maximumTranslationDistance = 0f;
+        for (var index = 0; index < 7; index++)
+        {
+            var converted = Assert.Single(
+                animation.BoneTracks[index].RotationKeys).Rotation;
+            var serialized = Quaternion.Conjugate(converted);
+            var local = skeleton.Bones[index].LocalRotation;
+            minimumConvertedDot = MathF.Min(
+                minimumConvertedDot, MathF.Abs(Quaternion.Dot(converted, local)));
+            minimumSerializedDot = MathF.Min(
+                minimumSerializedDot, MathF.Abs(Quaternion.Dot(serialized, local)));
+            maximumTranslationDistance = MathF.Max(
+                maximumTranslationDistance,
+                Vector3.Distance(
+                    Assert.Single(animation.BoneTracks[index].TranslationKeys).Translation,
+                    skeleton.Bones[index].LocalTranslation));
+        }
+
+        Assert.True(minimumConvertedDot > 0.999999f,
+            $"minimum converted rotation dot was {minimumConvertedDot:R}");
+        Assert.True(minimumSerializedDot < 0.6f,
+            $"serialized negative-control dot was {minimumSerializedDot:R}");
+        Assert.True(maximumTranslationDistance < 0.000001f,
+            $"maximum translation distance was {maximumTranslationDistance:R}");
     }
 
     private void SweepBuild(
@@ -290,6 +389,9 @@ public class SkaNextGenParserTests(TestPaths paths)
         WriteU32(data, 0x3C, 0x60);
         WriteU32(data, 0x40, 0x70);
         WriteU32(data, 0x44, 0x74);
+        WriteF32(data, 0x54, 0.25f);
+        WriteF32(data, 0x58, -0.5f);
+        WriteF32(data, 0x5C, 0.125f);
         WriteF32(data, 0x64, 1);
         WriteF32(data, 0x68, 2);
         WriteF32(data, 0x6C, 3);
@@ -310,13 +412,85 @@ public class SkaNextGenParserTests(TestPaths paths)
         WriteU32(data, 0x5C, 0x80);
         WriteU32(data, 0x60, 0x90);
         WriteU32(data, 0x64, 0x94);
-        WriteF32(data, 0x7C, 1);
+        WriteF32(data, 0x70, 0.5f);
+        WriteF32(data, 0x74, -0.5f);
+        WriteF32(data, 0x78, 0.5f);
+        WriteF32(data, 0x7C, 0.5f);
         WriteF32(data, 0x80, 1);
         WriteF32(data, 0x84, 2);
         WriteF32(data, 0x88, 3);
         WriteF32(data, 0x8C, 1);
         WriteU16(data, 0x90, 16);
         WriteU16(data, 0x94, 16);
+        return data;
+    }
+
+    private static byte[] BuildP8SingleFrameFixture()
+    {
+        var data = CreateWrapper(0x78, 0x28, 0x10000040, 1);
+        WriteU16(data, 0x2E, 1);
+        WriteU16(data, 0x30, 1);
+        WriteU32(data, 0x34, uint.MaxValue);
+        WriteU32(data, 0x38, 0x50);
+        WriteU32(data, 0x3C, 0x60);
+        WriteU32(data, 0x40, 0x70);
+        WriteU32(data, 0x44, 0x74);
+        WriteF32(data, 0x50, 0.5f);
+        WriteF32(data, 0x54, -0.5f);
+        WriteF32(data, 0x58, 0.5f);
+        WriteF32(data, 0x5C, 0.5f);
+        WriteF32(data, 0x60, 1);
+        WriteF32(data, 0x64, 2);
+        WriteF32(data, 0x68, 3);
+        WriteF32(data, 0x6C, 1);
+        WriteU16(data, 0x70, 16);
+        WriteU16(data, 0x74, 16);
+        return data;
+    }
+
+    private static byte[] BuildPgPlatformFixture()
+    {
+        var data = CreateWrapper(0x98, 0x48, 0x10000000, 1);
+        WriteU16(data, 0x2E, 1);
+        WriteF32(data, 0x30, 1);
+        WriteF32(data, 0x40, 1);
+        WriteU16(data, 0x50, 1);
+        WriteU32(data, 0x54, uint.MaxValue);
+        WriteU32(data, 0x58, 0x70);
+        WriteU32(data, 0x5C, 0x80);
+        WriteU32(data, 0x60, 0x90);
+        WriteU32(data, 0x64, 0x94);
+        WriteF32(data, 0x74, 0.25f);
+        WriteF32(data, 0x78, -0.5f);
+        WriteF32(data, 0x7C, 0.125f);
+        WriteF32(data, 0x84, 1);
+        WriteF32(data, 0x88, 2);
+        WriteF32(data, 0x8C, 3);
+        WriteU16(data, 0x90, 16);
+        WriteU16(data, 0x94, 16);
+        return data;
+    }
+
+    private static byte[] BuildCompressedQuaternionFixture(uint headerSize)
+    {
+        var isPg = headerSize == 0x48;
+        var qDataOffset = isPg ? 0x70 : 0x50;
+        var tDataOffset = qDataOffset + 8;
+        var qSizesOffset = tDataOffset + 4;
+        var tSizesOffset = qSizesOffset + 4;
+        var data = CreateWrapper(tSizesOffset + 4, headerSize, 0x00800000, 1);
+        WriteU16(data, 0x2E, 1);
+        var countTail = 0x20 + (int)headerSize - 0x18;
+        WriteU32(data, countTail + 4, uint.MaxValue);
+        var tableOffset = 0x20 + (int)headerSize - 0x10;
+        WriteU32(data, tableOffset, (uint)qDataOffset);
+        WriteU32(data, tableOffset + 4, (uint)tDataOffset);
+        WriteU32(data, tableOffset + 8, (uint)qSizesOffset);
+        WriteU32(data, tableOffset + 12, (uint)tSizesOffset);
+        WriteS16(data, qDataOffset + 2, 4096);
+        WriteS16(data, qDataOffset + 4, -8192);
+        WriteS16(data, qDataOffset + 6, 2048);
+        WriteU16(data, qSizesOffset, 8);
         return data;
     }
 
@@ -356,6 +530,9 @@ public class SkaNextGenParserTests(TestPaths paths)
 
     private static void WriteU16(byte[] data, int offset, ushort value) =>
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
+
+    private static void WriteS16(byte[] data, int offset, short value) =>
+        BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(offset), value);
 
     private static void WriteU32(byte[] data, int offset, uint value) =>
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);

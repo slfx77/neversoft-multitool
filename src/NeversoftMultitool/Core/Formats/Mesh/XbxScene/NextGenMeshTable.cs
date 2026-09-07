@@ -33,6 +33,15 @@ internal static class NextGenMeshTable
         return TryScan(data, scene, descriptors, out table, out count);
     }
 
+    /// <summary>
+    ///     Reads only the table explicitly stated by the later CScene. The generic
+    ///     rigid reader retains its recovery scan, but an exact native-skin verdict
+    ///     must not be manufactured from a nearby descriptor-shaped byte run.
+    /// </summary>
+    internal static bool TryFindExact(
+        byte[] data, int scene, out int table, out int count) =>
+        TryReadStated(data, scene, out table, out count);
+
     private static bool TryReadStated(byte[] data, int scene, out int table, out int count)
     {
         table = 0;
