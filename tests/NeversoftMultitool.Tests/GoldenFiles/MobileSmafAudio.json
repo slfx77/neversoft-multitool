@@ -1,0 +1,108 @@
+{
+  "model": "PortableSmafFm1",
+  "tableSha256": "7b45e7970e1a347a48819046e18f3dd070f515901f94724fd6cdaf5c237cf18e",
+  "analyticAssertionsPassed": true,
+  "referenceSourceSha256": "7501846f620ad214c01dcbd0108c18f9acd5248896b503f435583994f4dee3b2",
+  "referenceExecutableSha256": "762f57eefda8d369dfadef5d99c9db65de9a19b36d31abb6ba4ca85d69c4690c",
+  "renders": [
+    {
+      "name": "resource-70",
+      "inputSha256": "306fc1370399098d06bb951a433faa05ed1d2b8b73ecb562168968d327892ea9",
+      "pcmSha256": "8f972c04ee55c59de92ed744d8358b549d7c83d92eecd4376e6c55247ebf4255",
+      "frames": 1265749,
+      "sourceFrames": 1222080,
+      "releaseFrames": 43669,
+      "operatorSteps": 16102658
+    },
+    {
+      "name": "resource-71",
+      "inputSha256": "a25056767e5515079d0155a849e62860703c40a1241a0c9b4bcf788136e5d3ff",
+      "pcmSha256": "a5dd5eb2ba61d8deb7faa1558dff9a6336f1c8f8ae5bda3c69b924ee12286a2b",
+      "frames": 3173444,
+      "sourceFrames": 3157632,
+      "releaseFrames": 15812,
+      "operatorSteps": 49124628
+    },
+    {
+      "name": "resource-72",
+      "inputSha256": "163d22cb25d8f35538f4df77bc58b36c6c0a8a1b0dd6070e4117b4c278cd6804",
+      "pcmSha256": "2bbafe38b8edf58763fab1c1da442ba95ef79a03a03a7e1a84a6424648dca50d",
+      "frames": 186133,
+      "sourceFrames": 140736,
+      "releaseFrames": 45397,
+      "operatorSteps": 2097848
+    },
+    {
+      "name": "resource-73",
+      "inputSha256": "acc759fdd3fc2e3fa1f69f33fbe8e0417dca311ef198dfa519b1aa49792d3222",
+      "pcmSha256": "abd7a0f5a72c65b549dad34b6dd3500fea88c74bb9bfdbf6197696430e390537",
+      "frames": 258901,
+      "sourceFrames": 166080,
+      "releaseFrames": 92821,
+      "operatorSteps": 2287824
+    },
+    {
+      "name": "resource-74",
+      "inputSha256": "29e0e13305de0ff1d35ce2e6ad55d14836c1bac90f0790e5cfbd6504570fc79f",
+      "pcmSha256": "613192ef95823124cb95080041ecae44804c6a0c5443383b29fe4daae1139c92",
+      "frames": 178831,
+      "sourceFrames": 153024,
+      "releaseFrames": 25807,
+      "operatorSteps": 1606728
+    },
+    {
+      "name": "analytic-square-left",
+      "inputSha256": "4a86ca929fdd29d6ec79982553720b118da9f0ae3e4631f73c591aecdf1c9839",
+      "pcmSha256": "84be64bed9117bc0c43a9bb88cee21686dec04605c111e222f8d48db2da26283",
+      "frames": 1640,
+      "sourceFrames": 384,
+      "releaseFrames": 1256,
+      "operatorSteps": 3280
+    },
+    {
+      "name": "analytic-square-right",
+      "inputSha256": "2c46b1b19a6ba7d2653636d45d71eac3525205358845faac769d8c0aded1dc0c",
+      "pcmSha256": "7660da400c1888860c84e38377ee15e47c6fec8be2c717fe6bf3517ffeccdaca",
+      "frames": 1640,
+      "sourceFrames": 384,
+      "releaseFrames": 1256,
+      "operatorSteps": 3280
+    },
+    {
+      "name": "analytic-volume-zero",
+      "inputSha256": "cb71693f84a25c65ba536c08186121b25e98fddbfb209ce2deb0856e315896ed",
+      "pcmSha256": "ffb2945d5422f3dc712e7e55f2843ea590ab16a73c4983be6314c5ee712f255b",
+      "frames": 1640,
+      "sourceFrames": 384,
+      "releaseFrames": 1256,
+      "operatorSteps": 3280
+    },
+    {
+      "name": "analytic-phase-base",
+      "inputSha256": "49fb1e84e622cf8929a68d72d4017053d2f080bbb1bd06fb39857371e116bfda",
+      "pcmSha256": "331aafa089aed579f0f809be9204521291943fde3b7f0104d9bf3b3f38c95afb",
+      "frames": 9600,
+      "sourceFrames": 9600,
+      "releaseFrames": 0,
+      "operatorSteps": 12496
+    },
+    {
+      "name": "analytic-phase-continuous",
+      "inputSha256": "985b8b938ded7fa3cc2e7299a8e6c5938a41588f1471d4424750cd520b29d9bc",
+      "pcmSha256": "331aafa089aed579f0f809be9204521291943fde3b7f0104d9bf3b3f38c95afb",
+      "frames": 9600,
+      "sourceFrames": 9600,
+      "releaseFrames": 0,
+      "operatorSteps": 12496
+    },
+    {
+      "name": "analytic-phase-restart",
+      "inputSha256": "62e08cb521aee1d5d1219977199925746cac567e5f7d42372918cc5e12eb6222",
+      "pcmSha256": "70cea00383f8bf9d132fcca5273cbef415191af63c7976c4d0dbe7e979b8706a",
+      "frames": 9600,
+      "sourceFrames": 9600,
+      "releaseFrames": 0,
+      "operatorSteps": 12496
+    }
+  ]
+}

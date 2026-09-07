@@ -1,0 +1,790 @@
+{
+  "decodedSha256": "cbc67913c050f365e724a194905ff999c61f3f7af9e4477d94d4f51873f29b9c",
+  "decodedBytes": 494467,
+  "slots": [
+    212,
+    212,
+    8132,
+    14884,
+    20092,
+    30392,
+    35644,
+    38392,
+    44320,
+    48864,
+    66928,
+    77608,
+    94776,
+    100008,
+    115424,
+    119616,
+    134832,
+    142336,
+    148804,
+    155780,
+    160068,
+    163428,
+    166856,
+    171256,
+    175460,
+    180640,
+    185920,
+    190012,
+    200128,
+    212124,
+    231464,
+    246568,
+    272480,
+    289848,
+    317256,
+    338220,
+    339848,
+    344488,
+    350344,
+    357544,
+    362628,
+    371240,
+    382392,
+    392600,
+    396816,
+    403952,
+    405976,
+    412216,
+    427360,
+    443888,
+    446680,
+    453912,
+    461012
+  ],
+  "entries": [
+    {
+      "offset": 212,
+      "slots": [
+        0,
+        1
+      ],
+      "declaredSize": 7904,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 7890,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "958af5c90e747b91db9818f7c9ba6bb1d7d0c709363bf9b81977051034a1d0c8",
+      "pcmBytes": 31560,
+      "pcmSha256": "c5576d4d463520895db9353b64592c6ecfaa7b93f4a94c3c5e1d8e881f248b9c"
+    },
+    {
+      "offset": 8132,
+      "slots": [
+        2
+      ],
+      "declaredSize": 6736,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 6722,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "68e0bd352cff3baf375454b71b8194fcbed26d04fa0fb81ca456609bfaa1a553",
+      "pcmBytes": 26888,
+      "pcmSha256": "c2c4328cac9d001ba85b169b8d886a3f20c7b28898786a81ad56b98ae69537e4"
+    },
+    {
+      "offset": 14884,
+      "slots": [
+        3
+      ],
+      "declaredSize": 5192,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 5178,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "4966318481a642726a0e9064681dacc32fce19970ad2e591d7e6d9e3b4c41bc4",
+      "pcmBytes": 20712,
+      "pcmSha256": "7b21cffb13b55269178f72960de7aae71450422b8fcd466d15cbd943465db82f"
+    },
+    {
+      "offset": 20092,
+      "slots": [
+        4
+      ],
+      "declaredSize": 10286,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 10272,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "dad775417d560bfae4651576b7d84a677802e8a31cefe51b2bdac69d4df8cb55",
+      "pcmBytes": 41088,
+      "pcmSha256": "ec13066704bce89f3491416a3844a9d3c274672284f599ba464b29d73499ece1"
+    },
+    {
+      "offset": 30392,
+      "slots": [
+        5
+      ],
+      "declaredSize": 5235,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 5221,
+      "unplayedFollowingBytes": 17,
+      "storedCarrierSha256": "155526477ea7d0ea9405002c6b41b78d81ad30a119de97d0298fb92afdaddbbd",
+      "pcmBytes": 20884,
+      "pcmSha256": "29615216fa110c2fedd56c91c170a17fe49bf1d13f1295d12ba9ed24161df006"
+    },
+    {
+      "offset": 35644,
+      "slots": [
+        6
+      ],
+      "declaredSize": 2732,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 2718,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "6630a5a6abb17648a0b4eabc314f0f51414bdda5f86e87515c54b71801b88145",
+      "pcmBytes": 10872,
+      "pcmSha256": "0000182283cb523301f95ffea2b722ad9b86b96042541b07414c57d98b7f331f"
+    },
+    {
+      "offset": 38392,
+      "slots": [
+        7
+      ],
+      "declaredSize": 5913,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 5899,
+      "unplayedFollowingBytes": 15,
+      "storedCarrierSha256": "0a8c28a87345e918f67c005cbdb2c66c5a134f6cfacaae2b156b3561c6b8cc82",
+      "pcmBytes": 23596,
+      "pcmSha256": "5de8b09df2217427663ff7d92b76e4f8274758b00c650d779ccf8356d7f3b673"
+    },
+    {
+      "offset": 44320,
+      "slots": [
+        8
+      ],
+      "declaredSize": 4530,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 4516,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "043f58c89fcd94675e55b44d44633c033e6dd3ef21b677e00415f95336fa244b",
+      "pcmBytes": 18064,
+      "pcmSha256": "358eeea33fdaedfe055e9e776fe43ffbbe990e9a3c4bb93ff57543ae612a6859"
+    },
+    {
+      "offset": 48864,
+      "slots": [
+        9
+      ],
+      "declaredSize": 18050,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 18036,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "dc174fc286ab693851a090b25c7c459e822cdad027c8c3fa8f71761a035edfd2",
+      "pcmBytes": 72144,
+      "pcmSha256": "a55cda427a5359aead649bdee15bcbdaa5e7f35098c031b4aa05e2b67bb3f262"
+    },
+    {
+      "offset": 66928,
+      "slots": [
+        10
+      ],
+      "declaredSize": 10666,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 10652,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "f9f53894773dbda605d0c19d5d3ff98b3b343402f7593922fcf5e0ef067f2f91",
+      "pcmBytes": 42608,
+      "pcmSha256": "f8f954558df757b7be5f6a9005961f502f11a5f86714915ccd4cf935c14c8c12"
+    },
+    {
+      "offset": 77608,
+      "slots": [
+        11
+      ],
+      "declaredSize": 17152,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 17138,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "063cd3b7b516dda701428410c4a73cdd317974312bb23e6e0dfa819d0d166787",
+      "pcmBytes": 68552,
+      "pcmSha256": "c974587be91e45d08ac81c4617fc5e610da519d09ef92b0f5334f42c9afcf268"
+    },
+    {
+      "offset": 94776,
+      "slots": [
+        12
+      ],
+      "declaredSize": 5216,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 5202,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "1e898e804c47277a3bed5eecc5f9e48ea1abe9ba7d4d83cd3d1e7da715c3f98e",
+      "pcmBytes": 20808,
+      "pcmSha256": "48984650e2b33a4a773eefe74db4c34654b240083f55a5c3ec553ba46cb8d729"
+    },
+    {
+      "offset": 100008,
+      "slots": [
+        13
+      ],
+      "declaredSize": 15400,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 15386,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "3c9a0ea6cb00f500b311d7c7dfda3cc1a7185424fec61e6df8f8acfd4ba0e254",
+      "pcmBytes": 61544,
+      "pcmSha256": "11b9590f4c61c272097fb184cc4dcd9a3c0b6c3e748229a14ff046d02163bfd8"
+    },
+    {
+      "offset": 115424,
+      "slots": [
+        14
+      ],
+      "declaredSize": 4178,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 4164,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "5d51fba19b8b584f0c4daf83a5bafe6e122706d5af0abd71de413da9d3629805",
+      "pcmBytes": 16656,
+      "pcmSha256": "52408338b9827303daabb2710ead17c07b4d45eb950aeba19169386d2f6c8601"
+    },
+    {
+      "offset": 119616,
+      "slots": [
+        15
+      ],
+      "declaredSize": 15200,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 15186,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "9682a097e681bed984d829e2583ac2ebc1aa7655bc562c5f9c4a2bf15aeed688",
+      "pcmBytes": 60744,
+      "pcmSha256": "47bfe475a45be44231689f955431e3da3eae22b89c0a0ffdc887b1155b0d2fc4"
+    },
+    {
+      "offset": 134832,
+      "slots": [
+        16
+      ],
+      "declaredSize": 7488,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 7474,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "3cd897c94ad44e4c1f8a062990919e31d55c32d2aa59c9a57cd14df4083e0133",
+      "pcmBytes": 29896,
+      "pcmSha256": "5037b54494c12a9c539ed6fe1496b6b78aefdcea2c557c5cd38471bf0201c0cf"
+    },
+    {
+      "offset": 142336,
+      "slots": [
+        17
+      ],
+      "declaredSize": 6451,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 6437,
+      "unplayedFollowingBytes": 17,
+      "storedCarrierSha256": "c1d31d08d33ed27979f98381f404815c73f1f8bb8bec8f3af6eb1f5948b9c4c9",
+      "pcmBytes": 25748,
+      "pcmSha256": "06c369f84a0e3955e87d22db7f2dcf045e9bb86fdd406b7422a8f8969223123a"
+    },
+    {
+      "offset": 148804,
+      "slots": [
+        18
+      ],
+      "declaredSize": 6960,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 6946,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "a767d3bde03abf916a73f40fb213ddd0b1df08842a535d61c7629810180f8530",
+      "pcmBytes": 27784,
+      "pcmSha256": "da92bfbb0d5e7644b398aff3d55fd4fb9f8343334ddb252b19aa2b6d456f4f52"
+    },
+    {
+      "offset": 155780,
+      "slots": [
+        19
+      ],
+      "declaredSize": 4272,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 4258,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "59f5ddb99a9e6be4b4c2b1026a75310f7ef495cf5b50be479ebd98249082071d",
+      "pcmBytes": 17032,
+      "pcmSha256": "044051cf675ade87324c6474ef256b2a83b5362421586c5444a1ddde1f45dacd"
+    },
+    {
+      "offset": 160068,
+      "slots": [
+        20
+      ],
+      "declaredSize": 3344,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 3330,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "570253857f8423e8d820be9aeb8b2913f2a6dab72aa7229c8fab46bd319a4793",
+      "pcmBytes": 13320,
+      "pcmSha256": "8b9189cb69a997e4630909cde4b09bf9caa0225ee62f7e615709f1277118077c"
+    },
+    {
+      "offset": 163428,
+      "slots": [
+        21
+      ],
+      "declaredSize": 3412,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 3398,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "5a1232d6bc70f01a897289bf5e7df68620fedefc49d7589df30cc443f8e6bcfb",
+      "pcmBytes": 13592,
+      "pcmSha256": "0d91944f05440f5a79a09afe6d5203b4a60dc7b67a99c0d386a5f4436826d714"
+    },
+    {
+      "offset": 166856,
+      "slots": [
+        22
+      ],
+      "declaredSize": 4384,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 4370,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "6a393736bb84810eed9f48c4e11bb06fcaf6d20429db3a9f0fd6c915fca1134d",
+      "pcmBytes": 17480,
+      "pcmSha256": "d90af1341a3c2fc6c58be37e7e83af25bbcf53e7e7576f67e1484d7fd64ce68f"
+    },
+    {
+      "offset": 171256,
+      "slots": [
+        23
+      ],
+      "declaredSize": 4190,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 4176,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "f237b96ef047a1381d7ce34d7a717c7dace8784ad3849c03be4d0ea4ac209531",
+      "pcmBytes": 16704,
+      "pcmSha256": "041eb3f1e931a4a7f84a11726dde6b21470d9f3b7b5d72b9702624bbfbf30aa0"
+    },
+    {
+      "offset": 175460,
+      "slots": [
+        24
+      ],
+      "declaredSize": 5165,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 5151,
+      "unplayedFollowingBytes": 15,
+      "storedCarrierSha256": "48ced7e7e303ea2cda4ede9a68609e26883d61816304549548e88ffe1fe15293",
+      "pcmBytes": 20604,
+      "pcmSha256": "0c75128c181c0c4efbab2f896930067c06a417205f04ab978aa09f0254803c31"
+    },
+    {
+      "offset": 180640,
+      "slots": [
+        25
+      ],
+      "declaredSize": 5264,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 5250,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "df816e89d3913116b2a3bd3742615f48d73ab3f1020d7fb6ba0ff00b94d856bd",
+      "pcmBytes": 21000,
+      "pcmSha256": "e9a1822b98428adeec52286967bbc87f5c333468f18ba4b283e94f3cc07918b4"
+    },
+    {
+      "offset": 185920,
+      "slots": [
+        26
+      ],
+      "declaredSize": 4078,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 4064,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "3893005c30bdab14c265348e47ec68b95f1e899f1814f3a2efc2bb3804e648f7",
+      "pcmBytes": 16256,
+      "pcmSha256": "36ea6b4712129fe2f4238ffd8a48631fbfa2a5e87a450033651bb161357eb843"
+    },
+    {
+      "offset": 190012,
+      "slots": [
+        27
+      ],
+      "declaredSize": 10100,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 10086,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "428dad91fc53a3a813c7280a18de15578f43ba41e0c03612e070a532229ce18b",
+      "pcmBytes": 40344,
+      "pcmSha256": "b5d6fff139a4bae42a54bd71dbc52059085d70c2f9dc19927b7c5f11e1277ca8"
+    },
+    {
+      "offset": 200128,
+      "slots": [
+        28
+      ],
+      "declaredSize": 11982,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 11968,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "99a8de2ca3dc85af69b45506b017c1cade69141c3642022478874a1ec3baf072",
+      "pcmBytes": 47872,
+      "pcmSha256": "00b7436925136df700e391eeee0ea4f0ea085a2f2b3789bf9bd49a43f2be428f"
+    },
+    {
+      "offset": 212124,
+      "slots": [
+        29
+      ],
+      "declaredSize": 19324,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 19310,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "19402c6cd7772f6968cad1c49c709d524523428c6a78062093c7e528ea621ee0",
+      "pcmBytes": 77240,
+      "pcmSha256": "6348314b9b7ae7b0fadb2c2fe04fe2b6c45b69ce377f89b3218fbba14ac1a190"
+    },
+    {
+      "offset": 231464,
+      "slots": [
+        30
+      ],
+      "declaredSize": 15089,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 15075,
+      "unplayedFollowingBytes": 15,
+      "storedCarrierSha256": "6c682ee76107bb6b2acd401519466477b2b8417d9b2045079018d3d8d03be76c",
+      "pcmBytes": 60300,
+      "pcmSha256": "2f1bccc0e531b28677c07331b223ab81491989259683e9cbf46d335617480a97"
+    },
+    {
+      "offset": 246568,
+      "slots": [
+        31
+      ],
+      "declaredSize": 25897,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 25883,
+      "unplayedFollowingBytes": 15,
+      "storedCarrierSha256": "fda51fdce0e9152cda432c11736bc30714e7084753c351a8f3feb5cb955d9b0d",
+      "pcmBytes": 103532,
+      "pcmSha256": "c7da65511c7e660c51be629008071bf747e1b70d58c9ffb3c70226c324c6ee56"
+    },
+    {
+      "offset": 272480,
+      "slots": [
+        32
+      ],
+      "declaredSize": 17351,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 17337,
+      "unplayedFollowingBytes": 17,
+      "storedCarrierSha256": "db84a055589dfd4c343868b61acf8486e75a3ad63ad10d5823738d9952e03fe5",
+      "pcmBytes": 69348,
+      "pcmSha256": "8cd241f5c5711afbd7d4f2c1f65c9fb4e57bf66b5dbacf6b9fad872a1cf2fb33"
+    },
+    {
+      "offset": 289848,
+      "slots": [
+        33
+      ],
+      "declaredSize": 27392,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 27378,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "373baaa419a54ceda37ba228f0a8a1a4c99bd52f0ad94f76d41b526e226e5dca",
+      "pcmBytes": 109512,
+      "pcmSha256": "66fb465a8208385701daeb7ff45f50d213c36d4b24bd9cacd46398f11ca5f37b"
+    },
+    {
+      "offset": 317256,
+      "slots": [
+        34
+      ],
+      "declaredSize": 20948,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 20934,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "c11fa4ce3636a8faa4ba9a07293ceb55136f3d7d2ba61d703588463d9b7d817c",
+      "pcmBytes": 83736,
+      "pcmSha256": "c8e9e62fa868c240d3e556e02b79cf2f1c5490564b4655577454d479fd10f10d"
+    },
+    {
+      "offset": 338220,
+      "slots": [
+        35
+      ],
+      "declaredSize": 1614,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 1600,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "bf92c31f96e5669fbfba0de807c004ce2d077fc091c460579ecf6024aab82539",
+      "pcmBytes": 6400,
+      "pcmSha256": "a6235787b3f5d993e2814afade356dae6c42bf9d08d54000124802dc1965833a"
+    },
+    {
+      "offset": 339848,
+      "slots": [
+        36
+      ],
+      "declaredSize": 4624,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 4610,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "b2e7bbadaa2e69564a1c2485ac0cfdc7b1d8b0aecc8c87142227ca93829dccb7",
+      "pcmBytes": 18440,
+      "pcmSha256": "004dc176e986cc704372ca89c7f2d04f9befa96b46a61fd23af2535dc9a894b1"
+    },
+    {
+      "offset": 344488,
+      "slots": [
+        37
+      ],
+      "declaredSize": 5840,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 5826,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "0460651dba56491ec87ab913bad2142e66533de87b2c72d1669305be2d915efb",
+      "pcmBytes": 23304,
+      "pcmSha256": "5742118cc5610de22d3e35f199f016fdae2babee48d67df7f0d55ee8937f9906"
+    },
+    {
+      "offset": 350344,
+      "slots": [
+        38
+      ],
+      "declaredSize": 7186,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 7172,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "63564e2f2c12df24c4a57fbb35b479990a5fe84fe42d638b6072e787fcff2ef2",
+      "pcmBytes": 28688,
+      "pcmSha256": "f9fbc6754a16dc8be1cb0898d9f49f04a84c9557a59afcb8d7dcff77fa17b0d2"
+    },
+    {
+      "offset": 357544,
+      "slots": [
+        39
+      ],
+      "declaredSize": 5068,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 5054,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "8b97b717f86c69e6e88f1534e1a2e24f98b2abf5677afb4f748d19e75dbb3058",
+      "pcmBytes": 20216,
+      "pcmSha256": "fa72879595062cffc5ade212f57c9103621bd830a9654ae0012c98d0d55c8062"
+    },
+    {
+      "offset": 362628,
+      "slots": [
+        40
+      ],
+      "declaredSize": 8595,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 8581,
+      "unplayedFollowingBytes": 17,
+      "storedCarrierSha256": "b664b56d8efa0540a96639f2ce13d4043ed6ea39fc36c80a3a9f5b6a51479aaf",
+      "pcmBytes": 34324,
+      "pcmSha256": "276564e08cfe5033ecb682ece5e563ca9a22982365c5c440ad1f6cd2b4474f38"
+    },
+    {
+      "offset": 371240,
+      "slots": [
+        41
+      ],
+      "declaredSize": 11136,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 11122,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "2392323fee77f29f3818cfa9eb77f2d1a0576585a59a085cf11d88f382088fd8",
+      "pcmBytes": 44488,
+      "pcmSha256": "e5f3feec4b786998c1ef6f655f882ea3cfd6f20520a3d4a63f7342da00f22cc0"
+    },
+    {
+      "offset": 382392,
+      "slots": [
+        42
+      ],
+      "declaredSize": 10191,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 10177,
+      "unplayedFollowingBytes": 17,
+      "storedCarrierSha256": "67074f0aa2ac6f56bd818002e40ec3c887245b066b56008135857e3e39aa6443",
+      "pcmBytes": 40708,
+      "pcmSha256": "c6b79263280679f454ac151c7941d4e439301d75263747a8d3137e13a752eb9e"
+    },
+    {
+      "offset": 392600,
+      "slots": [
+        43
+      ],
+      "declaredSize": 4200,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 4186,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "ea87f26970417dde9b21ac50bb1c672acfaae24cbe17824a48b39517a0890757",
+      "pcmBytes": 16744,
+      "pcmSha256": "06a35c9cdf7808ecde311b7ce80f57739468fc321289c458c79cf9552bde4611"
+    },
+    {
+      "offset": 396816,
+      "slots": [
+        44
+      ],
+      "declaredSize": 7120,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 7106,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "3ad23eb31c78ce441e8d089574beb95e76091335d842186652aac5bec5eb242c",
+      "pcmBytes": 28424,
+      "pcmSha256": "adbf37e7c1ac5097e0f1643cde4251198a0597c3a81f39e383757ce4f1823e40"
+    },
+    {
+      "offset": 403952,
+      "slots": [
+        45
+      ],
+      "declaredSize": 2010,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 1996,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "f83a5f14e62b33432d38b9ea211c0707389c2283fe3a42df98c4817693fe5d7b",
+      "pcmBytes": 7984,
+      "pcmSha256": "ee430df4d342a7ab6360dda52ffd5ca91d6a2f1adadb7332aa0c71102402adaf"
+    },
+    {
+      "offset": 405976,
+      "slots": [
+        46
+      ],
+      "declaredSize": 6224,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 6210,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "ee3724f55ca4ecb26a706df844c20364a82479e9f8028c4b22d2f38dc4a6019f",
+      "pcmBytes": 24840,
+      "pcmSha256": "2c00e011316f4554e3ce127a9299f4579719cd80d641880f42956a4a4aeb163c"
+    },
+    {
+      "offset": 412216,
+      "slots": [
+        47
+      ],
+      "declaredSize": 15130,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 15116,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "2aeb70472589b9d3740e5062b141d25a461542ac28948e4b5368e5e837c6c487",
+      "pcmBytes": 60464,
+      "pcmSha256": "161bb47cb22da244fb54159b6a6df094b6a83c72ffacb5824f6911d3f78544a1"
+    },
+    {
+      "offset": 427360,
+      "slots": [
+        48
+      ],
+      "declaredSize": 16512,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 16498,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "3604fbba1e250b673a81f8e6e095351f14d6fd8cda3989c442d9646791632aba",
+      "pcmBytes": 65992,
+      "pcmSha256": "9e1a5af8e4cb2b793b4cc07cfc94ee363bdc370680ec46a1579245b19ff3efce"
+    },
+    {
+      "offset": 443888,
+      "slots": [
+        49
+      ],
+      "declaredSize": 2776,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 2762,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "9eccdc3d57282fe69a3a0837ffab10e2b849ab789070b2d179c81c54eeb66c12",
+      "pcmBytes": 11048,
+      "pcmSha256": "f5bdc17960b280bacd5753875e0e0a568da4cfdf6d80a6ed978ad388f3260077"
+    },
+    {
+      "offset": 446680,
+      "slots": [
+        50
+      ],
+      "declaredSize": 7216,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 7202,
+      "unplayedFollowingBytes": 16,
+      "storedCarrierSha256": "c64c03a9c49927000b8c19f0a5ac0fa230cadc6b6e763a38fc0b9b4f1fe57c77",
+      "pcmBytes": 28808,
+      "pcmSha256": "5f6a361d04896d75cfadd1bc3789b30101a036e50a6638bfd6a8ff375efb43b3"
+    },
+    {
+      "offset": 453912,
+      "slots": [
+        51
+      ],
+      "declaredSize": 7086,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 7072,
+      "unplayedFollowingBytes": 14,
+      "storedCarrierSha256": "590c8f735fa308354683caa1bdecb9bc63935338a359b338344e9deb89f25091",
+      "pcmBytes": 28288,
+      "pcmSha256": "7a4c982ee98fc2a64c8b2bcd3a86b1296e495dab861a15207330ee1c5656d021"
+    },
+    {
+      "offset": 461012,
+      "slots": [
+        52
+      ],
+      "declaredSize": 25600,
+      "sampleRate": 11025,
+      "channels": 2,
+      "runtimeEncodedBytes": 25586,
+      "unplayedFollowingBytes": 7855,
+      "storedCarrierSha256": "30de799abac493883ff691c03fe6eb01f465a761e6a8c7ef4ec81c4db5c08af6",
+      "pcmBytes": 102344,
+      "pcmSha256": "289ce228831d331630b1199faa85f03df1500e79271586c8e60d1568907c249e"
+    }
+  ]
+}

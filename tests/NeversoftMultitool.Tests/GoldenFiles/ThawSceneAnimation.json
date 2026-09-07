@@ -1,0 +1,4542 @@
+[
+  {
+    "profile": "1.2.67",
+    "loaderSha256": "01bde93501fb395c1a2278bcbc06240e409703350754be6bbd12b5d4550b632b",
+    "joinedSha256": "6e1515b3d0f5ec7b645d1de322e15179af3d310de1abbdd5212015753ce33a06",
+    "model": {
+      "clocks": [
+        {
+          "memberIndex": 25,
+          "root": {
+            "memberIndex": 25,
+            "nodeIndex": 0
+          },
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "initialMilliseconds": 0,
+          "rawPaused": 0,
+          "speedFixedPoint": 65536,
+          "actions": [
+            {
+              "order": 0,
+              "binding": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "propertyId": 7,
+              "rawAbsolute": 1,
+              "trackIndex": 0,
+              "table": {
+                "memberIndex": 25,
+                "nodeIndex": 511
+              },
+              "bank": {
+                "memberIndex": 25,
+                "nodeIndex": 505
+              },
+              "frameTable": {
+                "memberIndex": 25,
+                "nodeIndex": 506
+              },
+              "image": {
+                "memberIndex": 25,
+                "nodeIndex": 507
+              },
+              "initialFrameIndex": 0
+            }
+          ]
+        },
+        {
+          "memberIndex": 27,
+          "root": {
+            "memberIndex": 27,
+            "nodeIndex": 0
+          },
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "initialMilliseconds": 0,
+          "rawPaused": 0,
+          "speedFixedPoint": 65536,
+          "actions": [
+            {
+              "order": 0,
+              "binding": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "propertyId": 7,
+              "rawAbsolute": 1,
+              "trackIndex": 0,
+              "table": {
+                "memberIndex": 27,
+                "nodeIndex": 286
+              },
+              "bank": {
+                "memberIndex": 27,
+                "nodeIndex": 279
+              },
+              "frameTable": {
+                "memberIndex": 27,
+                "nodeIndex": 280
+              },
+              "image": {
+                "memberIndex": 27,
+                "nodeIndex": 281
+              },
+              "initialFrameIndex": 0
+            },
+            {
+              "order": 1,
+              "binding": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "propertyId": 7,
+              "rawAbsolute": 1,
+              "trackIndex": 0,
+              "table": {
+                "memberIndex": 27,
+                "nodeIndex": 286
+              },
+              "bank": {
+                "memberIndex": 27,
+                "nodeIndex": 279
+              },
+              "frameTable": {
+                "memberIndex": 27,
+                "nodeIndex": 280
+              },
+              "image": {
+                "memberIndex": 27,
+                "nodeIndex": 281
+              },
+              "initialFrameIndex": 0
+            }
+          ]
+        },
+        {
+          "memberIndex": 29,
+          "root": {
+            "memberIndex": 29,
+            "nodeIndex": 0
+          },
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "initialMilliseconds": 0,
+          "rawPaused": 0,
+          "speedFixedPoint": 65536,
+          "actions": [
+            {
+              "order": 0,
+              "binding": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "propertyId": 7,
+              "rawAbsolute": 1,
+              "trackIndex": 0,
+              "table": {
+                "memberIndex": 29,
+                "nodeIndex": 329
+              },
+              "bank": {
+                "memberIndex": 29,
+                "nodeIndex": 309
+              },
+              "frameTable": {
+                "memberIndex": 29,
+                "nodeIndex": 310
+              },
+              "image": {
+                "memberIndex": 29,
+                "nodeIndex": 311
+              },
+              "initialFrameIndex": 3
+            },
+            {
+              "order": 1,
+              "binding": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "propertyId": 7,
+              "rawAbsolute": 1,
+              "trackIndex": 0,
+              "table": {
+                "memberIndex": 29,
+                "nodeIndex": 329
+              },
+              "bank": {
+                "memberIndex": 29,
+                "nodeIndex": 309
+              },
+              "frameTable": {
+                "memberIndex": 29,
+                "nodeIndex": 310
+              },
+              "image": {
+                "memberIndex": 29,
+                "nodeIndex": 311
+              },
+              "initialFrameIndex": 3
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "binding": {
+            "memberIndex": 25,
+            "nodeIndex": 511
+          },
+          "trackCount": 1,
+          "components": 1,
+          "storageBytes": 1,
+          "fractionalBits": 0,
+          "interpolation": 0,
+          "periodMilliseconds": 1500,
+          "keyMilliseconds": [
+            0,
+            188,
+            375,
+            562,
+            750,
+            938,
+            1125,
+            1312
+          ],
+          "channels": [
+            {
+              "index": 0,
+              "keyValues": [
+                [
+                  0
+                ],
+                [
+                  1
+                ],
+                [
+                  2
+                ],
+                [
+                  3
+                ],
+                [
+                  4
+                ],
+                [
+                  5
+                ],
+                [
+                  6
+                ],
+                [
+                  7
+                ]
+              ]
+            }
+          ],
+          "unusedPackedTailByte": null
+        },
+        {
+          "binding": {
+            "memberIndex": 27,
+            "nodeIndex": 286
+          },
+          "trackCount": 1,
+          "components": 1,
+          "storageBytes": 1,
+          "fractionalBits": 0,
+          "interpolation": 0,
+          "periodMilliseconds": 600,
+          "keyMilliseconds": [
+            0,
+            120,
+            240,
+            360,
+            480
+          ],
+          "channels": [
+            {
+              "index": 0,
+              "keyValues": [
+                [
+                  0
+                ],
+                [
+                  1
+                ],
+                [
+                  2
+                ],
+                [
+                  3
+                ],
+                [
+                  4
+                ]
+              ]
+            }
+          ],
+          "unusedPackedTailByte": 205
+        },
+        {
+          "binding": {
+            "memberIndex": 29,
+            "nodeIndex": 329
+          },
+          "trackCount": 1,
+          "components": 1,
+          "storageBytes": 1,
+          "fractionalBits": 0,
+          "interpolation": 0,
+          "periodMilliseconds": 3000,
+          "keyMilliseconds": [
+            0,
+            125,
+            250,
+            375,
+            500,
+            625,
+            750,
+            875,
+            1000,
+            1125,
+            1250,
+            1375,
+            1500,
+            1625,
+            1750,
+            1875,
+            2000,
+            2125,
+            2250,
+            2375,
+            2500,
+            2625,
+            2750,
+            2875
+          ],
+          "channels": [
+            {
+              "index": 0,
+              "keyValues": [
+                [
+                  3
+                ],
+                [
+                  3
+                ],
+                [
+                  3
+                ],
+                [
+                  3
+                ],
+                [
+                  2
+                ],
+                [
+                  2
+                ],
+                [
+                  2
+                ],
+                [
+                  2
+                ],
+                [
+                  3
+                ],
+                [
+                  2
+                ],
+                [
+                  3
+                ],
+                [
+                  2
+                ],
+                [
+                  3
+                ],
+                [
+                  3
+                ],
+                [
+                  3
+                ],
+                [
+                  2
+                ],
+                [
+                  2
+                ],
+                [
+                  3
+                ],
+                [
+                  2
+                ],
+                [
+                  2
+                ],
+                [
+                  2
+                ],
+                [
+                  2
+                ],
+                [
+                  3
+                ],
+                [
+                  2
+                ]
+              ]
+            }
+          ],
+          "unusedPackedTailByte": null
+        }
+      ]
+    },
+    "samples": [
+      {
+        "memberIndex": 25,
+        "milliseconds": -2147483648,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": -2147483648,
+          "clockMilliseconds": -2147483648,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": -2147483648,
+                "periodMillisecondsPosition": 352,
+                "keyIndex": 1,
+                "nextKeyIndex": 1,
+                "values": [
+                  1
+                ],
+                "fixedPointValues": [
+                  65536
+                ]
+              },
+              "frame": {
+                "index": 1,
+                "sourceX": 60,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "5039fc654afc61cef89edae83ffcd19ca16a1284278d281fca501c6bd8a99feb",
+        "metadataSha256": "b5f22e2cc9c3b8b45cb6a750c4989004da6d596089a8838b00bd4e69c27a56f9",
+        "png": "member_025_view_00.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": -1,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": -1,
+          "clockMilliseconds": -1,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": -1,
+                "periodMillisecondsPosition": 1499,
+                "keyIndex": 7,
+                "nextKeyIndex": 7,
+                "values": [
+                  7
+                ],
+                "fixedPointValues": [
+                  458752
+                ]
+              },
+              "frame": {
+                "index": 7,
+                "sourceX": 420,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "99e5bfb4fe2addf9044b47bc9462fbacdeb6f7041fa7a286f2c5c00d9ff2ce7e",
+        "metadataSha256": "5271d459c099bf554b11ff4af4621d1563d05da62a2645d5f1d03b3175b8cf6e",
+        "png": "member_025_view_01.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 0,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 0,
+          "clockMilliseconds": 0,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 0,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  0
+                ],
+                "fixedPointValues": [
+                  0
+                ]
+              },
+              "frame": {
+                "index": 0,
+                "sourceX": 0,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "6a475946f6d6a252b26b9ce4b73d2127e21da3477f9d634d79280075a6545ea2",
+        "metadataSha256": "9ab784e8d6ae2db87b9a1c928308e2d3c59b552ea0242910fc03306f43cc1b31",
+        "png": "member_025_view_02.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 188,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 188,
+          "clockMilliseconds": 188,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 188,
+                "periodMillisecondsPosition": 188,
+                "keyIndex": 1,
+                "nextKeyIndex": 1,
+                "values": [
+                  1
+                ],
+                "fixedPointValues": [
+                  65536
+                ]
+              },
+              "frame": {
+                "index": 1,
+                "sourceX": 60,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "5039fc654afc61cef89edae83ffcd19ca16a1284278d281fca501c6bd8a99feb",
+        "metadataSha256": "b5f22e2cc9c3b8b45cb6a750c4989004da6d596089a8838b00bd4e69c27a56f9",
+        "png": "member_025_view_00.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 375,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 375,
+          "clockMilliseconds": 375,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 375,
+                "periodMillisecondsPosition": 375,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 120,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "8263fe315ae22c42d2afb8c374a8ee32de2512a95821c3b0df2732cdb7bf2ea9",
+        "metadataSha256": "f238f3d1a3e4c10d2aa4f796a297b0cf488057763d25fa6e7a9d4853ad8473db",
+        "png": "member_025_view_03.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 562,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 562,
+          "clockMilliseconds": 562,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 562,
+                "periodMillisecondsPosition": 562,
+                "keyIndex": 3,
+                "nextKeyIndex": 3,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 180,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "54a5b2ab63db29adb0cce1e5190dd1fe975045512cb12e6d6472af17c89c88b3",
+        "metadataSha256": "30373035025cea88eca536c7dbf42fa278b43c08241753a263f0ee189a7953f1",
+        "png": "member_025_view_04.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 750,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 750,
+          "clockMilliseconds": 750,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 750,
+                "periodMillisecondsPosition": 750,
+                "keyIndex": 4,
+                "nextKeyIndex": 4,
+                "values": [
+                  4
+                ],
+                "fixedPointValues": [
+                  262144
+                ]
+              },
+              "frame": {
+                "index": 4,
+                "sourceX": 240,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "d239e09fc6923ad6c45b93236e450496ff320b7e7ee4c48ecdfccd529012df2a",
+        "metadataSha256": "49591d37efb757dac6415151273c15a5841be969ba58a5d223a0b74da5671aca",
+        "png": "member_025_view_05.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 938,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 938,
+          "clockMilliseconds": 938,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 938,
+                "periodMillisecondsPosition": 938,
+                "keyIndex": 5,
+                "nextKeyIndex": 5,
+                "values": [
+                  5
+                ],
+                "fixedPointValues": [
+                  327680
+                ]
+              },
+              "frame": {
+                "index": 5,
+                "sourceX": 300,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "566d711478e1f347e9a727db50b48006004d8bbadf3f4a877739c2dc3b67aff1",
+        "metadataSha256": "363a1ef4143f4d9793c27e30e93fb9983d7e33e3766a4a2bb91c07cf0ced5deb",
+        "png": "member_025_view_06.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 1125,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 1125,
+          "clockMilliseconds": 1125,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 1125,
+                "periodMillisecondsPosition": 1125,
+                "keyIndex": 6,
+                "nextKeyIndex": 6,
+                "values": [
+                  6
+                ],
+                "fixedPointValues": [
+                  393216
+                ]
+              },
+              "frame": {
+                "index": 6,
+                "sourceX": 360,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "a103bdc58386e5392dd0ad35df8913c7c038fbf953b670f06f2366a31b46a606",
+        "metadataSha256": "c91d6750381fbf691253b14c2547a2eb00ece54a98788ebe2cba2715f9e3c11c",
+        "png": "member_025_view_07.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 1312,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 1312,
+          "clockMilliseconds": 1312,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 1312,
+                "periodMillisecondsPosition": 1312,
+                "keyIndex": 7,
+                "nextKeyIndex": 7,
+                "values": [
+                  7
+                ],
+                "fixedPointValues": [
+                  458752
+                ]
+              },
+              "frame": {
+                "index": 7,
+                "sourceX": 420,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "99e5bfb4fe2addf9044b47bc9462fbacdeb6f7041fa7a286f2c5c00d9ff2ce7e",
+        "metadataSha256": "5271d459c099bf554b11ff4af4621d1563d05da62a2645d5f1d03b3175b8cf6e",
+        "png": "member_025_view_01.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 1500,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 1500,
+          "clockMilliseconds": 1500,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 1500,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  0
+                ],
+                "fixedPointValues": [
+                  0
+                ]
+              },
+              "frame": {
+                "index": 0,
+                "sourceX": 0,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "6a475946f6d6a252b26b9ce4b73d2127e21da3477f9d634d79280075a6545ea2",
+        "metadataSha256": "9ab784e8d6ae2db87b9a1c928308e2d3c59b552ea0242910fc03306f43cc1b31",
+        "png": "member_025_view_02.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 2147483647,
+        "sample": {
+          "memberIndex": 25,
+          "clock": {
+            "memberIndex": 25,
+            "nodeIndex": 509
+          },
+          "requestedMilliseconds": 2147483647,
+          "clockMilliseconds": 2147483647,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 25,
+                "nodeIndex": 510
+              },
+              "target": {
+                "memberIndex": 25,
+                "nodeIndex": 504
+              },
+              "sample": {
+                "requestedMilliseconds": 2147483647,
+                "periodMillisecondsPosition": 1147,
+                "keyIndex": 6,
+                "nextKeyIndex": 6,
+                "values": [
+                  6
+                ],
+                "fixedPointValues": [
+                  393216
+                ]
+              },
+              "frame": {
+                "index": 6,
+                "sourceX": 360,
+                "sourceY": 0,
+                "width": 60,
+                "height": 15,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 60,
+                "logicalHeight": 15,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "a103bdc58386e5392dd0ad35df8913c7c038fbf953b670f06f2366a31b46a606",
+        "metadataSha256": "c91d6750381fbf691253b14c2547a2eb00ece54a98788ebe2cba2715f9e3c11c",
+        "png": "member_025_view_07.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": -2147483648,
+        "sample": {
+          "memberIndex": 27,
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "requestedMilliseconds": -2147483648,
+          "clockMilliseconds": -2147483648,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "sample": {
+                "requestedMilliseconds": -2147483648,
+                "periodMillisecondsPosition": 352,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 70,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "sample": {
+                "requestedMilliseconds": -2147483648,
+                "periodMillisecondsPosition": 352,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 70,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "6302e1293c42453528b53e3ac88805dae0f327448f80565a769eacaba4a18f68",
+        "metadataSha256": "7b645164a9ef71e4c176d67c78980abfe59f435118ce1e32cb0859518166c5e4",
+        "png": "member_027_view_08.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": -1,
+        "sample": {
+          "memberIndex": 27,
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "requestedMilliseconds": -1,
+          "clockMilliseconds": -1,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "sample": {
+                "requestedMilliseconds": -1,
+                "periodMillisecondsPosition": 599,
+                "keyIndex": 4,
+                "nextKeyIndex": 4,
+                "values": [
+                  4
+                ],
+                "fixedPointValues": [
+                  262144
+                ]
+              },
+              "frame": {
+                "index": 4,
+                "sourceX": 140,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "sample": {
+                "requestedMilliseconds": -1,
+                "periodMillisecondsPosition": 599,
+                "keyIndex": 4,
+                "nextKeyIndex": 4,
+                "values": [
+                  4
+                ],
+                "fixedPointValues": [
+                  262144
+                ]
+              },
+              "frame": {
+                "index": 4,
+                "sourceX": 140,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "336f7608f290d4e928787535aecc8cc0daafbd71abf532325aeb5b6cab4dd6d2",
+        "metadataSha256": "09b087cd0dc7f472d411a131d74ad85284b766906b05c1a7088de487c873f424",
+        "png": "member_027_view_09.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": 0,
+        "sample": {
+          "memberIndex": 27,
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "requestedMilliseconds": 0,
+          "clockMilliseconds": 0,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "sample": {
+                "requestedMilliseconds": 0,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  0
+                ],
+                "fixedPointValues": [
+                  0
+                ]
+              },
+              "frame": {
+                "index": 0,
+                "sourceX": 0,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "sample": {
+                "requestedMilliseconds": 0,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  0
+                ],
+                "fixedPointValues": [
+                  0
+                ]
+              },
+              "frame": {
+                "index": 0,
+                "sourceX": 0,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "bb5f6db2ef663dfc13b38603ef4b0f290960a3c7107e47edde22103b47a4fa89",
+        "metadataSha256": "31e66312f5b81305a5283d6b4123a98fa2a8f2206393e31d45921c16898c5fe1",
+        "png": "member_027_view_10.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": 120,
+        "sample": {
+          "memberIndex": 27,
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "requestedMilliseconds": 120,
+          "clockMilliseconds": 120,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "sample": {
+                "requestedMilliseconds": 120,
+                "periodMillisecondsPosition": 120,
+                "keyIndex": 1,
+                "nextKeyIndex": 1,
+                "values": [
+                  1
+                ],
+                "fixedPointValues": [
+                  65536
+                ]
+              },
+              "frame": {
+                "index": 1,
+                "sourceX": 35,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "sample": {
+                "requestedMilliseconds": 120,
+                "periodMillisecondsPosition": 120,
+                "keyIndex": 1,
+                "nextKeyIndex": 1,
+                "values": [
+                  1
+                ],
+                "fixedPointValues": [
+                  65536
+                ]
+              },
+              "frame": {
+                "index": 1,
+                "sourceX": 35,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "cb0e0f831929168956167f25acf9bbc7c1f7959e7fcd146f500201085ddf161c",
+        "metadataSha256": "e089bb1cdce442cae69061dcd95e38f9b069dcfba43fe2af26f86eae7d00bc02",
+        "png": "member_027_view_11.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": 240,
+        "sample": {
+          "memberIndex": 27,
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "requestedMilliseconds": 240,
+          "clockMilliseconds": 240,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "sample": {
+                "requestedMilliseconds": 240,
+                "periodMillisecondsPosition": 240,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 70,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "sample": {
+                "requestedMilliseconds": 240,
+                "periodMillisecondsPosition": 240,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 70,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "6302e1293c42453528b53e3ac88805dae0f327448f80565a769eacaba4a18f68",
+        "metadataSha256": "7b645164a9ef71e4c176d67c78980abfe59f435118ce1e32cb0859518166c5e4",
+        "png": "member_027_view_08.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": 360,
+        "sample": {
+          "memberIndex": 27,
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "requestedMilliseconds": 360,
+          "clockMilliseconds": 360,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "sample": {
+                "requestedMilliseconds": 360,
+                "periodMillisecondsPosition": 360,
+                "keyIndex": 3,
+                "nextKeyIndex": 3,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 105,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "sample": {
+                "requestedMilliseconds": 360,
+                "periodMillisecondsPosition": 360,
+                "keyIndex": 3,
+                "nextKeyIndex": 3,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 105,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "687235941854ae71a33f914c195253271fe2ba00adbb2f0d151feae4f676c6fa",
+        "metadataSha256": "7b89db383cd94d66587b45fbe262c1cef5926ccf29c29a34d0d88a5e92825c97",
+        "png": "member_027_view_12.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": 480,
+        "sample": {
+          "memberIndex": 27,
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "requestedMilliseconds": 480,
+          "clockMilliseconds": 480,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "sample": {
+                "requestedMilliseconds": 480,
+                "periodMillisecondsPosition": 480,
+                "keyIndex": 4,
+                "nextKeyIndex": 4,
+                "values": [
+                  4
+                ],
+                "fixedPointValues": [
+                  262144
+                ]
+              },
+              "frame": {
+                "index": 4,
+                "sourceX": 140,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "sample": {
+                "requestedMilliseconds": 480,
+                "periodMillisecondsPosition": 480,
+                "keyIndex": 4,
+                "nextKeyIndex": 4,
+                "values": [
+                  4
+                ],
+                "fixedPointValues": [
+                  262144
+                ]
+              },
+              "frame": {
+                "index": 4,
+                "sourceX": 140,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "336f7608f290d4e928787535aecc8cc0daafbd71abf532325aeb5b6cab4dd6d2",
+        "metadataSha256": "09b087cd0dc7f472d411a131d74ad85284b766906b05c1a7088de487c873f424",
+        "png": "member_027_view_09.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": 600,
+        "sample": {
+          "memberIndex": 27,
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "requestedMilliseconds": 600,
+          "clockMilliseconds": 600,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "sample": {
+                "requestedMilliseconds": 600,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  0
+                ],
+                "fixedPointValues": [
+                  0
+                ]
+              },
+              "frame": {
+                "index": 0,
+                "sourceX": 0,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "sample": {
+                "requestedMilliseconds": 600,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  0
+                ],
+                "fixedPointValues": [
+                  0
+                ]
+              },
+              "frame": {
+                "index": 0,
+                "sourceX": 0,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "bb5f6db2ef663dfc13b38603ef4b0f290960a3c7107e47edde22103b47a4fa89",
+        "metadataSha256": "31e66312f5b81305a5283d6b4123a98fa2a8f2206393e31d45921c16898c5fe1",
+        "png": "member_027_view_10.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": 2147483647,
+        "sample": {
+          "memberIndex": 27,
+          "clock": {
+            "memberIndex": 27,
+            "nodeIndex": 284
+          },
+          "requestedMilliseconds": 2147483647,
+          "clockMilliseconds": 2147483647,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 285
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 278
+              },
+              "sample": {
+                "requestedMilliseconds": 2147483647,
+                "periodMillisecondsPosition": 247,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 70,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 27,
+                "nodeIndex": 287
+              },
+              "target": {
+                "memberIndex": 27,
+                "nodeIndex": 283
+              },
+              "sample": {
+                "requestedMilliseconds": 2147483647,
+                "periodMillisecondsPosition": 247,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 70,
+                "sourceY": 0,
+                "width": 35,
+                "height": 50,
+                "offsetX": 0,
+                "offsetY": 0,
+                "logicalWidth": 35,
+                "logicalHeight": 50,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "6302e1293c42453528b53e3ac88805dae0f327448f80565a769eacaba4a18f68",
+        "metadataSha256": "7b645164a9ef71e4c176d67c78980abfe59f435118ce1e32cb0859518166c5e4",
+        "png": "member_027_view_08.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": -2147483648,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": -2147483648,
+          "clockMilliseconds": -2147483648,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": -2147483648,
+                "periodMillisecondsPosition": 352,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": -2147483648,
+                "periodMillisecondsPosition": 352,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": -1,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": -1,
+          "clockMilliseconds": -1,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": -1,
+                "periodMillisecondsPosition": 2999,
+                "keyIndex": 23,
+                "nextKeyIndex": 23,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": -1,
+                "periodMillisecondsPosition": 2999,
+                "keyIndex": 23,
+                "nextKeyIndex": 23,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 0,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 0,
+          "clockMilliseconds": 0,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 0,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 0,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 125,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 125,
+          "clockMilliseconds": 125,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 125,
+                "periodMillisecondsPosition": 125,
+                "keyIndex": 1,
+                "nextKeyIndex": 1,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 125,
+                "periodMillisecondsPosition": 125,
+                "keyIndex": 1,
+                "nextKeyIndex": 1,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 250,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 250,
+          "clockMilliseconds": 250,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 250,
+                "periodMillisecondsPosition": 250,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 250,
+                "periodMillisecondsPosition": 250,
+                "keyIndex": 2,
+                "nextKeyIndex": 2,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 375,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 375,
+          "clockMilliseconds": 375,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 375,
+                "periodMillisecondsPosition": 375,
+                "keyIndex": 3,
+                "nextKeyIndex": 3,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 375,
+                "periodMillisecondsPosition": 375,
+                "keyIndex": 3,
+                "nextKeyIndex": 3,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 500,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 500,
+          "clockMilliseconds": 500,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 500,
+                "periodMillisecondsPosition": 500,
+                "keyIndex": 4,
+                "nextKeyIndex": 4,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 500,
+                "periodMillisecondsPosition": 500,
+                "keyIndex": 4,
+                "nextKeyIndex": 4,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 625,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 625,
+          "clockMilliseconds": 625,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 625,
+                "periodMillisecondsPosition": 625,
+                "keyIndex": 5,
+                "nextKeyIndex": 5,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 625,
+                "periodMillisecondsPosition": 625,
+                "keyIndex": 5,
+                "nextKeyIndex": 5,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 750,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 750,
+          "clockMilliseconds": 750,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 750,
+                "periodMillisecondsPosition": 750,
+                "keyIndex": 6,
+                "nextKeyIndex": 6,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 750,
+                "periodMillisecondsPosition": 750,
+                "keyIndex": 6,
+                "nextKeyIndex": 6,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 875,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 875,
+          "clockMilliseconds": 875,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 875,
+                "periodMillisecondsPosition": 875,
+                "keyIndex": 7,
+                "nextKeyIndex": 7,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 875,
+                "periodMillisecondsPosition": 875,
+                "keyIndex": 7,
+                "nextKeyIndex": 7,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 1000,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 1000,
+          "clockMilliseconds": 1000,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 1000,
+                "periodMillisecondsPosition": 1000,
+                "keyIndex": 8,
+                "nextKeyIndex": 8,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 1000,
+                "periodMillisecondsPosition": 1000,
+                "keyIndex": 8,
+                "nextKeyIndex": 8,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 1125,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 1125,
+          "clockMilliseconds": 1125,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 1125,
+                "periodMillisecondsPosition": 1125,
+                "keyIndex": 9,
+                "nextKeyIndex": 9,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 1125,
+                "periodMillisecondsPosition": 1125,
+                "keyIndex": 9,
+                "nextKeyIndex": 9,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 1250,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 1250,
+          "clockMilliseconds": 1250,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 1250,
+                "periodMillisecondsPosition": 1250,
+                "keyIndex": 10,
+                "nextKeyIndex": 10,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 1250,
+                "periodMillisecondsPosition": 1250,
+                "keyIndex": 10,
+                "nextKeyIndex": 10,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 1375,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 1375,
+          "clockMilliseconds": 1375,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 1375,
+                "periodMillisecondsPosition": 1375,
+                "keyIndex": 11,
+                "nextKeyIndex": 11,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 1375,
+                "periodMillisecondsPosition": 1375,
+                "keyIndex": 11,
+                "nextKeyIndex": 11,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 1500,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 1500,
+          "clockMilliseconds": 1500,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 1500,
+                "periodMillisecondsPosition": 1500,
+                "keyIndex": 12,
+                "nextKeyIndex": 12,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 1500,
+                "periodMillisecondsPosition": 1500,
+                "keyIndex": 12,
+                "nextKeyIndex": 12,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 1625,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 1625,
+          "clockMilliseconds": 1625,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 1625,
+                "periodMillisecondsPosition": 1625,
+                "keyIndex": 13,
+                "nextKeyIndex": 13,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 1625,
+                "periodMillisecondsPosition": 1625,
+                "keyIndex": 13,
+                "nextKeyIndex": 13,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 1750,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 1750,
+          "clockMilliseconds": 1750,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 1750,
+                "periodMillisecondsPosition": 1750,
+                "keyIndex": 14,
+                "nextKeyIndex": 14,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 1750,
+                "periodMillisecondsPosition": 1750,
+                "keyIndex": 14,
+                "nextKeyIndex": 14,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 1875,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 1875,
+          "clockMilliseconds": 1875,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 1875,
+                "periodMillisecondsPosition": 1875,
+                "keyIndex": 15,
+                "nextKeyIndex": 15,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 1875,
+                "periodMillisecondsPosition": 1875,
+                "keyIndex": 15,
+                "nextKeyIndex": 15,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2000,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 2000,
+          "clockMilliseconds": 2000,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 2000,
+                "periodMillisecondsPosition": 2000,
+                "keyIndex": 16,
+                "nextKeyIndex": 16,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 2000,
+                "periodMillisecondsPosition": 2000,
+                "keyIndex": 16,
+                "nextKeyIndex": 16,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2125,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 2125,
+          "clockMilliseconds": 2125,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 2125,
+                "periodMillisecondsPosition": 2125,
+                "keyIndex": 17,
+                "nextKeyIndex": 17,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 2125,
+                "periodMillisecondsPosition": 2125,
+                "keyIndex": 17,
+                "nextKeyIndex": 17,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2250,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 2250,
+          "clockMilliseconds": 2250,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 2250,
+                "periodMillisecondsPosition": 2250,
+                "keyIndex": 18,
+                "nextKeyIndex": 18,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 2250,
+                "periodMillisecondsPosition": 2250,
+                "keyIndex": 18,
+                "nextKeyIndex": 18,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2375,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 2375,
+          "clockMilliseconds": 2375,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 2375,
+                "periodMillisecondsPosition": 2375,
+                "keyIndex": 19,
+                "nextKeyIndex": 19,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 2375,
+                "periodMillisecondsPosition": 2375,
+                "keyIndex": 19,
+                "nextKeyIndex": 19,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2500,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 2500,
+          "clockMilliseconds": 2500,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 2500,
+                "periodMillisecondsPosition": 2500,
+                "keyIndex": 20,
+                "nextKeyIndex": 20,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 2500,
+                "periodMillisecondsPosition": 2500,
+                "keyIndex": 20,
+                "nextKeyIndex": 20,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2625,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 2625,
+          "clockMilliseconds": 2625,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 2625,
+                "periodMillisecondsPosition": 2625,
+                "keyIndex": 21,
+                "nextKeyIndex": 21,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 2625,
+                "periodMillisecondsPosition": 2625,
+                "keyIndex": 21,
+                "nextKeyIndex": 21,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2750,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 2750,
+          "clockMilliseconds": 2750,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 2750,
+                "periodMillisecondsPosition": 2750,
+                "keyIndex": 22,
+                "nextKeyIndex": 22,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 2750,
+                "periodMillisecondsPosition": 2750,
+                "keyIndex": 22,
+                "nextKeyIndex": 22,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2875,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 2875,
+          "clockMilliseconds": 2875,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 2875,
+                "periodMillisecondsPosition": 2875,
+                "keyIndex": 23,
+                "nextKeyIndex": 23,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 2875,
+                "periodMillisecondsPosition": 2875,
+                "keyIndex": 23,
+                "nextKeyIndex": 23,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 3000,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 3000,
+          "clockMilliseconds": 3000,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 3000,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 3000,
+                "periodMillisecondsPosition": 0,
+                "keyIndex": 0,
+                "nextKeyIndex": 0,
+                "values": [
+                  3
+                ],
+                "fixedPointValues": [
+                  196608
+                ]
+              },
+              "frame": {
+                "index": 3,
+                "sourceX": 9,
+                "sourceY": 4,
+                "width": 45,
+                "height": 27,
+                "offsetX": 5,
+                "offsetY": 10,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "f6e6a2e2622845865b9a7aea7822390e6070c7d827ae7fad1cb9928c3b3f51df",
+        "metadataSha256": "15bb734d46b5cf4a1f6e55ef55a94bc573cb0709a5cfdf620c008ddd65658f0a",
+        "png": "member_029_view_13.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2147483647,
+        "sample": {
+          "memberIndex": 29,
+          "clock": {
+            "memberIndex": 29,
+            "nodeIndex": 327
+          },
+          "requestedMilliseconds": 2147483647,
+          "clockMilliseconds": 2147483647,
+          "actions": [
+            {
+              "order": 0,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 328
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 322
+              },
+              "sample": {
+                "requestedMilliseconds": 2147483647,
+                "periodMillisecondsPosition": 2647,
+                "keyIndex": 21,
+                "nextKeyIndex": 21,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            },
+            {
+              "order": 1,
+              "action": {
+                "memberIndex": 29,
+                "nodeIndex": 330
+              },
+              "target": {
+                "memberIndex": 29,
+                "nodeIndex": 324
+              },
+              "sample": {
+                "requestedMilliseconds": 2147483647,
+                "periodMillisecondsPosition": 2647,
+                "keyIndex": 21,
+                "nextKeyIndex": 21,
+                "values": [
+                  2
+                ],
+                "fixedPointValues": [
+                  131072
+                ]
+              },
+              "frame": {
+                "index": 2,
+                "sourceX": 0,
+                "sourceY": 13,
+                "width": 9,
+                "height": 15,
+                "offsetX": 23,
+                "offsetY": 17,
+                "logicalWidth": 55,
+                "logicalHeight": 44,
+                "empty": false
+              }
+            }
+          ]
+        },
+        "rgbaSha256": "21abddcd3b56868108c76120ed4b474cfa53683f7f7cdadbb147ac12b562b07f",
+        "metadataSha256": "ac02c35040dc4078d14cdb3f5c57af60cc29e79adbc0eea7f859b39da18da618",
+        "png": "member_029_view_14.png"
+      }
+    ],
+    "uniqueViews": 15
+  },
+  {
+    "profile": "1.0.83",
+    "loaderSha256": "6fefd9d5c277118924b124f732bf14b484e2e6c6ed66f5e66d0ad520cd6d35ca",
+    "joinedSha256": "aa46363e9299e6e536ff1d3c5c3e0e7f635e577788ed2f5f5c2f5d684426897b",
+    "model": {
+      "clocks": [
+        {
+          "memberIndex": 25,
+          "root": {
+            "memberIndex": 25,
+            "nodeIndex": 0
+          },
+          "clock": null,
+          "initialMilliseconds": null,
+          "rawPaused": null,
+          "speedFixedPoint": null,
+          "actions": []
+        },
+        {
+          "memberIndex": 27,
+          "root": {
+            "memberIndex": 27,
+            "nodeIndex": 0
+          },
+          "clock": null,
+          "initialMilliseconds": null,
+          "rawPaused": null,
+          "speedFixedPoint": null,
+          "actions": []
+        },
+        {
+          "memberIndex": 29,
+          "root": {
+            "memberIndex": 29,
+            "nodeIndex": 0
+          },
+          "clock": null,
+          "initialMilliseconds": null,
+          "rawPaused": null,
+          "speedFixedPoint": null,
+          "actions": []
+        }
+      ],
+      "tables": []
+    },
+    "samples": [
+      {
+        "memberIndex": 25,
+        "milliseconds": -2147483648,
+        "sample": {
+          "memberIndex": 25,
+          "clock": null,
+          "requestedMilliseconds": -2147483648,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "26a73579c5ef78421e5b24e93b26f1897d9dc157e8cac924880d26481d85f62e",
+        "metadataSha256": "4fd8a7cba3ed54920b70dbc4f12eea1f53896bbc9de58ec1c809cf7c5c58fd9a",
+        "png": "member_025_view_00.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": -1,
+        "sample": {
+          "memberIndex": 25,
+          "clock": null,
+          "requestedMilliseconds": -1,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "26a73579c5ef78421e5b24e93b26f1897d9dc157e8cac924880d26481d85f62e",
+        "metadataSha256": "4fd8a7cba3ed54920b70dbc4f12eea1f53896bbc9de58ec1c809cf7c5c58fd9a",
+        "png": "member_025_view_00.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 0,
+        "sample": {
+          "memberIndex": 25,
+          "clock": null,
+          "requestedMilliseconds": 0,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "26a73579c5ef78421e5b24e93b26f1897d9dc157e8cac924880d26481d85f62e",
+        "metadataSha256": "4fd8a7cba3ed54920b70dbc4f12eea1f53896bbc9de58ec1c809cf7c5c58fd9a",
+        "png": "member_025_view_00.png"
+      },
+      {
+        "memberIndex": 25,
+        "milliseconds": 2147483647,
+        "sample": {
+          "memberIndex": 25,
+          "clock": null,
+          "requestedMilliseconds": 2147483647,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "26a73579c5ef78421e5b24e93b26f1897d9dc157e8cac924880d26481d85f62e",
+        "metadataSha256": "4fd8a7cba3ed54920b70dbc4f12eea1f53896bbc9de58ec1c809cf7c5c58fd9a",
+        "png": "member_025_view_00.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": -2147483648,
+        "sample": {
+          "memberIndex": 27,
+          "clock": null,
+          "requestedMilliseconds": -2147483648,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "37b070d3120d46ff83d99d55bc4bd4bc41726b46c904702ad2cb12b79e72008b",
+        "metadataSha256": "fcf150e4b2ccdfbb9b6d66ca521e9f61466625479e23af9f2cf619d6e2944df8",
+        "png": "member_027_view_01.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": -1,
+        "sample": {
+          "memberIndex": 27,
+          "clock": null,
+          "requestedMilliseconds": -1,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "37b070d3120d46ff83d99d55bc4bd4bc41726b46c904702ad2cb12b79e72008b",
+        "metadataSha256": "fcf150e4b2ccdfbb9b6d66ca521e9f61466625479e23af9f2cf619d6e2944df8",
+        "png": "member_027_view_01.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": 0,
+        "sample": {
+          "memberIndex": 27,
+          "clock": null,
+          "requestedMilliseconds": 0,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "37b070d3120d46ff83d99d55bc4bd4bc41726b46c904702ad2cb12b79e72008b",
+        "metadataSha256": "fcf150e4b2ccdfbb9b6d66ca521e9f61466625479e23af9f2cf619d6e2944df8",
+        "png": "member_027_view_01.png"
+      },
+      {
+        "memberIndex": 27,
+        "milliseconds": 2147483647,
+        "sample": {
+          "memberIndex": 27,
+          "clock": null,
+          "requestedMilliseconds": 2147483647,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "37b070d3120d46ff83d99d55bc4bd4bc41726b46c904702ad2cb12b79e72008b",
+        "metadataSha256": "fcf150e4b2ccdfbb9b6d66ca521e9f61466625479e23af9f2cf619d6e2944df8",
+        "png": "member_027_view_01.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": -2147483648,
+        "sample": {
+          "memberIndex": 29,
+          "clock": null,
+          "requestedMilliseconds": -2147483648,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "a7db21a45e2c2cb128d0e5cc3e191d6e3b537a24bf8f94e1ca07338e4afdb6fd",
+        "metadataSha256": "3289d701afae9bca5472dcdb149c9470ba7b616b3c78defdf2fd0ab70e94a4ec",
+        "png": "member_029_view_02.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": -1,
+        "sample": {
+          "memberIndex": 29,
+          "clock": null,
+          "requestedMilliseconds": -1,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "a7db21a45e2c2cb128d0e5cc3e191d6e3b537a24bf8f94e1ca07338e4afdb6fd",
+        "metadataSha256": "3289d701afae9bca5472dcdb149c9470ba7b616b3c78defdf2fd0ab70e94a4ec",
+        "png": "member_029_view_02.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 0,
+        "sample": {
+          "memberIndex": 29,
+          "clock": null,
+          "requestedMilliseconds": 0,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "a7db21a45e2c2cb128d0e5cc3e191d6e3b537a24bf8f94e1ca07338e4afdb6fd",
+        "metadataSha256": "3289d701afae9bca5472dcdb149c9470ba7b616b3c78defdf2fd0ab70e94a4ec",
+        "png": "member_029_view_02.png"
+      },
+      {
+        "memberIndex": 29,
+        "milliseconds": 2147483647,
+        "sample": {
+          "memberIndex": 29,
+          "clock": null,
+          "requestedMilliseconds": 2147483647,
+          "clockMilliseconds": null,
+          "actions": []
+        },
+        "rgbaSha256": "a7db21a45e2c2cb128d0e5cc3e191d6e3b537a24bf8f94e1ca07338e4afdb6fd",
+        "metadataSha256": "3289d701afae9bca5472dcdb149c9470ba7b616b3c78defdf2fd0ab70e94a4ec",
+        "png": "member_029_view_02.png"
+      }
+    ],
+    "uniqueViews": 3
+  }
+]

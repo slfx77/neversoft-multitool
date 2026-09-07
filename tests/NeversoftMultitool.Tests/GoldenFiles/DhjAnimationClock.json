@@ -1,0 +1,281 @@
+{
+  "source": "ct.a(J)V, x constructors, af/bf clock callers",
+  "fixtures": [
+    {
+      "name": "prop-loop-inclusive-end",
+      "sourceFrameCount": 6,
+      "first": 0,
+      "last": 6,
+      "mode": 2,
+      "period": 32,
+      "updates": [
+        {
+          "sourceClock": 0,
+          "frame": 0,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 30,
+          "frame": 0,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 60,
+          "frame": 1,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 90,
+          "frame": 2,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 120,
+          "frame": 3,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 150,
+          "frame": 4,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 180,
+          "frame": 5,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 210,
+          "frame": 6,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 240,
+          "frame": 0,
+          "origin": 240,
+          "active": true
+        },
+        {
+          "sourceClock": 270,
+          "frame": 0,
+          "origin": 240,
+          "active": true
+        }
+      ]
+    },
+    {
+      "name": "rider-loop-skips-unvisited-source-frame",
+      "sourceFrameCount": 6,
+      "first": 0,
+      "last": 6,
+      "mode": 2,
+      "period": 32,
+      "updates": [
+        {
+          "sourceClock": 0,
+          "frame": 0,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 80,
+          "frame": 2,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 160,
+          "frame": 5,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 240,
+          "frame": 0,
+          "origin": 240,
+          "active": true
+        },
+        {
+          "sourceClock": 320,
+          "frame": 2,
+          "origin": 240,
+          "active": true
+        },
+        {
+          "sourceClock": 400,
+          "frame": 5,
+          "origin": 240,
+          "active": true
+        },
+        {
+          "sourceClock": 480,
+          "frame": 0,
+          "origin": 480,
+          "active": true
+        },
+        {
+          "sourceClock": 560,
+          "frame": 2,
+          "origin": 480,
+          "active": true
+        }
+      ]
+    },
+    {
+      "name": "one-shot-clamps-and-stops",
+      "sourceFrameCount": 6,
+      "first": 0,
+      "last": 6,
+      "mode": 1,
+      "period": 32,
+      "updates": [
+        {
+          "sourceClock": 0,
+          "frame": 0,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 80,
+          "frame": 2,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 160,
+          "frame": 5,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 240,
+          "frame": 6,
+          "origin": -1,
+          "active": false
+        },
+        {
+          "sourceClock": 320,
+          "frame": 6,
+          "origin": -1,
+          "active": false
+        },
+        {
+          "sourceClock": 400,
+          "frame": 6,
+          "origin": -1,
+          "active": false
+        }
+      ]
+    },
+    {
+      "name": "large-update-discards-loop-overshoot",
+      "sourceFrameCount": 6,
+      "first": 0,
+      "last": 6,
+      "mode": 2,
+      "period": 32,
+      "updates": [
+        {
+          "sourceClock": 0,
+          "frame": 0,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 320,
+          "frame": 0,
+          "origin": 320,
+          "active": true
+        },
+        {
+          "sourceClock": 352,
+          "frame": 1,
+          "origin": 320,
+          "active": true
+        },
+        {
+          "sourceClock": 384,
+          "frame": 2,
+          "origin": 320,
+          "active": true
+        }
+      ]
+    },
+    {
+      "name": "first-update-establishes-origin",
+      "sourceFrameCount": 1065,
+      "first": 31,
+      "last": 60,
+      "mode": 2,
+      "period": 32,
+      "updates": [
+        {
+          "sourceClock": 400,
+          "frame": 31,
+          "origin": 400,
+          "active": true
+        },
+        {
+          "sourceClock": 480,
+          "frame": 33,
+          "origin": 400,
+          "active": true
+        },
+        {
+          "sourceClock": 560,
+          "frame": 36,
+          "origin": 400,
+          "active": true
+        },
+        {
+          "sourceClock": 640,
+          "frame": 38,
+          "origin": 400,
+          "active": true
+        }
+      ]
+    },
+    {
+      "name": "inclusive-end-does-not-stop-until-passed",
+      "sourceFrameCount": 6,
+      "first": 0,
+      "last": 6,
+      "mode": 1,
+      "period": 32,
+      "updates": [
+        {
+          "sourceClock": 0,
+          "frame": 0,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 192,
+          "frame": 6,
+          "origin": 0,
+          "active": true
+        },
+        {
+          "sourceClock": 224,
+          "frame": 6,
+          "origin": -1,
+          "active": false
+        },
+        {
+          "sourceClock": 256,
+          "frame": 6,
+          "origin": -1,
+          "active": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+using System.CommandLine;
+using System.Security.Cryptography;
+using System.Text.Json;
+using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Mobile;
+using Spectre.Console;
+
+namespace NeversoftMultitool.CLI;
+
+public static class Thps4J2meSceneCommand
+{
+    public static Command Create()
+    {
+        var input = new Argument<string>("input") { Description = "Verified THPS4 J2ME Contents directory, including original classes" };
+        var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/thps4-j2me-scene", Description = "Directory for authored background/rider layers, composites and scene JSON" };
+        var scene = new Option<int?>("--scene") { Description = "0=alc, 1=cal; default exports both backgrounds" };
+        var facing = new Option<int>("--facing") { DefaultValueFactory = _ => 1, Description = "Normal rider direction: 0=tl, 1=tr" };
+        var sequence = new Option<int>("--sequence") { DefaultValueFactory = _ => 1, Description = "Authored normal-rider sequence index" };
+        var step = new Option<int>("--step") { DefaultValueFactory = _ => 0, Description = "Exact sequence step at the fixed authored reset position; no FPS is inferred" };
+        var command = new Command("thps4-j2me-scene", "Export THPS4 J2ME authored scenes and inspect normal rider poses");
+        command.Arguments.Add(input);
+        foreach (var option in new Option[] { output, scene, facing, sequence, step }) command.Options.Add(option);
+        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+            result.GetValue(scene), result.GetValue(facing), result.GetValue(sequence), result.GetValue(step), token)));
+        return command;
+    }
+
+    internal static int Execute(string input, string output, int? sceneIndex = null, int facing = 1,
+        int sequence = 1, int step = 0, CancellationToken token = default)
+    {
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var directory = Path.GetFullPath(input);
+            if (!Directory.Exists(directory)) throw new DirectoryNotFoundException("Expected the THPS4 J2ME Contents directory.");
+            var sourcePaths = Directory.GetFiles(directory, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray();
+            if (sourcePaths.Length > 512 || sourcePaths.Sum(path => new FileInfo(path).Length) > 64 * 1024 * 1024)
+                throw new InvalidDataException("THPS4 scene source batch exceeds 512 files or 64 MiB.");
+            var protectedSources = SourceSafeOutputFile.PrepareSources(sourcePaths, token);
+            var file = Thps4J2meSceneFile.Read(directory, token);
+            var indices = sceneIndex.HasValue ? new[] { sceneIndex.Value } : [0, 1];
+            var previews = indices.Select(index => file.Render(index, facing, sequence, step, token)).ToArray();
+            var outputs = new List<(string Path, byte[] Data)>();
+            foreach (var preview in previews)
+            {
+                var name = Thps4J2meSceneFile.BackgroundNames[preview.SceneIndex];
+                foreach (var (layer, pixels) in new[] { ("background", preview.Background), ("rider", preview.Rider), ("scene", preview.Composite) })
+                    outputs.Add((Path.Combine(output, name, layer + ".png"), ImageWriter.WritePngToMemory(
+                        Thps4J2meSceneFile.Width, Thps4J2meSceneFile.Height, pixels)));
+            }
+            outputs.Add((Path.Combine(output, "scene.json"), Manifest(file, previews, directory, sourcePaths, token)));
+            // All source companions, even unused damaged special sets and HUD
+            // files, are protected before the first output is installed.
+            foreach (var item in outputs) { token.ThrowIfCancellationRequested(); protectedSources.RejectAliases(item.Path); }
+            foreach (var item in outputs)
+                SourceSafeOutputFile.WriteTransactionally(item.Path, protectedSources, path => File.WriteAllBytes(path, item.Data), token);
+            AnsiConsole.MarkupLine($"Exported [green]{previews.Length}[/] authored THPS4 J2ME scenes with separate background and rider layers.");
+            AnsiConsole.MarkupLine("[grey]The rider uses the authored reset position. HUD constructor bindings are in scene.json; damaged special BOX sets are not repaired.[/]");
+            return 0;
+        }
+        catch (OperationCanceledException) { return 1; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException
+                                      or ArgumentException or OverflowException or UnauthorizedAccessException)
+        {
+            AnsiConsole.MarkupLine($"[red]THPS4 J2ME scene export failed:[/] {Markup.Escape(ex.Message)}");
+            return 1;
+        }
+    }
+
+    private static byte[] Manifest(Thps4J2meSceneFile file, Thps4J2meScenePreview[] previews,
+        string directory, string[] sourcePaths, CancellationToken token)
+    {
+        using var stream = new MemoryStream();
+        using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("schemaVersion", 1);
+            w.WriteString("format", "THPS4 J2ME Down2Mobile 1.0.0 authored scene");
+            w.WriteNumber("width", Thps4J2meSceneFile.Width); w.WriteNumber("height", Thps4J2meSceneFile.Height);
+            w.WriteString("coordinateEvidence", "c.l resets al/aV to 27*256,75*256. c.run uses (al>>8)-20,(aV>>8)-30; i adds BOX.x/y; the normal rider j instance adds (30,39), yielding (37,84)+BOX.x/y. Background is the native 176x208 image; device centering is excluded.");
+            w.WriteString("timing", "i.a(sequence,loop) resets step zero. Caller-controlled forward/reverse stepping loops or clamps. The 40 ms loop sleep is not a fixed animation FPS.");
+            w.WriteString("drawOrder", "d.a(Graphics,Image) restores old bounds in reverse instance order, then draws visible slots in increasing index order.");
+            w.WriteString("limitations", "Defined background/normal-rider pose at the authored reset position. HUD and UI remain separate constructor metadata; runtime visibility, movement and menu state are not selected. Seven damaged special BOX sets are preserved without repair or inferred valid animation. Environment and sky are baked into the two background images.");
+            Pair("resetWorld", Thps4J2meSceneFile.ResetWorldX, Thps4J2meSceneFile.ResetWorldY);
+            Pair("resetFixedPoint", Thps4J2meSceneFile.ResetWorldX << 8, Thps4J2meSceneFile.ResetWorldY << 8);
+            Pair("riderAnchorBeforeBox", Thps4J2meSceneFile.RiderAnchorX, Thps4J2meSceneFile.RiderAnchorY);
+            w.WriteStartArray("verifiedInputs");
+            foreach (var source in file.Sources)
+            {
+                w.WriteStartObject(); w.WriteString("name", source.Name); w.WriteNumber("bytes", source.Bytes);
+                w.WriteString("sha256", source.Sha256); w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("sourceInventory");
+            foreach (var path in sourcePaths)
+            {
+                token.ThrowIfCancellationRequested();
+                using var source = File.OpenRead(path);
+                w.WriteStartObject(); w.WriteString("name", Path.GetRelativePath(directory, path).Replace('\\', '/'));
+                w.WriteNumber("bytes", source.Length); w.WriteString("sha256", Convert.ToHexStringLower(SHA256.HashData(source)));
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("drawSlots");
+            foreach (var slot in Thps4J2meSceneFile.DrawSlots)
+            {
+                w.WriteStartObject(); w.WriteNumber("index", slot.Index); w.WriteString("asset", slot.Asset);
+                w.WriteString("role", slot.Role); w.WriteString("constructorX", slot.ConstructorX);
+                w.WriteString("constructorY", slot.ConstructorY); w.WriteString("constructorFrame", slot.ConstructorFrame);
+                w.WriteString("initialVisibility", slot.InitialVisibility); w.WriteString("selection", slot.Selection);
+                w.WriteString("notes", slot.Notes); w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("scenes");
+            foreach (var preview in previews)
+            {
+                var name = Thps4J2meSceneFile.BackgroundNames[preview.SceneIndex];
+                w.WriteStartObject(); w.WriteNumber("index", preview.SceneIndex); w.WriteString("backgroundSource", preview.BackgroundName);
+                w.WriteString("riderSourceStem", preview.Facing == 0 ? "tl" : "tr"); w.WriteNumber("drawSlot", preview.Facing);
+                w.WriteNumber("facing", preview.Facing); w.WriteNumber("sequence", preview.Sequence); w.WriteNumber("step", preview.Step);
+                w.WriteNumber("sprite", preview.SpriteIndex); w.WriteNumber("sheetSourceX", preview.SourceX);
+                Pair("boxOffset", preview.BoxX, preview.BoxY); Pair("spriteSize", preview.SpriteWidth, preview.SpriteHeight);
+                Pair("drawPosition", preview.DrawX, preview.DrawY);
+                w.WriteStartArray("sequenceFrames"); foreach (var frame in preview.SequenceFrames) w.WriteNumberValue(frame); w.WriteEndArray();
+                w.WriteStartArray("layers");
+                foreach (var (layer, pixels) in new[] { ("background", preview.Background), ("rider", preview.Rider), ("scene", preview.Composite) })
+                {
+                    w.WriteStartObject(); w.WriteString("name", layer); w.WriteString("output", name + "/" + layer + ".png");
+                    w.WriteString("rgbaSha256", Convert.ToHexStringLower(SHA256.HashData(pixels))); w.WriteEndObject();
+                }
+                w.WriteEndArray(); w.WriteEndObject();
+            }
+            w.WriteEndArray(); w.WriteEndObject();
+            void Pair(string name, int x, int y)
+            { w.WriteStartArray(name); w.WriteNumberValue(x); w.WriteNumberValue(y); w.WriteEndArray(); }
+        }
+        return stream.ToArray();
+    }
+}

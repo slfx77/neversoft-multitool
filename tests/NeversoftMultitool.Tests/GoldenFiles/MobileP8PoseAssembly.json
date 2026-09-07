@@ -1,0 +1,4757 @@
+{
+  "selectionAggregate": "4a454b349bb93b37115425ec03e47144dc79185c6862cfb79486debad6edf60f",
+  "variants": [
+    {
+      "package": "02d89f19a3f890f851ab06b1fe42b8be770e15b2dfe13305d8b767a2c730f4b6",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "02d89f19a3f8_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "02d89f19a3f8_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "02d89f19a3f8_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "02d89f19a3f8_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "02d89f19a3f8_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "02d89f19a3f8_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "041a01c1a0f2a5f1bfffc1b732cb00861677c26d2fc13004eba43b9345109d0a",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "bfd077bd83d4b744f302a66707843849aa6a14748335f824611d5c9bd4a464be",
+      "pngs": [
+        {
+          "file": "041a01c1a0f2_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "60cdce762e1ef92ea0908d2ae7da5b61d74cd90754dad2db0932d5e1f3ac4808",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "041a01c1a0f2_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "e251d61db1e0fc9f58b0dbcf2b1f0a58124dea8ed10e05c7106cfcdaa3295a4b",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "041a01c1a0f2_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "dee537d03d71aeea0cf6e8c9c11d8aa8784a13959877d911e93650305708921d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "041a01c1a0f2_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "9bf90f0c629547e08dedfd4e290dd30a90ebc4880a48ebb80e7e79e7454dc441",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "041a01c1a0f2_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "9ebb44c5f0c81c7206afbbcf09cd2151b528cf92db0b8cda2ff28f090d3135ee",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "041a01c1a0f2_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "50ccdcca1049f18561071b76ac05c246a56df24fe5269659ef59c157bd59ee67",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "04668905f46a41212fba074ed081d9d1dd28cab71873ca7046ed155d13095e6a",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "1577b1e30de5e3d3fe8d823a72d21f22746ae9d3d795c3c3dbec046c1ab07227",
+      "pngs": [
+        {
+          "file": "04668905f46a_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "a5f25828e15dad5559a5101c8b20a834424a00ae45409a1b26c832c54560ab38",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "04668905f46a_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "b1969c6be35fd80b1a33a3d43ffbefcb4997ea7d8725362f55de1b25af33ce8d",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "04668905f46a_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "be96cdd3920d317a547f906d9253cdac16601e8d775ba3e3ab1ebd8fdd8208cc",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "04668905f46a_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "03038ca52cf6de097ecc2b40f17f6e334167c94be2d9b4aaba8e8f0e8217962b",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "04668905f46a_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "0c4e5e3ef83634ca3e72b823e40215b4c3a7ad3b68c9e0230167f4edb0238648",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "04668905f46a_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "47c475e641a04fae491ca128da724d448ca917254fb6a985394d0415cbb1a95a",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "0617f45b593718870e798733eb73e46fb67126170dec5359098fc90ce5c56226",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "0617f45b5937_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "0617f45b5937_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "0617f45b5937_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "0617f45b5937_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "0617f45b5937_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "0617f45b5937_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "085129bd680684d3d4963b25afabd74a5959842e7a804bd75e149a6f9784f8d1",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "1e23d712a428d326fab8926753336a4985f7eec763375535d19f3998c8a3143b",
+      "pngs": [
+        {
+          "file": "085129bd6806_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "085129bd6806_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "085129bd6806_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "4f781998ac6a510d629136c9b49b96eebb58a0597931e90c2afd1076cc11dea4",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "085129bd6806_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "e595ee03dacc9fcdce3ae12b8b1b32da24f4b6cec004f33cf3a7bc8505464726",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "085129bd6806_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2e031ee95792f0153059f11548162e5c4e86b8a5ae6e6276be06a55b198eff2",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "085129bd6806_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "11bdfcffb0e0d25cbabbc495f60cd4d27550bc3ea1c97581343db21c2020012a",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "08741d4d76f42185ee2b7df8057ea059adca018bdd923416c7a5f3a57acd2312",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "08741d4d76f4_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "08741d4d76f4_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "08741d4d76f4_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "08741d4d76f4_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "08741d4d76f4_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "08741d4d76f4_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "0e6c0d88543df0a364f8841184cbe01fadd0cff4d10835bcc12352a625caead9",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "0e6c0d88543d_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "0e6c0d88543d_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "0e6c0d88543d_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "0e6c0d88543d_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "0e6c0d88543d_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "0e6c0d88543d_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "103cd9d41576445bfde4d9f8419347f49b97f147f4fbad929968848d913ef6a2",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "103cd9d41576_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "103cd9d41576_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "103cd9d41576_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "103cd9d41576_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "103cd9d41576_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "103cd9d41576_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "1065b9af9dd39c95fb682cbf54756a441bc0630027c36373fb325dfafc790645",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "bfd077bd83d4b744f302a66707843849aa6a14748335f824611d5c9bd4a464be",
+      "pngs": [
+        {
+          "file": "1065b9af9dd3_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "60cdce762e1ef92ea0908d2ae7da5b61d74cd90754dad2db0932d5e1f3ac4808",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "1065b9af9dd3_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "e251d61db1e0fc9f58b0dbcf2b1f0a58124dea8ed10e05c7106cfcdaa3295a4b",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "1065b9af9dd3_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "dee537d03d71aeea0cf6e8c9c11d8aa8784a13959877d911e93650305708921d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "1065b9af9dd3_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "9bf90f0c629547e08dedfd4e290dd30a90ebc4880a48ebb80e7e79e7454dc441",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "1065b9af9dd3_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "9ebb44c5f0c81c7206afbbcf09cd2151b528cf92db0b8cda2ff28f090d3135ee",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "1065b9af9dd3_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "50ccdcca1049f18561071b76ac05c246a56df24fe5269659ef59c157bd59ee67",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "12668a829e2befe004f102a52c251b701e6013f5816c1789d530024f8c69c689",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "12668a829e2b_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "12668a829e2b_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "12668a829e2b_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "12668a829e2b_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "12668a829e2b_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "12668a829e2b_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "13ad0c2458b781a6f9714a40d82303f21e8c57598c16eb175fc3a6c384c2f254",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "13ad0c2458b7_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "13ad0c2458b7_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "13ad0c2458b7_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "13ad0c2458b7_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "13ad0c2458b7_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "13ad0c2458b7_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "1826517750e9b8f0523a965f990a56551a21985e1c55b04c2b56dcb13a120d5a",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "1826517750e9_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "1826517750e9_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "1826517750e9_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "1826517750e9_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "1826517750e9_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "1826517750e9_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "1b66afdb6364345187564512302884161b7fa02534f6073439ab5e31184689c9",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "101b5013c1f3cb690b6ab021abb68597ac9821a6285f888c3b022d0dcd2177cf",
+      "pngs": [
+        {
+          "file": "1b66afdb6364_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "a88490d9bcb08673e5d87c750f9e31c800916d92a46c50c05f6392dde8065e44",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "1b66afdb6364_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "a88490d9bcb08673e5d87c750f9e31c800916d92a46c50c05f6392dde8065e44",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "1b66afdb6364_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "aa26244c2eb13f8be516f28878d05515384f7807b8f3d58f5701e1fb5b2fc587",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "1b66afdb6364_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "aff77286fc6cf77e75019b50cdcd6b805a9a2f98a9b407017ebcac1c8b5cab58",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "1b66afdb6364_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "ce09d0fb80fc2cc0bfe8512b5dcc8f4fe83d0f86af3ec18ef1994458e0617ca2",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "1b66afdb6364_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "9bfe61e3300fd68583a192a878c0b8072a084d65ed0f685514e346acaa2a3259",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "258fa2e040b7cf2e2a8d4f4cb588ee26123392c2d7ee2ca22135db5a4e82a82f",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "258fa2e040b7_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "258fa2e040b7_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "258fa2e040b7_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "258fa2e040b7_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "258fa2e040b7_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "258fa2e040b7_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "26aefb8699f97587d0f373187125b74a5ab0fad117d178a296ccf7ae1bf9e01f",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "26aefb8699f9_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "26aefb8699f9_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "26aefb8699f9_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "26aefb8699f9_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "26aefb8699f9_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "26aefb8699f9_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "27d1043555b35fae1713736b27e2eebf96c732c6bb71e7fd02fe375d6d92ec9a",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "27d1043555b3_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "27d1043555b3_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "27d1043555b3_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "27d1043555b3_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "27d1043555b3_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "27d1043555b3_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "2b2908c0a3f023d189e88531cfc958f9b7b39c1f81d85a91c2371cd2e2d1ccb3",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "1e23d712a428d326fab8926753336a4985f7eec763375535d19f3998c8a3143b",
+      "pngs": [
+        {
+          "file": "2b2908c0a3f0_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "2b2908c0a3f0_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "2b2908c0a3f0_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "4f781998ac6a510d629136c9b49b96eebb58a0597931e90c2afd1076cc11dea4",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "2b2908c0a3f0_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "e595ee03dacc9fcdce3ae12b8b1b32da24f4b6cec004f33cf3a7bc8505464726",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "2b2908c0a3f0_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2e031ee95792f0153059f11548162e5c4e86b8a5ae6e6276be06a55b198eff2",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "2b2908c0a3f0_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "11bdfcffb0e0d25cbabbc495f60cd4d27550bc3ea1c97581343db21c2020012a",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "2be9dbf36a9763be8f9b14a192915e4eefe98cb3606da67f25e22c1612da8ec1",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "2be9dbf36a97_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "2be9dbf36a97_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "2be9dbf36a97_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "2be9dbf36a97_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "2be9dbf36a97_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "2be9dbf36a97_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "2ee48cbd00d6331d8603b92a1e40c5faf315850d3d7d65cb4cc301a0064b2ba1",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "2ee48cbd00d6_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "2ee48cbd00d6_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "2ee48cbd00d6_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "2ee48cbd00d6_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "2ee48cbd00d6_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "2ee48cbd00d6_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "2fc6eb3516d45087f7c08263b21b2c6b2f6c158d710b5cb1cd9ae1773e5808ee",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "8dd5fb321d661964510b143d1301e6223d28e80742efc7d05b4e40fb17f15759",
+      "pngs": [
+        {
+          "file": "2fc6eb3516d4_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "9ed858526fa2cfec6d8643c6cb514106f4135360c53e2a332e9febcaba6df2cb",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "2fc6eb3516d4_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "9ed858526fa2cfec6d8643c6cb514106f4135360c53e2a332e9febcaba6df2cb",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "2fc6eb3516d4_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "231e1d4f679eeb90c9f2fc10c7178ffa654a6e6cdd7729116f30beca4b6068b7",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "2fc6eb3516d4_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5ae97f8cc6fb58c9c58f1c652ca73030f8cad97b692a5b6cb7698319917146aa",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "2fc6eb3516d4_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d442931c42d6d55325ece41e7a71d6d5929ae37c0d740eef2a6674aa800f9ca6",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "2fc6eb3516d4_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e0d86b38d720a22be4742035aa0b18f1b765331643a523d7fb8a0e4aaa565342",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "366521f37ebad3e633d7e4af08014295073356662799fc968a0350577b3b03ed",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "43dfc8145997bbdf9ffdbe1d5a2cbdcd89cc2f6f97032e1b7676bbd491dd6715",
+      "pngs": [
+        {
+          "file": "366521f37eba_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "366521f37eba_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "366521f37eba_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "78d7786409b26e33ed3be82bac622794d94c5ab9dccf0e99e77e4dfa3aa2b6f5",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "366521f37eba_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "65b83be7eeb76bdb15a5f422928e0b11af72d3f275901dfc4b5176800d7f1502",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "366521f37eba_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "fec201768152b615ff06c04258134ded67d76b859c5a91a0833ca8a4c25d1f11",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "366521f37eba_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "acf517513ba55cca1cdab0678a1234c070687b9864de273a648396ce92df055b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "4167f95d371a182e782d7c9803cab26bf88c8932e5a88c44f55ba0a855a0e53f",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "4167f95d371a_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "4167f95d371a_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "4167f95d371a_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "4167f95d371a_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "4167f95d371a_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "4167f95d371a_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "52ef40c37dfc153a9c2e419b6fb8a08dc5f70eec9c7396a8c91445319b5ba2f8",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "52ef40c37dfc_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "52ef40c37dfc_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "52ef40c37dfc_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "52ef40c37dfc_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "52ef40c37dfc_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "52ef40c37dfc_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "52f3c203046cd1f70cb13f62994fa232cc8ebc2784a5d2e7d77b3e30e4864f82",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "52f3c203046c_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "52f3c203046c_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "52f3c203046c_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "52f3c203046c_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "52f3c203046c_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "52f3c203046c_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "55281605bb901034dc0344f4d515bd2e96f177e5d53d5b9161d1445a0bf10013",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "e2e6e9675cf35e7a6b093c800a93a5fa901e1f7fc7e700b18ed5267a966b1da0",
+      "pngs": [
+        {
+          "file": "55281605bb90_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "55281605bb90_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "55281605bb90_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "363e6046107ffd8a3b04f4971e584daf0577abaca416afc73dac4c1f8ff434c6",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "55281605bb90_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "73a2c264e0fbd363da30defa7e9f1f72e43c0f2a227cc178c4fc017aefe27016",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "55281605bb90_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "269ed7c1f5381653b23fa20c1f2be11316c3eb64aa7bbfcac35d67ba57c5312b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "55281605bb90_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "b3891c7852a8f4301cac734d1c4bb839d2146a225ca9fe5b84c3294ae0e6ea2e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "560768ef25c1332d790ae943c4cc657d47381e69f8cc6669f6e03b0fb8c2ac95",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "e2e6e9675cf35e7a6b093c800a93a5fa901e1f7fc7e700b18ed5267a966b1da0",
+      "pngs": [
+        {
+          "file": "560768ef25c1_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "560768ef25c1_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "560768ef25c1_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "363e6046107ffd8a3b04f4971e584daf0577abaca416afc73dac4c1f8ff434c6",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "560768ef25c1_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "73a2c264e0fbd363da30defa7e9f1f72e43c0f2a227cc178c4fc017aefe27016",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "560768ef25c1_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "269ed7c1f5381653b23fa20c1f2be11316c3eb64aa7bbfcac35d67ba57c5312b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "560768ef25c1_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "b3891c7852a8f4301cac734d1c4bb839d2146a225ca9fe5b84c3294ae0e6ea2e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "56d50da79a5fcbe00ad4f4a2d0fba2160916b5eda1246094e0545d5908f0bb24",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "56d50da79a5f_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "56d50da79a5f_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "56d50da79a5f_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "56d50da79a5f_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "56d50da79a5f_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "56d50da79a5f_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "5f9f3fb3110887bf9daaac911a79f22b0279ab44c3f7fa441f82a6a4fba9e587",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "5f9f3fb31108_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "5f9f3fb31108_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "5f9f3fb31108_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "5f9f3fb31108_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "5f9f3fb31108_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "5f9f3fb31108_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "61ce5f0b4c1e1b4a397e113971e79afe7e0170d99a277f58021ed0047564155c",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "61ce5f0b4c1e_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "61ce5f0b4c1e_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "61ce5f0b4c1e_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "61ce5f0b4c1e_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "61ce5f0b4c1e_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "61ce5f0b4c1e_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "64556213233164193d579423bc68e30ff33446e8bb34e69d21ec62b2ae21eb59",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "645562132331_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "645562132331_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "645562132331_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "645562132331_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "645562132331_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "645562132331_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "6c614215e12c3dbc6f9c41b994796690ccae4bc6da9c4961da6d861444b4f667",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "6c614215e12c_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "6c614215e12c_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "6c614215e12c_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "6c614215e12c_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "6c614215e12c_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "6c614215e12c_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "6e367c9654541bee9ea51180409c6db446d6f0f860229729beecb35237f21d84",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "101b5013c1f3cb690b6ab021abb68597ac9821a6285f888c3b022d0dcd2177cf",
+      "pngs": [
+        {
+          "file": "6e367c965454_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "a88490d9bcb08673e5d87c750f9e31c800916d92a46c50c05f6392dde8065e44",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "6e367c965454_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "a88490d9bcb08673e5d87c750f9e31c800916d92a46c50c05f6392dde8065e44",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "6e367c965454_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "aa26244c2eb13f8be516f28878d05515384f7807b8f3d58f5701e1fb5b2fc587",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "6e367c965454_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "aff77286fc6cf77e75019b50cdcd6b805a9a2f98a9b407017ebcac1c8b5cab58",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "6e367c965454_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "ce09d0fb80fc2cc0bfe8512b5dcc8f4fe83d0f86af3ec18ef1994458e0617ca2",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "6e367c965454_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "9bfe61e3300fd68583a192a878c0b8072a084d65ed0f685514e346acaa2a3259",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "6f473914b70083c97e2650ec8f248ee490276616c5079c7c2dacca51b1220618",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "43dfc8145997bbdf9ffdbe1d5a2cbdcd89cc2f6f97032e1b7676bbd491dd6715",
+      "pngs": [
+        {
+          "file": "6f473914b700_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "6f473914b700_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "6f473914b700_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "78d7786409b26e33ed3be82bac622794d94c5ab9dccf0e99e77e4dfa3aa2b6f5",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "6f473914b700_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "65b83be7eeb76bdb15a5f422928e0b11af72d3f275901dfc4b5176800d7f1502",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "6f473914b700_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "fec201768152b615ff06c04258134ded67d76b859c5a91a0833ca8a4c25d1f11",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "6f473914b700_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "acf517513ba55cca1cdab0678a1234c070687b9864de273a648396ce92df055b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "6fabd5f9db5f402227217cad7085d2f42cb2bb87368fda2c3403fcbf37eaf461",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "6fabd5f9db5f_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "6fabd5f9db5f_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "6fabd5f9db5f_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "6fabd5f9db5f_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "6fabd5f9db5f_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "6fabd5f9db5f_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "7212dafb80a321f6f5d4542a7e66fad9e1c3ba325aec9dcd0a53549baf2fb7e3",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "e2e6e9675cf35e7a6b093c800a93a5fa901e1f7fc7e700b18ed5267a966b1da0",
+      "pngs": [
+        {
+          "file": "7212dafb80a3_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "7212dafb80a3_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "7212dafb80a3_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "363e6046107ffd8a3b04f4971e584daf0577abaca416afc73dac4c1f8ff434c6",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "7212dafb80a3_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "73a2c264e0fbd363da30defa7e9f1f72e43c0f2a227cc178c4fc017aefe27016",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "7212dafb80a3_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "269ed7c1f5381653b23fa20c1f2be11316c3eb64aa7bbfcac35d67ba57c5312b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "7212dafb80a3_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "b3891c7852a8f4301cac734d1c4bb839d2146a225ca9fe5b84c3294ae0e6ea2e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "72812f7139cbe0966b9dd938bc91842031aae8d32c7bc9eac6b2db8dfddeaba1",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "72812f7139cb_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "72812f7139cb_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "72812f7139cb_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "72812f7139cb_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "72812f7139cb_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "72812f7139cb_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "746e414a7a710bc24019a5cf204d3343e3339eb068fcd747973a39cf4a044c2d",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "746e414a7a71_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "746e414a7a71_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "746e414a7a71_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "746e414a7a71_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "746e414a7a71_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "746e414a7a71_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "74d4b107a3fb7fac2acb57dbfe38d323992421d0692d6a75c1acf27c7512e6d6",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "74d4b107a3fb_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "74d4b107a3fb_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "74d4b107a3fb_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "74d4b107a3fb_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "74d4b107a3fb_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "74d4b107a3fb_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "750457039f4cfe048e520d56a5aab71d3bb1d41f674754e95efb1e7e6feedebf",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "750457039f4c_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "750457039f4c_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "750457039f4c_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "750457039f4c_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "750457039f4c_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "750457039f4c_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "77848d1f5a5270e3b6d84e30ff9a41a92a78ca10ee7581623d1f133ccd2a7c85",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "77848d1f5a52_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "77848d1f5a52_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "77848d1f5a52_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "77848d1f5a52_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "77848d1f5a52_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "77848d1f5a52_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "77b4eccb58ee92ea8a747e649323314c860bef16cd6cad53337c006b750fee4d",
+      "cacheMode": "cached-sheet",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "0670c9b85453ca8b72ed5daee5762cdc3fa931fcd88c3dda70bea3aba3fc90e7",
+      "pngs": [
+        {
+          "file": "77b4eccb58ee_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "002212bbbb8aa0ac5d75594dd71a0b830b956d50481f7bcb30ea13b5d10f3237",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "77b4eccb58ee_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "002212bbbb8aa0ac5d75594dd71a0b830b956d50481f7bcb30ea13b5d10f3237",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "77b4eccb58ee_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "9bbdb6def805ffd445e645b1b996bd56f111cf65dfd89563bb166e6251c31f31",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "77b4eccb58ee_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "eb9eff8f4161f70891bc34ebfa36c394d76d77d6f88888566703e9ecaa333d33",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "77b4eccb58ee_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "c5f80e48fb617d53bba1676c0fd3581a8dbea6404e46c21bd3f1a2a96b3c7669",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "77b4eccb58ee_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f82baada5257ff83d14478d1253689483d8b4197e50920f643adb5ae9b18e086",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "77f6d68d14cd611bfcf8ab4eb10c7bb842d8e3408bcb4c4bf04e07bf83074d18",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "1e23d712a428d326fab8926753336a4985f7eec763375535d19f3998c8a3143b",
+      "pngs": [
+        {
+          "file": "77f6d68d14cd_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "77f6d68d14cd_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "77f6d68d14cd_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "4f781998ac6a510d629136c9b49b96eebb58a0597931e90c2afd1076cc11dea4",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "77f6d68d14cd_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "e595ee03dacc9fcdce3ae12b8b1b32da24f4b6cec004f33cf3a7bc8505464726",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "77f6d68d14cd_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2e031ee95792f0153059f11548162e5c4e86b8a5ae6e6276be06a55b198eff2",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "77f6d68d14cd_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "11bdfcffb0e0d25cbabbc495f60cd4d27550bc3ea1c97581343db21c2020012a",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "7873d363138bf2988eb26336ea0818b37f89e50b3af7725ca45f9e947cee203a",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "6733705e0384c9b3e0357c73e1de1109a37740ddeaaacc4fb99b9615cd1a17c5",
+      "pngs": [
+        {
+          "file": "7873d363138b_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "c297a273d1841a4b4ca282d5214bf1f148c28dc1223df0f41e491cf526a8c471",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "7873d363138b_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "c297a273d1841a4b4ca282d5214bf1f148c28dc1223df0f41e491cf526a8c471",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "7873d363138b_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "3255c7ab0c4f1ed5136c61b8358c081c5b6e6b2d51cd66c47af370ac560631a6",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "7873d363138b_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "13511aab770da156d97323ee1ebd29c0e2a367509bf510ef51c3093f37f3e3e9",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "7873d363138b_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "8b1d8b781f1aef62f859aedf69a04c01e0b2d0173e22a1aa18be63d04581ee2a",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "7873d363138b_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "df5dcc0fb2ca09de0179c3cb0fca8f2f7e0a862b393e850c7da0bb5c5e5a8717",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "799090daae6732ea1eea464bd02f7f6393c3ea579ec650bfc50d0a58b181fd5c",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "bfd077bd83d4b744f302a66707843849aa6a14748335f824611d5c9bd4a464be",
+      "pngs": [
+        {
+          "file": "799090daae67_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "60cdce762e1ef92ea0908d2ae7da5b61d74cd90754dad2db0932d5e1f3ac4808",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "799090daae67_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "e251d61db1e0fc9f58b0dbcf2b1f0a58124dea8ed10e05c7106cfcdaa3295a4b",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "799090daae67_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "dee537d03d71aeea0cf6e8c9c11d8aa8784a13959877d911e93650305708921d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "799090daae67_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "9bf90f0c629547e08dedfd4e290dd30a90ebc4880a48ebb80e7e79e7454dc441",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "799090daae67_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "9ebb44c5f0c81c7206afbbcf09cd2151b528cf92db0b8cda2ff28f090d3135ee",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "799090daae67_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "50ccdcca1049f18561071b76ac05c246a56df24fe5269659ef59c157bd59ee67",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "7e214ec584f9ece456fab7b3cc3ee5368ca13f0b902400f8ed74accdc544484c",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "f22b45de7d3de37680237861ea2bee7aafddd85fa7d385ea56b72a237863bc8c",
+      "pngs": [
+        {
+          "file": "7e214ec584f9_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "7e214ec584f9_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "7e214ec584f9_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "1c77a3a979f90123dc1651c77048bd758c86f6d1c27d674945887b7b3e31d9a7",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "7e214ec584f9_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "837bc3116093b483294726c24c18d0f93c3516a6179c5bec34032145c3b27379",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "7e214ec584f9_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "5c79af741ff6ed185597911509f5ca0c6109fc53cb46e5736e07d13314a74a05",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "7e214ec584f9_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "ef1ecba4503fdabf08e27c1e887ac33c34937c131609e82841d13f514b8a4db0",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "826c3eeafe0ec045425f29fb05fc09b74524aa2914b9d0e0904405d63dbfb6ad",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "826c3eeafe0e_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "826c3eeafe0e_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "826c3eeafe0e_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "826c3eeafe0e_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "826c3eeafe0e_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "826c3eeafe0e_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "8b82fd1ae737524bddfbdb7221f4378788422bfc7ef5d6d8f427b41d4fbdd11f",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "8b82fd1ae737_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "8b82fd1ae737_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "8b82fd1ae737_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "8b82fd1ae737_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "8b82fd1ae737_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "8b82fd1ae737_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "8d076e5bb7f533fd1290644a2a41e1442f035545fa56c568e4de8d86aaa9de3e",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "8d076e5bb7f5_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "8d076e5bb7f5_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "8d076e5bb7f5_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "8d076e5bb7f5_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "8d076e5bb7f5_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "8d076e5bb7f5_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "8e3c8207aef6063c4611db68eabd5afb5f61b5ec56be0a6b53c35af170327065",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "43dfc8145997bbdf9ffdbe1d5a2cbdcd89cc2f6f97032e1b7676bbd491dd6715",
+      "pngs": [
+        {
+          "file": "8e3c8207aef6_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "8e3c8207aef6_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "8e3c8207aef6_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "78d7786409b26e33ed3be82bac622794d94c5ab9dccf0e99e77e4dfa3aa2b6f5",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "8e3c8207aef6_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "65b83be7eeb76bdb15a5f422928e0b11af72d3f275901dfc4b5176800d7f1502",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "8e3c8207aef6_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "fec201768152b615ff06c04258134ded67d76b859c5a91a0833ca8a4c25d1f11",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "8e3c8207aef6_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "acf517513ba55cca1cdab0678a1234c070687b9864de273a648396ce92df055b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "8e5f2e0cad92412bbd1bd9c7f7bc17cdb801f9b1feecbc36b97a030486ce59c2",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "43dfc8145997bbdf9ffdbe1d5a2cbdcd89cc2f6f97032e1b7676bbd491dd6715",
+      "pngs": [
+        {
+          "file": "8e5f2e0cad92_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "8e5f2e0cad92_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "8e5f2e0cad92_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "78d7786409b26e33ed3be82bac622794d94c5ab9dccf0e99e77e4dfa3aa2b6f5",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "8e5f2e0cad92_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "65b83be7eeb76bdb15a5f422928e0b11af72d3f275901dfc4b5176800d7f1502",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "8e5f2e0cad92_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "fec201768152b615ff06c04258134ded67d76b859c5a91a0833ca8a4c25d1f11",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "8e5f2e0cad92_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "acf517513ba55cca1cdab0678a1234c070687b9864de273a648396ce92df055b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "91802a81e7ff068d8e49ad0274b0c1d5f678cd4fdcac387113f1ef9b5f6cf954",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "eab532e7888a679d4c9592b878d15b87e401287e4b2aa76af6679cda294ba0ff",
+      "pngs": [
+        {
+          "file": "91802a81e7ff_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "91802a81e7ff_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "91802a81e7ff_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "c70a16238f6075cce45565ace4d331d66be30aa42ab6bc31dfa998a56df9b9fb",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "91802a81e7ff_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "365c1d1f1a43749feb9d04bf248a6697dcdfa82d1952980362c9ee561f9d4a76",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "91802a81e7ff_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "13cef11654a9c9268fdfea3d7975e36242eae04a6f2e9ad12f16c9a950754cc0",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "91802a81e7ff_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "44031d547fb482b6472758b46009a8c6f21f6a72e155bb5c824458e1460a2a67",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "956e6fb7e4c928172fc2cdc577a99b94e86d7db7bbcd28dfaf8094371ca4aa19",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "956e6fb7e4c9_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "956e6fb7e4c9_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "956e6fb7e4c9_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "956e6fb7e4c9_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "956e6fb7e4c9_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "956e6fb7e4c9_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "9b76068d3446c9f5d6abb9230e8b7d62fb1fa6931cb21aef8d1c240e9c91902c",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "9b76068d3446_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "9b76068d3446_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "9b76068d3446_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "9b76068d3446_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "9b76068d3446_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "9b76068d3446_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "a42fd8dfd4ea73a14c96ca88f2f51d4aa9b4da3bac0e51517cecb69f8c82e729",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "6733705e0384c9b3e0357c73e1de1109a37740ddeaaacc4fb99b9615cd1a17c5",
+      "pngs": [
+        {
+          "file": "a42fd8dfd4ea_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "c297a273d1841a4b4ca282d5214bf1f148c28dc1223df0f41e491cf526a8c471",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "a42fd8dfd4ea_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "c297a273d1841a4b4ca282d5214bf1f148c28dc1223df0f41e491cf526a8c471",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "a42fd8dfd4ea_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "3255c7ab0c4f1ed5136c61b8358c081c5b6e6b2d51cd66c47af370ac560631a6",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "a42fd8dfd4ea_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "13511aab770da156d97323ee1ebd29c0e2a367509bf510ef51c3093f37f3e3e9",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "a42fd8dfd4ea_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "8b1d8b781f1aef62f859aedf69a04c01e0b2d0173e22a1aa18be63d04581ee2a",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "a42fd8dfd4ea_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "df5dcc0fb2ca09de0179c3cb0fca8f2f7e0a862b393e850c7da0bb5c5e5a8717",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "a9652baf1fa9cedd138afd20d47a8f44753ea15343f006336fc2deec002cb9e8",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "a9652baf1fa9_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "a9652baf1fa9_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "a9652baf1fa9_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "a9652baf1fa9_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "a9652baf1fa9_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "a9652baf1fa9_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "a9be896a356578b89dbb7c5499a0d3e1022cff270901550df5beae9452233863",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "a9be896a3565_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "a9be896a3565_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "a9be896a3565_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "a9be896a3565_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "a9be896a3565_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "a9be896a3565_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "ac401a8603b6d7490a8a19670613e2de815c599fce295531753135dfdb114b77",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "ac401a8603b6_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "ac401a8603b6_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "ac401a8603b6_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "ac401a8603b6_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "ac401a8603b6_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "ac401a8603b6_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "accf92fa1d2c7e69287a477cf85cbb2f861e22d0c98ddd0c76ad33159a9c6b00",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "e2e6e9675cf35e7a6b093c800a93a5fa901e1f7fc7e700b18ed5267a966b1da0",
+      "pngs": [
+        {
+          "file": "accf92fa1d2c_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "accf92fa1d2c_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "accf92fa1d2c_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "363e6046107ffd8a3b04f4971e584daf0577abaca416afc73dac4c1f8ff434c6",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "accf92fa1d2c_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "73a2c264e0fbd363da30defa7e9f1f72e43c0f2a227cc178c4fc017aefe27016",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "accf92fa1d2c_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "269ed7c1f5381653b23fa20c1f2be11316c3eb64aa7bbfcac35d67ba57c5312b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "accf92fa1d2c_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "b3891c7852a8f4301cac734d1c4bb839d2146a225ca9fe5b84c3294ae0e6ea2e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "add8ecfeb46f86b5eb971429d60a41a67d2657e2539277493bb8967903d5737b",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "add8ecfeb46f_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "add8ecfeb46f_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "add8ecfeb46f_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "add8ecfeb46f_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "add8ecfeb46f_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "add8ecfeb46f_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "af6321dd92b0814805224b67c1998fe18fdb0a81b45e459427585f68eac5cf91",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "1e23d712a428d326fab8926753336a4985f7eec763375535d19f3998c8a3143b",
+      "pngs": [
+        {
+          "file": "af6321dd92b0_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "af6321dd92b0_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "af6321dd92b0_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "4f781998ac6a510d629136c9b49b96eebb58a0597931e90c2afd1076cc11dea4",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "af6321dd92b0_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "e595ee03dacc9fcdce3ae12b8b1b32da24f4b6cec004f33cf3a7bc8505464726",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "af6321dd92b0_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2e031ee95792f0153059f11548162e5c4e86b8a5ae6e6276be06a55b198eff2",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "af6321dd92b0_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "11bdfcffb0e0d25cbabbc495f60cd4d27550bc3ea1c97581343db21c2020012a",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "b8271bbb61ff7aaed6b92cf9846e4a1443eaeb0dbde6e9a2dad00248ab80bd8c",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "b8271bbb61ff_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "b8271bbb61ff_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "b8271bbb61ff_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "b8271bbb61ff_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "b8271bbb61ff_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "b8271bbb61ff_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "b966a1359a484ce9e9c89de1fb012088e38f2b2943b2782c6c35bdad99f45f7b",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "b966a1359a48_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "b966a1359a48_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "b966a1359a48_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "b966a1359a48_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "b966a1359a48_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "b966a1359a48_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "bfa72b3d495b6c4c3491832cd3a363c5c1871fe00cec98e2cb45aaef3547d48d",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "bfa72b3d495b_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "bfa72b3d495b_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "bfa72b3d495b_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "bfa72b3d495b_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "bfa72b3d495b_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "bfa72b3d495b_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "c1304ec69dfd92ad4744a1453a01af7df183effa037d1bbee590a1af8b318f31",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "c1304ec69dfd_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c1304ec69dfd_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "c1304ec69dfd_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "c1304ec69dfd_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "c1304ec69dfd_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c1304ec69dfd_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "c6eb8a3a374fb6c5466c7a9a2df266d239313ed6cd2bba877e6f1d8108260193",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "c6eb8a3a374f_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c6eb8a3a374f_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "c6eb8a3a374f_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "c6eb8a3a374f_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "c6eb8a3a374f_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c6eb8a3a374f_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "c80d5b8cced41efd9451cf89359bb98729bfcfb79e739fa3566c70b68b8befd5",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "c80d5b8cced4_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c80d5b8cced4_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "c80d5b8cced4_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "c80d5b8cced4_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "c80d5b8cced4_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c80d5b8cced4_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "c8579f6067d5011efbe4db07482e9069c88508a358a9dc39d96c90253f9f219e",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "1e23d712a428d326fab8926753336a4985f7eec763375535d19f3998c8a3143b",
+      "pngs": [
+        {
+          "file": "c8579f6067d5_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c8579f6067d5_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fbfccf9611dbabb4876945de10760f553d8a99f5d5cd3b18a42545a86cacacc1",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "c8579f6067d5_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "4f781998ac6a510d629136c9b49b96eebb58a0597931e90c2afd1076cc11dea4",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "c8579f6067d5_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "e595ee03dacc9fcdce3ae12b8b1b32da24f4b6cec004f33cf3a7bc8505464726",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "c8579f6067d5_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2e031ee95792f0153059f11548162e5c4e86b8a5ae6e6276be06a55b198eff2",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c8579f6067d5_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "11bdfcffb0e0d25cbabbc495f60cd4d27550bc3ea1c97581343db21c2020012a",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "c89e335cd6a829ff5fae8151bf1506b2de102d212eb5f48f016a51fe0d04baf8",
+      "cacheMode": "cached-sheet",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "c89e335cd6a8_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c89e335cd6a8_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "c89e335cd6a8_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "c89e335cd6a8_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "c89e335cd6a8_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "c89e335cd6a8_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "cd1c47683eeb24c7caaf727a1890b2c0e5e9a6272d9d826ec313e6784b25c317",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "6733705e0384c9b3e0357c73e1de1109a37740ddeaaacc4fb99b9615cd1a17c5",
+      "pngs": [
+        {
+          "file": "cd1c47683eeb_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "c297a273d1841a4b4ca282d5214bf1f148c28dc1223df0f41e491cf526a8c471",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "cd1c47683eeb_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "c297a273d1841a4b4ca282d5214bf1f148c28dc1223df0f41e491cf526a8c471",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "cd1c47683eeb_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "3255c7ab0c4f1ed5136c61b8358c081c5b6e6b2d51cd66c47af370ac560631a6",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "cd1c47683eeb_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "13511aab770da156d97323ee1ebd29c0e2a367509bf510ef51c3093f37f3e3e9",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "cd1c47683eeb_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "8b1d8b781f1aef62f859aedf69a04c01e0b2d0173e22a1aa18be63d04581ee2a",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "cd1c47683eeb_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "df5dcc0fb2ca09de0179c3cb0fca8f2f7e0a862b393e850c7da0bb5c5e5a8717",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "ce813cfe98808d94f8e68b2778662f9e2cabecf334701a41787cec563b1b9ff4",
+      "cacheMode": "cached-sheet",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "edb9da822894e932525b9aa57fdce26e0d88762aaeaa4d7348e44b45a0d3f22d",
+      "pngs": [
+        {
+          "file": "ce813cfe9880_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7aa602be23850d323f9fe639e5fb9cef73e62f63e7f767d5d80ffbe106084a87",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "ce813cfe9880_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7aa602be23850d323f9fe639e5fb9cef73e62f63e7f767d5d80ffbe106084a87",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "ce813cfe9880_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "a61c1089ac413d0c5c1d4d985ba6358b2943db2a59c6877287a8144d97e8c4aa",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "ce813cfe9880_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a97f1a71889cbf600cedeb3c2b886a6ed5305a5012a251974b3b8bd8de0b690c",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "ce813cfe9880_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "1b00f752ca6dcd83e05bc01b69e5b928912ad167540110e0d03023cf6af25a6f",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "ce813cfe9880_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f8718ba9beaf32c0d96804fb2979ee81b5273b19f6cc8bbcf7dc341cdbdd6ec7",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "cf23c4d10ad7fdd59d5e5fc3f562917b47c580e342308872158be33524592730",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "eab532e7888a679d4c9592b878d15b87e401287e4b2aa76af6679cda294ba0ff",
+      "pngs": [
+        {
+          "file": "cf23c4d10ad7_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "cf23c4d10ad7_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "cf23c4d10ad7_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "c70a16238f6075cce45565ace4d331d66be30aa42ab6bc31dfa998a56df9b9fb",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "cf23c4d10ad7_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "365c1d1f1a43749feb9d04bf248a6697dcdfa82d1952980362c9ee561f9d4a76",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "cf23c4d10ad7_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "13cef11654a9c9268fdfea3d7975e36242eae04a6f2e9ad12f16c9a950754cc0",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "cf23c4d10ad7_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "44031d547fb482b6472758b46009a8c6f21f6a72e155bb5c824458e1460a2a67",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "d1dfd5b35d448aa4d610f8e892c156d7d7211eb75146ef6d2c71d821b435b64e",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "d1dfd5b35d44_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "d1dfd5b35d44_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "d1dfd5b35d44_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "d1dfd5b35d44_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "d1dfd5b35d44_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "d1dfd5b35d44_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "d4019ddded0364cfd14af5cc2f7536ee32ecebbdf3cd037770321debd29e5017",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "d4019ddded03_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "d4019ddded03_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "d4019ddded03_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "d4019ddded03_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "d4019ddded03_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "d4019ddded03_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "d81d844ddc9d4a115069fe56e696543dd2bba0c3c62dd9f8d3ce4141e869a686",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "d81d844ddc9d_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "d81d844ddc9d_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "d81d844ddc9d_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "d81d844ddc9d_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "d81d844ddc9d_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "d81d844ddc9d_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "db3edec759ed6fb2e42ef9b81dc2780c07418b63fcfd2a1d8bb27763f186fe3f",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "f1a906fd1ca24c83ab0682f86c41a852f09a11f5fde717ec8c503ebb596c7a40",
+      "pngs": [
+        {
+          "file": "db3edec759ed_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "e829bc51793e496ddc4c802120359a496a8ec37e9853ca592e8e480200f8a38a",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "db3edec759ed_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39841b5fa12ac7268ec0ddea8aa3eb1cc4e0f41c94eb09a5f1d514e89bd642ab",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "db3edec759ed_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "1ab845fce86657bfbc76fbb1872d2dfbdebdd15b45e1f49eded8b4be0637e878",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "db3edec759ed_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "10bcaf406195b962a06906e114cab3085743af83ee7fdced6861003529c46b7d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "db3edec759ed_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "899cec375551cdfcf1e0e97b498348d9490acb6602829e114ab72fa3c5077ab2",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "db3edec759ed_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "4852e2dfebcde862a6532a7eaeb76a26b15363de9f82b3ef76e46259641966c3",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "dbfc08a507fb0f54ac268564cc134c4f7e46cfdecc1c2a3cfc8d3dfe2afa1e76",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "dbfc08a507fb_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "dbfc08a507fb_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "dbfc08a507fb_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "dbfc08a507fb_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "dbfc08a507fb_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "dbfc08a507fb_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "dc9b18294011fcc3fa27059e1bbdd143f93e5f5213dcaff99bd54d7289e7aa38",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "8dd5fb321d661964510b143d1301e6223d28e80742efc7d05b4e40fb17f15759",
+      "pngs": [
+        {
+          "file": "dc9b18294011_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "9ed858526fa2cfec6d8643c6cb514106f4135360c53e2a332e9febcaba6df2cb",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "dc9b18294011_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "9ed858526fa2cfec6d8643c6cb514106f4135360c53e2a332e9febcaba6df2cb",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "dc9b18294011_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "231e1d4f679eeb90c9f2fc10c7178ffa654a6e6cdd7729116f30beca4b6068b7",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "dc9b18294011_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5ae97f8cc6fb58c9c58f1c652ca73030f8cad97b692a5b6cb7698319917146aa",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "dc9b18294011_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d442931c42d6d55325ece41e7a71d6d5929ae37c0d740eef2a6674aa800f9ca6",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "dc9b18294011_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e0d86b38d720a22be4742035aa0b18f1b765331643a523d7fb8a0e4aaa565342",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "dcf18d27e5decff37255e190194aea57f4cac4e9679a226e0df9c7061219ccc0",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "bfd077bd83d4b744f302a66707843849aa6a14748335f824611d5c9bd4a464be",
+      "pngs": [
+        {
+          "file": "dcf18d27e5de_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "60cdce762e1ef92ea0908d2ae7da5b61d74cd90754dad2db0932d5e1f3ac4808",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "dcf18d27e5de_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "e251d61db1e0fc9f58b0dbcf2b1f0a58124dea8ed10e05c7106cfcdaa3295a4b",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "dcf18d27e5de_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "dee537d03d71aeea0cf6e8c9c11d8aa8784a13959877d911e93650305708921d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "dcf18d27e5de_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "9bf90f0c629547e08dedfd4e290dd30a90ebc4880a48ebb80e7e79e7454dc441",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "dcf18d27e5de_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "9ebb44c5f0c81c7206afbbcf09cd2151b528cf92db0b8cda2ff28f090d3135ee",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "dcf18d27e5de_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "50ccdcca1049f18561071b76ac05c246a56df24fe5269659ef59c157bd59ee67",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "dea07b5f17e76ece7e231e2d8b5c3c3321d0178714774bc16a37cd8e634f3389",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "dea07b5f17e7_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "dea07b5f17e7_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "dea07b5f17e7_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "dea07b5f17e7_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "dea07b5f17e7_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "dea07b5f17e7_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "def3f3192b58eebcd89527418a9c8692d4b531c1d06a5013fbabc9cd82d0b28f",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "e2e6e9675cf35e7a6b093c800a93a5fa901e1f7fc7e700b18ed5267a966b1da0",
+      "pngs": [
+        {
+          "file": "def3f3192b58_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "def3f3192b58_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "a2a6c9be21dc85d403edf1e9c582947252069d66a4bc8a50e5a3706194a274b9",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "def3f3192b58_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "363e6046107ffd8a3b04f4971e584daf0577abaca416afc73dac4c1f8ff434c6",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "def3f3192b58_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "73a2c264e0fbd363da30defa7e9f1f72e43c0f2a227cc178c4fc017aefe27016",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "def3f3192b58_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "269ed7c1f5381653b23fa20c1f2be11316c3eb64aa7bbfcac35d67ba57c5312b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "def3f3192b58_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "b3891c7852a8f4301cac734d1c4bb839d2146a225ca9fe5b84c3294ae0e6ea2e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "e029f1b6f4c0035b2cc1ce4e07e178a585ea709738a5b31a8654dbdd7e5e6f75",
+      "cacheMode": "cached-sheet",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "0670c9b85453ca8b72ed5daee5762cdc3fa931fcd88c3dda70bea3aba3fc90e7",
+      "pngs": [
+        {
+          "file": "e029f1b6f4c0_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "002212bbbb8aa0ac5d75594dd71a0b830b956d50481f7bcb30ea13b5d10f3237",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e029f1b6f4c0_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "002212bbbb8aa0ac5d75594dd71a0b830b956d50481f7bcb30ea13b5d10f3237",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "e029f1b6f4c0_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "9bbdb6def805ffd445e645b1b996bd56f111cf65dfd89563bb166e6251c31f31",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "e029f1b6f4c0_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "eb9eff8f4161f70891bc34ebfa36c394d76d77d6f88888566703e9ecaa333d33",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "e029f1b6f4c0_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "c5f80e48fb617d53bba1676c0fd3581a8dbea6404e46c21bd3f1a2a96b3c7669",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e029f1b6f4c0_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f82baada5257ff83d14478d1253689483d8b4197e50920f643adb5ae9b18e086",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "e097671e72ec98f4f5e3adc60bd534103f72b8e3b772d37cb709507859aa7a06",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "62114709294886132893959e94f626fde78c8d6fc476811a175eaf4b0e77bd07",
+      "pngs": [
+        {
+          "file": "e097671e72ec_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e097671e72ec_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "39ec07860889a2fd26a1f29a56839680dd51825444f082e24361e3c377fc5f29",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "e097671e72ec_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "71edb85b3d1b3bf2ca9fe93e22d6e71ae96aeb54a44a76aa06036383353aa980",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "e097671e72ec_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "340efb2798361d42847ef445d30b5299e9d49bc4a65805ab6c67a19dd88884c1",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "e097671e72ec_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "6bdb16be213d0c88913e1310fd3430ab3e23fd0807c2f26309400c0f617994d8",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e097671e72ec_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e04ec1e1f84d43da2c2c854dbf4e152e249dd9113692218b0387ca460e99a572",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "e0b81e8513daa62128bfefdeb6bbbeecdc5a39d00acef5e0c3213dd51a7c083f",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "e0b81e8513da_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e0b81e8513da_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "e0b81e8513da_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "e0b81e8513da_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "e0b81e8513da_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e0b81e8513da_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "e25795fd700f58966230869a3b2264b8b019224aab68354b2e04a50d0d15ef1b",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "e25795fd700f_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e25795fd700f_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "e25795fd700f_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "e25795fd700f_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "e25795fd700f_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e25795fd700f_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "e4ffc1b39b60e2d81e2e84f1d51093fffe5027fe67b72d696f18c8979d74073e",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 31840
+      },
+      "selectionSha256": "788ea55761dace38137a0b521d0a717c139cd6fc39f8cd704cf7638fc4e8d9ba",
+      "pngs": [
+        {
+          "file": "e4ffc1b39b60_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e4ffc1b39b60_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "fa569e2360c540e6280e34a4627516770f1a5f34d81d35689334a99cc1013357",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "e4ffc1b39b60_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "84ab80c61a63c1ed3df7a719f22069cf01643ea9a45a3afd2211afc5d46047be",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "e4ffc1b39b60_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "5f2af498e85291883aea419fd006b29832564dd23ff12d9c28f19030046752db",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "e4ffc1b39b60_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "3b74a0feb297b67a50f2063acb69c3b3ca032b244058cba0583571ac3baac258",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "e4ffc1b39b60_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "411b682270c0b04d9281faa36edc6893f1dffcdfa0d64675ddb0faa0e23a9d4b",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "eee583048961286009240889861f12ec274fd323d5107f4e10e75ea8e0b98312",
+      "cacheMode": "cached-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "55aa1c8378575adb786a526ff92a0da3d2b5b9a8c4edcb7f93a507bb81d9999f",
+      "pngs": [
+        {
+          "file": "eee583048961_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "eee583048961_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "367d887f725ecbb5e5734a4388b04db927d60898b023ee456336c3f6a95c6857",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "eee583048961_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e9bc2739813745900d4b2fe46ee6059b4b579f59a0b0997fae38fe7db889067d",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "eee583048961_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "28fface6a1ec0fb7acc7463e36650546323541e801bee9583c77d7dafd8591ad",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "eee583048961_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "e5899317eb06f195b1918c2d7639ee9231b632ac8f257deb636c0580d768c02e",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "eee583048961_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "f4004c33fffdb7690d976bed5af5baea2dc99d5f0a051b59e7f1ab25af926180",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "f65b6d14ce7f6c591db2cc7125bcd00e200c2bfa6ad122d073a5b94202b3ad56",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "f65b6d14ce7f_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "f65b6d14ce7f_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "f65b6d14ce7f_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "f65b6d14ce7f_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "f65b6d14ce7f_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "f65b6d14ce7f_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "package": "fd2d35f2858fb731a740906b7f27ad4efe1b4babe6c82e1d41917b5beb3db63e",
+      "cacheMode": "runtime-rotations",
+      "counts": {
+        "samples": 1592,
+        "components": 41392,
+        "drawn": 38208
+      },
+      "selectionSha256": "5a545f2047bf0eb7c6f8327c1c5129c587a0768db4e2725c269beb07be670623",
+      "pngs": [
+        {
+          "file": "fd2d35f2858f_clip_003_phase_00000_mirror_0.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "fd2d35f2858f_clip_003_phase_00000_mirror_1.png",
+          "rgbaSha256": "7818f5542a0404157573be6cffc0e0c8e68ce3c0f5d17d07ccdd9313fb700baf",
+          "clipId": 3,
+          "phase": 0,
+          "mirror": true
+        },
+        {
+          "file": "fd2d35f2858f_clip_028_phase_32767_mirror_0.png",
+          "rgbaSha256": "e5735d86919db46c72e1468dde6829e923684ca03a8f243fba64e153900dde39",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": false
+        },
+        {
+          "file": "fd2d35f2858f_clip_028_phase_32767_mirror_1.png",
+          "rgbaSha256": "a6675849dc3c46ebaa0a3d00965f43d9b4bdbaf8de984098658bd23c388b3e50",
+          "clipId": 28,
+          "phase": 32767,
+          "mirror": true
+        },
+        {
+          "file": "fd2d35f2858f_clip_117_phase_00000_mirror_0.png",
+          "rgbaSha256": "d8f89477f23b7aee2fd09ff5a14a13ae68c3f23b832d7e8f1b03daf1cf873988",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": false
+        },
+        {
+          "file": "fd2d35f2858f_clip_117_phase_00000_mirror_1.png",
+          "rgbaSha256": "e4b050b76e5bc55fdaedb0c8e25eb70a5a1716ef162430deaaf3132e288a9c69",
+          "clipId": 117,
+          "phase": 0,
+          "mirror": true
+        }
+      ]
+    }
+  ]
+}
