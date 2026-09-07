@@ -34,16 +34,22 @@ internal static class NdsLevelOverlayResolver
         Vector3 Normal, float Area, Vector3 Min, Vector3 Max);
 
     /// <summary>Lifts decal faces in place. Returns the number of faces lifted.</summary>
-    public static int Apply(ModelDocument document, IReadOnlyDictionary<ModelPrimitive, int> pieceOf)
+    public static int Apply(
+        ModelDocument document,
+        IReadOnlyDictionary<ModelPrimitive, int> pieceOf,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var planes = new Dictionary<PlaneKey, List<Face>>();
         foreach (var mesh in document.Meshes)
         foreach (var primitive in mesh.Primitives)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!pieceOf.TryGetValue(primitive, out var piece))
                 continue;
             for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var face = Describe(primitive, piece, i);
                 if (face == null)
                     continue;
@@ -58,11 +64,13 @@ internal static class NdsLevelOverlayResolver
         var liftedFaces = new HashSet<Face>();
         foreach (var list in planes.Values)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (list.Count < 2)
                 continue;
             for (var i = 0; i < list.Count; i++)
             for (var j = i + 1; j < list.Count; j++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var a = list[i];
                 var b = list[j];
                 if (a.PieceTag == b.PieceTag)

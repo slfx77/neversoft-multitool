@@ -22,9 +22,63 @@ public static class NdsCollisionWriter
     ///     Z-up to Y-up, the same basis the DS geometry writer applies, so a level's
     ///     collision lands on its render mesh rather than beside it.
     /// </summary>
-    private static Vector3 ToGltf(in Vector3 v) => new(v.X, v.Z, -v.Y);
+    private static Vector3 ToGltf(Vector3 v) => new(v.X, v.Z, -v.Y);
 
     public static void Populate(ModelDocument document, NdsCollisionFile collision)
+    {
+        PopulateCore(document, collision, asOverlay: false, CancellationToken.None);
+    }
+
+    /// <summary>
+    ///     True when the parsed world owns at least one finite, non-degenerate
+    ///     triangle that an overlay can draw. The parser has already proven every
+    ///     index; this deliberately does not count the shipped corpus's 421
+    ///     geometric degenerates (151 of which repeat an index) as usable geometry.
+    /// </summary>
+    internal static bool CanPopulateOverlay(
+        NdsCollisionFile collision,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(collision);
+        foreach (var face in collision.Faces)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var a = ToGltf(collision.Vertices[face.V0]);
+            var b = ToGltf(collision.Vertices[face.V1]);
+            var c = ToGltf(collision.Vertices[face.V2]);
+            if (!ModelDocumentGeometryAdapter.IsDegenerate(a, b, c))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Appends the exact DS collision triangles as a translucent debug layer.
+    ///     Ordinary standalone collision conversion remains on
+    ///     <see cref="Populate"/> and keeps its historical materials and faces.
+    /// </summary>
+    internal static int PopulateOverlay(
+        ModelDocument document,
+        NdsCollisionFile collision,
+        CancellationToken cancellationToken = default)
+    {
+        if (!CanPopulateOverlay(collision, cancellationToken))
+            return 0;
+
+        var before = document.Meshes
+            .SelectMany(static mesh => mesh.Primitives)
+            .Sum(static primitive => primitive.TriangleCount);
+        cancellationToken.ThrowIfCancellationRequested();
+        PopulateCore(document, collision, asOverlay: true, cancellationToken);
+        return document.TriangleCount - before;
+    }
+
+    private static void PopulateCore(
+        ModelDocument document,
+        NdsCollisionFile collision,
+        bool asOverlay,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(collision);
@@ -33,19 +87,52 @@ public static class NdsCollisionWriter
         var volumes = new Dictionary<int, List<NdsCollisionFace>>();
         foreach (var face in collision.Faces)
         {
-            var bucket = face.IsVolume
-                ? volumes.TryGetValue(face.VolumeId, out var v) ? v : volumes[face.VolumeId] = []
-                : surfaces.TryGetValue(face.Surface, out var s) ? s : surfaces[face.Surface] = [];
+            cancellationToken.ThrowIfCancellationRequested();
+            List<NdsCollisionFace> bucket;
+            if (face.IsVolume)
+            {
+                if (!volumes.TryGetValue(face.VolumeId, out bucket!))
+                {
+                    bucket = [];
+                    volumes.Add(face.VolumeId, bucket);
+                }
+            }
+            else if (!surfaces.TryGetValue(face.Surface, out bucket!))
+            {
+                bucket = [];
+                surfaces.Add(face.Surface, bucket);
+            }
+
             bucket.Add(face);
         }
 
         foreach (var (surface, faces) in surfaces.OrderBy(s => s.Key))
-            Emit(document, collision, faces, $"surface_{surface:x4}", IsOpaqueSurface: true);
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Emit(
+                document,
+                collision,
+                faces,
+                asOverlay ? $"collision_overlay_surface_{surface:x4}" : $"surface_{surface:x4}",
+                isOpaqueSurface: true,
+                asOverlay,
+                cancellationToken);
+        }
 
         // Volumes are triggers rather than ground, so they carry their own material and
         // read as translucent shells instead of competing with the surface they sit on.
         foreach (var (id, faces) in volumes.OrderBy(v => v.Key))
-            Emit(document, collision, faces, $"volume_{id:D4}", IsOpaqueSurface: false);
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Emit(
+                document,
+                collision,
+                faces,
+                asOverlay ? $"collision_overlay_volume_{id:D4}" : $"volume_{id:D4}",
+                isOpaqueSurface: false,
+                asOverlay,
+                cancellationToken);
+        }
 
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
     }
@@ -55,12 +142,15 @@ public static class NdsCollisionWriter
         NdsCollisionFile collision,
         List<NdsCollisionFace> faces,
         string name,
-        bool IsOpaqueSurface)
+        bool isOpaqueSurface,
+        bool asOverlay,
+        CancellationToken cancellationToken)
     {
         var vertices = new List<ModelVertex>(faces.Count * 3);
         var indices = new List<int>(faces.Count * 3);
         foreach (var face in faces)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var a = ToGltf(collision.Vertices[face.V0]);
             var b = ToGltf(collision.Vertices[face.V1]);
             var c = ToGltf(collision.Vertices[face.V2]);
@@ -68,24 +158,57 @@ public static class NdsCollisionWriter
             // what a collision hull is, and a viewer needs something to shade with.
             var normal = Vector3.Cross(b - a, c - a);
             normal = normal.LengthSquared() > 0 ? Vector3.Normalize(normal) : Vector3.UnitY;
-            var colour = IsOpaqueSurface ? Vector4.One : new Vector4(1f, 0.35f, 0.15f, 0.45f);
-            foreach (var position in (ReadOnlySpan<Vector3>)[a, b, c])
+            var colour = isOpaqueSurface ? Vector4.One : new Vector4(1f, 0.35f, 0.15f, 0.45f);
+            var va = new ModelVertex(a, normal, colour, Vector2.Zero);
+            var vb = new ModelVertex(b, normal, colour, Vector2.Zero);
+            var vc = new ModelVertex(c, normal, colour, Vector2.Zero);
+            if (asOverlay)
             {
-                indices.Add(vertices.Count);
-                vertices.Add(new ModelVertex(position, normal, colour, Vector2.Zero));
+                ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, va, vb, vc);
+            }
+            else
+            {
+                // Preserve the standalone diagnostic route byte-for-byte, including
+                // source-authored degenerates. Overlay preflight/emission omits them.
+                foreach (var vertex in (ReadOnlySpan<ModelVertex>)[va, vb, vc])
+                {
+                    indices.Add(vertices.Count);
+                    vertices.Add(vertex);
+                }
             }
         }
+
+        if (indices.Count == 0)
+            return;
 
         var materialIndex = document.Materials.Count;
         document.Materials.Add(new RenderMaterial
         {
             Name = name,
-            BaseColor = IsOpaqueSurface ? new Vector4(0.75f, 0.75f, 0.78f, 1f) : Vector4.One,
-            AlphaMode = IsOpaqueSurface ? ModelAlphaMode.Opaque : ModelAlphaMode.Blend
+            BaseColor = MaterialColour(isOpaqueSurface, asOverlay),
+            AlphaMode = !asOverlay && isOpaqueSurface
+                ? ModelAlphaMode.Opaque
+                : ModelAlphaMode.Blend,
+            DoubleSided = true,
+            Unlit = true
         });
 
         var mesh = new ModelMesh { Name = name };
         ModelDocumentGeometryAdapter.AddPrimitive(mesh, name, materialIndex, vertices, indices);
         ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
+    }
+
+    private static Vector4 MaterialColour(bool isOpaqueSurface, bool asOverlay)
+    {
+        if (asOverlay)
+        {
+            return isOpaqueSurface
+                ? new Vector4(1f, 0.28f, 0.04f, 0.38f)
+                : new Vector4(1f, 0.68f, 0.08f, 0.32f);
+        }
+
+        return isOpaqueSurface
+            ? new Vector4(0.75f, 0.75f, 0.78f, 1f)
+            : Vector4.One;
     }
 }

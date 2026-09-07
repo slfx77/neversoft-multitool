@@ -11,29 +11,29 @@ internal static class CollisionGeometryWriter
     public static void PopulateCollision(
         ModelDocument document,
         ColScene scene,
-        bool asOverlay = false)
+        bool asOverlay = false,
+        float positionScale = 1f,
+        CancellationToken cancellationToken = default)
     {
-        var materialIndex = document.Materials.Count;
-        document.Materials.Add(new RenderMaterial
-        {
-            Name = asOverlay ? "collision_overlay" : "collision",
-            BaseColor = asOverlay
-                ? new Vector4(1f, 0.28f, 0.04f, 0.38f)
-                : new Vector4(0.7f, 0.7f, 0.7f, 1f),
-            AlphaMode = asOverlay ? ModelAlphaMode.Blend : ModelAlphaMode.Opaque,
-            DoubleSided = true,
-            Unlit = true
-        });
+        if (!float.IsFinite(positionScale) || positionScale <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(positionScale));
 
+        cancellationToken.ThrowIfCancellationRequested();
+        var materialIndex = document.Materials.Count;
         var name = asOverlay ? "collision_overlay" : "collision";
         var mesh = new ModelMesh { Name = name };
         var vertices = new List<ModelVertex>();
         var indices = new List<int>();
+        var faceOrdinal = 0;
 
         foreach (var obj in scene.Objects)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             foreach (var face in obj.Faces)
             {
+                if ((faceOrdinal++ & 0xFFF) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
+
                 if (face.V0 >= obj.Vertices.Length ||
                     face.V1 >= obj.Vertices.Length ||
                     face.V2 >= obj.Vertices.Length)
@@ -44,23 +44,40 @@ internal static class CollisionGeometryWriter
                 ModelDocumentGeometryAdapter.AddTriangle(
                     vertices,
                     indices,
-                    MakeCollisionVertex(obj, face.V0, asOverlay),
-                    MakeCollisionVertex(obj, face.V1, asOverlay),
-                    MakeCollisionVertex(obj, face.V2, asOverlay));
+                    MakeCollisionVertex(obj, face.V0, asOverlay, positionScale),
+                    MakeCollisionVertex(obj, face.V1, asOverlay, positionScale),
+                    MakeCollisionVertex(obj, face.V2, asOverlay, positionScale));
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        document.Materials.Add(new RenderMaterial
+        {
+            Name = name,
+            BaseColor = asOverlay
+                ? new Vector4(1f, 0.28f, 0.04f, 0.38f)
+                : new Vector4(0.7f, 0.7f, 0.7f, 1f),
+            AlphaMode = asOverlay ? ModelAlphaMode.Blend : ModelAlphaMode.Opaque,
+            DoubleSided = true,
+            Unlit = true
+        });
 
         ModelDocumentGeometryAdapter.AddPrimitive(mesh, name, materialIndex, vertices, indices);
         ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
     }
 
-    private static ModelVertex MakeCollisionVertex(ColObject obj, int index, bool asOverlay)
+    private static ModelVertex MakeCollisionVertex(
+        ColObject obj,
+        int index,
+        bool asOverlay,
+        float positionScale)
     {
+        var position = obj.Vertices[index] * positionScale;
         if (asOverlay)
         {
             return new ModelVertex(
-                obj.Vertices[index],
+                position,
                 Vector3.UnitY,
                 Vector4.One,
                 Vector2.Zero);
@@ -71,7 +88,7 @@ internal static class CollisionGeometryWriter
         {
             var rgba = obj.VertexColorsRgba;
             return new ModelVertex(
-                obj.Vertices[index],
+                position,
                 Vector3.UnitY,
                 new Vector4(
                     rgba[colorOffset] / 255f,
@@ -83,7 +100,7 @@ internal static class CollisionGeometryWriter
 
         var intensity = index < obj.Intensities.Length ? obj.Intensities[index] / 255f : 1f;
         return new ModelVertex(
-            obj.Vertices[index],
+            position,
             Vector3.UnitY,
             new Vector4(intensity, intensity, intensity, 1f),
             Vector2.Zero);

@@ -10,8 +10,12 @@ internal static class NgcCollisionGeometryWriter
         ModelDocument document,
         NgcColScene collision,
         NgcCollisionPositionBinding binding,
-        bool asOverlay = false)
+        bool asOverlay = false,
+        float positionScale = 1f)
     {
+        if (!float.IsFinite(positionScale) || positionScale <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(positionScale));
+
         var materialIndex = document.Materials.Count;
         document.Materials.Add(new RenderMaterial
         {
@@ -41,9 +45,12 @@ internal static class NgcCollisionGeometryWriter
                 ModelDocumentGeometryAdapter.AddTriangle(
                     vertices,
                     indices,
-                    MakeVertex(collision, binding, obj.FirstFaceIndex + faceIndex, 0, face.V0, asOverlay),
-                    MakeVertex(collision, binding, obj.FirstFaceIndex + faceIndex, 1, face.V1, asOverlay),
-                    MakeVertex(collision, binding, obj.FirstFaceIndex + faceIndex, 2, face.V2, asOverlay));
+                    MakeVertex(collision, binding, obj.FirstFaceIndex + faceIndex, 0, face.V0,
+                        asOverlay, positionScale),
+                    MakeVertex(collision, binding, obj.FirstFaceIndex + faceIndex, 1, face.V1,
+                        asOverlay, positionScale),
+                    MakeVertex(collision, binding, obj.FirstFaceIndex + faceIndex, 2, face.V2,
+                        asOverlay, positionScale));
             }
 
             ModelDocumentGeometryAdapter.AddPrimitive(mesh, "triangles", materialIndex, vertices, indices);
@@ -60,14 +67,15 @@ internal static class NgcCollisionGeometryWriter
         int globalFaceIndex,
         int corner,
         int vertexIndex,
-        bool asOverlay)
+        bool asOverlay,
+        float positionScale)
     {
         var intensityIndex = checked(globalFaceIndex * 3 + corner);
         var intensity = asOverlay || (uint)intensityIndex >= (uint)collision.CornerIntensities.Length
             ? 1f
             : collision.CornerIntensities[intensityIndex] / 255f;
         return new ModelVertex(
-            binding.Positions[vertexIndex],
+            binding.Positions[vertexIndex] * positionScale,
             Vector3.UnitY,
             new Vector4(intensity, intensity, intensity, 1f),
             Vector2.Zero);
