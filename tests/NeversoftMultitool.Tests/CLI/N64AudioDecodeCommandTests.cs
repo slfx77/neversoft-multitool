@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.BinaryIO;
@@ -38,6 +39,26 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
         ]).Invoke());
         Assert.NotEqual(0, N64AudioDecodeCommand.Create().Parse([
             pointerPath, "--effect", "0", "-o", Path.Combine(temp.Path, "standalone-effect.wav")
+        ]).Invoke());
+        Assert.NotEqual(0, N64AudioDecodeCommand.Create().Parse([
+            pointerPath, "--cue-bank", "sfx/000.sfx.n64",
+            "-o", Path.Combine(temp.Path, "missing-cue-index.wav")
+        ]).Invoke());
+        Assert.NotEqual(0, N64AudioDecodeCommand.Create().Parse([
+            pointerPath, "--cue-index", "0",
+            "-o", Path.Combine(temp.Path, "missing-cue-bank.wav")
+        ]).Invoke());
+        Assert.NotEqual(0, N64AudioDecodeCommand.Create().Parse([
+            pointerPath, "--effect", "0", "--cue-bank", "sfx/000.sfx.n64",
+            "--cue-index", "0", "-o", Path.Combine(temp.Path, "effect-and-cue.wav")
+        ]).Invoke());
+        Assert.NotEqual(0, N64AudioDecodeCommand.Create().Parse([
+            pointerPath, "--cue-bank", "sfx/000.sfx.n64", "--cue-index", "0",
+            "--sample-rate", "32000", "-o", Path.Combine(temp.Path, "cue-rate.wav")
+        ]).Invoke());
+        Assert.NotEqual(0, N64AudioDecodeCommand.Create().Parse([
+            pointerPath, "--wave", wavePath, "--cue-bank", "sfx/000.sfx.n64",
+            "--cue-index", "0", "-o", Path.Combine(temp.Path, "cue-wave.wav")
         ]).Invoke());
         Assert.Empty(Directory.GetFiles(temp.Path, "*.wav", SearchOption.AllDirectories));
 
@@ -92,6 +113,15 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
             N64AudioDecodeCommand.ValidateWavBounds(
                 uint.MaxValue - uint.MaxValue % N64AdpcmDecoder.FrameSize,
                 192_000));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            N64AudioDecodeCommand.ValidateRenderedWavBounds(-1, 22_047, 2, false));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            N64AudioDecodeCommand.ValidateRenderedWavBounds(1, 0, 2, false));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            N64AudioDecodeCommand.ValidateRenderedWavBounds(1, 22_047, 0, false));
+        Assert.Throws<InvalidDataException>(() =>
+            N64AudioDecodeCommand.ValidateRenderedWavBounds(
+                int.MaxValue, 192_000, 2, true));
     }
 
     [Fact]
@@ -118,6 +148,118 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
         Assert.Equal(pointerData, File.ReadAllBytes(pointerPath));
         Assert.Equal(waveData, File.ReadAllBytes(wavePath));
         Assert.Equal(2, Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories).Length);
+    }
+
+    [Fact]
+    public void Command_HardLinkOutputIsRejectedWithoutMutatingPointerSource()
+    {
+        using var temp = new TempDirectory();
+        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(
+            pointerTail: 6, waveTail: 1);
+        var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
+        var wavePath = Path.Combine(temp.Path, "waves.wbk");
+        var outputPath = Path.Combine(temp.Path, "hard-link.wav");
+        File.WriteAllBytes(pointerPath, pointerData);
+        File.WriteAllBytes(wavePath, waveData);
+        Assert.SkipWhen(!TryCreateHardLink(outputPath, pointerPath),
+            "hard links are unavailable on this filesystem");
+
+        Assert.Equal(1, N64AudioDecodeCommand.Execute(
+            pointerPath,
+            wavePath,
+            0,
+            32_000,
+            outputPath,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(pointerData, File.ReadAllBytes(pointerPath));
+        Assert.Equal(pointerData, File.ReadAllBytes(outputPath));
+        Assert.Empty(Directory.GetFiles(temp.Path, ".*.tmp"));
+    }
+
+    [Fact]
+    public void Command_SymbolicLinkOutputIsRejectedWithoutMutatingPointerSource()
+    {
+        using var temp = new TempDirectory();
+        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(
+            pointerTail: 6, waveTail: 1);
+        var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
+        var wavePath = Path.Combine(temp.Path, "waves.wbk");
+        var outputPath = Path.Combine(temp.Path, "symbolic-link.wav");
+        File.WriteAllBytes(pointerPath, pointerData);
+        File.WriteAllBytes(wavePath, waveData);
+        Assert.SkipWhen(!TryCreateSymbolicLink(outputPath, pointerPath),
+            "symbolic links are unavailable on this filesystem");
+
+        Assert.Equal(1, N64AudioDecodeCommand.Execute(
+            pointerPath,
+            wavePath,
+            0,
+            32_000,
+            outputPath,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(pointerData, File.ReadAllBytes(pointerPath));
+        Assert.Equal(pointerData, File.ReadAllBytes(outputPath));
+        Assert.Empty(Directory.GetFiles(temp.Path, ".*.tmp"));
+    }
+
+    [Fact]
+    public void Command_SymbolicLinkParentCannotAliasAndOverwritePointerSource()
+    {
+        using var temp = new TempDirectory();
+        var realDirectory = Path.Combine(temp.Path, "real");
+        var linkedDirectory = Path.Combine(temp.Path, "linked");
+        Directory.CreateDirectory(realDirectory);
+        Assert.SkipWhen(!TryCreateDirectorySymbolicLink(linkedDirectory, realDirectory),
+            "directory symbolic links are unavailable on this filesystem");
+
+        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(
+            pointerTail: 6, waveTail: 1);
+        var pointerPath = Path.Combine(realDirectory, "bank.ptr.n64");
+        var wavePath = Path.Combine(realDirectory, "waves.wbk");
+        var outputPath = Path.Combine(linkedDirectory, "bank.ptr.n64");
+        File.WriteAllBytes(pointerPath, pointerData);
+        File.WriteAllBytes(wavePath, waveData);
+
+        Assert.Equal(1, N64AudioDecodeCommand.Execute(
+            pointerPath,
+            wavePath,
+            0,
+            32_000,
+            outputPath,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(pointerData, File.ReadAllBytes(pointerPath));
+        Assert.Equal(waveData, File.ReadAllBytes(wavePath));
+        Assert.Empty(Directory.GetFiles(realDirectory, ".*.tmp"));
+    }
+
+    [Fact]
+    public void Command_CaseOnlyOutputAliasIsRejectedOnCaseInsensitiveVolume()
+    {
+        using var temp = new TempDirectory();
+        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(
+            pointerTail: 6, waveTail: 1);
+        var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
+        var wavePath = Path.Combine(temp.Path, "waves.wbk");
+        var outputPath = Path.Combine(temp.Path, "BANK.PTR.N64");
+        File.WriteAllBytes(pointerPath, pointerData);
+        File.WriteAllBytes(wavePath, waveData);
+        Assert.SkipWhen(!File.Exists(outputPath),
+            "the temporary filesystem is case-sensitive");
+
+        Assert.Equal(1, N64AudioDecodeCommand.Execute(
+            pointerPath,
+            wavePath,
+            0,
+            32_000,
+            outputPath,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(pointerData, File.ReadAllBytes(pointerPath));
+        Assert.Equal(waveData, File.ReadAllBytes(wavePath));
+        Assert.Empty(Directory.GetFiles(temp.Path, ".*.tmp"));
     }
 
     [Fact]
@@ -197,6 +339,65 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() =>
             N64AudioDecodeCommand.ResolveWavLoop(pointer.Waves[2]));
     }
+
+    private static bool TryCreateHardLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            return OperatingSystem.IsWindows()
+                ? CreateHardLinkWindows(linkPath, targetPath, IntPtr.Zero)
+                : CreateHardLinkUnix(targetPath, linkPath) == 0;
+        }
+        catch (Exception exception) when (exception is IOException or
+                                          UnauthorizedAccessException or
+                                          NotSupportedException or
+                                          DllNotFoundException or
+                                          EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryCreateSymbolicLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            _ = File.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or
+                                          UnauthorizedAccessException or
+                                          NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryCreateDirectorySymbolicLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            _ = Directory.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or
+                                          UnauthorizedAccessException or
+                                          NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "CreateHardLinkW",
+        SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateHardLinkWindows(
+        string fileName,
+        string existingFileName,
+        IntPtr securityAttributes);
+
+    [DllImport("libc", EntryPoint = "link", SetLastError = true)]
+    private static extern int CreateHardLinkUnix(string existingPath, string newPath);
 
     [CorpusFact]
     public void Command_Thps3RomAndExplicitPair_AreByteIdenticalRuntimeGolden()

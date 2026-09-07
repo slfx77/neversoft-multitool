@@ -36,19 +36,36 @@ public static class N64AudioRuntimeInspectCommand
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
-                parseResult.GetValue(outputOption)!));
+                parseResult.GetValue(outputOption)!,
+                cancellationToken));
         });
         return command;
     }
 
-    internal static int Execute(string input, string outputPath) =>
-        Execute(input, outputPath, Resolve);
+    internal static int Execute(
+        string input,
+        string outputPath) =>
+        Execute(input, outputPath, Resolve, CancellationToken.None);
 
     internal static int Execute(
         string input,
         string outputPath,
-        Func<string, N64SoundToolsRuntimeProfile> resolve)
+        CancellationToken cancellationToken) =>
+        Execute(input, outputPath, Resolve, cancellationToken);
+
+    internal static int Execute(
+        string input,
+        string outputPath,
+        Func<string, N64SoundToolsRuntimeProfile> resolve) =>
+        Execute(input, outputPath, resolve, CancellationToken.None);
+
+    internal static int Execute(
+        string input,
+        string outputPath,
+        Func<string, N64SoundToolsRuntimeProfile> resolve,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(input))
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
@@ -58,11 +75,17 @@ public static class N64AudioRuntimeInspectCommand
         try
         {
             var profile = resolve(input);
-            RejectCanonicalSourcePath(input, outputPath);
-            N64SoundToolsRuntimeProfileJsonExporter.Write(
-                outputPath,
+            cancellationToken.ThrowIfCancellationRequested();
+            SourceSafeOutputFile.RejectSourceAliases(outputPath, input);
+            var json = N64SoundToolsRuntimeProfileJsonExporter.Serialize(
                 Path.GetFileName(input),
                 profile);
+            cancellationToken.ThrowIfCancellationRequested();
+            SourceSafeOutputFile.WriteAllTextTransactionally(
+                outputPath,
+                json,
+                [input],
+                cancellationToken);
             AnsiConsole.MarkupLine(
                 $"Wrote ROM-global Sound Tools mixer profile " +
                 $"([green]{profile.MixerProfile.AiFrequencyReturnHz} Hz[/] hardware return) " +
@@ -78,24 +101,6 @@ public static class N64AudioRuntimeInspectCommand
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
-        }
-    }
-
-    private static void RejectCanonicalSourcePath(string input, string outputPath)
-    {
-        // This guards normalized path aliases. Symlink/hard-link identity is a
-        // separate filesystem-level overwrite policy.
-        var comparison = OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-
-        if (string.Equals(
-                Path.GetFullPath(outputPath),
-                Path.GetFullPath(input),
-                comparison))
-        {
-            throw new InvalidDataException(
-                "output path resolves to the same canonical path as the input ROM source");
         }
     }
 

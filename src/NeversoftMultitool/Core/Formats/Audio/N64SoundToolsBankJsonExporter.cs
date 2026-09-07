@@ -16,18 +16,6 @@ internal static class N64SoundToolsBankJsonExporter
         TypeInfoResolver = new DefaultJsonTypeInfoResolver()
     };
 
-    internal static void Write(
-        string outputPath,
-        string pointerSource,
-        string waveSource,
-        N64SoundToolsBank bank)
-    {
-        var directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
-            Directory.CreateDirectory(directory);
-        File.WriteAllText(outputPath, Serialize(pointerSource, waveSource, bank));
-    }
-
     internal static string Serialize(
         string pointerSource,
         string waveSource,

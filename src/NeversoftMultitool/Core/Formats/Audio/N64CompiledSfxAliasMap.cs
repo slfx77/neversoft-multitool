@@ -24,12 +24,14 @@ public sealed record N64CompiledSfxAliasMap(
     uint ExplicitNoTargetRaw,
     uint EffectIndexMask,
     uint RoutingFlagsMask,
+    uint StateDependentTargetFlagsMask,
     IReadOnlySet<uint>? AllowedRoutingFlagsRaw,
     IReadOnlyList<N64CompiledSfxEvidenceRange> PinnedEvidenceRanges,
     N64CompiledSfxCueOwnerLayout? CueOwnerLayout,
     IReadOnlyDictionary<N64CompiledSfxCueContextKey, N64CompiledSfxCueContextResolution>
         ContextualResolutions,
     IReadOnlyDictionary<uint, N64CompiledSfxDynamicAliasRule> DynamicOverrideRules,
+    IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule> DynamicTargetRules,
     IReadOnlyList<uint> StaticTableRaw)
 {
     public IReadOnlySet<uint> DynamicOverrideAliases { get; } =
@@ -119,6 +121,29 @@ public sealed record N64CompiledSfxAliasMap(
                 null);
         }
 
+        if ((raw & StateDependentTargetFlagsMask) != 0)
+        {
+            if (!DynamicTargetRules.TryGetValue(raw, out var targetRule))
+            {
+                throw new InvalidDataException(
+                    $"compiled target 0x{raw:X8} sets a state-dependent flag but has no " +
+                    "executable-pinned state rule");
+            }
+
+            return new N64CompiledSfxAliasResolution(
+                alias,
+                lookupAlias,
+                N64CompiledSfxAliasMapResolver.DynamicOverrideStatus,
+                raw,
+                null,
+                raw & RoutingFlagsMask,
+                N64CompiledSfxAliasMapResolver.ExecutableTargetStateBranchBasis,
+                new N64CompiledSfxDynamicAliasRule(
+                    lookupAlias,
+                    targetRule.SelectorBasis,
+                    targetRule.Cases));
+        }
+
         return new N64CompiledSfxAliasResolution(
             alias,
             lookupAlias,
@@ -131,12 +156,14 @@ public sealed record N64CompiledSfxAliasMap(
     }
 
     public int? DecodeEffectIndex(uint compiledTargetRaw) =>
-        compiledTargetRaw == ExplicitNoTargetRaw
+        compiledTargetRaw == ExplicitNoTargetRaw ||
+        (compiledTargetRaw & StateDependentTargetFlagsMask) != 0
             ? null
             : checked((int)(compiledTargetRaw & EffectIndexMask));
 
     public uint? DecodeRoutingFlags(uint compiledTargetRaw) =>
-        compiledTargetRaw == ExplicitNoTargetRaw
+        compiledTargetRaw == ExplicitNoTargetRaw ||
+        (compiledTargetRaw & StateDependentTargetFlagsMask) != 0
             ? null
             : compiledTargetRaw & RoutingFlagsMask;
 }
@@ -221,6 +248,16 @@ public sealed record N64CompiledSfxDynamicAliasCase(
     uint? CompiledTargetRaw);
 
 /// <summary>
+///     A second-stage executable branch selected by a flag in an already
+///     resolved compiled target. The table target is not a fixed BFX index
+///     until the named live state is known.
+/// </summary>
+public sealed record N64CompiledSfxDynamicTargetRule(
+    uint CompiledTargetRaw,
+    string SelectorBasis,
+    IReadOnlyList<N64CompiledSfxDynamicAliasCase> Cases);
+
+/// <summary>
 ///     Resolves only executable tables independently pinned in the audited
 ///     final THPS2, THPS3, and Spider-Man N64 boots. THPS1 contains no carved
 ///     cue banks and is not assigned a speculative alias table.
@@ -235,6 +272,8 @@ public static class N64CompiledSfxAliasMapResolver
     public const string OutsidePinnedTableStatus = "outsidePinnedTable";
     public const string CompiledTableBasis = "exactPinnedCompiledAliasTable";
     public const string ExecutableStateBranchBasis = "exactPinnedExecutableStateBranch";
+    public const string ExecutableTargetStateBranchBasis =
+        "exactPinnedExecutableCompiledTargetStateBranch";
     public const string ContextualOwnerBranchBasis =
         "exactPinnedCueBankRuntimeOwnerAndExecutableBranch";
     public const string OutsidePinnedTableBasis = "outsidePinnedCompiledAliasTable";
@@ -242,7 +281,9 @@ public static class N64CompiledSfxAliasMapResolver
     public const string DataEvidenceKind = "data";
 
     public const uint EffectIndexMask = 0x03FF;
-    public const uint RoutingFlagsMask = 0xFC00;
+    internal const uint DefaultPackedHighBitsMask = 0xFC00;
+    internal const uint ThpsRoutingFlagsMask = 0x7C00;
+    internal const uint ThpsStateDependentTargetFlagsMask = 0x8000;
 
     internal const int Thps2LookupRoutineOffset = 0x1219C;
     internal const int Thps2LookupRoutineLength = 0x230;
@@ -299,6 +340,14 @@ public static class N64CompiledSfxAliasMapResolver
     internal const int SpiderManDirectLookupHelperLength = 0xE0;
     internal const string SpiderManDirectLookupHelperSha256 =
         "5E3B08A20A3FACA95B7D6C99E7649B5917AD1B14CEEC5725230C5044893C9AE1";
+    internal const int SpiderManQueuedEffectStartOffset = 0xC3E50;
+    internal const int SpiderManQueuedEffectStartLength = 0x16C;
+    internal const string SpiderManQueuedEffectStartSha256 =
+        "7D0565DD98F5CD6B43610DED167BC088AF377F8CF8B11BF800CD0D906D51D633";
+    internal const int SpiderManHandleVolumeSetterOffset = 0xC5CDC;
+    internal const int SpiderManHandleVolumeSetterLength = 0x58;
+    internal const string SpiderManHandleVolumeSetterSha256 =
+        "EFE3FA9D45E94C8632657BC1A76D518F89235AC651D1E097E6DD58678E51F87F";
     internal const int SpiderManTableOffset = 0xCFB58;
     internal const int SpiderManMaximumAliasInclusive = 481;
     internal const string SpiderManTableSha256 =
@@ -364,6 +413,38 @@ public static class N64CompiledSfxAliasMapResolver
                 ])
         }.ToFrozenDictionary();
 
+    private static readonly IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>
+        Thps2DynamicTargets = BuildDynamicTargetRules(
+            "u32@(manager 800DBDA0 + 0x1DC)",
+            [
+                (0x80C6, 0x0059),
+                (0x80C9, 0x004C),
+                (0x80CA, 0x004D),
+                (0x80CB, 0x004E),
+                (0x80CC, 0x004D),
+                (0x80CD, 0x004F),
+                (0x80CE, 0x0050),
+                (0x80CF, 0x005C),
+                (0x80D0, 0x005B),
+                (0x80D1, 0x005C)
+            ]);
+
+    private static readonly IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>
+        Thps3DynamicTargets = BuildDynamicTargetRules(
+            "u32@(manager 800E0B50 + 0x1DC)",
+            [
+                (0x8045, 0x0048),
+                (0x8046, 0x0048),
+                (0x8047, 0x0033),
+                (0x806A, 0x0034),
+                (0x806B, 0x0034),
+                (0x806C, 0x0035),
+                (0x806D, 0x0035),
+                (0x806E, 0x0035),
+                (0x8071, 0x0038),
+                (0x80B7, 0x0000)
+            ]);
+
     private static readonly IReadOnlyDictionary<
         N64CompiledSfxCueContextKey,
         N64CompiledSfxCueContextResolution> NoContextualResolutions =
@@ -375,6 +456,10 @@ public static class N64CompiledSfxAliasMapResolver
     // than state-dependent overrides, and no audited THPS3 cue uses them.
     private static readonly IReadOnlyDictionary<uint, N64CompiledSfxDynamicAliasRule>
         NoDynamicOverrides = new Dictionary<uint, N64CompiledSfxDynamicAliasRule>()
+            .ToFrozenDictionary();
+
+    private static readonly IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>
+        NoDynamicTargets = new Dictionary<uint, N64CompiledSfxDynamicTargetRule>()
             .ToFrozenDictionary();
 
     private static readonly N64CompiledSfxCueOwnerLayout Thps2CueOwnerLayout = new(
@@ -422,7 +507,41 @@ public static class N64CompiledSfxAliasMapResolver
                 "direct full-u32 alias table index, no-target comparison, and packed target handoff",
                 SpiderManDirectLookupHelperOffset,
                 SpiderManDirectLookupHelperLength,
-                SpiderManDirectLookupHelperSha256)
+                SpiderManDirectLookupHelperSha256),
+            new(CodeEvidenceKind,
+                "non-positional cue consumer including Q4.12 cue-volume scaling and route handoff",
+                0x19980, 0x3F8,
+                "838B7B4EFC5D0764A16C55DB847F06DA5AD97C088EE8A662CB0B168EA5C495B1"),
+            new(CodeEvidenceKind,
+                "non-positional cue-volume load and Q4.12 scaling",
+                0x19A6C, 0x2C,
+                "7D9B808F8C79298C3C4F3E73BC8CE88C6D446327B0D6597DE9CC7D7B3F43B149"),
+            new(CodeEvidenceKind,
+                "positional cue consumer including falloff and Q4.12 cue-volume scaling",
+                0x19E40, 0x41C,
+                "2AFFB083F8E062A56BB6E8534D375F8094D4EEE22D057A5902B7B8C6D90E2CCB"),
+            new(CodeEvidenceKind,
+                "positional cue falloff and cue-volume operand loads",
+                0x19F38, 0x38,
+                "CF42C6D875962913AE99609C8649643394244C497E601F3B04BA68EBC154FF0E"),
+            new(CodeEvidenceKind,
+                "direct positional cue falloff and cue-volume operand loads",
+                0x1A37C, 0x2C,
+                "186241D0277C5CF1BBDDCBF02795707186FA8B828C354AFB6554AEAE6362E478"),
+            new(CodeEvidenceKind,
+                "queued effect start forwards the route's exact u8 volume to the Sound Tools handle",
+                SpiderManQueuedEffectStartOffset,
+                SpiderManQueuedEffectStartLength,
+                SpiderManQueuedEffectStartSha256),
+            new(CodeEvidenceKind,
+                "Sound Tools handle-volume setter writes the supplied signed volume to every owned channel",
+                SpiderManHandleVolumeSetterOffset,
+                SpiderManHandleVolumeSetterLength,
+                SpiderManHandleVolumeSetterSha256),
+            new(CodeEvidenceKind,
+                "positional distance attenuation helper",
+                0x93374, 0x11C,
+                "81509472315BDF0CF158D6B436EB20BF913DB174AFC09270A8A96289245452B0")
         ];
 
     private static readonly IReadOnlyList<N64CompiledSfxEvidenceRange>
@@ -446,7 +565,39 @@ public static class N64CompiledSfxAliasMapResolver
             new(CodeEvidenceKind, "cue lookup caller 5 and FFFF no-play branch", 0x13C24, 0x20,
                 "245457204A54DE36C58A616D99662D5E4927BA2DA59F0166E889E3652B4CDE58"),
             new(CodeEvidenceKind, "cue lookup caller 6 and FFFF no-play branch", 0x13DB0, 0x20,
-                "2FEBF0464B4E69543229363DD8C4712B89E767238E5316503FF9D4FF74DD8736")
+                "2FEBF0464B4E69543229363DD8C4712B89E767238E5316503FF9D4FF74DD8736"),
+            new(CodeEvidenceKind,
+                "first non-positional consumer; alias target only and no cue-field array access",
+                0x13184, 0x1B8,
+                "86043133CE2177FCBE1A2788AEC4B39665EF388FC77E55AD7A4717E18400AD8D"),
+            new(CodeEvidenceKind,
+                "second non-positional consumer; alias target only and no cue-field array access",
+                0x1333C, 0x1B8,
+                "27FBC44E4FAD1E9061C77CF59AFF9684D7BF2354C7C345A7512C63EA8AD9E2FC"),
+            new(CodeEvidenceKind,
+                "first positional consumer falloff load from runtime record word two",
+                0x136F0, 0x44,
+                "7D750C63E44CB7CFF325735EAE9EAC043AB5DB32B8EF0CEBEDEFFEFB7230BEE6"),
+            new(CodeEvidenceKind,
+                "second positional consumer falloff load from runtime record word two",
+                0x138B4, 0x44,
+                "CD5CFE0AC61D2589F3203B5F9861F5AEB3DEC741DBBE2474A6783F1577DED614"),
+            new(CodeEvidenceKind,
+                "positional distance attenuation helper",
+                0x8EC38, 0x234,
+                "9D70C6A8777D9FA56B6CA418E77782AE122ED71D3297F8BFDB99C54A807A2933"),
+            new(CodeEvidenceKind,
+                "compiled target route-class dispatcher and effect-index handoff",
+                0x12800, 0x328,
+                "52CEE2B8D54A6F226AAB6DB90BBD430055B7228E63263026585D95DB9C4A77A6"),
+            new(CodeEvidenceKind,
+                "compiled target bit 0x8000 live-state remap helper",
+                0x13B5C, 0x8C,
+                "749BB33BC884E62E0D2C66496D2BAE1059FF42927A6531B63A9127684A3AE893"),
+            new(DataEvidenceKind,
+                "compiled target bit 0x8000 remap jump table",
+                0x418, 0x30,
+                "CA16C59F4E04749AAFBCD28547A00EB4694526A86EA871286D441F61023D1403")
         ];
 
     private static readonly IReadOnlyList<N64CompiledSfxEvidenceRange>
@@ -466,8 +617,57 @@ public static class N64CompiledSfxAliasMapResolver
             new(CodeEvidenceKind, "cue lookup caller 5 and FFFF no-play branch", 0x12774, 0x20,
                 "82BEE920110BFD23CD7423ED46992FADDE2DCC283830F196D5874176E1E9E4B2"),
             new(CodeEvidenceKind, "cue lookup caller 6 and FFFF no-play branch", 0x12900, 0x20,
-                "02A0DC677E656C18B33F7D6154E0E8356FAF58D051F5876BAF43EC421EEFA44F")
+                "02A0DC677E656C18B33F7D6154E0E8356FAF58D051F5876BAF43EC421EEFA44F"),
+            new(CodeEvidenceKind,
+                "first non-positional consumer; alias target only and no cue-field array access",
+                0x11D20, 0x1B8,
+                "E7D552ADE5257756858D31C9C9C73CAC7484A0811D6F4B6684C50B9060263BCF"),
+            new(CodeEvidenceKind,
+                "second non-positional consumer; alias target only and no cue-field array access",
+                0x11ED8, 0x1B8,
+                "45083306E73B38BAAF7E1F9C45703C7ADD7B9159A10DE32E7E17FBABC3D3BBFD"),
+            new(CodeEvidenceKind,
+                "first positional consumer falloff load and live outer-bound branch",
+                0x12238, 0x5C,
+                "B8F4B2E69DC09A767C43FF9EBCE8998DA86DDA4B521554C636DCBAD7031263EB"),
+            new(CodeEvidenceKind,
+                "second positional consumer falloff load from runtime record word two",
+                0x1241C, 0x40,
+                "72F63A98E74F796CA5ECF5F8C69BA14E8E9882C62F8B878BD695F604C74D5A20"),
+            new(CodeEvidenceKind,
+                "positional distance attenuation helper",
+                0x92DE8, 0x234,
+                "6F28306D1B97D768784F15101D921B9693FD5494E8A92156B659C3FE26EF26CC"),
+            new(CodeEvidenceKind,
+                "compiled target bit 0x8000 live-state remap helper",
+                0x126C4, 0x74,
+                "7517D64E80D528F2C53D3D1731DF19E95FEA7CE36BCC8C7E7D28660E8C3837E9"),
+            new(DataEvidenceKind,
+                "compiled target bit 0x8000 remap jump table",
+                0x3D8, 0xB4,
+                "317C1000D2947411AF6F525270210342FB1BD5AE2FBAEDC11184DDCB7C9270F7")
         ];
+
+    private static IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>
+        BuildDynamicTargetRules(
+            string selectorBasis,
+            IReadOnlyList<(uint CompiledTargetRaw, uint AlternateTargetRaw)> mappings)
+    {
+        return mappings.ToDictionary(
+                static mapping => mapping.CompiledTargetRaw,
+                mapping => new N64CompiledSfxDynamicTargetRule(
+                    mapping.CompiledTargetRaw,
+                    selectorBasis,
+                    [
+                        new N64CompiledSfxDynamicAliasCase(
+                            $"{selectorBasis} == 0",
+                            mapping.CompiledTargetRaw & ~ThpsStateDependentTargetFlagsMask),
+                        new N64CompiledSfxDynamicAliasCase(
+                            $"{selectorBasis} != 0",
+                            mapping.AlternateTargetRaw)
+                    ]))
+            .ToFrozenDictionary();
+    }
 
     public static bool TryResolve(
         ReadOnlySpan<byte> bootData,
@@ -493,7 +693,10 @@ public static class N64CompiledSfxAliasMapResolver
                     Thps2DynamicOverrides,
                     NoContextualResolutions,
                     Thps2PinnedEvidenceRanges,
-                    Thps2CueOwnerLayout);
+                    Thps2CueOwnerLayout,
+                    routingFlagsMask: ThpsRoutingFlagsMask,
+                    stateDependentTargetFlagsMask: ThpsStateDependentTargetFlagsMask,
+                    dynamicTargetRules: Thps2DynamicTargets);
                 return true;
             case N64SoundToolsRuntimeProfileResolver.Thps3BootSha256:
                 map = ResolveForEvidence(
@@ -509,7 +712,10 @@ public static class N64CompiledSfxAliasMapResolver
                     Thps3EffectCount,
                     effectCount,
                     NoDynamicOverrides,
-                    pinnedEvidenceRanges: Thps3PinnedEvidenceRanges);
+                    pinnedEvidenceRanges: Thps3PinnedEvidenceRanges,
+                    routingFlagsMask: ThpsRoutingFlagsMask,
+                    stateDependentTargetFlagsMask: ThpsStateDependentTargetFlagsMask,
+                    dynamicTargetRules: Thps3DynamicTargets);
                 return true;
             case N64SoundToolsRuntimeProfileResolver.SpiderManBootSha256:
                 map = ResolvePackedForEvidence(
@@ -556,7 +762,10 @@ public static class N64CompiledSfxAliasMapResolver
         IReadOnlyDictionary<N64CompiledSfxCueContextKey, N64CompiledSfxCueContextResolution>?
             contextualResolutions = null,
         IReadOnlyList<N64CompiledSfxEvidenceRange>? pinnedEvidenceRanges = null,
-        N64CompiledSfxCueOwnerLayout? cueOwnerLayout = null) =>
+        N64CompiledSfxCueOwnerLayout? cueOwnerLayout = null,
+        uint routingFlagsMask = DefaultPackedHighBitsMask,
+        uint stateDependentTargetFlagsMask = 0,
+        IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>? dynamicTargetRules = null) =>
         ResolvePackedForEvidence(
             bootData,
             build,
@@ -573,12 +782,14 @@ public static class N64CompiledSfxAliasMapResolver
             ushort.MaxValue,
             ushort.MaxValue,
             EffectIndexMask,
-            RoutingFlagsMask,
+            routingFlagsMask,
             allowedRoutingFlagsRaw: null,
             pinnedEvidenceRanges: pinnedEvidenceRanges ?? [],
             contextualResolutions: contextualResolutions ?? NoContextualResolutions,
             dynamicOverrideRules: dynamicOverrideRules,
-            cueOwnerLayout: cueOwnerLayout);
+            cueOwnerLayout: cueOwnerLayout,
+            stateDependentTargetFlagsMask: stateDependentTargetFlagsMask,
+            dynamicTargetRules: dynamicTargetRules);
 
     internal static N64CompiledSfxAliasMap ResolvePackedForEvidence(
         ReadOnlySpan<byte> bootData,
@@ -602,7 +813,9 @@ public static class N64CompiledSfxAliasMapResolver
         IReadOnlyDictionary<N64CompiledSfxCueContextKey, N64CompiledSfxCueContextResolution>
             contextualResolutions,
         IReadOnlyDictionary<uint, N64CompiledSfxDynamicAliasRule> dynamicOverrideRules,
-        N64CompiledSfxCueOwnerLayout? cueOwnerLayout = null)
+        N64CompiledSfxCueOwnerLayout? cueOwnerLayout = null,
+        uint stateDependentTargetFlagsMask = 0,
+        IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>? dynamicTargetRules = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(build);
         ArgumentException.ThrowIfNullOrWhiteSpace(expectedBootSha256);
@@ -611,6 +824,7 @@ public static class N64CompiledSfxAliasMapResolver
         ArgumentNullException.ThrowIfNull(pinnedEvidenceRanges);
         ArgumentNullException.ThrowIfNull(contextualResolutions);
         ArgumentNullException.ThrowIfNull(dynamicOverrideRules);
+        dynamicTargetRules ??= NoDynamicTargets;
         ArgumentOutOfRangeException.ThrowIfNegative(lookupRoutineOffset);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(lookupRoutineLength);
         ArgumentOutOfRangeException.ThrowIfNegative(tableOffset);
@@ -625,6 +839,12 @@ public static class N64CompiledSfxAliasMapResolver
         Require(effectIndexMask != 0, "compiled SFX alias effect-index mask is empty");
         Require((effectIndexMask & routingFlagsMask) == 0,
             "compiled SFX alias effect and routing masks overlap");
+        Require((effectIndexMask & stateDependentTargetFlagsMask) == 0,
+            "compiled SFX alias effect and state-dependent target masks overlap");
+        Require((routingFlagsMask & stateDependentTargetFlagsMask) == 0,
+            "compiled SFX alias routing and state-dependent target masks overlap");
+        Require((stateDependentTargetFlagsMask == 0) == (dynamicTargetRules.Count == 0),
+            "compiled SFX alias state-dependent target mask and rule set disagree");
         if (allowedRoutingFlagsRaw != null)
         {
             Require(allowedRoutingFlagsRaw.Count != 0,
@@ -676,10 +896,30 @@ public static class N64CompiledSfxAliasMapResolver
                 effectIndexMask,
                 routingFlagsMask,
                 allowedRoutingFlagsRaw,
-                actualEffectCount);
+                actualEffectCount,
+                stateDependentTargetFlagsMask);
         }
 
         var frozenDynamicRules = dynamicOverrideRules
+            .ToDictionary(
+                static pair => pair.Key,
+                static pair => pair.Value with { Cases = pair.Value.Cases.ToArray() })
+            .ToFrozenDictionary();
+
+        foreach (var (compiledTargetRaw, rule) in dynamicTargetRules)
+        {
+            ValidateDynamicTargetRule(
+                compiledTargetRaw,
+                rule,
+                explicitNoTargetRaw,
+                effectIndexMask,
+                routingFlagsMask,
+                stateDependentTargetFlagsMask,
+                allowedRoutingFlagsRaw,
+                actualEffectCount);
+        }
+
+        var frozenDynamicTargetRules = dynamicTargetRules
             .ToDictionary(
                 static pair => pair.Key,
                 static pair => pair.Value with { Cases = pair.Value.Cases.ToArray() })
@@ -728,7 +968,8 @@ public static class N64CompiledSfxAliasMapResolver
                     routingFlagsMask,
                     allowedRoutingFlagsRaw,
                     actualEffectCount,
-                    $"compiled SFX contextual alias {contextual.Alias}");
+                    $"compiled SFX contextual alias {contextual.Alias}",
+                    stateDependentTargetFlagsMask);
                 Require(globalTargets.Contains(contextualTarget),
                     $"compiled SFX contextual alias {contextual.Alias} target is absent from its global branch");
             }
@@ -741,7 +982,8 @@ public static class N64CompiledSfxAliasMapResolver
                     effectIndexMask,
                     routingFlagsMask,
                     allowedRoutingFlagsRaw,
-                    actualEffectCount);
+                    actualEffectCount,
+                    stateDependentTargetFlagsMask);
                 Require(contextual.StateDependentRule!.Cases
                         .Where(static item => item.CompiledTargetRaw.HasValue)
                         .All(item => globalTargets.Contains(item.CompiledTargetRaw!.Value)),
@@ -775,10 +1017,27 @@ public static class N64CompiledSfxAliasMapResolver
                     routingFlagsMask,
                     allowedRoutingFlagsRaw,
                     actualEffectCount,
-                    $"compiled SFX alias {index}");
+                    $"compiled SFX alias {index}",
+                    stateDependentTargetFlagsMask);
             }
             entries[index] = raw;
         }
+
+        var referencedDynamicTargets = entries
+            .Where((raw, index) =>
+                !frozenDynamicRules.ContainsKey((uint)index) &&
+                raw != explicitNoTargetRaw &&
+                (raw & stateDependentTargetFlagsMask) != 0)
+            .Concat(frozenDynamicRules.Values
+                .SelectMany(static rule => rule.Cases)
+                .Where(static item => item.CompiledTargetRaw.HasValue)
+                .Select(static item => item.CompiledTargetRaw!.Value)
+                .Where(raw =>
+                    raw != explicitNoTargetRaw &&
+                    (raw & stateDependentTargetFlagsMask) != 0))
+            .ToHashSet();
+        Require(referencedDynamicTargets.SetEquals(frozenDynamicTargetRules.Keys),
+            "compiled SFX state-dependent target rules do not exactly cover referenced flagged targets");
 
         return new N64CompiledSfxAliasMap(
             build,
@@ -795,11 +1054,13 @@ public static class N64CompiledSfxAliasMapResolver
             explicitNoTargetRaw,
             effectIndexMask,
             routingFlagsMask,
+            stateDependentTargetFlagsMask,
             allowedRoutingFlagsRaw?.ToFrozenSet(),
             frozenEvidenceRanges,
             cueOwnerLayout,
             frozenContextualResolutions,
             frozenDynamicRules,
+            frozenDynamicTargetRules,
             entries);
     }
 
@@ -899,13 +1160,15 @@ public static class N64CompiledSfxAliasMapResolver
         uint routingFlagsMask,
         IReadOnlySet<uint>? allowedRoutingFlagsRaw,
         int effectCount,
-        string context)
+        string context,
+        uint stateDependentTargetFlagsMask = 0)
     {
         if (raw == explicitNoTargetRaw)
             return;
 
         var routingFlags = raw & routingFlagsMask;
-        Require((raw & ~(effectIndexMask | routingFlagsMask)) == 0,
+        Require((raw & ~(effectIndexMask | routingFlagsMask |
+                         stateDependentTargetFlagsMask)) == 0,
             $"{context} target 0x{raw:X8} has bits outside its pinned encoding");
         Require(allowedRoutingFlagsRaw == null || allowedRoutingFlagsRaw.Contains(routingFlags),
             $"{context} target 0x{raw:X8} has unsupported routing flags 0x{routingFlags:X8}");
@@ -921,7 +1184,8 @@ public static class N64CompiledSfxAliasMapResolver
         uint effectIndexMask,
         uint routingFlagsMask,
         IReadOnlySet<uint>? allowedRoutingFlagsRaw,
-        int effectCount)
+        int effectCount,
+        uint stateDependentTargetFlagsMask = 0)
     {
         Require(rule.Alias == alias,
             $"compiled SFX dynamic rule key {alias} does not match rule alias {rule.Alias}");
@@ -945,7 +1209,60 @@ public static class N64CompiledSfxAliasMapResolver
                 routingFlagsMask,
                 allowedRoutingFlagsRaw,
                 effectCount,
-                $"compiled SFX dynamic alias {alias}");
+                $"compiled SFX dynamic alias {alias}",
+                stateDependentTargetFlagsMask);
+        }
+    }
+
+    private static void ValidateDynamicTargetRule(
+        uint compiledTargetRaw,
+        N64CompiledSfxDynamicTargetRule rule,
+        uint explicitNoTargetRaw,
+        uint effectIndexMask,
+        uint routingFlagsMask,
+        uint stateDependentTargetFlagsMask,
+        IReadOnlySet<uint>? allowedRoutingFlagsRaw,
+        int effectCount)
+    {
+        Require(rule.CompiledTargetRaw == compiledTargetRaw,
+            $"compiled SFX dynamic target rule key 0x{compiledTargetRaw:X8} does not " +
+            $"match rule target 0x{rule.CompiledTargetRaw:X8}");
+        Require(compiledTargetRaw != explicitNoTargetRaw &&
+                (compiledTargetRaw & stateDependentTargetFlagsMask) != 0,
+            $"compiled SFX dynamic target rule 0x{compiledTargetRaw:X8} has no state flag");
+        Require(!string.IsNullOrWhiteSpace(rule.SelectorBasis),
+            $"compiled SFX dynamic target 0x{compiledTargetRaw:X8} has no selector basis");
+        Require(rule.Cases.Count != 0,
+            $"compiled SFX dynamic target 0x{compiledTargetRaw:X8} has no state cases");
+        Require(rule.Cases.All(static item =>
+                !string.IsNullOrWhiteSpace(item.Condition) && item.CompiledTargetRaw.HasValue),
+            $"compiled SFX dynamic target 0x{compiledTargetRaw:X8} has an incomplete state case");
+        Require(rule.Cases.Select(static item => item.Condition)
+                    .Distinct(StringComparer.Ordinal).Count() == rule.Cases.Count,
+            $"compiled SFX dynamic target 0x{compiledTargetRaw:X8} repeats a case condition");
+        ValidateTarget(
+            compiledTargetRaw,
+            explicitNoTargetRaw,
+            effectIndexMask,
+            routingFlagsMask,
+            allowedRoutingFlagsRaw,
+            effectCount,
+            $"compiled SFX dynamic target rule 0x{compiledTargetRaw:X8}",
+            stateDependentTargetFlagsMask);
+        foreach (var item in rule.Cases)
+        {
+            var target = item.CompiledTargetRaw!.Value;
+            Require(target == explicitNoTargetRaw ||
+                    (target & stateDependentTargetFlagsMask) == 0,
+                $"compiled SFX dynamic target 0x{compiledTargetRaw:X8} nests a state flag");
+            ValidateTarget(
+                target,
+                explicitNoTargetRaw,
+                effectIndexMask,
+                routingFlagsMask,
+                allowedRoutingFlagsRaw,
+                effectCount,
+                $"compiled SFX dynamic target 0x{compiledTargetRaw:X8} case");
         }
     }
 

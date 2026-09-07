@@ -12,7 +12,7 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 internal static class N64SfxCueBankJsonExporter
 {
     internal const string SchemaName = "neversoft.n64.sfxCueBanks";
-    internal const int CurrentSchemaVersion = 3;
+    internal const int CurrentSchemaVersion = 4;
     internal const string ExplicitFileSelection = "explicitFile";
     internal const string StrictRomStructuralScanSelection = "strictRomStructuralScan";
 
@@ -22,29 +22,6 @@ internal static class N64SfxCueBankJsonExporter
         WriteIndented = true,
         TypeInfoResolver = new DefaultJsonTypeInfoResolver()
     };
-
-    internal static void Write(
-        string outputPath,
-        string inputSource,
-        string selectionBasis,
-        IReadOnlyList<N64SfxCueBankSource> banks,
-        N64CompiledSfxAliasMap? compiledAliasMap = null,
-        N64SfxCueEffectBankBindingProvenance? effectBankBinding = null)
-    {
-        // Materialize the complete document before creating a directory or
-        // opening the destination. Callers likewise resolve every source bank
-        // before entering this method.
-        var json = Serialize(
-            inputSource,
-            selectionBasis,
-            banks,
-            compiledAliasMap,
-            effectBankBinding);
-        var directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
-            Directory.CreateDirectory(directory);
-        File.WriteAllText(outputPath, json);
-    }
 
     internal static string Serialize(
         string inputSource,
@@ -113,6 +90,8 @@ internal static class N64SfxCueBankJsonExporter
                     ExplicitNoTargetRaw = compiledAliasMap.ExplicitNoTargetRaw,
                     EffectIndexMask = compiledAliasMap.EffectIndexMask,
                     RoutingFlagsMask = compiledAliasMap.RoutingFlagsMask,
+                    StateDependentTargetFlagsMask =
+                        compiledAliasMap.StateDependentTargetFlagsMask,
                     AllowedRoutingFlagsRaw = compiledAliasMap.AllowedRoutingFlagsRaw?
                         .Order()
                         .ToArray(),
@@ -168,10 +147,19 @@ internal static class N64SfxCueBankJsonExporter
                     StateDependentRules = compiledAliasMap.DynamicOverrideRules.Values
                         .OrderBy(static rule => rule.Alias)
                         .Select(rule => ToManifest(compiledAliasMap, rule))
+                        .ToArray(),
+                    StateDependentTargetRules = compiledAliasMap.DynamicTargetRules.Values
+                        .OrderBy(static rule => rule.CompiledTargetRaw)
+                        .Select(rule => ToManifest(compiledAliasMap, rule))
                         .ToArray()
                 },
+            CueFieldSemanticsBasis = compiledAliasMap == null
+                ? "auditedN64FamilyConsumersNotInputPinned"
+                : "exactBootSha256CueParserAndPlaybackConsumers",
             SampleRate = null,
-            PitchApplicationStatus = "notApplied",
+            FalloffApplicationStatus = "notApplied",
+            VolumeApplicationStatus = "notApplied",
+            RoutingApplicationStatus = "notExecuted",
             PlaybackStatus = "notExecuted",
             Banks = orderedBanks
         };
@@ -210,7 +198,7 @@ internal static class N64SfxCueBankJsonExporter
                     ProgramRaw = record.ProgramRaw,
                     CategoryRaw = record.CategoryRaw,
                     NoteRaw = record.NoteRaw,
-                    PitchRaw = record.PitchRaw,
+                    FalloffRaw = record.FalloffRaw,
                     VolumeRaw = record.VolumeRaw,
                     AliasRaw = record.AliasRaw,
                     PadRaw = record.PadRaw.Select(static value => (int)value).ToArray(),
@@ -262,6 +250,38 @@ internal static class N64SfxCueBankJsonExporter
             }).ToArray()
         };
 
+    private static StateDependentTargetRuleManifest ToManifest(
+        N64CompiledSfxAliasMap map,
+        N64CompiledSfxDynamicTargetRule rule) =>
+        new()
+        {
+            CompiledTargetRaw = rule.CompiledTargetRaw,
+            SelectorBasis = rule.SelectorBasis,
+            Cases = rule.Cases.Select(item => ToManifest(map, item)).ToArray()
+        };
+
+    private static StateDependentCaseManifest ToManifest(
+        N64CompiledSfxAliasMap map,
+        N64CompiledSfxDynamicAliasCase item) =>
+        new()
+        {
+            Condition = item.Condition,
+            CompiledTargetRaw = item.CompiledTargetRaw,
+            Outcome = item.CompiledTargetRaw switch
+            {
+                null => StateDependentCaseManifest.NotEstablishedOutcome,
+                var outcomeTarget when outcomeTarget == map.ExplicitNoTargetRaw =>
+                    "explicitNoTarget",
+                _ => "target"
+            },
+            BfxEffectIndex = item.CompiledTargetRaw is { } effectTarget
+                ? map.DecodeEffectIndex(effectTarget)
+                : null,
+            RoutingFlagsRaw = item.CompiledTargetRaw is { } routedTarget
+                ? map.DecodeRoutingFlags(routedTarget)
+                : null
+        };
+
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -278,8 +298,11 @@ internal static class N64SfxCueBankJsonExporter
         public required int StateDependentUnknownCount { get; init; }
         public required int OutsidePinnedTableCount { get; init; }
         public required CompiledAliasMapManifest? CompiledAliasMap { get; init; }
+        public required string CueFieldSemanticsBasis { get; init; }
         public required int? SampleRate { get; init; }
-        public required string PitchApplicationStatus { get; init; }
+        public required string FalloffApplicationStatus { get; init; }
+        public required string VolumeApplicationStatus { get; init; }
+        public required string RoutingApplicationStatus { get; init; }
         public required string PlaybackStatus { get; init; }
         public required BankManifest[] Banks { get; init; }
     }
@@ -305,7 +328,7 @@ internal static class N64SfxCueBankJsonExporter
         public required byte ProgramRaw { get; init; }
         public required byte CategoryRaw { get; init; }
         public required byte NoteRaw { get; init; }
-        public required ushort PitchRaw { get; init; }
+        public required ushort FalloffRaw { get; init; }
         public required ushort VolumeRaw { get; init; }
         public required uint AliasRaw { get; init; }
         public required int[] PadRaw { get; init; }
@@ -332,12 +355,14 @@ internal static class N64SfxCueBankJsonExporter
         public required uint ExplicitNoTargetRaw { get; init; }
         public required uint EffectIndexMask { get; init; }
         public required uint RoutingFlagsMask { get; init; }
+        public required uint StateDependentTargetFlagsMask { get; init; }
         public required uint[]? AllowedRoutingFlagsRaw { get; init; }
         public required EvidenceRangeManifest[] PinnedEvidenceRanges { get; init; }
         public required CueOwnerLayoutManifest? CueOwnerLayout { get; init; }
         public required ContextualResolutionManifest[] ContextualResolutions { get; init; }
         public required uint[] DynamicOverrideAliases { get; init; }
         public required StateDependentRuleManifest[] StateDependentRules { get; init; }
+        public required StateDependentTargetRuleManifest[] StateDependentTargetRules { get; init; }
     }
 
     private sealed class EffectBankBindingManifest
@@ -401,6 +426,13 @@ internal static class N64SfxCueBankJsonExporter
     private sealed class StateDependentRuleManifest
     {
         public required uint Alias { get; init; }
+        public required string SelectorBasis { get; init; }
+        public required StateDependentCaseManifest[] Cases { get; init; }
+    }
+
+    private sealed class StateDependentTargetRuleManifest
+    {
+        public required uint CompiledTargetRaw { get; init; }
         public required string SelectorBasis { get; init; }
         public required StateDependentCaseManifest[] Cases { get; init; }
     }

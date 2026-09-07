@@ -1,6 +1,4 @@
-using System.Buffers.Binary;
 using System.Globalization;
-using System.Security.Cryptography;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.N64;
@@ -9,6 +7,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
 {
+    private static readonly int[] NoTargetAliases = [0x13C, 0x156, 0x157, 0x158];
+
     [Fact]
     public void Resolve_SignedPtrDetuneInitialNotePitchAndLoop_AreExact()
     {
@@ -94,30 +94,26 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void FinalRomCorpus_AllEffectsResolveAndSelectedLoopWavsCarryExactMetadata()
+    public void FinalRomCorpus_AllEffectsResolveAndSelectedLoopsCarryExactMetadata()
     {
         CorpusExpected[] expectations =
         [
             new("Tony Hawk's Pro Skater (2000-2-29, N64 - Final)",
                 "Tony Hawk's Pro Skater (USA).z64", 2_176, 143, 33, 178,
                 76, 33, "-12:178", "11024:178", 0, 11, 16, 21_852, 11_024,
-                21_872, "210E2FEDFADC5A7359D74F07896EA5D0F738C9B55CC78214C89BF4D7F3604A54",
                 0, 0, 0),
             new("Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
                 "Tony Hawk's Pro Skater 2 (USA).z64", 3_995, 379, 72, 322,
                 67, 67, "0:322", "22047:322", 4, 4, 16, 22_676, 22_047,
-                22_688, "5535CD1B61A8918D72A0B51CF36C1E86D7812ACC9AAFF660584035FCFD4CEC35",
-                622, 34, 15),
+                589, 34, 48),
             new("Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)",
                 "Tony Hawk's Pro Skater 3 (USA).z64", 3_346, 257, 50, 186,
                 49, 49, "0:186", "22047:186", 2, 73, 16, 23_886, 22_047,
-                23_888, "C976338AFDB6BF5FE6726B3185534AB560116347300AD417A12858CF80AE33CA",
-                542, 30, 0),
+                510, 30, 32),
             new("Spider-Man (2000-11-21, N64 - Final)",
                 "Spider-Man (USA).z64", 4_347, 996, 165, 994,
                 167, 165, "-15:1,-12:510,-11:483", "9270:1,11024:510,11679:483",
                 0, 0, 16, 12_390, 11_679,
-                12_400, "F554DAA150D323948B982A5B65E779274F75FCF031DFD3FD7CA4B535A646E7C0",
                 1_696, 233, 0)
         ];
 
@@ -130,7 +126,6 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
         var totalCueBanks = 0;
         var totalCues = 0;
 
-        using var temp = new TempDirectory();
         foreach (var expected in expectations)
         {
             var romPath = paths.FindSampleFile(expected.Build, expected.Rom);
@@ -235,7 +230,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                 if (expected.Rom == "Tony Hawk's Pro Skater 2 (USA).z64")
                     AssertThps2RuntimeCueRules(map, cueBanks);
                 else if (expected.Rom == "Tony Hawk's Pro Skater 3 (USA).z64")
-                    AssertThps3NoTargetCells(map);
+                    AssertThps3NoTargetCells(map, cueBanks);
                 else
                     AssertSpiderManPackedAliasMap(map);
                 var resolutions = cueBanks.SelectMany(source =>
@@ -257,9 +252,9 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                     expected.Rom switch
                     {
                         "Tony Hawk's Pro Skater 2 (USA).z64" =>
-                            "0000:410,0400:11,0800:145,1000:3,2000:14,4000:6,8000:33,NO_TARGET:34",
+                            "0000:410,0400:11,0800:145,1000:3,2000:14,4000:6,NO_TARGET:34",
                         "Tony Hawk's Pro Skater 3 (USA).z64" =>
-                            "0000:321,0400:5,0800:174,2000:6,4000:4,8000:32,NO_TARGET:30",
+                            "0000:321,0400:5,0800:174,2000:6,4000:4,NO_TARGET:30",
                         _ => "0000:1534,20000:102,40000:54,80000:6,NO_TARGET:233"
                     },
                     Histogram(resolutions
@@ -269,19 +264,6 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                             ? "NO_TARGET"
                             : $"{resolution.RoutingFlagsRaw!.Value:X4}")));
             }
-
-            var output = Path.Combine(temp.Path, $"{expected.SelectedEffect}-{expected.Rom}.wav");
-            Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelection(
-                romPath!, wavePath: null, waveIndex: null,
-                effectIndex: expected.SelectedEffect, sampleRate: null,
-                output, TestContext.Current.CancellationToken));
-            AssertSelectedWav(
-                output,
-                expected.WavRate,
-                expected.LoopStart,
-                expected.LoopEndExclusive - 1,
-                expected.DecodedSamples,
-                expected.PcmSha256);
 
             totalAssets += assets.Count;
             totalWaves += bank.PointerBank.Waves.Count;
@@ -308,7 +290,31 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
         N64CompiledSfxAliasMap map,
         IReadOnlyList<N64SfxCueBankSource> cueBanks)
     {
-        Assert.Equal(8, map.PinnedEvidenceRanges.Count);
+        Assert.Equal(16, map.PinnedEvidenceRanges.Count);
+        AssertTargetStateRules(
+            map,
+            cueBanks,
+            "u32@(manager 800DBDA0 + 0x1DC)",
+            new Dictionary<uint, uint>
+            {
+                [0x80C6] = 0x0059,
+                [0x80C9] = 0x004C,
+                [0x80CA] = 0x004D,
+                [0x80CB] = 0x004E,
+                [0x80CC] = 0x004D,
+                [0x80CD] = 0x004F,
+                [0x80CE] = 0x0050,
+                [0x80CF] = 0x005C,
+                [0x80D0] = 0x005B,
+                [0x80D1] = 0x005C
+            },
+            33,
+            0x13B5C,
+            0x8C,
+            "749BB33BC884E62E0D2C66496D2BAE1059FF42927A6531B63A9127684A3AE893",
+            0x418,
+            0x30,
+            "CA16C59F4E04749AAFBCD28547A00EB4694526A86EA871286D441F61023D1403");
         var cueParser = Assert.Single(map.PinnedEvidenceRanges,
             static evidence => evidence.Purpose.StartsWith("cue parser:", StringComparison.Ordinal));
         Assert.Equal(0x12EAC, cueParser.Offset);
@@ -360,14 +366,40 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
         Assert.Contains(map.DynamicOverrideRules[0x158].Cases,
             static branch => branch.CompiledTargetRaw == null);
         Assert.Equal(0x0023u, map.StaticTableRaw[0xF4]);
-        Assert.All(new[] { 0x13C, 0x156, 0x157, 0x158 },
+        Assert.All(NoTargetAliases,
             alias => Assert.Equal((uint)ushort.MaxValue, map.StaticTableRaw[alias]));
     }
 
-    private static void AssertThps3NoTargetCells(N64CompiledSfxAliasMap map)
+    private static void AssertThps3NoTargetCells(
+        N64CompiledSfxAliasMap map,
+        IReadOnlyList<N64SfxCueBankSource> cueBanks)
     {
         Assert.Null(map.CueOwnerLayout);
-        Assert.Equal(7, map.PinnedEvidenceRanges.Count);
+        Assert.Equal(14, map.PinnedEvidenceRanges.Count);
+        AssertTargetStateRules(
+            map,
+            cueBanks,
+            "u32@(manager 800E0B50 + 0x1DC)",
+            new Dictionary<uint, uint>
+            {
+                [0x8045] = 0x0048,
+                [0x8046] = 0x0048,
+                [0x8047] = 0x0033,
+                [0x806A] = 0x0034,
+                [0x806B] = 0x0034,
+                [0x806C] = 0x0035,
+                [0x806D] = 0x0035,
+                [0x806E] = 0x0035,
+                [0x8071] = 0x0038,
+                [0x80B7] = 0x0000
+            },
+            expectedCueCount: 32,
+            0x126C4,
+            0x74,
+            "7517D64E80D528F2C53D3D1731DF19E95FEA7CE36BCC8C7E7D28660E8C3837E9",
+            0x3D8,
+            0xB4,
+            "317C1000D2947411AF6F525270210342FB1BD5AE2FBAEDC11184DDCB7C9270F7");
         var cueParser = Assert.Single(map.PinnedEvidenceRanges,
             static evidence => evidence.Purpose.StartsWith("cue parser:", StringComparison.Ordinal));
         Assert.Equal(0x11A48, cueParser.Offset);
@@ -376,14 +408,89 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
             cueParser.Sha256);
         Assert.Empty(map.DynamicOverrideRules);
         Assert.Empty(map.ContextualResolutions);
-        Assert.All(new[] { 0x13C, 0x156, 0x157, 0x158 },
+        Assert.All(NoTargetAliases,
             alias => Assert.Equal((uint)ushort.MaxValue, map.StaticTableRaw[alias]));
+    }
+
+    private static void AssertTargetStateRules(
+        N64CompiledSfxAliasMap map,
+        IReadOnlyList<N64SfxCueBankSource>? cueBanks,
+        string selectorBasis,
+        IReadOnlyDictionary<uint, uint> expectedAlternates,
+        int? expectedCueCount,
+        int helperOffset,
+        int helperLength,
+        string helperSha256,
+        int tableOffset,
+        int tableLength,
+        string tableSha256)
+    {
+        Assert.Equal(0x7C00u, map.RoutingFlagsMask);
+        Assert.Equal(0x8000u, map.StateDependentTargetFlagsMask);
+        Assert.Equal(expectedAlternates.Keys.Order(), map.DynamicTargetRules.Keys.Order());
+        foreach (var (raw, alternate) in expectedAlternates)
+        {
+            var rule = map.DynamicTargetRules[raw];
+            Assert.Equal(raw, rule.CompiledTargetRaw);
+            Assert.Equal(selectorBasis, rule.SelectorBasis);
+            Assert.Collection(rule.Cases,
+                item =>
+                {
+                    Assert.Equal($"{selectorBasis} == 0", item.Condition);
+                    Assert.Equal(raw & ~0x8000u, item.CompiledTargetRaw);
+                },
+                item =>
+                {
+                    Assert.Equal($"{selectorBasis} != 0", item.Condition);
+                    Assert.Equal(alternate, item.CompiledTargetRaw);
+                });
+            Assert.Null(map.DecodeEffectIndex(raw));
+            Assert.Null(map.DecodeRoutingFlags(raw));
+        }
+
+        var helper = Assert.Single(map.PinnedEvidenceRanges,
+            evidence => evidence.Offset == helperOffset);
+        Assert.Equal(N64CompiledSfxAliasMapResolver.CodeEvidenceKind, helper.Kind);
+        Assert.Equal(helperLength, helper.Length);
+        Assert.Equal(helperSha256, helper.Sha256);
+        var table = Assert.Single(map.PinnedEvidenceRanges,
+            evidence => evidence.Offset == tableOffset);
+        Assert.Equal(N64CompiledSfxAliasMapResolver.DataEvidenceKind, table.Kind);
+        Assert.Equal(tableLength, table.Length);
+        Assert.Equal(tableSha256, table.Sha256);
+
+        if (cueBanks == null || expectedCueCount == null)
+            return;
+        var targetStateCues = cueBanks
+            .SelectMany(static source => source.Bank.Records.Select(record => (source, record)))
+            .Select(item => map.Resolve(
+                item.record.AliasRaw,
+                item.source.Source,
+                item.source.Bank.SerializedSha256))
+            .Where(static resolution =>
+                resolution.Status == N64CompiledSfxAliasMapResolver.DynamicOverrideStatus &&
+                resolution.ResolutionBasis ==
+                    N64CompiledSfxAliasMapResolver.ExecutableTargetStateBranchBasis &&
+                resolution.CompiledTargetRaw.HasValue &&
+                (resolution.CompiledTargetRaw.Value & 0x8000) != 0)
+            .ToArray();
+        Assert.Equal(expectedCueCount.Value, targetStateCues.Length);
+        Assert.All(targetStateCues, static resolution =>
+        {
+            Assert.Equal(N64CompiledSfxAliasMapResolver.DynamicOverrideStatus, resolution.Status);
+            Assert.Equal(N64CompiledSfxAliasMapResolver.ExecutableTargetStateBranchBasis,
+                resolution.ResolutionBasis);
+            Assert.Null(resolution.EffectIndex);
+            Assert.NotNull(resolution.DynamicRule);
+        });
     }
 
     private static void AssertSpiderManPackedAliasMap(N64CompiledSfxAliasMap map)
     {
         Assert.Null(map.CueOwnerLayout);
-        Assert.Equal(4, map.PinnedEvidenceRanges.Count);
+        Assert.Equal(12, map.PinnedEvidenceRanges.Count);
+        Assert.Equal(0u, map.StateDependentTargetFlagsMask);
+        Assert.Empty(map.DynamicTargetRules);
         var directHelper = Assert.Single(map.PinnedEvidenceRanges,
             static evidence => evidence.Purpose.StartsWith("direct full-u32", StringComparison.Ordinal));
         Assert.Equal(0x1A2F8, directHelper.Offset);
@@ -429,34 +536,6 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                 group.Key,
                 group.Count())));
 
-    private static void AssertSelectedWav(
-        string path,
-        int expectedRate,
-        uint expectedLoopStart,
-        uint expectedLoopEndInclusive,
-        int expectedDecodedSamples,
-        string expectedPcmSha256)
-    {
-        var wav = File.ReadAllBytes(path);
-        Assert.Equal("RIFF"u8.ToArray(), wav[..4]);
-        Assert.Equal(wav.Length - 8, BinaryPrimitives.ReadInt32LittleEndian(wav.AsSpan(4)));
-        Assert.Equal(expectedRate, BinaryPrimitives.ReadInt32LittleEndian(wav.AsSpan(24)));
-        var dataSize = BinaryPrimitives.ReadInt32LittleEndian(wav.AsSpan(40));
-        Assert.Equal(expectedDecodedSamples * sizeof(short), dataSize);
-        Assert.Equal(expectedPcmSha256,
-            Convert.ToHexString(SHA256.HashData(wav.AsSpan(44, dataSize))));
-        var samplerOffset = checked(44 + dataSize);
-        Assert.Equal("smpl"u8.ToArray(), wav[samplerOffset..(samplerOffset + 4)]);
-        Assert.Equal(60u, BinaryPrimitives.ReadUInt32LittleEndian(wav.AsSpan(samplerOffset + 4)));
-        Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(wav.AsSpan(samplerOffset + 36)));
-        Assert.Equal(expectedLoopStart,
-            BinaryPrimitives.ReadUInt32LittleEndian(wav.AsSpan(samplerOffset + 52)));
-        Assert.Equal(expectedLoopEndInclusive,
-            BinaryPrimitives.ReadUInt32LittleEndian(wav.AsSpan(samplerOffset + 56)));
-        Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(wav.AsSpan(samplerOffset + 64)));
-        Assert.Equal(samplerOffset + 68, wav.Length);
-    }
-
     private sealed record CorpusExpected(
         string Build,
         string Rom,
@@ -473,28 +552,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
         uint LoopStart,
         uint LoopEndExclusive,
         int WavRate,
-        int DecodedSamples,
-        string PcmSha256,
         int ResolvedCueTargets,
         int ExplicitNoTargetCues,
         int DynamicCueTargets);
-
-    private sealed class TempDirectory : IDisposable
-    {
-        public TempDirectory()
-        {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(),
-                "nmt-n64-effect-playback-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(Path);
-        }
-
-        public string Path { get; }
-
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
-        }
-    }
 }

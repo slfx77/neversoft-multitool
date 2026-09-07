@@ -16,18 +16,6 @@ internal static class N64SoundToolsRuntimeProfileJsonExporter
         TypeInfoResolver = new DefaultJsonTypeInfoResolver()
     };
 
-    internal static void Write(
-        string outputPath,
-        string inputSource,
-        N64SoundToolsRuntimeProfile profile)
-    {
-        var json = Serialize(inputSource, profile);
-        var directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
-            Directory.CreateDirectory(directory);
-        File.WriteAllText(outputPath, json);
-    }
-
     internal static string Serialize(
         string inputSource,
         N64SoundToolsRuntimeProfile profile)

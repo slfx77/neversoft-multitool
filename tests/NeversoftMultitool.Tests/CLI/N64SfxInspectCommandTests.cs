@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Audio;
@@ -20,8 +21,8 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         RomManifestExpectations() => new()
     {
         { Thps1N64Build, Thps1N64Rom, 0, 0, "unresolved", 0, 0, 0, false },
-        { Thps2N64Build, Thps2N64Rom, 14, 671, "partialStateDependentOutcomeNotEstablished", 622, 34, 15, true },
-        { Thps3N64Build, Thps3N64Rom, 14, 572, "resolvedIncludingExplicitNoTarget", 542, 30, 0, true },
+        { Thps2N64Build, Thps2N64Rom, 14, 671, "partialStateDependentOutcomeNotEstablished", 589, 34, 48, true },
+        { Thps3N64Build, Thps3N64Rom, 14, 572, "resolvedIncludingStateDependentChoicesAndExplicitNoTarget", 510, 30, 32, true },
         { SpiderN64Build, SpiderN64Rom, 55, 1_929, "resolvedIncludingExplicitNoTarget", 1_696, 233, 0, true }
     };
 
@@ -63,17 +64,28 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         using (var json = JsonDocument.Parse(File.ReadAllText(output)))
         {
             var root = json.RootElement;
+            Assert.Equal(4, root.GetProperty("schemaVersion").GetInt32());
             Assert.Equal("cue.sfx.n64", root.GetProperty("inputSource").GetString());
             Assert.Equal("explicitFile", root.GetProperty("selectionBasis").GetString());
             Assert.Equal(1, root.GetProperty("bankCount").GetInt32());
             Assert.Equal(1, root.GetProperty("recordCount").GetInt32());
             Assert.Equal("unresolved", root.GetProperty("cueMappingStatus").GetString());
             Assert.Equal(JsonValueKind.Null, root.GetProperty("compiledAliasMap").ValueKind);
+            Assert.Equal("auditedN64FamilyConsumersNotInputPinned",
+                root.GetProperty("cueFieldSemanticsBasis").GetString());
+            Assert.Equal("notApplied",
+                root.GetProperty("falloffApplicationStatus").GetString());
+            Assert.Equal("notApplied",
+                root.GetProperty("volumeApplicationStatus").GetString());
+            Assert.Equal("notExecuted",
+                root.GetProperty("routingApplicationStatus").GetString());
             Assert.Equal(0, root.GetProperty("resolvedTargetCount").GetInt32());
             var bank = Assert.Single(root.GetProperty("banks").EnumerateArray());
             Assert.Equal("cue.sfx.n64", bank.GetProperty("source").GetString());
             var record = bank.GetProperty("records")[0];
             Assert.Equal(0x80, record.GetProperty("noteRaw").GetInt32());
+            Assert.Equal(0, record.GetProperty("falloffRaw").GetInt32());
+            Assert.False(record.TryGetProperty("pitchRaw", out _));
             Assert.Equal(JsonValueKind.Null,
                 record.GetProperty("compiledAliasResolution").ValueKind);
         }
@@ -114,6 +126,25 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
     }
 
     [Fact]
+    public void Execute_PreCancelled_PropagatesBeforeInputOrOutputAccess()
+    {
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "[cancelled].sfx.n64");
+        var output = Path.Combine(temp.Path, "nested", "cancelled.json");
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => N64SfxInspectCommand.Execute(
+            input,
+            output,
+            cancellation.Token));
+
+        Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
+        Assert.False(File.Exists(output));
+    }
+
+    [Fact]
     public void Command_OutputCanonicalAliasCannotOverwriteStandaloneSource()
     {
         using var temp = new TempDirectory();
@@ -124,6 +155,44 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
 
         Assert.Equal(1, N64SfxInspectCommand.Execute(input, outputAlias));
         Assert.Equal(original, File.ReadAllBytes(input));
+    }
+
+    [Fact]
+    public void Command_HardLinkOutputIsRejectedWithoutMutatingStandaloneSource()
+    {
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "cue.sfx.n64");
+        var output = Path.Combine(temp.Path, "manifest.json");
+        var original = BuildBank(loopFlag: 0xFE, note: 0x80);
+        File.WriteAllBytes(input, original);
+        Assert.SkipWhen(!TryCreateHardLink(output, input),
+            "hard links are unavailable on this filesystem");
+
+        Assert.Equal(1, N64SfxInspectCommand.Execute(input, output));
+
+        Assert.Equal(original, File.ReadAllBytes(input));
+        Assert.Equal(original, File.ReadAllBytes(output));
+        Assert.Empty(Directory.GetFiles(temp.Path, ".*.tmp"));
+    }
+
+    [Fact]
+    public void Command_SymbolicLinkParentCannotAliasAndOverwriteStandaloneSource()
+    {
+        using var temp = new TempDirectory();
+        var realDirectory = Path.Combine(temp.Path, "real");
+        var linkedDirectory = Path.Combine(temp.Path, "linked");
+        Directory.CreateDirectory(realDirectory);
+        Assert.SkipWhen(!TryCreateDirectorySymbolicLink(linkedDirectory, realDirectory),
+            "directory symbolic links are unavailable on this filesystem");
+
+        var input = Path.Combine(realDirectory, "cue.sfx.n64");
+        var output = Path.Combine(linkedDirectory, "cue.sfx.n64");
+        var original = BuildBank(loopFlag: 0xFE, note: 0x80);
+        File.WriteAllBytes(input, original);
+
+        Assert.Equal(1, N64SfxInspectCommand.Execute(input, output));
+        Assert.Equal(original, File.ReadAllBytes(input));
+        Assert.Empty(Directory.GetFiles(realDirectory, ".*.tmp"));
     }
 
     [Fact]
@@ -167,6 +236,17 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         Assert.Equal(0, root.GetProperty("outsidePinnedTableCount").GetInt32());
         Assert.Equal(expectsCompiledMap ? JsonValueKind.Object : JsonValueKind.Null,
             root.GetProperty("compiledAliasMap").ValueKind);
+        Assert.Equal(
+            expectsCompiledMap
+                ? "exactBootSha256CueParserAndPlaybackConsumers"
+                : "auditedN64FamilyConsumersNotInputPinned",
+            root.GetProperty("cueFieldSemanticsBasis").GetString());
+        Assert.Equal("notApplied",
+            root.GetProperty("falloffApplicationStatus").GetString());
+        Assert.Equal("notApplied",
+            root.GetProperty("volumeApplicationStatus").GetString());
+        Assert.Equal("notExecuted",
+            root.GetProperty("routingApplicationStatus").GetString());
         if (expectsCompiledMap)
         {
             var map = root.GetProperty("compiledAliasMap");
@@ -211,6 +291,10 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
                 cueAliasMask);
             var rules = map.GetProperty("stateDependentRules").EnumerateArray().ToArray();
             Assert.Equal(rom == Thps2N64Rom ? 5 : 0, rules.Length);
+            var targetRules = map.GetProperty("stateDependentTargetRules")
+                .EnumerateArray().ToArray();
+            Assert.Equal(rom is Thps2N64Rom or Thps3N64Rom ? 10 : 0,
+                targetRules.Length);
             Assert.Equal(
                 0,
                 map.GetProperty("contextualResolutions").GetArrayLength());
@@ -220,9 +304,9 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
             Assert.Equal(
                 rom switch
                 {
-                    Thps2N64Rom => 8,
-                    Thps3N64Rom => 7,
-                    _ => 4
+                    Thps2N64Rom => 16,
+                    Thps3N64Rom => 14,
+                    _ => 12
                 },
                 evidenceRanges.Length);
             Assert.All(evidenceRanges, static evidence =>
@@ -245,7 +329,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
                 Assert.Equal(0x44,
                     ownerLayout.GetProperty("activeRecordFieldOffset").GetInt32());
                 var descriptorEvidence = Assert.Single(evidenceRanges,
-                    static evidence => evidence.GetProperty("kind").GetString() == "data");
+                    static evidence => evidence.GetProperty("offset").GetInt32() == 0xC6550);
                 Assert.Equal(0xC6550, descriptorEvidence.GetProperty("offset").GetInt32());
                 Assert.Equal(
                     new uint[] { 0xF4, 0x13C, 0x156, 0x157, 0x158 },
@@ -277,12 +361,39 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
                 Assert.Equal(0x0000_0FA0u, map.GetProperty("explicitNoTargetRaw").GetUInt32());
                 Assert.Equal(0x0000_FFFFu, map.GetProperty("effectIndexMask").GetUInt32());
                 Assert.Equal(0x001F_0000u, map.GetProperty("routingFlagsMask").GetUInt32());
+                Assert.Equal(0u,
+                    map.GetProperty("stateDependentTargetFlagsMask").GetUInt32());
+                var queuedStart = Assert.Single(evidenceRanges,
+                    static item => item.GetProperty("offset").GetInt32() == 0xC3E50);
+                Assert.Equal(0x16C, queuedStart.GetProperty("length").GetInt32());
+                Assert.Equal(
+                    "7D0565DD98F5CD6B43610DED167BC088AF377F8CF8B11BF800CD0D906D51D633",
+                    queuedStart.GetProperty("sha256").GetString());
+                var volumeSetter = Assert.Single(evidenceRanges,
+                    static item => item.GetProperty("offset").GetInt32() == 0xC5CDC);
+                Assert.Equal(0x58, volumeSetter.GetProperty("length").GetInt32());
+                Assert.Equal(
+                    "EFE3FA9D45E94C8632657BC1A76D518F89235AC651D1E097E6DD58678E51F87F",
+                    volumeSetter.GetProperty("sha256").GetString());
             }
             else
             {
                 Assert.Equal(sizeof(ushort), map.GetProperty("tableEntrySize").GetInt32());
                 Assert.Equal((uint)ushort.MaxValue,
                     map.GetProperty("explicitNoTargetRaw").GetUInt32());
+                Assert.Equal(0x7C00u,
+                    map.GetProperty("routingFlagsMask").GetUInt32());
+                Assert.Equal(0x8000u,
+                    map.GetProperty("stateDependentTargetFlagsMask").GetUInt32());
+                Assert.All(targetRules, static rule =>
+                {
+                    Assert.NotEqual(0u,
+                        rule.GetProperty("compiledTargetRaw").GetUInt32() & 0x8000u);
+                    Assert.Equal(2, rule.GetProperty("cases").GetArrayLength());
+                    Assert.All(rule.GetProperty("cases").EnumerateArray(), static item =>
+                        Assert.NotEqual(JsonValueKind.Null,
+                            item.GetProperty("bfxEffectIndex").ValueKind));
+                });
             }
 
             foreach (var record in root.GetProperty("banks").EnumerateArray()
@@ -333,6 +444,50 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         data.AsSpan(16).Fill(0xFF);
         return data;
     }
+
+    private static bool TryCreateHardLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            return OperatingSystem.IsWindows()
+                ? CreateHardLinkWindows(linkPath, targetPath, IntPtr.Zero)
+                : CreateHardLinkUnix(targetPath, linkPath) == 0;
+        }
+        catch (Exception exception) when (exception is IOException or
+                                          UnauthorizedAccessException or
+                                          NotSupportedException or
+                                          DllNotFoundException or
+                                          EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryCreateDirectorySymbolicLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            _ = Directory.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or
+                                          UnauthorizedAccessException or
+                                          NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "CreateHardLinkW",
+        SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateHardLinkWindows(
+        string fileName,
+        string existingFileName,
+        IntPtr securityAttributes);
+
+    [DllImport("libc", EntryPoint = "link", SetLastError = true)]
+    private static extern int CreateHardLinkUnix(string existingPath, string newPath);
 
     private sealed class TempDirectory : IDisposable
     {

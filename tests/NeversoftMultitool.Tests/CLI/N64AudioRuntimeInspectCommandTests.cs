@@ -283,6 +283,26 @@ public sealed class N64AudioRuntimeInspectCommandTests(TestPaths paths)
     }
 
     [Fact]
+    public void Command_PreCancelledPropagatesBeforeInputOrOutputAccess()
+    {
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "[cancelled].z64");
+        var output = Path.Combine(temp.Path, "nested", "cancelled.json");
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            N64AudioRuntimeInspectCommand.Execute(
+                input,
+                output,
+                cancellation.Token));
+
+        Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
+        Assert.False(File.Exists(output));
+    }
+
+    [Fact]
     public void ProgramRoute_RegistersCommandHelp()
     {
         Assert.Equal(0, Program.Main(["n64-audio-runtime-inspect", "--help"]));
