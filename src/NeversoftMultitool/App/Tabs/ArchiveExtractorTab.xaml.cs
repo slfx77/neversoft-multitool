@@ -90,6 +90,26 @@ public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
                     _archiveType = "BON";
                     entries = BonArchive.GetFileList(_archivePath);
                     break;
+                case ".jar" when JarArchive.IsJar(_archivePath):
+                    _archiveType = "JAR";
+                    entries = JarArchive.GetFileList(_archivePath);
+                    break;
+                case ".raw" when J2meResourceArchive.IsArchive(_archivePath):
+                    _archiveType = "J2ME Resources";
+                    entries = J2meResourceArchive.GetFileList(_archivePath);
+                    break;
+                case ".dat" when ZodiacArchive.IsArchive(_archivePath):
+                    _archiveType = "Zodiac DAT";
+                    entries = ZodiacArchive.GetFileList(_archivePath);
+                    break;
+                case ".0" when JamdatArchive.IsArchive(_archivePath):
+                    _archiveType = "JAMDAT";
+                    entries = JamdatArchive.GetFileList(_archivePath);
+                    break;
+                case ".dz" when DtrzArchive.IsArchive(_archivePath):
+                    _archiveType = "DTRZ";
+                    entries = DtrzArchive.GetFileList(_archivePath);
+                    break;
                 case ".zip" or ".wpc" or ".ngc" when QZipArchive.IsZip(_archivePath):
                     _archiveType = "ZIP";
                     entries = QZipArchive.GetFileList(_archivePath);
@@ -291,6 +311,21 @@ public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
                         break;
                     case "ZIP":
                         QZipArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
+                        break;
+                    case "JAR":
+                        JarArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
+                        break;
+                    case "J2ME Resources":
+                        J2meResourceArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
+                        break;
+                    case "Zodiac DAT":
+                        ZodiacArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
+                        break;
+                    case "JAMDAT":
+                        JamdatArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
+                        break;
+                    case "DTRZ":
+                        DtrzArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
                         break;
                     case "CUT":
                         CutArchive.ExtractFiles(archivePath, outputDir, onProgress, token);

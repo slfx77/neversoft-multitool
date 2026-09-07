@@ -13,6 +13,9 @@ public sealed class ArchiveTypeDetectorTests
     [InlineData("hair.tex.zip.wpc", ".zip", true)]
     [InlineData("nested.pak.zip.wpc", ".zip", true)]
     [InlineData("level.pak.ps2.bak", ".bak", false)]
+    [InlineData("unrelated.raw.ps2", ".ps2", false)]
+    [InlineData("unrelated.dat.ps2", ".ps2", false)]
+    [InlineData("original.jar", ".jar", true)]
     public void GetArchiveExtension_PrefersOuterArchiveBeforePlatformSuffix(
         string fileName,
         string expectedExtension,
@@ -120,6 +123,20 @@ public sealed class ArchiveTypeDetectorTests
         var header = new byte[12];
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), version);
         return header;
+    }
+
+    [Fact]
+    public void GenericRawName_DoesNotBecomeAMobileBundle()
+    {
+        var data = new byte[15];
+        BinaryPrimitives.WriteUInt32BigEndian(data, 11);
+        data[4] = 1;
+        Assert.True(J2meResourceArchive.IsArchive(data));
+        Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("unrelated.raw", data));
+        Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("table.raw", data));
+        Assert.Equal(ArchiveAssetType.J2meResource, ArchiveTypeDetector.DetectNestedAssetType("res2.raw", data));
+        Assert.False(J2meResourceArchive.IsResourceFileName("res.raw.ps2"));
+        Assert.False(J2meResourceArchive.IsResourceFileName("res01.raw"));
     }
 
     private static string CreateTempPath(string extension)

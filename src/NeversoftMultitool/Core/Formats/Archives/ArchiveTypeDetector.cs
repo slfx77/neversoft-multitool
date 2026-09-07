@@ -19,7 +19,8 @@ public static class ArchiveTypeDetector
     public static readonly string[] ArchiveExtensions =
     [
         ".wad", ".pre", ".prx", ".prd", ".prf", ".prg", ".pkr", ".ddx", ".bon", ".pak", ".apk", ".zip", ".cut",
-        ".iso", ".cue", ".gdi", ".img", ".z64", ".nds", ".gob", ".sdat", ".gba"
+        ".iso", ".cue", ".gdi", ".img", ".z64", ".nds", ".gob", ".sdat", ".gba",
+        ".jar", ".raw", ".dat", ".0", ".dz"
     ];
 
     /// <summary>
@@ -30,7 +31,8 @@ public static class ArchiveTypeDetector
     /// </summary>
     private static readonly string[] NestedArchiveExtensions =
     [
-        ".pre", ".prx", ".prd", ".prf", ".prg", ".pkr", ".pak", ".apk", ".gob", ".sdat"
+        ".pre", ".prx", ".prd", ".prf", ".prg", ".pkr", ".pak", ".apk", ".gob", ".sdat",
+        ".jar", ".raw", ".dat", ".dz"
     ];
 
     /// <summary>
@@ -60,7 +62,8 @@ public static class ArchiveTypeDetector
         // archives (e.g. .pak.ps2, .zip.wpc).
         var precedingExtension = Path.GetExtension(
             Path.GetFileNameWithoutExtension(filePath)).ToLowerInvariant();
-        if (ArchiveExtensions.Contains(precedingExtension))
+        if (ArchiveExtensions.Contains(precedingExtension) &&
+            precedingExtension is not (".jar" or ".raw" or ".dat" or ".0" or ".dz"))
             return precedingExtension;
 
         return finalExtension;
@@ -97,6 +100,11 @@ public static class ArchiveTypeDetector
             ".pak" => PakArchive.IsPakArchive(filePath) ? "PAK" : "PAK (raw)",
             ".apk" => PakArchive.IsPakArchive(filePath) ? "PAK (GC)" : "PAK (raw)",
             ".zip" => QZipArchive.IsZip(filePath) ? "ZIP" : "ZIP (raw)",
+            ".jar" => JarArchive.IsJar(filePath) ? "JAR" : "JAR (raw)",
+            ".raw" => J2meResourceArchive.IsArchive(filePath) ? "J2ME Resources" : "J2ME Resources (raw)",
+            ".dat" => ZodiacArchive.IsArchive(filePath) ? "Zodiac DAT" : "DAT (raw)",
+            ".0" => JamdatArchive.IsArchive(filePath) ? "JAMDAT" : "JAMDAT (raw)",
+            ".dz" => DtrzArchive.IsArchive(filePath) ? "DTRZ" : "DTRZ (raw)",
             ".cut" => CutArchive.IsCut(filePath) ? "CUT" : "CUT (raw)",
             ".iso" or ".cue" or ".gdi" or ".img" =>
                 DiscImageArchive.IsDiscImage(filePath) ? "DISC" : "DISC (raw)",
@@ -118,8 +126,9 @@ public static class ArchiveTypeDetector
     {
         return GetArchiveExtension(path) switch
         {
-            // WAD needs a sibling .HED — without it, the listing is unreadable.
-            ".wad" => File.Exists(WadArchive.GetHedPath(path)) ? ArchiveAssetType.Wad : null,
+            // WAD requires a recognized companion index, including the exact
+            // language-indexed stream family handled by the shared resolver.
+            ".wad" => WadArchive.HasCompanionIndex(path) ? ArchiveAssetType.Wad : null,
             ".prx" => File.Exists(path) && CompressedPreArchive.IsCompressedPre(path)
                 ? ArchiveAssetType.CompressedPre
                 : null,
@@ -131,6 +140,11 @@ public static class ArchiveTypeDetector
             ".ddx" => ArchiveAssetType.Ddx,
             ".bon" => ArchiveAssetType.Bon,
             ".zip" => QZipArchive.IsZip(path) ? ArchiveAssetType.Zip : null,
+            ".jar" => JarArchive.IsJar(path) ? ArchiveAssetType.Jar : null,
+            ".raw" => J2meResourceArchive.IsArchive(path) ? ArchiveAssetType.J2meResource : null,
+            ".dat" => ZodiacArchive.IsArchive(path) ? ArchiveAssetType.Zodiac : null,
+            ".0" => JamdatArchive.IsArchive(path) ? ArchiveAssetType.Jamdat : null,
+            ".dz" => DtrzArchive.IsArchive(path) ? ArchiveAssetType.Dtrz : null,
             ".cut" => CutArchive.IsCut(path) ? ArchiveAssetType.Cut : null,
             ".z64" => N64.N64RomArchive.IsN64Rom(path) ? ArchiveAssetType.N64 : null,
             ".nds" => Nds.NdsRomArchive.IsNdsRom(path) ? ArchiveAssetType.Nds : null,
@@ -171,6 +185,11 @@ public static class ArchiveTypeDetector
             // table, so it only ever appears nested. The unpacker already walks
             // cart -> GOB -> SDAT; this lets a browsing caller do the same.
             ".sdat" => Nds.SdatArchive.IsSdat(data.AsSpan()) ? ArchiveAssetType.Sdat : null,
+            ".jar" => JarArchive.IsJar(data) ? ArchiveAssetType.Jar : null,
+            ".raw" => J2meResourceArchive.IsResourceFileName(entryName) && J2meResourceArchive.IsArchive(data)
+                ? ArchiveAssetType.J2meResource : null,
+            ".dat" => ZodiacArchive.IsArchive(data) ? ArchiveAssetType.Zodiac : null,
+            ".dz" => DtrzArchive.IsArchive(data) ? ArchiveAssetType.Dtrz : null,
             _ => null
         };
     }

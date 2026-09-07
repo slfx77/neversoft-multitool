@@ -18,7 +18,7 @@ public static class ArchiveCommand
         var inputArgument = new Argument<string>("input")
         {
             Description =
-                "Path to archive file (WAD, PKR, PRE, PRX, PRD/PRF localized PRE, DDX, BON, PAK, ZIP, CUT) " +
+                "Path to archive file (WAD, PKR, PRE, PRX, PRD/PRF localized PRE, DDX, BON, PAK, ZIP, JAR, J2ME RAW, JAMDAT, Zodiac DAT, CUT) " +
                 "or supported ROM/disc image (GBA, NDS, N64, ISO, CUE, GDI, IMG+CCD, BIN)"
         };
         var outputOption = new Option<string>("-o", "--output")
@@ -65,7 +65,7 @@ public static class ArchiveCommand
                 {
                     case ".wad":
                         AnsiConsole.MarkupLine("[blue]WAD[/] archive detected");
-                        var wadEntries = WadArchive.GetFileList(input);
+                        var wadEntries = WadArchive.GetFileList(input, cancellationToken);
                         AnsiConsole.MarkupLine($"Found [green]{wadEntries.Count}[/] files");
                         WadArchive.ExtractFiles(input, output, (current, total) =>
                         {
@@ -74,7 +74,7 @@ public static class ArchiveCommand
                             {
                                 AnsiConsole.MarkupLine(
                                     $"  [[{current}/{total}]] " +
-                                    Markup.Escape(wadEntries[current - 1].Name));
+                                    Markup.Escape(wadEntries[current - 1].FullName));
                             }
                         }, cancellationToken);
                         break;
@@ -188,6 +188,27 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine(
                             "[red]PAK raw data file[/] (no entry table, not an extractable archive)");
                         return Task.FromResult(1);
+
+                    case ".jar" when JarArchive.IsJar(input):
+                        filesExtracted = ExtractMobile(input, output, "JAR", verbose, JarArchive.GetFileList,
+                            JarArchive.ExtractFiles, cancellationToken);
+                        break;
+                    case ".raw" when J2meResourceArchive.IsArchive(input):
+                        filesExtracted = ExtractMobile(input, output, "J2ME resources", verbose, J2meResourceArchive.GetFileList,
+                            J2meResourceArchive.ExtractFiles, cancellationToken);
+                        break;
+                    case ".dat" when ZodiacArchive.IsArchive(input):
+                        filesExtracted = ExtractMobile(input, output, "Zodiac THSL", verbose, ZodiacArchive.GetFileList,
+                            ZodiacArchive.ExtractFiles, cancellationToken);
+                        break;
+                    case ".0" when JamdatArchive.IsArchive(input):
+                        filesExtracted = ExtractMobile(input, output, "JAMDAT split bundle", verbose, JamdatArchive.GetFileList,
+                            JamdatArchive.ExtractFiles, cancellationToken);
+                        break;
+                    case ".dz" when DtrzArchive.IsArchive(input):
+                        filesExtracted = ExtractMobile(input, output, "N-Gage DTRZ", verbose, DtrzArchive.GetFileList,
+                            DtrzArchive.ExtractFiles, cancellationToken);
+                        break;
 
                     case ".zip" when QZipArchive.IsZip(input):
                         AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
@@ -347,5 +368,22 @@ public static class ArchiveCommand
             }
         }, cancellationToken);
         return filesExtracted;
+    }
+
+    private static int ExtractMobile(string input, string output, string label, bool verbose,
+        Func<string, List<ArchiveEntry>> list,
+        Action<string, string, Action<int, int>?, CancellationToken> extract, CancellationToken cancellationToken)
+    {
+        AnsiConsole.MarkupLine($"[blue]{Markup.Escape(label)}[/] archive detected");
+        var entries = list(input);
+        AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] files");
+        var count = 0;
+        extract(input, output, (current, total) =>
+        {
+            count = current;
+            if (verbose)
+                AnsiConsole.MarkupLine($"  [[{current}/{total}]] {Markup.Escape(entries[current - 1].FullName)}");
+        }, cancellationToken);
+        return count;
     }
 }

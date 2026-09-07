@@ -154,7 +154,7 @@ public class ArchiveFileSystemParityTests(TestPaths paths)
         {
             return ArchiveTypeDetector.GetArchiveExtension(path) switch
             {
-                ".wad" => File.Exists(WadArchive.GetHedPath(path)) ? WadArchive.GetFileList(path) : null,
+                ".wad" => WadArchive.HasCompanionIndex(path) ? WadArchive.GetFileList(path) : null,
                 ".prx" => CompressedPreArchive.GetFileList(path),
                 ".pre" or ".prd" or ".prf" or ".prg" => CompressedPreArchive.IsCompressedPre(path)
                     ? CompressedPreArchive.GetFileList(path)

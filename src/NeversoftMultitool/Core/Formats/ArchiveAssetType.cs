@@ -50,5 +50,20 @@ public enum ArchiveAssetType
     ///     (one 0x15C level record per level plus the ROM companion the records
     ///     dereference into). Entries are materialized at open, like N64.
     /// </summary>
-    Gba
+    Gba,
+
+    /// <summary>Java/J2ME ZIP package with a central-directory-backed reader.</summary>
+    Jar,
+
+    /// <summary>Project 8 / Proving Ground J2ME resource ID/type table.</summary>
+    J2meResource,
+
+    /// <summary>THPS4 Zodiac THSL.dat file table.</summary>
+    Zodiac,
+
+    /// <summary>American Wasteland J2ME numerically split JAMDAT bundle.</summary>
+    Jamdat,
+
+    /// <summary>N-Gage DTRZ directory and trailerless DEFLATE members.</summary>
+    Dtrz
 }
