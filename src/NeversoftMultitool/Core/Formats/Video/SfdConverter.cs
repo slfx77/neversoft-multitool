@@ -28,17 +28,25 @@ public static partial class SfdConverter
 
     private static string? _ffmpegPath;
     private static string? _ffprobePath;
-    private static bool _searched;
+    private static volatile bool _searched;
 
     /// <summary>
     ///     Finds ffmpeg on the system PATH. Caches the result.
     /// </summary>
-    public static string? FindFfmpeg()
+    public static string? FindFfmpeg() => FindFfmpeg(CancellationToken.None);
+
+    public static string? FindFfmpeg(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!_searched)
         {
-            _ffmpegPath = FindExecutable("ffmpeg");
-            _ffprobePath = FindExecutable("ffprobe");
+            // Publish the pair only after both lookups complete. A canceled
+            // cold lookup must not cache a partial result for later previews.
+            var ffmpeg = ExecutablePathLocator.Find("ffmpeg", cancellationToken);
+            var ffprobe = ExecutablePathLocator.Find("ffprobe", cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            _ffmpegPath = ffmpeg;
+            _ffprobePath = ffprobe;
             _searched = true;
         }
 
@@ -48,9 +56,12 @@ public static partial class SfdConverter
     /// <summary>
     ///     Finds ffprobe on the system PATH. Calls FindFfmpeg() if not yet searched.
     /// </summary>
-    public static string? FindFfprobe()
+    public static string? FindFfprobe() => FindFfprobe(CancellationToken.None);
+
+    public static string? FindFfprobe(CancellationToken cancellationToken)
     {
-        if (!_searched) FindFfmpeg();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_searched) FindFfmpeg(cancellationToken);
         return _ffprobePath;
     }
 
@@ -58,8 +69,11 @@ public static partial class SfdConverter
     ///     Probes an SFD file for metadata using ffprobe.
     ///     Returns null if ffprobe is not available or the file cannot be probed.
     /// </summary>
-    public static SfdProbeResult? Probe(string inputPath)
+    public static SfdProbeResult? Probe(string inputPath) => Probe(inputPath, CancellationToken.None);
+
+    public static SfdProbeResult? Probe(string inputPath, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested) return null;
         var ffprobe = FindFfprobe();
         var isPss = Path.GetExtension(inputPath).Equals(".pss", StringComparison.OrdinalIgnoreCase);
         var pssAudio = isPss ? PssAudioExtractor.Probe(inputPath) : null;
@@ -70,7 +84,7 @@ public static partial class SfdConverter
             return null;
 
         return RunProbe(ffprobe, $"-v quiet -print_format json -show_format -show_streams \"{inputPath}\"",
-            inputPath, pssAudio, psmfAudio, null);
+            inputPath, pssAudio, psmfAudio, null, cancellationToken);
     }
 
     /// <summary>
@@ -78,8 +92,11 @@ public static partial class SfdConverter
     ///     ffprobe via stdin. PSS audio probe is not run (PSS-in-archive is rare
     ///     and its probe requires path-based parsing).
     /// </summary>
-    public static SfdProbeResult? Probe(byte[] data)
+    public static SfdProbeResult? Probe(byte[] data) => Probe(data, CancellationToken.None);
+
+    public static SfdProbeResult? Probe(byte[] data, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested) return null;
         var ffprobe = FindFfprobe();
         if (ffprobe == null) return null;
 
@@ -87,61 +104,61 @@ public static partial class SfdConverter
             ? PsmfAudioExtractor.Probe(data)
             : null;
         return RunProbe(ffprobe, "-v quiet -print_format json -show_format -show_streams -i -",
-            "<stdin>", null, psmfAudio, data);
+            "<stdin>", null, psmfAudio, data, cancellationToken);
     }
 
-    private static SfdProbeResult? RunProbe(
+    internal static SfdProbeResult? RunProbe(
         string ffprobe, string arguments, string inputPathLabel,
         PssAudioExtractor.PssAudioProbeResult? pssAudio,
         PsmfAudioProbeResult? psmfAudio,
-        byte[]? stdinData)
+        byte[]? stdinData,
+        CancellationToken cancellationToken = default,
+        TimeSpan? timeout = null) =>
+        RunProbeAsync(ffprobe, arguments, inputPathLabel, pssAudio, psmfAudio,
+            stdinData, cancellationToken, timeout ?? TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+
+    private static async Task<SfdProbeResult?> RunProbeAsync(
+        string ffprobe, string arguments, string inputPathLabel,
+        PssAudioExtractor.PssAudioProbeResult? pssAudio,
+        PsmfAudioProbeResult? psmfAudio, byte[]? stdinData,
+        CancellationToken cancellationToken, TimeSpan timeout)
     {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout);
+        using var process = new Process();
+        Task? pendingIo = null;
+        var started = false;
         try
         {
-            using var process = new Process();
+            deadline.Token.ThrowIfCancellationRequested();
             process.StartInfo = new ProcessStartInfo
             {
                 FileName = ffprobe,
                 Arguments = arguments,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
+                RedirectStandardError = true,
                 RedirectStandardInput = stdinData != null,
                 CreateNoWindow = true
             };
 
-            process.Start();
+            started = process.Start();
+            if (!started) return null;
 
-            if (stdinData != null)
-            {
-                try
-                {
-                    process.StandardInput.BaseStream.Write(stdinData, 0, stdinData.Length);
-                    process.StandardInput.BaseStream.Flush();
-                }
-                catch
-                {
-                    // ffprobe may close stdin early
-                }
-                finally
-                {
-                    try
-                    {
-                        process.StandardInput.Close();
-                    }
-                    catch
-                    {
-                        /* already closed */
-                    }
-                }
-            }
-
-            var json = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(10_000);
-
+            // ffprobe can emit a complete JSON document before consuming all
+            // input. Drain BOTH pipes while feeding stdin, and apply the same
+            // deadline to input, output and process exit (not just a final wait).
+            var stdout = process.StandardOutput.ReadToEndAsync(deadline.Token);
+            var stderr = process.StandardError.ReadToEndAsync(deadline.Token);
+            var input = stdinData == null ? Task.CompletedTask
+                : Task.Run(() => WriteProcessInputAsync(process, stdinData, deadline.Token));
+            pendingIo = Task.WhenAll(stdout, stderr, input, process.WaitForExitAsync(deadline.Token));
+            await pendingIo.WaitAsync(deadline.Token).ConfigureAwait(false);
+            deadline.Token.ThrowIfCancellationRequested();
             if (process.ExitCode != 0) return null;
 
             return ParseProbeJson(
-                json,
+                await stdout.ConfigureAwait(false),
                 inputPathLabel,
                 pssAudio,
                 stdinData?.LongLength,
@@ -150,6 +167,60 @@ public static partial class SfdConverter
         catch
         {
             return null;
+        }
+        finally
+        {
+            // Cancelling a pipe read does not terminate ffprobe. PATH entries
+            // may also be shims launching a native child, so kill the whole
+            // tree and bound cleanup before disposing its pipe handles.
+            if (started)
+            {
+                try
+                {
+                    if (!process.HasExited) process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
+                                           or TimeoutException or NotSupportedException)
+                {
+                    // Best effort when the child has already exited or the OS
+                    // declines termination; never turn cleanup into a new hang.
+                }
+            }
+            if (pendingIo != null)
+            {
+                try
+                {
+                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Observe any eventual pipe exception even if an OS pipe
+                    // implementation does not complete promptly after kill.
+                    _ = pendingIo.ContinueWith(task => { _ = task.Exception; }, CancellationToken.None,
+                        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default);
+                }
+            }
+        }
+    }
+
+    private static async Task WriteProcessInputAsync(Process process, byte[] data, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await process.StandardInput.BaseStream.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+            await process.StandardInput.BaseStream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // A probe or decoder may close stdin before accepting the whole
+            // archive member. Keep draining diagnostics and check its exit code.
+        }
+        finally
+        {
+            try { process.StandardInput.Close(); }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException) { }
         }
     }
 
@@ -167,7 +238,7 @@ public static partial class SfdConverter
             inputPath,
             outputDir,
             FindFfmpeg,
-            Probe,
+            path => Probe(path, cancellationToken),
             RunFfmpeg,
             progress,
             previewQuality,
@@ -187,7 +258,7 @@ public static partial class SfdConverter
             inputPath,
             outputDir,
             FindFfmpeg,
-            Probe,
+            path => Probe(path, cancellationToken),
             RunFfmpeg,
             progress,
             previewQuality,
@@ -226,6 +297,8 @@ public static partial class SfdConverter
         var stagedOutputPath = CreateStagedOutputPath(outputDir);
 
         var probeResult = probe(inputPath);
+        if (cancellationToken.IsCancellationRequested)
+            return new SfdConvertResult { ErrorMessage = "Cancelled" };
         var totalSeconds = probeResult?.Duration.TotalSeconds ?? 0;
         string? tempAudioPath = null;
 
@@ -258,14 +331,7 @@ public static partial class SfdConverter
             }
             else
             {
-                // Without an explicit map ffmpeg keeps only the FIRST audio
-                // stream. Bink ships language tracks — 361 of the corpus's
-                // 1,062 .bik.xen carry more than one (up to 16) — so the
-                // default silently discarded them. Both maps are optional so
-                // video-only and audio-only sources still convert.
-                arguments =
-                    $"-y -i \"{inputPath}\" -map 0:v:0? -map 0:a? {VideoEncodeArgs(previewQuality)} " +
-                    $"-c:a aac -b:a 192k \"{stagedOutputPath}\"";
+                arguments = BuildPassthroughArguments(inputPath, stagedOutputPath, previewQuality);
             }
 
             var result = runFfmpeg(
@@ -322,7 +388,7 @@ public static partial class SfdConverter
             stem,
             outputDir,
             FindFfmpeg,
-            Probe,
+            bytes => Probe(bytes, cancellationToken),
             RunFfmpeg,
             progress,
             previewQuality,
@@ -360,6 +426,8 @@ public static partial class SfdConverter
         var stagedOutputPath = CreateStagedOutputPath(outputDir);
 
         var probeResult = probe(data);
+        if (cancellationToken.IsCancellationRequested)
+            return new SfdConvertResult { ErrorMessage = "Cancelled" };
         var totalSeconds = probeResult?.Duration.TotalSeconds ?? 0;
         string? tempAudioPath = null;
 
@@ -382,9 +450,7 @@ public static partial class SfdConverter
             }
             else
             {
-                // ffmpeg stdin input — `-i -` tells ffmpeg to read from stdin.
-                arguments =
-                    $"-y -i - {VideoEncodeArgs(previewQuality)} -c:a aac -b:a 192k \"{stagedOutputPath}\"";
+                arguments = BuildPassthroughArguments(null, stagedOutputPath, previewQuality);
             }
 
             var result = runFfmpeg(
@@ -419,6 +485,18 @@ public static partial class SfdConverter
             TryDeleteFile(tempAudioPath);
             TryDeletePath(stagedOutputPath);
         }
+    }
+
+    private static string BuildPassthroughArguments(string? inputPath, string outputPath, bool previewQuality)
+    {
+        // Bink can carry multiple language/audio tracks. Keep the same explicit
+        // mapping for filesystem and archive/stdin inputs; ffmpeg's automatic
+        // selection otherwise silently keeps only one audio stream. Optional
+        // maps also preserve support for video-only and audio-only sources.
+        // Specialized PSS/PSMF routes retain their separate audio-input maps.
+        var inputArgument = inputPath != null ? $"\"{inputPath}\"" : "-";
+        return $"-y -i {inputArgument} -map 0:v:0? -map 0:a? {VideoEncodeArgs(previewQuality)} " +
+               $"-c:a aac -b:a 192k \"{outputPath}\"";
     }
 
     private static bool TryBuildPsmfArguments(
@@ -510,84 +588,125 @@ public static partial class SfdConverter
         double totalSeconds,
         IProgress<double>? progress,
         CancellationToken cancellationToken,
-        byte[]? stdinData = null)
+        byte[]? stdinData = null) =>
+        RunFfmpegAsync(ffmpeg, arguments, outputPath, totalSeconds, progress,
+            cancellationToken, stdinData).GetAwaiter().GetResult();
+
+    /// <summary>
+    ///     Feeds archive bytes and drains progress concurrently with the process
+    ///     lifetime. Encoding has no arbitrary whole-movie deadline: cancellation
+    ///     is always observed, and the completion grace begins only after stderr
+    ///     closes or the process exits. Publication and staged-file deletion stay
+    ///     with the caller, never this process runner.
+    /// </summary>
+    internal static async Task<SfdConvertResult> RunFfmpegAsync(
+        string ffmpeg,
+        string arguments,
+        string outputPath,
+        double totalSeconds,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken,
+        byte[]? stdinData = null,
+        TimeSpan? shutdownTimeout = null)
     {
+        using var ioCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
+        var started = false;
+        Task? pendingIo = null;
+        try
         {
-            FileName = ffmpeg,
-            Arguments = arguments,
-            UseShellExecute = false,
-            RedirectStandardError = true,
-            RedirectStandardInput = stdinData != null,
-            CreateNoWindow = true
-        };
+            cancellationToken.ThrowIfCancellationRequested();
+            var completionGrace = shutdownTimeout ?? TimeSpan.FromSeconds(30);
+            if (completionGrace <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(shutdownTimeout));
+            process.StartInfo = new ProcessStartInfo
+            {
+                FileName = ffmpeg,
+                Arguments = arguments,
+                UseShellExecute = false,
+                RedirectStandardError = true,
+                RedirectStandardInput = stdinData != null,
+                CreateNoWindow = true
+            };
+            started = process.Start();
+            if (!started)
+                return new SfdConvertResult { ErrorMessage = "ffmpeg could not be started" };
 
-        process.Start();
+            var stderr = ReadConversionProgressAsync(
+                process.StandardError, totalSeconds, progress, ioCancellation.Token);
+            var input = stdinData == null ? Task.CompletedTask
+                : Task.Run(() => WriteProcessInputAsync(process, stdinData, ioCancellation.Token));
+            var exit = process.WaitForExitAsync(ioCancellation.Token);
+            pendingIo = Task.WhenAll(stderr, input, exit);
 
-        if (stdinData != null)
+            // Do not block in EndOfStream/ReadLine before checking Cancel. Also
+            // observe a progress-reader failure immediately, even if the child
+            // remains alive waiting for input or with a blocked diagnostic pipe.
+            var completed = await Task.WhenAny(stderr, exit).WaitAsync(cancellationToken).ConfigureAwait(false);
+            await completed.ConfigureAwait(false);
+            await pendingIo.WaitAsync(completionGrace, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return process.ExitCode == 0
+                ? new SfdConvertResult { Success = true, OutputPath = outputPath }
+                : new SfdConvertResult { ErrorMessage = $"ffmpeg exited with code {process.ExitCode}" };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Feed bytes on a background task so we can keep draining stderr in
-            // parallel (ffmpeg's pipe can block otherwise).
-            _ = Task.Run(() =>
+            return new SfdConvertResult { ErrorMessage = "Cancelled" };
+        }
+        catch (TimeoutException)
+        {
+            return new SfdConvertResult { ErrorMessage = "ffmpeg timed out while completing conversion" };
+        }
+        catch (Exception ex)
+        {
+            return new SfdConvertResult { ErrorMessage = ex.Message };
+        }
+        finally
+        {
+            ioCancellation.Cancel();
+            if (started)
             {
                 try
                 {
-                    process.StandardInput.BaseStream.Write(stdinData, 0, stdinData.Length);
-                    process.StandardInput.BaseStream.Flush();
+                    // PATH shims can own a native child. Kill only our process
+                    // tree, and never let failed OS cleanup become another hang.
+                    if (!process.HasExited) process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
                 }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
+                                           or TimeoutException or NotSupportedException) { }
+            }
+            if (pendingIo != null)
+            {
+                try { await pendingIo.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); }
                 catch
                 {
-                    // ffmpeg may close stdin early on decode errors; stderr will explain.
-                }
-                finally
-                {
-                    try
-                    {
-                        process.StandardInput.Close();
-                    }
-                    catch
-                    {
-                        /* already closed */
-                    }
-                }
-            }, cancellationToken);
-        }
-
-        while (!process.StandardError.EndOfStream)
-        {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                process.Kill();
-                TryDeleteFile(outputPath);
-                return new SfdConvertResult { ErrorMessage = "Cancelled" };
-            }
-
-            var line = process.StandardError.ReadLine();
-            if (line != null && totalSeconds > 0)
-            {
-                var match = TimePattern().Match(line);
-                if (match.Success)
-                {
-                    var currentSeconds =
-                        double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * 3600 +
-                        double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) * 60 +
-                        double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) +
-                        double.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture) / 100.0;
-                    progress?.Report(Math.Min(currentSeconds / totalSeconds, 1.0));
+                    // All input/output work remains owned and observed, even
+                    // when an OS pipe completes only after Process.Dispose.
+                    _ = pendingIo.ContinueWith(task => { _ = task.Exception; }, CancellationToken.None,
+                        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default);
                 }
             }
         }
+    }
 
-        process.WaitForExit(30_000);
-
-        if (process.ExitCode != 0)
+    private static async Task ReadConversionProgressAsync(
+        StreamReader stderr, double totalSeconds, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        while (await stderr.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
         {
-            TryDeleteFile(outputPath);
-            return new SfdConvertResult { ErrorMessage = $"ffmpeg exited with code {process.ExitCode}" };
+            if (progress == null || totalSeconds <= 0) continue;
+            var match = TimePattern().Match(line);
+            if (!match.Success) continue;
+            var currentSeconds =
+                double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * 3600 +
+                double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) * 60 +
+                double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) +
+                double.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture) / 100.0;
+            progress.Report(Math.Min(currentSeconds / totalSeconds, 1.0));
         }
-
-        return new SfdConvertResult { Success = true, OutputPath = outputPath };
     }
 
     internal static SfdProbeResult? ParseProbeJson(
@@ -686,33 +805,6 @@ public static partial class SfdConverter
                 AudioChannels = audioChannels,
                 FileSize = fileSize ?? new FileInfo(inputPath).Length
             };
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static string? FindExecutable(string name)
-    {
-        try
-        {
-            var command = OperatingSystem.IsWindows() ? "where" : "which";
-            using var process = new Process();
-            process.StartInfo = new ProcessStartInfo
-            {
-                FileName = command,
-                Arguments = name,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                CreateNoWindow = true
-            };
-
-            process.Start();
-            var output = process.StandardOutput.ReadLine()?.Trim();
-            process.WaitForExit(5_000);
-
-            return process.ExitCode == 0 && !string.IsNullOrEmpty(output) ? output : null;
         }
         catch
         {
