@@ -13,8 +13,14 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
     private const string Thps4Ps2Build =
         "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
+    private const string Thug2Ps2Build =
+        "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
     private const string Thps2xBuild =
         "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)";
+    private const string Thug2RemixPspBuild =
+        "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
+    private const string Project8PspBuild =
+        "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
 
     [Fact]
     public void CollisionOverlayOption_IsAcceptedAsAFlag()
@@ -69,6 +75,42 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         Assert.Contains(overlay.LogicalMaterials,
             static material => material.Name == "collision_overlay");
         Assert.True(TriangleCount(overlay) > 0);
+    }
+
+    [CorpusFact]
+    public void CollisionOverlayOption_ExportsExactThug2RemixPspPair()
+    {
+        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
+        var scenePath = paths.FindSampleFile(Thug2RemixPspBuild, "ap.psp_level");
+        Assert.SkipWhen(scenePath == null, "THUG2 Remix ap PSP level not found");
+
+        AssertCollisionOverlayAddsTriangles(scenePath!);
+    }
+
+    [CorpusFact]
+    public void CollisionOverlayOption_ExportsManifestOwnedProject8PspPackage()
+    {
+        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
+        var scenePath = paths.FindSampleFile(Project8PspBuild, "z_dj.psp_level");
+        Assert.SkipWhen(scenePath == null, "Project 8 PSP z_dj level not found");
+
+        AssertCollisionOverlayAddsTriangles(scenePath!);
+    }
+
+    [CorpusFact]
+    public void CollisionOverlayOption_ExportsManifestOwnedThug2Ps2Main()
+    {
+        Assert.SkipWhen(paths.SampleBuildsDir == null, "Sample builds not available");
+        var scenePath = Path.Combine(
+            paths.SampleBuildsDir!,
+            Thug2Ps2Build,
+            "DATAP",
+            "levels",
+            "TR",
+            "TR.geom.ps2");
+        Assert.SkipWhen(!File.Exists(scenePath), "THUG2 PS2 canonical TR main not found");
+
+        AssertCollisionOverlayAddsTriangles(scenePath);
     }
 
     [CorpusFact]

@@ -1,6 +1,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using ParsedXbxScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 
@@ -149,6 +150,34 @@ public sealed class Thps4PcLevelCompositionTests(TestPaths paths)
         Assert.NotNull(glb);
         Assert.Equal(document.TriangleCount, triangleCount);
         Assert.True(glb.Length > 1_000_000);
+    }
+
+    [CorpusFact]
+    public void Corpus_CompositionRejectsLaterPreparedRigBeforeGeometryWriter()
+    {
+        var motox = paths.FindSampleFile(Build, "Motoxscn.dat");
+        Assert.SkipWhen(motox == null, "THPS4 PC Motox scene is not available");
+        var source = new FileSystemAssetSource(motox!);
+
+        // A rejected provenance must be filtered before the writer touches the
+        // prepared object. The null bone sentinel makes a call-site bypass fail.
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "Motox",
+            SourceKind = ModelSourceKind.XbxScene,
+            PreparedSkeleton = new Ps2Skeleton
+            {
+                Version = 2,
+                Flags = 0,
+                Bones = null!
+            },
+            PreparedSkeletonSourceName = "human.ske.xen"
+        });
+
+        Assert.Single(document.NativeMetadata.OfType<Thps4PcLevelCompositionMetadata>());
+        Assert.Empty(document.Skeletons);
     }
 
     private static ParsedXbxScene Scene(uint materialChecksum, uint sectorChecksum)

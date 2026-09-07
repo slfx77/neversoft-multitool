@@ -29,6 +29,9 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             ["park.col.xen"],
             CollisionOverlayResolver.CandidateNamesFor("park.scn.xen", ModelSourceKind.XbxScene));
         Assert.Equal(
+            ["park.col.ps2"],
+            CollisionOverlayResolver.CandidateNamesFor("park.psp_level", ModelSourceKind.XbxScene));
+        Assert.Equal(
             ["Alccol.dat"],
             CollisionOverlayResolver.CandidateNamesFor("Alcscn.dat", ModelSourceKind.XbxScene));
         Assert.Equal(
@@ -43,6 +46,8 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             "park.mdl.xen", ModelSourceKind.XbxScene));
         Assert.Empty(CollisionOverlayResolver.CandidateNamesFor(
             "park.geom.ps2", ModelSourceKind.XbxScene));
+        Assert.Empty(CollisionOverlayResolver.CandidateNamesFor(
+            "park.psp_level", ModelSourceKind.Generic));
         Assert.Empty(CollisionOverlayResolver.CandidateNamesFor(
             "park.scn.dat", ModelSourceKind.XbxScene));
         Assert.Empty(CollisionOverlayResolver.CandidateNamesFor(
@@ -74,6 +79,27 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             missingObjects, missingObjects.EntryName, ModelSourceKind.Ddm));
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
             missingTrigger, missingTrigger.EntryName, ModelSourceKind.Ddm));
+    }
+
+    [Fact]
+    public void PspLevelPair_RequiresTheExactSameStemColPs2Name()
+    {
+        var exact = new MemoryAssetSource(
+            "park.psp_level",
+            ("park.col.ps2", [0]));
+        var wrongStem = new MemoryAssetSource(
+            "park.psp_level",
+            ("other.col.ps2", [0]));
+        var wrongPlatformSuffix = new MemoryAssetSource(
+            "park.psp_level",
+            ("park.col.psp", [0]));
+
+        Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
+            exact, exact.EntryName, ModelSourceKind.XbxScene));
+        Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
+            wrongStem, wrongStem.EntryName, ModelSourceKind.XbxScene));
+        Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
+            wrongPlatformSuffix, wrongPlatformSuffix.EntryName, ModelSourceKind.XbxScene));
     }
 
     [Fact]
@@ -246,6 +272,32 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
         Assert.Equal(1, metadata.TriangleCount);
     }
 
+    [Fact]
+    public void TryPopulate_XbxCoordinateScaleKeepsCollisionInTheRenderedSpace()
+    {
+        var source = new MemoryAssetSource(
+            "park.scn.xbx",
+            ("park.col.xbx", CreateTriangleCol()));
+        var document = CreateLevelDocument(ModelSourceKind.XbxScene);
+
+        Assert.True(CollisionOverlayResolver.TryPopulate(
+            document,
+            source,
+            source.EntryName,
+            ModelSourceKind.XbxScene,
+            xbxCoordinateScale: 0.25f));
+
+        var overlay = Assert.Single(
+            document.Meshes, static mesh => mesh.Name == "collision_overlay");
+        var positions = Assert.Single(overlay.Primitives).Vertices
+            .Select(static vertex => vertex.Position)
+            .ToArray();
+        Assert.Equal(3, positions.Length);
+        Assert.Equal(0.25f, positions.Max(static position => position.X));
+        Assert.Equal(0.25f, positions.Max(static position => position.Y));
+        Assert.All(positions, static position => Assert.Equal(0f, position.Z));
+    }
+
     [Theory]
     [InlineData("park.scn.xen", "park.col.xen", false)]
     [InlineData("park.geom.ps2", "park.col.ps2", true)]
@@ -399,7 +451,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
         ModelSourceKind.Ps2Geom)]
     [InlineData(
         "Tony Hawks Underground 2 (2004-10-4, Windows - Final)",
-        "Sk5Ed5_Sky.scn.xbx",
+        "AP.scn.xbx",
         ModelSourceKind.XbxScene)]
     [InlineData(
         "Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)",
