@@ -1,5 +1,7 @@
 ﻿using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Font;
+using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Gba;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using NeversoftMultitool.Core.Formats.Texture.Ngc;
@@ -27,6 +29,26 @@ internal static class FormatProbeTexture
     public static FormatProbe.FormatProbeResult Probe(string filePath)
     {
         var name = Path.GetFileName(filePath);
+
+        if (InfospaceImageBank.IsCandidateFileName(name))
+        {
+            if (!BinaryProbeReader.TryReadAllBytes(filePath, out var bankData)) return HeaderReadFailure();
+            var parsed = InfospaceImageBank.Parse(bankData);
+            return parsed.Success
+                ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, $"J2ME packed images ({parsed.Textures.Count})")
+                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "J2ME resource", parsed.ErrorMessage);
+        }
+
+        if (StandardImageFile.IsCandidateFileName(name))
+        {
+            if (!BinaryProbeReader.TryReadAllBytes(filePath, out var imageData))
+                return HeaderReadFailure();
+            var result = StandardImageFile.Parse(imageData);
+            return result.Success
+                ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
+                    $"{result.Textures[0].Name} ({result.Textures[0].Width}x{result.Textures[0].Height})")
+                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "Standard image", result.ErrorMessage);
+        }
 
         if (Thps4PcDatImageFile.IsCandidateFileName(name))
             return ProbeThps4PcDatImageFile(filePath);
@@ -77,6 +99,7 @@ internal static class FormatProbeTexture
             ".pvr" => ProbePvrFile(filePath),
             ".fnt" => ProbeFntFile(filePath),
             ".gba" => ProbeGbaRom(filePath),
+            ".gbc" => ProbeGbcImages(filePath),
             ".rle" or ".bmr" => new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "RLE Bitmap"),
             ".tdx" or ".txx" => new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported,
@@ -351,10 +374,35 @@ internal static class FormatProbeTexture
     }
 
     /// <summary>
+    ///     The GBC route recognizes only verified source-bound image catalogs.
+    ///     Its partial label avoids claiming the cartridge's remaining graphics.
+    /// </summary>
+    private static FormatProbe.FormatProbeResult ProbeGbcImages(string filePath)
+    {
+        try
+        {
+            using var stream = File.OpenRead(filePath);
+            if (stream.Length is not (1048576 or 2097152))
+                return UnsupportedGbcImages();
+            var data = new byte[(int)stream.Length];
+            stream.ReadExactly(data);
+            return GbcTextureCatalog.IsSupported(data)
+                ? new(FormatProbe.FormatSupport.PartiallySupported, GbcTextureCatalog.Describe(data), GbcTextureCatalog.Scope)
+                : UnsupportedGbcImages();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return HeaderReadFailure();
+        }
+    }
+
+    private static FormatProbe.FormatProbeResult UnsupportedGbcImages() => new(
+        FormatProbe.FormatSupport.Unsupported, "GBC cartridge",
+        "No supported image catalog for this cartridge; verified THPS1, THPS2 and THPS3 originals are supported");
+
+    /// <summary>
     ///     A GBA ROM is a texture source only when it carries the full-screen
-    ///     BIOS-LZ77 images the Vicarious Visions engine packs (THPS2 GBA). The scan
-    ///     is content-based, so carts that moved their art off BIOS LZ77 (THPS3+)
-    ///     report unsupported rather than listing empty.
+    ///     BIOS-LZ77 images the Vicarious Visions engine packs (THPS2 GBA).
     /// </summary>
     private static FormatProbe.FormatProbeResult ProbeGbaRom(string filePath)
     {

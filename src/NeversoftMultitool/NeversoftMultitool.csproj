@@ -39,6 +39,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="NeversoftMultitool.Tests" />
+    <InternalsVisibleTo Include="SampleGenerator" />
     <InternalsVisibleTo Include="ThawZoneTexAnalyzer" />
   </ItemGroup>
 
@@ -133,6 +134,10 @@
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
     <Content Include="Assets\AppIcon.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\mesh-viewer.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\psp-native-pose.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\psp-authored-mips.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\psp-ge-alpha.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\psp-ge-blend.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\three\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
