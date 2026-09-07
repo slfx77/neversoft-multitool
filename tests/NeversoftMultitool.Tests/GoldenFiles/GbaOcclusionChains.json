@@ -1,0 +1,211 @@
+[
+  {
+    "file": "Tony Hawk's American Sk8land (USA).gba",
+    "game_code": "BH9E",
+    "levels": [
+      {
+        "level": 0,
+        "object_count": 305,
+        "rgba_sha256": "f9607dd435ed22dacc9b8c09ed82265f48a24fc2ea61d8681531cf1df468a388"
+      },
+      {
+        "level": 1,
+        "object_count": 2544,
+        "rgba_sha256": "db3999ecf6e5c17677205a43a1cb4f7d72d58fbf52fabc02db69f01d12f3f413"
+      },
+      {
+        "level": 2,
+        "object_count": 75,
+        "rgba_sha256": "37562f3a75bc399640d886004fc6fdd35bb47fe6b190ca99cc7feaa1a00775f8"
+      },
+      {
+        "level": 3,
+        "object_count": 1151,
+        "rgba_sha256": "e603271c129e9da9ce7a8d078df19e6583cf7ca0b50a85984ee5ad88294c982b"
+      },
+      {
+        "level": 4,
+        "object_count": 1151,
+        "rgba_sha256": "e603271c129e9da9ce7a8d078df19e6583cf7ca0b50a85984ee5ad88294c982b"
+      },
+      {
+        "level": 5,
+        "object_count": 1313,
+        "rgba_sha256": "cce548fec7b8dccb8b9bb20c17987ed40c06b6e45d24af3b0e785d75798f4835"
+      },
+      {
+        "level": 6,
+        "object_count": 1391,
+        "rgba_sha256": "ecb0334cc0c0ea23a49ed4ce0e16b7eba684af68169597f7e1c2361b822e089c"
+      },
+      {
+        "level": 7,
+        "object_count": 1646,
+        "rgba_sha256": "4c35972908b3766344262600cbcdb565e2ec985bc5c45b725bc13203b49a983c"
+      },
+      {
+        "level": 8,
+        "object_count": 3728,
+        "rgba_sha256": "679d08229298459bb8ff1b7324d645b896757046f86614084a62e43ccccacc14"
+      },
+      {
+        "level": 9,
+        "object_count": 3788,
+        "rgba_sha256": "7dd93cae7979dfce173e074c413c6c5a0dfe6a38947f3cb59adeadb8b9dd22d2"
+      },
+      {
+        "level": 10,
+        "object_count": 1096,
+        "rgba_sha256": "d8e5a3bbbd158d1edf64d8dca14c0306ea4ee244a529e3bb985228d627fb6a37"
+      },
+      {
+        "level": 11,
+        "object_count": 3180,
+        "rgba_sha256": "9cd71cbd8393c4d3972828923c71fcdc0b701a0b521ddeade659ca4a5bc6d9d3"
+      }
+    ]
+  },
+  {
+    "file": "Tony Hawk's Pro Skater 4 (USA, Europe).gba",
+    "game_code": "AT6E",
+    "levels": [
+      {
+        "level": 0,
+        "object_count": 1780,
+        "rgba_sha256": "4815fde9f0b1d16449d9a78f57d979c799174bbd6ab1da3cf07e904bef2574d7"
+      },
+      {
+        "level": 1,
+        "object_count": 1811,
+        "rgba_sha256": "a1ebc0aba70c12e50ebccb2c45a44b1f419127544a1ceea8861af462fea86f8e"
+      },
+      {
+        "level": 2,
+        "object_count": 2592,
+        "rgba_sha256": "837b703c81a299e0911d435382721d760323a3b0c3c9d4899d8abd886443ca1c"
+      },
+      {
+        "level": 3,
+        "object_count": 1289,
+        "rgba_sha256": "8fda667667daff56f427bd606c80f294345ac94e66cc171c67c754d2872fea00"
+      },
+      {
+        "level": 4,
+        "object_count": 1919,
+        "rgba_sha256": "82a2c53a746e23c92ec138c969edf77a0e98afb6de411a90bf4ac434d54dab4d"
+      },
+      {
+        "level": 5,
+        "object_count": 2140,
+        "rgba_sha256": "45d6ad856cf802e7fd3f06ab1b370f03318e8991f7c03aae0bbdae847f12f462"
+      },
+      {
+        "level": 6,
+        "object_count": 2274,
+        "rgba_sha256": "ff8c332f89c95569cccbbc4930081724b220564f9232ad0cf0b8fd419bc97db6"
+      },
+      {
+        "level": 7,
+        "object_count": 273,
+        "rgba_sha256": "622d1ed7f831b75e1f0eaaa70d95bcd6d7d2429f4545198096c557c1e2acaffc"
+      }
+    ]
+  },
+  {
+    "file": "Tony Hawk's Underground (USA, Europe).gba",
+    "game_code": "BTOE",
+    "levels": [
+      {
+        "level": 0,
+        "object_count": 1290,
+        "rgba_sha256": "1a2ad73e75d1aec84066d3f84b54d692c9d7105b9edd3fcfd316a330847b011a"
+      },
+      {
+        "level": 1,
+        "object_count": 1227,
+        "rgba_sha256": "eb3d5b76b33d776040f57a7a87063013c111729c91dd1efd0947ed24c07264ab"
+      },
+      {
+        "level": 2,
+        "object_count": 311,
+        "rgba_sha256": "62c43b5fce6e7752a2ee1cd996a87653a37643801a48d3fa98a4b6ee065c6c39"
+      },
+      {
+        "level": 3,
+        "object_count": 1097,
+        "rgba_sha256": "d64afb421427586946bb29505dfdfa185d503641c8b5c5bb8dd66229b036d7b8"
+      },
+      {
+        "level": 4,
+        "object_count": 604,
+        "rgba_sha256": "54cc330e5d515d3813c87e8b663b9882a15b7a6bca38db0b0c1f1ebd1fc5afe3"
+      },
+      {
+        "level": 5,
+        "object_count": 470,
+        "rgba_sha256": "9e89ae463e908b04ced87362994d5576ba65365d81ebc692846b490d2dc39d37"
+      },
+      {
+        "level": 6,
+        "object_count": 1614,
+        "rgba_sha256": "bb07e297a4a4c8dc5876796896cce0ba36addfa264c7c7a31b763a6c847d52fb"
+      },
+      {
+        "level": 7,
+        "object_count": 699,
+        "rgba_sha256": "8122d14bdc7074a9a1cf8a193d468683ffe41607f6afef0afe2ec9fd0e336c6f"
+      },
+      {
+        "level": 8,
+        "object_count": 1271,
+        "rgba_sha256": "c47226056a180978deb0155c9445507bd2943f3fa943b9963fe56fd2f6bd8999"
+      },
+      {
+        "level": 9,
+        "object_count": 628,
+        "rgba_sha256": "0859223ec664baa48d55e58d6003316568589ed1410872c214532df54967875d"
+      }
+    ]
+  },
+  {
+    "file": "Tony Hawk's Underground 2 (USA, Europe).gba",
+    "game_code": "B2TE",
+    "levels": [
+      {
+        "level": 0,
+        "object_count": 1244,
+        "rgba_sha256": "7e5baf8ccc0ea6992a0c84a68158599bf6dbbce8fc249156105538cada51b8b7"
+      },
+      {
+        "level": 1,
+        "object_count": 1729,
+        "rgba_sha256": "0fcd220a458ede614b90d9f35fc4720bf23df8957f85a8344c08778bd0977b70"
+      },
+      {
+        "level": 2,
+        "object_count": 1898,
+        "rgba_sha256": "9f2b52e49f77dc50aee33fb2b2eb1a67871667192085fdb56a9ee5129253904f"
+      },
+      {
+        "level": 3,
+        "object_count": 1295,
+        "rgba_sha256": "41b92798702bf159c2d6081068598bd38bd9b9965622165a723b3aebbb858521"
+      },
+      {
+        "level": 4,
+        "object_count": 1781,
+        "rgba_sha256": "412f92bd4c512f5930746a33d05f1564ff66fdb72e34e5737bfefea5daafe136"
+      },
+      {
+        "level": 5,
+        "object_count": 1161,
+        "rgba_sha256": "344a3cd8861d9360f8176a58b1f135100d39b4e8d409e0e569f2d10bae102b08"
+      },
+      {
+        "level": 6,
+        "object_count": 880,
+        "rgba_sha256": "15161c98c0f5ee2d0f2e94388fa41dccbda9963b75cc65d9be47c26b8f07baa9"
+      }
+    ]
+  }
+]
