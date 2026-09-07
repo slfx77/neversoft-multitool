@@ -35,8 +35,9 @@ public sealed class SeqFile
                && BinaryPrimitives.ReadUInt32BigEndian(data[4..]) == 1;
     }
 
-    public static SeqFile? Parse(ReadOnlySpan<byte> data)
+    public static SeqFile? Parse(ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!IsSeq(data))
             return null;
 
@@ -51,9 +52,11 @@ public sealed class SeqFile
         var offset = 15;
         long tick = 0;
         byte runningStatus = 0;
+        var terminated = false;
 
         while (offset < data.Length)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!TryReadVariableLength(data, ref offset, out var delta))
                 return null;
             tick += delta;
@@ -79,22 +82,37 @@ public sealed class SeqFile
                 if (offset >= data.Length)
                     return null;
                 var metaType = data[offset++];
-                if (metaType == 0x2F)
-                {
-                    events.Add(new SeqEvent(tick, SeqEventType.EndOfTrack, 0, 0, 0));
-                    break;
-                }
-
                 if (!TryReadVariableLength(data, ref offset, out var length)
-                    || offset + length > data.Length)
+                    || length > data.Length - offset)
                 {
                     return null;
                 }
 
-                if (metaType == 0x51 && length == 3)
+                if (metaType == 0x2F)
                 {
+                    if (length != 0)
+                        return null;
+
+                    // Ten Apocalypse CD songs retain exactly one redundant
+                    // zero-delta EOT after the first; sewer.seq ends at the
+                    // first marker. Do not accept arbitrary trailing events,
+                    // padding, partial markers, or an unbounded marker chain.
+                    var tail = data[offset..];
+                    if (!tail.IsEmpty && !tail.SequenceEqual<byte>([0, 0xFF, 0x2F, 0]))
+                        return null;
+                    events.Add(new SeqEvent(tick, SeqEventType.EndOfTrack, 0, 0, 0));
+                    terminated = true;
+                    break;
+                }
+
+                if (metaType == 0x51)
+                {
+                    if (length != 3)
+                        return null;
                     var microseconds =
                         (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
+                    if (microseconds == 0)
+                        return null;
                     events.Add(new SeqEvent(
                         tick, SeqEventType.Tempo, 0, 0, microseconds));
                 }
@@ -106,7 +124,7 @@ public sealed class SeqFile
             if (status is 0xF0 or 0xF7)
             {
                 if (!TryReadVariableLength(data, ref offset, out var length)
-                    || offset + length > data.Length)
+                    || length > data.Length - offset)
                 {
                     return null;
                 }
@@ -115,6 +133,8 @@ public sealed class SeqFile
                 continue;
             }
 
+            if (status is < 0x80 or >= 0xF0)
+                return null;
             runningStatus = status;
             var channel = (byte)(status & 0x0F);
             var kind = status & 0xF0;
@@ -124,6 +144,8 @@ public sealed class SeqFile
 
             var d0 = data[offset];
             var d1 = dataBytes == 2 ? data[offset + 1] : (byte)0;
+            if (d0 >= 0x80 || d1 >= 0x80)
+                return null;
             offset += dataBytes;
 
             switch (kind)
@@ -149,6 +171,9 @@ public sealed class SeqFile
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!terminated)
+            return null;
         return new SeqFile
         {
             Resolution = resolution,

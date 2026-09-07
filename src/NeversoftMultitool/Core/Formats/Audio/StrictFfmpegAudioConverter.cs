@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Video;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-internal delegate bool AudioPcmTranscoder(string inputPath, string outputPath, out string error);
+internal delegate bool AudioPcmTranscoder(
+    string inputPath, string outputPath, out string error, CancellationToken cancellationToken);
 
 /// <summary>
 ///     Shared fail-closed ffmpeg bridge for single-stream compressed audio.
@@ -20,8 +22,10 @@ internal static class StrictFfmpegAudioConverter
         int sampleRate,
         int channels,
         string formatName,
-        AudioPcmTranscoder? transcoder = null)
+        AudioPcmTranscoder? transcoder = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         return ConvertValidatedInput(
             inputPath,
             outputStem,
@@ -29,7 +33,7 @@ internal static class StrictFfmpegAudioConverter
             sampleRate,
             channels,
             formatName,
-            transcoder ?? RunFfmpeg);
+            transcoder ?? RunFfmpeg, cancellationToken);
     }
 
     internal static AudioConvertResult ConvertBytes(
@@ -40,8 +44,10 @@ internal static class StrictFfmpegAudioConverter
         int sampleRate,
         int channels,
         string formatName,
-        AudioPcmTranscoder? transcoder = null)
+        AudioPcmTranscoder? transcoder = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
         if (string.IsNullOrWhiteSpace(stagedExtension)
             || stagedExtension[0] != '.'
@@ -53,15 +59,18 @@ internal static class StrictFfmpegAudioConverter
         string? stagedInputPath = null;
         try
         {
-            var stagingDirectory = Path.Combine(
-                Path.GetTempPath(), "NeversoftMultitool", "CompressedAudio");
-            Directory.CreateDirectory(stagingDirectory);
+            // Keep owned scratch in the caller's output area, not a global temp
+            // directory. Validate the final name before creating any scratch.
+            var outputPath = PrepareOutputPath(outputStem, outputDirectory);
+            RejectInputCopy(outputPath, data, cancellationToken);
+            Directory.CreateDirectory(outputDirectory);
             stagedInputPath = Path.Combine(
-                stagingDirectory, $"{Guid.NewGuid():N}{stagedExtension}");
+                outputDirectory, $".{Guid.NewGuid():N}{stagedExtension}");
             using (var stagedInput = new FileStream(
-                       stagedInputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                       stagedInputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                       81920, FileOptions.Asynchronous))
             {
-                stagedInput.Write(data);
+                stagedInput.WriteAsync(data.AsMemory(), cancellationToken).AsTask().GetAwaiter().GetResult();
             }
 
             return ConvertValidatedInput(
@@ -71,10 +80,11 @@ internal static class StrictFfmpegAudioConverter
                 sampleRate,
                 channels,
                 formatName,
-                transcoder ?? RunFfmpeg);
+                transcoder ?? RunFfmpeg, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
         finally
@@ -90,69 +100,96 @@ internal static class StrictFfmpegAudioConverter
         int sampleRate,
         int channels,
         string formatName,
-        AudioPcmTranscoder transcoder)
+        AudioPcmTranscoder transcoder,
+        CancellationToken cancellationToken)
     {
-        string? stagedOutputPath = null;
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var outputPath = PrepareOutputPath(outputStem, outputDirectory);
-            stagedOutputPath = Path.Combine(outputDirectory, $".{Guid.NewGuid():N}.wav");
-
-            if (!transcoder(inputPath, stagedOutputPath, out var error))
-                return new AudioConvertResult { ErrorMessage = error };
-
-            if (!File.Exists(stagedOutputPath)
-                || !XmaRiffAudio.IsPcm16WaveFile(stagedOutputPath, sampleRate, channels))
+            TransactionalOutputFile.WriteTransactionally(outputPath, [inputPath], stagedOutputPath =>
             {
-                return new AudioConvertResult
-                {
-                    ErrorMessage =
-                        $"ffmpeg produced no playable PCM16 WAV with the authored {formatName} audio layout"
-                };
-            }
+                cancellationToken.ThrowIfCancellationRequested();
+                var decoded = transcoder(inputPath, stagedOutputPath, out var error, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!decoded)
+                    throw new InvalidDataException(error);
 
-            File.Move(stagedOutputPath, outputPath, overwrite: true);
+                if (!File.Exists(stagedOutputPath)
+                    || !XmaRiffAudio.IsPcm16WaveFile(stagedOutputPath, sampleRate, channels, cancellationToken))
+                {
+                    throw new InvalidDataException(
+                        $"ffmpeg produced no playable PCM16 WAV with the authored {formatName} audio layout");
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+            }, cancellationToken);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
-        }
-        finally
-        {
-            TryDelete(stagedOutputPath);
         }
     }
 
-    private static bool RunFfmpeg(string inputPath, string outputPath, out string error)
+    internal static bool RunFfmpeg(
+        string inputPath, string outputPath, out string error, CancellationToken cancellationToken = default)
     {
-        return RunFfmpegCore(inputPath, outputPath, failOnDecodeError: false, out error);
+        return RunFfmpegCore(inputPath, outputPath, failOnDecodeError: false, out error, cancellationToken);
     }
 
     /// <summary>
     ///     Decoder-errors-are-fatal variant for rewrapped streams whose entire
     ///     authored payload has already passed a strict structural parser.
     /// </summary>
-    internal static bool RunFfmpegWithXError(string inputPath, string outputPath, out string error)
+    internal static bool RunFfmpegWithXError(
+        string inputPath, string outputPath, out string error, CancellationToken cancellationToken = default)
     {
-        return RunFfmpegCore(inputPath, outputPath, failOnDecodeError: true, out error);
+        return RunFfmpegCore(inputPath, outputPath, failOnDecodeError: true, out error, cancellationToken);
     }
 
     private static bool RunFfmpegCore(
         string inputPath,
         string outputPath,
         bool failOnDecodeError,
-        out string error)
+        out string error,
+        CancellationToken cancellationToken)
     {
-        var ffmpeg = SfdConverter.FindFfmpeg();
+        cancellationToken.ThrowIfCancellationRequested();
+        var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
         if (ffmpeg == null)
         {
             error = "ffmpeg not found on PATH";
             return false;
         }
 
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
+        var startInfo = CreateStartInfo(ffmpeg, inputPath, outputPath, failOnDecodeError);
+        try
+        {
+            var result = AudioProcessRunner.RunAsync(startInfo, cancellationToken).GetAwaiter().GetResult();
+            cancellationToken.ThrowIfCancellationRequested();
+            if (result.ExitCode == 0 && File.Exists(outputPath))
+            {
+                error = "";
+                return true;
+            }
+            error = string.IsNullOrWhiteSpace(result.StandardError)
+                ? $"ffmpeg exited with code {result.ExitCode}"
+                : result.StandardError.Trim();
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    internal static ProcessStartInfo CreateStartInfo(
+        string ffmpeg, string inputPath, string outputPath, bool failOnDecodeError)
+    {
+        var startInfo = new ProcessStartInfo
         {
             FileName = ffmpeg,
             UseShellExecute = false,
@@ -161,44 +198,13 @@ internal static class StrictFfmpegAudioConverter
         };
         foreach (var argument in new[]
                  {
-                     "-y", "-loglevel", "error", "-i", inputPath,
-                     "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", outputPath
+                     "-y", "-nostdin", "-loglevel", "error", "-i", inputPath,
+                     "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", "-f", "wav", outputPath
                  })
-        {
-            process.StartInfo.ArgumentList.Add(argument);
-        }
-
+            startInfo.ArgumentList.Add(argument);
         if (failOnDecodeError)
-            process.StartInfo.ArgumentList.Insert(1, "-xerror");
-
-        process.Start();
-        var stderrTask = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(300_000))
-        {
-            try
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            catch (InvalidOperationException)
-            {
-                // It exited between the timeout and Kill.
-            }
-
-            error = "ffmpeg timed out while decoding compressed audio";
-            return false;
-        }
-
-        var stderr = stderrTask.GetAwaiter().GetResult();
-        if (process.ExitCode == 0 && File.Exists(outputPath))
-        {
-            error = "";
-            return true;
-        }
-
-        error = string.IsNullOrWhiteSpace(stderr)
-            ? $"ffmpeg exited with code {process.ExitCode}"
-            : stderr.Trim();
-        return false;
+            startInfo.ArgumentList.Insert(1, "-xerror");
+        return startInfo;
     }
 
     private static string PrepareOutputPath(string outputStem, string outputDirectory)
@@ -212,8 +218,24 @@ internal static class StrictFfmpegAudioConverter
                 nameof(outputStem));
         }
 
-        Directory.CreateDirectory(outputDirectory);
         return Path.Combine(outputDirectory, outputStem + ".wav");
+    }
+
+    private static void RejectInputCopy(string outputPath, byte[] data, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!File.Exists(outputPath) || new FileInfo(outputPath).Length != data.LongLength) return;
+        using var existing = File.OpenRead(outputPath);
+        var buffer = new byte[64 * 1024];
+        for (var offset = 0; offset < data.Length;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var length = Math.Min(buffer.Length, data.Length - offset);
+            existing.ReadExactly(buffer.AsSpan(0, length));
+            if (!buffer.AsSpan(0, length).SequenceEqual(data.AsSpan(offset, length))) return;
+            offset += length;
+        }
+        throw new InvalidDataException("output path is byte-identical to the protected compressed audio input");
     }
 
     private static void TryDelete(string? path)

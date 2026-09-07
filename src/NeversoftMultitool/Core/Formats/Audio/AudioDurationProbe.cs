@@ -22,9 +22,11 @@ public static class AudioDurationProbe
                 "ADX" => AdxDecoder.Probe(data)?.DurationSeconds,
                 "XA" => ProbeXa(data),
                 "VAG" => VagDecoder.Probe(data)?.DurationSeconds,
+                "KVAG" or "OGG" or "AMR" or "MP3" or "OTA" or "MIDI" or "SMAF" => MobileAudioFormatSupport.Probe(data)?.DurationSeconds,
                 "PCM" => XboxPcmDecoder.Probe(data)?.DurationSeconds,
                 "SWAV" or "STRM" or "HWAS" => NdsAudioDecoder.Probe(data)?.DurationSeconds,
                 "DSP" => WiiDspAudio.Probe(data)?.DurationSeconds,
+                "AT3" => ProbeAt3(data),
                 "WAV" => StandardAudioFormatSupport.ProbeWave(data)?.DurationSeconds,
                 "WMA" => StandardAudioFormatSupport.ProbeWindowsMediaAudio(data)?.DurationSeconds,
                 "DEE" => Thps4PcDeeAudio.Probe(data)?.DurationSeconds,
@@ -59,6 +61,13 @@ public static class AudioDurationProbe
         return decodedFrameCount is > 0 && sampleRate > 0
             ? decodedFrameCount.Value / (double)sampleRate
             : null;
+    }
+
+    private static double? ProbeAt3(byte[] data)
+    {
+        using var stream = new MemoryStream(data, writable: false);
+        var playback = At3RiffPlaybackWindow.Read(stream);
+        return playback == null ? null : playback.FactSampleCount / (double)playback.SampleRate;
     }
 
     /// <summary>

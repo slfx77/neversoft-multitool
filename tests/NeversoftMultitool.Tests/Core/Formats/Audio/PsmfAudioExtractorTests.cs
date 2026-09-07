@@ -14,6 +14,26 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     private const string Project8FinalBuild = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
     private const string Project8Rev1Build = "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
 
+    [Theory]
+    [InlineData("return-true", false)]
+    [InlineData("return-false", false)]
+    [InlineData("throw", false)]
+    [InlineData("return-true", true)]
+    [InlineData("return-false", true)]
+    [InlineData("throw", true)]
+    public void CancellationDuringTranscode_EscapesAndCleansTheDemuxedOma(string outcome, bool pathBacked)
+    {
+        using var temp = new CompressedAudioCancellationDirectory();
+        var source = PsmfTestBuilder.Create(frameCount: 3, frameSize: 568, splitPayload: true);
+        var sourcePath = Path.Combine(temp.Path, "movie.pmf");
+        if (pathBacked) File.WriteAllBytes(sourcePath, source);
+        CompressedAudioCancellationTests.AssertTranscoderCancellation(temp.Path, outcome,
+            (transcoder, token) => pathBacked
+                ? PsmfAudioExtractor.ConvertToWav(sourcePath, "converted", temp.Path, transcoder, token)
+                : PsmfAudioExtractor.ConvertToWav(source, "converted", temp.Path, transcoder, token));
+        if (pathBacked) Assert.Equal(source, File.ReadAllBytes(sourcePath));
+    }
+
     [Fact]
     public void Probe_ConcatenatesPesPayloadsAndConsumesWholeAtracFrames()
     {
@@ -128,7 +148,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
         string? stagedOma = null;
 
         AudioPcmTranscoder transcoder =
-            (string omaPath, string wavPath, out string error) =>
+            (string omaPath, string wavPath, out string error, CancellationToken cancellationToken) =>
             {
                 stagedOma = omaPath;
                 Assert.True(File.Exists(omaPath));
@@ -158,7 +178,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
         using var temp = new TempDirectory();
         var transcoderCalled = false;
         AudioPcmTranscoder transcoder =
-            (string _, string _, out string error) =>
+            (string _, string _, out string error, CancellationToken cancellationToken) =>
             {
                 transcoderCalled = true;
                 error = "unexpected";
@@ -396,21 +416,11 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
 
     private sealed class TempDirectory : IDisposable
     {
-        public TempDirectory()
-        {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(),
-                $"nmt-psmf-convert-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
-        }
+        private readonly CompressedAudioCancellationDirectory _owned = new();
 
-        public string Path { get; }
+        public string Path => _owned.Path;
 
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
-        }
+        public void Dispose() => _owned.Dispose();
     }
 
 }

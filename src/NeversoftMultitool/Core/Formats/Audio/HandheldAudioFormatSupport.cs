@@ -30,14 +30,15 @@ internal static class HandheldAudioFormatSupport
         string audioFormat,
         byte[] data,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
         return audioFormat.ToUpperInvariant() switch
         {
             "SWAV" or "STRM" or "HWAS" =>
                 NdsAudioDecoder.ConvertToWav(data, outputStem, outputDirectory),
-            "DSP" => WiiDspAudio.ConvertToWav(data, outputStem, outputDirectory),
-            "AT3" => At3Decoder.ConvertToWav(data, outputStem, outputDirectory),
+            "DSP" => WiiDspAudio.ConvertToWav(data, outputStem, outputDirectory, cancellationToken),
+            "AT3" => At3Decoder.ConvertToWav(data, outputStem, outputDirectory, cancellationToken),
             _ => null
         };
     }

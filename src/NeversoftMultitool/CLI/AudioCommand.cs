@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Diagnostics;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Vid1;
 using Spectre.Console;
@@ -16,7 +17,7 @@ public static class AudioCommand
         // PSP ATRAC3/ATRAC3plus, and the Wii builds' VID1 audio-only movies,
         // which ship misnamed .ogg (their PAYLOAD really is Ogg Vorbis, so the
         // name is honest one level down). Both routed 2026-08-26.
-        ".ogg"
+        ".ogg", ".amr", ".kvag", ".mp3", ".ott", ".mid", ".midi", ".mmf", ".smaf"
     ];
 
     public static Command Create()
@@ -24,7 +25,7 @@ public static class AudioCommand
         var inputArgument = new Argument<string>("input")
         {
             Description =
-                "Path to directory containing supported audio files, including THAW XMA DAT/WAD pairs, FSB3 banks, THPS4 PC DEE/SMO, PSP PMF soundtracks, late .wav.ps3/.wav.xen, and extensionless Wii DSP-ADPCM (.adx, .xa, .vab, .vag, .kat, .sfx, .pcm, .snd, .dee, .smo, .pss, .pmf, .vid, .fsb, .fsb.ps3, .fsb.xen, .wav.ps3, .wav.xen, .at3, .ogg, .swav, .strm, .hwas, .wav, .wma)"
+                "Path to directory containing supported audio files, including Nokia OTA tones, Zodiac KVAG, N-Gage Ogg DAT, AMR, THAW XMA DAT/WAD pairs, FSB3 banks, THPS4 PC DEE/SMO, PSP PMF soundtracks, late .wav.ps3/.wav.xen, and extensionless Wii DSP-ADPCM (.ott, .adx, .xa, .vab, .vag, .kvag, .amr, .kat, .sfx, .pcm, .snd, .dee, .smo, .pss, .pmf, .vid, .fsb, .fsb.ps3, .fsb.xen, .wav.ps3, .wav.xen, .at3, .ogg, .dat, .swav, .strm, .hwas, .wav, .wma)"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
@@ -43,11 +44,14 @@ public static class AudioCommand
 
         var command = new Command(
             "audio",
-            "Convert Neversoft, THPS4 PC DEE/SMO, PSP PMF, late PS3/X360, THAW XMA/FSB3, handheld (including Wii DSP), WAV, and WMA audio files to WAV");
+            "Convert Neversoft, THPS4 PC DEE/SMO, PSP PMF, late PS3/X360, THAW XMA/FSB3, handheld (including Wii DSP), MIDI, SMAF, WAV, and WMA audio files to WAV");
+        var midiLibrary = new Option<string?>("--midi-library") { Description = "FluidSynth 2.x native library for MIDI audition (defaults to saved Settings path)" };
+        var midiFont = new Option<string?>("--midi-soundfont") { Description = "SoundFont instrument bank for MIDI audition (defaults to saved Settings path)" };
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
         command.Options.Add(sampleRateOption);
+        command.Options.Add(midiLibrary); command.Options.Add(midiFont);
 
         command.SetAction((parseResult, cancellationToken) =>
         {
@@ -56,7 +60,8 @@ public static class AudioCommand
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
                 parseResult.GetValue(sampleRateOption),
-                cancellationToken));
+                cancellationToken, new MidiRenderOptions(parseResult.GetValue(midiLibrary) ?? MidiRenderOptions.FromSettings().LibraryPath,
+                    parseResult.GetValue(midiFont) ?? MidiRenderOptions.FromSettings().SoundFontPath)));
         });
 
         return command;
@@ -67,7 +72,8 @@ public static class AudioCommand
         string output,
         bool verbose,
         int sampleRate,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        MidiRenderOptions? midiOptions = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -79,14 +85,14 @@ public static class AudioCommand
         }
 
         var allFiles = Directory.GetFiles(input);
-        var audioFiles = SelectNamedCandidatePaths(allFiles).ToList();
+        var audioFiles = SelectNamedCandidatePaths(allFiles, cancellationToken).ToList();
 
         // Probe extensionless files for Nintendo DSP-ADPCM first, then the
         // older raw SPU-ADPCM family. The Wii format has a complete header and
         // exact payload identity, so it must win before the permissive raw gate.
         var extensionlessFiles = allFiles
             .Where(f => string.IsNullOrEmpty(Path.GetExtension(f)))
-            .Where(IsSupportedHeaderlessAudio)
+            .Where(file => IsSupportedHeaderlessAudio(file, cancellationToken))
             .ToList();
         audioFiles.AddRange(extensionlessFiles);
 
@@ -101,6 +107,45 @@ public static class AudioCommand
                 Path.GetFileName(file),
                 Path.GetRelativePath(input, file)))
             .ToArray());
+
+        midiOptions ??= MidiRenderOptions.FromSettings();
+        var midiOutputs = audioFiles.Select((file, index) => (file, index)).Where(item => MidiAudio.IsCandidate(item.file))
+            .SelectMany(item => new[] { Path.Combine(output, outputStems[item.index] + ".wav"),
+                Path.Combine(output, outputStems[item.index] + ".json") }).ToArray();
+        if (midiOutputs.Length > 0)
+        {
+            try { MidiAudio.Preflight(allFiles.Select(file => new FileSystemAssetSource(file)), midiOutputs, midiOptions, cancellationToken); }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+            { AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}"); return 1; }
+        }
+
+        var smafOutputs = audioFiles.Select((file, index) => (file, index)).Where(item => SmafAudio.IsCandidate(item.file))
+            .SelectMany(item => new[] { Path.Combine(output, outputStems[item.index] + ".wav"),
+                Path.Combine(output, outputStems[item.index] + ".json") }).ToArray();
+        if (smafOutputs.Length > 0)
+        {
+            try { SmafAudio.Preflight(allFiles.Select(file => new FileSystemAssetSource(file)), smafOutputs, cancellationToken); }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+            { AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}"); return 1; }
+        }
+
+        // Tone export must not replace another original in a same-directory batch.
+        var toneOutputs = audioFiles.Select((file, index) => (file, index))
+            .Where(item => NokiaOtaOutputProtection.IsCandidate(item.file))
+            .Select(item => Path.Combine(output, outputStems[item.index] + ".wav")).ToArray();
+        if (toneOutputs.Length != 0)
+        {
+            try
+            {
+                NokiaOtaOutputProtection.Preflight(allFiles.Select(file => new FileSystemAssetSource(file)),
+                    toneOutputs, cancellationToken);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                return 1;
+            }
+        }
 
         Directory.CreateDirectory(output);
         if (extensionlessFiles.Count > 0)
@@ -133,7 +178,10 @@ public static class AudioCommand
                 ext,
                 outputStems[fileIndex],
                 output,
-                sampleRate);
+                sampleRate,
+                cancellationToken,
+                midiOptions);
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (result.Success)
             {
@@ -152,6 +200,8 @@ public static class AudioCommand
 
             if (verbose)
                 ReportFile(filename, result);
+            if (result.Notice != null)
+                AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: {Markup.Escape(result.Notice)}");
         }
 
         stopwatch.Stop();
@@ -182,25 +232,62 @@ public static class AudioCommand
         string extension,
         string outputStem,
         string outputDirectory,
-        int sampleRate)
+        int sampleRate,
+        CancellationToken cancellationToken,
+        MidiRenderOptions midiOptions)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (SmafAudio.IsCandidate(file))
+            return SmafAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory, cancellationToken);
+        if (MidiAudio.IsCandidate(file))
+            return MidiAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory, midiOptions, token: cancellationToken);
+        if (MobileAudioFormatSupport.NeedsContentProbe(file))
+        {
+            try
+            {
+                var data = File.ReadAllBytes(file);
+                if (ZodiacSoundBank.HasSupportedFileName(file))
+                    return ZodiacSoundBank.ConvertToWav(data, outputStem, outputDirectory);
+                if (KvagAudio.HasMagic(data))
+                    return KvagAudio.ConvertToWav(data, outputStem, outputDirectory, sampleRate);
+                if (extension == ".ott" || NokiaOtaAudio.HasMagic(data))
+                    return NokiaOtaAudio.ConvertToWav(data, outputStem, outputDirectory);
+                var format = data.AsSpan().StartsWith("OggS"u8) ? "OGG"
+                    : data.AsSpan().StartsWith("#!AMR"u8) ? "AMR"
+                    : extension == ".mp3" ? "MP3" : MobileAudioFormatSupport.Probe(data)?.Format;
+                if (format != null)
+                    return MobileAudioFormatSupport.ConvertToWav(format, data, outputStem, outputDirectory)!;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new AudioConvertResult { ErrorMessage = ex.Message };
+            }
+            if (extension is ".amr" or ".kvag" or ".dat")
+                return new AudioConvertResult { ErrorMessage = "Invalid or unsupported mobile audio" };
+        }
+
         if (extension == ".xmawad")
-            return ThawXmaBank.ConvertToWav(file, outputStem, outputDirectory);
+            return ThawXmaBank.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
 
         if (extension == ".lateaudio")
-            return LatePlatformAudio.ConvertToWav(file, outputStem, outputDirectory);
+            return LatePlatformAudio.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
 
         if (extension == ".fsb")
-            return Fsb3AudioBank.ConvertToWav(file, outputStem, outputDirectory);
+            return Fsb3AudioBank.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
 
         if (extension == ".dee")
-            return Thps4PcDeeAudio.ConvertToWav(file, outputStem, outputDirectory);
+            return Thps4PcDeeAudio.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
 
         if (extension == ".smo")
-            return Thps4PcSmoAudio.ConvertToWav(file, outputStem, outputDirectory);
+            return Thps4PcSmoAudio.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
 
         if (extension == ".pmf")
-            return PsmfAudioExtractor.ConvertToWav(file, outputStem, outputDirectory);
+            return PsmfAudioExtractor.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
+
+        // Both ordinary and disambiguated output stems must keep physical DSP
+        // input streaming and retain its source identity for safe publication.
+        if (extension.Length == 0)
+            return ConvertHeaderlessAudio(file, outputStem, outputDirectory, sampleRate, cancellationToken);
 
         var standardFormat = StandardAudioFormatSupport.DetectFormat(extension);
         if (standardFormat != null)
@@ -237,17 +324,16 @@ public static class AudioCommand
                 // STRM music out of a cart's SDAT sound archive.
                 ".swav" or ".strm" or ".hwas" => NdsAudioDecoder.ConvertToWav(file, outputDirectory),
                 ".snd" => Thug2PcSndDecoder.ConvertToWav(file, outputDirectory),
-                ".dee" => Thps4PcDeeAudio.ConvertToWav(file, outputDirectory),
+                ".dee" => Thps4PcDeeAudio.ConvertToWav(file, outputDirectory, cancellationToken),
                 ".pss" => PssAudioExtractor.ConvertToWav(file, outputDirectory),
                 // .ogg here is a VID1 audio-only movie, not Ogg Vorbis at the
                 // container level; ConvertVid1Audio gates on the magic so a real
                 // Vorbis file is skipped rather than failing the run.
                 ".vid" or ".ogg" => ConvertVid1Audio(file, outputDirectory),
-                ".at3" => At3Decoder.ConvertToWav(file, outputDirectory),
+                ".at3" => At3Decoder.ConvertToWav(file, outputDirectory, cancellationToken),
                 ".kat" => KatExtractor.ExtractToWav(file, outputDirectory),
                 ".sfx" => SfxExtractor.ExtractToWav(file, outputDirectory),
-                ".seq" => SeqExtractor.ConvertToWav(file, outputDirectory),
-                "" => ConvertHeaderlessAudio(file, outputStem, outputDirectory, sampleRate),
+                ".seq" => SeqExtractor.ConvertToWav(file, outputDirectory, cancellationToken: cancellationToken),
                 _ => new AudioConvertResult { ErrorMessage = "Unsupported format" }
             };
         }
@@ -259,7 +345,7 @@ public static class AudioCommand
         // SEQ needs its same-stem sibling VAB, so it converts by path even when
         // the output stem is disambiguated.
         if (extension == ".seq")
-            return SeqExtractor.ConvertToWav(file, outputDirectory, outputStem);
+            return SeqExtractor.ConvertToWav(file, outputDirectory, outputStem, cancellationToken);
 
         try
         {
@@ -277,30 +363,32 @@ public static class AudioCommand
                 ".pcm" => XboxPcmDecoder.ConvertToWav(data, outputStem, outputDirectory),
                 ".swav" or ".strm" or ".hwas" => NdsAudioDecoder.ConvertToWav(data, outputStem, outputDirectory),
                 ".snd" => Thug2PcSndDecoder.ConvertToWav(data, outputStem, outputDirectory),
-                ".dee" => Thps4PcDeeAudio.ConvertToWav(data, outputStem, outputDirectory),
+                ".dee" => Thps4PcDeeAudio.ConvertToWav(data, outputStem, outputDirectory, cancellationToken),
                 ".pss" => PssAudioExtractor.ConvertToWav(data, outputStem, outputDirectory),
                 ".vid" or ".ogg" => ConvertVid1Audio(data, outputStem, outputDirectory),
-                ".at3" => At3Decoder.ConvertToWav(data, outputStem, outputDirectory),
+                ".at3" => At3Decoder.ConvertToWav(data, outputStem, outputDirectory, cancellationToken),
                 ".kat" => KatExtractor.ExtractToWav(data, outputStem, outputDirectory),
-                "" => WiiDspAudio.IsWiiDsp(data)
-                    ? WiiDspAudio.ConvertToWav(data, outputStem, outputDirectory)
-                    : VagDecoder.ConvertToWav(data, outputStem, outputDirectory, sampleRate),
                 _ => new AudioConvertResult { ErrorMessage = "Unsupported format" }
             };
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
 
-    internal static string[] SelectNamedCandidatePaths(IEnumerable<string> paths)
+    internal static string[] SelectNamedCandidatePaths(
+        IEnumerable<string> paths, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         return paths
-            .Where(static path =>
+            .Where(path =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (ZodiacSoundBank.HasSupportedFileName(path)) return true;
                 if (LatePlatformAudio.HasSupportedFileName(path))
-                    return LatePlatformAudio.Probe(path) != null;
+                    return LatePlatformAudio.Probe(path, cancellationToken) != null;
 
                 if (ThawXmaBank.HasSupportedFileName(path)
                     || Fsb3AudioBank.HasSupportedFileName(path))
@@ -311,25 +399,30 @@ public static class AudioCommand
                 var extension = Path.GetExtension(path).ToLowerInvariant();
                 return extension switch
                 {
-                    ".dee" => Thps4PcDeeAudio.Probe(path) != null,
-                    ".smo" => Thps4PcSmoAudio.Probe(path) != null,
-                    ".pmf" => PsmfAudioExtractor.Probe(path)?.HasAudio == true,
+                    ".dat" => MobileAudioFormatSupport.Probe(path) != null,
+                    ".dee" => Thps4PcDeeAudio.Probe(path, cancellationToken) != null,
+                    ".smo" => Thps4PcSmoAudio.Probe(path, cancellationToken) != null,
+                    ".pmf" => PsmfAudioExtractor.Probe(path, cancellationToken)?.HasAudio == true,
                     _ => SupportedExtensions.Contains(extension)
                 };
             })
             .ToArray();
     }
 
-    private static bool IsSupportedHeaderlessAudio(string filePath)
+    private static bool IsSupportedHeaderlessAudio(string filePath, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
+            if (WiiDspAudio.Probe(filePath, cancellationToken) != null)
+                return true;
             var data = File.ReadAllBytes(filePath);
-            return WiiDspAudio.IsWiiDsp(data)
-                   || (data.Length > 0 && data.Length % 16 == 0 && VagDecoder.Probe(data) != null);
+            cancellationToken.ThrowIfCancellationRequested();
+            return data.Length > 0 && data.Length % 16 == 0 && VagDecoder.Probe(data) != null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return false;
         }
     }
@@ -338,17 +431,21 @@ public static class AudioCommand
         string filePath,
         string outputStem,
         string outputDirectory,
-        int sampleRate)
+        int sampleRate,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
+            if (WiiDspAudio.Probe(filePath, cancellationToken) != null)
+                return WiiDspAudio.ConvertToWav(filePath, outputStem, outputDirectory, cancellationToken);
             var data = File.ReadAllBytes(filePath);
-            return WiiDspAudio.IsWiiDsp(data)
-                ? WiiDspAudio.ConvertToWav(data, outputStem, outputDirectory)
-                : VagDecoder.ConvertToWav(data, outputStem, outputDirectory, sampleRate);
+            cancellationToken.ThrowIfCancellationRequested();
+            return VagDecoder.ConvertToWav(data, outputStem, outputDirectory, sampleRate);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }

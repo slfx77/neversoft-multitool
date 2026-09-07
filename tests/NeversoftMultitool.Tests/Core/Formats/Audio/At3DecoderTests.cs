@@ -5,9 +5,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
 ///     PSP ATRAC3/ATRAC3plus <c>.at3</c> routing (2026-08-26) — 12,122 corpus
-///     files / 1.4 GiB / ~25 hours, the largest unreachable audio population.
-///     Conversion shells to ffmpeg's native atrac3/atrac3p decoders, so these
-///     tests pin the container gate and the probe rather than codec output.
+///     files / 1.4 GiB / ~25 hours.
+///     These tests pin the container gate and probe; conversion publication,
+///     failure preservation and real codec output are covered separately by
+///     <see cref="At3DecoderConversionTests" />.
 /// </summary>
 public sealed class At3DecoderTests
 {

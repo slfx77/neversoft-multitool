@@ -1,3 +1,4 @@
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
@@ -6,7 +7,7 @@ using NeversoftMultitool.Core.Formats.Vid1;
 
 namespace NeversoftMultitool;
 
-internal static class AudioConverterTabOperations
+internal static partial class AudioConverterTabOperations
 {
     private static readonly string[] SupportedExtensions =
     [
@@ -15,13 +16,18 @@ internal static class AudioConverterTabOperations
         ..StandardAudioFormatSupport.Extensions,
         // PSP ATRAC3/ATRAC3plus and the Wii builds' audio-only VID1 movies,
         // which ship named .ogg (content-gated on the VID1 magic downstream).
-        ".ogg"
+        ".ogg", ".amr", ".kvag", ".mp3", ".ott", ".mid", ".midi", ".mmf", ".smaf"
     ];
 
     public static bool IsAudioFile(string path) => IsAudioFile(path, null);
 
     public static bool IsAudioFile(string path, byte[]? data)
     {
+        // A full ROM is a candidate parent, never a guessed carved PTR/WBK
+        // pair. Keep unsupported ROMs visible with their catalog diagnostic.
+        if (IsN64RomCandidate(path)) return true;
+        if (ZodiacSoundBank.HasSupportedFileName(path))
+            return data == null ? ZodiacSoundBank.Probe(path) != null : ZodiacSoundBank.Probe(data) != null;
         if (LatePlatformAudio.HasSupportedFileName(path))
         {
             return data != null
@@ -34,6 +40,9 @@ internal static class AudioConverterTabOperations
             return true;
 
         var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext == ".dat")
+            return (data != null ? MobileAudioFormatSupport.Probe(data) : MobileAudioFormatSupport.Probe(path)) != null;
+
         if (ext is ".dee" or ".smo" or ".pmf")
         {
             if (data != null)
@@ -79,22 +88,40 @@ internal static class AudioConverterTabOperations
         return Path.GetExtension(path).Equals(".sfx", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static List<string> FindAudioFiles(string inputDir)
+    public static List<string> FindAudioFiles(string inputDir, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var allFiles = Directory.GetFiles(inputDir, "*", SearchOption.AllDirectories);
+        cancellationToken.ThrowIfCancellationRequested();
         var audioFiles = allFiles
             .Where(IsAudioFile)
             .ToList();
 
         audioFiles.AddRange(allFiles
             .Where(static file => string.IsNullOrEmpty(Path.GetExtension(file)))
-            .Where(IsSupportedHeaderlessAudioFile));
+            .Where(file => IsSupportedHeaderlessAudioFile(file, cancellationToken)));
 
         return audioFiles;
     }
 
     public static string DetectFormat(string extensionOrPath, byte[]? data = null)
     {
+        if (ZodiacSoundBank.HasSupportedFileName(extensionOrPath)) return "Zodiac SFX";
+        if (MobileAudioFormatSupport.NeedsContentProbe(extensionOrPath))
+        {
+            if (data == null && File.Exists(extensionOrPath)) data = File.ReadAllBytes(extensionOrPath);
+            if (data != null)
+            {
+                if (KvagAudio.HasMagic(data)) return "KVAG";
+                if (NokiaOtaAudio.HasMagic(data)) return "OTA";
+                if (StandardMidiFile.HasMagic(data)) return "MIDI";
+                if (SmafFile.HasMagic(data)) return "SMAF";
+                if (data.AsSpan().StartsWith("OggS"u8)) return "OGG";
+                if (data.AsSpan().StartsWith("#!AMR"u8)) return "AMR";
+                if (MobileAudioFormatSupport.Probe(data)?.Format == "MP3") return "MP3";
+            }
+        }
+
         if (LatePlatformAudio.HasSupportedFileName(extensionOrPath))
         {
             var probe = data != null
@@ -128,10 +155,17 @@ internal static class AudioConverterTabOperations
 
         return extension switch
         {
+            ".z64" => "N64 ROM",
             ".adx" => "ADX",
             ".xa" => "XA",
             ".vab" => "VAB",
             ".vag" => "VAG",
+            ".kvag" => "KVAG",
+            ".amr" => "AMR",
+            ".mp3" => "MP3",
+            ".ott" => "OTA",
+            ".mid" or ".midi" => "MIDI",
+            ".mmf" or ".smaf" => "SMAF",
             ".pcm" => "PCM",
             ".snd" => "SND",
             ".dee" => "DEE",
@@ -160,51 +194,70 @@ internal static class AudioConverterTabOperations
 
     public static bool IsWiiDspAudioData(byte[] data) => WiiDspAudio.IsWiiDsp(data);
 
-    private static bool IsSupportedHeaderlessAudioFile(string filePath)
+    private static bool IsSupportedHeaderlessAudioFile(string filePath, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            return IsSupportedHeaderlessAudioData(File.ReadAllBytes(filePath));
+            if (WiiDspAudio.Probe(filePath, cancellationToken) != null)
+                return true;
+            var data = File.ReadAllBytes(filePath);
+            cancellationToken.ThrowIfCancellationRequested();
+            return data.Length > 0 && data.Length % 16 == 0 && VagDecoder.Probe(data) != null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return false;
         }
     }
 
-    public static List<AudioSampleEntry> EnumerateChildren(AudioFileEntry parent)
+    public static List<AudioSampleEntry> EnumerateChildren(AudioFileEntry parent,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (parent.AudioFormat == "N64 ROM")
+            return EnumerateN64Children(parent, cancellationToken);
         if (parent.AudioFormat == "THAW XMA")
         {
             if (parent.Source.FileSystemPath is { } xmaPath)
-                return EnumerateThawXmaChildren(parent, ThawXmaBank.Probe(xmaPath));
+                return EnumerateThawXmaChildren(parent, ThawXmaBank.Probe(xmaPath, cancellationToken));
 
             var wadData = parent.Source.ReadBytes();
             var indexData = parent.Source.TryReadCompanion(
                 ThawXmaBank.GetCompanionIndexName(parent.FileName));
+            cancellationToken.ThrowIfCancellationRequested();
             return indexData == null
                 ? []
-                : EnumerateThawXmaChildren(parent, ThawXmaBank.Probe(wadData, indexData));
+                : EnumerateThawXmaChildren(parent, ThawXmaBank.Probe(wadData, indexData, cancellationToken));
         }
 
         if (parent.AudioFormat == "FSB3" && parent.Source.FileSystemPath is { } path)
-            return EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(path));
+            return EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(path, cancellationToken));
 
-        return EnumerateChildren(parent, parent.Source.ReadBytes());
+        return EnumerateChildren(parent, parent.Source.ReadBytes(), cancellationToken);
     }
 
     /// <summary>
     ///     Byte-based overload used by the background metadata pass so an XA
     ///     file is read only once for both its parent duration and child rows.
     /// </summary>
-    internal static List<AudioSampleEntry> EnumerateChildren(AudioFileEntry parent, byte[] data)
+    internal static List<AudioSampleEntry> EnumerateChildren(
+        AudioFileEntry parent, byte[] data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         return parent.AudioFormat switch
         {
+            "Zodiac SFX" => ZodiacSoundBank.Parse(data).Entries.Select(entry => new AudioSampleEntry
+            {
+                Parent = parent, SampleIndex = entry.Index, Encoding = "KVAG/SSI",
+                SampleRate = entry.SampleRate, Channels = entry.Channels,
+                DataSize = entry.EncodedBytes, DurationSeconds = entry.DurationSeconds
+            }).ToList(),
             "VAB" => EnumerateVabChildren(parent, data),
             "KAT" => EnumerateKatChildren(parent, data),
             "XA" => EnumerateXaChannels(data, parent),
-            "FSB3" => EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(data)),
+            "FSB3" => EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(data, cancellationToken)),
             "GAX" => EnumerateGaxChildren(parent, data),
             _ => []
         };
@@ -435,48 +488,70 @@ internal static class AudioConverterTabOperations
         AudioFileEntry entry,
         string outputDir,
         int vabSampleRate,
-        string outputStem)
+        string outputStem,
+        CancellationToken cancellationToken = default,
+        MidiRenderOptions? midiOptions = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (entry.AudioFormat == "N64 ROM")
+            return ConvertN64Rom(entry, outputDir, outputStem, cancellationToken);
         var source = entry.Source;
+        if (entry.AudioFormat == "SMAF")
+            return SmafAudio.ConvertToWav(source, outputStem, outputDir, cancellationToken);
+        if (entry.AudioFormat == "MIDI")
+            return MidiAudio.ConvertToWav(source, outputStem, outputDir, midiOptions, token: cancellationToken);
+        // Physical DSP stays stream-backed. Archive entries still materialize
+        // through AssetSource, whose adapter also protects the outer carrier.
+        if (entry.AudioFormat == "DSP")
+            return WiiDspAudio.ConvertToWav(source, outputStem, outputDir, cancellationToken);
+        if (entry.AudioFormat == "OTA")
+            NokiaOtaOutputProtection.Preflight([source], [Path.Combine(outputDir, outputStem + ".wav")], cancellationToken);
+        if (entry.AudioFormat == "Zodiac SFX")
+            return ZodiacSoundBank.ConvertToWav(source.ReadBytes(), outputStem, outputDir);
         if (entry.AudioFormat == "THAW XMA")
         {
             if (source.FileSystemPath is { } xmaPath)
-                return ThawXmaBank.ConvertToWav(xmaPath, outputStem, outputDir);
+                return ThawXmaBank.ConvertToWav(xmaPath, outputStem, outputDir, cancellationToken);
 
             var wadData = source.ReadBytes();
             var indexData = source.TryReadCompanion(
                 ThawXmaBank.GetCompanionIndexName(entry.FileName));
+            cancellationToken.ThrowIfCancellationRequested();
             return indexData == null
                 ? new AudioConvertResult
                 {
                     Skipped = true,
                     ErrorMessage = "Matching XMA .dat index not found"
                 }
-                : ThawXmaBank.ConvertToWav(wadData, indexData, outputStem, outputDir);
+                : ThawXmaBank.ConvertToWav(wadData, indexData, outputStem, outputDir, cancellationToken);
         }
 
         if (entry.AudioFormat == "FSB3" && source.FileSystemPath is { } fsbPath)
-            return Fsb3AudioBank.ConvertToWav(fsbPath, outputStem, outputDir);
+            return Fsb3AudioBank.ConvertToWav(fsbPath, outputStem, outputDir, cancellationToken);
 
         if (entry.AudioFormat == "DEE" && source.FileSystemPath is { } deePath)
-            return Thps4PcDeeAudio.ConvertToWav(deePath, outputStem, outputDir);
+            return Thps4PcDeeAudio.ConvertToWav(deePath, outputStem, outputDir, cancellationToken);
 
         if (entry.AudioFormat == "SMO" && source.FileSystemPath is { } smoPath)
-            return Thps4PcSmoAudio.ConvertToWav(smoPath, outputStem, outputDir);
+            return Thps4PcSmoAudio.ConvertToWav(smoPath, outputStem, outputDir, cancellationToken);
 
         if (entry.AudioFormat == "PMF" && source.FileSystemPath is { } pmfPath)
-            return PsmfAudioExtractor.ConvertToWav(pmfPath, outputStem, outputDir);
+            return PsmfAudioExtractor.ConvertToWav(pmfPath, outputStem, outputDir, cancellationToken);
 
         if (entry.AudioFormat is "PS3 MP3" or "PS3 FSB3" or "XMA1"
             && source.FileSystemPath is { } latePath)
         {
-            return LatePlatformAudio.ConvertToWav(latePath, outputStem, outputDir);
+            return LatePlatformAudio.ConvertToWav(latePath, outputStem, outputDir, cancellationToken);
         }
 
         var data = source.ReadBytes();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var mobileResult = MobileAudioFormatSupport.ConvertToWav(entry.AudioFormat, data, outputStem, outputDir);
+        if (mobileResult != null) return mobileResult;
 
         var handheldResult = HandheldAudioFormatSupport.ConvertToWav(
-            entry.AudioFormat, data, outputStem, outputDir);
+            entry.AudioFormat, data, outputStem, outputDir, cancellationToken);
         if (handheldResult != null)
             return handheldResult;
 
@@ -493,16 +568,16 @@ internal static class AudioConverterTabOperations
             "VAG" => VagDecoder.ConvertToWav(data, outputStem, outputDir),
             "PCM" => XboxPcmDecoder.ConvertToWav(data, outputStem, outputDir),
             "SND" => Thug2PcSndDecoder.ConvertToWav(data, outputStem, outputDir),
-            "DEE" => Thps4PcDeeAudio.ConvertToWav(data, outputStem, outputDir),
-            "SMO" => Thps4PcSmoAudio.ConvertToWav(data, outputStem, outputDir),
+            "DEE" => Thps4PcDeeAudio.ConvertToWav(data, outputStem, outputDir, cancellationToken),
+            "SMO" => Thps4PcSmoAudio.ConvertToWav(data, outputStem, outputDir, cancellationToken),
             "PS3 MP3" or "PS3 FSB3" or "XMA1" => LatePlatformAudio.ConvertToWav(
-                data, entry.FileName, outputStem, outputDir),
+                data, entry.FileName, outputStem, outputDir, cancellationToken),
             "PSS" => PssAudioExtractor.ConvertToWav(data, outputStem, outputDir),
-            "PMF" => PsmfAudioExtractor.ConvertToWav(data, outputStem, outputDir),
+            "PMF" => PsmfAudioExtractor.ConvertToWav(data, outputStem, outputDir, cancellationToken),
             "VID" => Vid1AudioExtractor.ConvertToWav(data, outputStem, outputDir),
-            "FSB3" => Fsb3AudioBank.ConvertToWav(data, outputStem, outputDir),
+            "FSB3" => Fsb3AudioBank.ConvertToWav(data, outputStem, outputDir, cancellationToken),
             "KAT" => ConvertKatBank(entry, data, outputStem, outputDir),
-            "SEQ" => ConvertSeqSong(entry, data, outputStem, outputDir),
+            "SEQ" => ConvertSeqSong(entry, data, outputStem, outputDir, cancellationToken),
             "GAX" => ConvertGaxRom(data, outputStem, outputDir),
             _ => new AudioConvertResult { ErrorMessage = "Unknown format" }
         };
@@ -512,22 +587,12 @@ internal static class AudioConverterTabOperations
         AudioFileEntry entry,
         byte[] data,
         string outputStem,
-        string outputDir)
+        string outputDir,
+        CancellationToken cancellationToken)
     {
-        // The song is MIDI-like; its instruments live in the same-stem VAB
-        // sibling (Apocalypse ships every .seq with one). The companion API
-        // resolves it for loose files and archive entries alike.
-        var stem = Path.GetFileNameWithoutExtension(entry.FileName);
-        var vabData = entry.Source.TryReadCompanion(stem + ".vab");
-        if (vabData == null)
-        {
-            return new AudioConvertResult
-            {
-                ErrorMessage = "No same-stem .vab bank beside the SEQ"
-            };
-        }
-
-        return SeqExtractor.ConvertToWav(data, vabData, outputStem, outputDir);
+        // The shared adapter checks pQES before looking for instruments: the
+        // unrelated Dreamcast SEQ containers are not missing-bank failures.
+        return SeqExtractor.ConvertToWav(entry.Source, data, outputStem, outputDir, cancellationToken);
     }
 
     private static AudioConvertResult ConvertVabBank(
@@ -595,8 +660,15 @@ internal static class AudioConverterTabOperations
     public static string? ConvertForPreview(
         IListEntry item,
         string tempDir,
-        int vabSampleRate)
+        int vabSampleRate,
+        CancellationToken cancellationToken = default,
+        MidiRenderOptions? midiOptions = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (item is AudioSampleEntry { N64Entry: not null } n64Sample)
+            return ConvertN64Preview(n64Sample, tempDir, cancellationToken);
+        if (item is AudioFileEntry { AudioFormat: "N64 ROM" })
+            return null; // A ROM parent has no single playable timeline.
         // Unique per-conversion directory: the decoders derive output names
         // from the file stem, so rapid selection switches would otherwise race
         // on the same path (the old decode keeps writing — decoders don't
@@ -606,10 +678,10 @@ internal static class AudioConverterTabOperations
         Directory.CreateDirectory(conversionDir);
 
         if (item is AudioFileEntry parent)
-            return ConvertFilePreview(parent, conversionDir);
+            return ConvertFilePreview(parent, conversionDir, cancellationToken, midiOptions);
 
         if (item is AudioSampleEntry sample)
-            return ConvertSamplePreview(sample, conversionDir, vabSampleRate);
+            return ConvertSamplePreview(sample, conversionDir, vabSampleRate, cancellationToken);
 
         return null;
     }
@@ -619,15 +691,46 @@ internal static class AudioConverterTabOperations
         return TimeDisplay.Format(ts);
     }
 
-    private static string? ConvertFilePreview(AudioFileEntry parent, string tempDir)
+    private static string? ConvertFilePreview(
+        AudioFileEntry parent,
+        string tempDir,
+        CancellationToken cancellationToken,
+        MidiRenderOptions? midiOptions = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (parent.AudioFormat == "SMAF")
+        {
+            var smafStem = Path.GetFileNameWithoutExtension(parent.FileName);
+            var smafResult = SmafAudio.ConvertToWav(parent.Source, smafStem, tempDir, cancellationToken);
+            if (!smafResult.Success) throw new InvalidDataException(smafResult.ErrorMessage ?? "Failed to render SMAF audition.");
+            return Path.Combine(tempDir, smafStem + ".wav");
+        }
+        if (parent.AudioFormat == "MIDI")
+        {
+            var midiStem = Path.GetFileNameWithoutExtension(parent.FileName);
+            var midiResult = MidiAudio.ConvertToWav(parent.Source, midiStem, tempDir, midiOptions, token: cancellationToken);
+            if (!midiResult.Success) throw new InvalidDataException(midiResult.ErrorMessage ?? "Failed to render MIDI audition.");
+            return Path.Combine(tempDir, midiStem + ".wav");
+        }
+        if (parent.AudioFormat == "DSP")
+        {
+            var dspStem = Path.GetFileNameWithoutExtension(parent.FileName);
+            var dspResult = WiiDspAudio.ConvertToWav(parent.Source, dspStem, tempDir, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!dspResult.Success)
+                throw new InvalidDataException(dspResult.ErrorMessage ?? "Failed to decode Nintendo DSP-ADPCM stream");
+            var dspWavPath = Path.Combine(tempDir, dspStem + ".wav");
+            return File.Exists(dspWavPath) ? dspWavPath : null;
+        }
         var data = parent.Source.ReadBytes();
+        cancellationToken.ThrowIfCancellationRequested();
         var stem = LatePlatformAudio.HasSupportedFileName(parent.FileName)
             ? LatePlatformAudio.GetSourceStem(parent.FileName)
             : Path.GetFileNameWithoutExtension(parent.FileName);
 
-        var result = HandheldAudioFormatSupport.ConvertToWav(
-                         parent.AudioFormat, data, stem, tempDir)
+        var result = MobileAudioFormatSupport.ConvertToWav(parent.AudioFormat, data, stem, tempDir)
+                     ?? HandheldAudioFormatSupport.ConvertToWav(
+                         parent.AudioFormat, data, stem, tempDir, cancellationToken)
                      ?? StandardAudioFormatSupport.ConvertToWav(
                          parent.AudioFormat, data, stem, tempDir)
                      ?? parent.AudioFormat switch
@@ -637,16 +740,23 @@ internal static class AudioConverterTabOperations
             "VAG" => VagDecoder.ConvertToWav(data, stem, tempDir),
             "PCM" => XboxPcmDecoder.ConvertToWav(data, stem, tempDir),
             "SND" => Thug2PcSndDecoder.ConvertToWav(data, stem, tempDir),
-            "DEE" => Thps4PcDeeAudio.ConvertToWav(data, stem, tempDir),
-            "SMO" => Thps4PcSmoAudio.ConvertToWav(data, stem, tempDir),
+            "DEE" => Thps4PcDeeAudio.ConvertToWav(data, stem, tempDir, cancellationToken),
+            "SMO" => Thps4PcSmoAudio.ConvertToWav(data, stem, tempDir, cancellationToken),
             "PS3 MP3" or "PS3 FSB3" or "XMA1" => LatePlatformAudio.ConvertToWav(
-                data, parent.FileName, stem, tempDir),
+                data, parent.FileName, stem, tempDir, cancellationToken),
             "PSS" => PssAudioExtractor.ConvertToWav(data, stem, tempDir),
-            "PMF" => PsmfAudioExtractor.ConvertToWav(data, stem, tempDir),
+            "PMF" => PsmfAudioExtractor.ConvertToWav(data, stem, tempDir, cancellationToken),
             "VID" => Vid1AudioExtractor.ConvertToWav(data, stem, tempDir),
-            "SEQ" => ConvertSeqSong(parent, data, stem, tempDir),
+            "SEQ" => ConvertSeqSong(parent, data, stem, tempDir, cancellationToken),
             _ => null
         };
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (parent.AudioFormat == "SEQ" && result is { Skipped: true })
+            throw new NotSupportedException(result.ErrorMessage ?? "Not a PSY-Q SEQ (pQES) song");
+
+        if (parent.AudioFormat == "SEQ" && result is { Success: false })
+            throw new InvalidDataException(result.ErrorMessage ?? "Failed to render PSY-Q SEQ song");
 
         if (result is not { Success: true })
             return null;
@@ -662,8 +772,10 @@ internal static class AudioConverterTabOperations
     private static string? ConvertSamplePreview(
         AudioSampleEntry sample,
         string tempDir,
-        int vabSampleRate)
+        int vabSampleRate,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var parentEntry = sample.Parent;
 
         if (parentEntry.AudioFormat == "THAW XMA")
@@ -671,12 +783,13 @@ internal static class AudioConverterTabOperations
             if (parentEntry.Source.FileSystemPath is { } xmaPath)
             {
                 return ThawXmaBank.ConvertSingleToWav(
-                    xmaPath, sample.SampleIndex, tempDir);
+                    xmaPath, sample.SampleIndex, tempDir, cancellationToken);
             }
 
             var wadData = parentEntry.Source.ReadBytes();
             var indexData = parentEntry.Source.TryReadCompanion(
                 ThawXmaBank.GetCompanionIndexName(parentEntry.FileName));
+            cancellationToken.ThrowIfCancellationRequested();
             return indexData == null
                 ? null
                 : ThawXmaBank.ConvertSingleToWav(
@@ -686,17 +799,18 @@ internal static class AudioConverterTabOperations
                         ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
                         : Path.GetFileNameWithoutExtension(parentEntry.FileName),
                     sample.SampleIndex,
-                    tempDir);
+                    tempDir, cancellationToken);
         }
 
         if (parentEntry.AudioFormat == "FSB3"
             && parentEntry.Source.FileSystemPath is { } fsbPath)
         {
             return Fsb3AudioBank.ConvertSingleToWav(
-                fsbPath, sample.SampleIndex, tempDir);
+                fsbPath, sample.SampleIndex, tempDir, cancellationToken);
         }
 
         var data = parentEntry.Source.ReadBytes();
+        cancellationToken.ThrowIfCancellationRequested();
         var stem = LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
             ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
             : Path.GetFileNameWithoutExtension(parentEntry.FileName);
@@ -706,11 +820,12 @@ internal static class AudioConverterTabOperations
 
         return parentEntry.AudioFormat switch
         {
+            "Zodiac SFX" => ZodiacSoundBank.ConvertSingleToWav(data, stem, sample.SampleIndex, tempDir),
             "VAB" => VabExtractor.ExtractSingleToWav(data, stem, sample.SampleIndex, tempDir, vabSampleRate),
             "KAT" => KatExtractor.ExtractSingleToWav(data, stem, sample.SampleIndex, tempDir),
             "XA" => XaExtractor.ExtractChannelToWav(data, stem, sample.SampleIndex, tempDir),
             "FSB3" => Fsb3AudioBank.ConvertSingleToWav(
-                data, stem, sample.SampleIndex, tempDir),
+                data, stem, sample.SampleIndex, tempDir, cancellationToken),
             "GAX" when sample.GaxEntry is { } gax => ConvertGaxPreview(data, gax, stem, tempDir),
             _ => null
         };

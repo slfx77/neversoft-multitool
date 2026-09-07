@@ -10,6 +10,17 @@ internal static class FormatProbeAudio
 
     public static FormatProbe.FormatProbeResult Probe(string filePath)
     {
+        if (ZodiacSoundBank.HasSupportedFileName(filePath))
+            return ZodiacSoundBank.Probe(filePath) is { } bank
+                ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "Zodiac SFX",
+                    $"{bank.Entries.Count} sound slots, {bank.DistinctStreamCount} distinct streams")
+                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "Zodiac SFX",
+                    "Invalid or truncated Zodiac sound bank");
+        if (MobileAudioFormatSupport.NeedsContentProbe(filePath) && MobileAudioFormatSupport.Probe(filePath) is { } mobile)
+            return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
+                $"{mobile.Format} Audio", $"{mobile.Channels} ch, {mobile.SampleRate} Hz, {mobile.DurationSeconds:F2} s"
+                + (mobile.RecoveryNote == null ? "" : $"; {mobile.RecoveryNote}"));
+
         if (LatePlatformAudio.HasSupportedFileName(filePath))
             return ProbeLatePlatformFile(filePath);
 
@@ -33,6 +44,7 @@ internal static class FormatProbeAudio
             ".vag" => ProbeExtensionOnlyFile(filePath, "VAG Audio"),
             ".kat" => ProbeExtensionOnlyFile(filePath, "KAT Sound Bank"),
             ".sfx" => ProbeSfxFile(filePath),
+            ".seq" => ProbeSeqFile(filePath),
             ".pss" => ProbePssFile(filePath),
             ".pmf" => ProbePsmfFile(filePath),
             // The Wii builds' audio-only VID1 movies ship named .ogg, so the
@@ -41,9 +53,39 @@ internal static class FormatProbeAudio
             ".vid" or ".ogg" => ProbeVidFile(filePath),
             ".at3" => ProbeAt3File(filePath),
             ".wav" => ProbeStandardWaveFile(filePath),
+            ".ott" => new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "Nokia OTA",
+                "Invalid OTA song or unsupported playback commands"),
+            ".mid" or ".midi" => new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "MIDI",
+                "Invalid MIDI or unsupported audition routing; format-2 sequences require midi-render --sequence-index"),
+            ".mmf" or ".smaf" => new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "SMAF",
+                "Invalid SMAF or unsupported voice/sequence profile"),
             ".wma" => ProbeWindowsMediaAudioFile(filePath),
             _ => ProbeHeaderlessAudio(filePath)
         };
+    }
+
+    private static FormatProbe.FormatProbeResult ProbeSeqFile(string filePath)
+    {
+        const string formatName = "PSY-Q SEQ song";
+        try
+        {
+            // Probing is independent of VAB ownership and never synthesizes
+            // PCM. Valid songs must reach the Audio tab even when their bank
+            // is absent; unrelated Dreamcast timelines must not be admitted.
+            var data = File.ReadAllBytes(filePath);
+            if (!SeqFile.IsSeq(data))
+                return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported,
+                    formatName, "Not a PSY-Q SEQ (pQES) song");
+            return SeqFile.Parse(data) != null
+                ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, formatName)
+                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported,
+                    formatName, "Malformed PSY-Q SEQ event stream");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported,
+                formatName, $"Unable to read SEQ: {ex.Message}");
+        }
     }
 
     private static FormatProbe.FormatProbeResult ProbeThps4PcDeeFile(string filePath)
@@ -356,8 +398,7 @@ internal static class FormatProbeAudio
                     $"Unrecognized audio format: {extension}");
             }
 
-            var data = File.ReadAllBytes(filePath);
-            if (WiiDspAudio.Probe(data) is { } dsp)
+            if (WiiDspAudio.Probe(filePath) is { } dsp)
             {
                 return new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Supported,
@@ -365,6 +406,7 @@ internal static class FormatProbeAudio
                     $"Mono, {dsp.SampleRate} Hz, {dsp.DurationSeconds:F2} s");
             }
 
+            var data = File.ReadAllBytes(filePath);
             var info = new FileInfo(filePath);
             return info.Length > 0 && info.Length % 16 == 0 && VagDecoder.Probe(data) != null
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "Headerless SPU-ADPCM")

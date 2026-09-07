@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Audio.Gba;
+using NeversoftMultitool.Core.Formats.Audio;
 
 namespace NeversoftMultitool;
 
@@ -23,6 +24,9 @@ public sealed class AudioSampleEntry : IListEntry
 
     /// <summary>The GAX catalog row this child is, when the parent is a GBA ROM.</summary>
     internal GbaGaxEntry? GaxEntry { get; init; }
+    internal N64RomAudioEntry? N64Entry { get; init; }
+    public bool IsPlayable => N64Entry?.IsPlayable ?? true;
+    public string? UnavailableReason => N64Entry?.UnavailableReason;
 
     public required string Encoding { get; init; }
     public required int SampleRate { get; init; }
@@ -36,6 +40,10 @@ public sealed class AudioSampleEntry : IListEntry
     {
         get
         {
+            if (N64Entry is { } n64)
+                return n64.Id.CueSource is { } cueSource
+                    ? $"{cueSource}: cue #{n64.Id.Index:D4}"
+                    : $"Effect #{n64.Id.Index:D4}";
             if (CueIndex is not { } cueIndex || CueSheet == null)
             {
                 return string.IsNullOrWhiteSpace(SampleName)
@@ -56,6 +64,8 @@ public sealed class AudioSampleEntry : IListEntry
     {
         get
         {
+            if (N64Entry is { IsPlayable: false } n64)
+                return $"{n64.Status}: {n64.UnavailableReason}";
             if (SampleRate <= 0) return Encoding;
             var channelDesc = Channels > 1 ? "stereo" : "mono";
             return $"{Encoding}, {SampleRate} Hz, {channelDesc}";

@@ -14,6 +14,20 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
     private const string PcBuild = "Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)";
     private const string Ps2Build = "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
 
+    [Theory]
+    [InlineData("return-true")]
+    [InlineData("return-false")]
+    [InlineData("throw")]
+    public void CancellationDuringTranscode_EscapesAndPreservesExistingDestination(string outcome)
+    {
+        using var temp = new CompressedAudioCancellationDirectory();
+        var source = BuildDee();
+        CompressedAudioCancellationTests.AssertTranscoderCancellation(temp.Path, outcome,
+            (transcoder, token) => Thps4PcDeeAudio.ConvertToWav(
+                source, "converted", temp.Path, transcoder, token));
+        Assert.Equal(BuildDee(), source);
+    }
+
     [Fact]
     public void Probe_ExactCarrierReportsAuthoredAudioAndTimeline()
     {
@@ -106,7 +120,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
         var data = BuildDee(sampleRate: 22_050, audioFlags: 0x7000);
         string? stagedInput = null;
 
-        bool Transcode(string inputPath, string outputPath, out string error)
+        bool Transcode(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             stagedInput = inputPath;
             Assert.EndsWith(".dee", inputPath, StringComparison.OrdinalIgnoreCase);
@@ -134,7 +148,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
         var original = BuildWave();
         File.WriteAllBytes(destination, original);
 
-        bool FailAfterPartialWrite(string inputPath, string outputPath, out string error)
+        bool FailAfterPartialWrite(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             File.WriteAllBytes(outputPath, "partial"u8.ToArray());
             error = "decode failed";
@@ -156,7 +170,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
         using var temp = new TempDirectory();
         var called = false;
 
-        bool Transcode(string inputPath, string outputPath, out string error)
+        bool Transcode(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             called = true;
             error = "should not run";
@@ -233,6 +247,57 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
                 CultureInfo.InvariantCulture);
             Assert.Contains(hash, ps2SoundHashes);
         });
+    }
+
+    [CorpusFact]
+    public void Corpus_EachAuthoredDeeLayoutConvertsThroughSharedBridge()
+    {
+        Assert.SkipWhen(SfdConverter.FindFfmpeg() == null, "ffmpeg is not installed");
+        var files = paths.FindSampleFiles(PcBuild, "*.dee")
+            .Select(file => (File: file, Probe: Thps4PcDeeAudio.Probe(file)))
+            .ToArray();
+        Assert.Equal(3612, files.Length);
+        Assert.DoesNotContain(files, static item => item.Probe == null);
+        // Repeat the established corpus layout census. Select one member of
+        // every actual joint layout, without assuming an unmeasured tuple.
+        Assert.Equal(3609, files.Count(static item => item.Probe!.SampleRate == 44_100));
+        Assert.Equal(2, files.Count(static item => item.Probe!.SampleRate == 22_050));
+        Assert.Single(files, static item => item.Probe!.SampleRate == 11_025);
+        Assert.Equal(3611, files.Count(static item => item.Probe!.Channels == 1));
+        Assert.Single(files, static item => item.Probe!.Channels == 2);
+        var representatives = files.GroupBy(static item => (item.Probe!.SampleRate, item.Probe.Channels))
+            .Select(static group => group.OrderBy(item => new FileInfo(item.File).Length)
+                .ThenBy(static item => item.File, StringComparer.Ordinal).First())
+            .ToArray();
+
+        foreach (var representative in representatives)
+        {
+            var source = File.ReadAllBytes(representative.File);
+            var pristine = (byte[])source.Clone();
+            foreach (var pathBacked in new[] { true, false })
+            {
+                using var temp = new TempDirectory();
+                using var cancellation = new CancellationTokenSource();
+                var destination = Path.Combine(temp.Path, "converted.wav");
+                var sentinel = BuildWave(8_000, 1);
+                File.WriteAllBytes(destination, sentinel);
+
+                var result = pathBacked
+                    ? Thps4PcDeeAudio.ConvertToWav(representative.File, "converted", temp.Path, cancellation.Token)
+                    : Thps4PcDeeAudio.ConvertToWav(source, "converted", temp.Path, cancellation.Token);
+
+                Assert.True(result.Success, $"{representative.File}: {result.ErrorMessage}");
+                Assert.False(result.Skipped);
+                Assert.Equal(1, result.SamplesWritten);
+                Assert.True(XmaRiffAudio.IsPcm16WaveFile(destination,
+                    representative.Probe!.SampleRate, representative.Probe.Channels));
+                Assert.False(sentinel.AsSpan().SequenceEqual(File.ReadAllBytes(destination)));
+                Assert.Equal(pristine, source);
+                Assert.Equal(pristine, File.ReadAllBytes(representative.File));
+                Assert.Equal([destination], Directory.GetFiles(temp.Path));
+                Assert.Empty(Directory.GetDirectories(temp.Path));
+            }
+        }
     }
 
     /// <summary>
@@ -351,19 +416,10 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
 
     private sealed class TempDirectory : IDisposable
     {
-        public TempDirectory()
-        {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(), $"nmt-thps4-dee-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
-        }
+        private readonly CompressedAudioCancellationDirectory _owned = new();
 
-        public string Path { get; }
+        public string Path => _owned.Path;
 
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
-        }
+        public void Dispose() => _owned.Dispose();
     }
 }

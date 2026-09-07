@@ -64,6 +64,7 @@ public sealed class AudioDurationProbeTests
     public void Probe_InvalidBytesReturnNull()
     {
         Assert.Null(AudioDurationProbe.Probe("ADX", [0x80]));
+        Assert.Null(AudioDurationProbe.Probe("AT3", "RIFF\0\0\0\0WAVE"u8.ToArray()));
         Assert.Null(AudioDurationProbe.Probe("PSS", []));
         Assert.Null(AudioDurationProbe.Probe("VID", []));
     }

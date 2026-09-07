@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Audio;
 
 namespace NeversoftMultitool;
@@ -9,10 +10,19 @@ namespace NeversoftMultitool;
 internal sealed class AudioConverterTabConversionController : IDisposable
 {
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _currentJob;
+    private bool _disposed;
 
     public void Dispose()
     {
-        DisposeCancellationTokenSource();
+        _disposed = true;
+        CancelCurrent();
+    }
+
+    internal void CancelCurrent()
+    {
+        _currentJob = null;
+        _cts?.Cancel();
     }
 
     public async Task ConvertAsync(
@@ -24,19 +34,18 @@ internal sealed class AudioConverterTabConversionController : IDisposable
         Button cancelButton,
         ProgressBar conversionProgress)
     {
-        if (parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
+        if (_disposed || parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
             return;
 
         var previousCts = _cts;
         if (previousCts != null)
         {
-            _cts = null;
-            await previousCts.CancelAsync();
-            previousCts.Dispose();
+            previousCts.Cancel();
         }
 
         var cts = new CancellationTokenSource();
         _cts = cts;
+        _currentJob = cts;
 
         foreach (var file in parentFiles)
         {
@@ -56,6 +65,7 @@ internal sealed class AudioConverterTabConversionController : IDisposable
         var totalFiles = parentFiles.Count;
         var token = cts.Token;
         var entries = parentFiles.ToList();
+        var midiOptions = MidiRenderOptions.FromSettings();
         var outputStems = AudioOutputStemPlanner.Plan(entries
             .Select(static entry => new AudioOutputStemInput(entry.FileName, entry.RelativePath))
             .ToList());
@@ -64,13 +74,28 @@ internal sealed class AudioConverterTabConversionController : IDisposable
         {
             await Task.Run(() =>
             {
+                var midiOutputs = entries.Select((entry, index) => (entry, index))
+                    .Where(item => item.entry.AudioFormat == "MIDI")
+                    .SelectMany(item => new[] { Path.Combine(outputDir, outputStems[item.index] + ".wav"),
+                        Path.Combine(outputDir, outputStems[item.index] + ".json") }).ToArray();
+                if (midiOutputs.Length > 0) MidiAudio.Preflight(entries.Select(entry => entry.Source), midiOutputs, midiOptions, token);
+                var smafOutputs = entries.Select((entry, index) => (entry, index))
+                    .Where(item => item.entry.AudioFormat == "SMAF")
+                    .SelectMany(item => new[] { Path.Combine(outputDir, outputStems[item.index] + ".wav"),
+                        Path.Combine(outputDir, outputStems[item.index] + ".json") }).ToArray();
+                if (smafOutputs.Length > 0) SmafAudio.Preflight(entries.Select(entry => entry.Source), smafOutputs, token);
+                NokiaOtaOutputProtection.Preflight(entries.Select(entry => entry.Source),
+                    entries.Select((entry, index) => (entry, index)).Where(item => item.entry.AudioFormat == "OTA")
+                        .Select(item => Path.Combine(outputDir, outputStems[item.index] + ".wav")), token);
                 for (var entryIndex = 0; entryIndex < entries.Count; entryIndex++)
                 {
-                    if (token.IsCancellationRequested)
-                        break;
+                    token.ThrowIfCancellationRequested();
 
                     var entry = entries[entryIndex];
-                    dispatcher.TryEnqueue(() => entry.Status = ExtractionStatus.Processing);
+                    dispatcher.TryEnqueue(() =>
+                    {
+                        if (IsCurrent(cts, token)) entry.Status = ExtractionStatus.Processing;
+                    });
 
                     try
                     {
@@ -78,23 +103,35 @@ internal sealed class AudioConverterTabConversionController : IDisposable
                             entry,
                             outputDir,
                             vabSampleRate,
-                            outputStems[entryIndex]);
+                            outputStems[entryIndex],
+                            token,
+                            midiOptions);
+                        token.ThrowIfCancellationRequested();
 
                         var processed = Interlocked.Increment(ref filesProcessed);
                         scope.Report(processed, totalFiles);
                         dispatcher.TryEnqueue(() =>
                         {
+                            if (!IsCurrent(cts, token)) return;
                             entry.SampleCount = result.SamplesWritten;
-                            entry.Status = result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
+                            entry.Details = result.ErrorMessage ?? result.Notice;
+                            entry.Status = result.Skipped ? ExtractionStatus.Skipped
+                                : result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
                             conversionProgress.Value = (double)processed / totalFiles * 100;
                         });
                     }
-                    catch
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
                     {
                         var processed = Interlocked.Increment(ref filesProcessed);
                         scope.Report(processed, totalFiles);
                         dispatcher.TryEnqueue(() =>
                         {
+                            if (!IsCurrent(cts, token)) return;
+                            entry.Details = ex.Message;
                             entry.Status = ExtractionStatus.Error;
                             conversionProgress.Value = (double)processed / totalFiles * 100;
                         });
@@ -103,19 +140,38 @@ internal sealed class AudioConverterTabConversionController : IDisposable
             }, token);
 
             stopwatch.Stop();
+            if (!IsCurrent(cts, token)) return;
             conversionProgress.Value = 100;
             MainWindow.Instance?.SetStatus(
                 $"Converted {filesProcessed} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
         }
         catch (OperationCanceledException)
         {
-            MainWindow.Instance?.SetStatus("Conversion cancelled");
+            if (!_disposed && ReferenceEquals(_currentJob, cts))
+                MainWindow.Instance?.SetStatus("Conversion cancelled; completed outputs were retained.");
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            if (!IsCurrent(cts, token)) return;
+            foreach (var entry in entries)
+            {
+                entry.Details = ex.Message;
+                entry.Status = ExtractionStatus.Error;
+            }
+            MainWindow.Instance?.SetStatus($"Audio conversion failed: {ex.Message}");
         }
         finally
         {
-            DisposeCancellationTokenSource();
-            cancelButton.Visibility = Visibility.Collapsed;
-            convertButton.Visibility = Visibility.Visible;
+            if (ReferenceEquals(_cts, cts))
+            {
+                _cts = null;
+                if (!_disposed)
+                {
+                    cancelButton.Visibility = Visibility.Collapsed;
+                    convertButton.Visibility = Visibility.Visible;
+                }
+            }
+            cts.Dispose();
         }
     }
 
@@ -124,19 +180,17 @@ internal sealed class AudioConverterTabConversionController : IDisposable
         var cts = _cts;
         if (cts != null)
         {
-            _cts = null;
             await cts.CancelAsync();
-            cts.Dispose();
         }
 
-        cancelButton.Visibility = Visibility.Collapsed;
-        convertButton.Visibility = Visibility.Visible;
-        MainWindow.Instance?.SetStatus("Conversion cancelled");
+        if (!_disposed && ReferenceEquals(_currentJob, cts))
+        {
+            cancelButton.Visibility = Visibility.Collapsed;
+            convertButton.Visibility = Visibility.Visible;
+            MainWindow.Instance?.SetStatus("Conversion cancelled; completed outputs were retained.");
+        }
     }
 
-    private void DisposeCancellationTokenSource()
-    {
-        _cts?.Dispose();
-        _cts = null;
-    }
+    private bool IsCurrent(CancellationTokenSource cts, CancellationToken token) =>
+        !_disposed && ReferenceEquals(_currentJob, cts) && !token.IsCancellationRequested;
 }

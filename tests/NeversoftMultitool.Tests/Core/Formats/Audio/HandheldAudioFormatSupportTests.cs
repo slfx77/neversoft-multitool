@@ -135,19 +135,10 @@ public sealed class HandheldAudioFormatSupportTests
 
     private sealed class TempDirectory : IDisposable
     {
-        public TempDirectory()
-        {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(), $"nmt-handheld-audio-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
-        }
+        private readonly CompressedAudioCancellationDirectory _owned = new();
 
-        public string Path { get; }
+        public string Path => _owned.Path;
 
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, true);
-        }
+        public void Dispose() => _owned.Dispose();
     }
 }

@@ -5,6 +5,7 @@ public sealed class AudioConvertResult
     public bool Success { get; init; }
     public int SamplesWritten { get; init; }
     public string? ErrorMessage { get; init; }
+    public string? Notice { get; init; }
 
     /// <summary>
     ///     Set when the file structurally is not the format its extension claims, so it was

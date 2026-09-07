@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Audio;
 
 namespace NeversoftMultitool;
 
@@ -8,13 +9,32 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     private double? _durationSeconds;
     private bool _isExpanded;
     private int _sampleCount;
+    private string? _details;
 
     public required string FileName { get; init; }
     public required string AudioFormat { get; init; }
+    public string? AudioNotice { get; init; }
+    public string AudioFormatDisplay => AudioNotice == null ? AudioFormat
+        : AudioFormat == "OTA" ? "OTA (synthesized)"
+        : AudioFormat == "MIDI" ? "MIDI (SoundFont)" : $"{AudioFormat} (recovered)";
+    public string AudioFormatToolTip => Details ?? AudioNotice ?? AudioFormat;
     public required AssetSource Source { get; init; }
     public string RelativePath { get; init; } = "";
     public required long Size { get; init; }
     internal IReadOnlyList<AudioCueSheetBinding> CueSheets { get; init; } = [];
+    internal N64RomAudioSession? N64Session { get; init; }
+
+    /// <summary>Catalog diagnostics or export result, retained on the parent row.</summary>
+    public string? Details
+    {
+        get => _details;
+        set
+        {
+            _details = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AudioFormatToolTip));
+        }
+    }
 
     public string SizeDisplay => Size switch
     {
@@ -55,7 +75,7 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     ///     channel — single-channel XA stays a flat, directly-previewable row.
     /// </summary>
     public bool IsExpandable =>
-        AudioFormat is "VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX"
+        AudioFormat is "VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX" or "N64 ROM"
         || (AudioFormat == "XA" && CachedChildren is { Count: > 0 });
 
     /// <summary>
@@ -99,6 +119,7 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     ///     Cached child sample entries, populated on first expand.
     /// </summary>
     internal List<AudioSampleEntry>? CachedChildren { get; set; }
+    internal int ExpandRequestVersion { get; set; }
 
     public int SampleCount
     {

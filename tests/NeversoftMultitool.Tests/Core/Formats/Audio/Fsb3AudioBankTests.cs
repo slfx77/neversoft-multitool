@@ -200,7 +200,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
         Assert.Equal(2, Directory.GetFiles(Path.Combine(temp.Path, "bank"), "*.wav").Length);
         return;
 
-        bool Transcode(string inputPath, string outputPath, out string error)
+        bool Transcode(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             var bytes = File.ReadAllBytes(inputPath);
             var isXma = bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8);
@@ -234,13 +234,14 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
 
         Assert.False(result.Success);
         Assert.False(result.Skipped);
+        Assert.Equal(1, result.SamplesWritten);
         Assert.Equal("synthetic decoder failure", result.ErrorMessage);
         Assert.Equal(sentinel, File.ReadAllBytes(existingPath));
         Assert.DoesNotContain(Directory.GetFiles(bankDirectory),
             static path => Path.GetFileName(path)[0] == '.');
         return;
 
-        bool Transcode(string inputPath, string outputPath, out string error)
+        bool Transcode(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             calls++;
             if (calls == 2)
@@ -383,7 +384,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
         values[key] = count + 1;
     }
 
-    private static byte[] BuildMixedBank()
+    internal static byte[] BuildMixedBank()
     {
         var mp3Payload = new byte[16];
         mp3Payload[0] = 0xFF;
@@ -465,19 +466,30 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
 
     private sealed class TempDirectory : IDisposable
     {
+        private readonly string _outputRoot;
+
         public TempDirectory()
         {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(), $"nmt-fsb3-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            {
+                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+                _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
+                Path = System.IO.Path.Combine(_outputRoot, $"nmt-fsb3-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(Path);
+                return;
+            }
+            throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
         }
 
         public string Path { get; }
 
         public void Dispose()
         {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+            var target = System.IO.Path.GetFullPath(Path);
+            Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
+            Assert.StartsWith("nmt-fsb3-", System.IO.Path.GetFileName(target));
+            if (Directory.Exists(target))
+                Directory.Delete(target, recursive: true);
         }
     }
 }
