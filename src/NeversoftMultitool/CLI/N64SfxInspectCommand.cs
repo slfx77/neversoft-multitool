@@ -12,7 +12,8 @@ namespace NeversoftMultitool.CLI;
 ///     supported N64 ROM. Exact build-pinned THPS2/THPS3/Spider-Man compiled
 ///     alias tables are joined to exactly identified BFX banks. This inspector
 ///     does not accept live THPS2 selector state, so runtime branches are
-///     emitted as alternatives; all other cue fields and builds stay raw.
+///     emitted as alternatives. Pinned consumers identify disk +4 as falloff
+///     and Spider-Man disk +6 as cue volume, but inspection applies neither.
 /// </summary>
 public static class N64SfxInspectCommand
 {
@@ -38,13 +39,23 @@ public static class N64SfxInspectCommand
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
-                parseResult.GetValue(outputOption)!));
+                parseResult.GetValue(outputOption)!,
+                cancellationToken));
         });
         return command;
     }
 
-    internal static int Execute(string input, string outputPath)
+    internal static int Execute(
+        string input,
+        string outputPath) =>
+        Execute(input, outputPath, CancellationToken.None);
+
+    internal static int Execute(
+        string input,
+        string outputPath,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(input))
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
@@ -53,17 +64,23 @@ public static class N64SfxInspectCommand
 
         try
         {
-            // Resolve and strictly materialize every selected bank before the
-            // exporter creates a directory or opens the destination.
+            // Resolve every selected bank and serialize the complete document
+            // before the transactional writer touches the destination.
             var sources = Resolve(input);
-            RejectCanonicalSourcePath(input, outputPath);
-            N64SfxCueBankJsonExporter.Write(
-                outputPath,
+            cancellationToken.ThrowIfCancellationRequested();
+            SourceSafeOutputFile.RejectSourceAliases(outputPath, input);
+            var json = N64SfxCueBankJsonExporter.Serialize(
                 sources.InputSource,
                 sources.SelectionBasis,
                 sources.Banks,
                 sources.CompiledAliasMap,
                 sources.EffectBankBinding);
+            cancellationToken.ThrowIfCancellationRequested();
+            SourceSafeOutputFile.WriteAllTextTransactionally(
+                outputPath,
+                json,
+                [input],
+                cancellationToken);
 
             var recordCount = sources.Banks.Sum(static source => source.Bank.Records.Count);
             if (sources.CompiledAliasMap is { } aliasMap)
@@ -79,7 +96,7 @@ public static class N64SfxInspectCommand
                     $"outcome sets, {mappingSummary.StateDependentUnknownCount} state-dependent " +
                     $"retaining an unestablished outcome, and " +
                     $"{mappingSummary.OutsidePinnedTableCount} outside-table records " +
-                    "(non-alias cue fields remain raw; sample rate, pitch, and playback were not applied)");
+                    "(falloff and cue volume remain raw/not applied; routing and playback were not executed)");
             }
             else
             {
@@ -87,7 +104,7 @@ public static class N64SfxInspectCommand
                     $"Wrote [green]{sources.Banks.Count}[/] raw N64 SFX cue banks " +
                     $"([green]{recordCount}[/] records) to [green]{Markup.Escape(outputPath)}[/] " +
                     "(no independently proven compiled cue alias map for this build; " +
-                    "sample rate, pitch, and playback were not applied)");
+                    "falloff/volume were not applied and routing/playback were not executed)");
             }
             return 0;
         }
@@ -99,24 +116,6 @@ public static class N64SfxInspectCommand
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
-        }
-    }
-
-    private static void RejectCanonicalSourcePath(string input, string outputPath)
-    {
-        // This guards normalized path aliases. Symlink/hard-link identity is a
-        // separate filesystem-level overwrite policy.
-        var comparison = OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-
-        if (string.Equals(
-                Path.GetFullPath(outputPath),
-                Path.GetFullPath(input),
-                comparison))
-        {
-            throw new InvalidDataException(
-                "output path resolves to the same canonical path as the input SFX/ROM source");
         }
     }
 
@@ -178,20 +177,7 @@ public static class N64SfxInspectCommand
     internal static IReadOnlyList<N64SfxCueBankSource> SelectCarvedBanks(
         IReadOnlyList<N64AssetCarver.CarvedAsset> assets)
     {
-        ArgumentNullException.ThrowIfNull(assets);
-
-        var banks = new List<N64SfxCueBankSource>();
-        foreach (var asset in assets)
-        {
-            // Scan every carved asset. A suffix is not an oracle: this route
-            // must remain compatible with legacy extractions where two real
-            // THPS2 banks were conservatively named .bin.
-            if (N64SfxCueBank.TryParse(asset.Data, out var bank))
-                banks.Add(new N64SfxCueBankSource(asset.Path, bank!));
-        }
-
-        banks.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Source, right.Source));
-        return banks;
+        return N64RomAudioSelectors.SelectCueBanks(assets);
     }
 }
 

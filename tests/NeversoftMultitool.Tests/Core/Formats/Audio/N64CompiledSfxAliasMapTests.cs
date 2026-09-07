@@ -83,6 +83,59 @@ public sealed class N64CompiledSfxAliasMapTests
     }
 
     [Fact]
+    public void ResolveForEvidence_StateFlagRequiresAnExactTargetRuleAndNeverReturnsAFixedEffect()
+    {
+        const ushort rawTarget = 0x8001;
+        var boot = BuildBoot([rawTarget, 0xFFFF, 0x0002, 0x03FF, 0x0400]);
+        var rule = new N64CompiledSfxDynamicTargetRule(
+            rawTarget,
+            "synthetic manager state",
+            [
+                new N64CompiledSfxDynamicAliasCase("state == 0", 1),
+                new N64CompiledSfxDynamicAliasCase("state != 0", 2)
+            ]);
+        var rules = new Dictionary<uint, N64CompiledSfxDynamicTargetRule>
+        {
+            [rawTarget] = rule
+        };
+
+        var map = Resolve(
+            boot,
+            [3],
+            routingFlagsMask: 0x7C00,
+            stateDependentTargetFlagsMask: 0x8000,
+            dynamicTargetRules: rules);
+
+        Assert.Equal(0x7C00u, map.RoutingFlagsMask);
+        Assert.Equal(0x8000u, map.StateDependentTargetFlagsMask);
+        Assert.NotSame(rule, map.DynamicTargetRules[rawTarget]);
+        Assert.Equal(rule.CompiledTargetRaw,
+            map.DynamicTargetRules[rawTarget].CompiledTargetRaw);
+        Assert.Equal(rule.SelectorBasis,
+            map.DynamicTargetRules[rawTarget].SelectorBasis);
+        Assert.Equal(rule.Cases, map.DynamicTargetRules[rawTarget].Cases);
+        var resolution = map.Resolve(0);
+        Assert.Equal(N64CompiledSfxAliasMapResolver.DynamicOverrideStatus, resolution.Status);
+        Assert.Equal(rawTarget, resolution.CompiledTargetRaw);
+        Assert.Null(resolution.EffectIndex);
+        Assert.Equal(0u, resolution.RoutingFlagsRaw);
+        Assert.Equal(N64CompiledSfxAliasMapResolver.ExecutableTargetStateBranchBasis,
+            resolution.ResolutionBasis);
+        Assert.Collection(resolution.DynamicRule!.Cases,
+            item => Assert.Equal(1u, item.CompiledTargetRaw),
+            item => Assert.Equal(2u, item.CompiledTargetRaw));
+        Assert.Null(map.DecodeEffectIndex(rawTarget));
+        Assert.Null(map.DecodeRoutingFlags(rawTarget));
+
+        Assert.Throws<InvalidDataException>(() => Resolve(
+            boot,
+            [3],
+            routingFlagsMask: 0x7C00,
+            stateDependentTargetFlagsMask: 0x8000,
+            dynamicTargetRules: new Dictionary<uint, N64CompiledSfxDynamicTargetRule>()));
+    }
+
+    [Fact]
     public void ResolvePackedForEvidence_U32SentinelMasksRoutingDomainAndExtraCodeArePinned()
     {
         var boot = BuildPackedBoot([0x0002_0001, 0x0000_0FA0, 0x0004_0002, 0x0008_0000, 0]);
@@ -400,7 +453,10 @@ public sealed class N64CompiledSfxAliasMapTests
         IReadOnlyDictionary<uint, N64CompiledSfxDynamicAliasRule>? dynamicOverrideRules = null,
         IReadOnlyDictionary<N64CompiledSfxCueContextKey, N64CompiledSfxCueContextResolution>?
             contextualResolutions = null,
-        N64CompiledSfxCueOwnerLayout? cueOwnerLayout = null) =>
+        N64CompiledSfxCueOwnerLayout? cueOwnerLayout = null,
+        uint routingFlagsMask = N64CompiledSfxAliasMapResolver.DefaultPackedHighBitsMask,
+        uint stateDependentTargetFlagsMask = 0,
+        IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>? dynamicTargetRules = null) =>
         N64CompiledSfxAliasMapResolver.ResolveForEvidence(
             boot,
             "synthetic build",
@@ -423,7 +479,10 @@ public sealed class N64CompiledSfxAliasMapTests
                         new N64CompiledSfxDynamicAliasCase("otherwise", ushort.MaxValue)
                     ])),
             contextualResolutions,
-            cueOwnerLayout: cueOwnerLayout);
+            cueOwnerLayout: cueOwnerLayout,
+            routingFlagsMask: routingFlagsMask,
+            stateDependentTargetFlagsMask: stateDependentTargetFlagsMask,
+            dynamicTargetRules: dynamicTargetRules);
 
     private static byte[] BuildBoot(ushort[] entries)
     {

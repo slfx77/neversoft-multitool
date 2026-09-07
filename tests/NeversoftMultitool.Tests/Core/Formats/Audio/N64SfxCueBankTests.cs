@@ -66,7 +66,7 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
         Assert.Equal(0x12, first.ProgramRaw);
         Assert.Equal(0x03, first.CategoryRaw);
         Assert.Equal(0x3C, first.NoteRaw);
-        Assert.Equal(0x1000, first.PitchRaw);
+        Assert.Equal(0x1000, first.FalloffRaw);
         Assert.Equal(0x2000, first.VolumeRaw);
         Assert.Equal(0x0001_0203u, first.AliasRaw);
         Assert.Equal(new byte[4], first.PadRaw);
@@ -79,7 +79,7 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
         Assert.Equal(0xA1, second.ProgramRaw);
         Assert.Equal(0xB2, second.CategoryRaw);
         Assert.Equal(0xC3, second.NoteRaw);
-        Assert.Equal(0x7FFF, second.PitchRaw);
+        Assert.Equal(0x7FFF, second.FalloffRaw);
         Assert.Equal(0x8000, second.VolumeRaw);
         Assert.Equal(0x89AB_CDEFu, second.AliasRaw);
         Assert.Equal("7DA1B2C37FFF800089ABCDEF00000000", Convert.ToHexString(second.RecordRaw.ToArray()));
@@ -168,7 +168,12 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
         Assert.False(root.TryGetProperty("targetMappingStatus", out _));
         Assert.DoesNotContain("\"targetMappingStatus\"", first, StringComparison.Ordinal);
         Assert.Equal(JsonValueKind.Null, root.GetProperty("sampleRate").ValueKind);
-        Assert.Equal("notApplied", root.GetProperty("pitchApplicationStatus").GetString());
+        Assert.Equal("auditedN64FamilyConsumersNotInputPinned",
+            root.GetProperty("cueFieldSemanticsBasis").GetString());
+        Assert.Equal("notApplied", root.GetProperty("falloffApplicationStatus").GetString());
+        Assert.Equal("notApplied", root.GetProperty("volumeApplicationStatus").GetString());
+        Assert.Equal("notExecuted", root.GetProperty("routingApplicationStatus").GetString());
+        Assert.False(root.TryGetProperty("pitchApplicationStatus", out _));
         Assert.Equal("notExecuted", root.GetProperty("playbackStatus").GetString());
 
         var serializedBank = Assert.Single(root.GetProperty("banks").EnumerateArray());
@@ -183,7 +188,8 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
 
         var record = serializedBank.GetProperty("records")[0];
         Assert.Equal(0xFE, record.GetProperty("loopFlagRaw").GetInt32());
-        Assert.Equal(0x1000, record.GetProperty("pitchRaw").GetInt32());
+        Assert.Equal(0x1000, record.GetProperty("falloffRaw").GetInt32());
+        Assert.False(record.TryGetProperty("pitchRaw", out _));
         Assert.Equal(0x0001_0203u, record.GetProperty("aliasRaw").GetUInt32());
         Assert.Equal([0, 0, 0, 0],
             record.GetProperty("padRaw").EnumerateArray().Select(static item => item.GetInt32()));
@@ -235,12 +241,14 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
                 ushort.MaxValue,
                 ushort.MaxValue,
                 N64CompiledSfxAliasMapResolver.EffectIndexMask,
-                N64CompiledSfxAliasMapResolver.RoutingFlagsMask,
+                N64CompiledSfxAliasMapResolver.DefaultPackedHighBitsMask,
+                0,
                 null,
                 [],
                 null,
                 contexts,
                 dynamicRules,
+                new Dictionary<uint, N64CompiledSfxDynamicTargetRule>(),
                 [0, ushort.MaxValue]);
 
         var globalMap = BuildMap(new Dictionary<
@@ -519,7 +527,7 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
             data[offset + 1] = record.ProgramRaw;
             data[offset + 2] = record.CategoryRaw;
             data[offset + 3] = record.NoteRaw;
-            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset + 4), record.PitchRaw);
+            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset + 4), record.FalloffRaw);
             BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset + 6), record.VolumeRaw);
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset + 8), record.AliasRaw);
         }
@@ -533,7 +541,7 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
         byte ProgramRaw,
         byte CategoryRaw,
         byte NoteRaw,
-        ushort PitchRaw,
+        ushort FalloffRaw,
         ushort VolumeRaw,
         uint AliasRaw);
 }

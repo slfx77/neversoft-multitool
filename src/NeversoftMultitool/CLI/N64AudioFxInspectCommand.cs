@@ -40,13 +40,25 @@ public static class N64AudioFxInspectCommand
             return Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(pointerOption),
-                parseResult.GetValue(outputOption)!));
+                parseResult.GetValue(outputOption)!,
+                cancellationToken));
         });
         return command;
     }
 
-    internal static int Execute(string input, string? pointerPath, string jsonPath)
+    internal static int Execute(
+        string input,
+        string? pointerPath,
+        string jsonPath) =>
+        Execute(input, pointerPath, jsonPath, CancellationToken.None);
+
+    internal static int Execute(
+        string input,
+        string? pointerPath,
+        string jsonPath,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(input))
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
@@ -56,16 +68,22 @@ public static class N64AudioFxInspectCommand
         try
         {
             // Resolve and validate the complete BFX/PTR binding before touching
-            // the destination. The ordinary JSON write is not transactional.
+            // the destination.
             var sources = N64SoundToolsFxInputResolver.Resolve(input, pointerPath);
-            RejectCanonicalSourcePath(input, pointerPath, jsonPath);
-            N64SoundToolsFxBankJsonExporter.Write(
-                jsonPath,
+            cancellationToken.ThrowIfCancellationRequested();
+            SourceSafeOutputFile.RejectSourceAliases(jsonPath, input, pointerPath);
+            var json = N64SoundToolsFxBankJsonExporter.Serialize(
                 sources.FxBankSource,
                 sources.PointerSource,
                 sources.PointerBindingBasis,
                 sources.FxBank,
                 sources.PointerBank);
+            cancellationToken.ThrowIfCancellationRequested();
+            SourceSafeOutputFile.WriteAllTextTransactionally(
+                jsonPath,
+                json,
+                [input, pointerPath],
+                cancellationToken);
             AnsiConsole.MarkupLine(
                 $"Wrote [green]{sources.FxBank.Components.Count}[/] opaque Sound Tools BFX component slices " +
                 $"and [green]{sources.FxBank.LocalWaveMap.Count}[/] local-wave-to-PTR bindings to " +
@@ -81,29 +99,6 @@ public static class N64AudioFxInspectCommand
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
-        }
-    }
-
-    private static void RejectCanonicalSourcePath(
-        string input,
-        string? pointerPath,
-        string outputPath)
-    {
-        // This guards normalized path aliases. Symlink/hard-link identity is a
-        // separate filesystem-level overwrite policy.
-        var comparison = OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-        var canonicalOutput = Path.GetFullPath(outputPath);
-
-        if (string.Equals(canonicalOutput, Path.GetFullPath(input), comparison) ||
-            pointerPath != null && string.Equals(
-                canonicalOutput,
-                Path.GetFullPath(pointerPath),
-                comparison))
-        {
-            throw new InvalidDataException(
-                "output path resolves to the same canonical path as an input BFX/PTR/ROM source");
         }
     }
 

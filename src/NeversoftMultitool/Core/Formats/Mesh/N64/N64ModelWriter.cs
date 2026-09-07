@@ -70,6 +70,7 @@ public static class N64ModelWriter
         bool oneShot = false)
     {
         var shell = source.Shell;
+        source.ActiveGeometry = null;
 
         // Object table + HIER parents alone; no mesh data is consulted.
         document.Skeletons.Add(PsxSkinnedGeometryWriter.BuildPsxSkeleton(
@@ -147,6 +148,16 @@ public static class N64ModelWriter
             if (byNode.TryGetValue(shell.Objects[objectIndex].MeshIndex, out var mesh))
                 placements.Add((objectIndex, mesh));
         }
+
+        // Optional debug geometry is appended only after this writer returns.
+        // Capture the exact plan selected above (including an admitted animated
+        // plan) and the exact object-driven placement list, so that layer can
+        // never detach by independently guessing either one.
+        source.ActiveGeometry = new N64ActiveGeometryContext(
+            binding,
+            scale,
+            placements.Select(static placement => new N64PlacedRenderMesh(
+                placement.ObjectIndex, placement.Mesh)).ToArray());
 
         // Built from the same placement list the emit loop walks, so detector,
         // lift and writer provably see the identical triangle set.
@@ -379,10 +390,11 @@ public static class N64ModelWriter
 
         foreach (var (triangle, _) in layer)
         {
-            // The bank ships the PS1's undrawn faces — collision blockers,
-            // trigger volumes, camera zones — as ordinary geometry. Blob B
-            // carries the same DISC flag word the PS1 file does, so the
-            // identical rule drops them (measured: 8.8% of THPS2 faces).
+            // Blob B's low half is the PS1 DISC render word, so retain the
+            // loader's visibility rule here. Its high half is a separate
+            // collision/trigger classification consumed only by the explicit
+            // debug overlay; interpreting that half as render state was the
+            // source of the former, incorrect corpus-percentage claim.
             if (PsxFaceFlags.IsInvisible(triangle.FaceFlags))
                 continue;
 

@@ -91,6 +91,10 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         "3BE46F7BFB00800E7E61318FCAC61D0516129A5C369B62D69C68B64DF875623E";
     private const string SoundTools314NaudioLoadSha256 =
         "6EFD7B0012DE73CC12C2E2FF46FBE19AF88D91696B7AEBE8008C70FEDDC1B923";
+    private const string SoundTools314NaudioEnvelopeSha256 =
+        "6BB1CF80247C5F963EDA2EB1F9A12ED6E4503016FA9E979814247491EBB74D6C";
+    private const string SoundTools314NaudioMakefileSha256 =
+        "CEF5B9E98F3A120EB8360A985A53E12E78EBE5F57A24CCB1181F7D30BC8C482D";
     private const int NormalizedInitialEventCorpusLength = 48_857;
     private const string NormalizedInitialEventCorpusSha256 =
         "55FCF87C581C757475DE680BFBFFC94B7C12413B49B84B772E40E668051326DA";
@@ -709,9 +713,11 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         File.WriteAllBytes(fxPath, fxData);
         File.WriteAllBytes(pointerPath, pointerData);
 
-        Assert.Equal(1, N64AudioFxInspectCommand.Execute(fxPath, null, jsonPath));
+        Assert.Equal(1, N64AudioFxInspectCommand.Execute(
+            fxPath, null, jsonPath, TestContext.Current.CancellationToken));
         Assert.False(File.Exists(jsonPath));
-        Assert.Equal(0, N64AudioFxInspectCommand.Execute(fxPath, pointerPath, jsonPath));
+        Assert.Equal(0, N64AudioFxInspectCommand.Execute(
+            fxPath, pointerPath, jsonPath, TestContext.Current.CancellationToken));
         Assert.True(File.Exists(jsonPath));
         using (var json = JsonDocument.Parse(File.ReadAllText(jsonPath)))
         {
@@ -727,7 +733,11 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         var invalidPointerOutput = Path.Combine(temp.Path, "invalid-pointer.json");
         File.WriteAllBytes(invalidPointerPath, invalidPointer);
         Assert.Equal(1,
-            N64AudioFxInspectCommand.Execute(fxPath, invalidPointerPath, invalidPointerOutput));
+            N64AudioFxInspectCommand.Execute(
+                fxPath,
+                invalidPointerPath,
+                invalidPointerOutput,
+                TestContext.Current.CancellationToken));
         Assert.False(File.Exists(invalidPointerOutput));
 
         var malformed = fxData.ToArray();
@@ -738,13 +748,22 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         byte[] sentinel = [0x51, 0x52, 0x53];
         File.WriteAllBytes(malformedPath, malformed);
         Assert.Equal(1,
-            N64AudioFxInspectCommand.Execute(malformedPath, pointerPath, absentOutput));
+            N64AudioFxInspectCommand.Execute(
+                malformedPath,
+                pointerPath,
+                absentOutput,
+                TestContext.Current.CancellationToken));
         Assert.False(File.Exists(absentOutput));
         File.WriteAllBytes(sentinelPath, sentinel);
         Assert.Equal(1,
-            N64AudioFxInspectCommand.Execute(malformedPath, pointerPath, sentinelPath));
+            N64AudioFxInspectCommand.Execute(
+                malformedPath,
+                pointerPath,
+                sentinelPath,
+                TestContext.Current.CancellationToken));
         Assert.Equal(sentinel, File.ReadAllBytes(sentinelPath));
-        Assert.Equal(1, N64AudioFxInspectCommand.Execute(fxPath, pointerPath, "\0"));
+        Assert.Equal(1, N64AudioFxInspectCommand.Execute(
+            fxPath, pointerPath, "\0", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -759,14 +778,36 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         File.WriteAllBytes(pointerPath, pointerData);
 
         var fxAlias = Path.Combine(temp.Path, ".", Path.GetFileName(fxPath));
-        Assert.Equal(1, N64AudioFxInspectCommand.Execute(fxPath, pointerPath, fxAlias));
+        Assert.Equal(1, N64AudioFxInspectCommand.Execute(
+            fxPath, pointerPath, fxAlias, TestContext.Current.CancellationToken));
         Assert.Equal(fxData, File.ReadAllBytes(fxPath));
         Assert.Equal(pointerData, File.ReadAllBytes(pointerPath));
 
         var pointerAlias = Path.Combine(temp.Path, ".", Path.GetFileName(pointerPath));
-        Assert.Equal(1, N64AudioFxInspectCommand.Execute(fxPath, pointerPath, pointerAlias));
+        Assert.Equal(1, N64AudioFxInspectCommand.Execute(
+            fxPath, pointerPath, pointerAlias, TestContext.Current.CancellationToken));
         Assert.Equal(fxData, File.ReadAllBytes(fxPath));
         Assert.Equal(pointerData, File.ReadAllBytes(pointerPath));
+    }
+
+    [Fact]
+    public void Command_PreCancelledPropagatesBeforeInputOrOutputAccess()
+    {
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "[cancelled].bfx");
+        var output = Path.Combine(temp.Path, "nested", "cancelled.json");
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => N64AudioFxInspectCommand.Execute(
+            input,
+            pointerPath: null,
+            output,
+            cancellation.Token));
+
+        Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
+        Assert.False(File.Exists(output));
     }
 
     [Fact]
@@ -908,7 +949,14 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
             // forever, and is the authoritative ALADPCM loop oracle used by
             // the selected-effect WAV route.
             ("ST314.TGZ:usr/src/PR/libsrc/libnaudiosc/src/n_load.c",
-                8_542, SoundTools314NaudioLoadSha256)
+                8_542, SoundTools314NaudioLoadSha256),
+            // These pin the shipped N_MICRO implementation and its build
+            // selection: volume changes are additive Q16 ramps evaluated in
+            // eight-sample steps, not the alternate exponential path.
+            ("ST314.TGZ:usr/src/PR/libsrc/libnaudiosc/src/n_env.c",
+                15_952, SoundTools314NaudioEnvelopeSha256),
+            ("ST314.TGZ:usr/src/PR/libsrc/libnaudiosc/src/Makefile",
+                1_272, SoundTools314NaudioMakefileSha256)
         };
         Assert.All(sourceOracle, static source =>
         {
@@ -1589,9 +1637,14 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         var explicitJsonPath = Path.Combine(temp.Path, "explicit.json");
         File.WriteAllBytes(fxPath, paritySources.FxBankData);
         File.WriteAllBytes(pointerPath, paritySources.PointerData);
-        Assert.Equal(0, N64AudioFxInspectCommand.Execute(parityRomPath!, null, romJsonPath));
+        Assert.Equal(0, N64AudioFxInspectCommand.Execute(
+            parityRomPath!, null, romJsonPath, TestContext.Current.CancellationToken));
         Assert.Equal(0,
-            N64AudioFxInspectCommand.Execute(fxPath, pointerPath, explicitJsonPath));
+            N64AudioFxInspectCommand.Execute(
+                fxPath,
+                pointerPath,
+                explicitJsonPath,
+                TestContext.Current.CancellationToken));
 
         var romJson = JsonNode.Parse(File.ReadAllText(romJsonPath))!.AsObject();
         var explicitJson = JsonNode.Parse(File.ReadAllText(explicitJsonPath))!.AsObject();

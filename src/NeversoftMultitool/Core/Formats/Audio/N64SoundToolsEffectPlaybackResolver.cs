@@ -3,8 +3,8 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>
 ///     Resolves the statically knowable initial playback state of one Sound
 ///     Tools BFX effect against its PTR descriptor and a proven ROM mixer rate.
-///     Dynamic handle frequency offsets, pitch bend, portamento, envelopes,
-///     and subsequent bytecode are deliberately outside this result.
+///     Dynamic handle frequency offsets, pitch bend, portamento, and bytecode
+///     beyond the exact classified continuation remain outside this result.
 /// </summary>
 public static class N64SoundToolsEffectPlaybackResolver
 {
@@ -23,7 +23,8 @@ public static class N64SoundToolsEffectPlaybackResolver
         N64SoundToolsFxBank fxBank,
         N64SoundToolsPointerBank pointerBank,
         int effectIndex,
-        uint mixerOutputRateHz)
+        uint mixerOutputRateHz,
+        byte effectScale = N64SoundToolsEffectControlTimelineResolver.DefaultEffectScale)
     {
         ArgumentNullException.ThrowIfNull(fxBank);
         ArgumentNullException.ThrowIfNull(pointerBank);
@@ -80,6 +81,11 @@ public static class N64SoundToolsEffectPlaybackResolver
             { CountRaw: uint.MaxValue } => InfiniteStoredLoopMode,
             _ => FiniteStoredLoopMode
         };
+        var controlTimeline = N64SoundToolsEffectControlTimelineResolver.Resolve(
+            initialEvent,
+            continuation,
+            mixerOutputRateHz,
+            effectScale);
 
         return new N64SoundToolsEffectPlayback(
             effectIndex,
@@ -101,7 +107,8 @@ public static class N64SoundToolsEffectPlaybackResolver
             effectiveStoredPcmRateHz,
             nearestWavRateHz,
             nearestWavRateHz - effectiveStoredPcmRateHz,
-            loopMode);
+            loopMode,
+            controlTimeline);
     }
 
     /// <summary>
@@ -109,6 +116,7 @@ public static class N64SoundToolsEffectPlaybackResolver
     ///     assignment in Nintendo 64 Sound Tools 3.14. The intermediate
     ///     stores are intentionally single precision.
     /// </summary>
+#pragma warning disable S1905 // The apparently redundant casts reproduce the source's float stores.
     public static float CalculateStaticPitchSemitones(
         byte noteValueRaw,
         sbyte basePitchOffsetSemitones,
@@ -124,6 +132,7 @@ public static class N64SoundToolsEffectPlaybackResolver
     ///     float monomial intermediates, double constants/summation, and final
     ///     float conversion. This is intentionally not <see cref="Math.Pow(double,double)"/>.
     /// </summary>
+#pragma warning disable S1244 // Exact zero is the branch used by the pinned source implementation.
     public static float CalculatePitchRatio(float semitones)
     {
         var x = (float)((double)semitones * (1.0d / 12.0d));
@@ -149,6 +158,8 @@ public static class N64SoundToolsEffectPlaybackResolver
             (double)x6 * 1.54035303933816E-04d;
         return (float)(negative ? 1.0d / approximation : approximation);
     }
+#pragma warning restore S1244
+#pragma warning restore S1905
 }
 
 public sealed record N64SoundToolsEffectPlayback(
@@ -171,4 +182,5 @@ public sealed record N64SoundToolsEffectPlayback(
     double EffectiveStoredPcmRateHz,
     int NearestWavRateHz,
     double WavRateRepresentationErrorHz,
-    string StoredLoopMode);
+    string StoredLoopMode,
+    N64SoundToolsEffectControlTimeline ControlTimeline);

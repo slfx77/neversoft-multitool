@@ -97,8 +97,8 @@ public sealed record N64SfxCueBank(
 
 /// <summary>
 ///     One raw 16-byte big-endian N64 cue record. Field names deliberately end
-///     in <c>Raw</c>: parsing does not authorize applying pitch, resolving the
-///     alias, scheduling a loop, or executing playback.
+///     in <c>Raw</c>: parsing does not authorize applying falloff or volume,
+///     resolving the alias, scheduling a loop, or executing playback.
 /// </summary>
 public sealed record N64SfxCueRecord(
     int Index,
@@ -107,7 +107,7 @@ public sealed record N64SfxCueRecord(
     byte ProgramRaw,
     byte CategoryRaw,
     byte NoteRaw,
-    ushort PitchRaw,
+    ushort FalloffRaw,
     ushort VolumeRaw,
     uint AliasRaw,
     IReadOnlyList<byte> PadRaw,

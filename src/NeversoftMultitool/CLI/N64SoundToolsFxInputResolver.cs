@@ -46,38 +46,15 @@ internal static class N64SoundToolsFxInputResolver
     internal static N64SoundToolsFxInputSources SelectCarvedSources(
         IReadOnlyList<N64AssetCarver.CarvedAsset> assets)
     {
-        var pointerAssets = assets.Where(static asset =>
-            N64SoundToolsBank.HasPointerMagic(asset.Data)).ToArray();
-        if (pointerAssets.Length != 1)
-        {
-            throw new InvalidDataException(
-                $"ROM carve must contain exactly one Sound Tools PTR; found {pointerAssets.Length}");
-        }
-
-        var pointerAsset = pointerAssets[0];
-        var pointerBank = N64SoundToolsBank.ParsePointer(pointerAsset.Data);
-        var candidates = new List<(N64AssetCarver.CarvedAsset Asset, N64SoundToolsFxBank Bank)>();
-        foreach (var asset in assets)
-        {
-            if (N64SoundToolsFxBank.TryParse(asset.Data, pointerBank, out var fxBank))
-                candidates.Add((asset, fxBank!));
-        }
-
-        if (candidates.Count != 1)
-        {
-            throw new InvalidDataException(
-                $"ROM carve must contain exactly one structurally valid Sound Tools BFX; found {candidates.Count}");
-        }
-
-        var candidate = candidates[0];
+        var sources = N64RomAudioSelectors.SelectFxSources(assets);
         return new N64SoundToolsFxInputSources(
-            candidate.Asset.Data,
-            pointerAsset.Data,
-            Path.GetFileName(candidate.Asset.Path),
-            Path.GetFileName(pointerAsset.Path),
+            sources.FxBankData,
+            sources.PointerData,
+            sources.FxBankSource,
+            sources.PointerSource,
             RomUniqueSingletonBinding,
-            candidate.Bank,
-            pointerBank);
+            sources.FxBank,
+            sources.PointerBank);
     }
 }
 

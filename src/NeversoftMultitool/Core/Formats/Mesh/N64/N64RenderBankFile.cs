@@ -102,16 +102,28 @@ public static class N64RenderBankFile
     public readonly record struct N64Corner(int Vertex, short S, short T, int MatrixIndex);
 
     /// <summary>
-    ///     One decoded triangle. <c>Flags</c> is blob B's word, whose low half
-    ///     is the PS1 DISC face flag word (see <see cref="Psx.PsxFaceFlags" />);
-    ///     <c>TextureSlot</c> is the owning group's texture-dictionary slot
-    ///     (0 = untextured).
+    ///     One decoded triangle. <c>Flags</c> is blob B's complete raw word.
+    ///     Its low half is the PS1 DISC render-face word (see
+    ///     <see cref="Psx.PsxFaceFlags" />); its high half carries the
+    ///     collision/trigger classification. The high half's function class
+    ///     agrees with the PS1 sibling's independently stored collision word
+    ///     on every one of 7,031 unique 1:1 position-matched, participating
+    ///     School triangles, while non-class bits may differ between the two
+    ///     ports. <c>TextureSlot</c>
+    ///     is the owning group's texture-dictionary slot (0 = untextured).
     /// </summary>
     public readonly record struct N64Triangle(
         N64Corner C0, N64Corner C1, N64Corner C2, uint Flags, int MatrixIndex, int TextureSlot)
     {
         /// <summary>The PS1 face flag word carried in the low half of blob B's entry.</summary>
         public ushort FaceFlags => (ushort)Flags;
+
+        /// <summary>
+        ///     The raw N64 collision/trigger classification carried in the
+        ///     high half. Preserve it verbatim: only the low two function-class
+        ///     bits have a cross-platform runtime interpretation.
+        /// </summary>
+        public ushort CollisionTriggerFlags => (ushort)(Flags >> 16);
 
         public int V0 => C0.Vertex;
         public int V1 => C1.Vertex;
