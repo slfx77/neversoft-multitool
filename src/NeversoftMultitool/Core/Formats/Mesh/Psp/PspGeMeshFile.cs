@@ -13,11 +13,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 /// <remarks>
 ///     Geometry is a serialized PSP GE display list followed by the exact vertex
 ///     bytes consumed by its PRIM commands. The shipped corpus uses only
-///     non-indexed triangle lists and strips. Weight bytes are part of the proven
-///     vertex layout and are consumed, but deliberately not exposed as skinning:
-///     joining each GE bone-palette call to the matching <c>.ske</c> hierarchy is
-///     a separate, still-unproven contract. The resulting scene is therefore the
-///     authored rigid bind pose.
+///     non-indexed triangle lists and strips. Weighted draw groups carry a
+///     BONEMATRIXNUMBER-zero command followed by one CALL per declared weight;
+///     the CALL argument divided by 0x40 is the skeleton bone ordinal. Those raw
+///     skin influences are preserved in the shared scene IR. Archive-backed
+///     Remix CUT scans can join them to the exact locally authored <c>.ske</c>;
+///     loose files remain caller-explicit and otherwise render rigidly.
 /// </remarks>
 public sealed class PspGeMeshFile
 {
@@ -25,14 +26,17 @@ public sealed class PspGeMeshFile
 
     private const int HeaderSize = 0x40;
     private const int MinimumFirstDataOffset = 0x60;
-    private const uint DefaultMaterialChecksum = 0x50535001;
 
     private static ReadOnlySpan<byte> MagicBytes => [0xBE, 0xBA, 0xED, 0xC0];
 
-    private PspGeMeshFile(ParsedXbxScene scene, PspGeMeshSummary summary)
+    private readonly Dictionary<uint, PspGeMeshTexture> _textureByChecksum;
+
+    private PspGeMeshFile(ParsedXbxScene scene, PspGeMeshSummary summary, IReadOnlyList<PspGeMeshTexture> textures)
     {
         Scene = scene;
         Summary = summary;
+        Textures = textures;
+        _textureByChecksum = textures.ToDictionary(static texture => texture.Checksum);
     }
 
     /// <summary>The shared scene IR consumed by the existing GLB/Blend path.</summary>
@@ -40,6 +44,11 @@ public sealed class PspGeMeshFile
 
     /// <summary>Structural counts gathered while walking the display list.</summary>
     public PspGeMeshSummary Summary { get; }
+
+    public IReadOnlyList<PspGeMeshTexture> Textures { get; }
+
+    public byte[]? ResolveTexture(uint checksum) => _textureByChecksum.TryGetValue(checksum, out var texture)
+        ? texture.GetPngBytes() : null;
 
     /// <summary>
     ///     Cheap family hint used only to decide whether a bounded bare-name probe
@@ -107,7 +116,7 @@ public sealed class PspGeMeshFile
         ArgumentNullException.ThrowIfNull(data);
         var located = LocateUniquePayload(data);
         var parsed = ParsePayload(data, located.Offset, buildScene: true);
-        return new PspGeMeshFile(parsed.Scene!, parsed.Summary);
+        return new PspGeMeshFile(parsed.Scene!, parsed.Summary, parsed.Textures!);
     }
 
     private static LocatedPayload LocateUniquePayload(byte[] data)
@@ -187,6 +196,10 @@ public sealed class PspGeMeshFile
                 $"0x{MinimumFirstDataOffset:X}..0x{textureOffset:X}");
         }
 
+        EnsureAvailable(data.Length, checked(payloadOffset + 0x40), 1, "relocation flag");
+        if ((payload[0x40] & 2) != 0)
+            throw new InvalidDataException("PSP GE mesh is already runtime-relocated");
+
         if ((firstDataOffset & 0xF) != 0 || (textureOffset & 0xF) != 0
                                                || (displayListOffset & 3) != 0
                                                || (displayListSize & 3) != 0
@@ -225,6 +238,8 @@ public sealed class PspGeMeshFile
         var vbSize = CheckedInt(vertexBufferSize, "vertex-buffer size");
 
         var meshes = buildScene ? new List<XbxMesh>() : null;
+        var materials = new PspGeMeshMaterials(buildScene, CheckedInt(textureSize, "texture size"));
+        var textureBlob = payload.Slice(CheckedInt(textureOffset, "texture offset"), CheckedInt(textureSize, "texture size"));
         uint? vertexType = null;
         var uScale = 1f;
         var vScale = 1f;
@@ -232,18 +247,68 @@ public sealed class PspGeMeshFile
         var vOffset = 0f;
         var groupBytes = 0;
         var completedGroupBytes = 0;
+        var hasBoneMatrixNumber = false;
+        var collectingBonePalette = false;
+        var bonePalette = new List<int>(8);
         var primitiveCount = 0;
         var vertexCount = 0;
         var weightedVertexCount = 0;
         var theoreticalTriangleCount = 0;
+        Span<int> declaredWeightWidthHistogram = stackalloc int[8];
+        Span<int> positiveWeightCountHistogram = stackalloc int[8];
+        declaredWeightWidthHistogram.Clear();
+        positiveWeightCountHistogram.Clear();
 
         for (var commandOffset = 0; commandOffset < dlSize; commandOffset += sizeof(uint))
         {
             var word = ReadU32(payload, checked(dlOffset + commandOffset));
             var command = (byte)(word >> 24);
             var argument = word & 0x00FFFFFF;
+            materials.Observe(command, argument);
+            if (command != 0x0A)
+                collectingBonePalette = false;
             switch (command)
             {
+                case 0x2A: // BONEMATRIXNUMBER
+                    if (argument != 0)
+                    {
+                        throw new InvalidDataException(
+                            $"Unsupported PSP GE BONEMATRIXNUMBER {argument} (the proven grammar uses zero)");
+                    }
+
+                    if (hasBoneMatrixNumber || bonePalette.Count != 0)
+                    {
+                        throw new InvalidDataException(
+                            "PSP GE draw group declares more than one bone palette");
+                    }
+
+                    hasBoneMatrixNumber = true;
+                    collectingBonePalette = true;
+                    break;
+
+                case 0x0A: // CALL; after BONEMATRIXNUMBER this declares one palette entry
+                    if (collectingBonePalette)
+                    {
+                        if ((argument & 0x3F) != 0)
+                        {
+                            throw new InvalidDataException(
+                                $"PSP GE bone-palette CALL 0x{argument:X6} is not 0x40-aligned");
+                        }
+
+                        if (bonePalette.Count == 8)
+                            throw new InvalidDataException("PSP GE bone palette exceeds eight entries");
+                        var boneOrdinal = checked((int)(argument / 0x40));
+                        if (bonePalette.Contains(boneOrdinal))
+                        {
+                            throw new InvalidDataException(
+                                $"PSP GE bone palette repeats ordinal {boneOrdinal}");
+                        }
+
+                        bonePalette.Add(boneOrdinal);
+                    }
+
+                    break;
+
                 case 0x12: // VTYPE
                     _ = DecodeVertexLayout(argument);
                     vertexType = argument;
@@ -276,6 +341,16 @@ public sealed class PspGeMeshFile
 
                     var count = (int)(argument & 0xFFFF);
                     var layout = DecodeVertexLayout(vertexType.Value);
+                    if (layout.WeightCount > 0)
+                    {
+                        if (!hasBoneMatrixNumber || bonePalette.Count != layout.WeightCount)
+                        {
+                            throw new InvalidDataException(
+                                $"PSP GE weighted PRIM declares {layout.WeightCount} weights but its "
+                                + $"draw-group palette has {bonePalette.Count} entries");
+                        }
+                    }
+
                     var primitiveBytes = checked(count * layout.Stride);
                     var startInBuffer = checked(completedGroupBytes + groupBytes);
                     if (startInBuffer < 0 || primitiveBytes > vbSize - startInBuffer)
@@ -285,6 +360,19 @@ public sealed class PspGeMeshFile
                             $"outside the {vbSize}-byte buffer");
                     }
 
+                    if (layout.WeightCount > 0)
+                    {
+                        declaredWeightWidthHistogram[layout.WeightCount - 1] = checked(
+                            declaredWeightWidthHistogram[layout.WeightCount - 1] + count);
+                        ValidateWeightRecords(
+                            payload,
+                            checked(vbOffset + startInBuffer),
+                            count,
+                            layout,
+                            positiveWeightCountHistogram);
+                    }
+
+                    var materialChecksum = count > 0 ? materials.Resolve(textureBlob) : 0;
                     if (buildScene && count > 0)
                     {
                         meshes!.Add(DecodePrimitive(
@@ -296,7 +384,9 @@ public sealed class PspGeMeshFile
                             uScale,
                             vScale,
                             uOffset,
-                            vOffset));
+                            vOffset,
+                            bonePalette,
+                            materialChecksum));
                     }
 
                     groupBytes = checked(groupBytes + primitiveBytes);
@@ -312,6 +402,9 @@ public sealed class PspGeMeshFile
                 case 0xFF: // Neversoft draw-group terminator
                     completedGroupBytes = checked(completedGroupBytes + Align4(groupBytes));
                     groupBytes = 0;
+                    hasBoneMatrixNumber = false;
+                    collectingBonePalette = false;
+                    bonePalette.Clear();
                     if (completedGroupBytes > vbSize)
                         throw new InvalidDataException("PSP GE draw groups overrun the declared vertex buffer");
                     break;
@@ -331,18 +424,12 @@ public sealed class PspGeMeshFile
             primitiveCount,
             vertexCount,
             weightedVertexCount,
-            theoreticalTriangleCount);
+            theoreticalTriangleCount,
+            PspGeWeightStatistics.FromHistograms(
+                declaredWeightWidthHistogram,
+                positiveWeightCountHistogram));
         if (!buildScene)
-            return new ParsedPayload(null, summary);
-
-        var material = new XbxMaterial
-        {
-            Checksum = DefaultMaterialChecksum,
-            NameChecksum = DefaultMaterialChecksum,
-            NumPasses = 0,
-            AlphaCutoff = 0,
-            Passes = []
-        };
+            return new ParsedPayload(null, summary, null);
 
         XbxSector[] sectors;
         if (meshes!.Count == 0)
@@ -362,13 +449,14 @@ public sealed class PspGeMeshFile
                 allVertices.Max(static vertex => vertex.Position.Z));
             var center = (min + max) * 0.5f;
             var radius = allVertices.Max(vertex => Vector3.Distance(center, vertex.Position));
+            var isSkinned = allVertices.Any(static vertex => vertex.HasSkinData);
             sectors =
             [
                 new XbxSector
                 {
                     Checksum = ReadU32(payload, 0x0C),
                     BoneIndex = -1,
-                    Flags = 0,
+                    Flags = isSkinned ? 0x10 : 0,
                     BboxMin = min,
                     BboxMax = max,
                     BsphereCenter = center,
@@ -381,11 +469,13 @@ public sealed class PspGeMeshFile
         return new ParsedPayload(
             new ParsedXbxScene
             {
-                Materials = meshes.Count == 0 ? [] : [material],
+                Materials = materials.Materials.ToArray(),
                 Sectors = sectors,
-                Links = []
+                Links = [],
+                NativeSkinProfile = XbxNativeSkinProfile.Psp
             },
-            summary);
+            summary,
+            materials.Textures);
     }
 
     private static XbxMesh DecodePrimitive(
@@ -397,20 +487,29 @@ public sealed class PspGeMeshFile
         float uScale,
         float vScale,
         float uOffset,
-        float vOffset)
+        float vOffset,
+        IReadOnlyList<int> bonePalette,
+        uint materialChecksum)
     {
         var vertices = new XbxVertex[count];
         var indices = new ushort[count];
         for (var index = 0; index < count; index++)
         {
             var record = payload.Slice(checked(vertexOffset + index * layout.Stride), layout.Stride);
-            vertices[index] = DecodeVertex(record, layout, uScale, vScale, uOffset, vOffset);
+            vertices[index] = DecodeVertex(
+                record,
+                layout,
+                uScale,
+                vScale,
+                uOffset,
+                vOffset,
+                bonePalette);
             indices[index] = checked((ushort)index);
         }
 
         return new XbxMesh
         {
-            MaterialChecksum = DefaultMaterialChecksum,
+            MaterialChecksum = materialChecksum,
             Vertices = vertices,
             FaceIndices = indices,
             IsPreTriangulated = primitiveType == 3
@@ -423,7 +522,8 @@ public sealed class PspGeMeshFile
         float uScale,
         float vScale,
         float uOffset,
-        float vOffset)
+        float vOffset,
+        IReadOnlyList<int> bonePalette)
     {
         var sourceX = BinaryPrimitives.ReadInt16LittleEndian(record[layout.PositionOffset..]);
         var sourceY = BinaryPrimitives.ReadInt16LittleEndian(record[(layout.PositionOffset + 2)..]);
@@ -457,6 +557,22 @@ public sealed class PspGeMeshFile
             texCoord = new Vector2(decodedU, 1f - decodedV);
         }
 
+        Span<int> joints = stackalloc int[8];
+        Span<float> weights = stackalloc float[8];
+        joints.Clear();
+        weights.Clear();
+        if (layout.WeightCount > 0)
+        {
+            if (bonePalette.Count != layout.WeightCount)
+                throw new InvalidDataException("PSP GE vertex has no matching bone palette");
+
+            for (var i = 0; i < layout.WeightCount; i++)
+            {
+                joints[i] = bonePalette[i];
+                weights[i] = record[layout.WeightOffset + i] / 248f;
+            }
+        }
+
         return new XbxVertex
         {
             Position = position,
@@ -465,10 +581,62 @@ public sealed class PspGeMeshFile
             TexCoord = texCoord,
             HasNormal = hasNormal,
             HasColor = true,
-            // Weight bytes were consumed to reach PositionOffset, but no bone
-            // palette / .ske join is inferred for this rigid bind-pose route.
-            HasSkinData = false
+            HasSkinData = layout.WeightCount > 0,
+            BoneIndex0 = joints[0],
+            BoneIndex1 = joints[1],
+            BoneIndex2 = joints[2],
+            BoneIndex3 = joints[3],
+            BoneIndex4 = joints[4],
+            BoneIndex5 = joints[5],
+            BoneIndex6 = joints[6],
+            BoneIndex7 = joints[7],
+            BoneWeight0 = weights[0],
+            BoneWeight1 = weights[1],
+            BoneWeight2 = weights[2],
+            BoneWeight3 = weights[3],
+            BoneWeight4 = weights[4],
+            BoneWeight5 = weights[5],
+            BoneWeight6 = weights[6],
+            BoneWeight7 = weights[7]
         };
+    }
+
+    private static void ValidateWeightRecords(
+        ReadOnlySpan<byte> payload,
+        int vertexOffset,
+        int count,
+        VertexLayout layout,
+        Span<int> positiveWeightCountHistogram)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            var record = payload.Slice(checked(vertexOffset + index * layout.Stride), layout.Stride);
+            _ = SumRawWeights(record, layout);
+            var positiveCount = 0;
+            for (var i = 0; i < layout.WeightCount; i++)
+            {
+                if (record[layout.WeightOffset + i] > 0)
+                    positiveCount++;
+            }
+
+            positiveWeightCountHistogram[positiveCount - 1] = checked(
+                positiveWeightCountHistogram[positiveCount - 1] + 1);
+        }
+    }
+
+    private static int SumRawWeights(ReadOnlySpan<byte> record, VertexLayout layout)
+    {
+        var total = 0;
+        for (var i = 0; i < layout.WeightCount; i++)
+            total = checked(total + record[layout.WeightOffset + i]);
+
+        if (total != 248)
+        {
+            throw new InvalidDataException(
+                $"PSP GE vertex weights sum to {total}; the proven serialized total is 248");
+        }
+
+        return total;
     }
 
     private static VertexLayout DecodeVertexLayout(uint vertexType)
@@ -479,7 +647,7 @@ public sealed class PspGeMeshFile
         var positionFormat = (int)((vertexType >> 7) & 3);
         var weightFormat = (int)((vertexType >> 9) & 3);
         var indexFormat = (int)((vertexType >> 11) & 3);
-        var weightCount = (int)((vertexType >> 14) & 7) + 1;
+        var encodedWeightCount = (int)((vertexType >> 14) & 7) + 1;
         var morphCount = (int)((vertexType >> 18) & 7) + 1;
         var through = (vertexType & (1u << 23)) != 0 || (vertexType & (1u << 24)) != 0;
         var reserved = vertexType & 0xFE622000u;
@@ -499,10 +667,14 @@ public sealed class PspGeMeshFile
 
         var offset = 0;
         var alignment = 1;
+        var weightOffset = -1;
+        var weightCount = 0;
 
         if (weightFormat != 0)
         {
+            weightCount = encodedWeightCount;
             offset = Align(offset, 1);
+            weightOffset = offset;
             offset = checked(offset + weightCount);
         }
 
@@ -534,6 +706,8 @@ public sealed class PspGeMeshFile
         return new VertexLayout(
             stride,
             weightFormat,
+            weightOffset,
+            weightCount,
             texCoordOffset,
             colorOffset,
             normalOffset,
@@ -580,11 +754,14 @@ public sealed class PspGeMeshFile
 
     private readonly record struct LocatedPayload(int Offset, PspGeMeshSummary Summary);
 
-    private readonly record struct ParsedPayload(ParsedXbxScene? Scene, PspGeMeshSummary Summary);
+    private readonly record struct ParsedPayload(
+        ParsedXbxScene? Scene, PspGeMeshSummary Summary, IReadOnlyList<PspGeMeshTexture>? Textures);
 
     private readonly record struct VertexLayout(
         int Stride,
         int WeightFormat,
+        int WeightOffset,
+        int WeightCount,
         int TexCoordOffset,
         int ColorOffset,
         int NormalOffset,
@@ -596,12 +773,106 @@ public sealed class PspGeMeshFile
 /// <param name="PayloadSize">Payload bytes from magic through the end of the vertex buffer.</param>
 /// <param name="PrimitiveCount">Number of PSP GE PRIM commands.</param>
 /// <param name="VertexCount">Total sequential vertex records consumed.</param>
-/// <param name="WeightedVertexCount">Records whose VTYPE carries weights (not emitted as skinning).</param>
+/// <param name="WeightedVertexCount">Records whose VTYPE carries one or more weight slots.</param>
 /// <param name="TheoreticalTriangleCount">List/strip triangles before geometric degenerates are removed.</param>
+/// <param name="WeightStatistics">Declared-width and positive-weight cardinality histograms.</param>
 public readonly record struct PspGeMeshSummary(
     int PayloadOffset,
     int PayloadSize,
     int PrimitiveCount,
     int VertexCount,
     int WeightedVertexCount,
-    int TheoreticalTriangleCount);
+    int TheoreticalTriangleCount,
+    PspGeWeightStatistics WeightStatistics);
+
+/// <summary>
+///     Per-vertex PSP GE weight census. Declared width and positive cardinality
+///     are intentionally separate: source lanes are sparse and a nonzero weight
+///     can occur after several zero lanes.
+/// </summary>
+public readonly record struct PspGeWeightStatistics
+{
+    public int DeclaredWidth1 { get; init; }
+    public int DeclaredWidth2 { get; init; }
+    public int DeclaredWidth3 { get; init; }
+    public int DeclaredWidth4 { get; init; }
+    public int DeclaredWidth5 { get; init; }
+    public int DeclaredWidth6 { get; init; }
+    public int DeclaredWidth7 { get; init; }
+    public int DeclaredWidth8 { get; init; }
+    public int PositiveCount1 { get; init; }
+    public int PositiveCount2 { get; init; }
+    public int PositiveCount3 { get; init; }
+    public int PositiveCount4 { get; init; }
+    public int PositiveCount5 { get; init; }
+    public int PositiveCount6 { get; init; }
+    public int PositiveCount7 { get; init; }
+    public int PositiveCount8 { get; init; }
+
+    public int WideDeclaredVertexCount => checked(
+        DeclaredWidth5 + DeclaredWidth6 + DeclaredWidth7 + DeclaredWidth8);
+
+    public int MaxPositiveCount => PositiveCount8 > 0 ? 8
+        : PositiveCount7 > 0 ? 7
+        : PositiveCount6 > 0 ? 6
+        : PositiveCount5 > 0 ? 5
+        : PositiveCount4 > 0 ? 4
+        : PositiveCount3 > 0 ? 3
+        : PositiveCount2 > 0 ? 2
+        : PositiveCount1 > 0 ? 1
+        : 0;
+
+    public int GetDeclaredWidthCount(int width) => width switch
+    {
+        1 => DeclaredWidth1,
+        2 => DeclaredWidth2,
+        3 => DeclaredWidth3,
+        4 => DeclaredWidth4,
+        5 => DeclaredWidth5,
+        6 => DeclaredWidth6,
+        7 => DeclaredWidth7,
+        8 => DeclaredWidth8,
+        _ => throw new ArgumentOutOfRangeException(nameof(width))
+    };
+
+    public int GetPositiveCount(int count) => count switch
+    {
+        1 => PositiveCount1,
+        2 => PositiveCount2,
+        3 => PositiveCount3,
+        4 => PositiveCount4,
+        5 => PositiveCount5,
+        6 => PositiveCount6,
+        7 => PositiveCount7,
+        8 => PositiveCount8,
+        _ => throw new ArgumentOutOfRangeException(nameof(count))
+    };
+
+    internal static PspGeWeightStatistics FromHistograms(
+        ReadOnlySpan<int> declaredWidths,
+        ReadOnlySpan<int> positiveCounts)
+    {
+        if (declaredWidths.Length != 8 || positiveCounts.Length != 8)
+            throw new ArgumentException("PSP weight histograms must contain eight buckets");
+
+        return new PspGeWeightStatistics
+        {
+            DeclaredWidth1 = declaredWidths[0],
+            DeclaredWidth2 = declaredWidths[1],
+            DeclaredWidth3 = declaredWidths[2],
+            DeclaredWidth4 = declaredWidths[3],
+            DeclaredWidth5 = declaredWidths[4],
+            DeclaredWidth6 = declaredWidths[5],
+            DeclaredWidth7 = declaredWidths[6],
+            DeclaredWidth8 = declaredWidths[7],
+            PositiveCount1 = positiveCounts[0],
+            PositiveCount2 = positiveCounts[1],
+            PositiveCount3 = positiveCounts[2],
+            PositiveCount4 = positiveCounts[3],
+            PositiveCount5 = positiveCounts[4],
+            PositiveCount6 = positiveCounts[5],
+            PositiveCount7 = positiveCounts[6],
+            PositiveCount8 = positiveCounts[7]
+        };
+    }
+}

@@ -62,12 +62,41 @@ internal static class PspLevelCompositionManifest
     }
 
     /// <summary>
+    ///     Identifies the exact Project 8 PSP world-zone directory contract
+    ///     without claiming that the selected scene passed the authored
+    ///     <c>levels.qb.psp</c> ownership gate. Collision discovery uses this
+    ///     distinction so a damaged/missing manifest cannot fall through to the
+    ///     older Remix loose-COL convention.
+    /// </summary>
+    internal static bool IsProject8WorldzoneScenePath(string levelScenePath)
+    {
+        if (string.IsNullOrWhiteSpace(levelScenePath))
+            return false;
+
+        try
+        {
+            var fullPath = Path.GetFullPath(levelScenePath);
+            return TryLocateBuild(fullPath, out var game, out _, out _)
+                   && game == Game.Project8;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException
+                                   or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     ///     Resolves only exact packaged main scenes. A missing or malformed
     ///     manifest, duplicate ownership, an invalid load wrapper, or a missing
     ///     optional scene declines the complete join.
     /// </summary>
-    internal static bool TryResolve(string levelScenePath, out Resolved? resolved)
+    internal static bool TryResolve(
+        string levelScenePath,
+        out Resolved? resolved,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         resolved = null;
         if (string.IsNullOrWhiteSpace(levelScenePath) || !File.Exists(levelScenePath))
             return false;
@@ -95,12 +124,15 @@ internal static class PspLevelCompositionManifest
         QbFile qb;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var bytes = File.ReadAllBytes(manifestPath);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!HasExactManifestEnvelope(bytes, game))
                 return false;
             qb = game == Game.Thug2Remix
                 ? QbFile.ParseLegacyFastBranches(bytes, Path.GetFileName(manifestPath))
                 : QbFile.Parse(bytes, Path.GetFileName(manifestPath));
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                    or InvalidDataException or ArgumentException
@@ -109,7 +141,7 @@ internal static class PspLevelCompositionManifest
             return false;
         }
 
-        if (!TryParse(qb, game, out var entries))
+        if (!TryParse(qb, game, out var entries, cancellationToken))
             return false;
 
         var fileName = Path.GetFileName(fullLevelPath);
@@ -177,8 +209,13 @@ internal static class PspLevelCompositionManifest
     ///     The returned list intentionally retains duplicate level names so the
     ///     filesystem resolver can reject only the ambiguous selected asset.
     /// </summary>
-    internal static bool TryParse(QbFile qb, Game game, out IReadOnlyList<Entry> entries)
+    internal static bool TryParse(
+        QbFile qb,
+        Game game,
+        out IReadOnlyList<Entry> entries,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         entries = [];
         ArgumentNullException.ThrowIfNull(qb);
         if (qb.Tokens.Count == 0
@@ -193,6 +230,9 @@ internal static class PspLevelCompositionManifest
         var tokens = qb.Tokens;
         for (var index = 0; index < tokens.Count; index++)
         {
+            if ((index & 0xFFF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
             if (tokens[index].Type == QbTokenType.KeywordScript)
             {
                 if (!TryFindEndScript(tokens, index, out var scriptEnd))
