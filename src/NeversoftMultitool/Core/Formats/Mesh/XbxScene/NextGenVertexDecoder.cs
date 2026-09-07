@@ -5,7 +5,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 /// <summary>
 ///     Decodes the vertices of a later-revision next-gen scene mesh: positions,
-///     authored normals, and the UV set the attribute block carries.
+///     authored normals, and the UV/colour attributes the attribute block carries.
 /// </summary>
 internal static class NextGenVertexDecoder
 {
@@ -30,6 +30,281 @@ internal static class NextGenVertexDecoder
         return descriptor > int.MaxValue || !descriptors.Contains((int)descriptor)
             ? []
             : ReadBatched(data, (int)descriptor, vertexCount);
+    }
+
+    /// <summary>
+    ///     Exact native Project 8 / Proving Ground skin stream used by Xbox 360
+    ///     and Project 8 PS3. The three
+    ///     descriptor counts at +14/+18/+1C partition the batch headers, in order,
+    ///     into one-, two-, and three-influence groups. The two stored weight lanes
+    ///     are intentionally crossed relative to their byte order: +0E drives
+    ///     palette slot 0, +0C drives slot 1, and class three assigns the residual
+    ///     to slot 2.
+    /// </summary>
+    internal static XbxVertex[] ReadExactLaterSkin(
+        byte[] data,
+        int descriptor,
+        int vertexCount,
+        out int batchCount)
+    {
+        batchCount = 0;
+        if (vertexCount <= 0 || descriptor < 0 || descriptor > data.Length - BufferDescriptorSize)
+            throw new InvalidDataException("Later native skin has an invalid vertex descriptor");
+
+        if (DescriptorShape(data, descriptor).DataOffset != BufferDescriptorSize)
+            throw new InvalidDataException("Later native skin uses an incompatible long descriptor shape");
+
+        var groupCounts = new int[3];
+        long declaredBatches = 0;
+        for (var group = 0; group < groupCounts.Length; group++)
+        {
+            var raw = ReadUInt32(data, descriptor + 0x14 + group * 4);
+            if (raw > int.MaxValue)
+                throw new InvalidDataException("Later native skin batch-group count overflows");
+            groupCounts[group] = (int)raw;
+            declaredBatches += raw;
+        }
+
+        // Every batch contributes at least one vertex, so this is both a bound and
+        // a proof that the descriptor cannot make us walk an arbitrary header run.
+        if (declaredBatches <= 0 || declaredBatches > vertexCount)
+        {
+            throw new InvalidDataException(
+                $"Later native skin declares {declaredBatches} batches for {vertexCount} vertices");
+        }
+
+        var vertices = new XbxVertex[vertexCount];
+        var produced = 0;
+        var cursor = descriptor + 0x20;
+        for (var group = 0; group < groupCounts.Length; group++)
+        {
+            var influenceClass = group + 1;
+            for (var inGroup = 0; inGroup < groupCounts[group]; inGroup++)
+            {
+                RequireRange(data, cursor, BatchHeaderSize, "later native skin batch header");
+                var rawBatchVertices = ReadUInt32(data, cursor);
+                if (rawBatchVertices == 0 || rawBatchVertices > (uint)(vertexCount - produced))
+                {
+                    throw new InvalidDataException(
+                        $"Later native skin batch count {rawBatchVertices} exceeds " +
+                        $"the {vertexCount - produced} remaining vertices");
+                }
+
+                var count = (int)rawBatchVertices;
+                var palette0 = data[cursor + 4];
+                var palette1 = data[cursor + 5];
+                var palette2 = data[cursor + 6];
+                if (data[cursor + 7] != 0)
+                    throw new InvalidDataException("Later native skin palette slot 3 is non-zero");
+                if (influenceClass == 1 && (palette1 != 0 || palette2 != 0))
+                {
+                    throw new InvalidDataException(
+                        "Later native one-influence skin batch has populated spare palette slots");
+                }
+                if (influenceClass == 2 && palette2 != 0)
+                {
+                    throw new InvalidDataException(
+                        "Later native two-influence skin batch has a populated spare palette slot");
+                }
+
+                cursor += BatchHeaderSize;
+                RequireRange(
+                    data,
+                    cursor,
+                    checked(count * VertexStride),
+                    "later native skin vertex batch");
+
+                for (var i = 0; i < count; i++)
+                {
+                    var offset = cursor + i * VertexStride;
+                    var position = ReadVec3(data, offset);
+                    if (!float.IsFinite(position.X) ||
+                        !float.IsFinite(position.Y) ||
+                        !float.IsFinite(position.Z))
+                    {
+                        throw new InvalidDataException("Later native skin contains a non-finite position");
+                    }
+
+                    var firstLane = ReadUInt16(data, offset + 0x0C);
+                    var secondLane = ReadUInt16(data, offset + 0x0E);
+                    var laneSum = (uint)firstLane + secondLane;
+                    if (laneSum > ushort.MaxValue)
+                        throw new InvalidDataException("Later native skin weight lanes exceed 65535");
+                    var residual = ushort.MaxValue - laneSum;
+
+                    // The descriptor group states the number of palette slots
+                    // available to the batch, not the number every vertex must
+                    // use. Two-slot vertices may therefore have a zero first lane,
+                    // and three-slot vertices may have a zero first lane or residual.
+                    // The second lane is always populated. The one-slot compiler
+                    // emits only its two canonical encodings, while a full two-lane
+                    // sum is quantized to either 65534 or 65535.
+                    var lanesMatchClass = influenceClass switch
+                    {
+                        1 => (firstLane == 0 && secondLane == ushort.MaxValue) ||
+                             (firstLane == 4 && secondLane == ushort.MaxValue - 5),
+                        2 => secondLane > 0 &&
+                             laneSum >= ushort.MaxValue - 1 &&
+                             secondLane >= firstLane,
+                        3 => secondLane > 0 &&
+                             secondLane >= firstLane &&
+                             secondLane >= residual &&
+                             (uint)firstLane + 3 >= residual &&
+                             (uint)firstLane + residual > 0,
+                        _ => false
+                    };
+                    if (!lanesMatchClass)
+                    {
+                        throw new InvalidDataException(
+                            $"Later native skin class {influenceClass} has incompatible " +
+                            $"weight lanes {firstLane}/{secondLane}");
+                    }
+
+                    var weight0 = influenceClass == 1 ? 1f : secondLane / 65535f;
+                    var weight1 = influenceClass >= 2 ? firstLane / 65535f : 0f;
+                    var weight2 = influenceClass == 3
+                        ? residual / 65535f
+                        : 0f;
+
+                    vertices[produced++] = new XbxVertex
+                    {
+                        Position = position,
+                        Normal = UnpackUnitVector(ReadUInt32(data, offset + 0x10)),
+                        HasNormal = true,
+                        Color = Vector4.One,
+                        HasSkinData = true,
+                        BoneIndex0 = palette0,
+                        BoneIndex1 = influenceClass >= 2 ? palette1 : 0,
+                        BoneIndex2 = influenceClass == 3 ? palette2 : 0,
+                        BoneIndex3 = 0,
+                        BoneWeight0 = weight0,
+                        BoneWeight1 = weight1,
+                        BoneWeight2 = weight2,
+                        BoneWeight3 = 0f
+                    };
+                }
+
+                cursor += count * VertexStride;
+                batchCount++;
+            }
+        }
+
+        if (batchCount != declaredBatches || produced != vertexCount)
+        {
+            throw new InvalidDataException(
+                $"Later native skin consumed {batchCount}/{declaredBatches} batches " +
+                $"and {produced}/{vertexCount} vertices");
+        }
+
+        return vertices;
+    }
+
+    /// <summary>
+    ///     Strict attribute counterpart to <see cref="ApplyAttributes" />. Native
+    ///     Any present attribute block must resolve exactly. The canonical all-zero
+    ///     declaration with a null pointer is an authored no-attribute mesh, while
+    ///     the two corpus-proven authored UV sentinel pairs map to zero. Any other
+    ///     non-finite UV is malformed rather than silently weakening this exact path.
+    ///     The colour lane is optional, but when it declares the corpus-proven
+    ///     merged offset 32 it is retained as the native <c>0xAARRGGBB</c> word.
+    /// </summary>
+    internal static void ApplyExactXenSkinAttributes(
+        byte[] data,
+        int scene,
+        int record,
+        XbxVertex[] vertices)
+    {
+        var pointer = ReadUInt32(data, record + 0x40);
+        var size = ReadUInt32(data, record + 0x4C);
+        var stride = data[record + 0x5A];
+        var uvDeclaration = data[record + 0x1A];
+        var colorDeclaration = data[record + 0x1B];
+        if (pointer == uint.MaxValue && size == 0 && stride == 0 &&
+            uvDeclaration == 0 && colorDeclaration == 0)
+        {
+            return;
+        }
+
+        if (pointer is 0 or uint.MaxValue || size == 0 || size == BadFood)
+            throw new InvalidDataException("Later Xbox 360 skin attribute block is missing");
+
+        var uvOffset = uvDeclaration - PositionStreamSize;
+        if (stride <= 0 || !AttributeFits(uvOffset, sizeof(ushort) * 2, stride))
+            throw new InvalidDataException("Later Xbox 360 skin UV0 declaration is invalid");
+        var hasColor = HasPackedColor(colorDeclaration, stride);
+
+        if ((long)stride * vertices.Length != size)
+        {
+            throw new InvalidDataException(
+                $"Later Xbox 360 skin attribute size {size} does not equal " +
+                $"{vertices.Length} * {stride}");
+        }
+
+        var (_, start) = ResolveBlock(data, scene, pointer, vram: null);
+        RequireRange(data, start, size, "later Xbox 360 skin attribute stream");
+        for (var i = 0; i < vertices.Length; i++)
+        {
+            var entry = checked((int)start + stride * i);
+            if (!TryDecodeUv(data, entry + uvOffset, out var uv))
+                throw new InvalidDataException("Later Xbox 360 skin contains an unknown non-finite UV0 value");
+            vertices[i].TexCoord = uv;
+
+            if (hasColor)
+                ApplyColor(data, entry, ref vertices[i]);
+        }
+    }
+
+    /// <summary>
+    ///     Strict Project 8 PS3 counterpart to
+    ///     <see cref="ApplyExactXenSkinAttributes" />. The declarations move to
+    ///     +0x1E/+0x1F and the block pointer is a raw byte offset into the sibling
+    ///     <c>.skiv.ps3</c>; offset zero is valid and must not be treated as null.
+    /// </summary>
+    internal static void ApplyExactPs3SkinAttributes(
+        byte[] data,
+        int record,
+        XbxVertex[] vertices,
+        byte[] vram)
+    {
+        ArgumentNullException.ThrowIfNull(vram);
+
+        var pointer = ReadUInt32(data, record + 0x40);
+        var size = ReadUInt32(data, record + 0x4C);
+        var stride = data[record + 0x5A];
+        var uvDeclaration = data[record + 0x1E];
+        var colorDeclaration = data[record + 0x1F];
+        if (pointer == uint.MaxValue && size == 0 && stride == 0 &&
+            uvDeclaration == 0 && colorDeclaration == 0)
+        {
+            return;
+        }
+
+        if (pointer == uint.MaxValue || size == 0 || size == BadFood)
+            throw new InvalidDataException("Later PS3 skin attribute block is missing");
+
+        var uvOffset = uvDeclaration - PositionStreamSize;
+        if (stride <= 0 || !AttributeFits(uvOffset, sizeof(ushort) * 2, stride))
+            throw new InvalidDataException("Later PS3 skin UV0 declaration is invalid");
+        var hasColor = HasPackedColor(colorDeclaration, stride);
+
+        if ((long)stride * vertices.Length != size)
+        {
+            throw new InvalidDataException(
+                $"Later PS3 skin attribute size {size} does not equal " +
+                $"{vertices.Length} * {stride}");
+        }
+
+        RequireRange(vram, pointer, size, "later PS3 skin attribute stream");
+        for (var i = 0; i < vertices.Length; i++)
+        {
+            var entry = checked((int)pointer + stride * i);
+            if (!TryDecodeUv(vram, entry + uvOffset, out var uv))
+                throw new InvalidDataException("Later PS3 skin contains an unknown non-finite UV0 value");
+            vertices[i].TexCoord = uv;
+
+            if (hasColor)
+                ApplyColor(vram, entry, ref vertices[i]);
+        }
     }
 
     private static XbxVertex[] ReadInline(byte[] data, int scene, int record, int vertexCount)
@@ -112,6 +387,12 @@ internal static class NextGenVertexDecoder
         return (long)batch * VertexStride <= data.Length - cursor;
     }
 
+    private static void RequireRange(byte[] data, long offset, long size, string what)
+    {
+        if (offset < 0 || size < 0 || offset > data.Length || size > data.Length - offset)
+            throw new InvalidDataException($"{what} lies outside the file");
+    }
+
     /// <summary>
     ///     The attribute block is a per-vertex stream in the +0x40 block, and the
     ///     record states everything needed to read it: the pointer at +0x40, the byte
@@ -122,9 +403,11 @@ internal static class NextGenVertexDecoder
     ///         6,565 (99.6%, the exceptions being stub records). Strides run 4 to 32
     ///         because a mesh carries one to seven UV sets. The layout is declared
     ///         too, in a merged address space where the 32-byte position stream
-    ///         occupies 0..31: byte +0x1A is where UV set 0 begins and byte +0x1B is
-    ///         the colour's offset, so the first UV pair sits at <c>(+0x1A) - 32</c>
-    ///         into each entry rather than at a fixed +4.
+    ///         occupies 0..31. On Xbox 360 byte +0x1A is where UV set 0 begins and
+    ///         byte +0x1B is the colour's offset. Project 8 PS3 carries the same two
+    ///         merged offsets at +0x1E/+0x1F; its companion VRAM bytes match the
+    ///         Xbox 360 twin. The first UV pair therefore sits at
+    ///         <c>declaredOffset - 32</c> rather than at a fixed +4.
     ///     </para>
     ///     <para>
     ///         This runs only for the descriptor path. A descriptor-less mesh has
@@ -144,8 +427,14 @@ internal static class NextGenVertexDecoder
             return;
 
         int stride = data[record + 0x5A];
-        var uvOffset = data[record + 0x1A] - PositionStreamSize;
-        if (stride <= 0 || uvOffset < 0 || uvOffset + 4 > stride)
+        var isPs3 = vram is not null;
+        var uvOffset = data[record + (isPs3 ? 0x1E : 0x1A)] - PositionStreamSize;
+        var colorDeclaration = data[record + (isPs3 ? 0x1F : 0x1B)];
+        if (stride <= 0)
+            return;
+        var hasUv = AttributeFits(uvOffset, sizeof(ushort) * 2, stride);
+        var hasColor = HasPackedColor(colorDeclaration, stride);
+        if (!hasUv && !hasColor)
             return;
 
         if ((long)stride * vertices.Length != size)
@@ -155,13 +444,85 @@ internal static class NextGenVertexDecoder
         if (start < 0 || size > buffer.Length - start)
             return;
 
+        if (hasUv)
+        {
+            for (var i = 0; i < vertices.Length; i++)
+            {
+                var entry = checked((int)start + stride * i);
+                if (TryDecodeUv(buffer, entry + uvOffset, out _))
+                    continue;
+
+                // The generic viewer is deliberately recoverable: an unknown
+                // non-finite value suppresses UV0 for this mesh, while independent
+                // attributes such as colour remain available.
+                hasUv = false;
+                break;
+            }
+        }
+
         for (var i = 0; i < vertices.Length; i++)
         {
-            var o = (int)start + stride * i + uvOffset;
-            vertices[i].TexCoord = new Vector2(
-                HalfToSingle(ReadUInt16(buffer, o)),
-                HalfToSingle(ReadUInt16(buffer, o + 2)));
+            var entry = checked((int)start + stride * i);
+            if (hasUv)
+            {
+                _ = TryDecodeUv(buffer, entry + uvOffset, out var uv);
+                vertices[i].TexCoord = uv;
+            }
+
+            if (hasColor)
+                ApplyColor(buffer, entry, ref vertices[i]);
         }
+    }
+
+    private static bool AttributeFits(int offset, int size, int stride) =>
+        offset >= 0 && size >= 0 && offset <= stride - size;
+
+    /// <summary>
+    ///     Decodes one UV pair while recognizing the only two non-finite raw pairs
+    ///     authored by the P8/PG corpus. <c>FFFF/FFFF</c> and <c>00FF/FFFF</c>
+    ///     are missing-coordinate sentinels and map to zero. No broader NaN or
+    ///     infinity family is accepted.
+    /// </summary>
+    private static bool TryDecodeUv(byte[] buffer, int offset, out Vector2 uv)
+    {
+        var rawU = ReadUInt16(buffer, offset);
+        var rawV = ReadUInt16(buffer, offset + sizeof(ushort));
+        if ((rawU == ushort.MaxValue && rawV == ushort.MaxValue) ||
+            (rawU == 0x00FF && rawV == ushort.MaxValue))
+        {
+            uv = Vector2.Zero;
+            return true;
+        }
+
+        var u = HalfToSingle(rawU);
+        var v = HalfToSingle(rawV);
+        uv = new Vector2(u, v);
+        return float.IsFinite(u) && float.IsFinite(v);
+    }
+
+    /// <summary>
+    ///     Accepts the corpus's sole proven colour declaration: merged offset 32,
+    ///     or byte zero of the separate attribute entry. Declaration 28 denotes no
+    ///     colour. Declaration 36 lands on UV half-floats in 15 P8 meshes, so mere
+    ///     in-stride placement is not evidence for a second colour layout.
+    /// </summary>
+    private static bool HasPackedColor(int declaration, int stride) =>
+        declaration == PositionStreamSize && AttributeFits(0, sizeof(uint), stride);
+
+    /// <summary>
+    ///     Later attributes store their packed colour as big-endian
+    ///     <c>0xAARRGGBB</c>. This later family uses ordinary 8-bit UNORM channels:
+    ///     its ubiquitous <c>FFFFFFFF</c> is opaque white, unlike THAW's separate
+    ///     BGRA /128 fixed-function path.
+    /// </summary>
+    private static void ApplyColor(byte[] buffer, int offset, ref XbxVertex vertex)
+    {
+        var alpha = buffer[offset];
+        var red = buffer[offset + 1];
+        var green = buffer[offset + 2];
+        var blue = buffer[offset + 3];
+        vertex.Color = new Vector4(red / 255f, green / 255f, blue / 255f, alpha / 255f);
+        vertex.HasColor = true;
     }
 
     /// <summary>

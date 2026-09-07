@@ -33,6 +33,18 @@ internal static class SkaNextGenParser
         return true;
     }
 
+    internal static bool TryGetFlags(ReadOnlySpan<byte> data, out uint flags)
+    {
+        if (TryReadLayout(data, out var layout))
+        {
+            flags = layout.Flags;
+            return true;
+        }
+
+        flags = 0;
+        return false;
+    }
+
     internal static SkaAnimation Parse(ReadOnlySpan<byte> data, SkaCompressTable? compressTable)
     {
         if (!TryReadLayout(data, out var layout))
@@ -419,7 +431,8 @@ internal static class SkaNextGenParser
                     throw new InvalidDataException("Next-gen SKA platform Q key contains a non-finite component");
                 rotations[keyIndex] = new SkaRotationKey(
                     (timestamp & 0x7FFF) / 60f,
-                    SkaFile.ReconstructQuat(x, y, z, (timestamp & 0x8000) != 0));
+                    SkaFile.ReconstructQuat(
+                        x, y, z, (timestamp & 0x8000) != 0));
             }
 
             var translations = new SkaTranslationKey[tSizes[bone] / 16];
