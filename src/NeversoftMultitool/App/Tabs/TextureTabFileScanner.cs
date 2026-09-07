@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
@@ -16,9 +17,6 @@ namespace NeversoftMultitool;
 /// </summary>
 internal static class TextureTabFileScanner
 {
-    private static readonly string[] NestedArchiveSuffixes =
-        [".pre", ".prx", ".prd", ".prf", ".prg", ".pkr", ".pak", ".apk", ".gob"];
-
     public static ScanResult ScanDirectory(string inputDir, IProgress<int>? progress, CancellationToken ct)
     {
         var candidates = Directory.EnumerateFiles(inputDir, "*", SearchOption.AllDirectories)
@@ -63,6 +61,22 @@ internal static class TextureTabFileScanner
 
     public static ScanResult ScanArchive(string archivePath, IProgress<int>? progress, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
+        // A cartridge has no filesystem, but the Texture tab's file picker can
+        // open its source-bound image catalog directly.
+        if (OrdinalFileName.HasSuffix(archivePath, ".gbc"))
+        {
+            var probe = FormatProbe.ProbeTexture(archivePath);
+            progress?.Report(1);
+            return probe.Support == FormatProbe.FormatSupport.Unsupported
+                ? new ScanResult([], [new ScanSummaryDialog.UnsupportedFile(Path.GetFileName(archivePath),
+                    probe.UnsupportedReason ?? "Unsupported GBC image source")])
+                : new ScanResult([new PsxFileEntry
+                {
+                    FileName = Path.GetFileName(archivePath), RelativePath = Path.GetFileName(archivePath),
+                    Source = new FileSystemAssetSource(archivePath), Format = TextureFileFormat.GbcImages
+                }], []);
+        }
         var backend = ArchiveAssetBackend.TryOpen(archivePath);
         if (backend == null)
             return new ScanResult([], []);
@@ -87,6 +101,26 @@ internal static class TextureTabFileScanner
                 if (TextureTabTextureOperations.IsTextureFile(archiveEntry.Name))
                 {
                     var source = new ArchiveAssetSource(current, archiveEntry);
+                    if (OrdinalFileName.HasSuffix(archiveEntry.Name, ".gbc") &&
+                        (archiveEntry.Size is not (1048576 or 2097152) || !GbcTextureCatalog.IsSupported(source.ReadBytes())))
+                    {
+                        unsupported.Add(new ScanSummaryDialog.UnsupportedFile(archiveEntry.Name,
+                            "No source-proven image catalog for this GBC cartridge"));
+                        continue;
+                    }
+                    if (InfospaceImageBank.IsCandidateFileName(archiveEntry.Name) &&
+                        !InfospaceImageBank.Parse(source.ReadBytes()).Success)
+                        continue; // Other J2ME binary resources are not image candidates.
+                    if (StandardImageFile.IsCandidateFileName(archiveEntry.Name))
+                    {
+                        var image = StandardImageFile.Parse(source.ReadBytes());
+                        if (!image.Success)
+                        {
+                            unsupported.Add(new ScanSummaryDialog.UnsupportedFile(
+                                archiveEntry.Name, image.ErrorMessage ?? "Invalid standard image"));
+                            continue;
+                        }
+                    }
                     // Generic DAT names are safe only after the complete Aspyr
                     // dictionary has been consumed. Loose scans get this same
                     // gate from FormatProbeTexture; archive entries need it here.
@@ -155,8 +189,7 @@ internal static class TextureTabFileScanner
                     continue;
                 }
 
-                if (!OrdinalFileName.HasAnySuffix(archiveEntry.Name, NestedArchiveSuffixes) &&
-                    !HasNestedDoubleExtension(archiveEntry.Name))
+                if (!ArchiveTypeDetector.CanNest(archiveEntry.Name))
                 {
                     continue;
                 }
@@ -172,13 +205,6 @@ internal static class TextureTabFileScanner
         unsupported.Sort(static (left, right) =>
             StringComparer.OrdinalIgnoreCase.Compare(left.FileName, right.FileName));
         return new ScanResult(entries, unsupported);
-    }
-
-    /// <summary>Catches double extensions like .pak.ps2 / .apk.ngc that the plain suffix list misses.</summary>
-    private static bool HasNestedDoubleExtension(string name)
-    {
-        var ext = ArchiveTypeDetector.GetArchiveExtension(name);
-        return NestedArchiveSuffixes.Contains(ext);
     }
 
     private static string MakeRelativePath(string file, string rootDir)

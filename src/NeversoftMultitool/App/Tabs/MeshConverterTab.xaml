@@ -430,7 +430,7 @@
                             Click="ChooseAnimSourceRig_Click"
                             HorizontalAlignment="Stretch"
                             IsEnabled="False"
-                            ToolTipService.ToolTip="Choose an extracted .ske, .ske.ps2, or .ske.ngc file that authored the selected animations" />
+                            ToolTipService.ToolTip="Choose an extracted .ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3 file that authored the selected animations" />
                     <Button x:Name="ChooseAnimArchiveSourceRigButton"
                             Grid.Row="1"
                             Grid.Column="1"
@@ -438,7 +438,7 @@
                             Click="ChooseAnimArchiveSourceRig_Click"
                             HorizontalAlignment="Stretch"
                             IsEnabled="False"
-                            ToolTipService.ToolTip="Choose a .ske, .ske.ps2, or .ske.ngc entry directly from an archive" />
+                            ToolTipService.ToolTip="Choose a .ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3 entry directly from an archive" />
                     <Button x:Name="ClearAnimSourceRigButton"
                             Grid.Row="2"
                             Grid.ColumnSpan="2"

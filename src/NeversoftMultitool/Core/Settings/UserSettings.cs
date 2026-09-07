@@ -15,6 +15,8 @@ public static class UserSettings
     private const string DefaultSubKeyPath = @"Software\NeversoftMultitool";
     private const string BlenderPathValueName = "BlenderPath";
     private const string PlayerVolumeValueName = "PlayerVolume";
+    private const string MidiSoundFontPathValueName = "MidiSoundFontPath";
+    private const string FluidSynthLibraryPathValueName = "FluidSynthLibraryPath";
 
     private static readonly object Sync = new();
     private static string _subKeyPath = DefaultSubKeyPath;
@@ -90,6 +92,43 @@ public static class UserSettings
 
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>Explicit SoundFont bank for portable MIDI audition, or null when unconfigured.</summary>
+    public static string? MidiSoundFontPath
+    {
+        get => ReadPath(MidiSoundFontPathValueName);
+        set => WritePath(MidiSoundFontPathValueName, value);
+    }
+
+    /// <summary>Explicit native FluidSynth library for portable MIDI audition, or null when unconfigured.</summary>
+    public static string? FluidSynthLibraryPath
+    {
+        get => ReadPath(FluidSynthLibraryPathValueName);
+        set => WritePath(FluidSynthLibraryPathValueName, value);
+    }
+
+    private static string? ReadPath(string name)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        lock (Sync)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(_subKeyPath);
+            var value = key?.GetValue(name) as string;
+            return string.IsNullOrWhiteSpace(value) ? null : value;
+        }
+    }
+
+    private static void WritePath(string name, string? value)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        lock (Sync)
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(_subKeyPath);
+            if (string.IsNullOrWhiteSpace(value)) key.DeleteValue(name, false);
+            else key.SetValue(name, value.Trim());
+        }
+        Changed?.Invoke();
     }
 
     internal static double NormalizePlayerVolume(double value)

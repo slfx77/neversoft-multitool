@@ -1,7 +1,8 @@
-﻿using NeversoftMultitool.Core;
+using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Font;
+using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Texture.Gba;
 using NeversoftMultitool.Core.Formats.Texture.N64;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
@@ -50,6 +51,9 @@ internal static class TextureTabTextureOperations
     public static bool IsTextureFile(string path)
     {
         var name = Path.GetFileName(path);
+        if (InfospaceImageBank.IsCandidateFileName(name)) return true;
+        if (StandardImageFile.IsCandidateFileName(name))
+            return true;
         if (Thps4PcDatImageFile.IsCandidateFileName(name))
             return true;
         if (FormatProbeTexture.IsNgcTextureFileName(name))
@@ -65,11 +69,15 @@ internal static class TextureTabTextureOperations
                || ext.Equals(".tex", StringComparison.OrdinalIgnoreCase)
                || ext.Equals(".img", StringComparison.OrdinalIgnoreCase)
                || ext.Equals(".fnt", StringComparison.OrdinalIgnoreCase)
-               || ext.Equals(".gba", StringComparison.OrdinalIgnoreCase);
+               || ext.Equals(".gba", StringComparison.OrdinalIgnoreCase)
+               || ext.Equals(".gbc", StringComparison.OrdinalIgnoreCase);
     }
 
     public static TextureFileFormat ClassifyFormat(string fileName)
     {
+        if (InfospaceImageBank.IsCandidateFileName(fileName)) return TextureFileFormat.InfospaceImages;
+        if (StandardImageFile.IsCandidateFileName(fileName))
+            return TextureFileFormat.StandardImage;
         if (Thps4PcDatImageFile.IsCandidateFileName(fileName))
             return TextureFileFormat.Thps4PcDatImg;
         if (OrdinalFileName.HasAnySuffix(fileName, N64TexExtensions))
@@ -81,6 +89,8 @@ internal static class TextureTabTextureOperations
             return TextureFileFormat.NdsTextureBank;
         if (OrdinalFileName.HasSuffix(fileName, ".gba"))
             return TextureFileFormat.GbaImage;
+        if (OrdinalFileName.HasSuffix(fileName, ".gbc"))
+            return TextureFileFormat.GbcImages;
         if (OrdinalFileName.HasAnySuffix(fileName, Ps3ImgExtensions))
             return TextureFileFormat.Ps3Img;
         if (FormatProbeTexture.IsNextGenTextureFileName(fileName))
@@ -102,9 +112,12 @@ internal static class TextureTabTextureOperations
 
     public static int CountTextures(AssetSource source, TextureFileFormat format)
     {
+        if (format == TextureFileFormat.GbcImages) return GbcTextureSourceCache.Get(source).Entries.Count;
         var data = source.ReadBytes();
         return format switch
         {
+            TextureFileFormat.StandardImage => CountParsedTextures(StandardImageFile.Parse(data)),
+            TextureFileFormat.InfospaceImages => CountParsedTextures(InfospaceImageBank.Parse(data)),
             TextureFileFormat.Ps2Tex => CountParsedTextures(Ps2TextureParser.Parse(data)),
             TextureFileFormat.NgcTex => CountParsedTextures(NgcTexFile.Parse(data)),
             TextureFileFormat.NextGenTex => CountParsedTextures(ParseNextGenTextures(source, data)),
@@ -125,9 +138,12 @@ internal static class TextureTabTextureOperations
     public static List<PsxTextureEntry> EnumerateChildren(PsxFileEntry parent)
     {
         var source = parent.Source;
+        if (parent.Format == TextureFileFormat.GbcImages) return BuildGbcImageEntries(GbcTextureSourceCache.Get(source),parent);
         var data = source.ReadBytes();
         return parent.Format switch
         {
+            TextureFileFormat.StandardImage => BuildStandardImageEntries(data, parent),
+            TextureFileFormat.InfospaceImages => BuildPs2Entries(InfospaceImageBank.Parse(data), parent),
             TextureFileFormat.Ps2Tex => BuildPs2Entries(Ps2TextureParser.Parse(data), parent),
             TextureFileFormat.NgcTex => BuildNgcEntries(NgcTexFile.Parse(data), parent),
             TextureFileFormat.NextGenTex => BuildNextGenEntries(source, data, parent),
@@ -148,13 +164,19 @@ internal static class TextureTabTextureOperations
         string outputDir,
         bool createSubDirs,
         bool writeDds,
-        bool writeMipAtlas)
+        bool writeMipAtlas,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (entry.Format == TextureFileFormat.GbcImages)
+            return ExtractGbcImages(entry,GbcTextureSourceCache.Get(entry.Source,cancellationToken),outputDir,createSubDirs,cancellationToken);
         var stem = StripCompoundExtension(entry.FileName);
         var data = entry.Source.ReadBytes();
 
         return entry.Format switch
         {
+            TextureFileFormat.StandardImage => ExtractStandardImage(entry, data, outputDir, createSubDirs),
+            TextureFileFormat.InfospaceImages => ExtractInfospaceImages(entry, data, outputDir, createSubDirs),
             TextureFileFormat.Ps2Tex => ExtractPs2Textures(data, outputDir, stem),
             TextureFileFormat.NgcTex => ExtractNgcTextures(data, outputDir, stem),
             TextureFileFormat.NextGenTex =>
@@ -186,10 +208,30 @@ internal static class TextureTabTextureOperations
         AssetSource source,
         int textureIndex,
         TextureFileFormat format)
+        => GetPreviewRgba(source,textureIndex,format,CancellationToken.None);
+
+    public static (byte[] rgba, int width, int height)? GetPreviewRgba(
+        AssetSource source,
+        int textureIndex,
+        TextureFileFormat format,
+        CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        if (format == TextureFileFormat.GbcImages)
+        {
+            var catalog = GbcTextureSourceCache.Get(source,token);
+            if ((uint)textureIndex >= catalog.Entries.Count) return null;
+            using var image = catalog.Render(textureIndex,token);
+            var pixels = new byte[image.Width * image.Height * 4];image.CopyPixelDataTo(pixels);
+            return (pixels,image.Width,image.Height);
+        }
         var data = source.ReadBytes();
         switch (format)
         {
+            case TextureFileFormat.StandardImage:
+                return GetPreviewTexture(StandardImageFile.Parse(data), textureIndex);
+            case TextureFileFormat.InfospaceImages:
+                return GetPreviewTexture(InfospaceImageBank.Parse(data), textureIndex);
             case TextureFileFormat.Ps2Tex:
                 return GetPreviewTexture(Ps2TextureParser.Parse(data), textureIndex);
             case TextureFileFormat.NgcTex:
@@ -253,6 +295,56 @@ internal static class TextureTabTextureOperations
     private static int CountParsedTextures(Ps2TexResult result)
     {
         return result.Success ? result.Textures.Count(texture => texture.Pixels != null) : 0;
+    }
+
+    private static (int, int, bool, bool) ExtractInfospaceImages(
+        PsxFileEntry entry, byte[] data, string outputDir, bool createSubDirs)
+    {
+        var records = InfospaceImageBank.Read(data);
+        var relative = string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath;
+        var directory = InfospaceImageBank.GetOutputDirectory(outputDir, relative, createSubDirs);
+        var written = 0;
+        for (var index = 0; index < records.Count; index++)
+        {
+            var record = records[index];
+            var path = Path.Combine(directory, record.FileName(index));
+            if (File.Exists(path)) continue;
+            CLI.SourceSafeOutputFile.WriteTransactionally(path, [entry.Source.FileSystemPath], temporary =>
+                ImageWriter.WritePng(temporary, record.Width, record.Height, record.Pixels));
+            written++;
+        }
+        var manifestPath = Path.Combine(directory, "images.json");
+        if (!File.Exists(manifestPath))
+            CLI.SourceSafeOutputFile.WriteAllTextTransactionally(manifestPath,
+                InfospaceImageBank.CreateManifest(relative, data, records), [entry.Source.FileSystemPath]);
+        return (records.Count, written, written == 0, true);
+    }
+
+    private static List<PsxTextureEntry> BuildStandardImageEntries(byte[] data, PsxFileEntry parent)
+    {
+        var result = StandardImageFile.Parse(data);
+        if (!result.Success) return [];
+        var texture = result.Textures[0];
+        return [new PsxTextureEntry
+        {
+            Parent = parent, Index = 0, NameHash = 0, Width = texture.Width, Height = texture.Height,
+            PaletteType = texture.Name ?? "RGBA", ResolvedName = parent.FileName
+        }];
+    }
+
+    private static (int, int, bool, bool) ExtractStandardImage(
+        PsxFileEntry entry, byte[] data, string outputDir, bool createSubDirs)
+    {
+        var result = StandardImageFile.Parse(data);
+        if (!result.Success) return (0, 0, false, false);
+        var path = StandardImagePaths.GetOutputPath(outputDir,
+            string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath, createSubDirs);
+        // Existing source images and prior exports must never be silently replaced.
+        if (File.Exists(path)) return (1, 0, true, true);
+        var texture = result.Textures[0];
+        CLI.SourceSafeOutputFile.WriteTransactionally(path, [entry.Source.FileSystemPath], temporary =>
+            ImageWriter.WritePng(temporary, texture.Width, texture.Height, texture.Pixels!));
+        return (1, 1, false, true);
     }
 
     private static List<PsxTextureEntry> BuildPs2Entries(Ps2TexResult result, PsxFileEntry parent)
@@ -505,6 +597,56 @@ internal static class TextureTabTextureOperations
     private static FntFile? TryParseFnt(byte[] data)
     {
         return FntFile.TryParse(data, out var font) ? font : null;
+    }
+
+    private static List<PsxTextureEntry> BuildGbcImageEntries(GbcTextureCatalog catalog, PsxFileEntry parent)
+    {
+        return catalog.Entries.Select(image => new PsxTextureEntry
+        {
+            Parent = parent,NameHash = 0,Width = image.Width,Height = image.Height,Index = image.Index,
+            PaletteType = catalog.TitleLabel + (image.Kind == "sprite"
+                ? image.ClothingIndex is { } clothing ? $" GBC sprite · appearance {clothing} · RGB555" : " GBC sprite · source group palette · RGB555"
+                : image.Kind == "font" ? $" GBC font · sheet {image.FontSheetIndex} · style {image.PaletteStyleIndex} · RGB555"
+                : " GBC background · RGB555"),
+            ResolvedName = image.Name,ImageKind = image.Kind,SourceContextIndex = image.ContextIndex,
+            SourceFrameIndex = image.SourceFrameIndex,SourceClothingIndex = image.ClothingIndex,
+            FontSheetIndex = image.FontSheetIndex,PaletteStyleIndex = image.PaletteStyleIndex,
+            PixelOriginOffsetX = image.PixelOriginOffsetX,PixelOriginOffsetY = image.PixelOriginOffsetY,
+            ObjectAnchorX = image.ObjectAnchorX,ObjectAnchorY = image.ObjectAnchorY,CoordinatePolicy = image.CoordinatePolicy
+        }).ToList();
+    }
+
+    private static (int, int, bool, bool) ExtractGbcImages(
+        PsxFileEntry entry, GbcTextureCatalog catalog, string outputDir, bool createSubDirs, CancellationToken token)
+    {
+        var relative = string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath;
+        var directory = GbcTextureOutput.GetOutputDirectory(outputDir, relative, createSubDirs, catalog);
+        var sourcePath = entry.Source.FileSystemPath ?? (entry.Source as ArchiveAssetSource)?.Backend.ArchivePath;
+        using var heldSource = sourcePath == null ? null : new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (entry.Source.FileSystemPath != null && heldSource != null &&
+            (heldSource.Length is not (1048576 or 2097152) || Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(heldSource)) != catalog.RomSha256))
+            throw new InvalidDataException("GBC cartridge changed after the texture source was read");
+        if (entry.Source is ArchiveAssetSource)
+        {
+            var current = entry.Source.ReadBytes();
+            if (Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(current)) != catalog.RomSha256)
+                throw new InvalidDataException("Archived GBC cartridge changed after the texture source was read");
+        }
+        var sources = new List<string?> { sourcePath };
+        if (sourcePath != null)
+        {
+            long bytes = 0;
+            foreach (var adjacent in Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(sourcePath))!))
+            {
+                token.ThrowIfCancellationRequested();
+                bytes += new FileInfo(adjacent).Length;
+                if (sources.Count >= 4096 || bytes > 128 * 1024 * 1024)
+                    throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+                sources.Add(adjacent);
+            }
+        }
+        var written = GbcTextureOutput.WritePngs(catalog, directory, sources, token);
+        return (catalog.Entries.Count, written, false, true);
     }
 
     private static List<PsxTextureEntry> BuildGbaEntries(byte[] data, PsxFileEntry parent)

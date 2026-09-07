@@ -14,6 +14,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Nds;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
@@ -88,6 +89,13 @@ internal static class MeshConverterTabFileScanner
         Parallel.ForEach(buckets.GbaLevelFiles, parallelOptions, file =>
         {
             AddIfNotNull(results, ScanGbaLevelFile(new FileSystemAssetSource(file), file, inputDir));
+            Report();
+        });
+
+        Parallel.ForEach(buckets.GbcFiles, parallelOptions, file =>
+        {
+            foreach (var entry in GbcLevelTabOperations.Scan(new FileSystemAssetSource(file), file, inputDir, ct))
+                results.Add(entry);
             Report();
         });
 
@@ -236,6 +244,9 @@ internal static class MeshConverterTabFileScanner
         IProgress<int>? progress = null,
         CancellationToken ct = default)
     {
+        if (EndsWith(archivePath, ".gbc"))
+            return GbcLevelTabOperations.Scan(new FileSystemAssetSource(archivePath), archivePath, "", ct);
+
         // Worldzone PAKs stay on their dedicated single-entry path. Extension-gated:
         // the content check alone also matches archives that merely CONTAIN worldzone
         // PAKs (DATAP.WAD embeds 52 of them) and would list the whole archive as one
@@ -247,9 +258,32 @@ internal static class MeshConverterTabFileScanner
             return worldzone != null ? [worldzone] : [];
         }
 
-        var backend = ArchiveAssetBackend.TryOpen(archivePath);
+        // FileOpenPicker can only filter on the final ".psp" suffix. Keep the
+        // broader CUT backend opt-in behind the exact physical Remix container
+        // name so selecting a .cut.ps2 (or any other PSP file) cannot widen the
+        // mesh archive domain.
+        var isPhysicalPspCut = Path.GetFileName(archivePath).EndsWith(
+            ".cut.psp", StringComparison.OrdinalIgnoreCase);
+        var backend = isPhysicalPspCut
+            ? ArchiveAssetBackend.TryOpenIncludingCut(archivePath)
+            : ArchiveAssetBackend.TryOpen(archivePath);
         if (backend == null)
             return [];
+        if (isPhysicalPspCut && backend.Type != ArchiveAssetType.Cut)
+        {
+            backend.FileSystem.Dispose();
+            return [];
+        }
+
+        // Parse the authored ownership table once from this exact backend. The
+        // immutable map is shared by the parallel entry probes; malformed or
+        // incomplete ownership simply leaves every affected skin rigid.
+        PspCutSkinRigResolver.Map? pspCutRigMap = null;
+        if (isPhysicalPspCut)
+            _ = PspCutSkinRigResolver.TryRead(backend, out pspCutRigMap);
+        PspPakSkinRigResolver.Map? pspPakRigMap = null;
+        if (Path.GetFileName(archivePath).EndsWith(".pak.psp", StringComparison.OrdinalIgnoreCase))
+            _ = PspPakSkinRigResolver.TryRead(backend, out pspPakRigMap);
 
         var (workItems, iskinStems) = CollectArchiveWorkItems(backend, ct);
 
@@ -265,9 +299,22 @@ internal static class MeshConverterTabFileScanner
         {
             var source = new ArchiveAssetSource(item.Backend, item.Entry);
             var virtualPath = $"{item.Backend.DisplayPath}::{item.Entry.FullName}";
+            if (EndsWith(item.Entry.Name, ".gbc"))
+            {
+                foreach (var level in GbcLevelTabOperations.Scan(source, virtualPath, "", ct))
+                    results.Add(level);
+                if (progress != null) progress.Report(Interlocked.Increment(ref processed));
+                return;
+            }
             var entry = item.IsWorldzoneProbe
                 ? ScanPakWorldzoneFile(source, virtualPath, rootDir: "")
-                : TryScanEntry(source, virtualPath, rootDir: "", iskinStems);
+                : TryScanEntry(
+                    source,
+                    virtualPath,
+                    rootDir: "",
+                    iskinStems,
+                    pspCutRigMap,
+                    pspPakRigMap);
             AddIfNotNull(results, entry);
 
             if (progress != null)
@@ -366,6 +413,13 @@ internal static class MeshConverterTabFileScanner
                 ct.ThrowIfCancellationRequested();
                 var name = archiveEntry.Name;
 
+                if (EndsWith(name, ".gbc"))
+                {
+                    if (archiveEntry.Size is 1048576 or 2097152)
+                        workItems.Add(new ArchiveScanItem(backend, archiveEntry, IsWorldzoneProbe: false));
+                    continue;
+                }
+
                 if (EndsWith(name, ".iskin.ps2"))
                     iskinStems.Add(StripCompoundExtension(name));
 
@@ -448,7 +502,12 @@ internal static class MeshConverterTabFileScanner
     ///     (used by archive enumeration where one entry can only match one format).
     /// </summary>
     private static MeshFileEntry? TryScanEntry(
-        AssetSource source, string displayPath, string rootDir, HashSet<string>? iskinStems)
+        AssetSource source,
+        string displayPath,
+        string rootDir,
+        HashSet<string>? iskinStems,
+        PspCutSkinRigResolver.Map? pspCutRigMap,
+        PspPakSkinRigResolver.Map? pspPakRigMap)
     {
         var name = source.EntryName;
         if (MeshTypeDetector.IsObjectDdm(name))
@@ -465,7 +524,8 @@ internal static class MeshConverterTabFileScanner
         {
             MeshFileKind.Ps2Scene => ScanPs2SceneFile(source, displayPath, rootDir, iskinStems),
             MeshFileKind.Ps2Geom => ScanPs2GeomFile(source, displayPath, rootDir),
-            MeshFileKind.XbxScene => ScanXbxSceneFile(source, displayPath, rootDir),
+            MeshFileKind.XbxScene => ScanXbxSceneFile(
+                source, displayPath, rootDir, pspCutRigMap, pspPakRigMap),
             MeshFileKind.Collision => ScanColFile(source, displayPath, rootDir),
             MeshFileKind.RenderWareDff => ScanRwDffFile(source, displayPath, rootDir),
             MeshFileKind.RenderWareBsp => ScanRwBspFile(source, displayPath, rootDir),
@@ -489,6 +549,11 @@ internal static class MeshConverterTabFileScanner
         foreach (var file in EnumerateFiles(inputDir, ct))
         {
             var fileName = Path.GetFileName(file);
+            if (EndsWith(fileName, ".gbc"))
+            {
+                buckets.GbcFiles.Add(file);
+                continue;
+            }
             if (MeshTypeDetector.IsWorldzoneCandidate(fileName))
             {
                 buckets.PakWorldzoneFiles.Add(file);
@@ -1057,7 +1122,12 @@ internal static class MeshConverterTabFileScanner
         }
     }
 
-    private static MeshFileEntry? ScanXbxSceneFile(AssetSource source, string displayPath, string rootDir)
+    private static MeshFileEntry? ScanXbxSceneFile(
+        AssetSource source,
+        string displayPath,
+        string rootDir,
+        PspCutSkinRigResolver.Map? pspCutRigMap = null,
+        PspPakSkinRigResolver.Map? pspPakRigMap = null)
     {
         try
         {
@@ -1069,6 +1139,13 @@ internal static class MeshConverterTabFileScanner
             PspLevelFile? pspLevel = null;
             PspGeMeshFile? pspMesh = null;
             var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(fileName);
+            var nextGenRoute = NextGenSceneFile.IsNextGenScene(data)
+                ? NextGenSceneAssetRouter.Parse(
+                    fileName, data, source)
+                : null;
+            var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
+            var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;
+            var isLaterPs3Skin = nextGenRoute?.IsExactLaterPs3Skin == true;
             if (fileName.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
             {
                 pspLevel = PspLevelFile.Parse(data);
@@ -1083,7 +1160,12 @@ internal static class MeshConverterTabFileScanner
             else if (PspGeMeshFile.TryParse(data, out pspMesh))
             {
                 scene = pspMesh!.Scene;
-                format = "PSP (rigid bind pose)";
+                format = "PSP (native GE mesh)";
+            }
+            else if (nextGenRoute != null)
+            {
+                scene = nextGenRoute.Scene;
+                format = nextGenRoute.DisplayFormat;
             }
             else if (NgcSceneFile.IsNgcScene(data))
             {
@@ -1109,6 +1191,40 @@ internal static class MeshConverterTabFileScanner
                 return null;
             }
 
+            XbxSkeletonSelection? pspSkeletonSelection = null;
+            if (pspMesh != null && source is ArchiveAssetSource pspArchiveSource)
+            {
+                if (pspCutRigMap != null
+                    && PspCutSkinRigResolver.TryPrepare(
+                        pspArchiveSource.Backend,
+                        pspArchiveSource.Entry,
+                        pspMesh,
+                        pspCutRigMap,
+                        out var cutPrepared)
+                    && cutPrepared != null)
+                {
+                    pspSkeletonSelection = CreatePspSkeletonSelection(
+                        pspArchiveSource,
+                        cutPrepared.Skeleton,
+                        cutPrepared.Ownership.SkeletonEntryName,
+                        isAuthoredPspCut: true);
+                }
+                else if (pspPakRigMap != null
+                         && PspPakSkinRigResolver.TryPrepare(
+                             pspArchiveSource.Backend,
+                             pspArchiveSource.Entry,
+                             pspMesh,
+                             pspPakRigMap,
+                             out var pakPrepared)
+                         && pakPrepared != null)
+                {
+                    pspSkeletonSelection = CreatePspSkeletonSelection(
+                        pspArchiveSource,
+                        pakPrepared.Skeleton,
+                        pakPrepared.Ownership.SkeletonEntryName);
+                }
+            }
+
             return new MeshFileEntry
             {
                 FileName = fileName,
@@ -1118,17 +1234,40 @@ internal static class MeshConverterTabFileScanner
                 ObjectCount = scene.Sectors.Length,
                 MeshCount = pspLevel?.Summary.PrimitiveCount
                             ?? pspMesh?.Summary.PrimitiveCount
-                            ?? (isThps4PcDat
+                            ?? (isThps4PcDat || isThawXenSkin || isLaterXenSkin || isLaterPs3Skin
                                 ? scene.Sectors.Sum(static sector => sector.Meshes.Length)
                                 : scene.Materials.Length),
                 Source = source,
-                XbxHasSkinnedSectors = scene.Sectors.Any(static sector => sector.IsSkinned)
+                XbxHasSkinnedSectors = scene.Sectors.Any(static sector => sector.IsSkinned),
+                IsThawXenSkin = isThawXenSkin,
+                IsLaterXenSkin = isLaterXenSkin,
+                IsLaterPs3Skin = isLaterPs3Skin,
+                XbxSkeletonSelection = pspSkeletonSelection
             };
         }
         catch
         {
             return null;
         }
+    }
+
+    private static XbxSkeletonSelection CreatePspSkeletonSelection(
+        ArchiveAssetSource source,
+        Ps2Skeleton skeleton,
+        string skeletonEntryName,
+        bool isAuthoredPspCut = false)
+    {
+        // Both resolvers prove exact local ownership and compatible palette
+        // ordinals before reaching here. The selection retains parsed data,
+        // not a separate skeleton source or another archive handle.
+        return new XbxSkeletonSelection(
+            $"{source.Backend.DisplayPath}::{skeletonEntryName}",
+            skeleton,
+            skeletonEntryName,
+            IsExactThawXen: false,
+            IsExactLaterXen: false,
+            IsExactLaterPs3: false,
+            IsAuthoredPspCut: isAuthoredPspCut);
     }
 
     private static MeshFileEntry? ScanPakWorldzoneFile(AssetSource source, string displayPath, string rootDir)
@@ -1183,6 +1322,7 @@ internal static class MeshConverterTabFileScanner
         public List<string> Ps2SceneFiles { get; } = [];
         public List<string> N64ModelFiles { get; } = [];
         public List<string> GbaLevelFiles { get; } = [];
+        public List<string> GbcFiles { get; } = [];
         public List<string> GbaModelFiles { get; } = [];
         public List<string> NdsGeometryFiles { get; } = [];
         public List<string> PsxFiles { get; } = [];

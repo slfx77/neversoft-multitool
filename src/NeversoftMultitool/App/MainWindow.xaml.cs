@@ -130,6 +130,7 @@ public sealed partial class MainWindow : Window
         else
         {
             UpdateBlenderPathStatus();
+            UpdateMidiPathStatus();
             SettingsDrawer.Visibility = Visibility.Visible;
         }
     }
@@ -295,6 +296,61 @@ public sealed partial class MainWindow : Window
         BlenderPathStatusText.Text = detected != null
             ? $"Auto-detected: {detected}"
             : "Blender not found — install Blender 3.2+ or click Locate Blender.";
+    }
+
+    private async void LocateMidiSoundFont_Click(object sender, RoutedEventArgs e)
+        => await SelectMidiDependencyAsync(soundFont: true);
+
+    private async void LocateFluidSynthLibrary_Click(object sender, RoutedEventArgs e)
+        => await SelectMidiDependencyAsync(soundFont: false);
+
+    private async Task SelectMidiDependencyAsync(bool soundFont)
+    {
+        var label = soundFont ? "SoundFont" : "FluidSynth library";
+        try
+        {
+            var path = await FilePickerHelper.PickFileAsync([soundFont ? ".sf2" : ".dll"]);
+            if (path == null) return;
+            if (soundFont) UserSettings.MidiSoundFontPath = path;
+            else UserSettings.FluidSynthLibraryPath = path;
+            SetStatus($"{label} path saved: {path}");
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not select {label}: {ex.Message}");
+        }
+        UpdateMidiPathStatus();
+    }
+
+    private void ClearMidiSoundFont_Click(object sender, RoutedEventArgs e) => ClearMidiDependency(soundFont: true);
+
+    private void ClearFluidSynthLibrary_Click(object sender, RoutedEventArgs e) => ClearMidiDependency(soundFont: false);
+
+    private void ClearMidiDependency(bool soundFont)
+    {
+        try
+        {
+            if (soundFont) UserSettings.MidiSoundFontPath = null;
+            else UserSettings.FluidSynthLibraryPath = null;
+            SetStatus(soundFont ? "SoundFont selection cleared." : "FluidSynth library selection cleared.");
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not update MIDI settings: {ex.Message}");
+        }
+        UpdateMidiPathStatus();
+    }
+
+    private void UpdateMidiPathStatus()
+    {
+        var font = UserSettings.MidiSoundFontPath; var library = UserSettings.FluidSynthLibraryPath;
+        ClearMidiSoundFontButton.IsEnabled = font != null;
+        ClearFluidSynthLibraryButton.IsEnabled = library != null;
+        MidiSoundFontPathStatusText.Text = DescribePath(font, "No SoundFont selected.");
+        FluidSynthLibraryPathStatusText.Text = DescribePath(library, "No FluidSynth library selected.");
+
+        static string DescribePath(string? path, string missing)
+            => path == null ? missing : File.Exists(path) ? $"Selected: {path}" : $"Selected file is missing: {path}";
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]

@@ -27,10 +27,17 @@ internal enum TextureFileFormat
     /// <summary>Full-screen BIOS-LZ77 images scanned from a GBA ROM (one row per screen).</summary>
     GbaImage,
 
+    /// <summary>Source-proven GBC backgrounds and isolated default-appearance sprite frames.</summary>
+    GbcImages,
+
     /// <summary>
     ///     A Vicarious Visions DS texture bank (one row per record). The pixels live
     ///     in sibling container entries the bank names, so a row only resolves while
     ///     the cart or its GOB is open.
     /// </summary>
-    NdsTextureBank
+    NdsTextureBank,
+
+    /// <summary>Standard PNG/BMP, one RGBA image per file.</summary>
+    StandardImage,
+    InfospaceImages
 }

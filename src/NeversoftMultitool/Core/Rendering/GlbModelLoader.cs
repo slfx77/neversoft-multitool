@@ -1,5 +1,7 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using SharpGLTF.Schema2;
 using SixLabors.ImageSharp.PixelFormats;
 using Image = SixLabors.ImageSharp.Image;
@@ -21,13 +23,14 @@ internal static class GlbModelLoader
     public static RenderScene Load(ModelRoot model, Animation? animation, float time)
     {
         var scene = new RenderScene();
+        var nativeLocals = EvaluateNativePose(model, animation, time);
 
         foreach (var node in model.LogicalNodes)
         {
             if (node.Mesh == null) continue;
 
             // Compute world transform for this node
-            var worldMatrix = GetWorldTransform(node, animation, time);
+            var worldMatrix = GetWorldTransform(node, animation, time, nativeLocals);
 
             // Check if this node uses skinning
             var skin = node.Skin;
@@ -45,7 +48,7 @@ internal static class GlbModelLoader
                 for (var j = 0; j < jointCount; j++)
                 {
                     var (jointNode, ibm) = skin.GetJoint(j);
-                    jointWorldTransforms[j] = GetWorldTransform(jointNode, animation, time);
+                    jointWorldTransforms[j] = GetWorldTransform(jointNode, animation, time, nativeLocals);
                     inverseBindMatrices[j] = ibm;
                     jointNormalTransforms[j] = CreateNormalMatrix(ibm * jointWorldTransforms[j]);
                 }
@@ -381,14 +384,30 @@ internal static class GlbModelLoader
         result += Vector3.Transform(position, skinMatrix) * weight;
     }
 
-    private static Matrix4x4 GetWorldTransform(
-        Node node, Animation? animation = null, float time = 0f)
+    private static Dictionary<int, Matrix4x4>? EvaluateNativePose(ModelRoot model, Animation? animation, float time)
     {
-        var transform = GetLocalTransform(node, animation, time);
+        if (animation?.Extras is not JsonObject extras
+            || !extras.TryGetPropertyValue(PspNativePoseAnimation.MetadataKey, out var json)) return null;
+        var pose = PspNativePoseAnimation.FromJson(json, model.LogicalNodes.Count, out var nodes);
+        for (var i = 0; i < nodes.Length; i++)
+        {
+            var parent = model.LogicalNodes[nodes[i]].VisualParent;
+            if (pose.Parents[i] < 0 ? parent != null && nodes.Contains(parent.LogicalIndex)
+                : parent?.LogicalIndex != nodes[pose.Parents[i]])
+                throw new InvalidDataException("PSP native pose does not match the emitted node hierarchy.");
+        }
+        var matrices = pose.Evaluate(time);
+        return nodes.Select((node, index) => (node, matrix: matrices[index])).ToDictionary(pair => pair.node, pair => pair.matrix);
+    }
+
+    private static Matrix4x4 GetWorldTransform(
+        Node node, Animation? animation = null, float time = 0f, IReadOnlyDictionary<int, Matrix4x4>? nativeLocals = null)
+    {
+        var transform = GetLocalTransform(node, animation, time, nativeLocals);
         var current = node.VisualParent;
         while (current != null)
         {
-            transform *= GetLocalTransform(current, animation, time);
+            transform *= GetLocalTransform(current, animation, time, nativeLocals);
             current = current.VisualParent;
         }
 
@@ -396,8 +415,9 @@ internal static class GlbModelLoader
     }
 
     private static Matrix4x4 GetLocalTransform(
-        Node node, Animation? animation, float time)
+        Node node, Animation? animation, float time, IReadOnlyDictionary<int, Matrix4x4>? nativeLocals)
     {
+        if (nativeLocals != null && nativeLocals.TryGetValue(node.LogicalIndex, out var native)) return native;
         if (animation == null)
             return node.LocalMatrix;
 

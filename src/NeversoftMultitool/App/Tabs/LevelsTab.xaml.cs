@@ -32,6 +32,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private const MeshScanSlice Slice = MeshScanSlice.Levels;
 
     private readonly MeshConverterTabBatchRunner _batchRunner;
+    private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshTabScanSession _scan = MeshTabScanSession.Instance;
 
@@ -65,8 +66,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         _filesFilterDebounce = new DebouncedAction(
             DispatcherQueue, TimeSpan.FromMilliseconds(400), ApplyFilesFilter);
 
-        _batchRunner = new MeshConverterTabBatchRunner(
-            ConversionProgress, ConvertButton, CancelButton, DispatcherQueue);
+        _operationCoordinator = new MeshConverterTabOperationCoordinator(
+            ConversionProgress, ConvertButton, CancelButton);
+        _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
 
         _scan.Changed += OnScanSessionChanged;
         Unloaded += LevelsTab_Unloaded;
@@ -102,7 +104,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         _scanCts = null;
         _preview?.Dispose();
         _preview = null;
-        _batchRunner.Dispose();
+        _operationCoordinator.Dispose();
         _filesFilterDebounce = null;
     }
 
@@ -127,7 +129,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(
-            [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".nds", ".gob"]);
+            [".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".nds", ".gob", ".dz", ".jar"]);
         if (path == null) return;
 
         InputPathText.Text = path;
@@ -299,7 +301,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             GoToModelsButton.Visibility = Visibility.Collapsed;
         }
 
-        ConvertButton.IsEnabled = checkedCount > 0 && SelectedOutputFormat() != null;
+        ConvertButton.IsEnabled = _items.Any(i => i.IsChecked && !i.IsGbcLevel) && SelectedOutputFormat() != null;
+        ExportGlbCheckbox.IsEnabled = _items.Any(i => !i.IsGbcLevel);
+        ExportBlendCheckbox.IsEnabled = ExportGlbCheckbox.IsEnabled;
         UpdateWorldzoneExportSettingsVisibility();
         UpdateLevelObjectExportSettingsVisibility();
         UpdateCollisionOverlayExportSettingsVisibility();
@@ -332,7 +336,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
 
         var hasGlb = ModelViewer.LastGlbBytes is { Length: > 0 };
-        var checkedCount = _items.Count(i => i.IsChecked);
+        var checkedCount = _items.Count(i => i.IsChecked && !i.IsGbcLevel);
         RenderPngButton.IsEnabled = hasGlb || checkedCount > 0;
         RenderPngButton.Content = "Export render as PNG...";
         RenderSettingsPanel.Visibility = Visibility.Visible;
@@ -561,11 +565,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             _level2dLayer = SelectedLayer();
         }
 
+        var imageOnly = entry?.IsGbcLevel == true;
         var wantTwoD = _level2d != null
-                       && (_userChoseTwoDimensional
-                           ?? (entry != null && Level2dViewPolicy.DefaultsToTwoDimensional(entry.FileName)));
+                       && (imageOnly || (_userChoseTwoDimensional
+                           ?? (entry != null && Level2dViewPolicy.DefaultsToTwoDimensional(entry.FileName))));
         ViewModeSelector.SelectedItem = wantTwoD ? View2dItem : View3dItem;
         View2dItem.IsEnabled = _level2d != null;
+        View3dItem.IsEnabled = !imageOnly;
         _applyingViewMode = false;
 
         ApplyViewMode();
@@ -573,6 +579,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private static ILevel2dSource? TryCreateLevel2dSource(MeshFileEntry? entry)
     {
+        if (entry?.GbcLevelSource is { } gbc) return gbc;
         if (entry == null || !Level2dViewPolicy.Supports(entry.FileName)) return null;
 
         try
@@ -785,6 +792,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
         UpdateDisplaySettingsVisibility(entry);
         BindTwoDimensionalSource(entry);
+        if (entry.IsGbcLevel)
+        {
+            PopulateVisibilityGroups(null);
+            if (_preview != null) await _preview.ClearAsync();
+            UpdateUiState();
+            return;
+        }
         await ModelViewer.SetLightingModeAsync(
             entry.IsPakWorldzone ? GetSelectedPreviewLightingMode() : "day");
         await Preview.InitializeAsync();
@@ -797,6 +811,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// </summary>
     private async Task ReloadPreviewAsync(MeshFileEntry entry, bool preserveCamera)
     {
+        if (entry.IsGbcLevel || !ReferenceEquals(FilesListView.SelectedItem, entry)) return;
         var groups = await Preview.LoadPreviewAsync(
             entry,
             PreviewTimeFor(entry),
@@ -804,7 +819,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             preserveCamera,
             ShouldIncludeLevelObjectsInPreview(),
             includeCollisionOverlay: ShouldIncludeCollisionOverlayInPreview());
-        if (groups != null) PopulateVisibilityGroups(groups);
+        if (groups != null && ReferenceEquals(FilesListView.SelectedItem, entry)) PopulateVisibilityGroups(groups);
         UpdateRenderButtons();
     }
 
@@ -845,7 +860,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private async void Convert_Click(object sender, RoutedEventArgs e)
     {
-        var entries = _items.Where(i => i.IsChecked).ToList();
+        var entries = _items.Where(i => i.IsChecked && !i.IsGbcLevel).ToList();
         if (entries.Count == 0) return;
 
         var format = SelectedOutputFormat();
@@ -868,9 +883,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             includeCollisionOverlay: ShouldIncludeCollisionOverlayInExport());
     }
 
-    private async void Cancel_Click(object sender, RoutedEventArgs e)
+    private void Cancel_Click(object sender, RoutedEventArgs e)
     {
-        await _batchRunner.CancelAsync();
+        _operationCoordinator.CancelCurrent();
     }
 
     private async void RenderPng_Click(object sender, RoutedEventArgs e)
@@ -885,7 +900,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         var size = (int)Math.Clamp(RenderSizeBox.Value, 64, LevelExportProjections.MaxLongEdge);
         var azimuth = view.Azimuth;
         var elevation = view.Elevation;
-        var checkedEntries = _items.Where(i => i.IsChecked).ToList();
+        var checkedEntries = _items.Where(i => i.IsChecked && !i.IsGbcLevel).ToList();
         var selected = FilesListView.SelectedItem as MeshFileEntry;
         var overrides = _visibilityOverrides.Count == 0 ? null : _visibilityOverrides;
         var includeLevelObjects = ShouldIncludeLevelObjectsInExport();
@@ -953,6 +968,25 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private async Task ExportTwoDimensionalAsync()
     {
         if (_level2d == null) return;
+
+        if (FilesListView.SelectedItem is MeshFileEntry { GbcLevelSource: { } gbc } gbcEntry)
+        {
+            var layer = _level2dLayer;
+            var gbcStem = gbc.EntryName[..^GbcLevel2dSource.EntrySuffix.Length]
+                          + Level2dViewPolicy.LayerStemSuffix(layer);
+            var gbcTarget = await FilePickerHelper.PickSaveFileAsync(gbcStem, ("PNG image", [".png"]));
+            if (gbcTarget == null) return;
+            try
+            {
+                await Task.Run(() => GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget));
+                MainWindow.Instance?.SetStatus($"Wrote {gbc.Width} x {gbc.Height} px -> {Path.GetFileName(gbcTarget)}");
+            }
+            catch (Exception ex)
+            {
+                MainWindow.Instance?.SetStatus($"Export failed: {ex.Message}");
+            }
+            return;
+        }
 
         var render = _level2d.Render(_level2dLayer);
         if (render == null)

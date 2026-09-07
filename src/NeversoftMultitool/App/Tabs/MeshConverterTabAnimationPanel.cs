@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 
 namespace NeversoftMultitool;
 
@@ -33,6 +35,9 @@ internal sealed class MeshConverterTabAnimationPanel(
     Func<bool> blendExportAvailable) : IDisposable
 {
     private readonly List<AnimationProbe> _allProbes = [];
+    private readonly List<ArchiveAnimationCatalog> _archiveCatalogs = [];
+    private readonly Dictionary<AssetSource, ArchiveAnimationCatalog> _archiveProbeOwners =
+        new(ReferenceEqualityComparer.Instance);
     private bool _characterReady;
     private CancellationTokenSource? _loadCts;
     private long _stateGeneration;
@@ -45,9 +50,17 @@ internal sealed class MeshConverterTabAnimationPanel(
     public int? EffectiveAnimationBoneCount =>
         SourceRig?.BoneCount ?? Character?.SkeletonBoneCount;
 
+    private bool HasRequiredSourceRig =>
+        Character == null
+        || !SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(
+            Character.ExactXbxAnimationTarget)
+        || SourceRig != null;
+
     /// <summary>The animation to auto-preview after discovery, or null.</summary>
     public AnimationListEntry? FirstMatch =>
-        Animations.FirstOrDefault(a => a.MatchesSkeleton);
+        HasRequiredSourceRig
+            ? Animations.FirstOrDefault(a => a.MatchesSkeleton)
+            : null;
 
     public AnimationListEntry? ActiveEntry => Animations.FirstOrDefault(a => a.IsActive);
 
@@ -58,6 +71,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     {
         _stateGeneration++;
         CancelPendingLoad();
+        DisposeArchiveCatalogs();
     }
 
     public void Reset(string status)
@@ -67,6 +81,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         Character = null;
         SourceRig = null;
         _characterReady = false;
+        DisposeArchiveCatalogs();
         _allProbes.Clear();
         Animations.Clear();
         statusText.Text = status;
@@ -84,16 +99,23 @@ internal sealed class MeshConverterTabAnimationPanel(
     /// </summary>
     public async Task<bool> LoadForCharacterAsync(MeshFileEntry entry)
     {
+        var expectedTargetRig = entry.XbxSkeletonSelection;
         var (cts, generation) = BeginStateOperation();
         Character = entry;
         SourceRig = null;
         _characterReady = false;
+        DisposeArchiveCatalogs();
         _allProbes.Clear();
         Animations.Clear();
         exportGlbButton.IsEnabled = false;
         exportBlendButton.IsEnabled = false;
-        sourceRigControls.Visibility = entry.IsPs2Scene ? Visibility.Visible : Visibility.Collapsed;
-        sourceRigText.Text = "Animation rig: character skeleton";
+        sourceRigControls.Visibility = entry.SupportsAnimationSourceRig
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        sourceRigText.Text = SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(
+            entry.ExactXbxAnimationTarget)
+            ? "Animation rig: exact platform source rig required"
+            : "Animation rig: character skeleton";
         ToolTipService.SetToolTip(sourceRigText, null);
         ApplyOperationControlState(operationActive: true);
         statusText.Text = "Resolving skeleton…";
@@ -105,12 +127,19 @@ internal sealed class MeshConverterTabAnimationPanel(
             {
                 var bc = entry.SkeletonProbed
                     ? entry.SkeletonBoneCount
-                    : CharacterAnimationConverter.GetSkeletonBoneCount(entry);
-                var anims = AnimationDiscovery.FindForCharacter(entry.Source, bc, token);
+                    : CharacterAnimationConverter.GetSkeletonBoneCount(entry, expectedTargetRig);
+                // Discovery of PSP clips requires the same scan-owned CUT rig
+                // captured before this worker began. A replacement manual rig
+                // must never acquire authored animation ownership by suffix.
+                IReadOnlyList<AnimationProbe> anims =
+                    entry.Format.StartsWith("PSP (", StringComparison.Ordinal)
+                    && expectedTargetRig?.IsAuthoredPspCut != true
+                        ? []
+                        : AnimationDiscovery.FindForCharacter(entry.Source, bc, token);
                 return (bc, anims);
             }, token);
 
-            if (!IsCurrentOperation(entry, cts, generation)) return false;
+            if (!IsCurrentOperation(entry, expectedTargetRig, cts, generation)) return false;
 
             entry.SkeletonBoneCount = boneCount;
             entry.SkeletonProbed = true;
@@ -128,7 +157,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
         catch (Exception ex)
         {
-            if (IsCurrentOperation(entry, cts, generation))
+            if (IsCurrentOperation(entry, expectedTargetRig, cts, generation))
                 statusText.Text = $"Discovery failed: {ex.Message}";
             return false;
         }
@@ -143,8 +172,11 @@ internal sealed class MeshConverterTabAnimationPanel(
         var character = Character;
         if (character == null) return;
         if (IsEmbeddedOnly(character)) return;
+        var expectedTargetRig = character.XbxSkeletonSelection;
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null || !ReferenceEquals(Character, character)) return;
+        if (path == null || !ReferenceEquals(Character, character)
+                         || !ReferenceEquals(character.XbxSkeletonSelection, expectedTargetRig))
+            return;
 
         var (cts, generation) = BeginStateOperation();
         var token = cts.Token;
@@ -159,7 +191,7 @@ internal sealed class MeshConverterTabAnimationPanel(
                 token,
                 includePsxAnimationBanks: isPsx,
                 targetCharacterSource: isPsx ? characterSource : null), token);
-            if (!IsCurrentOperation(character, cts, generation)) return;
+            if (!IsCurrentOperation(character, expectedTargetRig, cts, generation)) return;
 
             MergeAnimationProbes(probes);
             UpdateStatus(boneCount);
@@ -170,7 +202,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
         catch (Exception ex)
         {
-            if (IsCurrentOperation(character, cts, generation))
+            if (IsCurrentOperation(character, expectedTargetRig, cts, generation))
                 statusText.Text = $"Animation folder scan failed: {ex.Message}";
         }
         finally
@@ -184,8 +216,11 @@ internal sealed class MeshConverterTabAnimationPanel(
         var character = Character;
         if (character == null) return;
         if (IsEmbeddedOnly(character)) return;
+        var expectedTargetRig = character.XbxSkeletonSelection;
         var path = await FilePickerHelper.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions);
-        if (path == null || !ReferenceEquals(Character, character)) return;
+        if (path == null || !ReferenceEquals(Character, character)
+                         || !ReferenceEquals(character.XbxSkeletonSelection, expectedTargetRig))
+            return;
 
         var (cts, generation) = BeginStateOperation();
         var token = cts.Token;
@@ -193,23 +228,24 @@ internal sealed class MeshConverterTabAnimationPanel(
         var isPsx = character.IsPsx;
         var characterSource = character.Source;
         var targetCharacterSource = isPsx ? characterSource : null;
+        ArchiveAnimationCatalog? catalog = null;
         try
         {
-            var probes = await Task.Run<IReadOnlyList<AnimationProbe>>(() =>
-            {
-                var backend = ArchiveAssetBackend.TryOpen(path);
-                if (backend == null) return [];
-
-                return AnimationDiscovery.FindInArchive(
-                    backend,
+            catalog = await Task.Run(() => ArchiveAnimationCatalog.Open(
+                    path,
                     boneCount,
-                    token,
                     includePsxAnimationBanks: isPsx,
-                    targetCharacterSource: targetCharacterSource);
-            }, token);
-            if (!IsCurrentOperation(character, cts, generation)) return;
+                    targetCharacterSource: targetCharacterSource,
+                    cancellationToken: token), token);
+            if (!IsCurrentOperation(character, expectedTargetRig, cts, generation)) return;
 
-            MergeAnimationProbes(probes);
+            var added = MergeAnimationProbes(catalog.Probes, catalog);
+            if (added > 0)
+            {
+                _archiveCatalogs.Add(catalog);
+                catalog = null;
+            }
+
             UpdateStatus(boneCount);
         }
         catch (OperationCanceledException)
@@ -218,11 +254,14 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
         catch (Exception ex)
         {
-            if (IsCurrentOperation(character, cts, generation))
+            if (IsCurrentOperation(character, expectedTargetRig, cts, generation))
                 statusText.Text = $"Animation archive scan failed: {ex.Message}";
         }
         finally
         {
+            // Empty, duplicate-only, cancelled, failed, and superseded catalogs
+            // have no retained probes and must release their archive handles now.
+            catalog?.Dispose();
             CompleteOperation(cts);
         }
     }
@@ -257,9 +296,11 @@ internal sealed class MeshConverterTabAnimationPanel(
     {
         ArgumentNullException.ThrowIfNull(acquireValidatedRigAsync);
         var character = Character;
-        if (character is not { IsPs2Scene: true } || remainsSelected?.Invoke() == false)
+        if (character == null || !character.SupportsAnimationSourceRig
+                              || remainsSelected?.Invoke() == false)
             return false;
 
+        var expectedTargetRig = character.XbxSkeletonSelection;
         var (cts, generation) = BeginStateOperation();
         var token = cts.Token;
         statusText.Text = "Choosing animation rig…";
@@ -269,11 +310,13 @@ internal sealed class MeshConverterTabAnimationPanel(
             Task<SkaAnimationSourceRig> ValidateSourceAsync(
                 AssetSource source,
                 CancellationToken validationToken) =>
-                Task.Run(() => LoadAndValidateSourceRig(character, source), validationToken);
+                Task.Run(
+                    () => LoadAndValidateSourceRig(character, expectedTargetRig, source),
+                    validationToken);
 
             var rig = await acquireValidatedRigAsync(ValidateSourceAsync, token);
 
-            if (!IsCurrentOperation(character, cts, generation)
+            if (!IsCurrentOperation(character, expectedTargetRig, cts, generation)
                 || remainsSelected?.Invoke() == false)
                 return false;
 
@@ -303,7 +346,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
         catch (Exception ex)
         {
-            if (IsCurrentOperation(character, cts, generation))
+            if (IsCurrentOperation(character, expectedTargetRig, cts, generation))
                 statusText.Text = $"Animation rig rejected: {ex.Message}";
 
             return false;
@@ -316,27 +359,73 @@ internal sealed class MeshConverterTabAnimationPanel(
 
     private static SkaAnimationSourceRig LoadAndValidateSourceRig(
         MeshFileEntry character,
+        XbxSkeletonSelection? expectedTargetRig,
         AssetSource source)
     {
         var parsedRig = SkaAnimationSourceRig.Load(source);
-        var stem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
-        var target = MeshConverterTabFileConverter.TryLoadPs2Skeleton(character, stem)
-                     ?? throw new InvalidDataException(
-                         "The selected character's target skeleton could not be resolved.");
-        _ = SkaAnimationBindingPlan.Create(target, parsedRig);
+        var targetDomain = SkaCharacterAnimationPolicy.ResolveExactXbxTarget(
+            character.IsThawXenSkin,
+            character.IsLaterXenSkin,
+            character.IsLaterPs3Skin,
+            expectedTargetRig?.SourceEntryName,
+            expectedTargetRig?.IsExactThawXen == true,
+            expectedTargetRig?.IsExactLaterXen == true,
+            expectedTargetRig?.IsExactLaterPs3 == true);
+        Ps2Skeleton? target;
+        if (targetDomain != SkaCharacterAnimationTargetDomain.None)
+        {
+            target = expectedTargetRig!.Skeleton;
+        }
+        else
+        {
+            var stem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
+            target = character.IsPs2Scene
+                ? MeshConverterTabFileConverter.TryLoadPs2Skeleton(character, stem)
+                : null;
+        }
+
+        if (target == null)
+        {
+            throw new InvalidDataException(
+                "The selected character's target skeleton could not be resolved.");
+        }
+
+        if (!SkaCharacterAnimationPolicy.HasCompatibleExactLaterSourceRig(
+                targetDomain, parsedRig))
+        {
+            var suffix = targetDomain == SkaCharacterAnimationTargetDomain.LaterPs3
+                ? ".ske.ps3"
+                : ".ske.xen";
+            throw new InvalidDataException(
+                $"This later native skin requires an exact {suffix} animation source rig.");
+        }
+
+        var bindingPlan = SkaAnimationBindingPlan.Create(target, parsedRig);
+        if (SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(targetDomain)
+            && (bindingPlan.BoneMap is not { } laterBoneMap
+                || laterBoneMap.MappedBoneCount != laterBoneMap.SourceBoneCount))
+        {
+            throw new InvalidDataException(
+                "A later native animation source rig must map every QbKey and parent edge "
+                + "to the target rig; partial retargeting is not accepted.");
+        }
+
         return parsedRig;
     }
 
     public bool ClearSourceRig()
     {
-        if (Character is not { IsPs2Scene: true } || SourceRig == null)
+        if (Character == null || !Character.SupportsAnimationSourceRig || SourceRig == null)
             return false;
 
         _stateGeneration++;
         CancelPendingLoad();
         SourceRig = null;
         ReclassifyProbes(Character.SkeletonBoneCount);
-        sourceRigText.Text = "Animation rig: character skeleton";
+        sourceRigText.Text = SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(
+            Character.ExactXbxAnimationTarget)
+            ? "Animation rig: exact platform source rig required"
+            : "Animation rig: character skeleton";
         ToolTipService.SetToolTip(sourceRigText, null);
         ApplyOperationControlState(operationActive: false);
         RebuildList(preserveChecked: false);
@@ -367,13 +456,46 @@ internal sealed class MeshConverterTabAnimationPanel(
 
     public IReadOnlyList<AnimationProbe> CheckedMatchingProbes()
     {
+        if (!HasRequiredSourceRig)
+            return [];
+
         return Animations
             .Where(a => a.IsChecked && a.MatchesSkeleton)
             .Select(a => a.Probe)
             .ToList();
     }
 
-    private void MergeAnimationProbes(IEnumerable<AnimationProbe> probes)
+    /// <summary>
+    ///     Pins the archive catalogs behind the supplied deferred probes. Source
+    ///     identity is stable when probes are reclassified for a different rig,
+    ///     and one lease per owning catalog is enough for any number of clips.
+    /// </summary>
+    public IDisposable AcquireSourceLeases(IEnumerable<AnimationProbe> probes)
+    {
+        ArgumentNullException.ThrowIfNull(probes);
+
+        var owners = new HashSet<ArchiveAnimationCatalog>(ReferenceEqualityComparer.Instance);
+        foreach (var probe in probes)
+            if (_archiveProbeOwners.TryGetValue(probe.Source, out var owner))
+                owners.Add(owner);
+
+        var leases = new List<IDisposable>(owners.Count);
+        try
+        {
+            foreach (var owner in owners)
+                leases.Add(owner.AcquireLease());
+            return new SourceLeaseSet(leases);
+        }
+        catch
+        {
+            DisposeLeases(leases);
+            throw;
+        }
+    }
+
+    private int MergeAnimationProbes(
+        IEnumerable<AnimationProbe> probes,
+        ArchiveAnimationCatalog? archiveOwner = null)
     {
         // Accumulate against everything seen (not just the visible rows) so
         // re-scans and filter toggles don't double-list.
@@ -381,12 +503,43 @@ internal sealed class MeshConverterTabAnimationPanel(
             .Select(p => p.Source.DisplayName)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        var added = 0;
         foreach (var probe in probes.Where(probe => seen.Add(probe.Source.DisplayName)))
         {
             _allProbes.Add(probe);
+            if (archiveOwner != null)
+                _archiveProbeOwners[probe.Source] = archiveOwner;
+            added++;
         }
 
         RebuildList();
+        return added;
+    }
+
+    private void DisposeArchiveCatalogs()
+    {
+        _archiveProbeOwners.Clear();
+        foreach (var catalog in _archiveCatalogs)
+            catalog.Dispose();
+        _archiveCatalogs.Clear();
+    }
+
+    private static void DisposeLeases(List<IDisposable> leases)
+    {
+        for (var index = leases.Count - 1; index >= 0; index--)
+            leases[index].Dispose();
+    }
+
+    private sealed class SourceLeaseSet(List<IDisposable> leases) : IDisposable
+    {
+        private List<IDisposable>? _leases = leases;
+
+        public void Dispose()
+        {
+            var owned = Interlocked.Exchange(ref _leases, null);
+            if (owned != null)
+                DisposeLeases(owned);
+        }
     }
 
     private void RebuildList(bool preserveChecked = true)
@@ -415,8 +568,9 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
 
         var hasMatching = Animations.Any(a => a.MatchesSkeleton);
-        exportGlbButton.IsEnabled = hasMatching;
-        exportBlendButton.IsEnabled = hasMatching && blendExportAvailable();
+        exportGlbButton.IsEnabled = hasMatching && HasRequiredSourceRig;
+        exportBlendButton.IsEnabled = hasMatching && HasRequiredSourceRig
+            && blendExportAvailable();
     }
 
     private void UpdateStatus(int? boneCount)
@@ -478,10 +632,12 @@ internal sealed class MeshConverterTabAnimationPanel(
 
     private bool IsCurrentOperation(
         MeshFileEntry character,
+        XbxSkeletonSelection? expectedTargetRig,
         CancellationTokenSource cts,
         long generation) =>
         !cts.IsCancellationRequested
         && ReferenceEquals(Character, character)
+        && ReferenceEquals(character.XbxSkeletonSelection, expectedTargetRig)
         && ReferenceEquals(_loadCts, cts)
         && _stateGeneration == generation;
 
@@ -508,14 +664,15 @@ internal sealed class MeshConverterTabAnimationPanel(
     // A DS model's clips are container files the loader names from the model's own
     // two ids, so like the N64 and GBA routes there is no external bank to add.
     private static bool IsEmbeddedOnly(MeshFileEntry character)
-        => character.IsN64Model || character.IsGbaModel || character.IsNdsGeometry;
+        => character.IsN64Model || character.IsGbaModel || character.IsNdsGeometry
+           || character.HasAuthoredPspCutAnimationRig;
 
     private void ApplyOperationControlState(bool operationActive)
     {
         var state = AnimationPanelOperationControlState.Create(
             _characterReady,
             Character != null && IsEmbeddedOnly(Character),
-            Character?.IsPs2Scene == true,
+            Character?.SupportsAnimationSourceRig == true,
             Character?.SkeletonBoneCount.HasValue == true,
             SourceRig != null,
             operationActive);
