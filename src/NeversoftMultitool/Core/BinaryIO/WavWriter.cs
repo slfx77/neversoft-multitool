@@ -2,6 +2,37 @@ namespace NeversoftMultitool.Core.BinaryIO;
 
 public static class WavWriter
 {
+    /// <summary>Writes a PCM16 RIFF header for a caller streaming exactly this many frames.</summary>
+    internal static void WritePcm16Header(Stream destination, int sampleRate, int channels, long sampleFrames)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels);
+        ArgumentOutOfRangeException.ThrowIfNegative(sampleFrames);
+        var blockAlign = (long)channels * sizeof(short);
+        if (blockAlign > ushort.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(channels), "PCM format exceeds WAV header field limits.");
+        var byteRate = sampleRate * blockAlign;
+        if (byteRate > uint.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(channels), "PCM format exceeds WAV header field limits.");
+        if (sampleFrames > (uint.MaxValue - 36L) / blockAlign)
+            throw new ArgumentOutOfRangeException(nameof(sampleFrames), "PCM payload exceeds the WAV RIFF size limit.");
+        var dataBytes = sampleFrames * blockAlign;
+        using var writer = new BinaryWriter(destination, System.Text.Encoding.UTF8, leaveOpen: true);
+        writer.Write("RIFF"u8);
+        writer.Write((uint)(36 + dataBytes));
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16u);
+        writer.Write((ushort)1);
+        writer.Write((ushort)channels);
+        writer.Write((uint)sampleRate);
+        writer.Write((uint)byteRate);
+        writer.Write((ushort)blockAlign);
+        writer.Write((ushort)16);
+        writer.Write("data"u8);
+        writer.Write((uint)dataBytes);
+    }
+
     /// <summary>
     ///     Writes 16-bit PCM audio data to a WAV file.
     /// </summary>

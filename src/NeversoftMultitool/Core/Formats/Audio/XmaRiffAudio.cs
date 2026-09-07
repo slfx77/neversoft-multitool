@@ -1,7 +1,4 @@
 using System.Buffers.Binary;
-using System.Diagnostics;
-using NeversoftMultitool.Core.BinaryIO;
-using NeversoftMultitool.Core.Formats.Video;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -63,70 +60,90 @@ internal static class XmaRiffAudio
         BinaryPrimitives.WriteUInt32LittleEndian(header[76..80], (uint)dataSize);
     }
 
-    internal static bool RunFfmpeg(string inputPath, string outputPath, out string error)
+    internal static bool RunFfmpeg(
+        string inputPath, string outputPath, out string error, CancellationToken cancellationToken = default) =>
+        StrictFfmpegAudioConverter.RunFfmpeg(inputPath, outputPath, out error, cancellationToken);
+
+    internal static bool IsPcm16WaveFile(
+        string path, int sampleRate, int channels, CancellationToken cancellationToken = default)
     {
-        var ffmpeg = SfdConverter.FindFfmpeg();
-        if (ffmpeg == null)
-        {
-            error = "ffmpeg not found on PATH";
+        cancellationToken.ThrowIfCancellationRequested();
+        // This gate validates newly produced decoder output before publication,
+        // not authored game files. RiffWaveReader intentionally tolerates wrong
+        // RIFF lengths, truncated data and damaged trailing chunks in that corpus;
+        // using it here could replace a good destination with a partial decode.
+        if (sampleRate <= 0 || channels <= 0 || channels > ushort.MaxValue / sizeof(short))
             return false;
-        }
+        var blockAlign = channels * sizeof(short);
+        var byteRate = (long)sampleRate * blockAlign;
+        if (byteRate > uint.MaxValue)
+            return false;
 
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
+        try
         {
-            FileName = ffmpeg,
-            UseShellExecute = false,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-        foreach (var argument in new[]
-                 {
-                     "-y", "-loglevel", "error", "-i", inputPath,
-                     "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", outputPath
-                 })
-        {
-            process.StartInfo.ArgumentList.Add(argument);
-        }
-
-        process.Start();
-        var stderrTask = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(300_000))
-        {
-            try
+            using var stream = File.OpenRead(path);
+            if (stream.Length < 12)
+                return false;
+            Span<byte> header = stackalloc byte[12];
+            stream.ReadExactly(header);
+            if (!header[..4].SequenceEqual("RIFF"u8)
+                || !header[8..].SequenceEqual("WAVE"u8)
+                || BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) + 8L != stream.Length)
             {
-                process.Kill(entireProcessTree: true);
-            }
-            catch (InvalidOperationException)
-            {
-                // It exited between the timeout and Kill.
+                return false;
             }
 
-            error = "ffmpeg timed out while decoding XMA audio";
+            var haveFormat = false;
+            var haveData = false;
+            Span<byte> chunk = stackalloc byte[8];
+            Span<byte> format = stackalloc byte[18];
+            while (stream.Position < stream.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (stream.Length - stream.Position < chunk.Length)
+                    return false;
+                stream.ReadExactly(chunk);
+                var size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
+                var paddedSize = (long)size + (size & 1u);
+                if (paddedSize > stream.Length - stream.Position)
+                    return false;
+                var next = stream.Position + paddedSize;
+
+                if (chunk[..4].SequenceEqual("fmt "u8))
+                {
+                    if (haveFormat || size < 16 || size == 17)
+                        return false;
+                    stream.ReadExactly(format[..(size == 16 ? 16 : 18)]);
+                    if (BinaryPrimitives.ReadUInt16LittleEndian(format) != 1
+                        || BinaryPrimitives.ReadUInt16LittleEndian(format[2..]) != channels
+                        || BinaryPrimitives.ReadUInt32LittleEndian(format[4..]) != sampleRate
+                        || BinaryPrimitives.ReadUInt32LittleEndian(format[8..]) != byteRate
+                        || BinaryPrimitives.ReadUInt16LittleEndian(format[12..]) != blockAlign
+                        || BinaryPrimitives.ReadUInt16LittleEndian(format[14..]) != 16
+                        || (size >= 18 && BinaryPrimitives.ReadUInt16LittleEndian(format[16..]) != size - 18))
+                    {
+                        return false;
+                    }
+                    haveFormat = true;
+                }
+                else if (chunk[..4].SequenceEqual("data"u8))
+                {
+                    if (!haveFormat || haveData || size == 0 || size % blockAlign != 0)
+                        return false;
+                    haveData = true;
+                }
+
+                // Normal LIST/JUNK/fact/smpl and other extra chunks are allowed,
+                // including after data, but their complete padded extents must fit.
+                stream.Position = next;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return haveFormat && haveData;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                   or ArgumentException or NotSupportedException)
+        {
             return false;
         }
-
-        var stderr = stderrTask.GetAwaiter().GetResult();
-        if (process.ExitCode == 0 && File.Exists(outputPath))
-        {
-            error = "";
-            return true;
-        }
-
-        error = string.IsNullOrWhiteSpace(stderr)
-            ? $"ffmpeg exited with code {process.ExitCode}"
-            : stderr.Trim();
-        return false;
-    }
-
-    internal static bool IsPcm16WaveFile(string path, int sampleRate, int channels)
-    {
-        return RiffWaveReader.TryReadHeader(path, out var wave)
-               && wave.FormatTag == 1
-               && wave.Channels == channels
-               && wave.SampleRate == sampleRate
-               && wave.BitsPerSample == 16
-               && wave.BlockAlign == wave.Channels * sizeof(short)
-               && wave.DataLength > 0;
     }
 }

@@ -139,8 +139,9 @@ public sealed class VabProgramSet
     ///     Decoded PCM for a VAG (1-based), with SPU loop points, cached per
     ///     bank. Null when the sample is empty or out of range.
     /// </summary>
-    public VabPcmSample? GetPcm(int vagIndex)
+    public VabPcmSample? GetPcm(int vagIndex, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (_pcmCache.TryGetValue(vagIndex, out var cached))
             return cached;
 
@@ -150,7 +151,7 @@ public sealed class VabProgramSet
             var offset = _vagOffsets[vagIndex];
             var size = _vagSizes[vagIndex];
             if (offset >= 0 && offset + size <= _data.Length)
-                sample = DecodeWithLoop(_data.AsSpan(offset, size));
+                sample = DecodeWithLoop(_data.AsSpan(offset, size), cancellationToken);
         }
 
         _pcmCache[vagIndex] = sample;
@@ -164,8 +165,10 @@ public sealed class VabProgramSet
     ///     a sustained instrument holds by looping that region. One-shot
     ///     samples (end without the loop bit) report no loop.
     /// </summary>
-    internal static VabPcmSample? DecodeWithLoop(ReadOnlySpan<byte> data)
+    internal static VabPcmSample? DecodeWithLoop(
+        ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var output = new List<short>(data.Length * 7 / 4);
         var loopStart = -1;
         var loops = false;
@@ -173,6 +176,8 @@ public sealed class VabProgramSet
 
         for (var offset = 0; offset + 16 <= data.Length; offset += 16)
         {
+            if ((offset & 4095) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
             var flags = data[offset + 1];
             if ((flags & SpuAdpcm.FlagLoopStart) != 0 && loopStart < 0)
                 loopStart = output.Count;

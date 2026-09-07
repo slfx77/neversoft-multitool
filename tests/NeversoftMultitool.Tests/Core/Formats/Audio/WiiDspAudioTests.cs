@@ -54,6 +54,116 @@ public sealed class WiiDspAudioTests(TestPaths paths)
     }
 
     [Theory]
+    [InlineData(1, 1)]
+    [InlineData(-1, 0)]
+    [InlineData(3, 2)]
+    [InlineData(-3, -1)]
+    public void Decode_RoundsHalfWayPredictorTermsTowardPositiveInfinity(
+        short initialHistory, short expectedSample)
+    {
+        var data = BuildDsp([0]);
+        SetFramePredictorScale(data, 0, 0x10);
+        SetCoefficients(data, 1, 1024, 0);
+        SetInitialHistories(data, initialHistory, 0);
+
+        // (1024 + 1024*h1) >> 11 is floor(h1/2 + 1/2), including for h1<0.
+        Assert.Equal(new[] { expectedSample }, WiiDspAudio.Decode(data));
+    }
+
+    [Theory]
+    [InlineData(7, 32767, 16384, 8192)]
+    [InlineData(-8, -32768, -16384, -8192)]
+    public void Decode_SaturatesBothSignsAndFeedsBackTheClampedSample(
+        int firstNibble, short firstSample, short secondSample, short thirdSample)
+    {
+        var data = BuildDsp([firstNibble, 0, 0]);
+        SetFramePredictorScale(data, 0, 0x1F);
+        SetCoefficients(data, 1, 1024, 0);
+
+        // At scale 32768, the first input is 229376 or -262144 and must saturate.
+        // The next zero inputs halve the CLAMPED history, using DSP half-up rounding.
+        Assert.Equal(new[] { firstSample, secondSample, thirdSample }, WiiDspAudio.Decode(data));
+    }
+
+    [Theory]
+    [InlineData(7, 32767, 32767)]
+    [InlineData(-8, -32768, -32768)]
+    public void Decode_UsesWideAccumulatorBeforeSaturation(
+        int nibble, short initialHistory, short expectedSample)
+    {
+        var data = BuildDsp([nibble]);
+        SetFramePredictorScale(data, 0, 0x1F);
+        SetCoefficients(data, 1, 32767, 32767);
+        SetInitialHistories(data, initialHistory, initialHistory);
+
+        // Before Q11 division, 2*32767*h + nibble*32768*2048 + 1024 is
+        // 2617115650 or -2684288000. Both exceed the signed 32-bit domain;
+        // their signs must survive accumulation before final PCM16 saturation.
+        Assert.Equal(new[] { expectedSample }, WiiDspAudio.Decode(data));
+    }
+
+    [Fact]
+    public void Decode_HonoursBothSignedInitialHistoriesAndTheirUpdateOrder()
+    {
+        var data = BuildDsp([0, 0, 0, 0]);
+        SetFramePredictorScale(data, 0, 0x10);
+        SetCoefficients(data, 1, 2048, -1024);
+        SetInitialHistories(data, 100, -40);
+
+        // h1 - h2/2: 100-(-40)/2=120, 120-100/2=70,
+        // 70-120/2=10, then 10-70/2=-25. All four terms are exact integers.
+        Assert.Equal(new short[] { 120, 70, 10, -25 }, WiiDspAudio.Decode(data));
+    }
+
+    [Fact]
+    public void Decode_ChangesPredictorAndScaleAcrossFramesWithoutResettingHistories()
+    {
+        var nibbles = Enumerable.Range(-7, 14)
+            .Concat(Enumerable.Repeat(0, 14))
+            .Concat(Enumerable.Repeat(1, 14))
+            .ToArray();
+        var data = BuildDsp(nibbles);
+        SetFramePredictorScale(data, 0, 0x00);
+        SetFramePredictorScale(data, 1, 0x10);
+        SetFramePredictorScale(data, 2, 0x21);
+        SetCoefficients(data, 1, 0, 2048);
+        SetCoefficients(data, 2, 2048, 0);
+
+        // Frame 0 emits -7..6 directly. Frame 1 copies h2, alternating 5,6.
+        // Frame 2 adds scale-2 inputs to h1, producing 8,10,...,34.
+        var expected = Enumerable.Range(-7, 14).Select(static value => (short)value)
+            .Concat(Enumerable.Range(0, 14).Select(static index => (short)(5 + index % 2)))
+            .Concat(Enumerable.Range(1, 14).Select(static index => (short)(6 + 2 * index)))
+            .ToArray();
+
+        Assert.Equal(expected, WiiDspAudio.Decode(data));
+    }
+
+    [Fact]
+    public void Decode_PartialFinalFrameStopsAtAuthoredSampleCountDespiteNonzeroPadding()
+    {
+        var data = BuildDsp(Enumerable.Repeat(1, 14).Append(2).ToArray());
+        var finalFrameOffset = WiiDspAudio.HeaderSize + 8;
+        data[finalFrameOffset + 1] |= 0x0F; // Unused low nibble is -1, not silence.
+        data.AsSpan(finalFrameOffset + 2, 6).Fill(0x87); // Remaining padding is -8,7.
+
+        var probe = WiiDspAudio.Probe(data);
+        Assert.NotNull(probe);
+        Assert.Equal(15, probe.SampleCount);
+        Assert.Equal(Enumerable.Repeat((short)2048, 14).Append((short)4096), WiiDspAudio.Decode(data));
+    }
+
+    [Fact]
+    public void Decode_RejectsInvalidPredictorInALaterFrame()
+    {
+        var data = BuildDsp(Enumerable.Repeat(0, 28).ToArray());
+        SetFramePredictorScale(data, 1, 0x80);
+
+        Assert.Null(WiiDspAudio.Probe(data));
+        Assert.Throws<InvalidDataException>(() => WiiDspAudio.Decode(data));
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
@@ -140,22 +250,26 @@ public sealed class WiiDspAudioTests(TestPaths paths)
 
     private static byte[] BuildDsp(IReadOnlyList<int> nibbles)
     {
-        if (nibbles.Count is <= 0 or > 14)
+        if (nibbles.Count <= 0)
             throw new ArgumentOutOfRangeException(nameof(nibbles));
 
-        var data = new byte[WiiDspAudio.HeaderSize + 8];
+        var frameCount = checked((int)((nibbles.Count + 13L) / 14));
+        var data = new byte[checked(WiiDspAudio.HeaderSize + frameCount * 8)];
         BinaryPrimitives.WriteUInt32BigEndian(data, (uint)nibbles.Count);
-        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), 16);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), checked((uint)frameCount * 16));
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), 32_000);
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0x0C), 0);
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0x0E), 0);
-        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0x3E), 0x0B);
-        data[WiiDspAudio.HeaderSize] = 0x0B;
+        for (var frame = 0; frame < frameCount; frame++)
+            SetFramePredictorScale(data, frame, 0x0B);
         for (var index = 0; index < nibbles.Count; index++)
         {
+            if (nibbles[index] is < -8 or > 7)
+                throw new ArgumentOutOfRangeException(nameof(nibbles), "DSP fixtures require signed four-bit inputs.");
             var nibble = nibbles[index] & 0x0F;
-            var byteOffset = WiiDspAudio.HeaderSize + 1 + index / 2;
-            if ((index & 1) == 0)
+            var frameSample = index % 14;
+            var byteOffset = WiiDspAudio.HeaderSize + index / 14 * 8 + 1 + frameSample / 2;
+            if ((frameSample & 1) == 0)
                 data[byteOffset] = (byte)(nibble << 4);
             else
                 data[byteOffset] |= (byte)nibble;
@@ -164,12 +278,39 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         return data;
     }
 
+    private static void SetFramePredictorScale(byte[] data, int frameIndex, byte predictorScale)
+    {
+        data[WiiDspAudio.HeaderSize + frameIndex * 8] = predictorScale;
+        if (frameIndex == 0)
+            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0x3E, 2), predictorScale);
+    }
+
+    private static void SetCoefficients(byte[] data, int predictor, short coefficient1, short coefficient2)
+    {
+        var coefficientOffset = 0x1C + predictor * 4;
+        BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(coefficientOffset, 2), coefficient1);
+        BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(coefficientOffset + 2, 2), coefficient2);
+    }
+
+    private static void SetInitialHistories(byte[] data, short history1, short history2)
+    {
+        BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(0x40, 2), history1);
+        BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(0x42, 2), history2);
+    }
+
     private sealed class TempDirectory : IDisposable
     {
+        private readonly string _outputRoot;
+
         public TempDirectory()
         {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(), $"nmt-wii-dsp-{Guid.NewGuid():N}");
+            var repository = new DirectoryInfo(AppContext.BaseDirectory);
+            while (repository != null && !File.Exists(
+                       System.IO.Path.Combine(repository.FullName, "NeversoftMultitool.slnx")))
+                repository = repository.Parent;
+            Assert.NotNull(repository);
+            _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(repository.FullName, "TestOutput"));
+            Path = System.IO.Path.Combine(_outputRoot, $"nmt-wii-dsp-{Guid.NewGuid():N}");
             Directory.CreateDirectory(Path);
         }
 
@@ -177,6 +318,8 @@ public sealed class WiiDspAudioTests(TestPaths paths)
 
         public void Dispose()
         {
+            // Cleanup owns only the unique direct child created by this fixture.
+            Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path)));
             if (Directory.Exists(Path))
                 Directory.Delete(Path, recursive: true);
         }

@@ -13,6 +13,20 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
     private const string Project8Xen = "Tony Hawk's Project 8 (2006-11-7, X360 - Final)";
     private const string ProvingGroundXen = "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)";
 
+    [Theory]
+    [InlineData("return-true")]
+    [InlineData("return-false")]
+    [InlineData("throw")]
+    public void CancellationDuringTranscode_EscapesAndPreservesExistingDestination(string outcome)
+    {
+        using var temp = new CompressedAudioCancellationDirectory();
+        var source = BuildMp3();
+        CompressedAudioCancellationTests.AssertTranscoderCancellation(temp.Path, outcome,
+            (transcoder, token) => LatePlatformAudio.ConvertToWav(
+                source, "voice.wav.ps3", "converted", temp.Path, transcoder, token));
+        Assert.Equal(BuildMp3(), source);
+    }
+
     [Fact]
     public void Probe_StrictRawMp3ReportsAuthoredLayoutAndTimeline()
     {
@@ -139,7 +153,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         var mp3 = BuildMp3();
         string? stagedInput = null;
 
-        bool Succeed(string inputPath, string outputPath, out string error)
+        bool Succeed(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             stagedInput = inputPath;
             Assert.EndsWith(".mp3", inputPath, StringComparison.OrdinalIgnoreCase);
@@ -158,7 +172,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         var destination = Path.Combine(temp.Path, "effect.wav");
         var original = BuildWave(48_000, 2);
         File.WriteAllBytes(destination, original);
-        bool Fail(string inputPath, string outputPath, out string error)
+        bool Fail(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             File.WriteAllBytes(outputPath, "partial"u8.ToArray());
             error = "decode failed";
@@ -172,7 +186,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         Assert.Equal(original, File.ReadAllBytes(destination));
         Assert.Equal(2, Directory.GetFiles(temp.Path).Length);
 
-        bool DecodeFsb(string inputPath, string outputPath, out string error)
+        bool DecodeFsb(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             Assert.EndsWith(".fsb", inputPath, StringComparison.OrdinalIgnoreCase);
             File.WriteAllBytes(outputPath, BuildWave(48_000, 1));
@@ -416,19 +430,10 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
 
     private sealed class TempDirectory : IDisposable
     {
-        public TempDirectory()
-        {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(), $"nmt-late-audio-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
-        }
+        private readonly CompressedAudioCancellationDirectory _owned = new();
 
-        public string Path { get; }
+        public string Path => _owned.Path;
 
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
-        }
+        public void Dispose() => _owned.Dispose();
     }
 }

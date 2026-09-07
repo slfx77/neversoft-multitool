@@ -1,5 +1,4 @@
-using System.Diagnostics;
-using NeversoftMultitool.Core.Formats.Video;
+using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -9,12 +8,15 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 ///     decoders.
 /// </summary>
 /// <remarks>
-///     The PSP builds ship 12,122 of these (1.4 GiB, ~25 hours) — the largest
-///     unreachable audio population in the corpus. They are ordinary RIFF/WAVE
+///     The PSP builds ship 12,122 of these (1.4 GiB, ~25 hours), as RIFF/WAVE
 ///     containers whose <c>fmt </c> tag is 0xFFFE (WAVE_FORMAT_EXTENSIBLE); the
-///     measured corpus is 12,122/12,122 RIFF-size-exact and ends its data chunk
-///     exactly at EOF, and all 12,122 decode with ffmpeg reporting no errors and
-///     a sample count agreeing with the <c>fact</c> chunk.
+///     retained corpus-header gate requires all 12,122 RIFF sizes to be exact
+///     and each data chunk to end at EOF. Separate real-conversion regressions
+///     cover one mono and one stereo fixture from each of the three builds,
+///     including decoded frame counts against their <c>fact</c> chunks. That
+///     bounded conversion gate is not an exhaustive 12,122-file decode sweep.
+///     Conversion stages its output and validates PCM16 data against the
+///     authored rate/channels before replacing an existing destination.
 ///     This is a shell-out rather than a native decoder because ATRAC3 is a
 ///     licensed Sony codec with a large decoder; ffmpeg is already a hard
 ///     dependency of the video path and of VID1 audio.
@@ -29,28 +31,65 @@ public static class At3Decoder
                && data[8] == 'W' && data[9] == 'A' && data[10] == 'V' && data[11] == 'E';
     }
 
-    public static AudioConvertResult ConvertToWav(string inputPath, string outputDir)
+    public static AudioConvertResult ConvertToWav(
+        string inputPath, string outputDir, CancellationToken cancellationToken = default)
     {
-        return ConvertToWav(inputPath, Path.GetFileNameWithoutExtension(inputPath), outputDir);
+        return ConvertToWav(inputPath, Path.GetFileNameWithoutExtension(inputPath), outputDir, cancellationToken);
     }
 
-    public static AudioConvertResult ConvertToWav(string inputPath, string stem, string outputDir)
+    public static AudioConvertResult ConvertToWav(
+        string inputPath, string stem, string outputDir, CancellationToken cancellationToken = default)
     {
+        return ConvertToWav(inputPath, stem, outputDir, null, cancellationToken);
+    }
+
+    internal static AudioConvertResult ConvertToWav(
+        string inputPath, string stem, string outputDir, AudioPcmTranscoder? transcoder,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            if (!IsAt3(ReadHeader(inputPath)))
+            using var source = File.OpenRead(inputPath);
+            var playback = At3RiffPlaybackWindow.Read(source, cancellationToken);
+            RiffWaveInfo wave = default;
+            if (playback == null)
+            {
+                // Preserve the existing bounded probe for other codecs. The
+                // recognized profile's streaming reader has no 8 KiB limit
+                // on well-formed metadata preceding its encoded data.
+                var header = ReadHeader(source);
+                if (!IsAt3(header))
+                    return NotAt3();
+                if (!TryReadLayout(header, out wave))
+                    return InvalidLayout();
+            }
+
+            // The container gate also accepts a RIFF input named .wav. Never
+            // publish over that source, including aliases containing '..'.
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            if (string.Equals(
+                    Path.GetFullPath(inputPath),
+                    Path.GetFullPath(Path.Combine(outputDir, stem + ".wav")),
+                    comparison))
             {
                 return new AudioConvertResult
                 {
-                    Skipped = true,
-                    ErrorMessage = "Not a RIFF/WAVE ATRAC3 container"
+                    ErrorMessage = "Output WAV path must not overwrite the source input"
                 };
             }
 
-            return Decode(inputPath, stem, outputDir);
+            return StrictFfmpegAudioConverter.ConvertPath(
+                inputPath, stem, outputDir,
+                playback?.SampleRate ?? wave.SampleRate, playback?.Channels ?? wave.Channels, "ATRAC",
+                playback?.WrapTranscoder(transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError)
+                ?? transcoder, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
@@ -59,107 +98,71 @@ public static class At3Decoder
     ///     Archive-backed variant. ffmpeg needs a seekable input, so the bytes
     ///     are staged to a temp file rather than piped.
     /// </summary>
-    public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDir)
+    public static AudioConvertResult ConvertToWav(
+        byte[] data, string stem, string outputDir, CancellationToken cancellationToken = default)
     {
-        if (!IsAt3(data))
-        {
-            return new AudioConvertResult
-            {
-                Skipped = true,
-                ErrorMessage = "Not a RIFF/WAVE ATRAC3 container"
-            };
-        }
+        return ConvertToWav(data, stem, outputDir, null, cancellationToken);
+    }
 
-        var tempDir = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "At3");
-        var tempPath = Path.Combine(tempDir, $"{Guid.NewGuid():N}.at3");
+    internal static AudioConvertResult ConvertToWav(
+        byte[] data, string stem, string outputDir, AudioPcmTranscoder? transcoder,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!IsAt3(data))
+            return NotAt3();
         try
         {
-            Directory.CreateDirectory(tempDir);
-            File.WriteAllBytes(tempPath, data);
-            return Decode(tempPath, stem, outputDir);
+            using var source = new MemoryStream(data, writable: false);
+            var playback = At3RiffPlaybackWindow.Read(source, cancellationToken);
+            RiffWaveInfo wave = default;
+            if (playback == null && !TryReadLayout(data, out wave))
+                return InvalidLayout();
+
+            // SamplesWritten counts WAV files, not per-channel PCM frames.
+            return StrictFfmpegAudioConverter.ConvertBytes(
+                data, ".at3", stem, outputDir,
+                playback?.SampleRate ?? wave.SampleRate, playback?.Channels ?? wave.Channels, "ATRAC",
+                playback?.WrapTranscoder(transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError)
+                ?? transcoder, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
-        finally
-        {
-            TryDelete(tempPath);
-        }
     }
 
-    private static AudioConvertResult Decode(string inputPath, string stem, string outputDir)
+    private static bool TryReadLayout(ReadOnlySpan<byte> data, out RiffWaveInfo wave)
     {
-        var ffmpeg = SfdConverter.FindFfmpeg();
-        if (ffmpeg == null)
-            return new AudioConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
-
-        Directory.CreateDirectory(outputDir);
-        var outputPath = Path.Combine(outputDir, stem + ".wav");
-
-        if (!TryRunFfmpeg(ffmpeg, inputPath, outputPath, out var error))
-        {
-            TryDelete(outputPath);
-            return new AudioConvertResult { ErrorMessage = error };
-        }
-
-        if (!File.Exists(outputPath) || new FileInfo(outputPath).Length <= 44)
-        {
-            TryDelete(outputPath);
-            return new AudioConvertResult { ErrorMessage = "ffmpeg produced no audio" };
-        }
-
-        // SamplesWritten counts WAV FILES, not PCM samples (the batch summary
-        // sums it as "N WAV files" and the per-file line prints "N samples"
-        // only for bank extractors that emit more than one).
-        return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+        // Use authored layout fields, not a codec/rate/channel allowlist.
+        // ffmpeg remains responsible for recognizing and decoding the codec.
+        return RiffWaveReader.TryRead(data, out wave)
+               && wave.SampleRate > 0 && wave.Channels > 0 && wave.DataLength > 0;
     }
 
-    private static bool TryRunFfmpeg(string ffmpeg, string inputPath, string outputPath, out string error)
+    private static byte[] ReadHeader(Stream stream)
     {
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
+        stream.Position = 0;
+        var header = new byte[(int)Math.Min(stream.Length, RiffWaveReader.HeaderProbeBytes)];
+        stream.ReadExactly(header);
+        return header;
+    }
+
+    private static AudioConvertResult NotAt3()
+    {
+        return new AudioConvertResult
         {
-            FileName = ffmpeg,
-            Arguments = $"-y -loglevel error -i \"{inputPath}\" -acodec pcm_s16le \"{outputPath}\"",
-            UseShellExecute = false,
-            RedirectStandardError = true,
-            CreateNoWindow = true
+            Skipped = true,
+            ErrorMessage = "Not a RIFF/WAVE ATRAC3 container"
         };
-
-        process.Start();
-        var stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit(120_000);
-
-        if (process.ExitCode == 0 && File.Exists(outputPath))
-        {
-            error = "";
-            return true;
-        }
-
-        error = string.IsNullOrWhiteSpace(stderr)
-            ? $"ffmpeg exited with code {process.ExitCode}"
-            : stderr.Trim();
-        return false;
     }
 
-    private static byte[] ReadHeader(string path)
+    private static AudioConvertResult InvalidLayout()
     {
-        using var stream = File.OpenRead(path);
-        var header = new byte[12];
-        var read = stream.Read(header, 0, header.Length);
-        return read == header.Length ? header : [];
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
+        return new AudioConvertResult
         {
-            if (File.Exists(path)) File.Delete(path);
-        }
-        catch (IOException)
-        {
-            // Best-effort temp cleanup.
-        }
+            ErrorMessage = "RIFF/WAVE ATRAC container has no valid authored sample rate, channel count, or audio data"
+        };
     }
 }

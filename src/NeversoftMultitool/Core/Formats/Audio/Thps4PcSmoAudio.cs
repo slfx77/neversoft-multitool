@@ -16,14 +16,19 @@ public sealed record Thps4PcSmoAudioProbeResult(
 /// </summary>
 public static class Thps4PcSmoAudio
 {
-    public static Thps4PcSmoAudioProbeResult? Probe(string inputPath)
+    public static Thps4PcSmoAudioProbeResult? Probe(
+        string inputPath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            return Probe(File.ReadAllBytes(inputPath));
+            var probe = Probe(File.ReadAllBytesAsync(inputPath, cancellationToken).GetAwaiter().GetResult());
+            cancellationToken.ThrowIfCancellationRequested();
+            return probe;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }
@@ -42,22 +47,26 @@ public static class Thps4PcSmoAudio
                 info.MaximumDecodedAudioSize);
     }
 
-    public static AudioConvertResult ConvertToWav(string inputPath, string outputDirectory)
+    public static AudioConvertResult ConvertToWav(
+        string inputPath, string outputDirectory, CancellationToken cancellationToken = default)
     {
         return ConvertToWav(
             inputPath,
             Path.GetFileNameWithoutExtension(inputPath),
-            outputDirectory);
+            outputDirectory, cancellationToken);
     }
 
     public static AudioConvertResult ConvertToWav(
         string inputPath,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var probe = Probe(inputPath);
+            cancellationToken.ThrowIfCancellationRequested();
+            var probe = Probe(inputPath, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             return probe == null
                 ? NotThisFormat()
                 : StrictFfmpegAudioConverter.ConvertPath(
@@ -66,10 +75,11 @@ public static class Thps4PcSmoAudio
                     outputDirectory,
                     probe.SampleRate,
                     probe.Channels,
-                    "SMO");
+                    "SMO", cancellationToken: cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
@@ -77,19 +87,23 @@ public static class Thps4PcSmoAudio
     public static AudioConvertResult ConvertToWav(
         byte[] data,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
-        return ConvertToWav(data, outputStem, outputDirectory, null);
+        return ConvertToWav(data, outputStem, outputDirectory, null, cancellationToken);
     }
 
     internal static AudioConvertResult ConvertToWav(
         byte[] data,
         string outputStem,
         string outputDirectory,
-        AudioPcmTranscoder? transcoder)
+        AudioPcmTranscoder? transcoder,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
         var probe = Probe(data);
+        cancellationToken.ThrowIfCancellationRequested();
         return probe == null
             ? NotThisFormat()
             : StrictFfmpegAudioConverter.ConvertBytes(
@@ -100,7 +114,7 @@ public static class Thps4PcSmoAudio
                 probe.SampleRate,
                 probe.Channels,
                 "SMO",
-                transcoder);
+                transcoder, cancellationToken);
     }
 
     private static AudioConvertResult NotThisFormat()

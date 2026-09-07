@@ -43,6 +43,9 @@ public static class VagDecoder
     {
         try
         {
+            if (KvagAudio.HasMagic(data))
+                return KvagAudio.ConvertToWav(data, stem, outputDir, overrideSampleRate);
+
             if (data.Length < SpuAdpcm.BlockSize)
                 return new AudioConvertResult { ErrorMessage = "File too small to contain audio data" };
 
@@ -104,6 +107,11 @@ public static class VagDecoder
     {
         try
         {
+            if (KvagAudio.HasMagic(data))
+                return KvagAudio.Probe(data) is { } kvag
+                    ? new VagProbeResult(kvag.SampleRate, kvag.DurationSeconds, true, null, kvag.Channels)
+                    : null;
+
             if (data.Length < SpuAdpcm.BlockSize) return null;
 
             if (TryParseVagHeader(data, out var header))
@@ -149,10 +157,15 @@ public static class VagDecoder
         try
         {
             using var stream = File.OpenRead(filePath);
-            if (stream.Length < SpuAdpcm.BlockSize) return null;
+            if (stream.Length < 4) return null;
 
             var headerBytes = new byte[Math.Min(VagHeaderSize, stream.Length)];
             stream.ReadExactly(headerBytes);
+
+            if (KvagAudio.HasMagic(headerBytes))
+                return Probe(File.ReadAllBytes(filePath));
+
+            if (stream.Length < SpuAdpcm.BlockSize) return null;
 
             if (TryParseVagHeader(headerBytes, out var header))
             {

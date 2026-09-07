@@ -43,42 +43,50 @@ public static class LatePlatformAudio
                || name.EndsWith(XenSuffix, StringComparison.OrdinalIgnoreCase);
     }
 
-    public static LatePlatformAudioProbeResult? Probe(string inputPath)
+    public static LatePlatformAudioProbeResult? Probe(string inputPath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            return Probe(inputPath, File.ReadAllBytes(inputPath));
+            return Probe(inputPath, File.ReadAllBytesAsync(inputPath, cancellationToken).GetAwaiter().GetResult(),
+                cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }
 
-    public static LatePlatformAudioProbeResult? Probe(string fileName, byte[] data)
+    public static LatePlatformAudioProbeResult? Probe(
+        string fileName, byte[] data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
         var leaf = Path.GetFileName(fileName);
         if (leaf.EndsWith(Ps3Suffix, StringComparison.OrdinalIgnoreCase))
         {
             return data.AsSpan().StartsWith("FSB3"u8)
-                ? ProbePs3Fsb3(data)
-                : ProbeMpegLayer3(data);
+                ? ProbePs3Fsb3(data, cancellationToken)
+                : ProbeMpegLayer3(data, cancellationToken);
         }
 
         return leaf.EndsWith(XenSuffix, StringComparison.OrdinalIgnoreCase)
-            ? ProbeXma1(data)
+            ? ProbeXma1(data, cancellationToken)
             : null;
     }
 
     public static AudioConvertResult ConvertToWav(
         string inputPath,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            var probe = Probe(inputPath);
+            var probe = Probe(inputPath, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (probe == null)
                 return NotThisFormat();
 
@@ -88,11 +96,11 @@ public static class LatePlatformAudio
             if (probe.Kind == LatePlatformAudioKind.Ps3Fsb3)
             {
                 return ConvertToWav(
-                    File.ReadAllBytes(inputPath),
+                    File.ReadAllBytesAsync(inputPath, cancellationToken).GetAwaiter().GetResult(),
                     Path.GetFileName(inputPath),
                     outputStem,
                     outputDirectory,
-                    null);
+                    null, cancellationToken);
             }
 
             return StrictFfmpegAudioConverter.ConvertPath(
@@ -101,10 +109,11 @@ public static class LatePlatformAudio
                 outputDirectory,
                 probe.SampleRate!.Value,
                 probe.Channels!.Value,
-                GetLayoutName(probe.Kind));
+                GetLayoutName(probe.Kind), cancellationToken: cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
@@ -113,9 +122,10 @@ public static class LatePlatformAudio
         byte[] data,
         string fileName,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
-        return ConvertToWav(data, fileName, outputStem, outputDirectory, null);
+        return ConvertToWav(data, fileName, outputStem, outputDirectory, null, cancellationToken);
     }
 
     internal static AudioConvertResult ConvertToWav(
@@ -123,10 +133,13 @@ public static class LatePlatformAudio
         string fileName,
         string outputStem,
         string outputDirectory,
-        AudioPcmTranscoder? transcoder)
+        AudioPcmTranscoder? transcoder,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
-        var probe = Probe(fileName, data);
+        var probe = Probe(fileName, data, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (probe == null)
             return NotThisFormat();
 
@@ -140,7 +153,7 @@ public static class LatePlatformAudio
         if (probe.Kind == LatePlatformAudioKind.Ps3Fsb3
             && probe.CodecName == "MPEG Layer III")
         {
-            stagedData = ExtractFsbMpegPayload(data);
+            stagedData = ExtractFsbMpegPayload(data, cancellationToken);
             stagedExtension = ".mp3";
         }
 
@@ -152,19 +165,22 @@ public static class LatePlatformAudio
             probe.SampleRate!.Value,
             probe.Channels!.Value,
             GetLayoutName(probe.Kind),
-            transcoder);
+            transcoder, cancellationToken);
     }
 
-    internal static LatePlatformAudioProbeResult? ProbeMpegLayer3(ReadOnlySpan<byte> data)
+    internal static LatePlatformAudioProbeResult? ProbeMpegLayer3(
+        ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
-        return ProbeMpegLayer3(data, allowFsbAlignmentPadding: false, out _);
+        return ProbeMpegLayer3(data, allowFsbAlignmentPadding: false, out _, cancellationToken);
     }
 
     private static LatePlatformAudioProbeResult? ProbeMpegLayer3(
         ReadOnlySpan<byte> data,
         bool allowFsbAlignmentPadding,
-        out int contentLength)
+        out int contentLength,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         contentLength = 0;
         var position = 0;
         var frameCount = 0;
@@ -175,6 +191,7 @@ public static class LatePlatformAudio
 
         while (position < data.Length)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var remaining = data.Length - position;
             if (allowFsbAlignmentPadding
                 && data.Length % 16 == 0
@@ -256,8 +273,10 @@ public static class LatePlatformAudio
             "MPEG Layer III");
     }
 
-    internal static LatePlatformAudioProbeResult? ProbePs3Fsb3(ReadOnlySpan<byte> data)
+    internal static LatePlatformAudioProbeResult? ProbePs3Fsb3(
+        ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         const int mainHeaderSize = 24;
         const int minimumSampleHeaderSize = 80;
         if (data.Length < mainHeaderSize + minimumSampleHeaderSize + 4
@@ -326,7 +345,7 @@ public static class LatePlatformAudio
             var mp3 = ProbeMpegLayer3(
                 payload,
                 allowFsbAlignmentPadding: true,
-                out _);
+                out _, cancellationToken);
             if (mp3 == null
                 || mp3.SampleRate != sampleRate
                 || mp3.Channels != channels
@@ -353,6 +372,7 @@ public static class LatePlatformAudio
 
             for (var blockOffset = 0; blockOffset < payload.Length; blockOffset += blockSize)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 for (var channel = 0; channel < channels; channel++)
                 {
                     var stateOffset = blockOffset + channel * 4;
@@ -380,8 +400,10 @@ public static class LatePlatformAudio
             codecName);
     }
 
-    internal static LatePlatformAudioProbeResult? ProbeXma1(ReadOnlySpan<byte> data)
+    internal static LatePlatformAudioProbeResult? ProbeXma1(
+        ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (data.Length < XmaHeaderSize + XmaPacketSize + 12
             || !data[..4].SequenceEqual("RIFF"u8)
             || (long)BinaryPrimitives.ReadUInt32LittleEndian(data[4..8]) + 8 != data.Length
@@ -448,6 +470,7 @@ public static class LatePlatformAudio
         uint previousSeek = 0;
         for (var packet = 0; packet < packetCount; packet++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var packetOffset = XmaHeaderSize + packet * XmaPacketSize;
             if ((data[packetOffset + 2] & 0x07) != 0 || data[packetOffset + 3] != 0)
                 return null;
@@ -526,14 +549,14 @@ public static class LatePlatformAudio
         };
     }
 
-    private static byte[] ExtractFsbMpegPayload(ReadOnlySpan<byte> data)
+    private static byte[] ExtractFsbMpegPayload(ReadOnlySpan<byte> data, CancellationToken cancellationToken)
     {
         var headerSize = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data[8..12]));
         var payload = data[(24 + headerSize)..];
         if (ProbeMpegLayer3(
                 payload,
                 allowFsbAlignmentPadding: true,
-                out var contentLength) == null)
+                out var contentLength, cancellationToken) == null)
         {
             throw new InvalidDataException("Invalid FSB3 MPEG payload");
         }

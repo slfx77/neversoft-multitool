@@ -221,7 +221,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
             static path => Path.GetFileName(path).StartsWith('.'));
         return;
 
-        bool Transcode(string inputPath, string outputPath, out string error)
+        bool Transcode(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             calls++;
             var input = File.ReadAllBytes(inputPath);
@@ -258,7 +258,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
         Assert.Single(Directory.GetFiles(bankDirectory));
         return;
 
-        static bool Fail(string inputPath, string outputPath, out string error)
+        static bool Fail(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             File.WriteAllBytes(outputPath, "partial"u8.ToArray());
             error = "synthetic decoder failure";
@@ -327,7 +327,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
         Assert.True(wave.DataLength > 0);
     }
 
-    private static TestPair BuildPair()
+    internal static TestPair BuildPair()
     {
         Assert.Equal(KnownName, QbKeyLookup.TryResolve(KnownHash));
         var unknownHash = FindUnknownHash();
@@ -370,23 +370,34 @@ public sealed class ThawXmaBankTests(TestPaths paths)
         throw new InvalidOperationException("Could not find an unused test QBKey");
     }
 
-    private sealed record TestPair(byte[] Wad, byte[] Index, uint UnknownHash);
+    internal sealed record TestPair(byte[] Wad, byte[] Index, uint UnknownHash);
 
     private sealed class TempDirectory : IDisposable
     {
+        private readonly string _outputRoot;
+
         public TempDirectory()
         {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(), $"nmt-thaw-xma-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            {
+                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+                _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
+                Path = System.IO.Path.Combine(_outputRoot, $"nmt-thaw-xma-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(Path);
+                return;
+            }
+            throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
         }
 
         public string Path { get; }
 
         public void Dispose()
         {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+            var target = System.IO.Path.GetFullPath(Path);
+            Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
+            Assert.StartsWith("nmt-thaw-xma-", System.IO.Path.GetFileName(target));
+            if (Directory.Exists(target))
+                Directory.Delete(target, recursive: true);
         }
     }
 }

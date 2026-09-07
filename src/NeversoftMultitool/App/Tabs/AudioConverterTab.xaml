@@ -58,7 +58,8 @@
             <TextBlock
               Grid.Column="3"
               VerticalAlignment="Center"
-              Text="{x:Bind AudioFormat}" />
+              Text="{x:Bind AudioFormatDisplay}"
+              ToolTipService.ToolTip="{x:Bind AudioFormatToolTip, Mode=OneWay}" />
             <TextBlock
               Grid.Column="4"
               VerticalAlignment="Center"
@@ -80,7 +81,8 @@
               Grid.Column="7"
               VerticalAlignment="Center"
               Foreground="{x:Bind StatusColor, Mode=OneWay}"
-              Text="{x:Bind StatusDisplay, Mode=OneWay}" />
+              Text="{x:Bind StatusDisplay, Mode=OneWay}"
+              ToolTipService.ToolTip="{x:Bind Details, Mode=OneWay}" />
           </Grid>
         </DataTemplate>
       </local:ExpandableListTemplateSelector.ParentTemplate>
@@ -112,12 +114,14 @@
               </Grid.ColumnDefinitions>
               <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind IndexDisplay}" />
+                Text="{x:Bind IndexDisplay}"
+                ToolTipService.ToolTip="{x:Bind IndexDisplay}" />
               <TextBlock
                 Grid.Column="1"
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                 Text="{x:Bind InfoDisplay}"
-                TextTrimming="CharacterEllipsis" />
+                TextTrimming="CharacterEllipsis"
+                ToolTipService.ToolTip="{x:Bind InfoDisplay}" />
             </Grid>
             <TextBlock
               Grid.Column="5"
@@ -280,7 +284,7 @@
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             TextAlignment="Center" />
           <TextBlock
-            Text="Select a folder of audio files or a game archive (WAD/PRE/PKR/PAK/...)"
+            Text="Select a folder of audio files, a game archive, or an N64 .z64 ROM (effects and fixed cues)"
             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
             TextAlignment="Center"
             TextWrapping="Wrap"
@@ -293,7 +297,7 @@
               Click="InputBrowse_Click"
               Style="{StaticResource AccentButtonStyle}" />
             <Button
-              Content="Select archive..."
+              Content="Select archive / ROM..."
               Click="SelectArchive_Click" />
           </StackPanel>
         </StackPanel>
@@ -452,7 +456,7 @@
         <Button Content="Browse folder..."
                 MinWidth="120"
                 Click="InputBrowse_Click" />
-        <Button Content="Select archive..."
+        <Button Content="Select archive / ROM..."
                 MinWidth="120"
                 Click="SelectArchive_Click" />
       </StackPanel>

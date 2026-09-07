@@ -25,55 +25,65 @@ public static class PsmfAudioExtractor
     // These counts mirror FFmpeg's oma_chid_to_native_layout table.
     private static readonly int[] ChannelCounts = [1, 2, 3, 4, 6, 7, 8];
 
-    public static PsmfAudioProbeResult? Probe(string inputPath)
+    public static PsmfAudioProbeResult? Probe(string inputPath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             using var stream = File.OpenRead(inputPath);
-            return TryRead(stream, out var audio, out _) ? audio.Metadata : null;
+            var parsed = TryRead(stream, out var audio, out _, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return parsed ? audio.Metadata : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }
 
     /// <summary>In-memory counterpart used for archive-backed PMF entries.</summary>
-    public static PsmfAudioProbeResult? Probe(byte[] data)
+    public static PsmfAudioProbeResult? Probe(byte[] data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
         using var stream = new MemoryStream(data, writable: false);
-        return TryRead(stream, out var audio, out _) ? audio.Metadata : null;
+        var parsed = TryRead(stream, out var audio, out _, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return parsed ? audio.Metadata : null;
     }
 
     /// <summary>Extracts a PMF's ATRAC3+ soundtrack as PCM16 WAV.</summary>
-    public static AudioConvertResult ConvertToWav(string inputPath, string outputDirectory)
+    public static AudioConvertResult ConvertToWav(
+        string inputPath, string outputDirectory, CancellationToken cancellationToken = default)
     {
         return ConvertToWav(
             inputPath,
             Path.GetFileNameWithoutExtension(inputPath),
-            outputDirectory);
+            outputDirectory, cancellationToken);
     }
 
     /// <summary>Path-backed conversion with an explicit collision-safe output stem.</summary>
     public static AudioConvertResult ConvertToWav(
         string inputPath,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
         return ConvertToWav(
             inputPath,
             null,
             outputStem,
             outputDirectory,
-            null);
+            null, cancellationToken);
     }
 
     /// <summary>Archive-backed conversion from PMF bytes.</summary>
     public static AudioConvertResult ConvertToWav(
         byte[] data,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(data);
         return ConvertToWav(
@@ -81,14 +91,15 @@ public static class PsmfAudioExtractor
             data,
             outputStem,
             outputDirectory,
-            null);
+            null, cancellationToken);
     }
 
     internal static AudioConvertResult ConvertToWav(
         string inputPath,
         string outputStem,
         string outputDirectory,
-        AudioPcmTranscoder transcoder)
+        AudioPcmTranscoder transcoder,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(transcoder);
         return ConvertToWav(
@@ -96,14 +107,15 @@ public static class PsmfAudioExtractor
             null,
             outputStem,
             outputDirectory,
-            transcoder);
+            transcoder, cancellationToken);
     }
 
     internal static AudioConvertResult ConvertToWav(
         byte[] data,
         string outputStem,
         string outputDirectory,
-        AudioPcmTranscoder transcoder)
+        AudioPcmTranscoder transcoder,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(transcoder);
@@ -112,7 +124,7 @@ public static class PsmfAudioExtractor
             data,
             outputStem,
             outputDirectory,
-            transcoder);
+            transcoder, cancellationToken);
     }
 
     private static AudioConvertResult ConvertToWav(
@@ -120,19 +132,18 @@ public static class PsmfAudioExtractor
         byte[]? inputData,
         string outputStem,
         string outputDirectory,
-        AudioPcmTranscoder? transcoder)
+        AudioPcmTranscoder? transcoder,
+        CancellationToken cancellationToken)
     {
-        var omaPath = Path.Combine(
-            Path.GetTempPath(),
-            "NeversoftMultitool",
-            "PsmfAudio",
-            $"{Guid.NewGuid():N}.oma");
+        cancellationToken.ThrowIfCancellationRequested();
+        var omaPath = Path.Combine(outputDirectory, $".nmt-psmf-{Guid.NewGuid():N}.oma");
 
         try
         {
             var extracted = inputPath != null
-                ? TryWriteOma(inputPath, omaPath, out var probe, out var error)
-                : TryWriteOma(inputData!, omaPath, out probe, out error);
+                ? TryWriteOma(inputPath, omaPath, out var probe, out var error, cancellationToken)
+                : TryWriteOma(inputData!, omaPath, out probe, out error, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!extracted)
                 return new AudioConvertResult { ErrorMessage = error };
 
@@ -152,10 +163,11 @@ public static class PsmfAudioExtractor
                 probe.SampleRate,
                 probe.Channels,
                 "PSMF ATRAC3+",
-                transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError);
+                transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
         finally
@@ -168,15 +180,18 @@ public static class PsmfAudioExtractor
         string inputPath,
         string outputPath,
         out PsmfAudioProbeResult probe,
-        out string error)
+        out string error,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             using var stream = File.OpenRead(inputPath);
-            return TryWriteOma(stream, outputPath, out probe, out error);
+            return TryWriteOma(stream, outputPath, out probe, out error, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             probe = PsmfAudioProbeResult.Empty;
             error = ex.Message;
             return false;
@@ -187,22 +202,27 @@ public static class PsmfAudioExtractor
         byte[] data,
         string outputPath,
         out PsmfAudioProbeResult probe,
-        out string error)
+        out string error,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(data);
         using var stream = new MemoryStream(data, writable: false);
-        return TryWriteOma(stream, outputPath, out probe, out error);
+        return TryWriteOma(stream, outputPath, out probe, out error, cancellationToken);
     }
 
     private static bool TryWriteOma(
         Stream stream,
         string outputPath,
         out PsmfAudioProbeResult probe,
-        out string error)
+        out string error,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            if (!TryRead(stream, out var audio, out error))
+            cancellationToken.ThrowIfCancellationRequested();
+            var parsed = TryRead(stream, out var audio, out error, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!parsed)
             {
                 probe = PsmfAudioProbeResult.Empty;
                 return false;
@@ -215,6 +235,7 @@ public static class PsmfAudioExtractor
                 return true;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             var parent = Path.GetDirectoryName(outputPath);
             if (!string.IsNullOrEmpty(parent))
                 Directory.CreateDirectory(parent);
@@ -227,20 +248,30 @@ public static class PsmfAudioExtractor
                 4096,
                 FileOptions.SequentialScan);
             WriteOmaHeader(output, audio.CodecParameters);
-            output.Write(audio.FrameBodies);
+            for (var offset = 0; offset < audio.FrameBodies.Length;)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var count = Math.Min(64 * 1024, audio.FrameBodies.Length - offset);
+                output.Write(audio.FrameBodies.AsSpan(offset, count));
+                offset += count;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
             error = "";
             return true;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             probe = PsmfAudioProbeResult.Empty;
             error = ex.Message;
             return false;
         }
     }
 
-    private static bool TryRead(Stream stream, out PsmfAudioStream audio, out string error)
+    private static bool TryRead(
+        Stream stream, out PsmfAudioStream audio, out string error, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         audio = PsmfAudioStream.Empty;
 
         if (!stream.CanRead || !stream.CanSeek)
@@ -256,99 +287,108 @@ public static class PsmfAudioExtractor
         var privateStreams = new Dictionary<byte, MemoryStream>();
         var privatePacketCounts = new Dictionary<byte, int>();
 
-        while (stream.Position < streamEnd)
+        try
         {
-            if (!TryReadStartCode(stream, streamEnd, out var streamId))
+            while (stream.Position < streamEnd)
             {
-                error = "PSMF packet boundary does not contain a start code";
-                return false;
-            }
-
-            if (streamId == PackHeaderId)
-            {
-                if (!TrySkipPackHeader(stream, streamEnd))
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!TryReadStartCode(stream, streamEnd, out var streamId))
                 {
-                    error = "PSMF pack header is truncated";
+                    error = "PSMF packet boundary does not contain a start code";
                     return false;
                 }
 
-                continue;
+                if (streamId == PackHeaderId)
+                {
+                    if (!TrySkipPackHeader(stream, streamEnd))
+                    {
+                        error = "PSMF pack header is truncated";
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                if (streamId == ProgramEndId)
+                    continue;
+
+                // Every other top-level PSMF packet used by the corpus has a
+                // 16-bit MPEG-PES length. Skipping by that stated length is what
+                // prevents H.264 start-code emulation from being mistaken for PES.
+                if (streamId is < 0xBB or > 0xEF)
+                {
+                    error = $"Unsupported PSMF start code 0x{streamId:X2}";
+                    return false;
+                }
+
+                if (!TryReadPacketLength(stream, streamEnd, out var packetLength))
+                {
+                    error = $"PSMF packet 0x{streamId:X2} is truncated";
+                    return false;
+                }
+
+                if (streamId != PrivateStream1Id)
+                {
+                    stream.Position += packetLength;
+                    continue;
+                }
+
+                var packet = new byte[packetLength];
+                stream.ReadExactly(packet);
+                if (!TryGetPrivatePayload(packet, out var channel, out var payload, out error))
+                    return false;
+
+                if (!privateStreams.TryGetValue(channel, out var elementaryStream))
+                {
+                    elementaryStream = new MemoryStream();
+                    privateStreams.Add(channel, elementaryStream);
+                    privatePacketCounts.Add(channel, 0);
+                }
+
+                elementaryStream.Write(payload.Span);
+                privatePacketCounts[channel]++;
             }
 
-            if (streamId == ProgramEndId)
-                continue;
-
-            // Every other top-level PSMF packet used by the corpus has a
-            // 16-bit MPEG-PES length. Skipping by that stated length is what
-            // prevents H.264 start-code emulation from being mistaken for PES.
-            if (streamId is < 0xBB or > 0xEF)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (privateStreams.Count == 0)
             {
-                error = $"Unsupported PSMF start code 0x{streamId:X2}";
+                audio = PsmfAudioStream.Empty;
+                error = "";
+                return true;
+            }
+
+            var atracCandidates = privateStreams
+                .Where(static pair => StartsWithAtracSync(pair.Value))
+                .ToArray();
+            if (atracCandidates.Length == 0)
+            {
+                error = "PSMF private stream does not contain ATRAC3+ frames";
                 return false;
             }
 
-            if (!TryReadPacketLength(stream, streamEnd, out var packetLength))
+            if (atracCandidates.Length != 1)
             {
-                error = $"PSMF packet 0x{streamId:X2} is truncated";
+                error = $"PSMF contains {atracCandidates.Length} ATRAC3+ streams; multiple-track muxing is not supported";
                 return false;
             }
 
-            if (streamId != PrivateStream1Id)
+            var candidate = atracCandidates[0];
+            if (!TryReadAtracFrames(
+                    candidate.Value.ToArray(),
+                    candidate.Key,
+                    privatePacketCounts[candidate.Key],
+                    out audio,
+                    out error, cancellationToken))
             {
-                stream.Position += packetLength;
-                continue;
-            }
-
-            var packet = new byte[packetLength];
-            stream.ReadExactly(packet);
-            if (!TryGetPrivatePayload(packet, out var channel, out var payload, out error))
                 return false;
-
-            if (!privateStreams.TryGetValue(channel, out var elementaryStream))
-            {
-                elementaryStream = new MemoryStream();
-                privateStreams.Add(channel, elementaryStream);
-                privatePacketCounts.Add(channel, 0);
             }
 
-            elementaryStream.Write(payload.Span);
-            privatePacketCounts[channel]++;
-        }
-
-        if (privateStreams.Count == 0)
-        {
-            audio = PsmfAudioStream.Empty;
-            error = "";
             return true;
         }
-
-        var atracCandidates = privateStreams
-            .Where(static pair => StartsWithAtracSync(pair.Value))
-            .ToArray();
-        if (atracCandidates.Length == 0)
+        finally
         {
-            error = "PSMF private stream does not contain ATRAC3+ frames";
-            return false;
+            foreach (var scratch in privateStreams.Values) scratch.Dispose();
         }
-
-        if (atracCandidates.Length != 1)
-        {
-            error = $"PSMF contains {atracCandidates.Length} ATRAC3+ streams; multiple-track muxing is not supported";
-            return false;
-        }
-
-        var candidate = atracCandidates[0];
-        if (!TryReadAtracFrames(
-                candidate.Value.ToArray(),
-                candidate.Key,
-                privatePacketCounts[candidate.Key],
-                out audio,
-                out error))
-        {
-            return false;
-        }
-
-        return true;
     }
 
     private static bool TryReadPsmfBounds(
@@ -430,7 +470,8 @@ public static class PsmfAudioExtractor
         byte privateStreamId,
         int packetCount,
         out PsmfAudioStream audio,
-        out string error)
+        out string error,
+        CancellationToken cancellationToken)
     {
         audio = PsmfAudioStream.Empty;
         if (elementaryStream.Length < AtracFrameHeaderSize)
@@ -459,6 +500,7 @@ public static class PsmfAudioExtractor
         var frameCount = 0;
         for (var offset = 0; offset < elementaryStream.Length; offset += frameSize)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (offset + frameSize > elementaryStream.Length)
             {
                 error = "PSMF ATRAC3+ stream ends in a partial frame";

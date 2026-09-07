@@ -16,7 +16,7 @@ public sealed record WiiDspAudioProbeResult(
 ///     routing must therefore be based on their complete 0x60-byte header and
 ///     payload-size identity rather than their names.
 /// </summary>
-public static class WiiDspAudio
+public static partial class WiiDspAudio
 {
     public const int HeaderSize = 0x60;
     private const int FrameSize = 8;
@@ -34,14 +34,16 @@ public static class WiiDspAudio
     ///     exact file length, initial predictor/scale byte and every frame's
     ///     predictor index must agree.
     /// </summary>
-    public static WiiDspAudioProbeResult? Probe(ReadOnlySpan<byte> data)
+    public static WiiDspAudioProbeResult? Probe(ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryReadHeader(data, out var header))
             return null;
 
         var encoded = data[HeaderSize..];
         for (var offset = 0; offset < encoded.Length; offset += FrameSize)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if ((encoded[offset] >> 4) > 7)
                 return null;
         }
@@ -53,12 +55,15 @@ public static class WiiDspAudio
             header.SampleCount / (double)header.SampleRate);
     }
 
-    public static short[] Decode(ReadOnlySpan<byte> data)
+    public static short[] Decode(ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!TryReadHeader(data, out var header))
             throw new InvalidDataException("Not a complete Nintendo DSP-ADPCM stream");
+        if (header.SampleCount > Array.MaxLength)
+            throw new InvalidDataException("DSP PCM exceeds the array-returning decoder limit; use streaming WAV conversion.");
 
-        var coefficients = new short[16];
+        Span<short> coefficients = stackalloc short[16];
         for (var index = 0; index < coefficients.Length; index++)
         {
             coefficients[index] = BinaryPrimitives.ReadInt16BigEndian(
@@ -77,33 +82,11 @@ public static class WiiDspAudio
              frameOffset < encoded.Length && sampleIndex < samples.Length;
              frameOffset += FrameSize)
         {
-            var predictorScale = encoded[frameOffset];
-            var predictor = predictorScale >> 4;
-            if (predictor > 7)
-                throw new InvalidDataException($"DSP frame {frameOffset / FrameSize} has predictor {predictor}");
-
-            var scale = 1 << (predictorScale & 0x0F);
-            var coefficient1 = coefficients[predictor * 2];
-            var coefficient2 = coefficients[predictor * 2 + 1];
-
-            for (var frameSample = 0;
-                 frameSample < SamplesPerFrame && sampleIndex < samples.Length;
-                 frameSample++)
-            {
-                var packed = encoded[frameOffset + 1 + frameSample / 2];
-                var nibble = (frameSample & 1) == 0 ? packed >> 4 : packed & 0x0F;
-                if (nibble >= 8)
-                    nibble -= 16;
-
-                var reconstructed = (((long)nibble * scale << 11)
-                                     + 1024
-                                     + (long)coefficient1 * history1
-                                     + (long)coefficient2 * history2) >> 11;
-                var sample = (short)Math.Clamp(reconstructed, short.MinValue, short.MaxValue);
-                samples[sampleIndex++] = sample;
-                history2 = history1;
-                history1 = sample;
-            }
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(SamplesPerFrame, samples.Length - sampleIndex);
+            DecodeFrame(encoded.Slice(frameOffset, FrameSize), coefficients,
+                ref history1, ref history2, samples.AsSpan(sampleIndex, count));
+            sampleIndex += count;
         }
 
         return samples;
@@ -112,74 +95,23 @@ public static class WiiDspAudio
     public static AudioConvertResult ConvertToWav(
         byte[] data,
         string outputStem,
-        string outputDirectory)
-    {
-        var probe = Probe(data);
-        if (probe == null)
-        {
-            return new AudioConvertResult
-            {
-                Skipped = true,
-                ErrorMessage = "Not a complete Nintendo DSP-ADPCM stream"
-            };
-        }
-
-        if (string.IsNullOrWhiteSpace(outputStem)
-            || Path.IsPathRooted(outputStem)
-            || !Path.GetFileName(outputStem).Equals(outputStem, StringComparison.Ordinal)
-            || outputStem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-        {
-            return new AudioConvertResult
-            {
-                ErrorMessage = "Output stem must be a plain file-name stem."
-            };
-        }
-
-        string? stagedPath = null;
-        try
-        {
-            var samples = Decode(data);
-            if (samples.Length == 0)
-                return new AudioConvertResult { Skipped = true, ErrorMessage = "Stream carries no samples" };
-
-            Directory.CreateDirectory(outputDirectory);
-            var outputPath = Path.Combine(outputDirectory, outputStem + ".wav");
-            stagedPath = Path.Combine(outputDirectory, $".{Guid.NewGuid():N}.wav");
-            WavWriter.WritePcm16(stagedPath, probe.SampleRate, 1, samples);
-            File.Move(stagedPath, outputPath, overwrite: true);
-            stagedPath = null;
-            // AudioConvertResult counts output WAV files, not decoded PCM frames.
-            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException
-                                   or OverflowException or UnauthorizedAccessException)
-        {
-            return new AudioConvertResult { ErrorMessage = ex.Message };
-        }
-        finally
-        {
-            if (stagedPath != null)
-            {
-                try
-                {
-                    File.Delete(stagedPath);
-                }
-                catch (IOException)
-                {
-                    // Best-effort cleanup; conversion result already carries the primary failure.
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    // Best-effort cleanup; conversion result already carries the primary failure.
-                }
-            }
-        }
-    }
+        string outputDirectory,
+        CancellationToken cancellationToken = default) =>
+        ConvertBytesToWav(data, outputStem, outputDirectory, [], cancellationToken);
 
     private static bool TryReadHeader(ReadOnlySpan<byte> data, out DspHeader header)
     {
         header = default;
         if (data.Length < HeaderSize + FrameSize)
+            return false;
+        return TryReadStreamHeader(data[..HeaderSize], data.Length, out header)
+               && data[HeaderSize] == data[InitialPredictorScaleOffset + 1];
+    }
+
+    private static bool TryReadStreamHeader(ReadOnlySpan<byte> data, long? sourceLength, out DspHeader header)
+    {
+        header = default;
+        if (data.Length < HeaderSize)
             return false;
 
         var rawSampleCount = BinaryPrimitives.ReadUInt32BigEndian(data);
@@ -202,15 +134,14 @@ public static class WiiDspAudio
         var encodedByteCount = frameCount * FrameSize;
         if (rawNibbleCount != expectedNibbleCount
             || encodedByteCount > int.MaxValue
-            || data.Length != HeaderSize + encodedByteCount)
+            || (sourceLength.HasValue && sourceLength.Value != HeaderSize + encodedByteCount))
         {
             return false;
         }
 
         var initialPredictorScale = BinaryPrimitives.ReadUInt16BigEndian(
             data.Slice(InitialPredictorScaleOffset, sizeof(ushort)));
-        if (initialPredictorScale > byte.MaxValue
-            || (byte)initialPredictorScale != data[HeaderSize])
+        if (initialPredictorScale > byte.MaxValue)
         {
             return false;
         }

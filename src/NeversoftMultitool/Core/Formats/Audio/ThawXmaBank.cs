@@ -45,7 +45,8 @@ public static class ThawXmaBank
     private const ushort MusicFlagA = 0x0100;
     private const ushort MusicFlagB = 0x0200;
 
-    internal delegate bool AudioTranscoder(string inputPath, string outputPath, out string error);
+    internal delegate bool AudioTranscoder(
+        string inputPath, string outputPath, out string error, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Matches the two corpus naming families without claiming unrelated
@@ -66,8 +67,9 @@ public static class ThawXmaBank
         return Path.GetFileNameWithoutExtension(Path.GetFileName(wadPath)) + ".dat";
     }
 
-    public static ThawXmaBankInfo? Probe(string wadPath)
+    public static ThawXmaBankInfo? Probe(string wadPath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var indexPath = GetCompanionIndexPath(wadPath);
@@ -75,31 +77,35 @@ public static class ThawXmaBank
                 return null;
 
             using var wad = File.OpenRead(wadPath);
-            return TryRead(wad, File.ReadAllBytes(indexPath), out var bank) ? bank : null;
+            return TryRead(wad, ReadIndexData(indexPath, cancellationToken), out var bank, cancellationToken) ? bank : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }
 
-    public static ThawXmaBankInfo? Probe(byte[] wadData, byte[] indexData)
+    public static ThawXmaBankInfo? Probe(byte[] wadData, byte[] indexData, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(wadData);
         ArgumentNullException.ThrowIfNull(indexData);
         using var wad = new MemoryStream(wadData, writable: false);
-        return TryRead(wad, indexData, out var bank) ? bank : null;
+        return TryRead(wad, indexData, out var bank, cancellationToken) ? bank : null;
     }
 
     public static byte[] CreatePlayableStream(
         byte[] wadData,
         byte[] indexData,
-        int sampleIndex)
+        int sampleIndex,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(wadData);
         ArgumentNullException.ThrowIfNull(indexData);
         using var wad = new MemoryStream(wadData, writable: false);
-        if (!TryRead(wad, indexData, out var bank)
+        if (!TryRead(wad, indexData, out var bank, cancellationToken)
             || sampleIndex < 0
             || sampleIndex >= bank.Samples.Count)
         {
@@ -109,15 +115,17 @@ public static class ThawXmaBank
         var sample = bank.Samples[sampleIndex];
         var output = new byte[checked(sample.CompressedSize + XmaWaveHeaderSize)];
         using var destination = new MemoryStream(output, writable: true);
-        WritePlayableStream(wad, sample, destination);
+        WritePlayableStream(wad, sample, destination, cancellationToken);
         return output;
     }
 
     public static AudioConvertResult ExtractEncoded(
         string wadPath,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var indexPath = GetCompanionIndexPath(wadPath);
@@ -127,12 +135,14 @@ public static class ThawXmaBank
             using var wad = File.OpenRead(wadPath);
             return ExtractEncoded(
                 wad,
-                File.ReadAllBytes(indexPath),
+                ReadIndexData(indexPath, cancellationToken),
                 outputStem,
-                outputDirectory);
+                outputDirectory,
+                cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
@@ -141,17 +151,20 @@ public static class ThawXmaBank
         byte[] wadData,
         byte[] indexData,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(wadData);
         ArgumentNullException.ThrowIfNull(indexData);
         try
         {
             using var wad = new MemoryStream(wadData, writable: false);
-            return ExtractEncoded(wad, indexData, outputStem, outputDirectory);
+            return ExtractEncoded(wad, indexData, outputStem, outputDirectory, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
@@ -159,8 +172,10 @@ public static class ThawXmaBank
     public static AudioConvertResult ConvertToWav(
         string wadPath,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var indexPath = GetCompanionIndexPath(wadPath);
@@ -170,13 +185,15 @@ public static class ThawXmaBank
             using var wad = File.OpenRead(wadPath);
             return ConvertToWav(
                 wad,
-                File.ReadAllBytes(indexPath),
+                ReadIndexData(indexPath, cancellationToken),
                 outputStem,
                 outputDirectory,
-                XmaRiffAudio.RunFfmpeg);
+                XmaRiffAudio.RunFfmpeg,
+                cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
@@ -185,8 +202,10 @@ public static class ThawXmaBank
         byte[] wadData,
         byte[] indexData,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(wadData);
         ArgumentNullException.ThrowIfNull(indexData);
         try
@@ -197,10 +216,12 @@ public static class ThawXmaBank
                 indexData,
                 outputStem,
                 outputDirectory,
-                XmaRiffAudio.RunFfmpeg);
+                XmaRiffAudio.RunFfmpeg,
+                cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
@@ -210,19 +231,23 @@ public static class ThawXmaBank
         byte[] indexData,
         string outputStem,
         string outputDirectory,
-        AudioTranscoder transcoder)
+        AudioTranscoder transcoder,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(wadData);
         ArgumentNullException.ThrowIfNull(indexData);
         using var wad = new MemoryStream(wadData, writable: false);
-        return ConvertToWav(wad, indexData, outputStem, outputDirectory, transcoder);
+        return ConvertToWav(wad, indexData, outputStem, outputDirectory, transcoder, cancellationToken);
     }
 
     public static string? ConvertSingleToWav(
         string wadPath,
         int sampleIndex,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var indexPath = GetCompanionIndexPath(wadPath);
@@ -232,14 +257,16 @@ public static class ThawXmaBank
             using var wad = File.OpenRead(wadPath);
             return ConvertSingleToWav(
                 wad,
-                File.ReadAllBytes(indexPath),
+                ReadIndexData(indexPath, cancellationToken),
                 GetBankStem(wadPath),
                 sampleIndex,
                 outputDirectory,
-                XmaRiffAudio.RunFfmpeg);
+                XmaRiffAudio.RunFfmpeg,
+                cancellationToken);
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }
@@ -249,8 +276,10 @@ public static class ThawXmaBank
         byte[] indexData,
         string outputStem,
         int sampleIndex,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(wadData);
         ArgumentNullException.ThrowIfNull(indexData);
         try
@@ -262,48 +291,88 @@ public static class ThawXmaBank
                 outputStem,
                 sampleIndex,
                 outputDirectory,
-                XmaRiffAudio.RunFfmpeg);
+                XmaRiffAudio.RunFfmpeg,
+                cancellationToken);
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }
 
-    private static AudioConvertResult ExtractEncoded(
+    internal static string? ConvertSingleToWav(
+        byte[] wadData,
+        byte[] indexData,
+        string outputStem,
+        int sampleIndex,
+        string outputDirectory,
+        AudioTranscoder transcoder,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(wadData);
+        ArgumentNullException.ThrowIfNull(indexData);
+        ArgumentNullException.ThrowIfNull(transcoder);
+        try
+        {
+            using var wad = new MemoryStream(wadData, writable: false);
+            return ConvertSingleToWav(wad, indexData, outputStem, sampleIndex, outputDirectory, transcoder, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
+    internal static AudioConvertResult ExtractEncoded(
         Stream wad,
         byte[] indexData,
         string outputStem,
-        string outputDirectory)
+        string outputDirectory,
+        CancellationToken cancellationToken)
     {
-        if (!TryRead(wad, indexData, out var bank))
-            return NotThisFormat("Not an exact THAW Xbox 360 XMA DAT/WAD pair");
-
-        var bankDirectory = PrepareBankDirectory(outputStem, outputDirectory);
-        Directory.CreateDirectory(bankDirectory);
+        cancellationToken.ThrowIfCancellationRequested();
         var filesWritten = 0;
-        foreach (var sample in bank.Samples)
+        try
         {
-            var outputPath = Path.Combine(bankDirectory, GetSampleStem(sample) + ".xma");
-            var stagedPath = Path.Combine(bankDirectory, $".{Guid.NewGuid():N}.tmp");
-            try
+            if (!TryRead(wad, indexData, out var bank, cancellationToken))
+                return NotThisFormat("Not an exact THAW Xbox 360 XMA DAT/WAD pair");
+
+            var bankDirectory = PrepareBankDirectory(outputStem, outputDirectory);
+            Directory.CreateDirectory(bankDirectory);
+            foreach (var sample in bank.Samples)
             {
-                using (var output = new FileStream(
-                           stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                cancellationToken.ThrowIfCancellationRequested();
+                var outputPath = Path.Combine(bankDirectory, GetSampleStem(sample) + ".xma");
+                var stagedPath = Path.Combine(bankDirectory, $".{Guid.NewGuid():N}.tmp");
+                try
                 {
-                    WritePlayableStream(wad, sample, output);
+                    using (var output = new FileStream(
+                               stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        WritePlayableStream(wad, sample, output, cancellationToken);
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    File.Move(stagedPath, outputPath, overwrite: true);
+                    filesWritten++;
                 }
+                finally
+                {
+                    TryDelete(stagedPath);
+                }
+            }
 
-                File.Move(stagedPath, outputPath, overwrite: true);
-                filesWritten++;
-            }
-            finally
-            {
-                TryDelete(stagedPath);
-            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };
         }
-
-        return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new AudioConvertResult { ErrorMessage = ex.Message, SamplesWritten = filesWritten };
+        }
     }
 
     private static AudioConvertResult ConvertToWav(
@@ -311,52 +380,66 @@ public static class ThawXmaBank
         byte[] indexData,
         string outputStem,
         string outputDirectory,
-        AudioTranscoder transcoder)
+        AudioTranscoder transcoder,
+        CancellationToken cancellationToken)
     {
-        if (!TryRead(wad, indexData, out var bank))
-            return NotThisFormat("Not an exact THAW Xbox 360 XMA DAT/WAD pair");
-
-        var bankDirectory = PrepareBankDirectory(outputStem, outputDirectory);
-        var tempDirectory = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Xma");
-        Directory.CreateDirectory(bankDirectory);
-        Directory.CreateDirectory(tempDirectory);
-
+        cancellationToken.ThrowIfCancellationRequested();
         var filesWritten = 0;
-        foreach (var sample in bank.Samples)
+        try
         {
-            var encodedPath = Path.Combine(tempDirectory, $"{Guid.NewGuid():N}.xma");
-            var outputPath = Path.Combine(bankDirectory, GetSampleStem(sample) + ".wav");
-            var stagedOutputPath = Path.Combine(bankDirectory, $".{Guid.NewGuid():N}.wav");
-            try
-            {
-                using (var encoded = new FileStream(
-                           encodedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    WritePlayableStream(wad, sample, encoded);
-                }
+            if (!TryRead(wad, indexData, out var bank, cancellationToken))
+                return NotThisFormat("Not an exact THAW Xbox 360 XMA DAT/WAD pair");
 
-                if (!transcoder(encodedPath, stagedOutputPath, out var error))
-                    return new AudioConvertResult { ErrorMessage = error };
-                if (!XmaRiffAudio.IsPcm16WaveFile(
-                        stagedOutputPath, sample.SampleRate, sample.Channels))
+            var bankDirectory = PrepareBankDirectory(outputStem, outputDirectory);
+            Directory.CreateDirectory(bankDirectory);
+
+            foreach (var sample in bank.Samples)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var encodedPath = Path.Combine(bankDirectory, $".{Guid.NewGuid():N}.encoded.xma");
+                var outputPath = Path.Combine(bankDirectory, GetSampleStem(sample) + ".wav");
+                var stagedOutputPath = Path.Combine(bankDirectory, $".{Guid.NewGuid():N}.wav");
+                try
                 {
-                    return new AudioConvertResult
+                    using (var encoded = new FileStream(
+                               encodedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     {
-                        ErrorMessage = $"Decoder produced no playable WAV for XMA sample {sample.Index}"
-                    };
+                        WritePlayableStream(wad, sample, encoded, cancellationToken);
+                    }
+
+                    var decoded = transcoder(encodedPath, stagedOutputPath, out var error, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!decoded)
+                        return new AudioConvertResult { ErrorMessage = error, SamplesWritten = filesWritten };
+                    if (!XmaRiffAudio.IsPcm16WaveFile(
+                            stagedOutputPath, sample.SampleRate, sample.Channels, cancellationToken))
+                    {
+                        return new AudioConvertResult
+                        {
+                            ErrorMessage = $"Decoder produced no playable WAV for XMA sample {sample.Index}",
+                            SamplesWritten = filesWritten
+                        };
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    File.Move(stagedOutputPath, outputPath, overwrite: true);
+                    filesWritten++;
                 }
+                finally
+                {
+                    TryDelete(encodedPath);
+                    TryDelete(stagedOutputPath);
+                }
+            }
 
-                File.Move(stagedOutputPath, outputPath, overwrite: true);
-                filesWritten++;
-            }
-            finally
-            {
-                TryDelete(encodedPath);
-                TryDelete(stagedOutputPath);
-            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };
         }
-
-        return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new AudioConvertResult { ErrorMessage = ex.Message, SamplesWritten = filesWritten };
+        }
     }
 
     private static string? ConvertSingleToWav(
@@ -365,9 +448,11 @@ public static class ThawXmaBank
         string outputStem,
         int sampleIndex,
         string outputDirectory,
-        AudioTranscoder transcoder)
+        AudioTranscoder transcoder,
+        CancellationToken cancellationToken)
     {
-        if (!TryRead(wad, indexData, out var bank)
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!TryRead(wad, indexData, out var bank, cancellationToken)
             || sampleIndex < 0
             || sampleIndex >= bank.Samples.Count)
         {
@@ -376,10 +461,8 @@ public static class ThawXmaBank
 
         var sample = bank.Samples[sampleIndex];
         var bankDirectory = PrepareBankDirectory(outputStem, outputDirectory);
-        var tempDirectory = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Xma");
         Directory.CreateDirectory(bankDirectory);
-        Directory.CreateDirectory(tempDirectory);
-        var encodedPath = Path.Combine(tempDirectory, $"{Guid.NewGuid():N}.xma");
+        var encodedPath = Path.Combine(bankDirectory, $".{Guid.NewGuid():N}.encoded.xma");
         var outputPath = Path.Combine(bankDirectory, GetSampleStem(sample) + ".wav");
         var stagedOutputPath = Path.Combine(bankDirectory, $".{Guid.NewGuid():N}.wav");
         try
@@ -387,16 +470,19 @@ public static class ThawXmaBank
             using (var encoded = new FileStream(
                        encodedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                WritePlayableStream(wad, sample, encoded);
+                WritePlayableStream(wad, sample, encoded, cancellationToken);
             }
 
-            if (!transcoder(encodedPath, stagedOutputPath, out _)
+            var decoded = transcoder(encodedPath, stagedOutputPath, out _, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!decoded
                 || !XmaRiffAudio.IsPcm16WaveFile(
-                    stagedOutputPath, sample.SampleRate, sample.Channels))
+                    stagedOutputPath, sample.SampleRate, sample.Channels, cancellationToken))
             {
                 return null;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(stagedOutputPath, outputPath, overwrite: true);
             return outputPath;
         }
@@ -410,8 +496,10 @@ public static class ThawXmaBank
     private static bool TryRead(
         Stream wad,
         ReadOnlySpan<byte> indexData,
-        out ThawXmaBankInfo bank)
+        out ThawXmaBankInfo bank,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         bank = default!;
         if (!wad.CanRead || !wad.CanSeek
             || wad.Length <= 0
@@ -434,6 +522,7 @@ public static class ThawXmaBank
         var bankChannels = 0;
         for (var index = 0; index < entryCount; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var offset = checked(IndexHeaderSize + (int)index * IndexEntrySize);
             var entry = indexData.Slice(offset, IndexEntrySize);
             var nameHash = BinaryPrimitives.ReadUInt32BigEndian(entry);
@@ -481,11 +570,12 @@ public static class ThawXmaBank
         Span<byte> marker = stackalloc byte[4];
         foreach (var sample in samples.OrderBy(sample => sample.DataOffset))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (sample.DataOffset != expectedOffset)
                 return false;
 
             wad.Position = sample.DataOffset;
-            if (!TryReadExactly(wad, marker)
+            if (!TryReadExactly(wad, marker, cancellationToken)
                 || marker[0] != 0x08
                 || marker[1] != 0
                 || marker[2] != 0
@@ -522,8 +612,10 @@ public static class ThawXmaBank
     private static void WritePlayableStream(
         Stream wad,
         ThawXmaSampleInfo sample,
-        Stream output)
+        Stream output,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         Span<byte> header = stackalloc byte[XmaWaveHeaderSize];
         // This DAT dialect does not store decoded sample counts. The original
         // extractor uses compressedSize*2; ffmpeg terminates from XMA packet
@@ -538,8 +630,11 @@ public static class ThawXmaBank
         output.Write(header);
 
         wad.Position = sample.DataOffset;
-        CopyExactly(wad, output, sample.CompressedSize);
+        CopyExactly(wad, output, sample.CompressedSize, cancellationToken);
     }
+
+    private static byte[] ReadIndexData(string path, CancellationToken cancellationToken) =>
+        File.ReadAllBytesAsync(path, cancellationToken).GetAwaiter().GetResult();
 
     private static string GetCompanionIndexPath(string wadPath)
     {
@@ -607,27 +702,33 @@ public static class ThawXmaBank
                && device[3] is >= '1' and <= '9' or '¹' or '²' or '³';
     }
 
-    private static void CopyExactly(Stream input, Stream output, int count)
+    private static void CopyExactly(Stream input, Stream output, int count, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var buffer = new byte[81_920];
         var remaining = count;
         while (remaining > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var read = input.Read(buffer, 0, Math.Min(buffer.Length, remaining));
+            cancellationToken.ThrowIfCancellationRequested();
             if (read == 0)
                 throw new EndOfStreamException("THAW XMA sample payload ended early");
-
             output.Write(buffer, 0, read);
             remaining -= read;
+            cancellationToken.ThrowIfCancellationRequested();
         }
     }
 
-    private static bool TryReadExactly(Stream stream, Span<byte> destination)
+    private static bool TryReadExactly(Stream stream, Span<byte> destination, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var totalRead = 0;
         while (totalRead < destination.Length)
         {
-            var read = stream.Read(destination[totalRead..]);
+            cancellationToken.ThrowIfCancellationRequested();
+            var read = stream.Read(destination.Slice(totalRead, Math.Min(81_920, destination.Length - totalRead)));
+            cancellationToken.ThrowIfCancellationRequested();
             if (read == 0)
                 return false;
             totalRead += read;
@@ -648,7 +749,7 @@ public static class ThawXmaBank
             if (File.Exists(path))
                 File.Delete(path);
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Best-effort cleanup must not mask the conversion result.
         }

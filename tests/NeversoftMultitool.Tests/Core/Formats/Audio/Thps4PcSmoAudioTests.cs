@@ -10,6 +10,20 @@ public sealed class Thps4PcSmoAudioTests(TestPaths paths)
 {
     private const string PcBuild = "Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)";
 
+    [Theory]
+    [InlineData("return-true")]
+    [InlineData("return-false")]
+    [InlineData("throw")]
+    public void CancellationDuringTranscode_EscapesAndPreservesExistingDestination(string outcome)
+    {
+        using var temp = new CompressedAudioCancellationDirectory();
+        var source = BuildSmo();
+        CompressedAudioCancellationTests.AssertTranscoderCancellation(temp.Path, outcome,
+            (transcoder, token) => Thps4PcSmoAudio.ConvertToWav(
+                source, "converted", temp.Path, transcoder, token));
+        Assert.Equal(BuildSmo(), source);
+    }
+
     [Fact]
     public void Probe_RequiresTheMeasuredSmoAudioOnlyProfile()
     {
@@ -57,7 +71,7 @@ public sealed class Thps4PcSmoAudioTests(TestPaths paths)
         var data = BuildSmo();
         string? stagedInput = null;
 
-        bool Transcode(string inputPath, string outputPath, out string error)
+        bool Transcode(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             stagedInput = inputPath;
             Assert.EndsWith(".smo", inputPath, StringComparison.OrdinalIgnoreCase);
@@ -169,19 +183,10 @@ public sealed class Thps4PcSmoAudioTests(TestPaths paths)
 
     private sealed class TempDirectory : IDisposable
     {
-        public TempDirectory()
-        {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(), $"nmt-thps4-smo-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
-        }
+        private readonly CompressedAudioCancellationDirectory _owned = new();
 
-        public string Path { get; }
+        public string Path => _owned.Path;
 
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
-        }
+        public void Dispose() => _owned.Dispose();
     }
 }
