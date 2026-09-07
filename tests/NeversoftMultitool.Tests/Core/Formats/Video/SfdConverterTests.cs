@@ -8,6 +8,40 @@ namespace NeversoftMultitool.Tests.Core.Formats.Video;
 public sealed class SfdConverterTests
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ConvertToMp4_PassthroughMapsAllAudioForPathAndStdin(bool byteInput, bool previewQuality)
+    {
+        using var fixture = new ConversionFixture();
+        var calls = 0;
+        SfdConverter.FfmpegRunner runner =
+            (_, arguments, outputPath, _, _, _, stdinData) =>
+            {
+                calls++;
+                var inputArgument = byteInput ? "-" : $"\"{fixture.InputPath}\"";
+                var preset = previewQuality ? "ultrafast" : "fast";
+                Assert.Equal(
+                    $"-y -i {inputArgument} -map 0:v:0? -map 0:a? " +
+                    $"-c:v libx264 -preset {preset} -crf 23 -pix_fmt yuv420p -movflags +faststart " +
+                    $"-c:a aac -b:a 192k \"{outputPath}\"",
+                    arguments);
+                if (byteInput)
+                    Assert.Equal(File.ReadAllBytes(fixture.InputPath), stdinData);
+                else
+                    Assert.Null(stdinData);
+                File.WriteAllBytes(outputPath, BuildMp4());
+                return new SfdConvertResult { Success = true, OutputPath = outputPath };
+            };
+
+        var result = fixture.Convert(byteInput, runner, TestContext.Current.CancellationToken, previewQuality);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, calls);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void ConvertToMp4_PsmfStagesOmaAndMapsItsAudio(bool byteInput)
@@ -27,6 +61,7 @@ public sealed class SfdConverterTests
                 {
                     Assert.Contains("-xerror", arguments, StringComparison.Ordinal);
                     Assert.Contains("-map 0:v:0 -map 1:a:0", arguments, StringComparison.Ordinal);
+                    Assert.DoesNotContain("-map 0:a?", arguments, StringComparison.Ordinal);
                     Assert.Contains("-shortest", arguments, StringComparison.Ordinal);
                     Assert.Equal(byteInput, stdinData != null);
                     if (byteInput)
@@ -92,6 +127,7 @@ public sealed class SfdConverterTests
                 (_, arguments, outputPath, _, _, _, _) =>
                 {
                     Assert.Contains("-map 0:v:0 -an", arguments, StringComparison.Ordinal);
+                    Assert.DoesNotContain("-map 0:a?", arguments, StringComparison.Ordinal);
                     Assert.DoesNotContain(".oma", arguments, StringComparison.OrdinalIgnoreCase);
                     File.WriteAllBytes(outputPath, BuildMp4());
                     return new SfdConvertResult { Success = true, OutputPath = outputPath };
@@ -121,6 +157,31 @@ public sealed class SfdConverterTests
             if (Directory.Exists(root))
                 Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConvertToMp4_CancelledDuringProbeDoesNotLaunchFfmpeg(bool byteInput)
+    {
+        using var fixture = new ConversionFixture();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        SfdProbeResult? CancelProbe()
+        {
+            cancellation.Cancel();
+            return null;
+        }
+        SfdConverter.FfmpegRunner runner = (_, _, _, _, _, _, _) =>
+            throw new InvalidOperationException("ffmpeg must not start after probe cancellation");
+        var result = byteInput
+            ? SfdConverter.ConvertToMp4(File.ReadAllBytes(fixture.InputPath), "movie", fixture.OutputDirectory,
+                () => "synthetic-ffmpeg", _ => CancelProbe(), runner, cancellationToken: cancellation.Token)
+            : SfdConverter.ConvertToMp4(fixture.InputPath, fixture.OutputDirectory,
+                () => "synthetic-ffmpeg", _ => CancelProbe(), runner, cancellationToken: cancellation.Token);
+        Assert.False(result.Success);
+        Assert.Equal("Cancelled", result.ErrorMessage);
+        Assert.Equal(fixture.ExistingBytes, File.ReadAllBytes(fixture.OutputPath));
+        Assert.Equal([fixture.OutputPath], Directory.GetFiles(fixture.OutputDirectory));
     }
 
     [Theory]
@@ -387,7 +448,8 @@ public sealed class SfdConverterTests
         public SfdConvertResult Convert(
             bool byteInput,
             SfdConverter.FfmpegRunner runner,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool previewQuality = false)
         {
             return byteInput
                 ? SfdConverter.ConvertToMp4(
@@ -397,6 +459,7 @@ public sealed class SfdConverterTests
                     () => "synthetic-ffmpeg",
                     _ => null,
                     runner,
+                    previewQuality: previewQuality,
                     cancellationToken: cancellationToken)
                 : SfdConverter.ConvertToMp4(
                     InputPath,
@@ -404,6 +467,7 @@ public sealed class SfdConverterTests
                     () => "synthetic-ffmpeg",
                     _ => null,
                     runner,
+                    previewQuality: previewQuality,
                     cancellationToken: cancellationToken);
         }
 
