@@ -11,6 +11,8 @@ public sealed class SkaAnimation
     public required float Duration { get; init; }
     public required SkaBoneTrack[] BoneTracks { get; init; }
 
+    internal Mesh.Psp.PspNativePoseAnimation? NativePspPose { get; init; }
+
     /// <summary>
     ///     Authored non-TRS events that follow the animation key streams.
     ///     THAW cutscene masters use these for camera FOV changes and scripts.

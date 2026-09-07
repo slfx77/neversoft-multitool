@@ -192,6 +192,7 @@ public class SkaCustomKeyTests
     [InlineData("foo.ska", "foo.ska.json")]
     [InlineData("foo.ska.ps2", "foo.ska.json")]
     [InlineData("foo.ska.ngc", "foo.ska.json")]
+    [InlineData("foo.ska.psp", "foo.ska.json")]
     public void CliCustomKeyOutputName_NormalizesPlatformSuffix(string input, string expected)
     {
         Assert.Equal(expected, SkaCommand.GetCustomKeyOutputName(input));
@@ -215,6 +216,21 @@ public class SkaCustomKeyTests
             Path.Combine(outputRoot, "cutscenes", "two", "CAM_0.ska.json"),
             second);
         Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public void CliCustomKeyOutputPath_UsesCollisionPlannedStem()
+    {
+        var inputRoot = Path.Combine(Path.GetTempPath(), "ska-input");
+        var outputRoot = Path.Combine(Path.GetTempPath(), "ska-output");
+        var input = Path.Combine(inputRoot, "anims", "shared.ska.psp");
+
+        var path = SkaCommand.GetCustomKeyOutputPath(
+            outputRoot, input, inputRoot, "shared_2");
+
+        Assert.Equal(
+            Path.Combine(outputRoot, "anims", "shared_2.ska.json"),
+            path);
     }
 
     [Fact]

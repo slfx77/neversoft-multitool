@@ -8,26 +8,13 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
 public static class SkaCommand
 {
-    // .ska.xen / .ska.ps3 cover THAW's ordinary big-endian v0x28 files and
-    // Project 8 / Proving Ground's later 0x20-wrapped, section-addressed
-    // v0x28/v0x48 payloads. Keep the compound suffixes in both explicit-file
-    // and recursive-directory routes.
-    private static readonly string[] SkaSuffixes =
-        [".ska", ".ska.ps2", ".ska.xbx", ".ska.wpc", ".ska.ngc", ".ska.xen", ".ska.ps3"];
-
-    // Q48/T48 compression tables (standardkeyQ.bin / standardkeyT.bin) are required to
-    // decode quantised rotation/translation lookup keys. Without them, shared compressed
-    // lookup records fail closed instead of exporting fabricated identity/zero tracks.
-    // Cache by directory since tables apply to every SKA in the same build.
-    private static readonly Dictionary<string, SkaCompressTable?> _tableCache =
-        new(StringComparer.OrdinalIgnoreCase);
-
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -45,15 +32,21 @@ public static class SkaCommand
         };
         var skelOption = new Option<string?>("--ske")
         {
-            Description = "Skeleton file (.ske.ps2 or .ske) for animation export"
+            Description =
+                "Target skeleton file (.ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3) for animation export"
         };
         var animationSkelOption = new Option<string?>("--animation-ske")
         {
-            Description = "Skeleton whose bone order the SKA tracks use; requires --ske and binds by exact QbKey"
+            Description =
+                "Source skeleton whose bone order the SKA tracks use; accepts exact .ske.xen/.ske.ps3, " +
+                "requires --ske, and binds by exact QbKey"
         };
         var skinOption = new Option<string?>("--skin")
         {
-            Description = "Skin mesh file (.skin.ps2 or .iskin.ps2) for combined mesh+animation export"
+            Description =
+                "Skin mesh file (.skin.ps2, .iskin.ps2, exact THAW/later .skin.xen, " +
+                "or exact Project 8 .skin.ps3) " +
+                "for combined mesh+animation export"
         };
         var texOption = new Option<string?>("--tex")
         {
@@ -144,12 +137,114 @@ public static class SkaCommand
 
         // Load skin mesh if provided (enables combined mesh+animation export)
         Ps2Scene? skinScene = null;
+        var isThawXenSkin = false;
+        var isLaterXenSkin = false;
+        var isLaterPs3Skin = false;
+        var sourceRigIsExactLaterXen = false;
+        var sourceRigIsExactLaterPs3 = false;
         if (skinPath != null && skeleton != null)
         {
             var skinData = File.ReadAllBytes(skinPath);
-            skinScene = Ps2SceneFile.Parse(skinData);
+            NextGenSceneAssetRoute? nextGenRoute = null;
+            if (NextGenSceneFile.IsNextGenScene(skinData))
+            {
+                nextGenRoute = NextGenSceneAssetRouter.Parse(
+                    Path.GetFileName(skinPath),
+                    skinData,
+                    new FileSystemAssetSource(skinPath));
+                isThawXenSkin = nextGenRoute.IsExactThawXenSkin;
+                isLaterXenSkin = nextGenRoute.IsExactLaterXenSkin;
+                isLaterPs3Skin = nextGenRoute.IsExactLaterPs3Skin;
+            }
+
+            var isExactNextGenSkin = isThawXenSkin || isLaterXenSkin || isLaterPs3Skin;
+            var meshCount = 0;
+            if (isExactNextGenSkin)
+            {
+                var skeletonName = Path.GetFileName(skePath!);
+                var skeletonData = File.ReadAllBytes(skePath!);
+                var targetRigMatches = isThawXenSkin
+                    ? SkeletonAssetLoader.IsExactThawXenMeshSkeleton(
+                        skeletonName, skeletonData)
+                    : isLaterXenSkin
+                        ? SkeletonAssetLoader.IsExactLaterXenMeshSkeleton(
+                            skeletonName, skeletonData)
+                        : SkeletonAssetLoader.IsExactLaterPs3MeshSkeleton(
+                            skeletonName, skeletonData);
+                if (!targetRigMatches)
+                {
+                    throw new InvalidDataException(
+                        "An exact native Xbox 360/PS3 skin requires an explicit "
+                        + "platform-matching exact target rig.");
+                }
+
+                if (isLaterXenSkin || isLaterPs3Skin)
+                {
+                    if (animationSkePath == null)
+                    {
+                        AnsiConsole.MarkupLine(
+                            "[red]Error:[/] A later native skin using Project 8 animation "
+                            + "requires --animation-ske; "
+                            + "target-rig track-count matching is not accepted.");
+                        return 1;
+                    }
+
+                    var animationSkeletonName = Path.GetFileName(animationSkePath);
+                    var animationSkeletonData = File.ReadAllBytes(animationSkePath);
+                    sourceRigIsExactLaterXen =
+                        SkeletonAssetLoader.IsExactLaterXenMeshSkeleton(
+                            animationSkeletonName, animationSkeletonData);
+                    sourceRigIsExactLaterPs3 =
+                        SkeletonAssetLoader.IsExactLaterPs3MeshSkeleton(
+                            animationSkeletonName, animationSkeletonData);
+                    var sourceRigMatches = isLaterXenSkin
+                        ? sourceRigIsExactLaterXen && !sourceRigIsExactLaterPs3
+                        : sourceRigIsExactLaterPs3 && !sourceRigIsExactLaterXen;
+                    if (!sourceRigMatches)
+                    {
+                        throw new InvalidDataException(
+                            "A later native target using Project 8 animation requires a "
+                            + "platform-matching exact "
+                            + "later --animation-ske source rig.");
+                    }
+
+                    if (qbKeyBoneMap == null
+                        || qbKeyBoneMap.MappedBoneCount != qbKeyBoneMap.SourceBoneCount)
+                    {
+                        throw new InvalidDataException(
+                            "A later native target using Project 8 animation requires every "
+                            + "animation-source QbKey "
+                            + "and parent edge to map to the target rig; partial retargeting "
+                            + "is not accepted.");
+                    }
+                }
+
+                meshCount = nextGenRoute!.Scene.Sectors.Sum(
+                    static sector => sector.Meshes.Length);
+            }
+            else
+            {
+                if (nextGenRoute != null)
+                {
+                    throw new InvalidDataException(
+                        "The selected next-generation scene did not pass an exact native-skin gate.");
+                }
+
+                var skeletonName = Path.GetFileName(skePath!);
+                if (!SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(skeletonName))
+                {
+                    AnsiConsole.MarkupLine(
+                        "[red]Error:[/] A legacy skin cannot use an Xbox 360/PS3 " +
+                        "skeleton; select a compatible legacy target rig.");
+                    return 1;
+                }
+
+                skinScene = Ps2SceneFile.Parse(skinData);
+                meshCount = skinScene.MeshGroups.Sum(static group => group.Meshes.Count);
+            }
+
             AnsiConsole.MarkupLine(
-                $"Loaded skin: [green]{skinScene.MeshGroups.Sum(g => g.Meshes.Count)}[/] meshes from " +
+                $"Loaded skin: [green]{meshCount}[/] meshes from " +
                 Markup.Escape(Path.GetFileName(skinPath)));
         }
 
@@ -208,6 +303,11 @@ public static class SkaCommand
 
         AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] SKA files");
 
+        // Repeated animation names are common across build revisions and
+        // character directories. Preserve the historical flat layout for
+        // unique names, but mirror source directories for colliding outputs.
+        var outputPlan = MeshOutputPathPlanner.Plan(files, GetOutputStem, inputDirectoryRoot);
+
         // THPS4 V1 skeletons have no bind-pose data in the .ske file — the engine
         // loaded it from a "default animation" per archetype. Try to find + apply it.
         if (skeleton is { Version: 1 } && skePath != null)
@@ -262,9 +362,12 @@ public static class SkaCommand
         var totalTKeys = 0;
         var totalCustomKeys = 0;
 
-        foreach (var file in files)
+        foreach (var planned in outputPlan)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            var file = planned.File;
+            var plannedOutput = Path.Combine(output, planned.Subdirectory);
 
             try
             {
@@ -305,11 +408,12 @@ public static class SkaCommand
                         $"flags=0x{anim.Flags:X8}");
                 }
 
-                var stem = GetOutputStem(file);
+                var stem = planned.Stem;
 
                 if (customCount > 0)
                 {
-                    var customKeyPath = GetCustomKeyOutputPath(output, file, inputDirectoryRoot);
+                    var customKeyPath = GetCustomKeyOutputPath(
+                        output, file, inputDirectoryRoot, stem);
                     SkaCustomKeyJsonExporter.Write(customKeyPath, file, anim);
                     if (verbose)
                         AnsiConsole.MarkupLine(
@@ -322,7 +426,8 @@ public static class SkaCommand
                     // Authoring CUT masters carry an embedded checksum/name
                     // hierarchy but no proven neutral pose. Keep this path
                     // inspection-only even when --ske/--skin was supplied.
-                    var inspectionPath = GetCustomKeyOutputPath(output, file, inputDirectoryRoot);
+                    var inspectionPath = GetCustomKeyOutputPath(
+                        output, file, inputDirectoryRoot, stem);
                     SkaIntermediateJsonExporter.Write(inspectionPath, file, anim);
                     if (verbose)
                         AnsiConsole.MarkupLine(
@@ -342,7 +447,7 @@ public static class SkaCommand
                 if (rwClump != null && sknPath != null)
                 {
                     var result = ExportRwDffAnimated(
-                        sknPath, stem, anim, output, texPath, format, blenderHelperPath,
+                        sknPath, stem, anim, plannedOutput, texPath, format, blenderHelperPath,
                         cancellationToken);
                     if (verbose)
                     {
@@ -356,12 +461,17 @@ public static class SkaCommand
                 }
                 else if (skeleton != null &&
                          (qbKeyBoneMap != null || boneCount == skeleton.Bones.Length) && skinPath != null &&
-                         skinScene != null)
+                          (skinScene != null || isThawXenSkin || isLaterXenSkin || isLaterPs3Skin))
                 {
                     // Combined mesh + animation via the unified pipeline.
-                    var meshResult = ExportPs2SceneAnimated(
-                        skinPath, stem, anim, skeleton, output, texPath, qbKeyBoneMap,
-                        format, blenderHelperPath, cancellationToken);
+                    var meshResult = ExportSkinAnimated(
+                        skinPath, stem, anim, skeleton, plannedOutput, texPath, qbKeyBoneMap,
+                        isThawXenSkin, isLaterXenSkin, isLaterPs3Skin,
+                        sourceRigIsExactLaterXen, sourceRigIsExactLaterPs3,
+                        Path.GetFileName(skePath!),
+                        animationSkePath is null ? null : Path.GetFileName(animationSkePath),
+                        format, blenderHelperPath,
+                        cancellationToken);
                     if (verbose)
                         AnsiConsole.MarkupLine(
                             $"    → [blue]{FormatOutputPaths(meshResult)}[/] " +
@@ -374,7 +484,7 @@ public static class SkaCommand
                     var document = SkaModelDocumentBuilder.BuildSkeletonOnly(
                         skeleton, [(stem, anim)], stem, qbKeyBoneMap);
                     var result = ExportDocument(
-                        document, output, stem, format, blenderHelperPath, cancellationToken);
+                        document, plannedOutput, stem, format, blenderHelperPath, cancellationToken);
                     if (verbose)
                     {
                         var channelCount = document.Animations.Sum(a => a.Channels.Count);
@@ -392,7 +502,7 @@ public static class SkaCommand
                     var rig = BuildThawObjectRig(anim);
                     var document = SkaModelDocumentBuilder.BuildSkeletonOnly(rig, [(stem, anim)], stem);
                     var result = ExportDocument(
-                        document, output, stem, format, blenderHelperPath, cancellationToken);
+                        document, plannedOutput, stem, format, blenderHelperPath, cancellationToken);
                     if (verbose)
                     {
                         var channelCount = document.Animations.Sum(a => a.Channels.Count);
@@ -434,14 +544,22 @@ public static class SkaCommand
     internal static string GetOutputStem(string file)
     {
         var fileName = Path.GetFileName(file);
+        string stem;
         if (Thps4PcDatAnimationFile.IsCandidateFileName(fileName))
-            return fileName[..^Thps4PcDatAnimationFile.Suffix.Length];
+        {
+            stem = fileName[..^Thps4PcDatAnimationFile.Suffix.Length];
+        }
+        else
+        {
+            var suffix = AnimationDiscovery.GetSkaSuffix(fileName);
+            stem = suffix == null
+                ? Path.GetFileNameWithoutExtension(fileName)
+                : fileName[..^suffix.Length];
+        }
 
-        var suffix = SkaSuffixes.FirstOrDefault(candidate =>
-            fileName.EndsWith(candidate, StringComparison.OrdinalIgnoreCase));
-        return suffix == null
-            ? Path.GetFileNameWithoutExtension(fileName)
-            : fileName[..^suffix.Length];
+        return string.IsNullOrWhiteSpace(stem) || stem is "." or ".."
+            ? "animation"
+            : stem;
     }
 
     internal static string GetCustomKeyOutputName(string file)
@@ -463,10 +581,15 @@ public static class SkaCommand
     ///     Single-file mode intentionally retains the flat output name.
     /// </summary>
     internal static string GetCustomKeyOutputPath(
-        string outputDirectory, string file, string? inputDirectoryRoot)
+        string outputDirectory,
+        string file,
+        string? inputDirectoryRoot,
+        string? outputStem = null)
     {
         var outputRoot = Path.GetFullPath(outputDirectory);
-        var relativeOutput = GetCustomKeyOutputName(file);
+        var relativeOutput = outputStem == null
+            ? GetCustomKeyOutputName(file)
+            : outputStem + ".ska.json";
 
         if (inputDirectoryRoot != null)
         {
@@ -684,7 +807,7 @@ public static class SkaCommand
             document, outputDirectory, stem, format, blenderHelperPath, cancellationToken);
     }
 
-    private static MeshExportResult ExportPs2SceneAnimated(
+    private static MeshExportResult ExportSkinAnimated(
         string skinPath,
         string stem,
         SkaAnimation animation,
@@ -692,6 +815,13 @@ public static class SkaCommand
         string outputDirectory,
         string? texPath,
         SkaQbKeyBoneMap? qbKeyBoneMap,
+        bool isThawXenSkin,
+        bool isLaterXenSkin,
+        bool isLaterPs3Skin,
+        bool sourceRigIsExactLaterXen,
+        bool sourceRigIsExactLaterPs3,
+        string skeletonSourceName,
+        string? animationSkeletonSourceName,
         MeshOutputFormat format,
         string? blenderHelperPath,
         CancellationToken cancellationToken)
@@ -701,9 +831,18 @@ public static class SkaCommand
             Source = new FileSystemAssetSource(skinPath),
             FileName = Path.GetFileName(skinPath),
             OutputStem = stem,
-            SourceKind = ModelSourceKind.Ps2Scene,
+            SourceKind = isThawXenSkin || isLaterXenSkin || isLaterPs3Skin
+                ? ModelSourceKind.XbxScene
+                : ModelSourceKind.Ps2Scene,
             TexturePath = texPath,
             PreparedSkeleton = skeleton,
+            PreparedSkeletonSourceName = skeletonSourceName,
+            PreparedSkeletonIsExactThawXen = isThawXenSkin,
+            PreparedSkeletonIsExactLaterXen = isLaterXenSkin,
+            PreparedSkeletonIsExactLaterPs3 = isLaterPs3Skin,
+            SkaSourceSkeletonSourceName = animationSkeletonSourceName,
+            SkaSourceSkeletonIsExactLaterXen = sourceRigIsExactLaterXen,
+            SkaSourceSkeletonIsExactLaterPs3 = sourceRigIsExactLaterPs3,
             SkaAnimations = [(stem, animation)],
             SkaQbKeyBoneMap = qbKeyBoneMap
         });
@@ -766,61 +905,10 @@ public static class SkaCommand
     }
 
     /// <summary>
-    ///     Compression-table file names to try, in order. The PS3 builds suffix
-    ///     the table file itself (<c>standardkeyQ.bin.ps3</c>), so a name-exact
-    ///     search that only knows the bare form finds nothing and every
-    ///     compressed clip fails with "requires a T48 compression table".
+    ///     Finds and caches the build-level Q48/T48 pair used by compressed SKAs.
+    ///     The core resolver is shared with archive-backed GUI discovery so both
+    ///     routes use identical ownership and malformed-table behavior.
     /// </summary>
-    private static readonly (string Q, string T)[] CompressTableNames =
-    [
-        ("standardkeyQ.bin", "standardkeyT.bin"),
-        ("standardkeyq.bin", "standardkeyt.bin"),
-        ("standardkeyQ.bin.ps3", "standardkeyT.bin.ps3"),
-        ("standardkeyq.bin.ps3", "standardkeyt.bin.ps3"),
-        ("standardkeyQ.bin.xen", "standardkeyT.bin.xen"),
-        ("standardkeyq.bin.xen", "standardkeyt.bin.xen")
-    ];
-
-    internal static SkaCompressTable? FindCompressTable(string skaFilePath)
-    {
-        var dir = Path.GetDirectoryName(Path.GetFullPath(skaFilePath));
-        while (!string.IsNullOrEmpty(dir))
-        {
-            if (_tableCache.TryGetValue(dir, out var cached))
-                return cached;
-
-            // Standard locations (path conventions differ per game/platform):
-            //   ../Bits/anims/standardkey{Q,T}.bin  (THPS4 PS2: pre/Bits/anims/, THUG PS2: Pre/Bits/anims/)
-            //   ../anims/standardkey{Q,T}.bin       (THUG2/THAW/P8/PG PS2: DATAP/anims/, THAW GC)
-            //   ../bits/anims/standardkey{Q,T}.bin  (THUG2 nested: DATAP/pre/bits/anims/)
-            //   ../pre/Bits/anims/standardkey{Q,T}.bin (THUG2 Xbox: data/pre/Bits/anims/, tables
-            //                                          under pre/ while cutscenes sit in data/)
-            //   ../BIN/standardkey{Q,T}.bin         (reserved for future builds if any use it)
-            //   ../data/anims/standardkey{Q,T}.bin      (THAW/P8/PG Xbox 360: data/anims/)
-            //   ../DATA/ANIMS/standardkey{Q,T}.bin.ps3  (THAW/P8/PG PS3, which also
-            //                                            suffixes the table FILENAME)
-            foreach (var subdir in new[]
-                     {
-                         "BIN", "bin", "anims", "Bits/anims", "bits/anims", "pre/anims", "pre/Bits/anims",
-                         "pre/bits/anims", "data/anims", "DATA/ANIMS"
-                     })
-            {
-                foreach (var (qName, tName) in CompressTableNames)
-                {
-                    var qPath = Path.Combine(dir, subdir, qName);
-                    var tPath = Path.Combine(dir, subdir, tName);
-                    if (!File.Exists(qPath) || !File.Exists(tPath))
-                        continue;
-
-                    var table = SkaCompressTable.TryLoad(qPath, tPath);
-                    _tableCache[dir] = table;
-                    return table;
-                }
-            }
-
-            dir = Path.GetDirectoryName(dir);
-        }
-
-        return null;
-    }
+    internal static SkaCompressTable? FindCompressTable(string skaFilePath) =>
+        SkaFileSystemCompressionTableResolver.TryResolve(skaFilePath);
 }

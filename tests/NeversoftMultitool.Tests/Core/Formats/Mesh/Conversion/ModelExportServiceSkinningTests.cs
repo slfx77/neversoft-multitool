@@ -41,6 +41,10 @@ public sealed class ModelExportServiceSkinningTests
         var attributes = primitive.GetProperty("attributes");
         Assert.True(attributes.TryGetProperty("JOINTS_0", out _), "Missing JOINTS_0 vertex attribute.");
         Assert.True(attributes.TryGetProperty("WEIGHTS_0", out _), "Missing WEIGHTS_0 vertex attribute.");
+        Assert.False(attributes.TryGetProperty("JOINTS_1", out _),
+            "Four-lane skins must retain the compact glTF layout.");
+        Assert.False(attributes.TryGetProperty("WEIGHTS_1", out _),
+            "Four-lane skins must retain the compact glTF layout.");
     }
 
     [Fact]

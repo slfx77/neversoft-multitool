@@ -26,7 +26,7 @@ public sealed class ArchiveMeshRigSelectionTests(TestPaths paths)
         string displayName;
         using (var catalog = ArchiveSourceRigCatalog.Open(
                    archivePath!,
-                   SkeletonAssetLoader.IsSkeletonFileName,
+                   SkeletonAssetLoader.IsExplicitMeshSkeletonFileName,
                    TestContext.Current.CancellationToken))
         {
             Assert.Equal(58, catalog.Candidates.Count);

@@ -7,4 +7,7 @@ internal sealed class BlendBoneManifest
     public required float[] LocalTransform { get; init; }
     public required float[] InverseBindMatrix { get; init; }
     public uint NativeChecksum { get; init; }
+    public float[]? BindTranslation { get; init; }
+    public float[]? BindRotation { get; init; }
+    public float[]? BindScale { get; init; }
 }

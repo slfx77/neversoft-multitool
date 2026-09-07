@@ -10,6 +10,7 @@ import re
 import struct
 import sys
 import zipfile
+from array import array
 
 import bpy
 from mathutils import Matrix, Quaternion, Vector
@@ -32,6 +33,7 @@ MORPH_DELTA_STRUCT = struct.Struct("<3f")
 # index so the weights track — which addresses a MESH, not a primitive — can find
 # every object built from that mesh.
 _MORPH_MESH_INDEX_PROPERTY = "neversoft_morph_mesh_index"
+_JOINT_LOCAL_BIND_MODE = "FlatJointLocalIdentityInverseBindV1"
 
 _PSX_COLOUR_PULSE_ATTRIBUTE = "neversoft_psx_colour_pulse_channel"
 _PSX_COLOUR_PULSE_GROUP = "Neversoft PSX Colour Pulses"
@@ -671,6 +673,236 @@ def _build_opaque_shader(
         _set_blend_method(material, "OPAQUE")
 
 
+def _new_psp_ge_image_node(node_tree, image, wrap_u, wrap_v):
+    """Independent repeat/clamp with exact portable base-level bilinear taps.
+
+    Blender exposes one extension mode for BOTH image axes. A UV fract/half-
+    texel clamp workaround either loses seam taps or fails at generated mips.
+    Mixed axes therefore use four explicit Closest level-zero lookups. Native
+    mip selection, 1/16 GE weights and byte-rounded filtering remain unapplied.
+    """
+    width, height = image.size
+    mixed = {wrap_u, wrap_v} == {"Repeat", "ClampToEdge"}
+    if not mixed or width < 1 or height < 1:
+        texture = _new_image_node(node_tree, image, wrap_u=wrap_u, wrap_v=wrap_v)
+        texture.name = texture.label = "PSP_TEXTURE"
+        return texture
+
+    group = bpy.data.node_groups.new("PSP base-level bilinear " + image.name, "ShaderNodeTree")
+    group.interface.new_socket(name="Vector", in_out="INPUT", socket_type="NodeSocketVector")
+    group.interface.new_socket(name="Color", in_out="OUTPUT", socket_type="NodeSocketColor")
+    group.interface.new_socket(name="Alpha", in_out="OUTPUT", socket_type="NodeSocketFloat")
+
+    def node(kind, name):
+        result = group.nodes.new(kind)
+        result.name = result.label = name
+        return result
+
+    def wire(value, socket):
+        if isinstance(value, (int, float)):
+            socket.default_value = value
+        else:
+            group.links.new(value, socket)
+
+    def math_node(operation, name, *values):
+        result = node("ShaderNodeMath", name)
+        result.operation = operation
+        for index, value in enumerate(values):
+            wire(value, result.inputs[index])
+        return result.outputs[0]
+
+    inputs = node("NodeGroupInput", "PSP_SAMPLE_INPUT")
+    split = node("ShaderNodeSeparateXYZ", "PSP_SAMPLE_UV")
+    group.links.new(inputs.outputs["Vector"], split.inputs["Vector"])
+
+    def axis(component, size, wrap):
+        prefix = "PSP_" + component
+        scaled = math_node("MULTIPLY", prefix + "_SCALED", split.outputs[component], size)
+        texel = math_node("SUBTRACT", prefix + "_TEXEL", scaled, 0.5)
+        lower = math_node("FLOOR", prefix + "_LOWER", texel)
+        fraction = math_node("SUBTRACT", prefix + "_FRACTION", texel, lower)
+        upper = math_node("ADD", prefix + "_UPPER", lower, 1.0)
+        centers = []
+        for index, tap in enumerate((lower, upper)):
+            name = prefix + "_" + str(index)
+            if wrap == "Repeat":
+                # Floor-based modulo also wraps negative texel indices.
+                quotient = math_node("DIVIDE", name + "_QUOTIENT", tap, size)
+                period = math_node("FLOOR", name + "_PERIOD", quotient)
+                cycles = math_node("MULTIPLY", name + "_CYCLES", period, size)
+                addressed = math_node("SUBTRACT", name + "_WRAPPED", tap, cycles)
+            else:
+                positive = math_node("MAXIMUM", name + "_POSITIVE", tap, 0.0)
+                addressed = math_node("MINIMUM", name + "_CLAMPED", positive, size - 1)
+            center = math_node("ADD", name + "_CENTER", addressed, 0.5)
+            centers.append(math_node("DIVIDE", name + "_UV", center, size))
+        return centers, fraction
+
+    u, fu = axis("X", width, wrap_u)
+    v, fv = axis("Y", height, wrap_v)
+    samples = {}
+    for y in range(2):
+        for x in range(2):
+            suffix = str(x) + str(y)
+            coord = node("ShaderNodeCombineXYZ", "PSP_TAP_UV_" + suffix)
+            group.links.new(u[x], coord.inputs["X"])
+            group.links.new(v[y], coord.inputs["Y"])
+            tap = node("ShaderNodeTexImage", "PSP_TEXTURE_" + suffix)
+            tap.image = image
+            tap.interpolation = "Closest"
+            tap.extension = "EXTEND"
+            group.links.new(coord.outputs["Vector"], tap.inputs["Vector"])
+            samples[x, y] = tap
+
+    def color_mix(name, factor, low, high):
+        result = node("ShaderNodeMixRGB", name)
+        result.blend_type = "MIX"
+        group.links.new(factor, result.inputs["Fac"])
+        group.links.new(low, result.inputs["Color1"])
+        group.links.new(high, result.inputs["Color2"])
+        return result.outputs["Color"]
+
+    def alpha_mix(name, factor, low, high):
+        delta = math_node("SUBTRACT", name + "_DELTA", high, low)
+        weighted = math_node("MULTIPLY", name + "_WEIGHTED", delta, factor)
+        return math_node("ADD", name, low, weighted)
+
+    colors, alphas = [], []
+    for y in range(2):
+        low, high = samples[0, y], samples[1, y]
+        colors.append(color_mix("PSP_COLOR_ROW_" + str(y), fu,
+                                low.outputs["Color"], high.outputs["Color"]))
+        alphas.append(alpha_mix("PSP_ALPHA_ROW_" + str(y), fu,
+                                low.outputs["Alpha"], high.outputs["Alpha"]))
+    color = color_mix("PSP_BILINEAR_COLOR", fv, colors[0], colors[1])
+    alpha = alpha_mix("PSP_BILINEAR_ALPHA", fv, alphas[0], alphas[1])
+    output = node("NodeGroupOutput", "PSP_SAMPLE_OUTPUT")
+    group.links.new(color, output.inputs["Color"])
+    group.links.new(alpha, output.inputs["Alpha"])
+
+    texture = node_tree.nodes.new("ShaderNodeGroup")
+    texture.node_tree = group
+    texture.name = texture.label = "PSP_TEXTURE"
+    texture["neversoft_sampler_projection"] = "base_level_bilinear"
+    uv = node_tree.nodes.new("ShaderNodeUVMap")
+    uv.name = uv.label = "PSP_TEXTURE_UV"
+    uv.uv_map = "UVMap"
+    node_tree.links.new(uv.outputs["UV"], texture.inputs["Vector"])
+    return texture
+
+
+def _build_psp_ge_shader(material, base_color, image, alpha_mode, alpha_cutoff,
+                         wrap_u="Repeat", wrap_v="Repeat", ge_state=None):
+    """Consume the PSP portable material projection, without Xbox/PS2 recipes.
+
+    RGB remains the existing linear base-texture approximation, NOT GE lighting
+    or RGB doubling. Alpha follows the IR/glTF product of material, vertex and
+    bound texture alpha. Coverage is applied once, by Transparent/Emission mix;
+    neither source RGB nor the embedded image is premultiplied or rewritten.
+    """
+    nt = _clear_default_nodes(material)
+
+    def node(kind, name):
+        result = nt.nodes.new(kind)
+        result.name = result.label = name
+        return result
+
+    vertex = node("ShaderNodeVertexColor", "PSP_VERTEX_COLOR")
+    vertex.layer_name = _VERTEX_COLOR_LAYER
+    color = node("ShaderNodeMixRGB", "PSP_BASE_COLOR")
+    color.blend_type = "MULTIPLY"
+    color.inputs["Fac"].default_value = 1.0
+    color.inputs["Color2"].default_value = base_color
+    nt.links.new(vertex.outputs["Color"], color.inputs["Color1"])
+    color_value = color.outputs["Color"]
+    texture = None
+    material["neversoft_psp_sampler_projection"] = "untextured"
+    material["neversoft_psp_generated_mips_unapplied"] = False
+    if image is not None:
+        texture = _new_psp_ge_image_node(nt, image, wrap_u, wrap_v)
+        projection = texture.get("neversoft_sampler_projection", "blender_image_sampler")
+        material["neversoft_psp_sampler_projection"] = projection
+        material["neversoft_psp_generated_mips_unapplied"] = projection == "base_level_bilinear"
+        modulate = node("ShaderNodeMixRGB", "PSP_MODULATE_COLOR")
+        modulate.blend_type = "MULTIPLY"
+        modulate.inputs["Fac"].default_value = 1.0
+        nt.links.new(color_value, modulate.inputs["Color1"])
+        nt.links.new(texture.outputs["Color"], modulate.inputs["Color2"])
+        color_value = modulate.outputs["Color"]
+
+    emission = node("ShaderNodeEmission", "PSP_EMISSION")
+    nt.links.new(color_value, emission.inputs["Color"])
+    emission.inputs["Strength"].default_value = 1.0
+    output = node("ShaderNodeOutputMaterial", "PSP_OUTPUT")
+    mode = alpha_mode if alpha_mode in ("mask", "blend") else "opaque"
+    material["neversoft_viewport_blend_hint"] = "psp_portable_" + mode
+    material["neversoft_psp_alpha_projection"] = "material_texture_vertex_product"
+    material["neversoft_psp_alpha_test_projection"] = "none"
+
+    # Eevee Next uses different enum values from old blend_method. Passing
+    # BLEND/CLIP to surface_render_method fails and silently leaves DITHERED.
+    # Mask coverage is explicitly binary in the graph, not a removed/renormalized
+    # alpha_threshold property. This same graph also works in Cycles.
+    _set_if_present(material, "surface_render_method", "BLENDED" if mode == "blend" else "DITHERED")
+    _set_if_present(material, "blend_method", "BLEND" if mode == "blend" else "HASHED" if mode == "mask" else "OPAQUE")
+    if mode == "opaque":
+        nt.links.new(emission.outputs["Emission"], output.inputs["Surface"])
+        return
+
+    alpha = node("ShaderNodeMath", "PSP_BASE_ALPHA")
+    alpha.operation = "MULTIPLY"
+    alpha.use_clamp = True
+    nt.links.new(vertex.outputs["Alpha"], alpha.inputs[0])
+    alpha.inputs[1].default_value = base_color[3]
+    alpha_value = alpha.outputs["Value"]
+    if texture is not None:
+        textured_alpha = node("ShaderNodeMath", "PSP_TEXTURE_ALPHA")
+        textured_alpha.operation = "MULTIPLY"
+        textured_alpha.use_clamp = True
+        nt.links.new(alpha_value, textured_alpha.inputs[0])
+        nt.links.new(texture.outputs["Alpha"], textured_alpha.inputs[1])
+        alpha_value = textured_alpha.outputs["Value"]
+    test_cutoff = None
+    if mode == "mask":
+        test_cutoff = float(alpha_cutoff)
+        material["neversoft_psp_alpha_test_projection"] = "normalized_mask"
+    elif mode == "blend" and ge_state is not None:
+        raw_test = ge_state.get("alphaTest")
+        if (ge_state.get("alphaTestEnable") == 1 and raw_test is not None
+                and (raw_test & 7) == 7 and ((raw_test >> 16) & 255) == 255):
+            # glTF cannot combine an alpha test with alpha blending, but this
+            # consumer can retain a supported GEQUAL/full-mask test before the
+            # blend. This is a float projection, NOT GE's integer sampler math.
+            test_cutoff = ((raw_test >> 8) & 255) / 255.0
+            material["neversoft_psp_alpha_test_projection"] = "gequal_float_before_blend"
+    if test_cutoff is not None:
+        # glTF MASK keeps equality: alpha >= normalized AlphaCutoff. An
+        # additional /255 or strict GREATER_THAN changes the authored boundary.
+        test = node("ShaderNodeMath", "PSP_ALPHA_TEST")
+        test.operation = "LESS_THAN"
+        nt.links.new(alpha_value, test.inputs[0])
+        test.inputs[1].default_value = test_cutoff
+        coverage = node("ShaderNodeMath", "PSP_COVERAGE")
+        coverage.operation = "SUBTRACT"
+        coverage.inputs[0].default_value = 1.0
+        nt.links.new(test.outputs["Value"], coverage.inputs[1])
+        if mode == "blend":
+            tested_alpha = node("ShaderNodeMath", "PSP_BLEND_TEST_ALPHA")
+            tested_alpha.operation = "MULTIPLY"
+            nt.links.new(alpha_value, tested_alpha.inputs[0])
+            nt.links.new(coverage.outputs["Value"], tested_alpha.inputs[1])
+            alpha_value = tested_alpha.outputs["Value"]
+        else:
+            alpha_value = coverage.outputs["Value"]
+
+    transparent = node("ShaderNodeBsdfTransparent", "PSP_TRANSPARENT")
+    surface = node("ShaderNodeMixShader", "PSP_SURFACE")
+    nt.links.new(alpha_value, surface.inputs[0])
+    nt.links.new(transparent.outputs["BSDF"], surface.inputs[1])
+    nt.links.new(emission.outputs["Emission"], surface.inputs[2])
+    nt.links.new(surface.outputs["Shader"], output.inputs["Surface"])
+
+
 def _build_additive_shader(
     material,
     base_color,
@@ -969,7 +1201,7 @@ def _load_rgba_image(name, width, height, data, synthesize_alpha=True):
     return image
 
 
-def _load_image(package, package_dir, texture_entry, synthesize_alpha=True):
+def _load_image(package, package_dir, texture_entry, synthesize_alpha=True, reuse_file_image=True):
     if not texture_entry:
         return None
 
@@ -993,7 +1225,7 @@ def _load_image(package, package_dir, texture_entry, synthesize_alpha=True):
     path = os.path.join(package_dir, relative_path.replace("/", os.sep))
     if not os.path.exists(path):
         return None
-    image = bpy.data.images.load(path, check_existing=True)
+    image = bpy.data.images.load(path, check_existing=reuse_file_image)
     if synthesize_alpha:
         _maybe_synthesize_alpha_from_luminance(image)
     # The package directory lives in the temp tree and is deleted after the
@@ -1005,6 +1237,65 @@ def _load_image(package, package_dir, texture_entry, synthesize_alpha=True):
     except Exception:
         pass
     return image
+
+
+def _retain_psp_mip_images(package, package_dir, texture_entry, texture_index):
+    """Pack authored pixels as data, without installing a native LOD sampler.
+
+    Slot zero is the shader's existing image, not a reloaded or resized copy.
+    A separate image per authored slot also preserves native repeated 1x1 slots.
+    Fake users keep unused textures and non-shader mips through save/reopen.
+    """
+    levels = texture_entry.get("NativePspMipLevels")
+    if not isinstance(levels, list) or not 1 <= len(levels) <= 8:
+        raise ValueError("PSP authored mip list must contain one to eight levels")
+    data = []
+    paths = set()
+    previous_size = None
+    for index, level in enumerate(levels):
+        if not isinstance(level, dict) or type(level.get("Level")) is not int or level["Level"] != index:
+            raise ValueError("PSP authored mip levels must be in consecutive slot order")
+        width, height = level.get("Width"), level.get("Height")
+        if any(type(value) is not int or value < 1 or value > 512 or value & (value - 1)
+               for value in (width, height)):
+            raise ValueError("PSP authored mip dimensions must be powers of two in 1..512")
+        if previous_size is not None and (width, height) != tuple(max(1, value // 2) for value in previous_size):
+            raise ValueError("PSP authored mip dimensions do not follow the native ladder")
+        previous_size = (width, height)
+        path = level.get("RgbaPath")
+        if not isinstance(path, str) or not path or path in paths:
+            raise ValueError("PSP authored mip must have its own RGBA payload")
+        paths.add(path)
+        if index == 0 and (path != texture_entry.get("RgbaPath") or
+                           width != texture_entry.get("Width") or height != texture_entry.get("Height")):
+            raise ValueError("PSP authored mip zero must reference the existing base texture")
+        pixels = _read_package_bytes(package, package_dir, path)
+        if pixels is None or len(pixels) != width * height * 4:
+            raise ValueError("PSP authored mip RGBA payload has an incorrect length")
+        data.append(pixels)
+
+    images = []
+    mapping = []
+    for index, (level, pixels) in enumerate(zip(levels, data)):
+        # Use the same raw-image loader as the portable base. Alpha synthesis
+        # is never valid for independently authored PSP RGBA at any mip level.
+        name = f"psp_texture_{texture_index:04d}_mip_{index}"
+        image = _load_rgba_image(name, level["Width"], level["Height"], pixels, synthesize_alpha=False)
+        if image is None or image.packed_file is None or not image.packed_file.data:
+            raise ValueError("PSP authored mip pixels could not be packed into the blend file")
+        image.alpha_mode = "CHANNEL_PACKED"
+        image.use_fake_user = True
+        image["neversoft_psp_texture_index"] = texture_index
+        image["neversoft_psp_mip_level"] = index
+        image["neversoft_psp_mip_width"] = level["Width"]
+        image["neversoft_psp_mip_height"] = level["Height"]
+        image["neversoft_psp_mip_retention"] = "data_only"
+        image["neversoft_psp_native_lod_applied"] = False
+        mapping.append({"level": index, "width": level["Width"], "height": level["Height"], "image": image.name})
+        images.append(image)
+    images[0]["neversoft_psp_mip_images"] = _json(mapping)
+    images[0]["neversoft_psp_source_texture_name"] = texture_entry.get("Name", "")
+    return images[0], mapping
 
 
 def _texture_mean_alpha(image):
@@ -1074,8 +1365,222 @@ def _texture_has_uniform_alpha(image):
         return True
 
 
+def _joint_local_standard_material_indices(manifest):
+    """Explicit binding + standard unlit IR semantics, never source/name inference."""
+    skeletons = manifest.get("Skeletons", [])
+    marked = {i for i, skeleton in enumerate(skeletons)
+              if skeleton.get("BindMode") == "FlatJointLocalIdentityInverseBindV1"}
+    materials = manifest.get("Materials", [])
+    result = set()
+    for mesh in manifest.get("Meshes", []):
+        for primitive in mesh.get("Primitives", []):
+            skin = primitive.get("Skin")
+            index = primitive.get("MaterialIndex", -1)
+            if (skin is None or skin.get("SkeletonIndex") not in marked
+                    or not isinstance(index, int) or not 0 <= index < len(materials)):
+                continue
+            material = materials[index]
+            if not material.get("NativeMetadata") and bool(material.get("Unlit", True)):
+                result.add(index)
+    return result
+
+
+def _new_standard_unlit_image_node(node_tree, image, wrap_u, wrap_v, nearest):
+    """Portable sampling with independent axes; mixed linear uses base-level taps.
+
+    Folding UVs before a single linear lookup loses repeat seam taps. Address
+    each integer texel instead, then interpolate the decoded RGB and alpha.
+    Native LOD, quantized filtering and authored mip selection are separate.
+    """
+    modes = {"Repeat": "REPEAT", "ClampToEdge": "EXTEND", "MirroredRepeat": "MIRROR"}
+    wrap_u = "MirroredRepeat" if wrap_u == "MirrorRepeat" else wrap_u
+    wrap_v = "MirroredRepeat" if wrap_v == "MirrorRepeat" else wrap_v
+    if wrap_u not in modes or wrap_v not in modes:
+        raise ValueError("Unsupported standard texture wrap mode")
+    if wrap_u == wrap_v:
+        texture = node_tree.nodes.new("ShaderNodeTexImage")
+        texture.image = image
+        texture.name = texture.label = "STANDARD_UNLIT_TEXTURE"
+        texture.extension = modes[wrap_u]
+        texture.interpolation = "Closest" if nearest else "Linear"
+        return texture
+
+    width, height = image.size
+    if width < 1 or height < 1:
+        raise ValueError("Standard texture has no pixels to sample")
+    group = bpy.data.node_groups.new("Standard unlit sampler " + image.name, "ShaderNodeTree")
+    group.interface.new_socket(name="Vector", in_out="INPUT", socket_type="NodeSocketVector")
+    group.interface.new_socket(name="Color", in_out="OUTPUT", socket_type="NodeSocketColor")
+    group.interface.new_socket(name="Alpha", in_out="OUTPUT", socket_type="NodeSocketFloat")
+
+    def node(kind, name):
+        result = group.nodes.new(kind)
+        result.name = result.label = "STANDARD_UNLIT_" + name
+        return result
+
+    def math_node(operation, name, *values):
+        result = node("ShaderNodeMath", name)
+        result.operation = operation
+        for index, value in enumerate(values):
+            if isinstance(value, (int, float)):
+                result.inputs[index].default_value = value
+            else:
+                group.links.new(value, result.inputs[index])
+        return result.outputs[0]
+
+    inputs = node("NodeGroupInput", "INPUT")
+    split = node("ShaderNodeSeparateXYZ", "UV")
+    group.links.new(inputs.outputs["Vector"], split.inputs["Vector"])
+
+    def axis(component, size, wrap):
+        scaled = math_node("MULTIPLY", component + "_SCALED", split.outputs[component], size)
+        texel = scaled if nearest else math_node("SUBTRACT", component + "_TEXEL", scaled, 0.5)
+        lower = math_node("FLOOR", component + "_LOWER", texel)
+        fraction = math_node("SUBTRACT", component + "_FRACTION", texel, lower)
+        taps = (lower,) if nearest else (lower, math_node("ADD", component + "_UPPER", lower, 1.0))
+        centers = []
+        for index, tap in enumerate(taps):
+            name = component + "_" + str(index)
+            if wrap == "ClampToEdge":
+                positive = math_node("MAXIMUM", name + "_POSITIVE", tap, 0.0)
+                addressed = math_node("MINIMUM", name + "_CLAMPED", positive, size - 1)
+            else:
+                period_size = size * (2 if wrap == "MirroredRepeat" else 1)
+                quotient = math_node("DIVIDE", name + "_QUOTIENT", tap, period_size)
+                period = math_node("FLOOR", name + "_PERIOD", quotient)
+                cycles = math_node("MULTIPLY", name + "_CYCLES", period, period_size)
+                addressed = math_node("SUBTRACT", name + "_WRAPPED", tap, cycles)
+                if wrap == "MirroredRepeat":
+                    reflected = math_node("SUBTRACT", name + "_REFLECTED", 2 * size - 1, addressed)
+                    addressed = math_node("MINIMUM", name + "_MIRRORED", addressed, reflected)
+            center = math_node("ADD", name + "_CENTER", addressed, 0.5)
+            centers.append(math_node("DIVIDE", name + "_UV", center, size))
+        return centers, fraction
+
+    u, fu = axis("X", width, wrap_u)
+    v, fv = axis("Y", height, wrap_v)
+    samples = {}
+    for y, v_coord in enumerate(v):
+        for x, u_coord in enumerate(u):
+            suffix = str(x) + str(y)
+            coord = node("ShaderNodeCombineXYZ", "TAP_UV_" + suffix)
+            group.links.new(u_coord, coord.inputs["X"])
+            group.links.new(v_coord, coord.inputs["Y"])
+            tap = node("ShaderNodeTexImage", "TEXTURE_" + suffix)
+            tap.image = image
+            tap.interpolation = "Closest"
+            tap.extension = "EXTEND"
+            group.links.new(coord.outputs["Vector"], tap.inputs["Vector"])
+            samples[x, y] = (tap.outputs["Color"], tap.outputs["Alpha"])
+
+    def mix(name, factor, low, high):
+        color = node("ShaderNodeMixRGB", name + "_COLOR")
+        group.links.new(factor, color.inputs["Fac"])
+        group.links.new(low[0], color.inputs["Color1"])
+        group.links.new(high[0], color.inputs["Color2"])
+        delta = math_node("SUBTRACT", name + "_ALPHA_DELTA", high[1], low[1])
+        weighted = math_node("MULTIPLY", name + "_ALPHA_WEIGHT", delta, factor)
+        alpha = math_node("ADD", name + "_ALPHA", low[1], weighted)
+        return color.outputs["Color"], alpha
+
+    color, alpha = samples[0, 0] if nearest else mix(
+        "BILINEAR", fv, mix("ROW_0", fu, samples[0, 0], samples[1, 0]),
+        mix("ROW_1", fu, samples[0, 1], samples[1, 1]))
+    output = node("NodeGroupOutput", "OUTPUT")
+    group.links.new(color, output.inputs["Color"])
+    group.links.new(alpha, output.inputs["Alpha"])
+    texture = node_tree.nodes.new("ShaderNodeGroup")
+    texture.node_tree = group
+    texture.name = texture.label = "STANDARD_UNLIT_TEXTURE"
+    texture["neversoft_standard_unlit_sampler"] = "base_level_nearest" if nearest else "base_level_bilinear"
+    uv = node_tree.nodes.new("ShaderNodeUVMap")
+    uv.name = uv.label = "STANDARD_UNLIT_TEXTURE_UV"
+    uv.uv_map = "UVMap"
+    node_tree.links.new(uv.outputs["UV"], texture.inputs["Vector"])
+    return texture
+
+
+def _build_standard_unlit_shader(material, base_color, image, alpha_mode,
+                                 alpha_cutoff, wrap_u, wrap_v, nearest):
+    """Portable material×vertex×texture RGBA, without native blend heuristics."""
+    nt = _clear_default_nodes(material)
+
+    def node(kind, name):
+        result = nt.nodes.new(kind)
+        result.name = result.label = "STANDARD_UNLIT_" + name
+        return result
+
+    vertex = node("ShaderNodeVertexColor", "VERTEX_COLOR")
+    vertex.layer_name = _VERTEX_COLOR_LAYER
+    color = node("ShaderNodeMixRGB", "BASE_COLOR")
+    color.blend_type = "MULTIPLY"
+    color.inputs["Fac"].default_value = 1.0
+    color.inputs["Color2"].default_value = base_color
+    nt.links.new(vertex.outputs["Color"], color.inputs["Color1"])
+    color_value = color.outputs["Color"]
+    texture = None
+    if image is not None:
+        texture = _new_standard_unlit_image_node(nt, image, wrap_u, wrap_v, nearest)
+        modulate = node("ShaderNodeMixRGB", "MODULATE_COLOR")
+        modulate.blend_type = "MULTIPLY"
+        modulate.inputs["Fac"].default_value = 1.0
+        nt.links.new(color_value, modulate.inputs["Color1"])
+        nt.links.new(texture.outputs["Color"], modulate.inputs["Color2"])
+        color_value = modulate.outputs["Color"]
+
+    emission = node("ShaderNodeEmission", "EMISSION")
+    emission.inputs["Strength"].default_value = 1.0
+    nt.links.new(color_value, emission.inputs["Color"])
+    output = node("ShaderNodeOutputMaterial", "OUTPUT")
+    mode = alpha_mode if alpha_mode in ("mask", "blend") else "opaque"
+    material["neversoft_standard_unlit_material_projection"] = "portable_unlit"
+    material["neversoft_viewport_blend_hint"] = mode
+    _set_if_present(material, "surface_render_method", "BLENDED" if mode == "blend" else "DITHERED")
+    _set_if_present(material, "blend_method", "BLEND" if mode == "blend" else "HASHED" if mode == "mask" else "OPAQUE")
+    if mode == "opaque":
+        nt.links.new(emission.outputs["Emission"], output.inputs["Surface"])
+        return
+
+    alpha = node("ShaderNodeMath", "BASE_ALPHA")
+    alpha.operation = "MULTIPLY"
+    alpha.inputs[1].default_value = base_color[3]
+    nt.links.new(vertex.outputs["Alpha"], alpha.inputs[0])
+    alpha_value = alpha.outputs["Value"]
+    if texture is not None:
+        textured_alpha = node("ShaderNodeMath", "TEXTURE_ALPHA")
+        textured_alpha.operation = "MULTIPLY"
+        nt.links.new(alpha_value, textured_alpha.inputs[0])
+        nt.links.new(texture.outputs["Alpha"], textured_alpha.inputs[1])
+        alpha_value = textured_alpha.outputs["Value"]
+    if mode == "mask":
+        test = node("ShaderNodeMath", "ALPHA_TEST")
+        test.operation = "LESS_THAN"
+        test.inputs[1].default_value = float(alpha_cutoff)
+        nt.links.new(alpha_value, test.inputs[0])
+        coverage = node("ShaderNodeMath", "COVERAGE")
+        coverage.operation = "SUBTRACT"
+        coverage.inputs[0].default_value = 1.0
+        nt.links.new(test.outputs["Value"], coverage.inputs[1])
+        alpha_value = coverage.outputs["Value"]
+
+    transparent = node("ShaderNodeBsdfTransparent", "TRANSPARENT")
+    surface = node("ShaderNodeMixShader", "SURFACE")
+    nt.links.new(alpha_value, surface.inputs[0])
+    nt.links.new(transparent.outputs["BSDF"], surface.inputs[1])
+    nt.links.new(emission.outputs["Emission"], surface.inputs[2])
+    nt.links.new(surface.outputs["Shader"], output.inputs["Surface"])
+
+
 def _make_materials(manifest, package, package_dir):
     textures = manifest.get("Textures", [])
+    joint_local_materials = _joint_local_standard_material_indices(manifest)
+    # Texture provenance, not ModelSourceKind, gates retention: a composed
+    # Generic document can carry PSP textures. Retain even currently unused
+    # resources, but keep legacy image loading unchanged when metadata is absent.
+    psp_mip_images = {
+        index: _retain_psp_mip_images(package, package_dir, texture, index)
+        for index, texture in enumerate(textures) if texture.get("NativePspMipLevels") is not None
+    }
     source_kind = str(manifest.get("SourceKind", ""))
     is_psx = source_kind == "Psx"
     is_xbx_scene = source_kind == "XbxScene"
@@ -1085,6 +1590,14 @@ def _make_materials(manifest, package, package_dir):
         material_name = entry.get("Name") or f"material_{index:04d}"
         material = bpy.data.materials.new(material_name)
         material.use_nodes = True
+        metadata = entry.get("NativeMetadata", [])
+        psx_additive = _is_psx_additive_material(material_name) if is_psx else False
+        # Binding mode and source kind do not change the portable RGBA product.
+        # PSX's pre-existing additive suffix is still a native recipe even
+        # though those materials do not yet carry material metadata.
+        is_standard_unlit = not metadata and bool(entry.get("Unlit", True)) and not psx_additive
+        ge_state = next((item for item in metadata if item.get("kind") == "psp_ge_material"), None)
+        is_psp_ge = ge_state is not None
 
         base_color = entry.get("BaseColor") or [1.0, 1.0, 1.0, 1.0]
         base_color = tuple(float(v) for v in (base_color + [1.0, 1.0, 1.0, 1.0])[:4])
@@ -1093,16 +1606,32 @@ def _make_materials(manifest, package, package_dir):
         image = None
         wrap_u = "Repeat"
         wrap_v = "Repeat"
+        nearest = False
         texture_index = entry.get("TextureIndex")
         if texture_index is not None and 0 <= texture_index < len(textures):
             tex_entry = textures[texture_index]
-            image = _load_image(package, package_dir, tex_entry, synthesize_alpha=synthesize_texture_alpha)
+            if texture_index in psp_mip_images:
+                image, mapping = psp_mip_images[texture_index]
+                material["neversoft_psp_mip_images"] = _json(mapping)
+                material["neversoft_psp_retained_mip_count"] = len(mapping)
+                material["neversoft_psp_mip_retention"] = "data_only"
+                material["neversoft_psp_native_lod_applied"] = False
+            else:
+                image = _load_image(package, package_dir, tex_entry,
+                                    synthesize_alpha=synthesize_texture_alpha and not is_psp_ge and not is_standard_unlit,
+                                    reuse_file_image=not is_psp_ge and not is_standard_unlit)
+            if (is_psp_ge or is_standard_unlit) and image is not None:
+                # Like Blender's glTF importer, keep RGB and alpha independent.
+                # Straight images with an unused Alpha socket are implicitly
+                # premultiplied by Eevee, incorrectly darkening OPAQUE draws.
+                # This changes interpretation, not pixels. These scoped file
+                # images load independently so legacy materials cannot inherit it.
+                image.alpha_mode = "CHANNEL_PACKED"
             wrap_u = tex_entry.get("WrapU", "Repeat") or "Repeat"
             wrap_v = tex_entry.get("WrapV", "Repeat") or "Repeat"
+            nearest = bool(tex_entry.get("NearestFilter", False))
 
-        metadata = entry.get("NativeMetadata", [])
         hint, alpha_ref = _metadata_blend_hint(metadata)
-        psx_additive = _is_psx_additive_material(material_name) if is_psx else False
         # Xbox/PC/GC pass-0 ADD blends arrive with the additive strength BAKED
         # into the texture alpha (XbxPassCompositor), the same convention as the
         # PSX ABR conversion — the additive shader must trust texture alpha and
@@ -1150,20 +1679,35 @@ def _make_materials(manifest, package, package_dir):
         # Use Emission shader for unlit materials so Blender doesn't apply its own
         # specular/roughness that would wash everything out with a hazy overlay.
         unlit = bool(entry.get("Unlit", True))
-        _apply_recipe(
-            material,
-            hint,
-            base_color,
-            image,
-            alpha_ref,
-            unlit=unlit,
-            wrap_u=wrap_u,
-            wrap_v=wrap_v,
-            ps2_alpha_fields=ps2_alpha_fields,
-            additive_scale=1.0 if (psx_additive or xbx_baked_additive) else None,
-            additive_uses_texture_alpha=psx_additive or xbx_baked_additive,
-            use_vertex_alpha=not is_xbx_scene,
-        )
+        if is_standard_unlit:
+            _build_standard_unlit_shader(
+                material, base_color, image, alpha_mode, entry.get("AlphaCutoff", 0.5),
+                wrap_u, wrap_v, nearest)
+            if index in joint_local_materials:
+                material["neversoft_joint_local_material_projection"] = "portable_unlit"
+            material.use_backface_culling = not bool(entry.get("DoubleSided", True))
+        elif is_psp_ge:
+            _build_psp_ge_shader(material, base_color, image, alpha_mode,
+                                 entry.get("AlphaCutoff", 0.5), wrap_u, wrap_v, ge_state)
+            # PSP's writer already projects known GE front-face state into
+            # triangle order. Honour its cull gate in Eevee too; disabled or
+            # unresolved GE culling deliberately remains double-sided.
+            material.use_backface_culling = not bool(entry.get("DoubleSided", True))
+        else:
+            _apply_recipe(
+                material,
+                hint,
+                base_color,
+                image,
+                alpha_ref,
+                unlit=unlit,
+                wrap_u=wrap_u,
+                wrap_v=wrap_v,
+                ps2_alpha_fields=ps2_alpha_fields,
+                additive_scale=1.0 if (psx_additive or xbx_baked_additive) else None,
+                additive_uses_texture_alpha=psx_additive or xbx_baked_additive,
+                use_vertex_alpha=not is_xbx_scene,
+            )
         material["neversoft_native_metadata"] = _json(metadata)
         material["neversoft_alpha_mode"] = entry.get("AlphaMode", "Opaque")
         material["neversoft_alpha_cutoff"] = entry.get("AlphaCutoff", 0.5)
@@ -1636,7 +2180,8 @@ def _enable_psx_texture_wibble_material(material):
     if material is None or not material.use_nodes or material.get("neversoft_psx_texture_wibble"):
         return
     node_tree = material.node_tree
-    image_nodes = [node for node in node_tree.nodes if node.bl_idname == "ShaderNodeTexImage"]
+    image_nodes = [node for node in node_tree.nodes
+                   if node.bl_idname == "ShaderNodeTexImage" or node.get("neversoft_standard_unlit_sampler")]
     if not image_nodes:
         return
 
@@ -1698,28 +2243,27 @@ def _enable_psx_texture_wibble_material(material):
     material["neversoft_psx_texture_wibble"] = True
 
 
-def _assign_colors(mesh, colors, force_float=False):
+def _assign_colors(mesh, colors):
     if not colors:
         return
-    try:
-        # BYTE_COLOR is compact for ordinary normalized vertex colors but
-        # clips the PS1 GPU's overbright modulation values. Preserve those in
-        # Blender's float-backed color layer so the material node receives the
-        # same multiplier as the live and software renderers.
-        color_type = (
-            "FLOAT_COLOR"
-            if force_float or
-               any(component < 0.0 or component > 1.0 for color in colors for component in color)
-            else "BYTE_COLOR"
-        )
-        color_layer = mesh.color_attributes.new(name="Color", type=color_type, domain="CORNER")
-    except Exception:
-        return
-    for polygon in mesh.polygons:
-        for loop_index in polygon.loop_indices:
-            vertex_index = mesh.loops[loop_index].vertex_index
-            if 0 <= vertex_index < len(colors):
-                color_layer.data[loop_index].color = colors[vertex_index]
+    # The package carries float32 scene-linear multipliers, not sRGB bytes.
+    # BYTE_COLOR would quantize RGB through eight-bit sRGB storage even for
+    # normalized n/15, n/31 or n/255 values. Retain the portable input for
+    # every primitive, independent of its platform, material or texture.
+    # Float storage also preserves overbright and animated pulse values.
+    # Failure to retain these inputs must fail export, not publish a colorless
+    # model. Only the optional active-layer UI selection below is best-effort.
+    color_layer = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
+    # The per-corner RNA .color setter clamps negative components even on a
+    # FLOAT_COLOR layer. Bulk float32 transfer preserves signed/HDR values and
+    # avoids a Python property assignment for every corner. CORNER order comes
+    # from the mesh's actual indexed loops, not the source vertex order.
+    loop_colors = array("f", (
+        component
+        for loop in mesh.loops
+        for component in colors[loop.vertex_index]
+    ))
+    color_layer.data.foreach_set("color", loop_colors)
     try:
         mesh.color_attributes.active_color = color_layer
     except Exception:
@@ -1979,6 +2523,209 @@ def _flat_matrix(values):
     ))
 
 
+def _validated_joint_local_bindings(manifest, package, package_dir):
+    """Validate the opt-in raw-joint-local representation before building a scene.
+
+    Identity inverse binds require identity edit rests, not a neutral authored
+    bind pose. The producer supplies the original finite TRS explicitly: a
+    second decomposition of a singular matrix can choose a different rotation.
+    Nothing is inferred from source kind, bone names, or a zero determinant.
+    Ordinary packages do not enter this validation or change their old path.
+    """
+    identity = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
+    skeletons = manifest.get("Skeletons", [])
+    validated = {}
+
+    def reject(context, reason):
+        raise RuntimeError(f"Joint-local identity-bind {context}: {reason}.")
+
+    def finite_array(value, length, context):
+        if not isinstance(value, list) or len(value) != length:
+            reject(context, f"expected {length} finite numbers")
+        for component in value:
+            if (isinstance(component, bool) or not isinstance(component, (int, float))
+                    or not math.isfinite(component)):
+                reject(context, "values must be finite numbers")
+        return value
+
+    def require_identity(value, context):
+        if finite_array(value, 16, context) != identity:
+            reject(context, "matrix must be exactly identity")
+
+    def require_index(value, count, context):
+        if type(value) is not int or not (0 <= value < count):
+            reject(context, "index is out of range")
+        return value
+
+    def require_count(value, context, minimum=0):
+        if type(value) is not int or value < minimum:
+            reject(context, f"count must be an integer >= {minimum}")
+        return value
+
+    def exact_buffer(path, byte_count, context):
+        data = _read_package_bytes(package, package_dir, path)
+        if data is None or len(data) != byte_count:
+            reject(context, f"buffer must contain exactly {byte_count} bytes")
+        return data
+
+    def require_unit_rotation(values, context):
+        if abs(sum(component * component for component in values) - 1.0) > 1.0e-6:
+            reject(context, "rotation quaternion must be unit length")
+
+    for skeleton_index, skeleton in enumerate(skeletons):
+        mode = skeleton.get("BindMode")
+        if mode is None:
+            continue
+        context = f"skeleton {skeleton_index}"
+        if mode != _JOINT_LOCAL_BIND_MODE:
+            reject(context, f"unsupported BindMode {mode!r}")
+        require_identity(skeleton.get("RootTransform"), context + " root")
+        bones = skeleton.get("Bones", [])
+        if not isinstance(bones, list) or not bones:
+            reject(context, "marked skeleton must contain bones")
+        bind_trs = []
+        for bone_index, bone in enumerate(bones):
+            bone_context = f"{context} bone {bone_index}"
+            if type(bone.get("ParentIndex")) is not int or bone["ParentIndex"] != -1:
+                reject(bone_context, "bones must be flat with ParentIndex -1")
+            require_identity(bone.get("InverseBindMatrix"), bone_context + " inverse bind")
+            source = finite_array(bone.get("LocalTransform"), 16, bone_context + " local matrix")
+            if [source[i] for i in (3, 7, 11, 15)] != [0.0, 0.0, 0.0, 1.0]:
+                reject(bone_context, "local matrix must be affine")
+            translation = finite_array(bone.get("BindTranslation"), 3, bone_context + " translation")
+            rotation = finite_array(bone.get("BindRotation"), 4, bone_context + " rotation")
+            scale = finite_array(bone.get("BindScale"), 3, bone_context + " scale")
+            require_unit_rotation(rotation, bone_context)
+            if translation != source[12:15]:
+                reject(bone_context, "bind translation does not match the local matrix")
+            trs = (Vector(translation), Quaternion((rotation[3], *rotation[:3])), Vector(scale))
+            if not all(math.isfinite(value) for component in trs for value in component):
+                reject(bone_context, "explicit bind TRS exceeds finite Blender storage")
+            rebuilt = Matrix.LocRotScale(*trs)
+            if not all(math.isfinite(value) for row in rebuilt for value in row):
+                reject(bone_context, "explicit bind TRS recomposition is nonfinite")
+            largest = max(abs(source[row * 4 + column]) for row in range(3) for column in range(3))
+            error = max(abs(source[row * 4 + column] - rebuilt[column][row])
+                        for row in range(3) for column in range(3))
+            if not math.isfinite(error) or error > 1.0e-6 * largest:
+                reject(bone_context, "explicit bind TRS does not reproduce the local matrix")
+            bind_trs.append(trs)
+        validated[skeleton_index] = bind_trs
+
+    if not validated:
+        return validated
+
+    marked_meshes = set()
+    meshes = manifest.get("Meshes", [])
+    for mesh_index, mesh in enumerate(meshes):
+        for primitive_index, primitive in enumerate(mesh.get("Primitives", [])):
+            skin = primitive.get("Skin")
+            if skin is None:
+                continue
+            context = f"mesh {mesh_index} primitive {primitive_index}"
+            skeleton_index = require_index(skin.get("SkeletonIndex"), len(skeletons), context + " skin")
+            if skeleton_index not in validated:
+                continue
+            marked_meshes.add(mesh_index)
+            if primitive.get("MorphTargets"):
+                reject(context, "morph targets are not supported by this bind mode")
+            vertex_count = require_count(primitive.get("VertexCount"), context + " vertices")
+            influence_count = require_count(skin.get("InfluenceCount"), context + " influences")
+            if influence_count != vertex_count:
+                reject(context, "influences must parallel every vertex")
+            vertices = exact_buffer(primitive.get("VertexBuffer"), vertex_count * VERTEX_STRUCT.size,
+                                    context + " vertices")
+            for vertex in VERTEX_STRUCT.iter_unpack(vertices):
+                if not all(math.isfinite(value) for value in vertex[:3]):
+                    reject(context, "vertex positions must be finite")
+            influences = exact_buffer(skin.get("InfluenceBuffer"), influence_count * SKIN_STRUCT.size,
+                                      context + " influences")
+            for influence in SKIN_STRUCT.iter_unpack(influences):
+                weights = influence[4:]
+                if weights.count(1.0) != 1 or any(weight not in (0.0, 1.0) for weight in weights):
+                    reject(context, "each vertex must have exactly one weight 1 and three weights 0")
+                require_index(influence[weights.index(1.0)], len(validated[skeleton_index]),
+                              context + " active joint")
+            index_count = require_count(primitive.get("IndexCount"), context + " indices")
+            if index_count % 3 != 0:
+                reject(context, "indices must form complete triangles")
+            indices = exact_buffer(primitive.get("IndexBuffer"), index_count * INDEX_STRUCT.size,
+                                   context + " indices")
+            for (index,) in INDEX_STRUCT.iter_unpack(indices):
+                require_index(index, vertex_count, context + " vertex")
+
+    # The ordinary importer has its own placement policy. Until the marked
+    # representation is proved with placement, every placing node and ancestor
+    # must be identity; checking only the direct mesh node is insufficient.
+    nodes = manifest.get("Nodes", [])
+    parents = [[] for _ in nodes]
+    for node_index, node in enumerate(nodes):
+        for child_index in node.get("ChildNodeIndices", []):
+            require_index(child_index, len(nodes), f"node {node_index} child")
+            parents[child_index].append(node_index)
+    checked_nodes = set()
+
+    def check_node(node_index, visiting):
+        if node_index in visiting:
+            reject(f"node {node_index}", "marked mesh ancestry contains a cycle")
+        if node_index in checked_nodes:
+            return
+        require_identity(nodes[node_index].get("Transform"), f"node {node_index} transform")
+        for parent_index in parents[node_index]:
+            check_node(parent_index, visiting | {node_index})
+        checked_nodes.add(node_index)
+
+    for node_index, node in enumerate(nodes):
+        if node.get("MeshIndex") in marked_meshes:
+            check_node(node_index, set())
+
+    for animation_index, animation in enumerate(manifest.get("Animations", [])):
+        context = f"animation {animation_index}"
+        morph = animation.get("MorphChannel")
+        if morph and morph.get("MeshIndex") in marked_meshes:
+            reject(context, "morph animation is not supported by this bind mode")
+        seen_channels = set()
+        target_skeletons = set()
+        for channel in animation.get("Channels", []):
+            skeleton_index = require_index(channel.get("SkeletonIndex"), len(skeletons), context + " skeleton")
+            target_skeletons.add(skeleton_index)
+            if skeleton_index not in validated:
+                continue
+            bone_index = require_index(channel.get("BoneIndex"), len(validated[skeleton_index]), context + " bone")
+            property_name = channel.get("Property")
+            stride = {"Translation": 3, "Rotation": 4, "Scale": 3}.get(property_name)
+            if stride is None or type(channel.get("ValueStride")) is not int or channel["ValueStride"] != stride:
+                reject(context, "channel property/stride is invalid")
+            key = (skeleton_index, bone_index, property_name)
+            if key in seen_channels:
+                reject(context, "duplicate bone/property channel")
+            seen_channels.add(key)
+            if channel.get("Interpolation") not in ("Linear", "Step"):
+                reject(context, "only Linear or Step interpolation is supported")
+            key_count = require_count(channel.get("KeyCount"), context + " keys", minimum=1)
+            times_data = exact_buffer(channel.get("TimesBuffer"), key_count * ANIM_FLOAT_STRUCT.size,
+                                      context + " times")
+            times = [value for (value,) in ANIM_FLOAT_STRUCT.iter_unpack(times_data)]
+            if (any(not math.isfinite(time) or time < 0.0 for time in times)
+                    or any(times[i] <= times[i - 1] for i in range(1, key_count))):
+                reject(context, "times must be finite, nonnegative and strictly increasing")
+            values_data = exact_buffer(channel.get("ValuesBuffer"), key_count * stride * ANIM_FLOAT_STRUCT.size,
+                                       context + " values")
+            values = [value for (value,) in ANIM_FLOAT_STRUCT.iter_unpack(values_data)]
+            if not all(math.isfinite(value) for value in values):
+                reject(context, "channel values must be finite")
+            if property_name == "Rotation":
+                for offset in range(0, len(values), stride):
+                    require_unit_rotation(values[offset:offset + stride], context)
+        if len(target_skeletons) > 1 and any(index in validated for index in target_skeletons):
+            # The current action builder makes one Action per clip. Bone names
+            # are only unique within a rig, so sharing it across rigs can alias
+            # FCurve paths. Keep this opt-in contract single-rig per clip.
+            reject(context, "a joint-local clip must target only one skeleton")
+
+    return validated
+
+
 def _local_bind_trs(bone):
     """Return a manifest bone's parent-relative bind TRS in Blender's
     column-vector convention.
@@ -2013,7 +2760,7 @@ def _edit_bone_local_matrix(bone):
     return Matrix.LocRotScale(translation, rotation, (1.0, 1.0, 1.0))
 
 
-def _make_armatures(manifest, root):
+def _make_armatures(manifest, root, joint_local_bindings=None):
     """Create one Blender Armature object per ModelSkeleton in the manifest.
 
     Returns a list of (armature_obj, [bone_name, ...]) tuples indexed by
@@ -2026,14 +2773,21 @@ def _make_armatures(manifest, root):
     correct pose-bone basis. The PSX and PS2 SKE binds covered here are rigid;
     RenderWare rigs use this path when their binds are rigid. Arbitrary
     non-rigid bind matrices are rejected explicitly because a per-vertex
-    preblend introduces incorrect cross terms for multi-weight skin."""
+    preblend introduces incorrect cross terms for multi-weight skin. The
+    separately validated joint-local mode instead uses identity edit rests
+    and puts the authored bind TRS directly into each pose bone."""
     armatures = []
+    joint_local_bindings = joint_local_bindings or {}
     skeletons = manifest.get("Skeletons", [])
     for skeleton_index, skeleton in enumerate(skeletons):
         bones = skeleton.get("Bones", [])
         if not bones:
             armatures.append((None, []))
             continue
+
+        local_bind_trs = joint_local_bindings.get(skeleton_index)
+        if skeleton.get("BindMode") is not None and local_bind_trs is None:
+            raise RuntimeError("Joint-local identity-bind skeleton was not validated before armature creation.")
 
         armature_name = skeleton.get("Name") or f"skeleton_{skeleton_index:04d}"
         armature_data = bpy.data.armatures.new(armature_name)
@@ -2064,7 +2818,10 @@ def _make_armatures(manifest, root):
             return edit_world_binds[index]
 
         for i in range(len(bones)):
-            _edit_world_bind(i, {i})
+            if local_bind_trs is not None:
+                edit_world_binds[i] = Matrix.Identity(4)
+            else:
+                _edit_world_bind(i, {i})
 
         bpy.context.view_layer.objects.active = armature_obj
         bpy.ops.object.mode_set(mode='EDIT')
@@ -2076,8 +2833,12 @@ def _make_armatures(manifest, root):
                 # Blender requires unique bone names within an armature.
                 if bone_name in edit_bones:
                     bone_name = f"{bone_name}_{i:04d}"
-                bone_names.append(bone_name)
                 eb = edit_bones.new(bone_name)
+                # Blender may truncate or further uniquify even our requested
+                # suffix. The marked contract is indexed by authored joint, so
+                # retain its actual name for pose defaults, groups and channels.
+                # Ordinary packages keep their existing name mapping.
+                bone_names.append(eb.name if local_bind_trs is not None else bone_name)
                 edit_world = edit_world_binds[i]
                 head = edit_world @ Vector((0.0, 0.0, 0.0))
                 tail = edit_world @ Vector((0.0, 0.05, 0.0))
@@ -2096,9 +2857,18 @@ def _make_armatures(manifest, root):
         finally:
             bpy.ops.object.mode_set(mode='OBJECT')
 
-        for bone_name in bone_names:
+        for bone_index, bone_name in enumerate(bone_names):
             pose_bone = armature_obj.pose.bones[bone_name]
             pose_bone.rotation_mode = 'QUATERNION'
+            if local_bind_trs is not None:
+                # Identity edit rests make the authored TRS the pose basis itself.
+                # Never invert, decompose again, or replace a collapsed scale.
+                translation, rotation, scale = local_bind_trs[bone_index]
+                pose_bone.location = translation
+                pose_bone.rotation_quaternion = rotation
+                pose_bone.scale = scale
+        if local_bind_trs is not None:
+            armature_obj["neversoft_bind_mode"] = _JOINT_LOCAL_BIND_MODE
 
         # RootTransform is authored in the manifest's source/Y-up space.
         # _flat_matrix transposes the System.Numerics row-vector matrix into
@@ -2198,7 +2968,7 @@ def _read_skin_influences(package, package_dir, skin):
     ]
 
 
-def _apply_skin(obj, primitive, armatures, package, package_dir, root):
+def _apply_skin(obj, primitive, armatures, package, package_dir, root, joint_local=False):
     """Attach a Blender Armature modifier + vertex groups so the mesh deforms
     with bone pose changes. Called from _make_objects after the mesh object
     exists. No-op when the primitive has no Skin or the referenced skeleton
@@ -2241,15 +3011,24 @@ def _apply_skin(obj, primitive, armatures, package, package_dir, root):
     # Keep the overwhelmingly common identity-root path bit-for-bit on its old
     # object matrix; besides compatibility, this avoids needless B @ inverse(B)
     # floating-point churn.
-    if armature_obj.matrix_world != root:
-        obj.matrix_world = armature_obj.matrix_world @ root.inverted() @ obj.matrix_world
+    if joint_local:
+        # Preflight proves identity node/root placement for this representation.
+        # Put the shared source-to-Blender basis on the armature exactly once.
+        # Preserving an independently decomposed mesh world through B^-1 * B
+        # needlessly gives the modifier two slightly different float rotations;
+        # their cancellation measurably perturbs the larger DS planar models.
+        obj.parent = armature_obj
+        obj.parent_type = 'OBJECT'
+        obj.matrix_parent_inverse = Matrix.Identity(4)
+        obj.matrix_basis = Matrix.Identity(4)
+    else:
+        if armature_obj.matrix_world != root:
+            obj.matrix_world = armature_obj.matrix_world @ root.inverted() @ obj.matrix_world
 
-    # Parent + ARMATURE modifier. Preserve the corrected mesh world after
-    # parenting; otherwise Blender composes parent.world @ child.basis and the
-    # armature placement/basis would be applied a second time.
-    obj.parent = armature_obj
-    obj.parent_type = 'OBJECT'
-    obj.matrix_parent_inverse = armature_obj.matrix_world.inverted()
+        # Ordinary rigs preserve their corrected mesh world after parenting.
+        obj.parent = armature_obj
+        obj.parent_type = 'OBJECT'
+        obj.matrix_parent_inverse = armature_obj.matrix_world.inverted()
     mod = obj.modifiers.new(name="Armature", type='ARMATURE')
     mod.object = armature_obj
     mod.use_vertex_groups = True
@@ -2344,10 +3123,12 @@ def _make_objects(
             primitive,
             len(vertices),
             colour_pulse_channels)
-        # A frame-zero key may be normalized while a later pulse key is
-        # overbright. Allocate float-backed Color up front so the modifier's
-        # animated values cannot be clamped by an existing BYTE_COLOR layer.
-        _assign_colors(mesh, colors, force_float=bool(pulse_codes))
+        skin_skeleton_index = (primitive.get("Skin") or {}).get("SkeletonIndex", -1)
+        skeletons = manifest.get("Skeletons", [])
+        is_joint_local = (isinstance(skin_skeleton_index, int) and
+                          0 <= skin_skeleton_index < len(skeletons) and
+                          skeletons[skin_skeleton_index].get("BindMode") == _JOINT_LOCAL_BIND_MODE)
+        _assign_colors(mesh, colors)
         has_colour_pulses = _assign_colour_pulse_attribute(mesh, pulse_codes)
         if (has_colour_pulses and manifest.get("SourceKind") == "Psx" and material is not None and
                 not any(node.bl_idname == "ShaderNodeTexImage" for node in material.node_tree.nodes)):
@@ -2396,7 +3177,7 @@ def _make_objects(
         _apply_morph_targets(
             obj, mesh, package, package_dir, primitive, node.get("MeshIndex", -1))
         if armatures:
-            _apply_skin(obj, primitive, armatures, package, package_dir, root)
+            _apply_skin(obj, primitive, armatures, package, package_dir, root, joint_local=is_joint_local)
         created.append(obj)
 
     return created
@@ -2495,7 +3276,7 @@ def _bind_strip_action_slot(strip, action):
             pass
 
 
-def _make_animations(manifest, armatures, package, package_dir):
+def _make_animations(manifest, armatures, package, package_dir, joint_local_bindings=None):
     """Build a Blender Action per ModelAnimation, with FCurves per channel.
 
     Animation values are absolute local pose transforms (glTF replacement
@@ -2511,18 +3292,28 @@ def _make_animations(manifest, armatures, package, package_dir):
 
     The conversion is the same rigid-bind equation used by Blender's glTF
     importer. For PSX, whose edit rotation is identity, it reduces exactly to
-    the previous rest-translation subtraction."""
+    the previous rest-translation subtraction. Explicit joint-local rigs have
+    identity edit rests and therefore retain their original channel values."""
     animations = manifest.get("Animations", [])
     if not animations:
         return
 
     scene_fps = bpy.context.scene.render.fps
     skeletons = manifest.get("Skeletons", [])
+    joint_local_bindings = joint_local_bindings or {}
     actions_per_armature = {}
 
     for animation in animations:
         action_name = animation.get("Name") or "animation"
         action = bpy.data.actions.new(name=action_name)
+        native_pose = animation.get("NativePspPose")
+        if native_pose is not None:
+            # Persist data, not executable callbacks. These ordinary FCurves
+            # still use normalized endpoints; full affine Blender playback is
+            # a separate consumer and must not be implied by payload retention.
+            action["neversoft_psp_native_pose"] = json.dumps(native_pose, separators=(',', ':'), allow_nan=False)
+            action["neversoft_psp_native_skeleton"] = animation["NativePspSkeletonIndex"]
+            action["neversoft_pose_fidelity"] = "portable_normalized_endpoint_approximation"
         fcurve_target = _get_action_fcurve_container(action)
         action_used_by_armature = set()
 
@@ -2548,15 +3339,24 @@ def _make_animations(manifest, armatures, package, package_dir):
 
             bone_name = bone_names[bone_index]
             property_name = channel.get("Property", "")
-            data_path, component_indices = _resolve_channel_data_path(bone_name, property_name, value_stride)
+            data_path, component_indices = _resolve_channel_data_path(
+                bone_name, property_name, value_stride,
+                escape_name=skeleton_index in joint_local_bindings)
             if data_path is None:
                 continue
 
-            edit_translation, edit_rotation, _bind_scale = _bone_bind_local_trs(
-                skeletons, skeleton_index, bone_index)
-            values = _channel_values_in_pose_basis(
-                property_name, values, key_count, value_stride,
-                edit_translation, edit_rotation)
+            interpolation = 'LINEAR'
+            if skeleton_index in joint_local_bindings:
+                # These are the original absolute TRS arrays in an identity edit
+                # basis. Keep them verbatim, including quaternion signs and zeros.
+                if channel["Interpolation"] == "Step":
+                    interpolation = 'CONSTANT'
+            else:
+                edit_translation, edit_rotation, _bind_scale = _bone_bind_local_trs(
+                    skeletons, skeleton_index, bone_index)
+                values = _channel_values_in_pose_basis(
+                    property_name, values, key_count, value_stride,
+                    edit_translation, edit_rotation)
 
             for component_index, value_offset in component_indices:
                 fcurve = fcurve_target.fcurves.new(data_path=data_path, index=component_index)
@@ -2565,7 +3365,7 @@ def _make_animations(manifest, armatures, package, package_dir):
                     frame = times[key_i] * scene_fps
                     value = values[key_i * value_stride + value_offset]
                     fcurve.keyframe_points[key_i].co = (frame, value)
-                    fcurve.keyframe_points[key_i].interpolation = 'LINEAR'
+                    fcurve.keyframe_points[key_i].interpolation = interpolation
                 fcurve.update()
 
             action_used_by_armature.add(skeleton_index)
@@ -2734,11 +3534,15 @@ def _get_action_fcurve_container(action, id_type='OBJECT'):
     return action
 
 
-def _resolve_channel_data_path(bone_name, property_name, value_stride):
+def _resolve_channel_data_path(bone_name, property_name, value_stride, escape_name=False):
     """Return (fcurve_data_path, [(array_index, value_buffer_offset), ...]).
 
     IR stores rotation as (X, Y, Z, W) per glTF; Blender's
     rotation_quaternion array indexing is (W, X, Y, Z) — remap accordingly."""
+    if escape_name:
+        # Names are identifiers inside an RNA string literal, not raw path text.
+        # Scope the corrected escaping to the explicit joint-local contract.
+        bone_name = bpy.utils.escape_identifier(bone_name)
     if property_name == "Rotation" and value_stride == 4:
         return (
             f'pose.bones["{bone_name}"].rotation_quaternion',
@@ -2755,6 +3559,44 @@ def _resolve_channel_data_path(bone_name, property_name, value_stride):
             [(0, 0), (1, 1), (2, 2)],
         )
     return (None, None)
+
+
+def _configure_joint_local_timeline(armatures, joint_local_bindings):
+    """Expose the complete marked clips on Blender's timeline without changing FPS.
+
+    FCurve coordinates are already float32 source-seconds * scene-FPS. Read
+    their actual saved extent, not a rounded source frame count. Ordinary-only
+    documents and animation-free authored-bind exports retain their old range.
+    """
+    if not any(index in joint_local_bindings and obj is not None and
+               obj.animation_data is not None and obj.animation_data.action is not None
+               for index, (obj, _names) in enumerate(armatures)):
+        return
+    actions = set()
+    for obj, _names in armatures:
+        if obj is None or obj.animation_data is None:
+            continue
+        animation_data = obj.animation_data
+        if animation_data.action is not None:
+            actions.add(animation_data.action)
+        for track in animation_data.nla_tracks:
+            for strip in track.strips:
+                if strip.action is not None:
+                    actions.add(strip.action)
+    if not actions:
+        return
+    first = min(float(action.frame_range[0]) for action in actions)
+    last = max(float(action.frame_range[1]) for action in actions)
+    if not math.isfinite(first) or not math.isfinite(last):
+        raise RuntimeError("Joint-local animation has a nonfinite timeline extent.")
+    scene = bpy.context.scene
+    start, end = math.floor(first), max(math.floor(first) + 1, math.ceil(last))
+    if (start < scene.bl_rna.properties['frame_start'].hard_min or
+            end > scene.bl_rna.properties['frame_end'].hard_max):
+        raise RuntimeError("Joint-local animation exceeds Blender's supported timeline range.")
+    scene.frame_start = start
+    scene.frame_end = end
+    scene.frame_set(start, subframe=first - start)
 
 
 def _apply_scene_metadata(manifest):
@@ -2780,13 +3622,14 @@ def _apply_scene_metadata(manifest):
 def main():
     manifest, package, package_dir = _load_package()
     blend_path = manifest["BlendPath"]
+    joint_local_bindings = _validated_joint_local_bindings(manifest, package, package_dir)
 
     _clear_scene()
     _apply_scene_metadata(manifest)
     root = _root_matrix(manifest)
     colour_pulse_channels = _validated_colour_pulse_channels(manifest)
     materials = _make_materials(manifest, package, package_dir)
-    armatures = _make_armatures(manifest, root)
+    armatures = _make_armatures(manifest, root, joint_local_bindings)
     _make_cameras(manifest, armatures)
     _make_objects(
         manifest,
@@ -2796,7 +3639,8 @@ def main():
         root,
         armatures,
         colour_pulse_channels=colour_pulse_channels)
-    _make_animations(manifest, armatures, package, package_dir)
+    _make_animations(manifest, armatures, package, package_dir, joint_local_bindings)
+    _configure_joint_local_timeline(armatures, joint_local_bindings)
 
     output_dir = os.path.dirname(blend_path)
     if output_dir:

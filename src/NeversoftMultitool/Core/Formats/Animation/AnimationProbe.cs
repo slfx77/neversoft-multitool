@@ -13,6 +13,9 @@ internal sealed record AnimationProbe(
     bool MatchesSkeleton,
     int? FrameCount = null)
 {
+    /// <summary>Exact physical Remix CUT camera-segment index; never a bone-count inference.</summary>
+    internal int? PspCutSegmentIndex { get; init; }
+
     /// <summary>
     ///     Reclassifies a cached probe when the active animation-source rig
     ///     changes. Unknown counts remain eligible, matching discovery behavior.

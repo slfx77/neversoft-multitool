@@ -214,4 +214,38 @@ public sealed class SkeletonFileTests(TestPaths paths)
         var ps2Skeleton = Ps2SkeletonFile.Parse(data);
         Assert.True(ps2Skeleton.Bones.Length > 0);
     }
+
+    [Fact]
+    public void TryParseCutsceneThugFormat_AdmitsOnlyTheExactDroppedChecksumLayout()
+    {
+        var cutscene = BuildOneBoneCutsceneSkeleton();
+        Assert.True(SkeletonFile.TryParseCutsceneThugFormat(cutscene, out var parsed));
+        Assert.Single(parsed.Bones);
+
+        var standalone = new byte[cutscene.Length + sizeof(uint)];
+        BitConverter.GetBytes(0x222756D5u).CopyTo(standalone, 0);
+        cutscene.CopyTo(standalone, sizeof(uint));
+        Assert.Single(SkeletonFile.Parse(standalone).Bones);
+        Assert.False(SkeletonFile.TryParseCutsceneThugFormat(standalone, out _));
+
+        var wrongFlags = (byte[])cutscene.Clone();
+        BitConverter.GetBytes(1).CopyTo(wrongFlags, 4);
+        Assert.False(SkeletonFile.TryParseCutsceneThugFormat(wrongFlags, out _));
+
+        Assert.False(SkeletonFile.TryParseCutsceneThugFormat(cutscene[..^1], out _));
+    }
+
+    private static byte[] BuildOneBoneCutsceneSkeleton()
+    {
+        const uint root = 0x10203040;
+        var data = new byte[12 + 44];
+        BitConverter.GetBytes(2).CopyTo(data, 0);
+        BitConverter.GetBytes(0).CopyTo(data, 4);
+        BitConverter.GetBytes(1).CopyTo(data, 8);
+        BitConverter.GetBytes(root).CopyTo(data, 12);
+        BitConverter.GetBytes(0u).CopyTo(data, 16);
+        BitConverter.GetBytes(root).CopyTo(data, 20);
+        BitConverter.GetBytes(1f).CopyTo(data, 36);
+        return data;
+    }
 }

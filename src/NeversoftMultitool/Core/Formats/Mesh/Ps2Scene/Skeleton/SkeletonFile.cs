@@ -134,7 +134,7 @@ public static class SkeletonFile
     ///     Gated exactly (version==2, flags==0, size==12+N×44) so it can't shadow the
     ///     standalone format, whose first field is a non-2 checksum.
     /// </summary>
-    private static bool TryParseCutsceneThugFormat(byte[] data, out Ps2Skeleton skeleton)
+    internal static bool TryParseCutsceneThugFormat(byte[] data, out Ps2Skeleton skeleton)
     {
         skeleton = null!;
 
@@ -201,7 +201,12 @@ public static class SkeletonFile
 
             if (parentIndex >= 0)
             {
-                Matrix4x4.Invert(inverseBindMatrices[parentIndex], out var parentForward);
+                if (!Matrix4x4.Invert(inverseBindMatrices[parentIndex], out var parentForward)
+                    || !IsFinite(parentForward))
+                {
+                    throw new InvalidDataException(
+                        $"Bone {i} parent neutral transform is singular or non-finite");
+                }
                 neutralPoseMatrix *= parentForward;
 
                 neutralPoseMatrix.M14 = 0f;
@@ -210,7 +215,16 @@ public static class SkeletonFile
                 neutralPoseMatrix.M44 = 1f;
             }
 
-            Matrix4x4.Invert(neutralPoseMatrix, out var inverseBind);
+            // Finite serialized components can still produce a singular matrix
+            // or overflow during hierarchy composition. Never publish NaN binds
+            // or repair the authored quaternion by normalizing it.
+            if (!IsFinite(neutralPoseMatrix)
+                || !Matrix4x4.Invert(neutralPoseMatrix, out var inverseBind)
+                || !IsFinite(inverseBind))
+            {
+                throw new InvalidDataException(
+                    $"Bone {i} neutral transform is singular or non-finite");
+            }
             inverseBindMatrices[i] = inverseBind;
 
             bones[i] = new Ps2Bone
@@ -229,6 +243,16 @@ public static class SkeletonFile
 
         return new Ps2Skeleton { Version = version, Flags = flags, Bones = bones };
     }
+
+    private static bool IsFinite(Matrix4x4 value) =>
+        float.IsFinite(value.M11) && float.IsFinite(value.M12)
+        && float.IsFinite(value.M13) && float.IsFinite(value.M14)
+        && float.IsFinite(value.M21) && float.IsFinite(value.M22)
+        && float.IsFinite(value.M23) && float.IsFinite(value.M24)
+        && float.IsFinite(value.M31) && float.IsFinite(value.M32)
+        && float.IsFinite(value.M33) && float.IsFinite(value.M34)
+        && float.IsFinite(value.M41) && float.IsFinite(value.M42)
+        && float.IsFinite(value.M43) && float.IsFinite(value.M44);
 
     private static uint[] ReadUInt32Array(BinaryReader r, int count)
     {
