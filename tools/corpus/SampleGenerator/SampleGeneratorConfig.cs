@@ -159,6 +159,13 @@ internal static class SampleGeneratorConfig
         ("Tony Hawks Underground 2 (2004-10-4, Windows - Final)", null, BuildMode.Msi),
         ("Tony Hawk's American Wasteland (2006-2-6, PC - Final)", null, BuildMode.Msi),
 
+        // GBC cartridge variants: use --gbc-archive for explicit ZIP import with
+        // ROM/header validation and original-package provenance. No build dates
+        // are invented from download filenames or header fields.
+        ("Tony Hawk's Pro Skater (GBC - Variants)", null, BuildMode.Directory),
+        ("Tony Hawk's Pro Skater 2 (GBC - Variants)", null, BuildMode.Directory),
+        ("Tony Hawk's Pro Skater 3 (GBC - Variants)", null, BuildMode.Directory),
+
         // GBA carts (.gba flat ARM7TDMI ROM images, mirrored verbatim — no ROM
         // filesystem exists to extract; dates are the US release dates, the
         // headers carry none). Vicarious Visions' software-3D handheld line,

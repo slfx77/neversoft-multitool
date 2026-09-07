@@ -1,0 +1,40 @@
+# Mobile corpus scope and identification
+
+This corpus covers Tony Hawk title families through **Tony Hawk's Proving Ground**, including adaptations developed for other platforms. The cutoff follows the title, rather than the release date of each port. N-Gage and Zodiac builds are in scope. **Disney's Extreme Skate Adventure is also in the project's scope**, but is deferred during this mobile implementation pass. Importing and organizing a package establishes a research sample; it does not establish support for decoding its game assets.
+
+## Title and platform categories
+
+| Supplied material | Category | Identification notes |
+| --- | --- | --- |
+| Native `TonyHawk4` JARs | Pro Skater 4 / J2ME | Preserve the package's own name. Do not infer a Street or Vert edition from the abbreviated filename alone. |
+| Underground JARs | Underground / J2ME | Keep device and package variants distinguishable. |
+| Underground Level Pack JARs | Underground Level Pack / J2ME | The supplied metadata identifies a level pack. It is not evidence of an Underground 2 package. |
+| American Wasteland JARs | American Wasteland / J2ME | A mobile adaptation within the title cutoff. |
+| Project 8 JARs | Project 8 / J2ME | A mobile adaptation within the title cutoff. |
+| Downhill Jam and Downhill Jam 3D JARs | Downhill Jam / J2ME | Retain the 3D label and device distinctions as variant information. The label alone does not establish a separate game. |
+| Downhill Jam II mod | Downhill Jam / modified package | Preserve the supplied mod designation; do not promote it to an official sequel. |
+| Proving Ground JARs | Proving Ground / J2ME | Included even though contemporary coverage dates this mobile adaptation to 2008. |
+| Tony Hawk, Tony Hawk 2, and Tony Hawk 3 MeBoy JARs | Excluded / unofficial emulator wrappers | Inspection identified wrappers containing Game Boy ROMs. These repackaged JARs are outside scope and need not be retained. |
+| Pro Skater ZIP containing N-Gage files | Pro Skater / N-Gage | Classify by the files inside the ZIP, preserving the supplied version label. |
+| Pro Skater 4 Zodiac ZIP | Pro Skater 4 / Zodiac | A distinct platform build, separate from J2ME packages. |
+| Disney's Extreme Skate Adventure ISO material | Project scope / deferred | Retain as a candidate for a later pass; this mobile import does not establish Disney asset compatibility. |
+
+**Tony Hawk: VERT is excluded**, as requested: it is a separate 2009 title beyond Proving Ground. It should not be confused with the older Pro Skater mobile Vert edition. Tony Jaa packages are unrelated and excluded. The unofficial MeBoy wrappers are also excluded; their presence does not establish native J2ME adaptations of Pro Skater 1–3.
+
+No Underground 2 package was identified in the supplied collection. This describes the collection inspected here and makes no claim about whether every mobile edition is globally lost or preserved.
+
+## Evidence and uncertainty
+
+- Nokia's own May 2003 announcement names **Tony Hawk's Pro Skater for N-Gage** and identifies its collaboration with Activision and Ideaworks3D. The [Nokia announcement](https://www.globenewswire.com/news-release/2003/05/14/1846566/0/en/nokia-announces-blockbuster-activision-title-for-nokia-n-gage-tm-game-deck.html) and [game manual](https://allaboutsymbian.com/images/ngage/manuals/User%20Manual%20TonyHawksProSkater.pdf) support the title and platform identity.
+- The [GameSpot Zodiac review](https://www.gamespot.com/reviews/tony-hawks-pro-skater-4-review/1900-6101435/) describes Semi Logic's port of Vicarious Visions' Game Boy Advance Pro Skater 4. Shared ancestry does not make the Zodiac files interchangeable with GBA files.
+- [Pocket Gamer's August 2008 announcement](https://www.pocketgamer.com/tony-hawks-proving-ground/tony-hawks-proving-ground-ollies-onto-mobile/) describes In-Fusio's mobile Proving Ground as an adaptation of the preceding year's console title. A strict 2007 package-release cutoff would incorrectly exclude it.
+- The [November 2009 Java review of VERT](https://www.pocketgamer.com/tony-hawk-vert/review/) identifies the Glu game as a new entry. The year is sufficient for the scope decision; no exact release day is assigned here.
+- [JAMDAT's September 2004 filing](https://www.sec.gov/Archives/edgar/data/1135271/000104746904029500/a2142022zs-1a.htm) lists **Tony Hawk's Pro Skater: Street** with a 2003 introduction year and **Tony Hawk's Pro Skater: Vert** with a 2002 introduction year. Historical naming varies, so this does not assign an ambiguous local `TonyHawk4` package to either edition.
+
+## Preservation and implementation boundary
+
+For accepted samples, retain original package names, source locations, manifest metadata, and content hashes. Exact byte duplicates can share one stored package while retaining every source reference. Different bytes remain separate variants even when titles and version strings match: handset resources, language, runtime requirements, modifications, and packaging can differ.
+
+Flag unreadable packages for review rather than treating failed extraction as an empty game. ZIP/JAR expansion exposes files for investigation; it does not decode proprietary resources or demonstrate that a package runs. Native J2ME resources, N-Gage files, and Zodiac databases require separate format investigation before asset decoder support is claimed.
+
+Existing Pro Skater 4 readers may be useful when Disney is investigated. The repository currently documents [PRE/PRX archives, textures, meshes, collision, and scripts](../../../../README.md) for Tony Hawk builds, but this pass found no Disney-specific support documentation or tests. Partial compatibility remains unverified until Disney samples are checked against the relevant readers.
