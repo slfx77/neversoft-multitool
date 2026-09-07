@@ -21,6 +21,11 @@ internal static class FormatProbeArchive
             ".bon" => ProbeBonArchive(filePath),
             ".pak" => ProbePakArchive(filePath),
             ".apk" => ProbePakArchive(filePath),
+            ".jar" => ProbeMobileArchive(JarArchive.IsJar(filePath), "JAR package"),
+            ".raw" => ProbeMobileArchive(J2meResourceArchive.IsArchive(filePath), "J2ME resource bundle"),
+            ".dat" => ProbeMobileArchive(ZodiacArchive.IsArchive(filePath), "Zodiac THSL archive"),
+            ".0" => ProbeMobileArchive(JamdatArchive.IsArchive(filePath), "JAMDAT split bundle"),
+            ".dz" => ProbeMobileArchive(DtrzArchive.IsArchive(filePath), "N-Gage DTRZ archive"),
             ".zip" => QZipArchive.IsZip(filePath)
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "QTex ZIP")
                 : new FormatProbe.FormatProbeResult(
@@ -60,13 +65,17 @@ internal static class FormatProbeArchive
 
     private static FormatProbe.FormatProbeResult ProbeWadArchive(string filePath)
     {
-        return File.Exists(WadArchive.GetHedPath(filePath))
+        return WadArchive.HasCompanionIndex(filePath)
             ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "WAD Archive")
             : new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported,
                 "WAD Archive",
                 "Companion HED file not found");
     }
+
+    private static FormatProbe.FormatProbeResult ProbeMobileArchive(bool valid, string name) =>
+        new(valid ? FormatProbe.FormatSupport.Supported : FormatProbe.FormatSupport.Unsupported,
+            name, valid ? null : "No validated mobile archive table found.");
 
     private static FormatProbe.FormatProbeResult ProbeCompressedPreArchive(string filePath)
     {

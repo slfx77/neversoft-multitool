@@ -450,7 +450,7 @@ public class CutArchiveTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void WgtVersion1Members_TypedCutCorpus_ParseStrictlyAndMatchLoosePayloads()
+    public void CompiledWgtMembers_TypedCutCorpus_ParseStrictlyAndMatchLoosePayloads()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
 
@@ -474,31 +474,53 @@ public class CutArchiveTests(TestPaths paths)
 
         Assert.Equal(8, loosePayloadSha256.Count);
 
+        var looseVersion2PayloadSha256 = paths
+            .FindSampleFiles(Thug2Ps2Build, "*.wgt.ps2")
+            .Select(path => CutsceneWeightMapFile.Parse(
+                File.ReadAllBytes(path), CutsceneWeightMapPlatform.Ps2))
+            .Select(static document => document.SerializedSha256)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Equal(4, looseVersion2PayloadSha256.Count);
+
         var thug2Ps2 = paths.FindSampleFiles(Thug2Ps2Build, "*.cut.ps2")
             .Order(StringComparer.Ordinal)
             .ToArray();
-        var rejectedVersion2 = 0;
+        var version2Containers = 0;
+        var version2Members = 0;
+        long version2Bytes = 0;
+        long version2Vertices = 0;
+        var version2PayloadSha256 = new HashSet<string>(StringComparer.Ordinal);
         foreach (var cutPath in thug2Ps2)
         {
             Assert.True(CutArchive.IsCut(cutPath), $"CUT probe rejected {cutPath}");
             var data = File.ReadAllBytes(cutPath);
-            foreach (var entry in CutArchive.GetFileList(cutPath).Where(static entry =>
-                         entry.Name.EndsWith(".wgt.ps2", StringComparison.OrdinalIgnoreCase)))
+            var wgtEntries = CutArchive.GetFileList(cutPath).Where(static entry =>
+                    entry.Name.EndsWith(".wgt.ps2", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            if (wgtEntries.Length > 0)
+                version2Containers++;
+            foreach (var entry in wgtEntries)
             {
                 var payload = data.AsSpan(
                     checked((int)entry.Offset), checked((int)entry.Size)).ToArray();
-                Assert.True(payload.Length >= 8);
-                Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(payload));
-                var count = BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4));
-                Assert.True(count >= 0);
-                Assert.Equal(checked(8L + 19L * count), payload.Length);
-                Assert.Throws<InvalidDataException>(() =>
-                    CutsceneWeightMapFile.Parse(payload, CutsceneWeightMapPlatform.Ps2));
-                rejectedVersion2++;
+                var document = CutsceneWeightMapFile.Parse(
+                    payload, CutsceneWeightMapPlatform.Ps2);
+                Assert.Equal(2u, document.Version);
+                Assert.All(document.Vertices, static vertex =>
+                    Assert.NotNull(vertex.Version2UnknownLeadingRawWord));
+                Assert.Contains(document.SerializedSha256, looseVersion2PayloadSha256);
+                version2PayloadSha256.Add(document.SerializedSha256);
+                version2Members++;
+                version2Bytes += payload.Length;
+                version2Vertices += document.Vertices.Length;
             }
         }
 
-        Assert.Equal(40, rejectedVersion2);
+        Assert.Equal(10, version2Containers);
+        Assert.Equal(40, version2Members);
+        Assert.Equal(654_300, version2Bytes);
+        Assert.Equal(34_420, version2Vertices);
+        Assert.Equal(4, version2PayloadSha256.Count);
 
         var bare = paths.FindSampleFiles(ThugPs2Build, "*.cut")
             .Where(static path => path.EndsWith(".cut", StringComparison.OrdinalIgnoreCase))

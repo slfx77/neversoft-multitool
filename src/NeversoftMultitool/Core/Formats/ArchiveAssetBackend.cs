@@ -19,7 +19,9 @@ public sealed class ArchiveAssetBackend
     [
         ArchiveAssetType.Wad, ArchiveAssetType.Pre, ArchiveAssetType.CompressedPre,
         ArchiveAssetType.Pkr, ArchiveAssetType.Pak, ArchiveAssetType.N64, ArchiveAssetType.Nds,
-        ArchiveAssetType.Gob, ArchiveAssetType.Sdat, ArchiveAssetType.Gba
+        ArchiveAssetType.Gob, ArchiveAssetType.Sdat, ArchiveAssetType.Gba,
+        ArchiveAssetType.Jar, ArchiveAssetType.J2meResource, ArchiveAssetType.Zodiac, ArchiveAssetType.Jamdat,
+        ArchiveAssetType.Dtrz
     ];
 
     private ArchiveAssetBackend(IArchiveFileSystem fileSystem)
@@ -47,11 +49,28 @@ public sealed class ArchiveAssetBackend
     /// </summary>
     public static ArchiveAssetBackend? TryOpen(string path)
     {
+        return TryOpenCore(path, includeCut: false);
+    }
+
+    /// <summary>
+    ///     Opens the ordinary tab-enumerable archive set plus CUT containers.
+    ///     CUT is opt-in because most tabs intentionally treat cutscene members
+    ///     as one higher-level asset; mesh scanning needs their exact local
+    ///     skin/skeleton ownership table.
+    /// </summary>
+    public static ArchiveAssetBackend? TryOpenIncludingCut(string path)
+    {
+        return TryOpenCore(path, includeCut: true);
+    }
+
+    private static ArchiveAssetBackend? TryOpenCore(string path, bool includeCut)
+    {
         var fs = ArchiveFileSystem.TryOpen(path);
         if (fs == null)
             return null;
 
-        if (!LegacyEnumerableTypes.Contains(fs.Type))
+        if (!LegacyEnumerableTypes.Contains(fs.Type)
+            && !(includeCut && fs.Type == ArchiveAssetType.Cut))
         {
             fs.Dispose();
             return null;

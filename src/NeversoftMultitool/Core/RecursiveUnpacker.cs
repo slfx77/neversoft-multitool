@@ -111,6 +111,21 @@ public static class RecursiveUnpacker
             case ".zip" when QZipArchive.IsZip(archivePath):
                 QZipArchive.ExtractFiles(archivePath, outputDir, null, ct);
                 break;
+            case ".jar" when JarArchive.IsJar(archivePath):
+                JarArchive.ExtractFiles(archivePath, outputDir, null, ct);
+                break;
+            case ".raw" when J2meResourceArchive.IsArchive(archivePath):
+                J2meResourceArchive.ExtractFiles(archivePath, outputDir, null, ct);
+                break;
+            case ".dat" when ZodiacArchive.IsArchive(archivePath):
+                ZodiacArchive.ExtractFiles(archivePath, outputDir, null, ct);
+                break;
+            case ".0" when JamdatArchive.IsArchive(archivePath):
+                JamdatArchive.ExtractFiles(archivePath, outputDir, null, ct);
+                break;
+            case ".dz" when DtrzArchive.IsArchive(archivePath):
+                DtrzArchive.ExtractFiles(archivePath, outputDir, null, ct);
+                break;
             case ".cut" when CutArchive.IsCut(archivePath):
                 CutArchive.ExtractFiles(archivePath, outputDir, null, ct);
                 break;

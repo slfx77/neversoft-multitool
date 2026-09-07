@@ -41,6 +41,22 @@ public static class ArchiveFileSystem
         if (type == ArchiveAssetType.Gob)
             return TryOpenGob(path);
 
+        if (type is ArchiveAssetType.Jar or ArchiveAssetType.Jamdat)
+        {
+            try
+            {
+                if (type == ArchiveAssetType.Jar)
+                    return JarArchiveFileSystem.Open(path);
+                var data = JamdatArchive.ReadData(path);
+                return new BufferArchiveFileSystem(data, path, path, type.Value, 0,
+                    JamdatArchive.GetFileList(data), null, () => JamdatArchive.ReadData(path), null, null);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or NotSupportedException)
+            {
+                return null;
+            }
+        }
+
         // X360 compression-wrapped paks have no on-disk byte ranges — entry offsets
         // address the decompressed image, so they browse through materialized
         // buffers (the same backend nested paks use) instead of the disk-backed
@@ -85,6 +101,9 @@ public static class ArchiveFileSystem
                 ArchiveAssetType.Ddx => DdxArchive.GetFileList(path),
                 ArchiveAssetType.Bon => BonArchive.GetFileList(path),
                 ArchiveAssetType.Zip => QZipArchive.GetFileList(path),
+                ArchiveAssetType.J2meResource => J2meResourceArchive.GetFileList(path),
+                ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(path),
+                ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(path),
                 ArchiveAssetType.Cut => CutArchive.GetFileList(path),
                 // NDS Nitro FS entries are plain contiguous byte ranges, so the
                 // disk-backed backend serves them like any other range archive.
@@ -128,6 +147,18 @@ public static class ArchiveFileSystem
         if (type == null)
             return null;
 
+        if (type == ArchiveAssetType.Jar)
+        {
+            try
+            {
+                return JarArchiveFileSystem.Open(data, displayPath, containerPath, nestingDepth, parent);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or NotSupportedException)
+            {
+                return null;
+            }
+        }
+
         // A nested GOB is the .gob blob plus the sibling .gfc the parent supplied as
         // its companion; with no index there is nothing to enumerate.
         if (type == ArchiveAssetType.Gob)
@@ -155,6 +186,9 @@ public static class ArchiveFileSystem
                 ArchiveAssetType.Pkr => PkrArchive.GetFileList(data),
                 ArchiveAssetType.Pak => PakArchive.GetFileList(data, companionData != null, entryName),
                 ArchiveAssetType.Sdat => SdatArchive.BuildFileList(data),
+                ArchiveAssetType.J2meResource => J2meResourceArchive.GetFileList(data),
+                ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(data),
+                ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(data),
                 _ => throw new InvalidOperationException()
             };
         }

@@ -24,7 +24,7 @@ internal static class ArchiveEntryDecoder
             ArchiveAssetType.CompressedPre or ArchiveAssetType.Pkr when entry.IsCompressed => entry.CompressedSize,
             // QTex ZIP stores the raw slice length in CompressedSize for STORE
             // and DEFLATE alike.
-            ArchiveAssetType.Zip => entry.CompressedSize,
+            ArchiveAssetType.Zip or ArchiveAssetType.Dtrz => entry.CompressedSize,
             _ => entry.Size
         };
     }
@@ -63,6 +63,7 @@ internal static class ArchiveEntryDecoder
             }
 
             case ArchiveAssetType.Zip when entry.IsCompressed:
+            case ArchiveAssetType.Dtrz when entry.IsCompressed:
             {
                 using var input = new MemoryStream(stored, false);
                 using var deflate = new DeflateStream(input, CompressionMode.Decompress);

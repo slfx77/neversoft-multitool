@@ -10,10 +10,11 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 ///     - Hashed: hash(u32) → offset(u32) → size(u32) ... all-zeros sentinel
 ///     Credit to JayRedFox: https://github.com/JayFoxRox/thps2-tools/blob/master/extract-hed-wad.py
 /// </summary>
-public static class WadArchive
+public static partial class WadArchive
 {
     /// <summary>
-    ///     Gets the companion HED file path for a WAD file.
+    ///     Gets the conventional same-stem HED spelling. Use GetHedPaths for discovery,
+    ///     including actual case and language-indexed stream archives.
     /// </summary>
     public static string GetHedPath(string wadPath)
     {
@@ -27,24 +28,32 @@ public static class WadArchive
     ///     Supports both plaintext HED (null-terminated names) and hashed HED
     ///     (12-byte entries: uint32 hash, uint32 offset, uint32 size).
     /// </summary>
-    public static List<ArchiveEntry> GetFileList(string wadPath)
-    {
-        var hedPath = GetHedPath(wadPath);
-        if (!File.Exists(hedPath))
-            throw new FileNotFoundException($"Companion HED file not found: {hedPath}");
+    public static List<ArchiveEntry> GetFileList(string wadPath) => GetFileList(wadPath, default);
 
-        using var stream = File.OpenRead(hedPath);
+    public static List<ArchiveEntry> GetFileList(string wadPath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var hedPaths = GetHedPaths(wadPath, cancellationToken);
+        if (hedPaths.Count != 1 || !Path.GetFileNameWithoutExtension(hedPaths[0]).Equals(
+                Path.GetFileNameWithoutExtension(wadPath), StringComparison.OrdinalIgnoreCase))
+        {
+            return ReadLanguageIndexUnion(wadPath, hedPaths, cancellationToken);
+        }
+
+        using var stream = File.OpenRead(hedPaths[0]);
         using var reader = new BinaryReader(stream);
 
         var format = DetectHedFormat(stream);
         stream.Position = 0;
 
-        return format switch
+        var entries = format switch
         {
             HedFormat.Ps1Plaintext => ReadPlaintextEntries(reader, stream.Length),
             HedFormat.ThugPlaintext => ReadThugPlaintextEntries(reader, stream.Length),
             _ => ReadHashedEntries(reader, stream.Length)
         };
+        cancellationToken.ThrowIfCancellationRequested();
+        return entries;
     }
 
     /// <summary>
@@ -323,7 +332,7 @@ public static class WadArchive
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var entries = GetFileList(wadPath);
+        var entries = GetFileList(wadPath, token);
         var archiveName = Path.GetFileNameWithoutExtension(wadPath);
         var outputRoot = Path.GetFullPath(outputDir);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(

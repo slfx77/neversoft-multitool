@@ -47,6 +47,19 @@ public sealed class ArchiveAssetSource : AssetSource
         return entry == null ? null : Backend.ReadEntryBytes(entry);
     }
 
+    /// <summary>
+    ///     Reads a companion only when exactly one matching basename belongs to
+    ///     this entry's archive directory. Unlike <see cref="TryReadCompanion(string)" />,
+    ///     this never uses the archive-wide unique-basename fallback.
+    /// </summary>
+    internal byte[]? TryReadSameDirectoryCompanion(string nameWithExtension)
+    {
+        var entry = FindSameDirectoryCompanionEntry(
+            GetEntryBasename(nameWithExtension),
+            out _);
+        return entry == null ? null : Backend.ReadEntryBytes(entry);
+    }
+
     public override byte[]? TryReadCompanion(
         string stem,
         IReadOnlyList<string> extensions,
@@ -64,16 +77,31 @@ public sealed class ArchiveAssetSource : AssetSource
 
     private ArchiveEntry? FindCompanionEntry(string nameWithExtension)
     {
-        var candidates = Backend.FindAllByName(nameWithExtension);
+        var basename = GetEntryBasename(nameWithExtension);
+        var candidates = Backend.FindAllByName(basename);
         if (candidates.Count == 0)
             return null;
 
         // Archives such as THAW DATAP.WAD contain same-named male/female CAS
         // textures. The game resolves those relative to the model directory;
         // a flat first-wins lookup silently binds the other model's texture.
+        var sameDirectory = FindSameDirectoryCompanionEntry(basename, out var foundInDirectory);
+        if (foundInDirectory)
+            return sameDirectory;
+
+        // Preserve the legacy flat fallback only when archive-wide ownership
+        // is unambiguous. Multiple remote matches have no safe first choice.
+        return candidates.Count == 1 ? candidates[0] : null;
+    }
+
+    private ArchiveEntry? FindSameDirectoryCompanionEntry(
+        string basename,
+        out bool foundInDirectory)
+    {
+        foundInDirectory = false;
         var selectedDirectory = GetEntryDirectory(Entry);
         ArchiveEntry? sameDirectory = null;
-        foreach (var candidate in candidates)
+        foreach (var candidate in Backend.FindAllByName(basename))
         {
             if (!string.Equals(
                     GetEntryDirectory(candidate),
@@ -83,17 +111,13 @@ public sealed class ArchiveAssetSource : AssetSource
                 continue;
             }
 
-            if (sameDirectory != null)
+            if (foundInDirectory)
                 return null;
+            foundInDirectory = true;
             sameDirectory = candidate;
         }
 
-        if (sameDirectory != null)
-            return sameDirectory;
-
-        // Preserve the legacy flat fallback only when archive-wide ownership
-        // is unambiguous. Multiple remote matches have no safe first choice.
-        return candidates.Count == 1 ? candidates[0] : null;
+        return sameDirectory;
     }
 
     private static string GetEntryDirectory(ArchiveEntry entry)
@@ -104,5 +128,12 @@ public sealed class ArchiveAssetSource : AssetSource
         var normalized = entry.Name.Replace('\\', '/');
         var separator = normalized.LastIndexOf('/');
         return separator < 0 ? string.Empty : normalized[..separator].Trim('/');
+    }
+
+    private static string GetEntryBasename(string name)
+    {
+        var normalized = name.Replace('\\', '/');
+        var separator = normalized.LastIndexOf('/');
+        return separator < 0 ? normalized : normalized[(separator + 1)..];
     }
 }

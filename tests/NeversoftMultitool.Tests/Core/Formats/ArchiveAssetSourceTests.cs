@@ -147,7 +147,35 @@ public sealed class ArchiveAssetSourceTests
         }
     }
 
-    private static (string WadPath, string TempDir) BuildWadOnDisk(
+    [Fact]
+    public void SameDirectoryCompanionLookup_NeverUsesUniqueRemoteFallback()
+    {
+        var (wadPath, tempDir) = BuildWadOnDisk(
+            ("models/animals/character.skin.ps3", new byte[] { 0x10 }),
+            ("models/other/character.skiv.ps3", new byte[] { 0xF0 }));
+        ArchiveAssetBackend? backend = null;
+
+        try
+        {
+            backend = ArchiveAssetBackend.TryOpen(wadPath);
+            Assert.NotNull(backend);
+
+            var mesh = backend!.FindByPath("models/animals/character.skin.ps3");
+            Assert.NotNull(mesh);
+            var source = new ArchiveAssetSource(backend, mesh!);
+
+            // The general API intentionally preserves its unique remote fallback.
+            Assert.Equal(new byte[] { 0xF0 }, source.TryReadCompanion("character.skiv.ps3"));
+            Assert.Null(source.TryReadSameDirectoryCompanion("character.skiv.ps3"));
+        }
+        finally
+        {
+            backend?.FileSystem.Dispose();
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    internal static (string WadPath, string TempDir) BuildWadOnDisk(
         params (string Name, byte[] Data)[] files)
     {
         var tempDir = Path.Combine(

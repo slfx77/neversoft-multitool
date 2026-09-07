@@ -491,6 +491,8 @@ public static class PakArchive
             Size = length,
             Offset = resolved,
             Crc = nameOnlyCrc,
+            PakTypeHash = fileType,
+            PakAssetChecksum = ReadU32(data, current + 0x0C, bigEndian),
             IsCompressed = hasPab,
             InCompanion = inCompanion
         };
@@ -753,6 +755,8 @@ public static class PakArchive
                 Size = length,
                 Offset = resolved,
                 Crc = nameOnlyCrc,
+                PakTypeHash = fileType,
+                PakAssetChecksum = ReadU32(data, current + 0x0C, bigEndian),
                 InCompanion = inCompanion
             });
 
