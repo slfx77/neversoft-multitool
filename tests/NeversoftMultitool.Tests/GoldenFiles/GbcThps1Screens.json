@@ -1,0 +1,3231 @@
+{
+  "romSha256": "a365aa4da19001f6894ce64ba1cf184e9144362353cdf3db3eae49ac8a8a347c",
+  "reference": "Independent Python metatile expansion, source script/native table transfer ownership and native 2bpp/RGB555 raster. 103 contexts /52 backgrounds; original15 pixel hashes unchanged; 2026-09-06.",
+  "maps": [
+    {
+      "index": 0,
+      "descriptorHex": "0000000000000002",
+      "mapSha256": null,
+      "tilesSha256": null,
+      "attributesSha256": null,
+      "widthTiles": 0,
+      "heightTiles": 0
+    },
+    {
+      "index": 1,
+      "descriptorHex": "0000000000000000",
+      "mapSha256": null,
+      "tilesSha256": null,
+      "attributesSha256": null,
+      "widthTiles": 0,
+      "heightTiles": 0
+    },
+    {
+      "index": 2,
+      "descriptorHex": "0000403f00403e02",
+      "mapSha256": "7b2a642b539d5dfbab3c570de00e4a86ecc5f325410c0b53c99dc347065fa144",
+      "tilesSha256": "3cbf8e88866892bc8b59a56e917e439637695e36f832b242959b118bffa34627",
+      "attributesSha256": "4f9681dc04eaec7a31cd0e3a41d6567163769d62e0a830cb47300566c80781d1",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 3,
+      "descriptorHex": "0070483fc0533e03",
+      "mapSha256": "f0cdc4d7e09efd35271c74d75d18a3659cf593f1e6a9848122604d94f95a90c5",
+      "tilesSha256": "5f06cedf9290c82b07d8082093d823fdf86f9a2135052aae19c13baa712a1c18",
+      "attributesSha256": "e8c3a79ef39920034e4c9a2385a3d40a60d3dc86b52bd2aefe70a26d825f6bbc",
+      "widthTiles": 32,
+      "heightTiles": 32
+    },
+    {
+      "index": 4,
+      "descriptorHex": "003c613d18543d02",
+      "mapSha256": "8b275e3bafcb7d2a0cdb284fbe67a49d8ab51fd3730ac8f3d58eed65f76984b4",
+      "tilesSha256": "44d82df7a16d274f3858e3393d6cece1b79cdc7532eae0d15dc62f1cf47b132e",
+      "attributesSha256": "4a657d8c954f6956247929cf10be5b652592f8f72dbb3dce6680b77fcaf985c7",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 5,
+      "descriptorHex": "00b4403f60423e02",
+      "mapSha256": "f5dd8277860c60f462ad2941b45c019e89e4e2784d5133dba3d0ea63ea7e437d",
+      "tilesSha256": "f0f968e9fe697a894b6da4feb47ef3287e4dbeaec3cef5aa1aa66baf9d8d2774",
+      "attributesSha256": "d88a826d5458aac5cad5334ddec81348b7672f68ebe5d8eb0d984eb74a806b32",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 6,
+      "descriptorHex": "00b0563d00403d02",
+      "mapSha256": "f4b3852aa0493cf4f20b4d5608e7814f99dd797f4f481ae3b87bf33988a52055",
+      "tilesSha256": "fce4f0caa896c1fea2f50e5580378456d93fa38815f0de71b029d80a5397c524",
+      "attributesSha256": "3d74ac44141aa6e47b4f54dff16a0090461e6d4f81d5b659f6ec625b0b6ca783",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 7,
+      "descriptorHex": "0064573d48413d02",
+      "mapSha256": "f5009c15bd8df2b087d82fa9f2e2c3b4d634ad558ba295a238bbde5edd41e1fd",
+      "tilesSha256": "c12e1c85fc4d0ffcbbc0ca58be6eaa0ba3f58ecb5aeecfa5b38376e1a7c5f6ad",
+      "attributesSha256": "21bbbf94f2b7e09a306c3897411ccdc52279f8b07f99b802b679f07c86b0cc66",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 8,
+      "descriptorHex": "0018583d88423d02",
+      "mapSha256": "d41524e11b518e8cb246f4a351ff2d6e3d733eb88679b38f7af83a93af815c31",
+      "tilesSha256": "6059ea1d9b6dc8c610ffaa8db64c7f6905c9ab89ad671f2ca2d704b54a6d9cb1",
+      "attributesSha256": "3306fd050c60546c26031e923fa1028a5efbe7b44d26dd1ab574cf35864eb961",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 9,
+      "descriptorHex": "00cc583dc0433d02",
+      "mapSha256": "e19aade1d5aca82b700bb4ba3587262df778f12764edd741011ebe7bc636218c",
+      "tilesSha256": "20b0b3f78c81bc533ca06422c40661aef801cf9b455525d379b1bc4733cb6e1c",
+      "attributesSha256": "98f0f519f9da607380324205898e6e681ac6404c67b93d43c2cd8a1a69e17bec",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 10,
+      "descriptorHex": "0080593d38453d02",
+      "mapSha256": "45367b64b2fe112263fff048bf3f3735922a69715dc3b1e80ba06be9effc90e4",
+      "tilesSha256": "aad176d05b125d05c4fb0516e2fcfb6e154180a3732767482c6db2387a641cea",
+      "attributesSha256": "ced5a22b0c8f96e793b36be87bfff1ea36c184e2739413371a90dfceb11b321f",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 11,
+      "descriptorHex": "00345a3d78463d02",
+      "mapSha256": "134b752868c7d2bd5b34aa12d4e0432974b34ebd435a085794f94f416917bafc",
+      "tilesSha256": "de6222423f084c9b22cd33d13e56d5986c8ce3cbe57c424c96d87643673e90ba",
+      "attributesSha256": "b7a025bc8df82aa16d2a6569b1fb32e6ad9db732d225e0d0c0d6176bc66897ae",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 12,
+      "descriptorHex": "00e85a3dc8473d02",
+      "mapSha256": "a8d9c7743f2af2fd6a3319cc52532d6ff5ddf75e996b85e8b00601b45796f648",
+      "tilesSha256": "58210d261ac87277a26644229b344fb752a3a7f7b953de00dc88426fa4b3e352",
+      "attributesSha256": "78cfb6ecb1527294672c10344d9cc5afd7844d5ca8f79c5dd39539fcb52bb8dc",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 13,
+      "descriptorHex": "009c5b3d48493d02",
+      "mapSha256": "a094c771969261a28921554c0dbbedc70abdd37c665dd1160b4e8f75df897d65",
+      "tilesSha256": "94fbf1572f9588172bb4a13ad624d7769d6ae59240426b80d4a005a5109bd990",
+      "attributesSha256": "65cbd25e53f896b3cb0cee88d9b9280e09ca1722320a27ad50ff7c2568d14673",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 14,
+      "descriptorHex": "00505c3d784a3d02",
+      "mapSha256": "76a65f430bceb50e5f1d1db304a685af97ac273defa942888cd9b3144affb6f0",
+      "tilesSha256": "53eca56ed02b6ebd80a0f2ff412d6083a2f6c4570403e5e15057a37baf2cb071",
+      "attributesSha256": "7203a76b73c24158047d891cea5617c4c6615d51e41e7207ba12beddc9877387",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 15,
+      "descriptorHex": "00045d3dc04b3d02",
+      "mapSha256": "c8580589ad233a12c23fe16e0a4d7fe2062e7963a51566857f215794cd3f1c06",
+      "tilesSha256": "01b4eb8d7953e796119b88afff0e0ceb7922891136100b49c0d8542eff625762",
+      "attributesSha256": "ceb1c33a253cc3ddd91458d1e0848bddfbbc3a39e7adee4997da7555b2452006",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 16,
+      "descriptorHex": "00b85d3d284d3d02",
+      "mapSha256": "ef58abf833ba6891567b89073a2ae9a22b83c640560cb8681d024dd2fa27a600",
+      "tilesSha256": "3d66559d94fc94c2dd539a8b7ebd5b963a78772d12c163931ab0b65629ccdcd7",
+      "attributesSha256": "54804b2940d39052cb9e7f5c6446e5a0910b5133145f218d44dc452a4d55f416",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 17,
+      "descriptorHex": "006c5e3d784e3d02",
+      "mapSha256": "64ed4749cea79fe83ad085983e433153009e6667c4c611381ebf13af4e556e5d",
+      "tilesSha256": "8dce3122715ba5c926675f5af3b868febe9623bbb01910a3063e03dc79084499",
+      "attributesSha256": "c7140799730222674eca1d0a869631a0128013501dc10eb24548340797f38571",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 18,
+      "descriptorHex": "00205f3d08503d02",
+      "mapSha256": "a77d6245949cca0279e68e0bcf215efcc3e9ce74f017a8046548e27b09d76550",
+      "tilesSha256": "37ff5953db2a2ee3d82a3f9c21635f3532cd4c68acd643a72be52e6919dfc6d6",
+      "attributesSha256": "0cf57ff4d0a20c876373b8d98c288597cf04ed0bcbb6e32e61578d7e7bdce39e",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 19,
+      "descriptorHex": "00d45f3d68513d02",
+      "mapSha256": "071d0c86af4faf08e2cdbdedd62ff44a0fdc053ab7a9043ec99960299a9ad288",
+      "tilesSha256": "39c85f34ca7716581b208ba518a308a84743342d9213fcd8a13db6fdd542ecba",
+      "attributesSha256": "e9591e492862c7d2543a876df0fa6fba11909d938733a3347ff63d7fd6c41170",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 20,
+      "descriptorHex": "0088603dc8523d02",
+      "mapSha256": "ca3102e02a75695fecf450ad61319346ea33916237282958ed086fe03065a953",
+      "tilesSha256": "e5261d808e42e0cbce9fdcee8758edef6af28631a2a04eb89ec46c4b074d1bac",
+      "attributesSha256": "db14fb05991474e462081b97ae437cb069b14648094ccf9362bb2cdfc5cadee1",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 21,
+      "descriptorHex": "0068413f20453e02",
+      "mapSha256": "5acb7ae158546ab8a692b74c159d6d4136ba2d6050ba516bdc1b382bc089ebb0",
+      "tilesSha256": "4b285226a7eea8ec3b6de43ad7cc1e4aa35962c5b9cf5474467e4ecc509f8050",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 22,
+      "descriptorHex": "001c423f30463e02",
+      "mapSha256": "9e6a9ed27a2666d5ac29f92ca8b692544462e121b958e0eaa301b8634fd47090",
+      "tilesSha256": "5fc40058c92db62989a269666fdc445302091320e20085e145134d49b0cce331",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 23,
+      "descriptorHex": "0000000000000002",
+      "mapSha256": null,
+      "tilesSha256": null,
+      "attributesSha256": null,
+      "widthTiles": 0,
+      "heightTiles": 0
+    },
+    {
+      "index": 24,
+      "descriptorHex": "92d0423fb8463e02",
+      "mapSha256": "46b5060924a8912cc903ac0bdf57c1d9e42fafa3ea9f20b14e8b00a582e06703",
+      "tilesSha256": "12b9dd6cfd6550e4ec646cd2ad1ed102ab9c542618de2930182471213fd4ef16",
+      "attributesSha256": "1696dfdfb93e988dfb66146e2d6f72ecab0a7ea98590c4fcca64a12d1e3a34ae",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 25,
+      "descriptorHex": "0000000000000002",
+      "mapSha256": null,
+      "tilesSha256": null,
+      "attributesSha256": null,
+      "widthTiles": 0,
+      "heightTiles": 0
+    },
+    {
+      "index": 26,
+      "descriptorHex": "0000000000000002",
+      "mapSha256": null,
+      "tilesSha256": null,
+      "attributesSha256": null,
+      "widthTiles": 0,
+      "heightTiles": 0
+    },
+    {
+      "index": 27,
+      "descriptorHex": "0060682c78662c02",
+      "mapSha256": "abe137d31916317ab72131d06d1d675339c64bac6895e3e66e928b68d5dcfa27",
+      "tilesSha256": "291fc60c3ce58430ef7b54d8d7565fda456309c129814573bf12ef187c7018ad",
+      "attributesSha256": "1ba1beed6e294735972810b2f367d2f1c9cb3b3ecb728beeff431e7fc9325b68",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 28,
+      "descriptorHex": "0014692c78662c02",
+      "mapSha256": "da196ed0b87dc87a61e7be634b11ba7031e7ee347945486cccb01bedbff352d4",
+      "tilesSha256": "58ff44ba46ef4c56d126494253cbd20466df79fb08eb4ad26278405385b55897",
+      "attributesSha256": "cc7da5130232189bd0f918c0ad026819fb52ace2d0ee9aeef8c6bcb3163b4e02",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 29,
+      "descriptorHex": "0084433f18493e02",
+      "mapSha256": "b4f1f259defa2afe1857cb035310d0f668fc5b98e519c5758c1343257423e62c",
+      "tilesSha256": "91d61d12043d0b7fc91b824608ef4f7bec21beb99f63dd09ae8743ab7b132fbe",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 30,
+      "descriptorHex": "00a0453f604c3e02",
+      "mapSha256": "699783986ddc27c528a9fb22d00f2fa90a06300d09c75e81763daed0254c6f3d",
+      "tilesSha256": "a9d0f19744fe03ce72dea80053cdee427c3773adc3ffe747973fed7f5d458576",
+      "attributesSha256": "2fc3b004ca929077c9a9a3019a49db511fc75e487eb8cfd2492ef17fea895ee0",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 31,
+      "descriptorHex": "0054463f084e3e02",
+      "mapSha256": "1c8f5bcf8ffbd1d82b39df98704b834909ca1b217f234a4c0d92253ebc9bffa1",
+      "tilesSha256": "790093b4cde5e9b486b142257bb25b2433d0965fd50f1b249c36e5154b17c2ac",
+      "attributesSha256": "75e4a1362a74d62a26c362b1d876c35b3c35b51a864b1ff0458a4c4d061d0f34",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 32,
+      "descriptorHex": "0008473fd04f3e02",
+      "mapSha256": "bd7b47e619af93f5cd8d7d56fc537614432b88a4bc4566bd6aaa9d931b99faa0",
+      "tilesSha256": "30a052ea1019b8a0e7c1dfb19a68fd1a4a6e0507ca18d1f6f36ebee1fbdf4d5f",
+      "attributesSha256": "96f3fc233e1ba5e69fed111505d134edd7b137d2bbdb2c5aaef15f46756285c6",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 33,
+      "descriptorHex": "00bc473ff8513e02",
+      "mapSha256": "c9fd9647da2eab7dad151810cf147c13ab614213c507a72d531af804ce23fb4f",
+      "tilesSha256": "9957e2fd43a2ecb2fb4cf8e27013a4b6bbcfc1dc7cba23ceb56d32af74427cf9",
+      "attributesSha256": "bf956530f387bc7914dc0a01933ca8d040bd4d55f5d19f17744a3d8bc28a3b21",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 34,
+      "descriptorHex": "00704a3fe8563e02",
+      "mapSha256": "677ababf46e5e24b9b4042bca96c3466219c3b233b4afc38d258b0da8e64a5e7",
+      "tilesSha256": "7f5b7e98c00a5af030bb460ce2dc69aee742c31f32341df76947958cb6271337",
+      "attributesSha256": "37b81ecb199bb89319db918272c17a9f3b8af4d86c58c792e1b9366602fe11a1",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 35,
+      "descriptorHex": "00244b3f60583e02",
+      "mapSha256": "9c8d3c832167484d67e96830dee929da6f25dd5b3962f4b3cc7796b45d51f18d",
+      "tilesSha256": "ae2233492aa01da79e75b89ee35ec2955408c8153f86e619bb910abb5adea7fd",
+      "attributesSha256": "d561ae1c7ff021c484ac700380fe4a6d0c2691a888725bf67ea3af5a47444199",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 36,
+      "descriptorHex": "00d84b3fa0593e02",
+      "mapSha256": "677ababf46e5e24b9b4042bca96c3466219c3b233b4afc38d258b0da8e64a5e7",
+      "tilesSha256": "d5af071d6a33c48caaa5bd1adf1984719e3fa7e10135d881f3a66f76893f9799",
+      "attributesSha256": "4d2b31a5d67104c71439e134d580079c4a01496fb5cb9aae67d61469c4939242",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 37,
+      "descriptorHex": "008c4c3f185b3e02",
+      "mapSha256": "677ababf46e5e24b9b4042bca96c3466219c3b233b4afc38d258b0da8e64a5e7",
+      "tilesSha256": "85451917a7c4ce0850965f2a411775e78f3b88a202396f301c89f8164874db43",
+      "attributesSha256": "6d79c850a2ba70a5203d27c8dc9c3520a3341f1d39fa54876948ad0786c77399",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 38,
+      "descriptorHex": "00404d3f905c3e02",
+      "mapSha256": "013214ee48ebcb5465e8df9e70c525f07a2ecee7c5f7cfb9ed33c93f0a7e68c3",
+      "tilesSha256": "bf19d6b69d37cc9d5382296a51beef13662047fe88a21ae50d2644eb211e0096",
+      "attributesSha256": "ba37d0b70ce779ba24b035ab0be6e130bafd25496173e4c6d993e4cd50ed4294",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 39,
+      "descriptorHex": "00f44d3f185e3e02",
+      "mapSha256": "90efce79ba1e9514ecc29d5ad7597ca3adb2b66502869c3574b8cb48dc1f7e5e",
+      "tilesSha256": "2af25e9419e333995c1efd2dbc24dc856196c3bb486dbceb3ea4f5824e304f89",
+      "attributesSha256": "8dd09a7087c0061c8fdde2e12f05dbcd23b5c651afeda5aabf6f4f43432345c2",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 40,
+      "descriptorHex": "00a84e3f185e3e02",
+      "mapSha256": "03d1f094c00452571f0c27be7f275ce4289eaf0f80f72a59319561f9d093765b",
+      "tilesSha256": "665554fb419a1cf10f19361f475343543ec974acf052a98eff848c8ebd71aaa9",
+      "attributesSha256": "0545fbd65297914f856d9ddcf16882ba42bb34fe3c30f4274e997a9c6caba5d6",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 41,
+      "descriptorHex": "00c4503ff8613e02",
+      "mapSha256": "3e98508e2a1d44aeafb510ba6b00397dc4ae1d442158173ff95dcef868368527",
+      "tilesSha256": "b2314a054c28f0785e38da254432ec0933b59465c654789a0913a3fe50cdcc89",
+      "attributesSha256": "83ddf864eb64f087f05befe75c1f8e8f3c69ab2c78dedc6c8ebe804f2deea428",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 42,
+      "descriptorHex": "0078513ff8613e02",
+      "mapSha256": "9401b73e916d1e3f7e08fa63f94649816b18c08fa6b180b908ca91c9d2f58395",
+      "tilesSha256": "454b94ee493b5f509e7291981f0fc36694aa31e2ef0898180ab8ce62d106418b",
+      "attributesSha256": "9c8528d2c5faa90ba4d39837e8cdac9fe2f67e22b29850d992e9216e266307b8",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 43,
+      "descriptorHex": "002c523ff8613e02",
+      "mapSha256": "1611afd54ee8a3e94859fc9a50db60df027a5d155d0ffb2937fa7b01b10938cb",
+      "tilesSha256": "4168d5f56058c7a0361afc98fb933745cbe5ae839677603f9925754c6f147a44",
+      "attributesSha256": "f925f78d8305ced209106246d91d2d74a204bb9fa2fe70a3b05f934c17aef0dd",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 44,
+      "descriptorHex": "00e0523ff8613e02",
+      "mapSha256": "e6efdd623da2e4a5c7c9ec62ac1c6570e8df063838de87a110c943c8b8942901",
+      "tilesSha256": "70f46d583bf59459eab2e589349c0ca6d4f23386b001891027a2272f46616af4",
+      "attributesSha256": "9493005f651d48a722e5750924b914e2ed4ca1d59f56436aa00d4c30c5f5d0c5",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 45,
+      "descriptorHex": "005c4f3f88603e02",
+      "mapSha256": "9ef6a718b50d6b7166cd4d11bdb9ff3242156fbe61951f622b64ccc46886c93e",
+      "tilesSha256": "e77111a2f15df0f5f65c9497bbdb22c74d4fc6a85a22e1b5b908d75e64df6729",
+      "attributesSha256": "d6539971eb50cf752cca3881bced254801e1cbb41acdec51dfb046a563ef166e",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 46,
+      "descriptorHex": "0010503f40613e02",
+      "mapSha256": "9ef6a718b50d6b7166cd4d11bdb9ff3242156fbe61951f622b64ccc46886c93e",
+      "tilesSha256": "cc387e154e8edd49ce1d979cba75533e650f2b32816c02bc4045fe9444b09c90",
+      "attributesSha256": "ef02e470273b6b53b9df1dc2ac234ae38a3ea1c9d70a20052576e53451d1f815",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 47,
+      "descriptorHex": "0094533f58653e02",
+      "mapSha256": "6d8803362c2617c00c3bb2596f2e251993c6d329f55834548e14fb82b121fe10",
+      "tilesSha256": "51a44e90af95d76cfad25f72c3c61494fc1a93b243865f370694ba7904330ed9",
+      "attributesSha256": "c99ab93e4f6872355baab84c5d782bc14db7d4de4e509f672f9fae699739c4be",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 48,
+      "descriptorHex": "0048543fd8653e02",
+      "mapSha256": "1cd9c55d729ecf7a788202793bc269c2f43ab54072967d9e6e7d47c5fed44492",
+      "tilesSha256": "5b55bafae0de6f33707ac48273f2215164a91c702fcb0c9033d1d22f590e8f2f",
+      "attributesSha256": "186fdba257fae2bf8305e118b6c1feb2c500a08bea3ad265951f462f3b47fc24",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 49,
+      "descriptorHex": "00fc543fa8673e02",
+      "mapSha256": "6f479c46a2b118f342c35d9787321f2e11647673cfb77357b0a07453fb7779b1",
+      "tilesSha256": "e7c422bb30e17d22322cfc728a6e5199ed6c42fab39ce77e4123ecfe3496478f",
+      "attributesSha256": "36a873c6e0fe308ed51e8034a8f532c7d34a3698312b5a352e84fe7efc922ca8",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 50,
+      "descriptorHex": "00b0553fc8683e02",
+      "mapSha256": "d763da58acfd457b6a230fd2eef2b934cb359885e9cfb25a7e64550c733aef7a",
+      "tilesSha256": "e2f557d3e50e29c858d94311b0e6df5c1ffae8bb41b2e2382a0e48fe82961edc",
+      "attributesSha256": "5285bef8be85b457b3271642cdcf652f8d025382bd9a275d6bfdc239c3e3ea84",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 51,
+      "descriptorHex": "0064563fc8683e02",
+      "mapSha256": "1585d30bc86044f940470a3baa01f14b2c452782ac676a9c5fb149c15756398c",
+      "tilesSha256": "e11a104a2a1338545b5a98a4e735d137c270aeb182ff96f816f10ad670a91b77",
+      "attributesSha256": "5cb17b1f0c0074b52e53c2ac614d2d27a7a19047b6a5192d7f2a6958b262b4d6",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 52,
+      "descriptorHex": "0018573fc8683e02",
+      "mapSha256": "e165165ff9f42a6b1e0dab9368fea30aa1079b9dc84b98e6dde4f8a9bb6a2904",
+      "tilesSha256": "d0566b57732a348f778912aa5cdb4e48c07d3d9e5624406d4305289bec7f23d1",
+      "attributesSha256": "8e4f570152ba395a85e09b1ccbc4bdc66f3118b2578a0b137a9f17de1399d9e7",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 53,
+      "descriptorHex": "00cc573f306d3e02",
+      "mapSha256": "1e81912a44863b442eab3f044f3f38da4c79ff95afbbeb5c469e1be59c3ea5f0",
+      "tilesSha256": "e62ad0cdae43fa7c39b4ef0229d660bac09408ae4569588b311d81a94c031b0d",
+      "attributesSha256": "28d30b4a87529b1498b768ff14581553018bae124135d59f7da4d70197510ada",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 54,
+      "descriptorHex": "0080583fc86e3e02",
+      "mapSha256": "1e81912a44863b442eab3f044f3f38da4c79ff95afbbeb5c469e1be59c3ea5f0",
+      "tilesSha256": "307fe9652d959d46daa881ca9a58d230539c6716d42660a5883b615009a99449",
+      "attributesSha256": "c2ac3564299eda8505ef2c32804e0075e40095fb4e50da0ceee461839c3dd2e5",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 55,
+      "descriptorHex": "0034593f60703e02",
+      "mapSha256": "ff2739ddacd20d20f586e14e625e27496eac9820fae0f74d886d3702b89a997d",
+      "tilesSha256": "e24cb1f3a9b42d900bc67f544391d9f20d68c9ebce1ecbba7601759ef05acff9",
+      "attributesSha256": "b1506250f4c87c20ad5421eabf1de60a91112c74a7d36d5fa48ca4289f088230",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 56,
+      "descriptorHex": "0038443f004b3e02",
+      "mapSha256": "d87383b3df69aabf80833544a5502ce7d3d24b1de65ec0c8d955bc655486f498",
+      "tilesSha256": "8364fd0954ea82eb27f38eedbe95c5cdea2af09c79100519b7ca502a2dd773e8",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "widthTiles": 20,
+      "heightTiles": 18
+    },
+    {
+      "index": 57,
+      "descriptorHex": "00ec443f904b3e02",
+      "mapSha256": "59a1c62f93d526f97c1980cd6606a998211049eee6cd121bdc8e431db7f30f27",
+      "tilesSha256": "f146d49893a53dcc4eec299ea56090b674006be97106d5cb9ffe7a49f6ac4fb6",
+      "attributesSha256": "3926e2a24365e3fb3ff48b91ff6e4a42a6e8e293c6a88d7a64f3ff9f5291ecc9",
+      "widthTiles": 20,
+      "heightTiles": 18
+    }
+  ],
+  "screens": [
+    {
+      "mapIndex": 3,
+      "transferIndices": [
+        83,
+        84,
+        89,
+        90
+      ],
+      "usedTransferIndices": [
+        83,
+        84
+      ],
+      "bgPaletteIndex": 40,
+      "width": 256,
+      "height": 256,
+      "rgbaSha256": "c0131206073475eb3476b6d34426404c6c32556110087926859f77fc2dfa9f29",
+      "mapCommandOffset": 110033,
+      "transferCommandOffset": 110027,
+      "paletteCommandOffset": 110041,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110015,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            83,
+            84,
+            89,
+            90
+          ],
+          "usedTransferIndices": [
+            83,
+            84
+          ],
+          "bgPaletteIndex": 40,
+          "referencedContentSha256": "ddb1880d0a937d9383800f15f2bd05e9b763051020b8d9e61446bfcd89365d6a"
+        }
+      ]
+    },
+    {
+      "mapIndex": 4,
+      "transferIndices": [
+        21,
+        22
+      ],
+      "usedTransferIndices": [
+        21,
+        22
+      ],
+      "bgPaletteIndex": 7,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "ca75c64763fd96c80ea36708477ae423027767b57ae50dc5453ec0812331832b",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 10,
+          "innerSelector": 0,
+          "transferIndices": [
+            21,
+            22
+          ],
+          "usedTransferIndices": [
+            21,
+            22
+          ],
+          "bgPaletteIndex": 7,
+          "referencedContentSha256": "87506d6951da1756e36fb685553faeb859e339359f48e8eb3b4f9a29d852a8db"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 10,
+          "innerSelector": 1,
+          "transferIndices": [
+            21,
+            22
+          ],
+          "usedTransferIndices": [
+            21,
+            22
+          ],
+          "bgPaletteIndex": 7,
+          "referencedContentSha256": "87506d6951da1756e36fb685553faeb859e339359f48e8eb3b4f9a29d852a8db"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 10,
+          "innerSelector": 2,
+          "transferIndices": [
+            21,
+            22
+          ],
+          "usedTransferIndices": [
+            21,
+            22
+          ],
+          "bgPaletteIndex": 7,
+          "referencedContentSha256": "87506d6951da1756e36fb685553faeb859e339359f48e8eb3b4f9a29d852a8db"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 10,
+          "innerSelector": 3,
+          "transferIndices": [
+            21,
+            22
+          ],
+          "usedTransferIndices": [
+            21,
+            22
+          ],
+          "bgPaletteIndex": 7,
+          "referencedContentSha256": "87506d6951da1756e36fb685553faeb859e339359f48e8eb3b4f9a29d852a8db"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 10,
+          "innerSelector": 4,
+          "transferIndices": [
+            21,
+            22
+          ],
+          "usedTransferIndices": [
+            21,
+            22
+          ],
+          "bgPaletteIndex": 7,
+          "referencedContentSha256": "87506d6951da1756e36fb685553faeb859e339359f48e8eb3b4f9a29d852a8db"
+        }
+      ]
+    },
+    {
+      "mapIndex": 5,
+      "transferIndices": [
+        23,
+        24,
+        118,
+        70
+      ],
+      "usedTransferIndices": [
+        23,
+        24,
+        118
+      ],
+      "bgPaletteIndex": 9,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "219d2b8251ce0166b7921308c2cd92a03fddee1ae45c9f693c35b538a3a33d3a",
+      "mapCommandOffset": 101683,
+      "transferCommandOffset": 101677,
+      "paletteCommandOffset": 101688,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 101665,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            23,
+            24,
+            118,
+            70
+          ],
+          "usedTransferIndices": [
+            23,
+            24,
+            118
+          ],
+          "bgPaletteIndex": 9,
+          "referencedContentSha256": "034d176444cf8a7858961c0751bef33b23545000ea814cd791739dbca22a5e7c"
+        }
+      ]
+    },
+    {
+      "mapIndex": 6,
+      "transferIndices": [
+        26,
+        47,
+        52
+      ],
+      "usedTransferIndices": [
+        26
+      ],
+      "bgPaletteIndex": 10,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "b870038401ae78b151776ba1be3696496e65702a37c4d4d83f79fd8b8138b0d4",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 1,
+          "innerSelector": 0,
+          "transferIndices": [
+            26,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            26
+          ],
+          "bgPaletteIndex": 10,
+          "referencedContentSha256": "8a135532021d61a135ba43cb2812dcc28e1829664ba2dd81494f0e8d0cab7a88"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 2,
+          "innerSelector": 0,
+          "transferIndices": [
+            26,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            26
+          ],
+          "bgPaletteIndex": 10,
+          "referencedContentSha256": "8a135532021d61a135ba43cb2812dcc28e1829664ba2dd81494f0e8d0cab7a88"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 3,
+          "innerSelector": 0,
+          "transferIndices": [
+            26,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            26
+          ],
+          "bgPaletteIndex": 10,
+          "referencedContentSha256": "8a135532021d61a135ba43cb2812dcc28e1829664ba2dd81494f0e8d0cab7a88"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 4,
+          "innerSelector": 0,
+          "transferIndices": [
+            26,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            26
+          ],
+          "bgPaletteIndex": 10,
+          "referencedContentSha256": "8a135532021d61a135ba43cb2812dcc28e1829664ba2dd81494f0e8d0cab7a88"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 5,
+          "innerSelector": 0,
+          "transferIndices": [
+            26,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            26
+          ],
+          "bgPaletteIndex": 10,
+          "referencedContentSha256": "8a135532021d61a135ba43cb2812dcc28e1829664ba2dd81494f0e8d0cab7a88"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 6,
+          "innerSelector": 0,
+          "transferIndices": [
+            26,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            26
+          ],
+          "bgPaletteIndex": 10,
+          "referencedContentSha256": "8a135532021d61a135ba43cb2812dcc28e1829664ba2dd81494f0e8d0cab7a88"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 7,
+          "innerSelector": 0,
+          "transferIndices": [
+            26,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            26
+          ],
+          "bgPaletteIndex": 10,
+          "referencedContentSha256": "8a135532021d61a135ba43cb2812dcc28e1829664ba2dd81494f0e8d0cab7a88"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 8,
+          "innerSelector": 0,
+          "transferIndices": [
+            26,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            26
+          ],
+          "bgPaletteIndex": 10,
+          "referencedContentSha256": "8a135532021d61a135ba43cb2812dcc28e1829664ba2dd81494f0e8d0cab7a88"
+        }
+      ]
+    },
+    {
+      "mapIndex": 7,
+      "transferIndices": [
+        27,
+        48,
+        52
+      ],
+      "usedTransferIndices": [
+        27
+      ],
+      "bgPaletteIndex": 11,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "ec9fe661b764a4d7dd289a768bb89e999b04d4021667bfd005f2531499ec3196",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 1,
+          "innerSelector": 1,
+          "transferIndices": [
+            27,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            27
+          ],
+          "bgPaletteIndex": 11,
+          "referencedContentSha256": "916370a57613db4e6f97ac84173852b4a72e11ed4ffb6517e3ea94a338b43b76"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 2,
+          "innerSelector": 1,
+          "transferIndices": [
+            27,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            27
+          ],
+          "bgPaletteIndex": 11,
+          "referencedContentSha256": "916370a57613db4e6f97ac84173852b4a72e11ed4ffb6517e3ea94a338b43b76"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 3,
+          "innerSelector": 1,
+          "transferIndices": [
+            27,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            27
+          ],
+          "bgPaletteIndex": 11,
+          "referencedContentSha256": "916370a57613db4e6f97ac84173852b4a72e11ed4ffb6517e3ea94a338b43b76"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 4,
+          "innerSelector": 1,
+          "transferIndices": [
+            27,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            27
+          ],
+          "bgPaletteIndex": 11,
+          "referencedContentSha256": "916370a57613db4e6f97ac84173852b4a72e11ed4ffb6517e3ea94a338b43b76"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 5,
+          "innerSelector": 1,
+          "transferIndices": [
+            27,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            27
+          ],
+          "bgPaletteIndex": 11,
+          "referencedContentSha256": "916370a57613db4e6f97ac84173852b4a72e11ed4ffb6517e3ea94a338b43b76"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 6,
+          "innerSelector": 1,
+          "transferIndices": [
+            27,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            27
+          ],
+          "bgPaletteIndex": 11,
+          "referencedContentSha256": "916370a57613db4e6f97ac84173852b4a72e11ed4ffb6517e3ea94a338b43b76"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 7,
+          "innerSelector": 1,
+          "transferIndices": [
+            27,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            27
+          ],
+          "bgPaletteIndex": 11,
+          "referencedContentSha256": "916370a57613db4e6f97ac84173852b4a72e11ed4ffb6517e3ea94a338b43b76"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 8,
+          "innerSelector": 1,
+          "transferIndices": [
+            27,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            27
+          ],
+          "bgPaletteIndex": 11,
+          "referencedContentSha256": "916370a57613db4e6f97ac84173852b4a72e11ed4ffb6517e3ea94a338b43b76"
+        }
+      ]
+    },
+    {
+      "mapIndex": 8,
+      "transferIndices": [
+        28,
+        49,
+        52
+      ],
+      "usedTransferIndices": [
+        28
+      ],
+      "bgPaletteIndex": 12,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "25d48e04aa311fef998b2111314e5f3ea3495ac79dd5a1ba6f39df58fa4f2914",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 1,
+          "innerSelector": 2,
+          "transferIndices": [
+            28,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            28
+          ],
+          "bgPaletteIndex": 12,
+          "referencedContentSha256": "db04b3b88a4f9ee15ca30eab14e8ea80f3e7ef5ddc9aab8fdd03796caf0cf808"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 2,
+          "innerSelector": 2,
+          "transferIndices": [
+            28,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            28
+          ],
+          "bgPaletteIndex": 12,
+          "referencedContentSha256": "db04b3b88a4f9ee15ca30eab14e8ea80f3e7ef5ddc9aab8fdd03796caf0cf808"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 3,
+          "innerSelector": 2,
+          "transferIndices": [
+            28,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            28
+          ],
+          "bgPaletteIndex": 12,
+          "referencedContentSha256": "db04b3b88a4f9ee15ca30eab14e8ea80f3e7ef5ddc9aab8fdd03796caf0cf808"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 4,
+          "innerSelector": 2,
+          "transferIndices": [
+            28,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            28
+          ],
+          "bgPaletteIndex": 12,
+          "referencedContentSha256": "db04b3b88a4f9ee15ca30eab14e8ea80f3e7ef5ddc9aab8fdd03796caf0cf808"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 5,
+          "innerSelector": 2,
+          "transferIndices": [
+            28,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            28
+          ],
+          "bgPaletteIndex": 12,
+          "referencedContentSha256": "db04b3b88a4f9ee15ca30eab14e8ea80f3e7ef5ddc9aab8fdd03796caf0cf808"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 6,
+          "innerSelector": 2,
+          "transferIndices": [
+            28,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            28
+          ],
+          "bgPaletteIndex": 12,
+          "referencedContentSha256": "db04b3b88a4f9ee15ca30eab14e8ea80f3e7ef5ddc9aab8fdd03796caf0cf808"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 7,
+          "innerSelector": 2,
+          "transferIndices": [
+            28,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            28
+          ],
+          "bgPaletteIndex": 12,
+          "referencedContentSha256": "db04b3b88a4f9ee15ca30eab14e8ea80f3e7ef5ddc9aab8fdd03796caf0cf808"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 8,
+          "innerSelector": 2,
+          "transferIndices": [
+            28,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            28
+          ],
+          "bgPaletteIndex": 12,
+          "referencedContentSha256": "db04b3b88a4f9ee15ca30eab14e8ea80f3e7ef5ddc9aab8fdd03796caf0cf808"
+        }
+      ]
+    },
+    {
+      "mapIndex": 9,
+      "transferIndices": [
+        29,
+        30,
+        50,
+        52
+      ],
+      "usedTransferIndices": [
+        29,
+        30
+      ],
+      "bgPaletteIndex": 13,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "41e9f0c558cc9a448debcd409a381dd17510a2066ab97fb6adb7fbf2a408100a",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 1,
+          "innerSelector": 3,
+          "transferIndices": [
+            29,
+            30,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            29,
+            30
+          ],
+          "bgPaletteIndex": 13,
+          "referencedContentSha256": "91c976d846d7bb4193b2c103c7d3bc489cedbbcef1b2124093058b32360e7b2e"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 2,
+          "innerSelector": 3,
+          "transferIndices": [
+            29,
+            30,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            29,
+            30
+          ],
+          "bgPaletteIndex": 13,
+          "referencedContentSha256": "91c976d846d7bb4193b2c103c7d3bc489cedbbcef1b2124093058b32360e7b2e"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 3,
+          "innerSelector": 3,
+          "transferIndices": [
+            29,
+            30,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            29,
+            30
+          ],
+          "bgPaletteIndex": 13,
+          "referencedContentSha256": "91c976d846d7bb4193b2c103c7d3bc489cedbbcef1b2124093058b32360e7b2e"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 4,
+          "innerSelector": 3,
+          "transferIndices": [
+            29,
+            30,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            29,
+            30
+          ],
+          "bgPaletteIndex": 13,
+          "referencedContentSha256": "91c976d846d7bb4193b2c103c7d3bc489cedbbcef1b2124093058b32360e7b2e"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 5,
+          "innerSelector": 3,
+          "transferIndices": [
+            29,
+            30,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            29,
+            30
+          ],
+          "bgPaletteIndex": 13,
+          "referencedContentSha256": "91c976d846d7bb4193b2c103c7d3bc489cedbbcef1b2124093058b32360e7b2e"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 6,
+          "innerSelector": 3,
+          "transferIndices": [
+            29,
+            30,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            29,
+            30
+          ],
+          "bgPaletteIndex": 13,
+          "referencedContentSha256": "91c976d846d7bb4193b2c103c7d3bc489cedbbcef1b2124093058b32360e7b2e"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 7,
+          "innerSelector": 3,
+          "transferIndices": [
+            29,
+            30,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            29,
+            30
+          ],
+          "bgPaletteIndex": 13,
+          "referencedContentSha256": "91c976d846d7bb4193b2c103c7d3bc489cedbbcef1b2124093058b32360e7b2e"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 8,
+          "innerSelector": 3,
+          "transferIndices": [
+            29,
+            30,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            29,
+            30
+          ],
+          "bgPaletteIndex": 13,
+          "referencedContentSha256": "91c976d846d7bb4193b2c103c7d3bc489cedbbcef1b2124093058b32360e7b2e"
+        }
+      ]
+    },
+    {
+      "mapIndex": 10,
+      "transferIndices": [
+        31,
+        51,
+        52
+      ],
+      "usedTransferIndices": [
+        31
+      ],
+      "bgPaletteIndex": 14,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "9898a535c86b3b14f63ac202d45c3dbfaab167ae54252c8713047cfef7c187d7",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 1,
+          "innerSelector": 4,
+          "transferIndices": [
+            31,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            31
+          ],
+          "bgPaletteIndex": 14,
+          "referencedContentSha256": "512a5a173f2a5c4459813ba19995bab862bef9bec30ca338fb1bc7fef7d2576a"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 2,
+          "innerSelector": 4,
+          "transferIndices": [
+            31,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            31
+          ],
+          "bgPaletteIndex": 14,
+          "referencedContentSha256": "512a5a173f2a5c4459813ba19995bab862bef9bec30ca338fb1bc7fef7d2576a"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 3,
+          "innerSelector": 4,
+          "transferIndices": [
+            31,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            31
+          ],
+          "bgPaletteIndex": 14,
+          "referencedContentSha256": "512a5a173f2a5c4459813ba19995bab862bef9bec30ca338fb1bc7fef7d2576a"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 4,
+          "innerSelector": 4,
+          "transferIndices": [
+            31,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            31
+          ],
+          "bgPaletteIndex": 14,
+          "referencedContentSha256": "512a5a173f2a5c4459813ba19995bab862bef9bec30ca338fb1bc7fef7d2576a"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 5,
+          "innerSelector": 4,
+          "transferIndices": [
+            31,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            31
+          ],
+          "bgPaletteIndex": 14,
+          "referencedContentSha256": "512a5a173f2a5c4459813ba19995bab862bef9bec30ca338fb1bc7fef7d2576a"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 6,
+          "innerSelector": 4,
+          "transferIndices": [
+            31,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            31
+          ],
+          "bgPaletteIndex": 14,
+          "referencedContentSha256": "512a5a173f2a5c4459813ba19995bab862bef9bec30ca338fb1bc7fef7d2576a"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 7,
+          "innerSelector": 4,
+          "transferIndices": [
+            31,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            31
+          ],
+          "bgPaletteIndex": 14,
+          "referencedContentSha256": "512a5a173f2a5c4459813ba19995bab862bef9bec30ca338fb1bc7fef7d2576a"
+        },
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 8,
+          "innerSelector": 4,
+          "transferIndices": [
+            31,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            31
+          ],
+          "bgPaletteIndex": 14,
+          "referencedContentSha256": "512a5a173f2a5c4459813ba19995bab862bef9bec30ca338fb1bc7fef7d2576a"
+        }
+      ]
+    },
+    {
+      "mapIndex": 11,
+      "transferIndices": [
+        32,
+        47,
+        52
+      ],
+      "usedTransferIndices": [
+        32
+      ],
+      "bgPaletteIndex": 15,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "4635b9b115f3129eb90e826e522919af3660d80aee822b0325a2b35705565485",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 9,
+          "innerSelector": 0,
+          "transferIndices": [
+            32,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            32
+          ],
+          "bgPaletteIndex": 15,
+          "referencedContentSha256": "529e13ff1cd7792f0047d68a8c8e21b68d9e047c4bb6ebcbcb570210fd3378d6"
+        }
+      ]
+    },
+    {
+      "mapIndex": 12,
+      "transferIndices": [
+        33,
+        34,
+        48,
+        52
+      ],
+      "usedTransferIndices": [
+        33,
+        34
+      ],
+      "bgPaletteIndex": 16,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "e6d2265422f35d12e583551c2244b7fee2cbe134201eb592958ae0b8be556ec4",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 9,
+          "innerSelector": 1,
+          "transferIndices": [
+            33,
+            34,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            33,
+            34
+          ],
+          "bgPaletteIndex": 16,
+          "referencedContentSha256": "3cd6d2c2c88aa61ee5204c33efd73954e71e6ccee8d7007f9227f1bba4473dbc"
+        }
+      ]
+    },
+    {
+      "mapIndex": 13,
+      "transferIndices": [
+        35,
+        49,
+        52
+      ],
+      "usedTransferIndices": [
+        35
+      ],
+      "bgPaletteIndex": 17,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "3113acb42bcbaa3cf9331354b0efadcc78c8f9e0431ff61a62428a2f06ebcbba",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 9,
+          "innerSelector": 2,
+          "transferIndices": [
+            35,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            35
+          ],
+          "bgPaletteIndex": 17,
+          "referencedContentSha256": "50435f4649386391c0c76e9769a16296ba8860b87d350df8a5104e07527415f0"
+        }
+      ]
+    },
+    {
+      "mapIndex": 14,
+      "transferIndices": [
+        36,
+        50,
+        52
+      ],
+      "usedTransferIndices": [
+        36
+      ],
+      "bgPaletteIndex": 18,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "4a1ca2238287e1c05ee04a41c86f373a0ed287399751372c6a1f9a69dfe5c591",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 9,
+          "innerSelector": 3,
+          "transferIndices": [
+            36,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            36
+          ],
+          "bgPaletteIndex": 18,
+          "referencedContentSha256": "51d944c3b6c3fe9c41f479c7ceff6a2177a1f5af143977f489cff3d17eb516f8"
+        }
+      ]
+    },
+    {
+      "mapIndex": 15,
+      "transferIndices": [
+        37,
+        38,
+        51,
+        52
+      ],
+      "usedTransferIndices": [
+        37,
+        38
+      ],
+      "bgPaletteIndex": 19,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "95dab88ea0f263ec785bf5268efd2112e925717e527627b6d8b6dbbdc5e2e079",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 9,
+          "innerSelector": 4,
+          "transferIndices": [
+            37,
+            38,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            37,
+            38
+          ],
+          "bgPaletteIndex": 19,
+          "referencedContentSha256": "b8d4874cac671617b44b8e55069b5b4072d68542a360b3a119ee85fc47fac149"
+        }
+      ]
+    },
+    {
+      "mapIndex": 16,
+      "transferIndices": [
+        39,
+        47,
+        52
+      ],
+      "usedTransferIndices": [
+        39
+      ],
+      "bgPaletteIndex": 20,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "9a450f6521d90d541014aa7921f36c5e4e6cb8f961b74a99cfb608b08cf8ca09",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 0,
+          "innerSelector": 0,
+          "transferIndices": [
+            39,
+            47,
+            52
+          ],
+          "usedTransferIndices": [
+            39
+          ],
+          "bgPaletteIndex": 20,
+          "referencedContentSha256": "d154a68e3d8e65e8b4e25cd82bef0b1ac54bb1bc00c565275a38caca61fbce50"
+        }
+      ]
+    },
+    {
+      "mapIndex": 17,
+      "transferIndices": [
+        40,
+        41,
+        48,
+        52
+      ],
+      "usedTransferIndices": [
+        40,
+        41
+      ],
+      "bgPaletteIndex": 21,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "add7073600f4fa2fd871790e612d57753ba89d2e22dae5991c0b0fc3b07ccbef",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 0,
+          "innerSelector": 1,
+          "transferIndices": [
+            40,
+            41,
+            48,
+            52
+          ],
+          "usedTransferIndices": [
+            40,
+            41
+          ],
+          "bgPaletteIndex": 21,
+          "referencedContentSha256": "1c88cbf39578e90338cd2a2f1bbf4fe96d93b6a3ea1bbbc1e1c3d74c5a33f56b"
+        }
+      ]
+    },
+    {
+      "mapIndex": 18,
+      "transferIndices": [
+        42,
+        43,
+        49,
+        52
+      ],
+      "usedTransferIndices": [
+        42,
+        43
+      ],
+      "bgPaletteIndex": 22,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "3eb6387603d2e94a63b01b16741cf797807ab154d7236aa382416b6f3a5fdc81",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 0,
+          "innerSelector": 2,
+          "transferIndices": [
+            42,
+            43,
+            49,
+            52
+          ],
+          "usedTransferIndices": [
+            42,
+            43
+          ],
+          "bgPaletteIndex": 22,
+          "referencedContentSha256": "a3c2a65ebb9f3ab32a3d931b3ed11af2458fbdecd9b7bab6ffcee71e8f693000"
+        }
+      ]
+    },
+    {
+      "mapIndex": 19,
+      "transferIndices": [
+        44,
+        50,
+        52
+      ],
+      "usedTransferIndices": [
+        44
+      ],
+      "bgPaletteIndex": 23,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "51a485fb145a8c8b3d1bc9eba3ca9a5bbff10c05382cab8d70a7f871ed4b05e4",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 0,
+          "innerSelector": 3,
+          "transferIndices": [
+            44,
+            50,
+            52
+          ],
+          "usedTransferIndices": [
+            44
+          ],
+          "bgPaletteIndex": 23,
+          "referencedContentSha256": "696c7b086b6f320bc98c731e46889eedcd639ac72024d3ea3d41c3baaa5ad8be"
+        }
+      ]
+    },
+    {
+      "mapIndex": 20,
+      "transferIndices": [
+        45,
+        46,
+        51,
+        52
+      ],
+      "usedTransferIndices": [
+        45,
+        46
+      ],
+      "bgPaletteIndex": 24,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "7f42ccde844807b4461504deb29ffa6d449845bfd4b132157cf3583d62492b51",
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": null,
+      "selectorContexts": [
+        {
+          "kind": "correlatedNativeTables",
+          "scriptRootOffset": null,
+          "outerSelector": 0,
+          "innerSelector": 4,
+          "transferIndices": [
+            45,
+            46,
+            51,
+            52
+          ],
+          "usedTransferIndices": [
+            45,
+            46
+          ],
+          "bgPaletteIndex": 24,
+          "referencedContentSha256": "c250b18ff1e58f478b7437a778d3aa7533d9c3bf753989ed238ed72e4b0d299d"
+        }
+      ]
+    },
+    {
+      "mapIndex": 21,
+      "transferIndices": [
+        68
+      ],
+      "usedTransferIndices": [
+        68
+      ],
+      "bgPaletteIndex": 0,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "fc25121efb4a45f650f86e5ba6acb8f0916478fe3c99ae04f5dbf1102a650462",
+      "mapCommandOffset": 9487,
+      "transferCommandOffset": 9484,
+      "paletteCommandOffset": 9492,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 9480,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            68
+          ],
+          "usedTransferIndices": [
+            68
+          ],
+          "bgPaletteIndex": 0,
+          "referencedContentSha256": "5e17b6a6c7c5d3a7b9f88397caf21d04b3e2a7acbd777d0b962f03622bbf3b93"
+        }
+      ]
+    },
+    {
+      "mapIndex": 22,
+      "transferIndices": [
+        69
+      ],
+      "usedTransferIndices": [
+        69
+      ],
+      "bgPaletteIndex": 32,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "66f00ad3190af566da271cb856febcafcfede4463a15af7053c5aae90941cdd3",
+      "mapCommandOffset": 9735,
+      "transferCommandOffset": 9732,
+      "paletteCommandOffset": 9740,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 9722,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            69
+          ],
+          "usedTransferIndices": [
+            69
+          ],
+          "bgPaletteIndex": 32,
+          "referencedContentSha256": "9df94b21157ad827fffa535e807bf1958ac609c5d636070e300c2afa104dc19f"
+        }
+      ]
+    },
+    {
+      "mapIndex": 24,
+      "transferIndices": [
+        85,
+        86,
+        87,
+        88,
+        71
+      ],
+      "usedTransferIndices": [
+        85,
+        86
+      ],
+      "bgPaletteIndex": 41,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "eaeedf1bd9b29390900dd1a92f338fbfee9ffa9a5065f7d4cb6fde413cc4d9c2",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 102674,
+      "paletteCommandOffset": 102690,
+      "selectorContexts": [
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 102662,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            85,
+            86,
+            87,
+            88,
+            71
+          ],
+          "usedTransferIndices": [
+            85,
+            86
+          ],
+          "bgPaletteIndex": 41,
+          "referencedContentSha256": "7a0aefbf9c2dba7794a62feb0dc8e0b76681aa58fd313df443bcc1b11fb2e6a1"
+        }
+      ]
+    },
+    {
+      "mapIndex": 27,
+      "transferIndices": [
+        76,
+        77
+      ],
+      "usedTransferIndices": [
+        76
+      ],
+      "bgPaletteIndex": 33,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "cbf67e3b0db6ebbbb9c8b086e5e4357056701710d82840477c3c47c93f1ce544",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 96532,
+      "paletteCommandOffset": 96544,
+      "selectorContexts": [
+        {
+          "kind": "nativeMapFromBoolean",
+          "scriptRootOffset": 96515,
+          "outerSelector": null,
+          "innerSelector": 0,
+          "transferIndices": [
+            76,
+            77
+          ],
+          "usedTransferIndices": [
+            76
+          ],
+          "bgPaletteIndex": 33,
+          "referencedContentSha256": "10106ffe3b3553a3f67849d13bb2f6c78b6ab5deef4dfa9cb7abdceceee48065"
+        }
+      ]
+    },
+    {
+      "mapIndex": 28,
+      "transferIndices": [
+        76,
+        77
+      ],
+      "usedTransferIndices": [
+        76,
+        77
+      ],
+      "bgPaletteIndex": 33,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "6b900d86e1a5ea72dcd7078119c6be2981b0a1f06e3454519791315c0cc901a6",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 96532,
+      "paletteCommandOffset": 96544,
+      "selectorContexts": [
+        {
+          "kind": "nativeMapFromBoolean",
+          "scriptRootOffset": 96515,
+          "outerSelector": null,
+          "innerSelector": 1,
+          "transferIndices": [
+            76,
+            77
+          ],
+          "usedTransferIndices": [
+            76,
+            77
+          ],
+          "bgPaletteIndex": 33,
+          "referencedContentSha256": "851d3867da27ff0aa1555f681b08a81a36c1104fe02a4def2cdd91a075d9f62b"
+        }
+      ]
+    },
+    {
+      "mapIndex": 29,
+      "transferIndices": [
+        133,
+        134
+      ],
+      "usedTransferIndices": [
+        133,
+        134
+      ],
+      "bgPaletteIndex": 67,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "5d08f8ca7b628642cb3a0a7193966e61294fa2d04f2b84f6e9aef8d8311a6eab",
+      "mapCommandOffset": 10150,
+      "transferCommandOffset": 10146,
+      "paletteCommandOffset": 10155,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 10134,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            133,
+            134
+          ],
+          "usedTransferIndices": [
+            133,
+            134
+          ],
+          "bgPaletteIndex": 67,
+          "referencedContentSha256": "c2db2f83b091879eee08904c830d6ec433e7700a047ddd9959e755df55a5a4d2"
+        }
+      ]
+    },
+    {
+      "mapIndex": 30,
+      "transferIndices": [
+        79,
+        112
+      ],
+      "usedTransferIndices": [
+        79,
+        112
+      ],
+      "bgPaletteIndex": 34,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "60836ab2b7083f2bcc172b12009dfb5b1326f0b3974a9264ca6258fddc08321f",
+      "mapCommandOffset": 101950,
+      "transferCommandOffset": 101944,
+      "paletteCommandOffset": 101957,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 101934,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            79,
+            112
+          ],
+          "usedTransferIndices": [
+            79,
+            112
+          ],
+          "bgPaletteIndex": 34,
+          "referencedContentSha256": "68e78a720bd47e2c1bb0445bf121cd9ac99bea53a8f5893731d0a5813be99754"
+        }
+      ]
+    },
+    {
+      "mapIndex": 31,
+      "transferIndices": [
+        80,
+        109
+      ],
+      "usedTransferIndices": [
+        80,
+        109
+      ],
+      "bgPaletteIndex": 35,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "515945fbea074941a1fd9b8f7419fabf1e07176bbd65f63c9150e0b484e9e16f",
+      "mapCommandOffset": 102018,
+      "transferCommandOffset": 102012,
+      "paletteCommandOffset": 102025,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 102002,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            80,
+            109
+          ],
+          "usedTransferIndices": [
+            80,
+            109
+          ],
+          "bgPaletteIndex": 35,
+          "referencedContentSha256": "d17d258c8743346ed770cf277b77d10cb2a3c0665e9c63c25107798805f26533"
+        }
+      ]
+    },
+    {
+      "mapIndex": 32,
+      "transferIndices": [
+        81,
+        110
+      ],
+      "usedTransferIndices": [
+        81,
+        110
+      ],
+      "bgPaletteIndex": 36,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "0aebd184b689b3797485cc5cd88851fd5d11e5dc624cdce760506edc888ae552",
+      "mapCommandOffset": 101984,
+      "transferCommandOffset": 101978,
+      "paletteCommandOffset": 101991,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 101968,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            81,
+            110
+          ],
+          "usedTransferIndices": [
+            81,
+            110
+          ],
+          "bgPaletteIndex": 36,
+          "referencedContentSha256": "8fe47570fb27598178b370a2860cb89bf6948e9ebffbbd9ff07942e8b3c198f7"
+        }
+      ]
+    },
+    {
+      "mapIndex": 33,
+      "transferIndices": [
+        82,
+        111,
+        25
+      ],
+      "usedTransferIndices": [
+        82,
+        111
+      ],
+      "bgPaletteIndex": 37,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "d4c876b2e0517c656c7f2c85b27ac4731b2b45312c90838085c7c9a776118939",
+      "mapCommandOffset": 101852,
+      "transferCommandOffset": 101847,
+      "paletteCommandOffset": 101857,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 101830,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            82,
+            111,
+            25
+          ],
+          "usedTransferIndices": [
+            82,
+            111
+          ],
+          "bgPaletteIndex": 37,
+          "referencedContentSha256": "6fd49d8f2a3d6f18fbcb1165870f87d1505b9969897d8b42f16029be690e72b3"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 101900,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            82,
+            111
+          ],
+          "usedTransferIndices": [
+            82,
+            111
+          ],
+          "bgPaletteIndex": 37,
+          "referencedContentSha256": "6fd49d8f2a3d6f18fbcb1165870f87d1505b9969897d8b42f16029be690e72b3"
+        }
+      ]
+    },
+    {
+      "mapIndex": 34,
+      "transferIndices": [
+        91,
+        114,
+        72
+      ],
+      "usedTransferIndices": [
+        91,
+        114
+      ],
+      "bgPaletteIndex": 44,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "e89d25cb5870a457403fd3bc24908eda7442e0ff7b26ad4d1df4785abe274ac4",
+      "mapCommandOffset": 103393,
+      "transferCommandOffset": 103388,
+      "paletteCommandOffset": 103398,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 103373,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            91,
+            114,
+            72
+          ],
+          "usedTransferIndices": [
+            91,
+            114
+          ],
+          "bgPaletteIndex": 44,
+          "referencedContentSha256": "a54af520c9cc6ba84cfdb6548755d2347f66eb5e1a663c3e57674a3eb44200ff"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 103510,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            91,
+            114
+          ],
+          "usedTransferIndices": [
+            91,
+            114
+          ],
+          "bgPaletteIndex": 44,
+          "referencedContentSha256": "a54af520c9cc6ba84cfdb6548755d2347f66eb5e1a663c3e57674a3eb44200ff"
+        }
+      ]
+    },
+    {
+      "mapIndex": 35,
+      "transferIndices": [
+        92
+      ],
+      "usedTransferIndices": [
+        92
+      ],
+      "bgPaletteIndex": 45,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "ec05d7287ec5d579ef5daa2403f20cce53158f04cd5ec3f82c937ed2c2c7fb08",
+      "mapCommandOffset": 103562,
+      "transferCommandOffset": 103557,
+      "paletteCommandOffset": 103572,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 103547,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            92
+          ],
+          "usedTransferIndices": [
+            92
+          ],
+          "bgPaletteIndex": 45,
+          "referencedContentSha256": "c1ae159bbfba9b5537fbd258a3720014799c39e21885a6081296601a8a4bc447"
+        }
+      ]
+    },
+    {
+      "mapIndex": 36,
+      "transferIndices": [
+        93,
+        115
+      ],
+      "usedTransferIndices": [
+        93,
+        115
+      ],
+      "bgPaletteIndex": 46,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "6d25b8586e61cf4d76345da36fe591ed98a5e320d556802a9eecffb80299f40e",
+      "mapCommandOffset": 103599,
+      "transferCommandOffset": 103593,
+      "paletteCommandOffset": 103609,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 103583,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            93,
+            115
+          ],
+          "usedTransferIndices": [
+            93,
+            115
+          ],
+          "bgPaletteIndex": 46,
+          "referencedContentSha256": "3ef1023370fbe65b1887eb1c6a3cf5290b8c46b42ae5e6c5ba0387e34b7aa930"
+        }
+      ]
+    },
+    {
+      "mapIndex": 37,
+      "transferIndices": [
+        94,
+        116
+      ],
+      "usedTransferIndices": [
+        94,
+        116
+      ],
+      "bgPaletteIndex": 47,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "018b600335571f434688e35282cc7eef648b1d2e919efa7b9ce5091ed0f46075",
+      "mapCommandOffset": 103636,
+      "transferCommandOffset": 103630,
+      "paletteCommandOffset": 103646,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 103620,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            94,
+            116
+          ],
+          "usedTransferIndices": [
+            94,
+            116
+          ],
+          "bgPaletteIndex": 47,
+          "referencedContentSha256": "4200155dd9b05d34818648d1b98ec4aa36b3c50c7c8c8debcbd4a6db94ba2ffb"
+        }
+      ]
+    },
+    {
+      "mapIndex": 38,
+      "transferIndices": [
+        95,
+        117
+      ],
+      "usedTransferIndices": [
+        95,
+        117
+      ],
+      "bgPaletteIndex": 48,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "06f04b9c2d5b97b5bb29379991e8d41e91fd169acd14a0a5ff7abe9a75728445",
+      "mapCommandOffset": 103673,
+      "transferCommandOffset": 103667,
+      "paletteCommandOffset": 103683,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 103657,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            95,
+            117
+          ],
+          "usedTransferIndices": [
+            95,
+            117
+          ],
+          "bgPaletteIndex": 48,
+          "referencedContentSha256": "8d0fd0d19c5de1db3c40c36ed6207485499a0349ad756d4afb83a4100dc2eddf"
+        }
+      ]
+    },
+    {
+      "mapIndex": 39,
+      "transferIndices": [
+        96,
+        108,
+        97
+      ],
+      "usedTransferIndices": [
+        96,
+        108
+      ],
+      "bgPaletteIndex": 50,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "07503665ff6b245ae211e2f70309b33db4d48100a906b30a0f7b06f191d7b92d",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 106190,
+      "paletteCommandOffset": 106209,
+      "selectorContexts": [
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 106178,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            96,
+            108,
+            97
+          ],
+          "usedTransferIndices": [
+            96,
+            108
+          ],
+          "bgPaletteIndex": 50,
+          "referencedContentSha256": "72e4c469c7e67cec86358a13cc404b3efe314d17ee8e99ff424a8c098edf8e4b"
+        }
+      ]
+    },
+    {
+      "mapIndex": 40,
+      "transferIndices": [
+        96,
+        108,
+        97
+      ],
+      "usedTransferIndices": [
+        96,
+        108
+      ],
+      "bgPaletteIndex": 50,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "47e0ac0761a8d888d75910a9d5ffeffe5b3296c8e555ccb68e63ab8eccf8615f",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 104305,
+      "paletteCommandOffset": 104329,
+      "selectorContexts": [
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 104295,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            96,
+            108,
+            97
+          ],
+          "usedTransferIndices": [
+            96,
+            108
+          ],
+          "bgPaletteIndex": 50,
+          "referencedContentSha256": "801e26c36a90f60ee0ca45fd483b1e1de6f8e6e07c8c1e1b28b4ebae32a9ed50"
+        }
+      ]
+    },
+    {
+      "mapIndex": 41,
+      "transferIndices": [
+        98,
+        99,
+        102
+      ],
+      "usedTransferIndices": [
+        98,
+        99
+      ],
+      "bgPaletteIndex": 53,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "ebdc1c9d00429b7cf9a93cbe7f11a534a47dd6905b5f3e064c384064de9cad91",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 107989,
+      "paletteCommandOffset": 108004,
+      "selectorContexts": [
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 107977,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            98,
+            99,
+            102
+          ],
+          "usedTransferIndices": [
+            98,
+            99
+          ],
+          "bgPaletteIndex": 53,
+          "referencedContentSha256": "5f04b2e5c9dc594768ee44fd08858b3ddfc9fe9409971cdddd020debe4d42929"
+        }
+      ]
+    },
+    {
+      "mapIndex": 42,
+      "transferIndices": [
+        98,
+        99,
+        102
+      ],
+      "usedTransferIndices": [
+        98,
+        99
+      ],
+      "bgPaletteIndex": 53,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "74efbd0bf32f9bdefe32ceee00cce2f556faa1a9289ac535f4f438d72d2547c4",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 108030,
+      "paletteCommandOffset": 108045,
+      "selectorContexts": [
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 108018,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            98,
+            99,
+            102
+          ],
+          "usedTransferIndices": [
+            98,
+            99
+          ],
+          "bgPaletteIndex": 53,
+          "referencedContentSha256": "75450bb2fc562555257dbd7a789dbcbe45aaea1e9f4b5f3a142d9a53d2885060"
+        }
+      ]
+    },
+    {
+      "mapIndex": 43,
+      "transferIndices": [
+        98,
+        99,
+        102
+      ],
+      "usedTransferIndices": [
+        98,
+        99
+      ],
+      "bgPaletteIndex": 53,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "a4be67b36800464c341f2baf347ef383bc75d3dc47146ba866a35b36dc264734",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 108868,
+      "paletteCommandOffset": 108883,
+      "selectorContexts": [
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 108856,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            98,
+            99,
+            102
+          ],
+          "usedTransferIndices": [
+            98,
+            99
+          ],
+          "bgPaletteIndex": 53,
+          "referencedContentSha256": "7bf2021e041622c930d4405dc5492c4cd82e9e411920205d3f3efb458f17e50c"
+        }
+      ]
+    },
+    {
+      "mapIndex": 44,
+      "transferIndices": [
+        98,
+        99,
+        102
+      ],
+      "usedTransferIndices": [
+        98,
+        99
+      ],
+      "bgPaletteIndex": 53,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "6636a63a9a76837eb4d763736ce9080bace07f5ca610a1f1f399e7595b356c08",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 108909,
+      "paletteCommandOffset": 108924,
+      "selectorContexts": [
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 108897,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            98,
+            99,
+            102
+          ],
+          "usedTransferIndices": [
+            98,
+            99
+          ],
+          "bgPaletteIndex": 53,
+          "referencedContentSha256": "9d8f9b095c849b4514e90abb25b65e8f1a77a0932a29ef4581cc81da3816a66e"
+        }
+      ]
+    },
+    {
+      "mapIndex": 45,
+      "transferIndices": [
+        100,
+        102
+      ],
+      "usedTransferIndices": [
+        100
+      ],
+      "bgPaletteIndex": 54,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "e0da063940a4c9d05cc55e1d425a5b8db7224f9b701ade87c2ed486526fc6c66",
+      "mapCommandOffset": 108989,
+      "transferCommandOffset": 108985,
+      "paletteCommandOffset": 108994,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 108973,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            100,
+            102
+          ],
+          "usedTransferIndices": [
+            100
+          ],
+          "bgPaletteIndex": 54,
+          "referencedContentSha256": "7c1a13e689d5e12d666a243484ae9809daa1edd84f0f1afd96ed885fcc36497f"
+        }
+      ]
+    },
+    {
+      "mapIndex": 46,
+      "transferIndices": [
+        101,
+        102
+      ],
+      "usedTransferIndices": [
+        101
+      ],
+      "bgPaletteIndex": 55,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "63ead8a7a431cbae1afb46f0daf3fec51433d2a44b3f344887371c3f9462e917",
+      "mapCommandOffset": 107187,
+      "transferCommandOffset": 107183,
+      "paletteCommandOffset": 107192,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 107171,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            101,
+            102
+          ],
+          "usedTransferIndices": [
+            101
+          ],
+          "bgPaletteIndex": 55,
+          "referencedContentSha256": "84b084f427e67a2571c47d6fe4ca93502f8d8938d3e1f8a6ff0d7e0fbfef5674"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 108059,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            101,
+            102
+          ],
+          "usedTransferIndices": [
+            101
+          ],
+          "bgPaletteIndex": 55,
+          "referencedContentSha256": "84b084f427e67a2571c47d6fe4ca93502f8d8938d3e1f8a6ff0d7e0fbfef5674"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 108938,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            101,
+            102
+          ],
+          "usedTransferIndices": [
+            101
+          ],
+          "bgPaletteIndex": 55,
+          "referencedContentSha256": "84b084f427e67a2571c47d6fe4ca93502f8d8938d3e1f8a6ff0d7e0fbfef5674"
+        }
+      ]
+    },
+    {
+      "mapIndex": 47,
+      "transferIndices": [
+        103,
+        97
+      ],
+      "usedTransferIndices": [
+        103
+      ],
+      "bgPaletteIndex": 57,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "577438af02f63f467539560b3a3f08171a6c43d6cd453fa76360fa4a201bca0c",
+      "mapCommandOffset": 108332,
+      "transferCommandOffset": 108328,
+      "paletteCommandOffset": 108341,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 108318,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            103,
+            97
+          ],
+          "usedTransferIndices": [
+            103
+          ],
+          "bgPaletteIndex": 57,
+          "referencedContentSha256": "7999f63fa69c13b687b774647561e8bb612f8288695e8a335c7d08adc416d21d"
+        },
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 109576,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            103,
+            97
+          ],
+          "usedTransferIndices": [
+            103
+          ],
+          "bgPaletteIndex": 57,
+          "referencedContentSha256": "7999f63fa69c13b687b774647561e8bb612f8288695e8a335c7d08adc416d21d"
+        }
+      ]
+    },
+    {
+      "mapIndex": 48,
+      "transferIndices": [
+        104,
+        105
+      ],
+      "usedTransferIndices": [
+        104
+      ],
+      "bgPaletteIndex": 58,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "40bb4a1c752f53f59339ee64fc89a6f0cbee64d5919c61238bf9dfb53e57eea2",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 106446,
+      "paletteCommandOffset": 106458,
+      "selectorContexts": [
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 106434,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            104,
+            105
+          ],
+          "usedTransferIndices": [
+            104
+          ],
+          "bgPaletteIndex": 58,
+          "referencedContentSha256": "b3f113fa9555a0315d987ad414d375509e17df421192dd23ade7f800b9b86ce1"
+        }
+      ]
+    },
+    {
+      "mapIndex": 49,
+      "transferIndices": [
+        106,
+        107
+      ],
+      "usedTransferIndices": [
+        106
+      ],
+      "bgPaletteIndex": 59,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "b3f7bd1277301c0925e744313f155364fcadbfbfe63ca3aa4c2bf7c8027fa00c",
+      "mapCommandOffset": null,
+      "transferCommandOffset": 107290,
+      "paletteCommandOffset": 107300,
+      "selectorContexts": [
+        {
+          "kind": "nativeLiteralMap",
+          "scriptRootOffset": 107278,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            106,
+            107
+          ],
+          "usedTransferIndices": [
+            106
+          ],
+          "bgPaletteIndex": 59,
+          "referencedContentSha256": "e0d7d53955840bd10a4775db7c22f42faafca20bc9234cdd781db6385259e6fe"
+        }
+      ]
+    },
+    {
+      "mapIndex": 50,
+      "transferIndices": [
+        113
+      ],
+      "usedTransferIndices": [
+        113
+      ],
+      "bgPaletteIndex": 61,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "5bae1cf1ed8cb0494f4745a0e1bfce5a00a51d54c44e8f280e8eaaf48b9af4cf",
+      "mapCommandOffset": 110096,
+      "transferCommandOffset": 110087,
+      "paletteCommandOffset": 110101,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110062,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            113
+          ],
+          "usedTransferIndices": [
+            113
+          ],
+          "bgPaletteIndex": 61,
+          "referencedContentSha256": "2cdb8ea9b7fcb63cea01549b2454d9515f6bf9a9d4601d6d31e4890d309fad16"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110052,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            113
+          ],
+          "usedTransferIndices": [
+            113
+          ],
+          "bgPaletteIndex": 61,
+          "referencedContentSha256": "2cdb8ea9b7fcb63cea01549b2454d9515f6bf9a9d4601d6d31e4890d309fad16"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110070,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            113
+          ],
+          "usedTransferIndices": [
+            113
+          ],
+          "bgPaletteIndex": 61,
+          "referencedContentSha256": "2cdb8ea9b7fcb63cea01549b2454d9515f6bf9a9d4601d6d31e4890d309fad16"
+        }
+      ]
+    },
+    {
+      "mapIndex": 51,
+      "transferIndices": [
+        113
+      ],
+      "usedTransferIndices": [
+        113
+      ],
+      "bgPaletteIndex": 61,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "248717bdc56eb40f124746f096dca53513de1cb96ca47748192fd32887fdde56",
+      "mapCommandOffset": 110118,
+      "transferCommandOffset": 110087,
+      "paletteCommandOffset": 110123,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110062,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            113
+          ],
+          "usedTransferIndices": [
+            113
+          ],
+          "bgPaletteIndex": 61,
+          "referencedContentSha256": "969213ca55edb79a4646df608476c6bfe647393267ccb1d73078b41b95f9b675"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110052,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            113
+          ],
+          "usedTransferIndices": [
+            113
+          ],
+          "bgPaletteIndex": 61,
+          "referencedContentSha256": "969213ca55edb79a4646df608476c6bfe647393267ccb1d73078b41b95f9b675"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110070,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            113
+          ],
+          "usedTransferIndices": [
+            113
+          ],
+          "bgPaletteIndex": 61,
+          "referencedContentSha256": "969213ca55edb79a4646df608476c6bfe647393267ccb1d73078b41b95f9b675"
+        }
+      ]
+    },
+    {
+      "mapIndex": 52,
+      "transferIndices": [
+        113
+      ],
+      "usedTransferIndices": [
+        113
+      ],
+      "bgPaletteIndex": 61,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "91f8baa9461901bf7949d5377e32ab28924cc7cb02923c563b1e4e83a4ea9d9e",
+      "mapCommandOffset": 110140,
+      "transferCommandOffset": 110087,
+      "paletteCommandOffset": 110145,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110062,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            113
+          ],
+          "usedTransferIndices": [
+            113
+          ],
+          "bgPaletteIndex": 61,
+          "referencedContentSha256": "365af16e212ff8fb0516d6d2d9c9027284e3c90a4059dd9a178d2b3982a383d9"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110052,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            113
+          ],
+          "usedTransferIndices": [
+            113
+          ],
+          "bgPaletteIndex": 61,
+          "referencedContentSha256": "365af16e212ff8fb0516d6d2d9c9027284e3c90a4059dd9a178d2b3982a383d9"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 110070,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            113
+          ],
+          "usedTransferIndices": [
+            113
+          ],
+          "bgPaletteIndex": 61,
+          "referencedContentSha256": "365af16e212ff8fb0516d6d2d9c9027284e3c90a4059dd9a178d2b3982a383d9"
+        }
+      ]
+    },
+    {
+      "mapIndex": 53,
+      "transferIndices": [
+        123,
+        124,
+        72
+      ],
+      "usedTransferIndices": [
+        123,
+        124
+      ],
+      "bgPaletteIndex": 64,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "96680796e3036fe8421f2bcaf619f16fe97e4a4e41a365277e01dc289fa93376",
+      "mapCommandOffset": 104032,
+      "transferCommandOffset": 104027,
+      "paletteCommandOffset": 104037,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 104012,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            123,
+            124,
+            72
+          ],
+          "usedTransferIndices": [
+            123,
+            124
+          ],
+          "bgPaletteIndex": 64,
+          "referencedContentSha256": "ec91199970eb617dd8ee13ec894ef35f698ffca682ab45da4a7b837eede64a72"
+        },
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 104114,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            123,
+            124
+          ],
+          "usedTransferIndices": [
+            123,
+            124
+          ],
+          "bgPaletteIndex": 64,
+          "referencedContentSha256": "ec91199970eb617dd8ee13ec894ef35f698ffca682ab45da4a7b837eede64a72"
+        }
+      ]
+    },
+    {
+      "mapIndex": 54,
+      "transferIndices": [
+        125,
+        126
+      ],
+      "usedTransferIndices": [
+        125,
+        126
+      ],
+      "bgPaletteIndex": 65,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "4fd45b376193b335c53dda56a034c82e9f0b2883293fd5bc477c2402a16895cc",
+      "mapCommandOffset": 104167,
+      "transferCommandOffset": 104161,
+      "paletteCommandOffset": 104177,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 104151,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            125,
+            126
+          ],
+          "usedTransferIndices": [
+            125,
+            126
+          ],
+          "bgPaletteIndex": 65,
+          "referencedContentSha256": "ebffa47b437b220073f8dc759b39b2ed861c984f78f7a1ee3b58f260e77bb51a"
+        }
+      ]
+    },
+    {
+      "mapIndex": 55,
+      "transferIndices": [
+        127,
+        128
+      ],
+      "usedTransferIndices": [
+        127,
+        128
+      ],
+      "bgPaletteIndex": 66,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "204d6e1e222f811f876d31dfb8f3095ddc8f0e074dfe3f37297010d0926ecd0b",
+      "mapCommandOffset": 104204,
+      "transferCommandOffset": 104198,
+      "paletteCommandOffset": 104214,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 104188,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            127,
+            128
+          ],
+          "usedTransferIndices": [
+            127,
+            128
+          ],
+          "bgPaletteIndex": 66,
+          "referencedContentSha256": "42d7bbc5f5a0ac9d1e07fb48abeb18ae92a5b1b5641e09846a94e3e201d9e613"
+        }
+      ]
+    },
+    {
+      "mapIndex": 56,
+      "transferIndices": [
+        135
+      ],
+      "usedTransferIndices": [
+        135
+      ],
+      "bgPaletteIndex": 68,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "b980760733ae87d3e24a40f24e177d2b8ea6a57ae907c78e9ae4afa7a057a543",
+      "mapCommandOffset": 10175,
+      "transferCommandOffset": 10172,
+      "paletteCommandOffset": 10180,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 10134,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            135
+          ],
+          "usedTransferIndices": [
+            135
+          ],
+          "bgPaletteIndex": 68,
+          "referencedContentSha256": "9b45340184184a88285c67b0a86b8a790f101bbf14f06b946dbe7bb0c8da485b"
+        }
+      ]
+    },
+    {
+      "mapIndex": 57,
+      "transferIndices": [
+        136
+      ],
+      "usedTransferIndices": [
+        136
+      ],
+      "bgPaletteIndex": 69,
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "88c029112b3cee9cc45e3cc6210334a959249473da14ddb4778fba75334361b0",
+      "mapCommandOffset": 10200,
+      "transferCommandOffset": 10197,
+      "paletteCommandOffset": 10205,
+      "selectorContexts": [
+        {
+          "kind": "scriptMap",
+          "scriptRootOffset": 10134,
+          "outerSelector": null,
+          "innerSelector": null,
+          "transferIndices": [
+            136
+          ],
+          "usedTransferIndices": [
+            136
+          ],
+          "bgPaletteIndex": 69,
+          "referencedContentSha256": "9ca50a977c9038589bfac62960c113854eb150efd7f34819a8ea88775adcd568"
+        }
+      ]
+    }
+  ]
+}

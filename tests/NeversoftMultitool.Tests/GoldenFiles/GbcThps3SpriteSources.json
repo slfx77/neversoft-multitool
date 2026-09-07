@@ -1,0 +1,3698 @@
+{
+  "schemaVersion": 1,
+  "romSha256": "1320a14ccfcd0e36a578620ea943da13655f85ed2a99f31eb96bd43b7bde57ec",
+  "provenance": "Original ROM plus independent source/native Python census; no production output",
+  "framePointers": 3393,
+  "sourceFrames": 3392,
+  "pieces": 29781,
+  "pointerDigest": {
+    "schema": "Group/index order: physical pointer offset u32le, then exact far-pointer bytes (3)",
+    "bytes": 23751,
+    "sha256": "42ca931e8e2dd895f710831c8ff8a7edee4ca597257bd27039562d7176ab95b1"
+  },
+  "templateDigest": {
+    "schema": "Group/index order, excluding runtime group6: group u8, frame u16le, raw bounds (4), piece count u8, each raw X/Y/palette triple",
+    "bytes": 116479,
+    "sha256": "287f8c8d2cde027970e6ade328f54aeba1af7ca15e866ce6a26f22a63c85e259"
+  },
+  "groups": [
+    {
+      "index": 0,
+      "root": {
+        "bank": 0,
+        "address": 14221,
+        "romOffset": 14221,
+        "bytes": 3,
+        "sha256": "15a1aefa289f53e2a19e6ddb65c86db24f6a05216b48f6a1b608b79debd5a9df"
+      },
+      "source": {
+        "bank": 15,
+        "address": 26771,
+        "romOffset": 256147,
+        "bytes": 5043,
+        "sha256": "2ab3fdd28ff5bf29203a13b50bb6cad7181f388a2f7785a10b39ea57038ca093"
+      },
+      "count": 1681,
+      "end": 31814,
+      "palette": {
+        "root": {
+          "bank": 0,
+          "address": 14200,
+          "romOffset": 14200,
+          "bytes": 3,
+          "sha256": "8fa653dba422179378467206774e53ec1baf5a43a2228e63abb88d867c38e193"
+        },
+        "bank": 14,
+        "address": 32749,
+        "source": {
+          "bank": 14,
+          "address": 32749,
+          "romOffset": 245741,
+          "bytes": 19,
+          "sha256": "aa00c8951dfc9608fdf7bb34ce5960d6e230c0db9b5ece6f1e41cd1219d1e908"
+        },
+        "rawHex": "020000001c1c001f19081f1f000400071f1f1f",
+        "count": 2,
+        "packedHex": "000000009c033f230000ff03041cff7f"
+      },
+      "compressionSelector": {
+        "bank": 0,
+        "address": 14242,
+        "romOffset": 14242,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      },
+      "compressionFlag": 1
+    },
+    {
+      "index": 1,
+      "root": {
+        "bank": 0,
+        "address": 14224,
+        "romOffset": 14224,
+        "bytes": 3,
+        "sha256": "3646444e83b2f4bf29f9eca6d12ae45a745880e00e86d6429249da1038b98775"
+      },
+      "source": {
+        "bank": 32,
+        "address": 19605,
+        "romOffset": 527509,
+        "bytes": 5043,
+        "sha256": "415178bb49bd9197d558e6fcc223fd0e3d33abcb00f474ab5d97fad9813f1071"
+      },
+      "count": 1681,
+      "end": 24648,
+      "palette": {
+        "root": {
+          "bank": 0,
+          "address": 14203,
+          "romOffset": 14203,
+          "bytes": 3,
+          "sha256": "788f3a6754455e43f580185c87cfbbf462db4170124b961d86e6d2be054cf399"
+        },
+        "bank": 32,
+        "address": 24648,
+        "source": {
+          "bank": 32,
+          "address": 24648,
+          "romOffset": 532552,
+          "bytes": 19,
+          "sha256": "d9e3cacb676129bcfff31a365ca25b1c02476749652b477ac27634c22494aa99"
+        },
+        "rawHex": "020000001c1c001f1a081f1f000400071f1f1f",
+        "count": 2,
+        "packedHex": "000000009c035f230000ff03041cff7f"
+      },
+      "compressionSelector": {
+        "bank": 0,
+        "address": 14243,
+        "romOffset": 14243,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      },
+      "compressionFlag": 1
+    },
+    {
+      "index": 2,
+      "root": {
+        "bank": 0,
+        "address": 14227,
+        "romOffset": 14227,
+        "bytes": 3,
+        "sha256": "65276659193cc749f3bd862c3745c153e9cd41713e5953704db76a7717d641bf"
+      },
+      "source": {
+        "bank": 12,
+        "address": 16468,
+        "romOffset": 196692,
+        "bytes": 18,
+        "sha256": "e6256bd5048de9e822d52640c175c83c132c5a50f7aef15bb7c69457c5ed8d0a"
+      },
+      "count": 6,
+      "end": 16486,
+      "palette": {
+        "root": {
+          "bank": 0,
+          "address": 14206,
+          "romOffset": 14206,
+          "bytes": 3,
+          "sha256": "eeec01b2fb89635409f1e930d739652210cc5df149c6782933cef4a5d5da9110"
+        },
+        "bank": 12,
+        "address": 16486,
+        "source": {
+          "bank": 12,
+          "address": 16486,
+          "romOffset": 196710,
+          "bytes": 19,
+          "sha256": "33e65429ffc6901c74ccf4ec7ecc918b0845b3cf2831a419dc92737827324cc4"
+        },
+        "rawHex": "020000061f00001f1f000000000d0d0d1f1f1f",
+        "count": 2,
+        "packedHex": "000000181f00ff0300000000ad35ff7f"
+      },
+      "compressionSelector": {
+        "bank": 0,
+        "address": 14244,
+        "romOffset": 14244,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      },
+      "compressionFlag": 0
+    },
+    {
+      "index": 3,
+      "root": {
+        "bank": 0,
+        "address": 14230,
+        "romOffset": 14230,
+        "bytes": 3,
+        "sha256": "d37b39e445521968f91589122c70d2696accc9de21337b0b55e6cd22cb422771"
+      },
+      "source": {
+        "bank": 12,
+        "address": 16726,
+        "romOffset": 196950,
+        "bytes": 39,
+        "sha256": "1f9bc2be3e89ca975ded4c404cfcb0bd74dc53748ca5da120b58721fb219b878"
+      },
+      "count": 13,
+      "end": 16765,
+      "palette": {
+        "root": {
+          "bank": 0,
+          "address": 14209,
+          "romOffset": 14209,
+          "bytes": 3,
+          "sha256": "1c030bb619ce37e95b3cb282107ff524d57def7927ea1f714fc5e0c7e5a8ebed"
+        },
+        "bank": 12,
+        "address": 16765,
+        "source": {
+          "bank": 12,
+          "address": 16765,
+          "romOffset": 196989,
+          "bytes": 10,
+          "sha256": "5c6a373ead6980985a5b28eccd70624e5bea8f14e8e4f32eb82dbbd3d98eb3cc"
+        },
+        "rawHex": "011f1f000000001f0000",
+        "count": 1,
+        "packedHex": "0000ff0300001f00"
+      },
+      "compressionSelector": {
+        "bank": 0,
+        "address": 14245,
+        "romOffset": 14245,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      },
+      "compressionFlag": 0
+    },
+    {
+      "index": 4,
+      "root": {
+        "bank": 0,
+        "address": 14233,
+        "romOffset": 14233,
+        "bytes": 3,
+        "sha256": "5c33a7b5fdcdd82603b124063fb2f8a66839d0725f5336d3fcca365d0b653cea"
+      },
+      "source": {
+        "bank": 12,
+        "address": 17061,
+        "romOffset": 197285,
+        "bytes": 24,
+        "sha256": "61905aaf685685faebfd2b810706676e2589a53f42512d5883cd08304dfd8041"
+      },
+      "count": 8,
+      "end": 17085,
+      "palette": {
+        "root": {
+          "bank": 0,
+          "address": 14212,
+          "romOffset": 14212,
+          "bytes": 3,
+          "sha256": "03f9a8046d7785f0c0f431875fb250157ea29e542dc1af5df4ddea784769fdd7"
+        },
+        "bank": 12,
+        "address": 17085,
+        "source": {
+          "bank": 12,
+          "address": 17085,
+          "romOffset": 197309,
+          "bytes": 19,
+          "sha256": "0bf40d4a1439ca4f4d552cae8d56ddfea1e5acf44524fa07976d7ac393ed691a"
+        },
+        "rawHex": "0202030a00041b0a131f0202040008101d1f1f",
+        "count": 2,
+        "packedHex": "00006228806c6a7e000042100041fd7f"
+      },
+      "compressionSelector": {
+        "bank": 0,
+        "address": 14246,
+        "romOffset": 14246,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      },
+      "compressionFlag": 0
+    },
+    {
+      "index": 5,
+      "root": {
+        "bank": 0,
+        "address": 14236,
+        "romOffset": 14236,
+        "bytes": 3,
+        "sha256": "889ea4ccada66312809e5006d137f2c7a46ceeee5be7f544a4912914fb6567f3"
+      },
+      "source": {
+        "bank": 2,
+        "address": 30853,
+        "romOffset": 47237,
+        "bytes": 9,
+        "sha256": "d44e1bec548a7883150058c5ef4ffd3b779592d7e5027124220b40af080265fc"
+      },
+      "count": 3,
+      "end": 30862,
+      "palette": {
+        "root": {
+          "bank": 0,
+          "address": 14215,
+          "romOffset": 14215,
+          "bytes": 3,
+          "sha256": "fca38f39ff24e22c609de23deae274383da70d865a4d42c50daec8b1a2f5c250"
+        },
+        "bank": 2,
+        "address": 30834,
+        "source": {
+          "bank": 2,
+          "address": 30834,
+          "romOffset": 47218,
+          "bytes": 19,
+          "sha256": "6f4e9be6552ae5e9fb49fa0ca7a7791fb93379c12f3a115fccdd1b562876791d"
+        },
+        "rawHex": "020000000808081f1f1f001f00000900000000",
+        "count": 2,
+        "packedHex": "000000000821ff7f0000e00320010000"
+      },
+      "inspectionFrames": [
+        {
+          "group": 5,
+          "index": 0,
+          "rootOffset": 14236,
+          "tableBank": 2,
+          "tableAddress": 30853,
+          "pointerAddress": 30853,
+          "pointerHex": "028e78",
+          "bank": 2,
+          "address": 30862,
+          "sourceKind": "rom-frame",
+          "bytes": 20,
+          "sha256": "6b87608f18249a3d9f786bbe089d6937f87f969842deaab273c73ee0c94dac92",
+          "boundsBytes": [
+            0,
+            31,
+            16,
+            31
+          ],
+          "pieceCount": 4,
+          "pieces": [
+            {
+              "x": 0,
+              "y": 16,
+              "paletteSelector": 0
+            },
+            {
+              "x": 8,
+              "y": 16,
+              "paletteSelector": 0
+            },
+            {
+              "x": 16,
+              "y": 16,
+              "paletteSelector": 0
+            },
+            {
+              "x": 24,
+              "y": 16,
+              "paletteSelector": 0
+            }
+          ],
+          "art": null
+        },
+        {
+          "group": 5,
+          "index": 1,
+          "rootOffset": 14236,
+          "tableBank": 2,
+          "tableAddress": 30853,
+          "pointerAddress": 30856,
+          "pointerHex": "02a278",
+          "bank": 2,
+          "address": 30882,
+          "sourceKind": "rom-frame",
+          "bytes": 17,
+          "sha256": "455bb11f69e9b20e47efdcc65860622d72f45bfec912a7227aa1c9404e0b57ab",
+          "boundsBytes": [
+            0,
+            23,
+            16,
+            31
+          ],
+          "pieceCount": 3,
+          "pieces": [
+            {
+              "x": 0,
+              "y": 16,
+              "paletteSelector": 0
+            },
+            {
+              "x": 8,
+              "y": 16,
+              "paletteSelector": 0
+            },
+            {
+              "x": 16,
+              "y": 16,
+              "paletteSelector": 0
+            }
+          ],
+          "art": null
+        },
+        {
+          "group": 5,
+          "index": 2,
+          "rootOffset": 14236,
+          "tableBank": 2,
+          "tableAddress": 30853,
+          "pointerAddress": 30859,
+          "pointerHex": "02b378",
+          "bank": 2,
+          "address": 30899,
+          "sourceKind": "rom-frame",
+          "bytes": 11,
+          "sha256": "4668de368123d0c857f6d7bc75bfec382646d738f22ebabb0cf2209533f36cd1",
+          "boundsBytes": [
+            12,
+            18,
+            16,
+            31
+          ],
+          "pieceCount": 1,
+          "pieces": [
+            {
+              "x": 12,
+              "y": 16,
+              "paletteSelector": 1
+            }
+          ],
+          "art": null
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "root": {
+        "bank": 0,
+        "address": 14239,
+        "romOffset": 14239,
+        "bytes": 3,
+        "sha256": "fc4a11c0a4ca594b45134709c38aa91dca160e5c0828718e890149c0bd4428bb"
+      },
+      "source": {
+        "bank": 2,
+        "address": 30910,
+        "romOffset": 47294,
+        "bytes": 3,
+        "sha256": "e291b2afb9305ecbd13a62c536a078352c2bf8c2e5da3bd7eb5098a8ba513483"
+      },
+      "count": 1,
+      "end": 30913,
+      "palette": {
+        "root": {
+          "bank": 0,
+          "address": 14218,
+          "romOffset": 14218,
+          "bytes": 3,
+          "sha256": "2eb683415224da8fd14fa7271f2e65e67643ad4cee89ec612b4b0917ea5461e0"
+        },
+        "bank": 0,
+        "address": 55147
+      },
+      "inspectionFrames": [
+        {
+          "group": 6,
+          "index": 0,
+          "sourceKind": "runtime-wram-frame",
+          "bank": 0,
+          "address": 55115
+        }
+      ]
+    }
+  ],
+  "sourceTables": [
+    {
+      "role": "groupPaletteRoots",
+      "source": {
+        "bank": 0,
+        "address": 14200,
+        "romOffset": 14200,
+        "bytes": 21,
+        "sha256": "b2f7159c22cef70dd45f9464809ad2e160b89a8cf73625b04f9349ca2f6d31ea"
+      },
+      "recordBytes": 3,
+      "recordCount": 7
+    },
+    {
+      "role": "groupFrameRoots",
+      "source": {
+        "bank": 0,
+        "address": 14221,
+        "romOffset": 14221,
+        "bytes": 21,
+        "sha256": "4f7c5339cdb79937e1dc140d5eec0201a352a5fdb4f906949363d50776db1970"
+      },
+      "recordBytes": 3,
+      "recordCount": 7
+    },
+    {
+      "role": "sourceArtCompressionFlags",
+      "source": {
+        "bank": 0,
+        "address": 14242,
+        "romOffset": 14242,
+        "bytes": 5,
+        "sha256": "b3844634762d8e075473fc1cd774d0f251c6512e27e67e43e7b9ae69efff56f3"
+      },
+      "recordBytes": 1,
+      "recordCount": 5
+    },
+    {
+      "role": "playerPaletteRoots",
+      "source": {
+        "bank": 3,
+        "address": 20431,
+        "romOffset": 53199,
+        "bytes": 18,
+        "sha256": "312040d9329c55506203a0b4ca5ff5dd9bc722241e21394bc4ae3e1cfdd6f0f8"
+      },
+      "recordBytes": 2,
+      "recordCount": 9
+    },
+    {
+      "role": "initialPlayerGroupsForKnownCharacters",
+      "source": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 15,
+        "sha256": "4e52e6cb9e67249e01f1f52a84c8fa0987f8622f738ef974acaadd1b46eb530f"
+      },
+      "recordBytes": 1,
+      "recordCount": 15
+    },
+    {
+      "role": "groupFrames_0",
+      "source": {
+        "bank": 15,
+        "address": 26771,
+        "romOffset": 256147,
+        "bytes": 5043,
+        "sha256": "2ab3fdd28ff5bf29203a13b50bb6cad7181f388a2f7785a10b39ea57038ca093"
+      },
+      "recordBytes": 3,
+      "recordCount": 1681
+    },
+    {
+      "role": "groupFrames_1",
+      "source": {
+        "bank": 32,
+        "address": 19605,
+        "romOffset": 527509,
+        "bytes": 5043,
+        "sha256": "415178bb49bd9197d558e6fcc223fd0e3d33abcb00f474ab5d97fad9813f1071"
+      },
+      "recordBytes": 3,
+      "recordCount": 1681
+    },
+    {
+      "role": "groupFrames_2",
+      "source": {
+        "bank": 12,
+        "address": 16468,
+        "romOffset": 196692,
+        "bytes": 18,
+        "sha256": "e6256bd5048de9e822d52640c175c83c132c5a50f7aef15bb7c69457c5ed8d0a"
+      },
+      "recordBytes": 3,
+      "recordCount": 6
+    },
+    {
+      "role": "groupFrames_3",
+      "source": {
+        "bank": 12,
+        "address": 16726,
+        "romOffset": 196950,
+        "bytes": 39,
+        "sha256": "1f9bc2be3e89ca975ded4c404cfcb0bd74dc53748ca5da120b58721fb219b878"
+      },
+      "recordBytes": 3,
+      "recordCount": 13
+    },
+    {
+      "role": "groupFrames_4",
+      "source": {
+        "bank": 12,
+        "address": 17061,
+        "romOffset": 197285,
+        "bytes": 24,
+        "sha256": "61905aaf685685faebfd2b810706676e2589a53f42512d5883cd08304dfd8041"
+      },
+      "recordBytes": 3,
+      "recordCount": 8
+    },
+    {
+      "role": "groupFrames_5",
+      "source": {
+        "bank": 2,
+        "address": 30853,
+        "romOffset": 47237,
+        "bytes": 9,
+        "sha256": "d44e1bec548a7883150058c5ef4ffd3b779592d7e5027124220b40af080265fc"
+      },
+      "recordBytes": 3,
+      "recordCount": 3
+    },
+    {
+      "role": "groupFrames_6",
+      "source": {
+        "bank": 2,
+        "address": 30910,
+        "romOffset": 47294,
+        "bytes": 3,
+        "sha256": "e291b2afb9305ecbd13a62c536a078352c2bf8c2e5da3bd7eb5098a8ba513483"
+      },
+      "recordBytes": 3,
+      "recordCount": 1
+    },
+    {
+      "role": "playerPalettes_0",
+      "source": {
+        "bank": 3,
+        "address": 20449,
+        "romOffset": 53217,
+        "bytes": 270,
+        "sha256": "5438c6f6baf9a43f0c774d19bdd231899e5a121c352a80711d70ac8991aa41ca"
+      },
+      "recordBytes": 18,
+      "recordCount": 15
+    },
+    {
+      "role": "playerPalettes_1",
+      "source": {
+        "bank": 3,
+        "address": 20719,
+        "romOffset": 53487,
+        "bytes": 270,
+        "sha256": "fb59d13d924b0546c956c479a9e36c32d41f6e61d42189fbfcdd66795416d52b"
+      },
+      "recordBytes": 18,
+      "recordCount": 15
+    },
+    {
+      "role": "playerPalettes_2",
+      "source": {
+        "bank": 3,
+        "address": 20989,
+        "romOffset": 53757,
+        "bytes": 270,
+        "sha256": "d63bfdbe36cc9858bfbcb05b513b64d2de4a435f24f82cf8cc7e57cc68ab940d"
+      },
+      "recordBytes": 18,
+      "recordCount": 15
+    },
+    {
+      "role": "playerPalettes_3",
+      "source": {
+        "bank": 3,
+        "address": 21259,
+        "romOffset": 54027,
+        "bytes": 270,
+        "sha256": "51daf5d1d693a0fc59f5fdd4040c6df190a5e29d1fb26a2061253c79b474d0e4"
+      },
+      "recordBytes": 18,
+      "recordCount": 15
+    },
+    {
+      "role": "playerPalettes_4",
+      "source": {
+        "bank": 3,
+        "address": 21529,
+        "romOffset": 54297,
+        "bytes": 270,
+        "sha256": "fb6748243dc99f0107e28d0959d8fb3cc549bba3db5b507c5fa558b96bf4f622"
+      },
+      "recordBytes": 18,
+      "recordCount": 15
+    },
+    {
+      "role": "playerPalettes_5",
+      "source": {
+        "bank": 3,
+        "address": 21799,
+        "romOffset": 54567,
+        "bytes": 270,
+        "sha256": "882c05254bee5dc1272d07d38c7056f2c2a9027b006d5f2f4f3037b2876ec2f5"
+      },
+      "recordBytes": 18,
+      "recordCount": 15
+    },
+    {
+      "role": "playerPalettes_6",
+      "source": {
+        "bank": 3,
+        "address": 22069,
+        "romOffset": 54837,
+        "bytes": 270,
+        "sha256": "be1318a6a25ab926116e1b274b76d5ba527b5c802c0e4d9f03c697676c6f3e03"
+      },
+      "recordBytes": 18,
+      "recordCount": 15
+    },
+    {
+      "role": "playerPalettes_7",
+      "source": {
+        "bank": 3,
+        "address": 22339,
+        "romOffset": 55107,
+        "bytes": 270,
+        "sha256": "86559eea4e898fe80a695a0286906b9180c0c176a4e92c59997f7ef7a8912715"
+      },
+      "recordBytes": 18,
+      "recordCount": 15
+    },
+    {
+      "role": "playerPalettes_8",
+      "source": {
+        "bank": 3,
+        "address": 22609,
+        "romOffset": 55377,
+        "bytes": 270,
+        "sha256": "720280fc7ff1c4e3b976659a7f44532af3f0f7c1924ecb52052ca03b0aad0038"
+      },
+      "recordBytes": 18,
+      "recordCount": 15
+    }
+  ],
+  "evidence": [
+    {
+      "role": "nativeSparseDecoder",
+      "source": {
+        "bank": 0,
+        "address": 7487,
+        "romOffset": 7487,
+        "bytes": 39,
+        "sha256": "fc9bc4b96dd49056ab9d669f6ee7b692fadec7fe4b057e6d2e911760d7b2d27c"
+      },
+      "rawHex": "8787f51a13a7200a222222222222222218104f0608cb393803af18021a13220520f3f13d20dcc9"
+    },
+    {
+      "role": "nativeAssemblerEntry",
+      "source": {
+        "bank": 0,
+        "address": 6296,
+        "romOffset": 6296,
+        "bytes": 32,
+        "sha256": "1d8eda8d2a6b69c2b88f20d6bb7f7bdeb641d7bd1d2de8513de1806014923016"
+      },
+      "rawHex": "7ef5110800192ac6084f2ac61047c54e2346232ae5cd661d545de1c1d55e2356"
+    },
+    {
+      "role": "nativeFrameResolverEntry",
+      "source": {
+        "bank": 0,
+        "address": 7526,
+        "romOffset": 7526,
+        "bytes": 32,
+        "sha256": "863dc43a3ddf02b83f334d9ec72bd9ab50c8cc7143a50a758c0917298645d239"
+      },
+      "rawHex": "6f8785218d37856f3001242ae08bea50212a666f09090946232a666f78e08bea"
+    },
+    {
+      "role": "nativeArtConsumerEntry",
+      "source": {
+        "bank": 0,
+        "address": 7004,
+        "romOffset": 7004,
+        "bytes": 32,
+        "sha256": "eb3072ae04d4a2e0bcee695f3c33fa08c457816a7281e1c97f5a2abb39eb901d"
+      },
+      "rawHex": "3e0ccd3f1efe05d05f7eeaedd6e5010a00094e2346cd891b3007cdb31b3002e1"
+    },
+    {
+      "role": "nativePlayerPaletteLoaderEntry",
+      "source": {
+        "bank": 0,
+        "address": 10914,
+        "romOffset": 10914,
+        "bytes": 32,
+        "sha256": "48e7f7a637f7c1761d8b97182ccdfcbde018693710c1063010c6ea7c0027bfb0"
+      },
+      "rawHex": "f08bf53e03e08bea5021fa75d76f260029545d29292919545dfa47db21cf4fcf"
+    },
+    {
+      "role": "nativeDisplaySpanCopyEntry",
+      "source": {
+        "bank": 0,
+        "address": 5739,
+        "romOffset": 5739,
+        "bytes": 32,
+        "sha256": "230b10bcaf45d2de99bd1f69812a6c4731765d9766666d42198192b167627ae4"
+      },
+      "rawHex": "faebd6fe0b385dfa6ad6fe023856281ecd7417fa6ad63d470e01c5cded163806"
+    },
+    {
+      "role": "runtimeFrameTableEndCode",
+      "source": {
+        "bank": 2,
+        "address": 30913,
+        "romOffset": 47297,
+        "bytes": 16,
+        "sha256": "71e3d85ec66d0adeacd6d258c11eda1741ec3855157101f110dbace0fc4a1e71"
+      },
+      "rawHex": "cdeb14fab7d4fe0220133e0acd3f1efe"
+    },
+    {
+      "role": "nativeInitialPlayerGroupConsumer",
+      "source": {
+        "bank": 2,
+        "address": 16589,
+        "romOffset": 32973,
+        "bytes": 12,
+        "sha256": "f41e7799b5f191c2bf0370929a5ad1915343c6fee58c7e5dde4c04f0cd718878"
+      },
+      "rawHex": "210040fa75d7df7ee1cd9f1d"
+    },
+    {
+      "role": "balanceSharedUploadLoader",
+      "source": {
+        "bank": 2,
+        "address": 30510,
+        "romOffset": 46894,
+        "bytes": 19,
+        "sha256": "14955c17a469526b3afb6becc2f3b4552c48fd5e6c587cf11ae69ef4fff77ab5"
+      },
+      "rawHex": "3e01e04f0e3221567f116087cd170e3e00e04f"
+    },
+    {
+      "role": "balanceActorInitializer",
+      "source": {
+        "bank": 2,
+        "address": 30458,
+        "romOffset": 46842,
+        "bytes": 52,
+        "sha256": "c9adb7488c636e3170027924e60696418843772a816ec5073720e37502d92b9e"
+      },
+      "rawHex": "0102001e7ecd54777bea96d77aea97d70100001e76cd54777bea92d77aea93d70101001e76cd54771af620127bea94d77aea95d7"
+    },
+    {
+      "role": "balanceActorConstructor",
+      "source": {
+        "bank": 2,
+        "address": 30548,
+        "romOffset": 46932,
+        "bytes": 25,
+        "sha256": "020d56f9f68f77e6e4150adf43ba91b97751652b11191ecdc467406e2d538131"
+      },
+      "rawHex": "d53e05110000210000cd9f1d626bc136053e0ddf71233608c9"
+    },
+    {
+      "role": "balanceBackReferenceDecoder",
+      "source": {
+        "bank": 0,
+        "address": 3607,
+        "romOffset": 3607,
+        "bytes": 141,
+        "sha256": "ef2f5b8a1c63140bda17c3e6c0d97901405685a0de800913bc0b435e7545d37a"
+      },
+      "rawHex": "f08bf579e08bea5021cd2a0ef1e08bea5021c92a371f47380f7afec0dc6b002a1213cb3830f328eb2afe603814e526ff6f197afec0dc6b002a12132a1213e118e1c54fe60f4779e6f0cb37c603e0a42a4fb02837e57b916f7a9867f0a4fe082812477afec0dc6b002a12130520f4e1c1c3390ec10a03c5a7280d477afec0dc6b002a12130520f4060818d7c1c9"
+    }
+  ],
+  "playerPaletteTables": [
+    {
+      "menuLevel": 0,
+      "pointer": {
+        "bank": 3,
+        "address": 20431,
+        "romOffset": 53199,
+        "bytes": 2,
+        "sha256": "647787abc1d343f943877e5d78aae963970882fed10fe7283ad104b2f007a551"
+      },
+      "source": {
+        "bank": 3,
+        "address": 20449,
+        "romOffset": 53217,
+        "bytes": 270,
+        "sha256": "5438c6f6baf9a43f0c774d19bdd231899e5a121c352a80711d70ac8991aa41ca"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "pointer": {
+        "bank": 3,
+        "address": 20433,
+        "romOffset": 53201,
+        "bytes": 2,
+        "sha256": "4b4f27a354ac33f4432231067335aa62fb9d8608fa98f9b8b9e36280673821bf"
+      },
+      "source": {
+        "bank": 3,
+        "address": 20719,
+        "romOffset": 53487,
+        "bytes": 270,
+        "sha256": "fb59d13d924b0546c956c479a9e36c32d41f6e61d42189fbfcdd66795416d52b"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "pointer": {
+        "bank": 3,
+        "address": 20435,
+        "romOffset": 53203,
+        "bytes": 2,
+        "sha256": "ccad9e9210fcc9a7cc3d264347573949a298c840ac06790e0726fbebad037bf6"
+      },
+      "source": {
+        "bank": 3,
+        "address": 20989,
+        "romOffset": 53757,
+        "bytes": 270,
+        "sha256": "d63bfdbe36cc9858bfbcb05b513b64d2de4a435f24f82cf8cc7e57cc68ab940d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "pointer": {
+        "bank": 3,
+        "address": 20437,
+        "romOffset": 53205,
+        "bytes": 2,
+        "sha256": "ccaf083429bf5a89fa542d244998f2bbd2f8837281164524d82f612695ccb1db"
+      },
+      "source": {
+        "bank": 3,
+        "address": 21259,
+        "romOffset": 54027,
+        "bytes": 270,
+        "sha256": "51daf5d1d693a0fc59f5fdd4040c6df190a5e29d1fb26a2061253c79b474d0e4"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "pointer": {
+        "bank": 3,
+        "address": 20439,
+        "romOffset": 53207,
+        "bytes": 2,
+        "sha256": "58d71e0455419eae3d35825509168852929b5de7ef47966dedf98633e011e493"
+      },
+      "source": {
+        "bank": 3,
+        "address": 21529,
+        "romOffset": 54297,
+        "bytes": 270,
+        "sha256": "fb6748243dc99f0107e28d0959d8fb3cc549bba3db5b507c5fa558b96bf4f622"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "pointer": {
+        "bank": 3,
+        "address": 20441,
+        "romOffset": 53209,
+        "bytes": 2,
+        "sha256": "a6d4ac139c727afe40d06bbd703c4197d80c5459e6205626a11ec50b21b0a44d"
+      },
+      "source": {
+        "bank": 3,
+        "address": 21799,
+        "romOffset": 54567,
+        "bytes": 270,
+        "sha256": "882c05254bee5dc1272d07d38c7056f2c2a9027b006d5f2f4f3037b2876ec2f5"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "pointer": {
+        "bank": 3,
+        "address": 20443,
+        "romOffset": 53211,
+        "bytes": 2,
+        "sha256": "252a3dbfebaa1dc1846fdc01b50e534438fdaaef5000a7efd4d6a96a9426938e"
+      },
+      "source": {
+        "bank": 3,
+        "address": 22069,
+        "romOffset": 54837,
+        "bytes": 270,
+        "sha256": "be1318a6a25ab926116e1b274b76d5ba527b5c802c0e4d9f03c697676c6f3e03"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "pointer": {
+        "bank": 3,
+        "address": 20445,
+        "romOffset": 53213,
+        "bytes": 2,
+        "sha256": "05e24533723eed43de1bac6e050543e590ed397c5b729499a9ea53ff7329cee0"
+      },
+      "source": {
+        "bank": 3,
+        "address": 22339,
+        "romOffset": 55107,
+        "bytes": 270,
+        "sha256": "86559eea4e898fe80a695a0286906b9180c0c176a4e92c59997f7ef7a8912715"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "pointer": {
+        "bank": 3,
+        "address": 20447,
+        "romOffset": 53215,
+        "bytes": 2,
+        "sha256": "049753657dd092eacbe4a3ef990d90db57e7a5e2d95a6accaec4f80a9d3625df"
+      },
+      "source": {
+        "bank": 3,
+        "address": 22609,
+        "romOffset": 55377,
+        "bytes": 270,
+        "sha256": "720280fc7ff1c4e3b976659a7f44532af3f0f7c1924ecb52052ca03b0aad0038"
+      }
+    }
+  ],
+  "playerPalettes": [
+    {
+      "menuLevel": 0,
+      "characterIndex": 0,
+      "source": {
+        "bank": 3,
+        "address": 20449,
+        "romOffset": 53217,
+        "bytes": 18,
+        "sha256": "123ee104653d28bd221eb88a0b54f7ef00e4e86bda429119618686ba67e20320"
+      },
+      "packedHex": "00008900aa5a50010000aa5a66000000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 1,
+      "source": {
+        "bank": 3,
+        "address": 20467,
+        "romOffset": 53235,
+        "bytes": 18,
+        "sha256": "c86eb74db61a2f2de11d14d8e5c54978ec8b2bb17d035e73cf692d4680bb3b22"
+      },
+      "packedHex": "00009e2b9d08520100000000027c4208",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16385,
+        "romOffset": 32769,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 2,
+      "source": {
+        "bank": 3,
+        "address": 20485,
+        "romOffset": 53253,
+        "bytes": 18,
+        "sha256": "460f933e45fbac222d63528def648cf8bb7412319bacefa0fe3fdb80e1a94bff"
+      },
+      "packedHex": "00008900630c50010000ff7f66002104",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16386,
+        "romOffset": 32770,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 3,
+      "source": {
+        "bank": 3,
+        "address": 20503,
+        "romOffset": 53271,
+        "bytes": 18,
+        "sha256": "f43ba4e1c7d6cea2685caed15b0aeb4ab03c519bfdd073784ecab3842c3ff866"
+      },
+      "packedHex": "00000000486c50010000486cc67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16387,
+        "romOffset": 32771,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 4,
+      "source": {
+        "bank": 3,
+        "address": 20521,
+        "romOffset": 53289,
+        "bytes": 18,
+        "sha256": "ba9979ed3265e543c8dcbbb2051ae7752510a47b121f11a569925511a0847add"
+      },
+      "packedHex": "00009e2b5148520100005148027c4208",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16388,
+        "romOffset": 32772,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 5,
+      "source": {
+        "bank": 3,
+        "address": 20539,
+        "romOffset": 53307,
+        "bytes": 18,
+        "sha256": "d6aed6b1d848cd8f8623f335a7616c8008474130043b555bd0ce51777bdd1823"
+      },
+      "packedHex": "000066001e64520100001e64027cff7f",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16389,
+        "romOffset": 32773,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 6,
+      "source": {
+        "bank": 3,
+        "address": 20557,
+        "romOffset": 53325,
+        "bytes": 18,
+        "sha256": "0947c3cc95487c511ad7b32d58410b88e86403c5b7619925651281f91ef98ed2"
+      },
+      "packedHex": "00004208c0024c010000c002c67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16390,
+        "romOffset": 32774,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 7,
+      "source": {
+        "bank": 3,
+        "address": 20575,
+        "romOffset": 53343,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16391,
+        "romOffset": 32775,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 8,
+      "source": {
+        "bank": 3,
+        "address": 20593,
+        "romOffset": 53361,
+        "bytes": 18,
+        "sha256": "4d3b4298ac60257b3134626a9b0c1652bb665f692a1c80012d413afc61fc7e4b"
+      },
+      "packedHex": "0000630c117c52010000117c0000630c",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16392,
+        "romOffset": 32776,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 9,
+      "source": {
+        "bank": 3,
+        "address": 20611,
+        "romOffset": 53379,
+        "bytes": 18,
+        "sha256": "c819563f35d3af8e086050cba10d683c325bd76002e7159182f0fabd23daf0f8"
+      },
+      "packedHex": "00000000282eea0000004f0a8c16a514",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16393,
+        "romOffset": 32777,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 10,
+      "source": {
+        "bank": 3,
+        "address": 20629,
+        "romOffset": 53397,
+        "bytes": 18,
+        "sha256": "47ba490aaa28ce41f8ac002bfe6aa8c822feef720890e061c307e3f7e9c70ac0"
+      },
+      "packedHex": "000066000000500100000000c002ff7f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16394,
+        "romOffset": 32778,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 11,
+      "source": {
+        "bank": 3,
+        "address": 20647,
+        "romOffset": 53415,
+        "bytes": 18,
+        "sha256": "5ce497a6c3269165f67aa519e2f52632b08c09539f933b70f894ac6e0ab0d06a"
+      },
+      "packedHex": "000000005001500100009d082925a514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16395,
+        "romOffset": 32779,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 12,
+      "source": {
+        "bank": 3,
+        "address": 20665,
+        "romOffset": 53433,
+        "bytes": 18,
+        "sha256": "9c74b488f69a26186846d0fb5f7365672887d821c2e8d7c85d31c238f4bf10f2"
+      },
+      "packedHex": "0000002c403552010000002ce9540000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16396,
+        "romOffset": 32780,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 13,
+      "source": {
+        "bank": 3,
+        "address": 20683,
+        "romOffset": 53451,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16397,
+        "romOffset": 32781,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 0,
+      "characterIndex": 14,
+      "source": {
+        "bank": 3,
+        "address": 20701,
+        "romOffset": 53469,
+        "bytes": 18,
+        "sha256": "4890d0eb156e9f22cea6401bcc27a41b1e5576ac2c7cfb5d49cb7add36d1301d"
+      },
+      "packedHex": "0000000000605029000018600420f07f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16398,
+        "romOffset": 32782,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 0,
+      "source": {
+        "bank": 3,
+        "address": 20719,
+        "romOffset": 53487,
+        "bytes": 18,
+        "sha256": "123ee104653d28bd221eb88a0b54f7ef00e4e86bda429119618686ba67e20320"
+      },
+      "packedHex": "00008900aa5a50010000aa5a66000000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 1,
+      "source": {
+        "bank": 3,
+        "address": 20737,
+        "romOffset": 53505,
+        "bytes": 18,
+        "sha256": "c86eb74db61a2f2de11d14d8e5c54978ec8b2bb17d035e73cf692d4680bb3b22"
+      },
+      "packedHex": "00009e2b9d08520100000000027c4208",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16385,
+        "romOffset": 32769,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 2,
+      "source": {
+        "bank": 3,
+        "address": 20755,
+        "romOffset": 53523,
+        "bytes": 18,
+        "sha256": "460f933e45fbac222d63528def648cf8bb7412319bacefa0fe3fdb80e1a94bff"
+      },
+      "packedHex": "00008900630c50010000ff7f66002104",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16386,
+        "romOffset": 32770,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 3,
+      "source": {
+        "bank": 3,
+        "address": 20773,
+        "romOffset": 53541,
+        "bytes": 18,
+        "sha256": "7fecfe46b472f746fda6ef472465a94670e73775730e2d1959cf9e3490509afe"
+      },
+      "packedHex": "00000000ff7f50010000486cc67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16387,
+        "romOffset": 32771,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 4,
+      "source": {
+        "bank": 3,
+        "address": 20791,
+        "romOffset": 53559,
+        "bytes": 18,
+        "sha256": "ba9979ed3265e543c8dcbbb2051ae7752510a47b121f11a569925511a0847add"
+      },
+      "packedHex": "00009e2b5148520100005148027c4208",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16388,
+        "romOffset": 32772,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 5,
+      "source": {
+        "bank": 3,
+        "address": 20809,
+        "romOffset": 53577,
+        "bytes": 18,
+        "sha256": "3d17b65e62a5b2157e5d4aa87e9eeab58ac3eef90fdfa14f9b8cec9885883760"
+      },
+      "packedHex": "00006600df5152010000df51027cff7f",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16389,
+        "romOffset": 32773,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 6,
+      "source": {
+        "bank": 3,
+        "address": 20827,
+        "romOffset": 53595,
+        "bytes": 18,
+        "sha256": "0947c3cc95487c511ad7b32d58410b88e86403c5b7619925651281f91ef98ed2"
+      },
+      "packedHex": "00004208c0024c010000c002c67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16390,
+        "romOffset": 32774,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 7,
+      "source": {
+        "bank": 3,
+        "address": 20845,
+        "romOffset": 53613,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16391,
+        "romOffset": 32775,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 8,
+      "source": {
+        "bank": 3,
+        "address": 20863,
+        "romOffset": 53631,
+        "bytes": 18,
+        "sha256": "cb02cf031e167f3e584e70d64717d742dc8ddbd7ecaa93c104d426f42d21dbcf"
+      },
+      "packedHex": "0000630cff0352010000e0030000630c",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16392,
+        "romOffset": 32776,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 9,
+      "source": {
+        "bank": 3,
+        "address": 20881,
+        "romOffset": 53649,
+        "bytes": 18,
+        "sha256": "c819563f35d3af8e086050cba10d683c325bd76002e7159182f0fabd23daf0f8"
+      },
+      "packedHex": "00000000282eea0000004f0a8c16a514",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16393,
+        "romOffset": 32777,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 10,
+      "source": {
+        "bank": 3,
+        "address": 20899,
+        "romOffset": 53667,
+        "bytes": 18,
+        "sha256": "47ba490aaa28ce41f8ac002bfe6aa8c822feef720890e061c307e3f7e9c70ac0"
+      },
+      "packedHex": "000066000000500100000000c002ff7f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16394,
+        "romOffset": 32778,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 11,
+      "source": {
+        "bank": 3,
+        "address": 20917,
+        "romOffset": 53685,
+        "bytes": 18,
+        "sha256": "10859636c4d926ed1c1e9d3ee87b0cf4f692e2e274c5b21894f44f86ca7e2b46"
+      },
+      "packedHex": "000000005001500100009d08e71ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16395,
+        "romOffset": 32779,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 12,
+      "source": {
+        "bank": 3,
+        "address": 20935,
+        "romOffset": 53703,
+        "bytes": 18,
+        "sha256": "e3ef68110dd14673e14688eb8f0382eb667a684ad62d0d53fe7348510741e787"
+      },
+      "packedHex": "0000002c482c52010000482ce9540000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16396,
+        "romOffset": 32780,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 13,
+      "source": {
+        "bank": 3,
+        "address": 20953,
+        "romOffset": 53721,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16397,
+        "romOffset": 32781,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 1,
+      "characterIndex": 14,
+      "source": {
+        "bank": 3,
+        "address": 20971,
+        "romOffset": 53739,
+        "bytes": 18,
+        "sha256": "4890d0eb156e9f22cea6401bcc27a41b1e5576ac2c7cfb5d49cb7add36d1301d"
+      },
+      "packedHex": "0000000000605029000018600420f07f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16398,
+        "romOffset": 32782,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 0,
+      "source": {
+        "bank": 3,
+        "address": 20989,
+        "romOffset": 53757,
+        "bytes": 18,
+        "sha256": "123ee104653d28bd221eb88a0b54f7ef00e4e86bda429119618686ba67e20320"
+      },
+      "packedHex": "00008900aa5a50010000aa5a66000000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 1,
+      "source": {
+        "bank": 3,
+        "address": 21007,
+        "romOffset": 53775,
+        "bytes": 18,
+        "sha256": "c86eb74db61a2f2de11d14d8e5c54978ec8b2bb17d035e73cf692d4680bb3b22"
+      },
+      "packedHex": "00009e2b9d08520100000000027c4208",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16385,
+        "romOffset": 32769,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 2,
+      "source": {
+        "bank": 3,
+        "address": 21025,
+        "romOffset": 53793,
+        "bytes": 18,
+        "sha256": "0a92752c6bdffc8444029b2eb3b0b7d1807f8392b06994b2afb645efd60a89fe"
+      },
+      "packedHex": "00008900426e50010000426e46022104",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16386,
+        "romOffset": 32770,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 3,
+      "source": {
+        "bank": 3,
+        "address": 21043,
+        "romOffset": 53811,
+        "bytes": 18,
+        "sha256": "f43ba4e1c7d6cea2685caed15b0aeb4ab03c519bfdd073784ecab3842c3ff866"
+      },
+      "packedHex": "00000000486c50010000486cc67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16387,
+        "romOffset": 32771,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 4,
+      "source": {
+        "bank": 3,
+        "address": 21061,
+        "romOffset": 53829,
+        "bytes": 18,
+        "sha256": "ba9979ed3265e543c8dcbbb2051ae7752510a47b121f11a569925511a0847add"
+      },
+      "packedHex": "00009e2b5148520100005148027c4208",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16388,
+        "romOffset": 32772,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 5,
+      "source": {
+        "bank": 3,
+        "address": 21079,
+        "romOffset": 53847,
+        "bytes": 18,
+        "sha256": "3d17b65e62a5b2157e5d4aa87e9eeab58ac3eef90fdfa14f9b8cec9885883760"
+      },
+      "packedHex": "00006600df5152010000df51027cff7f",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16389,
+        "romOffset": 32773,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 6,
+      "source": {
+        "bank": 3,
+        "address": 21097,
+        "romOffset": 53865,
+        "bytes": 18,
+        "sha256": "bac6bb1c0209e8cb62882dee6fc3f1bc4971b95228d4f42b5349782fed369542"
+      },
+      "packedHex": "0000420880014c0100008001c67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16390,
+        "romOffset": 32774,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 7,
+      "source": {
+        "bank": 3,
+        "address": 21115,
+        "romOffset": 53883,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16391,
+        "romOffset": 32775,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 8,
+      "source": {
+        "bank": 3,
+        "address": 21133,
+        "romOffset": 53901,
+        "bytes": 18,
+        "sha256": "a092e5301764b5e996a2ad6c5c068e916759c5e670e230d5e913b2ce4bd424b6"
+      },
+      "packedHex": "0000630c007e52010000007e0000630c",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16392,
+        "romOffset": 32776,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 9,
+      "source": {
+        "bank": 3,
+        "address": 21151,
+        "romOffset": 53919,
+        "bytes": 18,
+        "sha256": "c819563f35d3af8e086050cba10d683c325bd76002e7159182f0fabd23daf0f8"
+      },
+      "packedHex": "00000000282eea0000004f0a8c16a514",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16393,
+        "romOffset": 32777,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 10,
+      "source": {
+        "bank": 3,
+        "address": 21169,
+        "romOffset": 53937,
+        "bytes": 18,
+        "sha256": "47ba490aaa28ce41f8ac002bfe6aa8c822feef720890e061c307e3f7e9c70ac0"
+      },
+      "packedHex": "000066000000500100000000c002ff7f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16394,
+        "romOffset": 32778,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 11,
+      "source": {
+        "bank": 3,
+        "address": 21187,
+        "romOffset": 53955,
+        "bytes": 18,
+        "sha256": "5ce497a6c3269165f67aa519e2f52632b08c09539f933b70f894ac6e0ab0d06a"
+      },
+      "packedHex": "000000005001500100009d082925a514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16395,
+        "romOffset": 32779,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 12,
+      "source": {
+        "bank": 3,
+        "address": 21205,
+        "romOffset": 53973,
+        "bytes": 18,
+        "sha256": "9c74b488f69a26186846d0fb5f7365672887d821c2e8d7c85d31c238f4bf10f2"
+      },
+      "packedHex": "0000002c403552010000002ce9540000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16396,
+        "romOffset": 32780,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 13,
+      "source": {
+        "bank": 3,
+        "address": 21223,
+        "romOffset": 53991,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16397,
+        "romOffset": 32781,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 2,
+      "characterIndex": 14,
+      "source": {
+        "bank": 3,
+        "address": 21241,
+        "romOffset": 54009,
+        "bytes": 18,
+        "sha256": "4890d0eb156e9f22cea6401bcc27a41b1e5576ac2c7cfb5d49cb7add36d1301d"
+      },
+      "packedHex": "0000000000605029000018600420f07f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16398,
+        "romOffset": 32782,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 0,
+      "source": {
+        "bank": 3,
+        "address": 21259,
+        "romOffset": 54027,
+        "bytes": 18,
+        "sha256": "123ee104653d28bd221eb88a0b54f7ef00e4e86bda429119618686ba67e20320"
+      },
+      "packedHex": "00008900aa5a50010000aa5a66000000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 1,
+      "source": {
+        "bank": 3,
+        "address": 21277,
+        "romOffset": 54045,
+        "bytes": 18,
+        "sha256": "c86eb74db61a2f2de11d14d8e5c54978ec8b2bb17d035e73cf692d4680bb3b22"
+      },
+      "packedHex": "00009e2b9d08520100000000027c4208",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16385,
+        "romOffset": 32769,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 2,
+      "source": {
+        "bank": 3,
+        "address": 21295,
+        "romOffset": 54063,
+        "bytes": 18,
+        "sha256": "460f933e45fbac222d63528def648cf8bb7412319bacefa0fe3fdb80e1a94bff"
+      },
+      "packedHex": "00008900630c50010000ff7f66002104",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16386,
+        "romOffset": 32770,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 3,
+      "source": {
+        "bank": 3,
+        "address": 21313,
+        "romOffset": 54081,
+        "bytes": 18,
+        "sha256": "f43ba4e1c7d6cea2685caed15b0aeb4ab03c519bfdd073784ecab3842c3ff866"
+      },
+      "packedHex": "00000000486c50010000486cc67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16387,
+        "romOffset": 32771,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 4,
+      "source": {
+        "bank": 3,
+        "address": 21331,
+        "romOffset": 54099,
+        "bytes": 18,
+        "sha256": "ba9979ed3265e543c8dcbbb2051ae7752510a47b121f11a569925511a0847add"
+      },
+      "packedHex": "00009e2b5148520100005148027c4208",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16388,
+        "romOffset": 32772,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 5,
+      "source": {
+        "bank": 3,
+        "address": 21349,
+        "romOffset": 54117,
+        "bytes": 18,
+        "sha256": "3d17b65e62a5b2157e5d4aa87e9eeab58ac3eef90fdfa14f9b8cec9885883760"
+      },
+      "packedHex": "00006600df5152010000df51027cff7f",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16389,
+        "romOffset": 32773,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 6,
+      "source": {
+        "bank": 3,
+        "address": 21367,
+        "romOffset": 54135,
+        "bytes": 18,
+        "sha256": "0947c3cc95487c511ad7b32d58410b88e86403c5b7619925651281f91ef98ed2"
+      },
+      "packedHex": "00004208c0024c010000c002c67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16390,
+        "romOffset": 32774,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 7,
+      "source": {
+        "bank": 3,
+        "address": 21385,
+        "romOffset": 54153,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16391,
+        "romOffset": 32775,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 8,
+      "source": {
+        "bank": 3,
+        "address": 21403,
+        "romOffset": 54171,
+        "bytes": 18,
+        "sha256": "cb02cf031e167f3e584e70d64717d742dc8ddbd7ecaa93c104d426f42d21dbcf"
+      },
+      "packedHex": "0000630cff0352010000e0030000630c",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16392,
+        "romOffset": 32776,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 9,
+      "source": {
+        "bank": 3,
+        "address": 21421,
+        "romOffset": 54189,
+        "bytes": 18,
+        "sha256": "c819563f35d3af8e086050cba10d683c325bd76002e7159182f0fabd23daf0f8"
+      },
+      "packedHex": "00000000282eea0000004f0a8c16a514",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16393,
+        "romOffset": 32777,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 10,
+      "source": {
+        "bank": 3,
+        "address": 21439,
+        "romOffset": 54207,
+        "bytes": 18,
+        "sha256": "47ba490aaa28ce41f8ac002bfe6aa8c822feef720890e061c307e3f7e9c70ac0"
+      },
+      "packedHex": "000066000000500100000000c002ff7f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16394,
+        "romOffset": 32778,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 11,
+      "source": {
+        "bank": 3,
+        "address": 21457,
+        "romOffset": 54225,
+        "bytes": 18,
+        "sha256": "345f9e3da19a0cd29d812357bd8293972d438c883ba9e57b984167a75164bd7e"
+      },
+      "packedHex": "00000000aa00500100009d082925a514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16395,
+        "romOffset": 32779,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 12,
+      "source": {
+        "bank": 3,
+        "address": 21475,
+        "romOffset": 54243,
+        "bytes": 18,
+        "sha256": "9c74b488f69a26186846d0fb5f7365672887d821c2e8d7c85d31c238f4bf10f2"
+      },
+      "packedHex": "0000002c403552010000002ce9540000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16396,
+        "romOffset": 32780,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 13,
+      "source": {
+        "bank": 3,
+        "address": 21493,
+        "romOffset": 54261,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16397,
+        "romOffset": 32781,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 3,
+      "characterIndex": 14,
+      "source": {
+        "bank": 3,
+        "address": 21511,
+        "romOffset": 54279,
+        "bytes": 18,
+        "sha256": "4890d0eb156e9f22cea6401bcc27a41b1e5576ac2c7cfb5d49cb7add36d1301d"
+      },
+      "packedHex": "0000000000605029000018600420f07f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16398,
+        "romOffset": 32782,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 0,
+      "source": {
+        "bank": 3,
+        "address": 21529,
+        "romOffset": 54297,
+        "bytes": 18,
+        "sha256": "123ee104653d28bd221eb88a0b54f7ef00e4e86bda429119618686ba67e20320"
+      },
+      "packedHex": "00008900aa5a50010000aa5a66000000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 1,
+      "source": {
+        "bank": 3,
+        "address": 21547,
+        "romOffset": 54315,
+        "bytes": 18,
+        "sha256": "c86eb74db61a2f2de11d14d8e5c54978ec8b2bb17d035e73cf692d4680bb3b22"
+      },
+      "packedHex": "00009e2b9d08520100000000027c4208",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16385,
+        "romOffset": 32769,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 2,
+      "source": {
+        "bank": 3,
+        "address": 21565,
+        "romOffset": 54333,
+        "bytes": 18,
+        "sha256": "7a51789be221af595e46d911418ed8af4ce3dd860d5a3d6c4d50e1c746824a24"
+      },
+      "packedHex": "00008900000050010000ff7f66002104",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16386,
+        "romOffset": 32770,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 3,
+      "source": {
+        "bank": 3,
+        "address": 21583,
+        "romOffset": 54351,
+        "bytes": 18,
+        "sha256": "f43ba4e1c7d6cea2685caed15b0aeb4ab03c519bfdd073784ecab3842c3ff866"
+      },
+      "packedHex": "00000000486c50010000486cc67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16387,
+        "romOffset": 32771,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 4,
+      "source": {
+        "bank": 3,
+        "address": 21601,
+        "romOffset": 54369,
+        "bytes": 18,
+        "sha256": "ba9979ed3265e543c8dcbbb2051ae7752510a47b121f11a569925511a0847add"
+      },
+      "packedHex": "00009e2b5148520100005148027c4208",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16388,
+        "romOffset": 32772,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 5,
+      "source": {
+        "bank": 3,
+        "address": 21619,
+        "romOffset": 54387,
+        "bytes": 18,
+        "sha256": "3d17b65e62a5b2157e5d4aa87e9eeab58ac3eef90fdfa14f9b8cec9885883760"
+      },
+      "packedHex": "00006600df5152010000df51027cff7f",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16389,
+        "romOffset": 32773,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 6,
+      "source": {
+        "bank": 3,
+        "address": 21637,
+        "romOffset": 54405,
+        "bytes": 18,
+        "sha256": "0947c3cc95487c511ad7b32d58410b88e86403c5b7619925651281f91ef98ed2"
+      },
+      "packedHex": "00004208c0024c010000c002c67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16390,
+        "romOffset": 32774,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 7,
+      "source": {
+        "bank": 3,
+        "address": 21655,
+        "romOffset": 54423,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16391,
+        "romOffset": 32775,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 8,
+      "source": {
+        "bank": 3,
+        "address": 21673,
+        "romOffset": 54441,
+        "bytes": 18,
+        "sha256": "cb02cf031e167f3e584e70d64717d742dc8ddbd7ecaa93c104d426f42d21dbcf"
+      },
+      "packedHex": "0000630cff0352010000e0030000630c",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16392,
+        "romOffset": 32776,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 9,
+      "source": {
+        "bank": 3,
+        "address": 21691,
+        "romOffset": 54459,
+        "bytes": 18,
+        "sha256": "c819563f35d3af8e086050cba10d683c325bd76002e7159182f0fabd23daf0f8"
+      },
+      "packedHex": "00000000282eea0000004f0a8c16a514",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16393,
+        "romOffset": 32777,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 10,
+      "source": {
+        "bank": 3,
+        "address": 21709,
+        "romOffset": 54477,
+        "bytes": 18,
+        "sha256": "47ba490aaa28ce41f8ac002bfe6aa8c822feef720890e061c307e3f7e9c70ac0"
+      },
+      "packedHex": "000066000000500100000000c002ff7f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16394,
+        "romOffset": 32778,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 11,
+      "source": {
+        "bank": 3,
+        "address": 21727,
+        "romOffset": 54495,
+        "bytes": 18,
+        "sha256": "5ce497a6c3269165f67aa519e2f52632b08c09539f933b70f894ac6e0ab0d06a"
+      },
+      "packedHex": "000000005001500100009d082925a514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16395,
+        "romOffset": 32779,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 12,
+      "source": {
+        "bank": 3,
+        "address": 21745,
+        "romOffset": 54513,
+        "bytes": 18,
+        "sha256": "9c74b488f69a26186846d0fb5f7365672887d821c2e8d7c85d31c238f4bf10f2"
+      },
+      "packedHex": "0000002c403552010000002ce9540000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16396,
+        "romOffset": 32780,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 13,
+      "source": {
+        "bank": 3,
+        "address": 21763,
+        "romOffset": 54531,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16397,
+        "romOffset": 32781,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 4,
+      "characterIndex": 14,
+      "source": {
+        "bank": 3,
+        "address": 21781,
+        "romOffset": 54549,
+        "bytes": 18,
+        "sha256": "4890d0eb156e9f22cea6401bcc27a41b1e5576ac2c7cfb5d49cb7add36d1301d"
+      },
+      "packedHex": "0000000000605029000018600420f07f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16398,
+        "romOffset": 32782,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 0,
+      "source": {
+        "bank": 3,
+        "address": 21799,
+        "romOffset": 54567,
+        "bytes": 18,
+        "sha256": "b9e49ce95853dbc8db4b53184076de446cde08459a36cf6038106a6de3b73915"
+      },
+      "packedHex": "00008900846850010000846866000000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 1,
+      "source": {
+        "bank": 3,
+        "address": 21817,
+        "romOffset": 54585,
+        "bytes": 18,
+        "sha256": "c86eb74db61a2f2de11d14d8e5c54978ec8b2bb17d035e73cf692d4680bb3b22"
+      },
+      "packedHex": "00009e2b9d08520100000000027c4208",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16385,
+        "romOffset": 32769,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 2,
+      "source": {
+        "bank": 3,
+        "address": 21835,
+        "romOffset": 54603,
+        "bytes": 18,
+        "sha256": "460f933e45fbac222d63528def648cf8bb7412319bacefa0fe3fdb80e1a94bff"
+      },
+      "packedHex": "00008900630c50010000ff7f66002104",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16386,
+        "romOffset": 32770,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 3,
+      "source": {
+        "bank": 3,
+        "address": 21853,
+        "romOffset": 54621,
+        "bytes": 18,
+        "sha256": "f43ba4e1c7d6cea2685caed15b0aeb4ab03c519bfdd073784ecab3842c3ff866"
+      },
+      "packedHex": "00000000486c50010000486cc67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16387,
+        "romOffset": 32771,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 4,
+      "source": {
+        "bank": 3,
+        "address": 21871,
+        "romOffset": 54639,
+        "bytes": 18,
+        "sha256": "ba9979ed3265e543c8dcbbb2051ae7752510a47b121f11a569925511a0847add"
+      },
+      "packedHex": "00009e2b5148520100005148027c4208",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16388,
+        "romOffset": 32772,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 5,
+      "source": {
+        "bank": 3,
+        "address": 21889,
+        "romOffset": 54657,
+        "bytes": 18,
+        "sha256": "3d17b65e62a5b2157e5d4aa87e9eeab58ac3eef90fdfa14f9b8cec9885883760"
+      },
+      "packedHex": "00006600df5152010000df51027cff7f",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16389,
+        "romOffset": 32773,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 6,
+      "source": {
+        "bank": 3,
+        "address": 21907,
+        "romOffset": 54675,
+        "bytes": 18,
+        "sha256": "0947c3cc95487c511ad7b32d58410b88e86403c5b7619925651281f91ef98ed2"
+      },
+      "packedHex": "00004208c0024c010000c002c67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16390,
+        "romOffset": 32774,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 7,
+      "source": {
+        "bank": 3,
+        "address": 21925,
+        "romOffset": 54693,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16391,
+        "romOffset": 32775,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 8,
+      "source": {
+        "bank": 3,
+        "address": 21943,
+        "romOffset": 54711,
+        "bytes": 18,
+        "sha256": "cb02cf031e167f3e584e70d64717d742dc8ddbd7ecaa93c104d426f42d21dbcf"
+      },
+      "packedHex": "0000630cff0352010000e0030000630c",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16392,
+        "romOffset": 32776,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 9,
+      "source": {
+        "bank": 3,
+        "address": 21961,
+        "romOffset": 54729,
+        "bytes": 18,
+        "sha256": "c819563f35d3af8e086050cba10d683c325bd76002e7159182f0fabd23daf0f8"
+      },
+      "packedHex": "00000000282eea0000004f0a8c16a514",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16393,
+        "romOffset": 32777,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 10,
+      "source": {
+        "bank": 3,
+        "address": 21979,
+        "romOffset": 54747,
+        "bytes": 18,
+        "sha256": "47ba490aaa28ce41f8ac002bfe6aa8c822feef720890e061c307e3f7e9c70ac0"
+      },
+      "packedHex": "000066000000500100000000c002ff7f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16394,
+        "romOffset": 32778,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 11,
+      "source": {
+        "bank": 3,
+        "address": 21997,
+        "romOffset": 54765,
+        "bytes": 18,
+        "sha256": "5ce497a6c3269165f67aa519e2f52632b08c09539f933b70f894ac6e0ab0d06a"
+      },
+      "packedHex": "000000005001500100009d082925a514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16395,
+        "romOffset": 32779,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 12,
+      "source": {
+        "bank": 3,
+        "address": 22015,
+        "romOffset": 54783,
+        "bytes": 18,
+        "sha256": "9c74b488f69a26186846d0fb5f7365672887d821c2e8d7c85d31c238f4bf10f2"
+      },
+      "packedHex": "0000002c403552010000002ce9540000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16396,
+        "romOffset": 32780,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 13,
+      "source": {
+        "bank": 3,
+        "address": 22033,
+        "romOffset": 54801,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16397,
+        "romOffset": 32781,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 5,
+      "characterIndex": 14,
+      "source": {
+        "bank": 3,
+        "address": 22051,
+        "romOffset": 54819,
+        "bytes": 18,
+        "sha256": "4890d0eb156e9f22cea6401bcc27a41b1e5576ac2c7cfb5d49cb7add36d1301d"
+      },
+      "packedHex": "0000000000605029000018600420f07f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16398,
+        "romOffset": 32782,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 0,
+      "source": {
+        "bank": 3,
+        "address": 22069,
+        "romOffset": 54837,
+        "bytes": 18,
+        "sha256": "123ee104653d28bd221eb88a0b54f7ef00e4e86bda429119618686ba67e20320"
+      },
+      "packedHex": "00008900aa5a50010000aa5a66000000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 1,
+      "source": {
+        "bank": 3,
+        "address": 22087,
+        "romOffset": 54855,
+        "bytes": 18,
+        "sha256": "c86eb74db61a2f2de11d14d8e5c54978ec8b2bb17d035e73cf692d4680bb3b22"
+      },
+      "packedHex": "00009e2b9d08520100000000027c4208",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16385,
+        "romOffset": 32769,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 2,
+      "source": {
+        "bank": 3,
+        "address": 22105,
+        "romOffset": 54873,
+        "bytes": 18,
+        "sha256": "27e5bb0e1488400a6c6f00b8e388707c39f400a3308cf47e4599ca35d340be88"
+      },
+      "packedHex": "00008900426e50010000426e66002104",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16386,
+        "romOffset": 32770,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 3,
+      "source": {
+        "bank": 3,
+        "address": 22123,
+        "romOffset": 54891,
+        "bytes": 18,
+        "sha256": "f43ba4e1c7d6cea2685caed15b0aeb4ab03c519bfdd073784ecab3842c3ff866"
+      },
+      "packedHex": "00000000486c50010000486cc67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16387,
+        "romOffset": 32771,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 4,
+      "source": {
+        "bank": 3,
+        "address": 22141,
+        "romOffset": 54909,
+        "bytes": 18,
+        "sha256": "ba9979ed3265e543c8dcbbb2051ae7752510a47b121f11a569925511a0847add"
+      },
+      "packedHex": "00009e2b5148520100005148027c4208",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16388,
+        "romOffset": 32772,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 5,
+      "source": {
+        "bank": 3,
+        "address": 22159,
+        "romOffset": 54927,
+        "bytes": 18,
+        "sha256": "3d17b65e62a5b2157e5d4aa87e9eeab58ac3eef90fdfa14f9b8cec9885883760"
+      },
+      "packedHex": "00006600df5152010000df51027cff7f",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16389,
+        "romOffset": 32773,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 6,
+      "source": {
+        "bank": 3,
+        "address": 22177,
+        "romOffset": 54945,
+        "bytes": 18,
+        "sha256": "0947c3cc95487c511ad7b32d58410b88e86403c5b7619925651281f91ef98ed2"
+      },
+      "packedHex": "00004208c0024c010000c002c67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16390,
+        "romOffset": 32774,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 7,
+      "source": {
+        "bank": 3,
+        "address": 22195,
+        "romOffset": 54963,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16391,
+        "romOffset": 32775,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 8,
+      "source": {
+        "bank": 3,
+        "address": 22213,
+        "romOffset": 54981,
+        "bytes": 18,
+        "sha256": "4d3b4298ac60257b3134626a9b0c1652bb665f692a1c80012d413afc61fc7e4b"
+      },
+      "packedHex": "0000630c117c52010000117c0000630c",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16392,
+        "romOffset": 32776,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 9,
+      "source": {
+        "bank": 3,
+        "address": 22231,
+        "romOffset": 54999,
+        "bytes": 18,
+        "sha256": "c819563f35d3af8e086050cba10d683c325bd76002e7159182f0fabd23daf0f8"
+      },
+      "packedHex": "00000000282eea0000004f0a8c16a514",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16393,
+        "romOffset": 32777,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 10,
+      "source": {
+        "bank": 3,
+        "address": 22249,
+        "romOffset": 55017,
+        "bytes": 18,
+        "sha256": "47ba490aaa28ce41f8ac002bfe6aa8c822feef720890e061c307e3f7e9c70ac0"
+      },
+      "packedHex": "000066000000500100000000c002ff7f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16394,
+        "romOffset": 32778,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 11,
+      "source": {
+        "bank": 3,
+        "address": 22267,
+        "romOffset": 55035,
+        "bytes": 18,
+        "sha256": "5ce497a6c3269165f67aa519e2f52632b08c09539f933b70f894ac6e0ab0d06a"
+      },
+      "packedHex": "000000005001500100009d082925a514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16395,
+        "romOffset": 32779,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 12,
+      "source": {
+        "bank": 3,
+        "address": 22285,
+        "romOffset": 55053,
+        "bytes": 18,
+        "sha256": "9c74b488f69a26186846d0fb5f7365672887d821c2e8d7c85d31c238f4bf10f2"
+      },
+      "packedHex": "0000002c403552010000002ce9540000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16396,
+        "romOffset": 32780,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 13,
+      "source": {
+        "bank": 3,
+        "address": 22303,
+        "romOffset": 55071,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16397,
+        "romOffset": 32781,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 6,
+      "characterIndex": 14,
+      "source": {
+        "bank": 3,
+        "address": 22321,
+        "romOffset": 55089,
+        "bytes": 18,
+        "sha256": "4890d0eb156e9f22cea6401bcc27a41b1e5576ac2c7cfb5d49cb7add36d1301d"
+      },
+      "packedHex": "0000000000605029000018600420f07f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16398,
+        "romOffset": 32782,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 0,
+      "source": {
+        "bank": 3,
+        "address": 22339,
+        "romOffset": 55107,
+        "bytes": 18,
+        "sha256": "123ee104653d28bd221eb88a0b54f7ef00e4e86bda429119618686ba67e20320"
+      },
+      "packedHex": "00008900aa5a50010000aa5a66000000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 1,
+      "source": {
+        "bank": 3,
+        "address": 22357,
+        "romOffset": 55125,
+        "bytes": 18,
+        "sha256": "c86eb74db61a2f2de11d14d8e5c54978ec8b2bb17d035e73cf692d4680bb3b22"
+      },
+      "packedHex": "00009e2b9d08520100000000027c4208",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16385,
+        "romOffset": 32769,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 2,
+      "source": {
+        "bank": 3,
+        "address": 22375,
+        "romOffset": 55143,
+        "bytes": 18,
+        "sha256": "460f933e45fbac222d63528def648cf8bb7412319bacefa0fe3fdb80e1a94bff"
+      },
+      "packedHex": "00008900630c50010000ff7f66002104",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16386,
+        "romOffset": 32770,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 3,
+      "source": {
+        "bank": 3,
+        "address": 22393,
+        "romOffset": 55161,
+        "bytes": 18,
+        "sha256": "f43ba4e1c7d6cea2685caed15b0aeb4ab03c519bfdd073784ecab3842c3ff866"
+      },
+      "packedHex": "00000000486c50010000486cc67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16387,
+        "romOffset": 32771,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 4,
+      "source": {
+        "bank": 3,
+        "address": 22411,
+        "romOffset": 55179,
+        "bytes": 18,
+        "sha256": "ba9979ed3265e543c8dcbbb2051ae7752510a47b121f11a569925511a0847add"
+      },
+      "packedHex": "00009e2b5148520100005148027c4208",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16388,
+        "romOffset": 32772,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 5,
+      "source": {
+        "bank": 3,
+        "address": 22429,
+        "romOffset": 55197,
+        "bytes": 18,
+        "sha256": "d6aed6b1d848cd8f8623f335a7616c8008474130043b555bd0ce51777bdd1823"
+      },
+      "packedHex": "000066001e64520100001e64027cff7f",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16389,
+        "romOffset": 32773,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 6,
+      "source": {
+        "bank": 3,
+        "address": 22447,
+        "romOffset": 55215,
+        "bytes": 18,
+        "sha256": "0947c3cc95487c511ad7b32d58410b88e86403c5b7619925651281f91ef98ed2"
+      },
+      "packedHex": "00004208c0024c010000c002c67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16390,
+        "romOffset": 32774,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 7,
+      "source": {
+        "bank": 3,
+        "address": 22465,
+        "romOffset": 55233,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16391,
+        "romOffset": 32775,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 8,
+      "source": {
+        "bank": 3,
+        "address": 22483,
+        "romOffset": 55251,
+        "bytes": 18,
+        "sha256": "83f938079a391ba64100c0e47b55921a3980980062d08fc7252b86b3d0dd1cc5"
+      },
+      "packedHex": "0000630c226f52010000e0030000630c",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16392,
+        "romOffset": 32776,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 9,
+      "source": {
+        "bank": 3,
+        "address": 22501,
+        "romOffset": 55269,
+        "bytes": 18,
+        "sha256": "c819563f35d3af8e086050cba10d683c325bd76002e7159182f0fabd23daf0f8"
+      },
+      "packedHex": "00000000282eea0000004f0a8c16a514",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16393,
+        "romOffset": 32777,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 10,
+      "source": {
+        "bank": 3,
+        "address": 22519,
+        "romOffset": 55287,
+        "bytes": 18,
+        "sha256": "47ba490aaa28ce41f8ac002bfe6aa8c822feef720890e061c307e3f7e9c70ac0"
+      },
+      "packedHex": "000066000000500100000000c002ff7f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16394,
+        "romOffset": 32778,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 11,
+      "source": {
+        "bank": 3,
+        "address": 22537,
+        "romOffset": 55305,
+        "bytes": 18,
+        "sha256": "5ce497a6c3269165f67aa519e2f52632b08c09539f933b70f894ac6e0ab0d06a"
+      },
+      "packedHex": "000000005001500100009d082925a514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16395,
+        "romOffset": 32779,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 12,
+      "source": {
+        "bank": 3,
+        "address": 22555,
+        "romOffset": 55323,
+        "bytes": 18,
+        "sha256": "9c74b488f69a26186846d0fb5f7365672887d821c2e8d7c85d31c238f4bf10f2"
+      },
+      "packedHex": "0000002c403552010000002ce9540000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16396,
+        "romOffset": 32780,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 13,
+      "source": {
+        "bank": 3,
+        "address": 22573,
+        "romOffset": 55341,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16397,
+        "romOffset": 32781,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 7,
+      "characterIndex": 14,
+      "source": {
+        "bank": 3,
+        "address": 22591,
+        "romOffset": 55359,
+        "bytes": 18,
+        "sha256": "4890d0eb156e9f22cea6401bcc27a41b1e5576ac2c7cfb5d49cb7add36d1301d"
+      },
+      "packedHex": "0000000000605029000018600420f07f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16398,
+        "romOffset": 32782,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 0,
+      "source": {
+        "bank": 3,
+        "address": 22609,
+        "romOffset": 55377,
+        "bytes": 18,
+        "sha256": "123ee104653d28bd221eb88a0b54f7ef00e4e86bda429119618686ba67e20320"
+      },
+      "packedHex": "00008900aa5a50010000aa5a66000000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16384,
+        "romOffset": 32768,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 1,
+      "source": {
+        "bank": 3,
+        "address": 22627,
+        "romOffset": 55395,
+        "bytes": 18,
+        "sha256": "c86eb74db61a2f2de11d14d8e5c54978ec8b2bb17d035e73cf692d4680bb3b22"
+      },
+      "packedHex": "00009e2b9d08520100000000027c4208",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16385,
+        "romOffset": 32769,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 2,
+      "source": {
+        "bank": 3,
+        "address": 22645,
+        "romOffset": 55413,
+        "bytes": 18,
+        "sha256": "27e5bb0e1488400a6c6f00b8e388707c39f400a3308cf47e4599ca35d340be88"
+      },
+      "packedHex": "00008900426e50010000426e66002104",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16386,
+        "romOffset": 32770,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 3,
+      "source": {
+        "bank": 3,
+        "address": 22663,
+        "romOffset": 55431,
+        "bytes": 18,
+        "sha256": "f43ba4e1c7d6cea2685caed15b0aeb4ab03c519bfdd073784ecab3842c3ff866"
+      },
+      "packedHex": "00000000486c50010000486cc67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16387,
+        "romOffset": 32771,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 4,
+      "source": {
+        "bank": 3,
+        "address": 22681,
+        "romOffset": 55449,
+        "bytes": 18,
+        "sha256": "ba9979ed3265e543c8dcbbb2051ae7752510a47b121f11a569925511a0847add"
+      },
+      "packedHex": "00009e2b5148520100005148027c4208",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16388,
+        "romOffset": 32772,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 5,
+      "source": {
+        "bank": 3,
+        "address": 22699,
+        "romOffset": 55467,
+        "bytes": 18,
+        "sha256": "d6aed6b1d848cd8f8623f335a7616c8008474130043b555bd0ce51777bdd1823"
+      },
+      "packedHex": "000066001e64520100001e64027cff7f",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16389,
+        "romOffset": 32773,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 6,
+      "source": {
+        "bank": 3,
+        "address": 22717,
+        "romOffset": 55485,
+        "bytes": 18,
+        "sha256": "0947c3cc95487c511ad7b32d58410b88e86403c5b7619925651281f91ef98ed2"
+      },
+      "packedHex": "00004208c0024c010000c002c67ca514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16390,
+        "romOffset": 32774,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 7,
+      "source": {
+        "bank": 3,
+        "address": 22735,
+        "romOffset": 55503,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16391,
+        "romOffset": 32775,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 8,
+      "source": {
+        "bank": 3,
+        "address": 22753,
+        "romOffset": 55521,
+        "bytes": 18,
+        "sha256": "4d3b4298ac60257b3134626a9b0c1652bb665f692a1c80012d413afc61fc7e4b"
+      },
+      "packedHex": "0000630c117c52010000117c0000630c",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16392,
+        "romOffset": 32776,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 9,
+      "source": {
+        "bank": 3,
+        "address": 22771,
+        "romOffset": 55539,
+        "bytes": 18,
+        "sha256": "c819563f35d3af8e086050cba10d683c325bd76002e7159182f0fabd23daf0f8"
+      },
+      "packedHex": "00000000282eea0000004f0a8c16a514",
+      "initialPlayerGroupIndex": 1,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16393,
+        "romOffset": 32777,
+        "bytes": 1,
+        "sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 10,
+      "source": {
+        "bank": 3,
+        "address": 22789,
+        "romOffset": 55557,
+        "bytes": 18,
+        "sha256": "47ba490aaa28ce41f8ac002bfe6aa8c822feef720890e061c307e3f7e9c70ac0"
+      },
+      "packedHex": "000066000000500100000000c002ff7f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16394,
+        "romOffset": 32778,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 11,
+      "source": {
+        "bank": 3,
+        "address": 22807,
+        "romOffset": 55575,
+        "bytes": 18,
+        "sha256": "5ce497a6c3269165f67aa519e2f52632b08c09539f933b70f894ac6e0ab0d06a"
+      },
+      "packedHex": "000000005001500100009d082925a514",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16395,
+        "romOffset": 32779,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 12,
+      "source": {
+        "bank": 3,
+        "address": 22825,
+        "romOffset": 55593,
+        "bytes": 18,
+        "sha256": "9c74b488f69a26186846d0fb5f7365672887d821c2e8d7c85d31c238f4bf10f2"
+      },
+      "packedHex": "0000002c403552010000002ce9540000",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16396,
+        "romOffset": 32780,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 13,
+      "source": {
+        "bank": 3,
+        "address": 22843,
+        "romOffset": 55611,
+        "bytes": 18,
+        "sha256": "b885b729374e8cfab814272393e944716dde999f8acbc49e9315307be695731d"
+      },
+      "packedHex": "0000000018005001000018600810ff43",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16397,
+        "romOffset": 32781,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "menuLevel": 8,
+      "characterIndex": 14,
+      "source": {
+        "bank": 3,
+        "address": 22861,
+        "romOffset": 55629,
+        "bytes": 18,
+        "sha256": "4890d0eb156e9f22cea6401bcc27a41b1e5576ac2c7cfb5d49cb7add36d1301d"
+      },
+      "packedHex": "0000000000605029000018600420f07f",
+      "initialPlayerGroupIndex": 0,
+      "initialPlayerGroupSelectorSource": {
+        "bank": 2,
+        "address": 16398,
+        "romOffset": 32782,
+        "bytes": 1,
+        "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    }
+  ]
+}

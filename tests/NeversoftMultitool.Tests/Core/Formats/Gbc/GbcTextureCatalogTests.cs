@@ -1,0 +1,187 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Gbc;
+using NeversoftMultitool.Tests.Helpers;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+
+namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
+
+public sealed class GbcTextureCatalogTests(TestPaths paths)
+{
+    [Theory]
+    [InlineData(1,52,386,1564288)]
+    [InlineData(2,37,5275,6237440)]
+    [InlineData(3,12,3392,2919856)]
+    public void CombinedEntriesKeepEveryBitmapAndDefaultSpritePixelWithExactMetadata(int title,int bitmapCount,int spriteCount,long pixelCount)
+    {
+        var rom=Rom(title);var catalog=GbcTextureCatalog.Load(rom);using var golden=Golden(title);
+        Assert.Equal(bitmapCount,catalog.BitmapCount);Assert.Equal(spriteCount,catalog.SpriteFrameCount);
+        Assert.Equal(title==3 ? 8 : 0,catalog.FontAtlasCount);
+        Assert.Equal(bitmapCount+spriteCount+catalog.FontAtlasCount,catalog.Entries.Count);
+        Assert.Equal(S(golden.RootElement,"formatLabel"),catalog.FormatLabel);
+        Assert.Equal(catalog.FormatLabel,GbcTextureCatalog.Describe(rom));
+        Assert.Equal(catalog.Entries.Count,catalog.Entries.Select(entry=>entry.RelativePngPath).Distinct().Count());
+        long pixels=0;
+        foreach(var entry in catalog.Entries)
+        {
+            var expected=golden.RootElement.GetProperty("entries")[entry.Index];
+            Assert.Equal(S(expected,"kind"),entry.Kind);Assert.Equal(S(expected,"name"),entry.Name);
+            Assert.Equal(S(expected,"relativePngPath"),entry.RelativePngPath);
+            Assert.Equal(S(expected,"sourceKind"),entry.SourceKind);
+            Assert.Equal(I(expected,"width"),entry.Width);Assert.Equal(I(expected,"height"),entry.Height);
+            Assert.Equal(N(expected,"bitmapIndex"),entry.BitmapIndex);Assert.Equal(N(expected,"sourceMapIndex"),entry.SourceMapIndex);
+            Assert.Equal(N(expected,"contextIndex"),entry.ContextIndex);Assert.Equal(N(expected,"frameIndex"),entry.FrameIndex);
+            Assert.Equal(N(expected,"sourceFrameIndex"),entry.SourceFrameIndex);Assert.Equal(N(expected,"clothingIndex"),entry.ClothingIndex);
+            Assert.Equal(N(expected,"minimumOamOffsetX"),entry.MinimumOamOffsetX);Assert.Equal(N(expected,"minimumOamOffsetY"),entry.MinimumOamOffsetY);
+            Assert.Equal(N(expected,"pixelOriginOffsetX"),entry.PixelOriginOffsetX);Assert.Equal(N(expected,"pixelOriginOffsetY"),entry.PixelOriginOffsetY);
+            Assert.Equal(N(expected,"objectAnchorX"),entry.ObjectAnchorX);Assert.Equal(N(expected,"objectAnchorY"),entry.ObjectAnchorY);
+            Assert.Equal(N(expected,"tilemapX"),entry.TilemapX);Assert.Equal(N(expected,"tilemapY"),entry.TilemapY);
+            Assert.Equal(N(expected,"fontSheetIndex"),entry.FontSheetIndex);Assert.Equal(N(expected,"paletteStyleIndex"),entry.PaletteStyleIndex);
+            if(entry.Kind=="font")
+            {
+                Assert.True(entry.Index>=bitmapCount+spriteCount);Assert.Null(entry.ContextIndex);Assert.Null(entry.FrameIndex);
+                Assert.Null(entry.ObjectAnchorX);Assert.Null(entry.ObjectAnchorY);Assert.Null(entry.PixelOriginOffsetX);
+                Assert.Contains("atlas grid",entry.CoordinatePolicy);
+            }
+            using var image=catalog.Render(entry.Index);var rgba=new byte[image.Width*image.Height*4];image.CopyPixelDataTo(rgba);
+            Assert.Equal(entry.Width,image.Width);Assert.Equal(entry.Height,image.Height);
+            Assert.Equal(S(expected,"rgbaSha256"),Hash(rgba));pixels+=(long)image.Width*image.Height;
+            if(entry.Index<bitmapCount)
+            {
+                var bitmap=catalog.Bitmaps.Entries[entry.Index];
+                Assert.Equal(bitmap.Index,entry.BitmapIndex);Assert.Equal("bitmaps/"+bitmap.Name,entry.Name);
+                Assert.Null(entry.ContextIndex);Assert.Null(entry.ObjectAnchorX);
+            }
+        }
+        Assert.Equal(pixelCount,pixels);
+        Assert.Throws<NotSupportedException>(()=>((IList<GbcTextureCatalog.Entry>)catalog.Entries).Clear());
+        Assert.Throws<ArgumentOutOfRangeException>(()=>catalog.Render(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>catalog.Render(catalog.Entries.Count));
+    }
+
+    [Fact]
+    public void CacheReadsOneImmutableSnapshotPerSourceAndRetriesFailedConstruction()
+    {
+        var rom=Rom(1);var source=new CountingSource(rom);var results=new GbcTextureCatalog[8];
+        Parallel.For(0,results.Length,index=>results[index]=GbcTextureSourceCache.Get(source));
+        Assert.Equal(1,source.Reads);Assert.All(results,result=>Assert.Same(results[0],result));
+        source.Bytes=new byte[1048576];
+        Assert.Same(results[0],GbcTextureSourceCache.Get(source));Assert.Equal(1,source.Reads);
+        using(var image=results[0].Render(52)) Assert.Equal(16,image.Height);
+        var rescanned=new CountingSource(rom);Assert.NotSame(results[0],GbcTextureSourceCache.Get(rescanned));
+        Assert.Equal(1,rescanned.Reads);
+        var retry=new CountingSource(rom){ Failures=1 };
+        Assert.Throws<IOException>(()=>GbcTextureSourceCache.Get(retry));
+        Assert.Equal(438,GbcTextureSourceCache.Get(retry).Entries.Count);Assert.Equal(2,retry.Reads);
+        var cancelledSource=new CountingSource(rom);using var cancelled=new CancellationTokenSource();cancelled.Cancel();
+        Assert.Throws<OperationCanceledException>(()=>GbcTextureSourceCache.Get(cancelledSource,cancelled.Token));
+        Assert.Equal(0,cancelledSource.Reads);
+        Assert.Equal(438,GbcTextureSourceCache.Get(cancelledSource).Entries.Count);Assert.Equal(1,cancelledSource.Reads);
+    }
+
+    [Fact]
+    public void UnknownIdentityAndCancellationCannotCreateCatalogOrImage()
+    {
+        Assert.False(GbcTextureCatalog.IsSupported([]));Assert.Throws<InvalidDataException>(()=>GbcTextureCatalog.Load([]));
+        var rom=Rom(1);var catalog=GbcTextureCatalog.Load(rom);rom[^1]^=1;
+        Assert.False(GbcTextureCatalog.IsSupported(rom));Assert.Throws<InvalidDataException>(()=>GbcTextureCatalog.Load(rom));
+        using var cancelled=new CancellationTokenSource();cancelled.Cancel();
+        Assert.Throws<OperationCanceledException>(()=>GbcTextureCatalog.Load([],cancelled.Token));
+        Assert.Throws<OperationCanceledException>(()=>catalog.Render(52,cancelled.Token));
+    }
+
+    [Fact]
+    public void CombinedPngOutputMatchesIndependentImagesAndKeepsSourceUnchanged()
+    {
+        WithOutput((root,input,rom)=>
+        {
+            var catalog=GbcTextureCatalog.Load(rom);var output=GbcTextureOutput.GetOutputDirectory(root,"nested/game.gbc",true,catalog);
+            Assert.Equal(438,GbcTextureOutput.WritePngs(catalog,output,[input]));
+            using var golden=Golden(1);
+            foreach(var entry in catalog.Entries)
+            {
+                using var image=Image.Load<Rgba32>(Path.Combine(output,entry.RelativePngPath));
+                var rgba=new byte[image.Width*image.Height*4];image.CopyPixelDataTo(rgba);
+                Assert.Equal(S(golden.RootElement.GetProperty("entries")[entry.Index],"rgbaSha256"),Hash(rgba));
+            }
+            Assert.Equal(438,Directory.GetFiles(output,"*.png",SearchOption.AllDirectories).Length);
+            Assert.Equal(rom,File.ReadAllBytes(input));
+        });
+    }
+
+    [Fact]
+    public void FinalConflictAliasAndCancellationPublishNoEarlierPngs()
+    {
+        WithOutput((root,input,rom)=>
+        {
+            var catalog=GbcTextureCatalog.Load(rom);var output=Path.Combine(root,"conflict");
+            Directory.CreateDirectory(Path.Combine(output,catalog.Entries[^1].RelativePngPath));
+            Assert.Throws<InvalidDataException>(()=>GbcTextureOutput.WritePngs(catalog,output,[input]));
+            Assert.Empty(Directory.GetFiles(output,"*",SearchOption.AllDirectories));
+            var aliasRoot=Path.Combine(root,"alias");var protectedPath=Path.Combine(aliasRoot,catalog.Entries[0].RelativePngPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(protectedPath)!);File.WriteAllBytes(protectedPath,rom);
+            Assert.Throws<InvalidDataException>(()=>GbcTextureOutput.WritePngs(catalog,aliasRoot,[input,protectedPath]));
+            Assert.Single(Directory.GetFiles(aliasRoot,"*",SearchOption.AllDirectories));Assert.Equal(rom,File.ReadAllBytes(protectedPath));
+            var cancelledRoot=Path.Combine(root,"cancelled");using var cancelled=new CancellationTokenSource();cancelled.Cancel();
+            Assert.Throws<OperationCanceledException>(()=>GbcTextureOutput.WritePngs(catalog,cancelledRoot,[input],cancelled.Token));
+            Assert.False(Directory.Exists(cancelledRoot));Assert.Equal(rom,File.ReadAllBytes(input));
+            Assert.Equal(Path.Combine(root,"nested","game.gbc-images","thps-gbc"),GbcTextureOutput.GetOutputDirectory(root,"nested/game.gbc",true,catalog));
+            Assert.Equal(Path.Combine(root,"game.gbc-images","thps-gbc"),GbcTextureOutput.GetOutputDirectory(root,"nested/game.gbc",false,catalog));
+            Assert.Equal(Path.Combine(root,"games.jar","folder","game.gbc-images","thps-gbc"),
+                GbcTextureOutput.GetOutputDirectory(root,"C:/inputs/games.jar::folder/game.gbc",true,catalog));
+            Assert.Throws<InvalidDataException>(()=>GbcTextureOutput.GetOutputDirectory(root,"../game.gbc",true,catalog));
+        });
+    }
+
+    [Fact]
+    public void DifferentTitlesWithTheSameFlattenedBasenameHaveDisjointEveryImagePaths()
+    {
+        var first=GbcTextureCatalog.Load(Rom(1));var second=GbcTextureCatalog.Load(Rom(2));
+        var root=Path.Combine(Path.GetTempPath(),"gbc-title-output-paths");
+        var firstRoot=GbcTextureOutput.GetOutputDirectory(root,"thps1/game.gbc",false,first);
+        var secondRoot=GbcTextureOutput.GetOutputDirectory(root,"thps2/game.gbc",false,second);
+        Assert.Equal(Path.Combine(root,"game.gbc-images","thps-gbc"),firstRoot);
+        Assert.Equal(Path.Combine(root,"game.gbc-images","thps2-gbc"),secondRoot);
+        var paths=first.Entries.Select(entry=>Path.Combine(firstRoot,entry.RelativePngPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.All(second.Entries,entry=>Assert.DoesNotContain(Path.Combine(secondRoot,entry.RelativePngPath),paths));
+        Assert.NotEqual(Path.Combine(firstRoot,"bitmaps","screen_00.png"),Path.Combine(secondRoot,"bitmaps","screen_00.png"));
+    }
+
+    private sealed class CountingSource(byte[] bytes) : AssetSource
+    {
+        public byte[] Bytes=bytes;public int Reads;public int Failures;
+        public override string DisplayName=>"counting.gbc";
+        public override string EntryName=>"counting.gbc";
+        public override byte[] ReadBytes() { Interlocked.Increment(ref Reads);if(Failures-- > 0)throw new IOException("one failed read");return (byte[])Bytes.Clone(); }
+        public override bool CompanionExists(string nameWithExtension)=>false;
+        public override byte[]? TryReadCompanion(string nameWithExtension)=>null;
+        public override byte[]? TryReadCompanion(string stem,IReadOnlyList<string> extensions,IReadOnlyList<string>? subdirs=null)=>null;
+    }
+    private JsonDocument Golden(int title)=>JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!,$"GbcThps{title}Textures.json")));
+    private byte[] Rom(int title)
+    {
+        var path=paths.FindSampleFile($"Tony Hawk's Pro Skater{(title==1?"":$" {title}")} (GBC - Variants)","game.gbc");
+        Assert.SkipWhen(path==null,$"THPS{title} GBC cartridge not available");return File.ReadAllBytes(path!);
+    }
+    private void WithOutput(Action<string,string,byte[]> action)
+    {
+        var parent=Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!,"..","..","TestOutput"));
+        var root=Path.Combine(parent,"gbc-texture-output-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+        try { var rom=Rom(1);var input=Path.Combine(root,"source.gbc");File.WriteAllBytes(input,rom);action(root,input,rom); }
+        finally
+        {
+            if(!string.Equals(Path.GetDirectoryName(Path.GetFullPath(root)),parent,StringComparison.OrdinalIgnoreCase)
+                || !Path.GetFileName(root).StartsWith("gbc-texture-output-test-",StringComparison.Ordinal)
+                || (File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0
+                || Directory.EnumerateDirectories(root,"*",SearchOption.AllDirectories).Any(directory=>(File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0))
+                throw new InvalidOperationException("Unexpected GBC texture test cleanup path");
+            Directory.Delete(root,true);
+        }
+    }
+    private static int I(JsonElement value,string name)=>value.GetProperty(name).GetInt32();
+    private static int? N(JsonElement value,string name)=>value.GetProperty(name).ValueKind==JsonValueKind.Null?null:I(value,name);
+    private static string S(JsonElement value,string name)=>value.GetProperty(name).GetString()!;
+    private static string Hash(byte[] bytes)=>Convert.ToHexStringLower(SHA256.HashData(bytes));
+}

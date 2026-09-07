@@ -1,0 +1,340 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+
+namespace NeversoftMultitool.Core.Formats.Gbc;
+
+/// <summary>
+/// Initial gameplay backgrounds and raw collision/conditional-placement data
+/// selected by the verified THPS3 CGB level loader at 000:2E68. Nine selectors
+/// are bounded by the native menu at 001:5D46; descriptors are 40 bytes at 3610.
+/// Dictionary extents are the prefixes required by authored logical map indices.
+/// Subsequent map writes, live sprites, object scripts and collision simulation
+/// are outside this catalog. Source evidence: tools/research/gbc/THPS3-LEVELS.md.
+/// </summary>
+public sealed class GbcThps3LevelCatalog
+{
+    public const string SupportedSha256 = GbcThps3BitmapCatalog.SupportedSha256;
+    public const int LevelCount = 9;
+    public const int StreamCount = 8;
+    public const string RasterPolicy = "Initial authored gameplay background; 16x16 metatiles, native flips, signed CGB tile addressing and RGB555 palette before live palette effects, object/HUD composition or map mutation";
+    public const string CollisionPolicy = "Raw four-cell shape/plane dictionary and source-native diagnostic tiles; active-plane tests, special classes and movement behavior require the native collision consumers and are not a collision simulation";
+    public const string DictionaryExtentPolicy = "Prefix through the maximum index referenced by the initial logical map; trailing unreferenced allocation remains unresolved";
+    private const int DescriptorBase = 0x3610;
+    private const int DescriptorBytes = 40;
+    private const int CollisionMaskOffset = 0x3ab4;
+    private const int CollisionMaskBytes = 62 * 16;
+    private const int CollisionPaletteOffset = 0x35bd;
+    private readonly byte[] _rom;
+    private readonly byte[][][] _decoded;
+    private readonly ushort[][] _visualMaps;
+    private readonly byte[][] _collisionMaps;
+
+    public sealed record Source(int? DescriptorOffset, byte Bank, ushort Address,
+        int RomOffset, int Bytes, string Sha256)
+    {
+        public int RomEndExclusive => RomOffset + Bytes;
+    }
+
+    public sealed record StreamSource(int Slot, string Role, int WramBank, int WramAddress,
+        int DescriptorOffset, byte Bank, ushort Address, int RomOffset, int StoredBytes,
+        int DecodedBytes, string StoredSha256, string DecodedSha256, int LiteralCount,
+        int ShortCopyCount, int LongCopyCount, int ExtendedCopyCount)
+    {
+        public int RomEndExclusive => RomOffset + StoredBytes;
+    }
+
+    public sealed record DictionarySource(Source Source, int ReferencedPrefixRecords,
+        int ReferencedDistinctRecords, IReadOnlyList<int> UnreferencedIndicesWithinPrefix)
+    {
+        public int RecordBytes => 8;
+        public string ExtentEvidence => DictionaryExtentPolicy;
+    }
+
+    public sealed record Placement(int RomOffset, string RawHex, byte SelectorByte,
+        byte VariantByte, ushort XStored, ushort YStored);
+
+    public sealed record Setup(int PointerTableOffset, int RomOffset, int Bytes, string Header33Hex,
+        ushort SpawnXStored, ushort SpawnYStoredBeforeAdd13, IReadOnlyList<Placement> Placements,
+        int TerminatorOffset)
+    {
+        public string Applicability => "Six-byte records consumed by 2B3E/2BCA only when D4B7 is nonzero; other level object scripts remain unresolved";
+    }
+
+    public sealed record Level(int Index, string Name, int MenuIndex, int MenuRecordOffset,
+        Source NameSource, int DescriptorOffset, string DescriptorHex, byte UnconsumedByte39,
+        int TileCount, int WidthMetatiles, int HeightMetatiles, IReadOnlyList<StreamSource> Streams,
+        Source Palette, DictionarySource VisualDictionary, DictionarySource CollisionDictionary,
+        Setup Setup)
+    {
+        public int PixelWidth => WidthMetatiles * 16;
+        public int PixelHeight => HeightMetatiles * 16;
+    }
+
+    private GbcThps3LevelCatalog(byte[] rom, byte[][][] decoded, ushort[][] visualMaps,
+        byte[][] collisionMaps, Level[] levels)
+    {
+        _rom = rom;
+        _decoded = decoded;
+        _visualMaps = visualMaps;
+        _collisionMaps = collisionMaps;
+        Levels = Array.AsReadOnly(levels);
+        CollisionMasks = ReadSource(rom, null, 0, CollisionMaskOffset, CollisionMaskBytes);
+        CollisionDiagnosticPalette = ReadSource(rom, null, 0, CollisionPaletteOffset, 64);
+    }
+
+    public string RomSha256 => SupportedSha256;
+    public IReadOnlyList<Level> Levels { get; }
+    public Source CollisionMasks { get; }
+    public Source CollisionDiagnosticPalette { get; }
+
+    public static bool IsSupported(ReadOnlySpan<byte> rom) => GbcThps3BitmapCatalog.IsSupported(rom);
+
+    public static GbcThps3LevelCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        if (rom.Length != 1048576) throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+        var snapshot = rom.ToArray();
+        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS3 GBC cartridge identity");
+        GbcCartridgeHeader.Read(snapshot);
+        var names = ReadNames(snapshot);
+        var levels = new Level[LevelCount];
+        var decoded = new byte[LevelCount][][];
+        var visualMaps = new ushort[LevelCount][];
+        var collisionMaps = new byte[LevelCount][];
+        string[] roles = ["tilesVram0", "tilesVram1", "visualMapLow0", "visualMapHigh0",
+            "visualMapLow1", "visualMapHigh1", "collisionMap0", "collisionMap1"];
+        for (var index = 0; index < LevelCount; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var descriptor = DescriptorBase + index * DescriptorBytes;
+            var tileCount = U16(snapshot, descriptor);
+            var height = U16(snapshot, descriptor + 2);
+            var width = U16(snapshot, descriptor + 4);
+            if (tileCount is < 256 or > 384 || width == 0 || height == 0 || (long)width * height > 8192)
+                throw new InvalidDataException("Unexpected THPS3 GBC level dimensions or tile allocation");
+            var streams = new StreamSource[StreamCount];
+            decoded[index] = new byte[StreamCount][];
+            for (var slot = 0; slot < StreamCount; slot++)
+            {
+                var field = descriptor + 9 + slot * 3;
+                var (bank, address) = ReadPointer(snapshot, field);
+                var offset = bank * 16384 + address - 0x4000;
+                var result = GbcThps3Compression.Decompress(snapshot.AsSpan(offset, 0x8000 - address), 4096, token);
+                var expectedBytes = slot == 1 ? (tileCount - 256) * 16 : 4096;
+                if (result.Data.Length != expectedBytes)
+                    throw new InvalidDataException("THPS3 GBC level stream does not match its native upload extent");
+                decoded[index][slot] = result.Data;
+                streams[slot] = new(slot, roles[slot], slot < 2 ? 7 : slot, 0xd000, field,
+                    bank, address, offset, result.ConsumedBytes, result.Data.Length,
+                    Hash(snapshot.AsSpan(offset, result.ConsumedBytes)), Hash(result.Data),
+                    result.LiteralCount, result.ShortCopyCount, result.LongCopyCount, result.ExtendedCopyCount);
+            }
+            var cells = width * height;
+            visualMaps[index] = new ushort[cells];
+            collisionMaps[index] = new byte[cells];
+            for (var cell = 0; cell < cells; cell++)
+            {
+                var part = cell / 4096;
+                var position = cell % 4096;
+                visualMaps[index][cell] = (ushort)(decoded[index][2 + part * 2][position]
+                    | (decoded[index][3 + part * 2][position] << 8));
+                collisionMaps[index][cell] = decoded[index][6 + part][position];
+            }
+            var visualDictionary = ReadDictionary(snapshot, descriptor + 33,
+                visualMaps[index].Select(value => value & 0x7ff));
+            var collisionDictionary = ReadDictionary(snapshot, descriptor + 36,
+                collisionMaps[index].Select(value => (int)value));
+            ValidateReferencedTiles(snapshot, visualDictionary, visualMaps[index].Select(value => value & 0x7ff),
+                256, tileCount - 256);
+            ValidateReferencedTiles(snapshot, collisionDictionary, collisionMaps[index].Select(value => (int)value), 62, 0);
+            var (paletteBank, paletteAddress) = ReadPointer(snapshot, descriptor + 6);
+            var palette = ReadSource(snapshot, descriptor + 6, paletteBank, paletteAddress, 64);
+            var name = names[index];
+            levels[index] = new(index, name.Name, name.MenuIndex, name.MenuRecordOffset, name.Source,
+                descriptor, Convert.ToHexStringLower(snapshot.AsSpan(descriptor, DescriptorBytes)),
+                snapshot[descriptor + 39], tileCount, width, height, Array.AsReadOnly(streams),
+                palette, visualDictionary, collisionDictionary, ReadSetup(snapshot, index));
+        }
+        return new(snapshot, decoded, visualMaps, collisionMaps, levels);
+    }
+
+    public Image<Rgba32> RenderBackground(int index, CancellationToken token = default) => Render(index, false, token);
+
+    /// <summary>Matches the representation selected by native diagnostic mode 3554; not a collision simulation.</summary>
+    public Image<Rgba32> RenderCollisionDiagnostic(int index, CancellationToken token = default) => Render(index, true, token);
+
+    private Image<Rgba32> Render(int index, bool collision, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var level = GetLevel(index);
+        var vram = new byte[16384];
+        for (var bank = 0; bank < (collision ? 1 : 2); bank++)
+        {
+            var tiles = collision ? _rom.AsSpan(CollisionMaskOffset, CollisionMaskBytes) : _decoded[index][bank].AsSpan();
+            for (var tile = 0; tile < tiles.Length / 16; tile++)
+            {
+                var offset = bank * 8192 + (tile < 128 ? 4096 + tile * 16 : 2048 + (tile - 128) * 16);
+                tiles.Slice(tile * 16, 16).CopyTo(vram.AsSpan(offset, 16));
+            }
+        }
+        var widthTiles = level.WidthMetatiles * 2;
+        var heightTiles = level.HeightMetatiles * 2;
+        var map = new byte[widthTiles * heightTiles];
+        var attributes = new byte[map.Length];
+        var dictionary = (collision ? level.CollisionDictionary : level.VisualDictionary).Source;
+        for (var cell = 0; cell < _visualMaps[index].Length; cell++)
+        {
+            if (cell % level.WidthMetatiles == 0) token.ThrowIfCancellationRequested();
+            var value = collision ? _collisionMaps[index][cell] : _visualMaps[index][cell];
+            var record = collision ? value : value & 0x7ff;
+            var flipX = !collision && (value & 0x2000) != 0;
+            var flipY = !collision && (value & 0x4000) != 0;
+            var origin = cell / level.WidthMetatiles * 2 * widthTiles + cell % level.WidthMetatiles * 2;
+            for (var corner = 0; corner < 4; corner++)
+            {
+                // Native 33B1/338C reorder quadrants and toggle each tile's flip.
+                var sourceCorner = corner ^ (flipX ? 1 : 0) ^ (flipY ? 2 : 0);
+                var source = dictionary.RomOffset + record * 8 + sourceCorner * 2;
+                var destination = origin + corner / 2 * widthTiles + corner % 2;
+                map[destination] = _rom[source];
+                attributes[destination] = (byte)(_rom[source + 1] ^ (flipX ? 32 : 0) ^ (flipY ? 64 : 0));
+            }
+        }
+        var palette = collision ? CollisionDiagnosticPalette : level.Palette;
+        return GbcGraphics.RenderTilemap(vram, map, attributes, _rom.AsSpan(palette.RomOffset, palette.Bytes),
+            widthTiles, heightTiles, unsignedTileAddressing: false);
+    }
+
+    public byte[] ReadDecodedStream(int index, int slot)
+    {
+        GetStream(index, slot);
+        return (byte[])_decoded[index][slot].Clone();
+    }
+
+    public byte[] ReadStoredStream(int index, int slot)
+    {
+        var stream = GetStream(index, slot);
+        return _rom.AsSpan(stream.RomOffset, stream.StoredBytes).ToArray();
+    }
+
+    /// <summary>Logical row-major u16 map; retains native index/flip/unused high bits. Decoded streams also retain padding.</summary>
+    public ushort[] ReadVisualMap(int index)
+    {
+        GetLevel(index);
+        return (ushort[])_visualMaps[index].Clone();
+    }
+
+    public byte[] ReadCollisionMap(int index)
+    {
+        GetLevel(index);
+        return (byte[])_collisionMaps[index].Clone();
+    }
+
+    public byte[] ReadVisualDictionary(int index) => Read(GetLevel(index).VisualDictionary.Source);
+    public byte[] ReadCollisionDictionary(int index) => Read(GetLevel(index).CollisionDictionary.Source);
+    public byte[] ReadPalette(int index) => Read(GetLevel(index).Palette);
+    public byte[] ReadCollisionMasks() => Read(CollisionMasks);
+    public byte[] ReadCollisionDiagnosticPalette() => Read(CollisionDiagnosticPalette);
+    public byte[] ReadDescriptor(int index) => _rom.AsSpan(GetLevel(index).DescriptorOffset, DescriptorBytes).ToArray();
+    public byte[] ReadSetup(int index)
+    {
+        var setup = GetLevel(index).Setup;
+        return _rom.AsSpan(setup.RomOffset, setup.Bytes).ToArray();
+    }
+
+    private byte[] Read(Source source) => _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
+    private Level GetLevel(int index) => index is >= 0 and < LevelCount ? Levels[index]
+        : throw new ArgumentOutOfRangeException(nameof(index));
+    private StreamSource GetStream(int index, int slot) => slot is >= 0 and < StreamCount ? GetLevel(index).Streams[slot]
+        : throw new ArgumentOutOfRangeException(nameof(slot));
+
+    private static DictionarySource ReadDictionary(byte[] rom, int field, IEnumerable<int> indices)
+    {
+        var referenced = indices.ToHashSet();
+        var count = referenced.Max() + 1;
+        var (bank, address) = ReadPointer(rom, field);
+        var source = ReadSource(rom, field, bank, address, checked(count * 8));
+        return new(source, count, referenced.Count,
+            Array.AsReadOnly(Enumerable.Range(0, count).Where(value => !referenced.Contains(value)).ToArray()));
+    }
+
+    private static void ValidateReferencedTiles(byte[] rom, DictionarySource dictionary,
+        IEnumerable<int> references, int bank0Tiles, int bank1Tiles)
+    {
+        foreach (var index in references.Distinct())
+        for (var corner = 0; corner < 4; corner++)
+        {
+            var offset = dictionary.Source.RomOffset + index * 8 + corner * 2;
+            var count = (rom[offset + 1] & 8) == 0 ? bank0Tiles : bank1Tiles;
+            if (rom[offset] >= count)
+                throw new InvalidDataException("THPS3 GBC level dictionary requires tile data not uploaded by this loader");
+        }
+    }
+
+    private static Setup ReadSetup(byte[] rom, int index)
+    {
+        var pointer = 0x2c4c + index * 2;
+        var offset = U16(rom, pointer);
+        if (offset < 0x2c5e || offset > 0x2e68 - 34 || rom[offset] != index)
+            throw new InvalidDataException("THPS3 GBC setup pointer is outside the authored region");
+        var cursor = offset + 33;
+        var records = new List<Placement>();
+        while (cursor < 0x2e68 && rom[cursor] != 255)
+        {
+            if (cursor + 6 > 0x2e68) throw new InvalidDataException("THPS3 GBC placement crosses its source region");
+            records.Add(new(cursor, Convert.ToHexStringLower(rom.AsSpan(cursor, 6)), rom[cursor], rom[cursor + 1],
+                U16(rom, cursor + 2), U16(rom, cursor + 4)));
+            cursor += 6;
+        }
+        if (cursor >= 0x2e68) throw new InvalidDataException("THPS3 GBC placements have no source terminator");
+        return new(pointer, offset, cursor + 1 - offset, Convert.ToHexStringLower(rom.AsSpan(offset, 33)),
+            U16(rom, offset + 1), U16(rom, offset + 3), records.AsReadOnly(), cursor);
+    }
+
+    private static (string Name, int MenuIndex, int MenuRecordOffset, Source Source)[] ReadNames(byte[] rom)
+    {
+        var names = new (string Name, int MenuIndex, int MenuRecordOffset, Source Source)[LevelCount];
+        var seen = new HashSet<int>();
+        for (var menu = 0; menu < LevelCount; menu++)
+        {
+            var offset = 0x7709 + menu * 18;
+            var index = rom[offset];
+            if (index >= LevelCount || !seen.Add(index)) throw new InvalidDataException("Invalid THPS3 GBC menu selector");
+            var address = U16(rom, offset + 1);
+            if (address is < 0x4000 or >= 0x8000) throw new InvalidDataException("Invalid THPS3 GBC level name pointer");
+            var available = Math.Min(64, 0x8000 - address);
+            var bytes = rom.AsSpan(address, available);
+            var size = bytes.IndexOf((byte)0);
+            if (size <= 0 || bytes[..size].ContainsAnyExceptInRange((byte)32, (byte)126))
+                throw new InvalidDataException("THPS3 GBC level name is not bounded ASCII");
+            names[index] = (Encoding.ASCII.GetString(bytes[..size]), menu, offset,
+                ReadSource(rom, offset + 1, 1, address, size + 1));
+        }
+        return names;
+    }
+
+    private static Source ReadSource(byte[] rom, int? field, byte bank, int address, int size)
+    {
+        var start = bank == 0 ? 0 : 0x4000;
+        var end = bank == 0 ? 0x4000 : 0x8000;
+        if (bank >= rom.Length / 16384 || size < 0 || address < start || address > end - size)
+            throw new InvalidDataException("THPS3 GBC source crosses its cartridge bank");
+        var offset = bank * 16384 + address - start;
+        return new(field, bank, (ushort)address, offset, size, Hash(rom.AsSpan(offset, size)));
+    }
+
+    private static (byte Bank, ushort Address) ReadPointer(byte[] rom, int field)
+    {
+        var bank = rom[field];
+        var address = U16(rom, field + 1);
+        if (bank == 0 || bank >= rom.Length / 16384 || address is < 0x4000 or >= 0x8000)
+            throw new InvalidDataException("THPS3 GBC level pointer is outside its selected ROM bank");
+        return (bank, address);
+    }
+
+    private static ushort U16(byte[] data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset, 2));
+    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
+}

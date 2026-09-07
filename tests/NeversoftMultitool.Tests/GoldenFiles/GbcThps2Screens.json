@@ -1,0 +1,4564 @@
+{
+  "provenance": {
+    "source": "tools/research/gbc/thps2_screens.py; independent Python map expansion, native LZSS reference and signed 2bpp RGBA renderer; produced before Core catalog promotion",
+    "report": "TestOutput/gbc-thps2-screens/screens.json",
+    "capture": "TestOutput/gbc-bizhawk/thps2-boot-01, Gambatte vivid palette; original emulator framebuffer hashes, not Core outputs",
+    "romSha256": "9b3505986288ff7f7648472e3caa555c044ec1f6b0e8f656f64811fd65b489a3",
+    "scope": "45 static descriptors; 44 ROM rectangles; 36 source-owned ordinary layers; eight unresolved ROM maps raw-only; scrolling/high-color path unsupported"
+  },
+  "maps": [
+    {
+      "index": 0,
+      "descriptorOffset": 141525,
+      "descriptorHex": "0000000000000002",
+      "widthTiles": 0,
+      "heightTiles": 0,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": null,
+      "mapBytes": 0,
+      "mapSha256": null,
+      "tilesSha256": null,
+      "attributesSha256": null,
+      "metatileRomOffset": null,
+      "metatileBytes": 0,
+      "metatileSha256": null
+    },
+    {
+      "index": 1,
+      "descriptorOffset": 141533,
+      "descriptorHex": "0078541e00401d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 496760,
+      "mapBytes": 180,
+      "mapSha256": "a9fc8d2f2c494afef08b45a0113a2e1d1bc39c0bd4dd0ab6cd1c450e8f076777",
+      "tilesSha256": "2160bf7f9c500500530bf8fc98f37f7cbfc16418ad8332d5899e4883d01703a6",
+      "attributesSha256": "793b166ce4cfb916e411e981578b94c18e5a1ca92e80cf7caf102ec387cffec9",
+      "metatileRomOffset": 475136,
+      "metatileBytes": 720,
+      "metatileSha256": "f9ca5f670cd2ea561479f6ff5a8507652d19b4ea23a6ed7352ec9fd7eb581f03"
+    },
+    {
+      "index": 2,
+      "descriptorOffset": 141541,
+      "descriptorHex": "002c551ed0421d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 496940,
+      "mapBytes": 180,
+      "mapSha256": "9773f5ee8bb06523dab712d07c7bcd31c1cabb807034383c8eb4ee0f29c07700",
+      "tilesSha256": "c689a2906b628286ae490af9ef970f45378e7e1be83546fa9d52cf77d2208405",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 475856,
+      "metatileBytes": 568,
+      "metatileSha256": "baa330cbf2433af32799c17e3c87448506f27028a78db294fd33b724544bfc7b"
+    },
+    {
+      "index": 3,
+      "descriptorOffset": 141549,
+      "descriptorHex": "00e0551e08451d03",
+      "widthTiles": 20,
+      "heightTiles": 32,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 497120,
+      "mapBytes": 320,
+      "mapSha256": "2ecbfa21b6694778aa3749fb06c8ba84e37485f0abe328566f6f9444713cf877",
+      "tilesSha256": "79faaae0edd31ef75c58934e74658ea199d92c045afd5d2ad6739d48103573f8",
+      "attributesSha256": "2cd450c4d11a0133589bce2eb1bf5017318e9350713a8ad1a18f730934d94352",
+      "metatileRomOffset": 476424,
+      "metatileBytes": 728,
+      "metatileSha256": "8249913254dbc9ed2a5734e395cc9a785b9447c2c31c9520e99a31da05e0c375"
+    },
+    {
+      "index": 4,
+      "descriptorOffset": 141557,
+      "descriptorHex": "00e0551ee0471d03",
+      "widthTiles": 20,
+      "heightTiles": 32,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 497120,
+      "mapBytes": 320,
+      "mapSha256": "2ecbfa21b6694778aa3749fb06c8ba84e37485f0abe328566f6f9444713cf877",
+      "tilesSha256": "79faaae0edd31ef75c58934e74658ea199d92c045afd5d2ad6739d48103573f8",
+      "attributesSha256": "d0142ab727888cfcc38a7fa362752ae9e06c5322887cf1c70f268734586e49bb",
+      "metatileRomOffset": 477152,
+      "metatileBytes": 728,
+      "metatileSha256": "31327204bf245b1fd6c97ae615a4ee4182917e3f14b6a8000ab90c6797dbd317"
+    },
+    {
+      "index": 5,
+      "descriptorOffset": 141565,
+      "descriptorHex": "0020571eb84a1d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 497440,
+      "mapBytes": 180,
+      "mapSha256": "ff12ee318b6e66c7e5a300c2d21efd6e27ae507c54a4dbf173c26330a83f603d",
+      "tilesSha256": "f89b9600118a0c71271df95931824cd6bfc7368796c158c6ec7b8be5b5370fab",
+      "attributesSha256": "da1dd75b2e48e1e5d07b7492b38d8d9f4e8e4f73667d29dc03f2d17bc8f7c120",
+      "metatileRomOffset": 477880,
+      "metatileBytes": 664,
+      "metatileSha256": "e3cb9a473894e706c9925319f3c3f7c93cdfd3868857c196e9c669c112fb1d96"
+    },
+    {
+      "index": 6,
+      "descriptorOffset": 141573,
+      "descriptorHex": "00d4571e504d1d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 497620,
+      "mapBytes": 180,
+      "mapSha256": "bf789d452b6ca1634280f9b9a871a302b6cd4d08a980b1112a7b0dac3a3e6da5",
+      "tilesSha256": "af678841b71dac4627948520f06f09dfc55862b62c86342a5b0f8d8ba9104256",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 478544,
+      "metatileBytes": 216,
+      "metatileSha256": "5b38bd677d2aca9d8d3ed11fc2cd7e7f613071b263c44c22b1c4ac901d0e16f0"
+    },
+    {
+      "index": 7,
+      "descriptorOffset": 141581,
+      "descriptorHex": "0088581e284e1d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 497800,
+      "mapBytes": 180,
+      "mapSha256": "b3440432bf548134af6062780908388eaa57671e8b19879149428955792971b2",
+      "tilesSha256": "4d7c56321fa98b531871f8cd145cc952943bfc7bfd05068c0f1f961d25ada25f",
+      "attributesSha256": "fb7ade4a60a4ae69bb761369b3ea95d7e89584a1a2f9dbff2e34241a0fc8275f",
+      "metatileRomOffset": 478760,
+      "metatileBytes": 504,
+      "metatileSha256": "c678baff166b22064e300767703aed05b0eec08292a3a8fff537e0c3f1b93e16"
+    },
+    {
+      "index": 8,
+      "descriptorOffset": 141589,
+      "descriptorHex": "003c591e20501d04",
+      "widthTiles": 10,
+      "heightTiles": 10,
+      "xTiles": 5,
+      "yTiles": 5,
+      "mapRomOffset": 497980,
+      "mapBytes": 50,
+      "mapSha256": "a45ffff135e9f4c2ba2ef4a8d882929118fba13b55d3a511d4eed00c91facde0",
+      "tilesSha256": "126a9463668eed67d04cf234076bdfb924d56ac7f190d0890f91ff76b431463a",
+      "attributesSha256": "c2832d2cca7bf8b41c6d71713d6063a86c4873efdf7a59bde0db9a5a9dd84cdc",
+      "metatileRomOffset": 479264,
+      "metatileBytes": 200,
+      "metatileSha256": "f1bcde27bb7b4c7fdba1ccd97b153e74f115312be6dbe5836c7d9cdc98dea716"
+    },
+    {
+      "index": 9,
+      "descriptorOffset": 141597,
+      "descriptorHex": "006e591ee8501d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 498030,
+      "mapBytes": 180,
+      "mapSha256": "a9fc8d2f2c494afef08b45a0113a2e1d1bc39c0bd4dd0ab6cd1c450e8f076777",
+      "tilesSha256": "19664523fe971b9d019509c12a44eb322f83939a9b5d4e0d2b71786de45fe040",
+      "attributesSha256": "38b327bcffa5e2ed7b1f277378f9a248856ac0722524c600e44e63e7c109d120",
+      "metatileRomOffset": 479464,
+      "metatileBytes": 720,
+      "metatileSha256": "92cdf382a11626a083fce475597d35ca2fe437dbed4e21dca1e9880590540d97"
+    },
+    {
+      "index": 10,
+      "descriptorOffset": 141605,
+      "descriptorHex": "00225a1eb8531d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 498210,
+      "mapBytes": 180,
+      "mapSha256": "8aeb260299c20c4ba4e2c5bb2b750a20f199784aca6321dc6eaf7bde03e35608",
+      "tilesSha256": "2160bf7f9c500500530bf8fc98f37f7cbfc16418ad8332d5899e4883d01703a6",
+      "attributesSha256": "793b166ce4cfb916e411e981578b94c18e5a1ca92e80cf7caf102ec387cffec9",
+      "metatileRomOffset": 480184,
+      "metatileBytes": 728,
+      "metatileSha256": "4c1d43b771fcf9fc607d90fddc13c77b6b6ecd58773135ac4996c3e35f58a05a"
+    },
+    {
+      "index": 11,
+      "descriptorOffset": 141613,
+      "descriptorHex": "00d65a1e90561d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 498390,
+      "mapBytes": 180,
+      "mapSha256": "fdfc6983efd5fc7a024bf7128d91d65773bce285d189242733e5b7b0cd953e23",
+      "tilesSha256": "9651ac11ed7f13ce00a6d1255f65c92ecaf1951d044fdab232ab6f55cb1c0ab5",
+      "attributesSha256": "8c80dd636d99934390995f95c413f5ced2e361abcade4a69741d0696ef784481",
+      "metatileRomOffset": 480912,
+      "metatileBytes": 624,
+      "metatileSha256": "c151a96ca094e2278e5e15a8a382fb0eeb2d78db6409437de48c6f2a41f30058"
+    },
+    {
+      "index": 12,
+      "descriptorOffset": 141621,
+      "descriptorHex": "008a5b1e00591d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 498570,
+      "mapBytes": 180,
+      "mapSha256": "d87383b3df69aabf80833544a5502ce7d3d24b1de65ec0c8d955bc655486f498",
+      "tilesSha256": "8364fd0954ea82eb27f38eedbe95c5cdea2af09c79100519b7ca502a2dd773e8",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 481536,
+      "metatileBytes": 144,
+      "metatileSha256": "acee2f882e170dffff9bbeb9ab6cbbf540061ab3f1fbd209787010285483356f"
+    },
+    {
+      "index": 13,
+      "descriptorOffset": 141629,
+      "descriptorHex": "003e5c1e90591d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 498750,
+      "mapBytes": 180,
+      "mapSha256": "59a1c62f93d526f97c1980cd6606a998211049eee6cd121bdc8e431db7f30f27",
+      "tilesSha256": "f146d49893a53dcc4eec299ea56090b674006be97106d5cb9ffe7a49f6ac4fb6",
+      "attributesSha256": "3926e2a24365e3fb3ff48b91ff6e4a42a6e8e293c6a88d7a64f3ff9f5291ecc9",
+      "metatileRomOffset": 481680,
+      "metatileBytes": 208,
+      "metatileSha256": "ead252626e3439993140d5c1c70be8b9194dfc66ef5fb5bbd6f4bc99c79bd767"
+    },
+    {
+      "index": 14,
+      "descriptorOffset": 141637,
+      "descriptorHex": "00f25c1e605a1d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 498930,
+      "mapBytes": 180,
+      "mapSha256": "0f739805f1ed5300904e158c4ea6a647b542f701f8855a6dde5ee1d307ccf1a1",
+      "tilesSha256": "636b654892b36b4556f9287efa5ae16c571dbbbaa4bcb16a501c2a56b36574f4",
+      "attributesSha256": "cf57dc9966d77cc9f681ae79f20d78479a6a7464fec1e2947ab6da0e82a69d06",
+      "metatileRomOffset": 481888,
+      "metatileBytes": 592,
+      "metatileSha256": "16fe3f88a6e2d482b30ef482aa9a32717e1edafa33f8bcee1b07b5176c398574"
+    },
+    {
+      "index": 15,
+      "descriptorOffset": 141645,
+      "descriptorHex": "00ea6d1e984d1e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 503274,
+      "mapBytes": 180,
+      "mapSha256": "1c76a3d5d2f37195269093ad6948ca1cb8688e82239abbe18db0f2544933d8ee",
+      "tilesSha256": "1f3c566efb453550b45e09fd7961f0ddc0fc3355ff42daf4103abd8e498bec06",
+      "attributesSha256": "29d254a0fc83034d36d2cd61ad850f3fc593ab2ad1e2bb6f4612ea6824230d4c",
+      "metatileRomOffset": 495000,
+      "metatileBytes": 376,
+      "metatileSha256": "e407edc29d61f92f0e692d57802a0d404252a3f79c857a82ec098ab67ec78ee0"
+    },
+    {
+      "index": 16,
+      "descriptorOffset": 141653,
+      "descriptorHex": "009e6e1e984d1e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 503454,
+      "mapBytes": 180,
+      "mapSha256": "8e449d6ed965d25fbb46bb3080dddd0a74650dbc715e7f86d71f41f24dd9df42",
+      "tilesSha256": "daba1cd5077c4f50587170ac6af6da60a01831e6f915f5812639fcb39984f6c5",
+      "attributesSha256": "1b77a99bb9e64ef6fe475b1ba8aea0cbd451541548239c02059461b420ac9306",
+      "metatileRomOffset": 495000,
+      "metatileBytes": 672,
+      "metatileSha256": "03288a01fcdd28192a8a3b26b79544ae63005b89f7dfc84dfdcc4d7d2c9f99a1"
+    },
+    {
+      "index": 17,
+      "descriptorOffset": 141661,
+      "descriptorHex": "00526f1e984d1e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 503634,
+      "mapBytes": 180,
+      "mapSha256": "fbf1f5d71b48b968d6ea80553e0b2924c88884174e848bb488306d9c2fb1ccab",
+      "tilesSha256": "5d4f5c5617ccabb0cc28012e900ef83973b26de34fd9a5574a6c663381a5d11e",
+      "attributesSha256": "6f8e9e4dc80052281e21a0e68cb8d9c7773f001acac7c6b0d141d68e056317f2",
+      "metatileRomOffset": 495000,
+      "metatileBytes": 896,
+      "metatileSha256": "31e35106ae1a46737679fa74c1f728d7dd78db9f83f69f5f01a0845ffa42fc7c"
+    },
+    {
+      "index": 18,
+      "descriptorOffset": 141669,
+      "descriptorHex": "00be5d1e105d1d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 499134,
+      "mapBytes": 180,
+      "mapSha256": "3d38e545899b5defc413c4fc0eafe5183eec33b6d94a737fa62edc597016f999",
+      "tilesSha256": "cdda6027aa55f1a24b6c4a4380f2e2620f9769a5a775217ac26881c89c50e4cf",
+      "attributesSha256": "3de03f4f1bcc3196502c82070f2fde9574843e99f10a6aee2730776d8a9f2511",
+      "metatileRomOffset": 482576,
+      "metatileBytes": 376,
+      "metatileSha256": "12ffd3539510408b63c507428599b39993b442bff947327649465917019198cf"
+    },
+    {
+      "index": 19,
+      "descriptorOffset": 141677,
+      "descriptorHex": "00725e1e885e1d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 499314,
+      "mapBytes": 180,
+      "mapSha256": "fb87fe6bd23bf09e46118cbe873f3077208b2465531235c17397b69cc850881d",
+      "tilesSha256": "6711f5139e53c13165e23e073fc01e8ad2733a92b5f96d944d4f51ba27969703",
+      "attributesSha256": "d7fe17967bc95aa95bbcdc57d9bbb04631f0ac6886a4667899261646ae7571f6",
+      "metatileRomOffset": 482952,
+      "metatileBytes": 384,
+      "metatileSha256": "12e616f82fa2f5b54fec517b9adfb23e66d8aa09d2a5a2144d3905ae5aaf4b43"
+    },
+    {
+      "index": 20,
+      "descriptorOffset": 141685,
+      "descriptorHex": "00a65d1eb05c1d05",
+      "widthTiles": 4,
+      "heightTiles": 12,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 499110,
+      "mapBytes": 24,
+      "mapSha256": "5636e16b38391523bb004efa0386db711518e7c4f8332f3b8ad492c660f05e77",
+      "tilesSha256": "cfc9c505b315bd366db3cecfa89a1fe919a88fe6ce19f27c32f8ea8c7d485741",
+      "attributesSha256": "17b0761f87b081d5cf10757ccc89f12be355c70e2e29df288b65b30710dcbcd1",
+      "metatileRomOffset": 482480,
+      "metatileBytes": 96,
+      "metatileSha256": "0326a218d7246f38947d962889a31345af86f8f31bd22d813918cdb92e63297a"
+    },
+    {
+      "index": 21,
+      "descriptorOffset": 141693,
+      "descriptorHex": "008e601e58631d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 499854,
+      "mapBytes": 180,
+      "mapSha256": "ff45f549e3e620c424440d593d943585d502d9ee6e9fae3f82d9d45e6e42a3e2",
+      "tilesSha256": "1f41c27cce22de12e2c5392e9d99b22dbcddf36d3b0da129882d3d09ae8653dc",
+      "attributesSha256": "b199a37bc7828bb06ecf1c8daeb4307421065624e73618a9d4a4dad2af096504",
+      "metatileRomOffset": 484184,
+      "metatileBytes": 504,
+      "metatileSha256": "6b5b0139d6002cb2199fbd88844ed785df2dcf31db0b43a936c345999e7f2c9e"
+    },
+    {
+      "index": 22,
+      "descriptorOffset": 141701,
+      "descriptorHex": "0042611e58631d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 500034,
+      "mapBytes": 180,
+      "mapSha256": "44cd8e8524d7292be10492aecebf2ca8bcbfbfe8035bc4bab1ee59d1cafc65d4",
+      "tilesSha256": "df5f96c097718c5ec65f64b95ff19dd456a1b71854af95cc23fb1744d9a8014b",
+      "attributesSha256": "7fc290b79c476f92df397bd0765a22de392557a646fa6f59244f1cc8e3e189a4",
+      "metatileRomOffset": 484184,
+      "metatileBytes": 656,
+      "metatileSha256": "f8bedb922f38cdd4e3dd17d41684d5aae26c36c7e12102ee14b4d96149cd1cef"
+    },
+    {
+      "index": 23,
+      "descriptorOffset": 141709,
+      "descriptorHex": "00f6611e58631d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 500214,
+      "mapBytes": 180,
+      "mapSha256": "ddd9208ec3306eb21d7877d123602858d4fdae01ceb936d1bc1071eb97da2d81",
+      "tilesSha256": "b32dfc5dd992e8678a723eded4be65357f17b89c2023b749d1a5cb0a8be817ab",
+      "attributesSha256": "f1792a5e37c65f24a1a3268128c4f47b8a1cff1543458dccf9785cf0c623f4a4",
+      "metatileRomOffset": 484184,
+      "metatileBytes": 776,
+      "metatileSha256": "3c3df180fa27c8f7b0beee85dd268a6de8545ae3630a286e39481db2a62378f0"
+    },
+    {
+      "index": 24,
+      "descriptorOffset": 141717,
+      "descriptorHex": "00aa621e58631d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 500394,
+      "mapBytes": 180,
+      "mapSha256": "84ebcc824784a6de5b968381ffdae944617b6dc0e9826f8df624322e5966b3bb",
+      "tilesSha256": "784d48f5d21af3a05739003f2b1cda91b3248448c59fcf79aeb6691761e978b6",
+      "attributesSha256": "8f56702399371bb5cc4b047fb9d98eac51a186bb9c540872fa4dcbf9975ed33a",
+      "metatileRomOffset": 484184,
+      "metatileBytes": 856,
+      "metatileSha256": "263058e539752e239221fbc9c7837252169d1593cdde101c36ad743adde30ef8"
+    },
+    {
+      "index": 25,
+      "descriptorOffset": 141725,
+      "descriptorHex": "005e631e58631d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 500574,
+      "mapBytes": 180,
+      "mapSha256": "129aaa3bc6d4fd15bac16fcf4013aa27ed3017f2bed67605dbd7a41fd5f01422",
+      "tilesSha256": "2195c9c8fc89be5b7792e743e33fc2b49fd3e6543dc6054d2e10a9da2b3b6744",
+      "attributesSha256": "3fd5af32db0464f8aef32edeab45a5a25234d5b3147e35ff0b4f10a86960ec34",
+      "metatileRomOffset": 484184,
+      "metatileBytes": 992,
+      "metatileSha256": "185431a5a996e78e36a51f835e349dbed31da666c92edaa010b99ae7ce7203b9"
+    },
+    {
+      "index": 26,
+      "descriptorOffset": 141733,
+      "descriptorHex": "0012641e58631d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 500754,
+      "mapBytes": 180,
+      "mapSha256": "979f4fb95054d84b34da996fda97596308ad404ea77f3e45169f92ceb8d0ea1c",
+      "tilesSha256": "c4205c9c4fe85c76a5dcb699fc473c7ab257b95645bbfbc5516d743ab6088a10",
+      "attributesSha256": "de9f92c277e8f12e3846d50d3f3cd6370ec30fb2ce67e01c3d293fb5173bee43",
+      "metatileRomOffset": 484184,
+      "metatileBytes": 1096,
+      "metatileSha256": "a4fa213739d82dc94852d0f934ac37ee0591cedc65a5971364a233bf72c88f42"
+    },
+    {
+      "index": 27,
+      "descriptorOffset": 141741,
+      "descriptorHex": "00c6641e58631d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 500934,
+      "mapBytes": 180,
+      "mapSha256": "e8052560f5c3a61c9ded285d425884e389de95874d59d3b43553a8854e801484",
+      "tilesSha256": "ce381bad122dbb4c939d82e76076ee2cd7729f76abb1beb9f9477dc36c9ddd9e",
+      "attributesSha256": "002abcee72760f5415af52ada5b39a26d7f30a2e0402d88a9f4260d04d9f9241",
+      "metatileRomOffset": 484184,
+      "metatileBytes": 1160,
+      "metatileSha256": "5b41b11a0c5e0217ef1fff9252266972c039f9925f57b94abb80bfb8f4c265f2"
+    },
+    {
+      "index": 28,
+      "descriptorOffset": 141749,
+      "descriptorHex": "007a651ee0671d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 501114,
+      "mapBytes": 180,
+      "mapSha256": "5dba4ba7e169a859911f34eca18d3f6acb078d9bf9923096c5aab139e0e1ca4d",
+      "tilesSha256": "0a64e05ac1e397e0784cbc0c32e9061356d015fb4782789e4ffe58a2efe3510c",
+      "attributesSha256": "ffb01a6e1071feee433f453682969190abd6e78ca01284c5aa99d428e0469055",
+      "metatileRomOffset": 485344,
+      "metatileBytes": 360,
+      "metatileSha256": "51ea1952ee4fa30fcd2c0f5b4adcfdac6babe89008fcdbaa8b11244288466985"
+    },
+    {
+      "index": 29,
+      "descriptorOffset": 141757,
+      "descriptorHex": "00da5f1e08601d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 499674,
+      "mapBytes": 180,
+      "mapSha256": "b82769198503986bf76ee7e62e3a5b5bd994b45b289050a52bc9a1c0168e47c5",
+      "tilesSha256": "6fbd18462dfb0f6939f985b686c01c35837cb9b635398ae2b6a415611f3379a2",
+      "attributesSha256": "02ea146201598e757f435e7891bf39fecccad70e3cc68801cfc95f23f038310d",
+      "metatileRomOffset": 483336,
+      "metatileBytes": 408,
+      "metatileSha256": "f673361f77dd3831efb2916249a3bf94efae16f335b0841e706b55ad30841e08"
+    },
+    {
+      "index": 30,
+      "descriptorOffset": 141765,
+      "descriptorHex": "00265f1ea0611d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 499494,
+      "mapBytes": 180,
+      "mapSha256": "e61563d11aaa733056035da18f441cd724cccda9b66fd6e898d41060d6aae9ff",
+      "tilesSha256": "e6b12348300a41d09530d33fdd20f271c5151f75fafb55b8a0f481a69a33cbc5",
+      "attributesSha256": "fa4bd5355c0a35966ba8a5a9fe1da0d9860ec5ed335df7f312181f813cec3502",
+      "metatileRomOffset": 483744,
+      "metatileBytes": 440,
+      "metatileSha256": "23b73ae462a56966c6ac164b76b0ed2d32a7db10c9b425189c60db3374d8e680"
+    },
+    {
+      "index": 31,
+      "descriptorOffset": 141773,
+      "descriptorHex": "002e661e48691d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 501294,
+      "mapBytes": 180,
+      "mapSha256": "8c3b94d9b00a04df0818b391d72cba50f75e7a7626a8587498838b4664f129bc",
+      "tilesSha256": "529bab2dca9a3858f3dd1eea6c679124f4a89ef16824deb9fd50688e9a72991b",
+      "attributesSha256": "0563f425dced04670cc713d6b9555240702a97adb85ec50a3ce355b3d2773663",
+      "metatileRomOffset": 485704,
+      "metatileBytes": 528,
+      "metatileSha256": "091fbe8caba28579fdfb6b53a4b9324943691a8601481803fade1d809cc249e4"
+    },
+    {
+      "index": 32,
+      "descriptorOffset": 141781,
+      "descriptorHex": "00e2661e586b1d02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 501474,
+      "mapBytes": 180,
+      "mapSha256": "d1371b5f2e9da57f9f8f17106a209681cfc34b4ce9dd440ca09f0de07ae16cc3",
+      "tilesSha256": "482629dcbb12fb0b2da4c52c00c7db5c69acaae96989b131c4e2121a085b95d1",
+      "attributesSha256": "9abca95750c9c1e2910ac9d3cfb289e881da6386d227895cc61b4e64cf39e1dc",
+      "metatileRomOffset": 486232,
+      "metatileBytes": 328,
+      "metatileSha256": "2e238c1dae5765da2d2f8364fc6e24f5c4c5d1d4c50689d66f41de64b759af92"
+    },
+    {
+      "index": 33,
+      "descriptorOffset": 141789,
+      "descriptorHex": "004a681e08401e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 501834,
+      "mapBytes": 180,
+      "mapSha256": "d17dafec2f4028881ed946af3a463525fefc77d020ca3302e059ace7bbee58fa",
+      "tilesSha256": "a0e545f44d5c77ccf238e5eb9410d3825b547c0f1b607082a106746634eab986",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 491528,
+      "metatileBytes": 472,
+      "metatileSha256": "f7647a2b9a9fd10cbed971d4540da9504ada4d9d0d87de23a3094b833617b665"
+    },
+    {
+      "index": 34,
+      "descriptorOffset": 141797,
+      "descriptorHex": "00fe681ee0411e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 502014,
+      "mapBytes": 180,
+      "mapSha256": "62a0bb9392ad86db27e9ad607ae454c756765ae11c2b73ad244015b8f8573b18",
+      "tilesSha256": "cb5157ab65b06109e7940b9de51f130f623bdef3c6cd124391110f08c17d6af1",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 492000,
+      "metatileBytes": 424,
+      "metatileSha256": "bd5f49c7518e05da6ea1de2b1d8b2cc0aece15c6d1944a643166903ccfbb771c"
+    },
+    {
+      "index": 35,
+      "descriptorOffset": 141805,
+      "descriptorHex": "00b2691e88431e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 502194,
+      "mapBytes": 180,
+      "mapSha256": "0bbcda750d6ead533802cc372d721474f32892719e331571c8bc29f7ae0625e3",
+      "tilesSha256": "6589f6d283a80244a49365113ca99caba3081729344df5d675b2d093d0435be7",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 492424,
+      "metatileBytes": 440,
+      "metatileSha256": "3bfbe5ccd9650f8d6dc16bab06524f22d5ff64218f82a4987d97c49ab0f3cb69"
+    },
+    {
+      "index": 36,
+      "descriptorOffset": 141813,
+      "descriptorHex": "00666a1e40451e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 502374,
+      "mapBytes": 180,
+      "mapSha256": "360d94cb0bafbd044cf09f5ccaf210458674ddfa4590bc6fdcceb23e93a2f045",
+      "tilesSha256": "cce9f8ee56b84dcafb4f1c441a2ea23f225c1a0217b6d63f13c1cbb116bb7076",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 492864,
+      "metatileBytes": 456,
+      "metatileSha256": "4f98f0b7cbc1c188b75a58b1f8e6dd4de23bd4ba25e005ad31a572b5fd0bf48e"
+    },
+    {
+      "index": 37,
+      "descriptorOffset": 141821,
+      "descriptorHex": "001a6b1e08471e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 502554,
+      "mapBytes": 180,
+      "mapSha256": "3a8047b5612e576c8c11f0b6c7f728372a492678480348b1bfb06d871880a807",
+      "tilesSha256": "b715b7f04b5f6952c58b86975977bc15b5f9b4e23aad418553743a114a2645b9",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 493320,
+      "metatileBytes": 384,
+      "metatileSha256": "1d6e502c921ac827757f56eb5c2a2f44b0e845f6dd885866a969d1cc950bf5a7"
+    },
+    {
+      "index": 38,
+      "descriptorOffset": 141829,
+      "descriptorHex": "00ce6b1e88481e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 502734,
+      "mapBytes": 180,
+      "mapSha256": "90f6d5c0bd9b76cfb2ad03bcad36b0b13ee176f73910345a98db3e3b40ee4396",
+      "tilesSha256": "41cde6202731218760f10f5ddde825d3641fc4a2f57a0ddaaa8e943863fccab3",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 493704,
+      "metatileBytes": 440,
+      "metatileSha256": "6e839ec41cf9176f068d9e769d1aeee3267bf2f95baeac44331f3441b75ba061"
+    },
+    {
+      "index": 39,
+      "descriptorOffset": 141837,
+      "descriptorHex": "00826c1e404a1e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 502914,
+      "mapBytes": 180,
+      "mapSha256": "342b63659b5740c2f3fe2b242f4b1cd16e63f4ab9d6ef19c546425a9ef13ac78",
+      "tilesSha256": "5c89aaf987c79c0895f116ab937b3152c4ab6e84f01b36b264fde77b04917ee1",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 494144,
+      "metatileBytes": 392,
+      "metatileSha256": "2271dee3c54be67de68cf5e7f3937538ac3f386114ee70f976fb776716831b1e"
+    },
+    {
+      "index": 40,
+      "descriptorOffset": 141845,
+      "descriptorHex": "00366d1ec84b1e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 503094,
+      "mapBytes": 180,
+      "mapSha256": "5319bdfa6d8c8eb0c2a0f5ff9e1a6adb0d053f8f359bca4877e2e09406d31eff",
+      "tilesSha256": "5c8b5799d37a3ffae2029682fd49dad79cb16348d074fb376027c18492e8c057",
+      "attributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "metatileRomOffset": 494536,
+      "metatileBytes": 464,
+      "metatileSha256": "33929318a9109f13a0416cb0a788bf2db4103c1e4e9246cd306bb9eae8a859c0"
+    },
+    {
+      "index": 41,
+      "descriptorOffset": 141853,
+      "descriptorHex": "0096671e00401e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 501654,
+      "mapBytes": 180,
+      "mapSha256": "10b2a66888c58a54b277fe2e68fb6e87150c3cd2c537b7f6a2d84559017438c7",
+      "tilesSha256": "2b97cdd60a822e1208331f85888bb742b08820bccf8ca3f760e9eeeb6912992a",
+      "attributesSha256": "18c03fec8588f5f7adff0502a9ac9152abbf658022e7a5715258350cefb3626b",
+      "metatileRomOffset": 491520,
+      "metatileBytes": 8,
+      "metatileSha256": "2a7a4c8bf4f6db0135a86de3f69443585da227d6efcf3bbfc0c092d356b9c39d"
+    },
+    {
+      "index": 42,
+      "descriptorOffset": 141861,
+      "descriptorHex": "0006701e984d1e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 503814,
+      "mapBytes": 180,
+      "mapSha256": "007c74ce4d181068e57db4eb26d6e8dcb6b544d1f15889531582d5fbb0dcb68b",
+      "tilesSha256": "d8ec77231f7f699c73ecce0beed917b37daf8dc0856a428dc941a6c375f5ddc7",
+      "attributesSha256": "ccbb8c80beb1a7b93183f004965b851f4e6894873b8f9637bb4d8a0eb561127a",
+      "metatileRomOffset": 495000,
+      "metatileBytes": 1160,
+      "metatileSha256": "7bd183a610958b6a27687e036ba099b3796acb6feb1a3afe3ba99efc6b27c5b2"
+    },
+    {
+      "index": 43,
+      "descriptorOffset": 141869,
+      "descriptorHex": "00ba701e984d1e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 503994,
+      "mapBytes": 180,
+      "mapSha256": "3b24993a20d604bf292037b263d760ca54121b349b4292e35a76f740bdcb4975",
+      "tilesSha256": "340a36ad95f4937521bb5925373399097bd4b656178ea4a68dc818b295c5bcd5",
+      "attributesSha256": "da63430b96cbe8af527c8156084f5db36217144c07a8ccdce7f3d3f059de4e3a",
+      "metatileRomOffset": 495000,
+      "metatileBytes": 1480,
+      "metatileSha256": "ba4fb25b594b8846fe8e5760444219918281360a9458377d0acdbbdbee2b3886"
+    },
+    {
+      "index": 44,
+      "descriptorOffset": 141877,
+      "descriptorHex": "006e711e984d1e02",
+      "widthTiles": 20,
+      "heightTiles": 18,
+      "xTiles": 0,
+      "yTiles": 0,
+      "mapRomOffset": 504174,
+      "mapBytes": 180,
+      "mapSha256": "276c90a849ab62961088b8947c4b27e828e8a14fc5c89c3b7525d88f58749de4",
+      "tilesSha256": "ceb0469e14aff4476c52e261e1b1a37bab47bd554dfa8d72cf15553ec0ea723f",
+      "attributesSha256": "09bab4ceef93f53000353eaf5872cb4d3c1f722918be1c8650468ab260ca8857",
+      "metatileRomOffset": 495000,
+      "metatileBytes": 1760,
+      "metatileSha256": "890e3a1dd3fbddbd2408874d90418bc8d55bacce289757f7e05d956a28c465f0"
+    }
+  ],
+  "screens": [
+    {
+      "mapIndex": 2,
+      "mapCommandOffset": 8205,
+      "transferCommandOffset": 8201,
+      "transferCommandOffsets": [
+        8201
+      ],
+      "paletteCommandOffset": 8210,
+      "transferIndices": [
+        2,
+        33
+      ],
+      "bgPaletteIndex": 0,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 0,
+      "scriptAddress": 8197,
+      "usedTransferIndices": [
+        2,
+        33
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "fc25121efb4a45f650f86e5ba6acb8f0916478fe3c99ae04f5dbf1102a650462",
+      "referencedContentSha256": "93be33cbf4ee0844557f8217e9ce5a1f57c68764e5378d6f4f196af7551f0509",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "scriptRootOffset": 8197,
+      "requiredEvidence": [
+        {
+          "offset": 8185,
+          "raw": "110520cd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 2,
+          "commandOffset": 8201,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127480,
+          "descriptorHex": "801300400090",
+          "romOffset": 311296,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "8a2a39fad6d1f0b1c49ea8e14a911a8d3e5704b0fbc9bbfdc7629562f767d12e",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 33,
+          "commandOffset": 8201,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127666,
+          "descriptorHex": "801300480088",
+          "romOffset": 313344,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "ac870e09605bf579deff3ca7cc1c244c47963b4b668cc838b4f46461246bcdfa",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 7,
+      "mapCommandOffset": 99643,
+      "transferCommandOffset": 99667,
+      "paletteCommandOffset": 99661,
+      "transferIndices": [
+        21,
+        22,
+        20,
+        23
+      ],
+      "transferOperations": [
+        {
+          "index": 21
+        },
+        {
+          "index": 22
+        },
+        {
+          "index": 20,
+          "compressionIndex": 0
+        },
+        {
+          "index": 23,
+          "compressionIndex": 3
+        }
+      ],
+      "bgPaletteIndex": 10,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 17712,
+      "layer": "authored rectangle before selected portrait and widget overlays",
+      "usedTransferIndices": [
+        20,
+        21
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "36b8be9d93a1f98e1f338b325fcea765a79485c929545737a21d601142d53e7f",
+      "referencedContentSha256": "b3abd708b2d63bd5134600f6c8402e39a8939f68f14cf4c1127590513250fe01",
+      "selector": null,
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "fb7ade4a60a4ae69bb761369b3ea95d7e89584a1a2f9dbff2e34241a0fc8275f",
+      "scriptRootOffset": 99632,
+      "requiredEvidence": [
+        {
+          "offset": 99294,
+          "raw": "113045cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 99643,
+          "raw": "1007000000020110080000000201140d020112e4e4e40a0b0e0215162c000e01142491452c030e0117",
+          "role": "ordered-script-map-palette-raw-and-compressed-transfers"
+        }
+      ],
+      "transferCommandOffsets": [
+        99667,
+        99673,
+        99681
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 21,
+          "commandOffset": 99667,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127594,
+          "descriptorHex": "311400400088",
+          "romOffset": 327680,
+          "bytes": 784,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "79eaafbf3b6d14f67ccf2fcf63c37c7843c21d0a51f188d84b26893bbb29348f",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 22,
+          "commandOffset": 99667,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127600,
+          "descriptorHex": "5d9410430090",
+          "romOffset": 328464,
+          "bytes": 1488,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "9f9b356cbe814daaae5200fb60dbd40364f322f86898321a5595d96c0da14dbb",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 20,
+          "commandOffset": 99673,
+          "compressionCommandOffset": 99671,
+          "descriptorOffset": 127588,
+          "descriptorHex": "807a00000090",
+          "romOffset": null,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": 0,
+          "sha256": "2795ca8d1ad345094fc1ffea4f9d334d877bb30adeb6a0b98bdb2d35db7d92ee",
+          "sourceKind": "decoded-WRAM2-D000"
+        },
+        {
+          "order": 3,
+          "index": 23,
+          "commandOffset": 99681,
+          "compressionCommandOffset": 99679,
+          "descriptorOffset": 127606,
+          "descriptorHex": "3c7a00000080",
+          "romOffset": null,
+          "bytes": 960,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": 3,
+          "sha256": "c4b08094679bba8e01596ad03d5af1ff6569d435a2a9199f0d49d777c0ecd809",
+          "sourceKind": "decoded-WRAM2-D000"
+        }
+      ]
+    },
+    {
+      "mapIndex": 8,
+      "mapCommandOffset": 99650,
+      "transferCommandOffset": 99667,
+      "paletteCommandOffset": 99661,
+      "transferIndices": [
+        21,
+        22,
+        20,
+        23
+      ],
+      "transferOperations": [
+        {
+          "index": 21
+        },
+        {
+          "index": 22
+        },
+        {
+          "index": 20,
+          "compressionIndex": 0
+        },
+        {
+          "index": 23,
+          "compressionIndex": 3
+        }
+      ],
+      "bgPaletteIndex": 10,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 17712,
+      "layer": "authored rectangle before selected portrait and widget overlays",
+      "usedTransferIndices": [
+        22
+      ],
+      "width": 80,
+      "height": 80,
+      "rgbaSha256": "c1f9de80dff2bb59e2ee7520ce8b03d3fce875c496cf0cf6d6b577628107635b",
+      "referencedContentSha256": "d9665ba19726dc6756182b21377129e1fd644027f96c0b3c58ec4d1ac22d4672",
+      "selector": null,
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "c2832d2cca7bf8b41c6d71713d6063a86c4873efdf7a59bde0db9a5a9dd84cdc",
+      "scriptRootOffset": 99632,
+      "requiredEvidence": [
+        {
+          "offset": 99294,
+          "raw": "113045cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 99643,
+          "raw": "1007000000020110080000000201140d020112e4e4e40a0b0e0215162c000e01142491452c030e0117",
+          "role": "ordered-script-map-palette-raw-and-compressed-transfers"
+        }
+      ],
+      "transferCommandOffsets": [
+        99667,
+        99673,
+        99681
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 21,
+          "commandOffset": 99667,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127594,
+          "descriptorHex": "311400400088",
+          "romOffset": 327680,
+          "bytes": 784,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "79eaafbf3b6d14f67ccf2fcf63c37c7843c21d0a51f188d84b26893bbb29348f",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 22,
+          "commandOffset": 99667,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127600,
+          "descriptorHex": "5d9410430090",
+          "romOffset": 328464,
+          "bytes": 1488,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "9f9b356cbe814daaae5200fb60dbd40364f322f86898321a5595d96c0da14dbb",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 20,
+          "commandOffset": 99673,
+          "compressionCommandOffset": 99671,
+          "descriptorOffset": 127588,
+          "descriptorHex": "807a00000090",
+          "romOffset": null,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": 0,
+          "sha256": "2795ca8d1ad345094fc1ffea4f9d334d877bb30adeb6a0b98bdb2d35db7d92ee",
+          "sourceKind": "decoded-WRAM2-D000"
+        },
+        {
+          "order": 3,
+          "index": 23,
+          "commandOffset": 99681,
+          "compressionCommandOffset": 99679,
+          "descriptorOffset": 127606,
+          "descriptorHex": "3c7a00000080",
+          "romOffset": null,
+          "bytes": 960,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": 3,
+          "sha256": "c4b08094679bba8e01596ad03d5af1ff6569d435a2a9199f0d49d777c0ecd809",
+          "sourceKind": "decoded-WRAM2-D000"
+        }
+      ]
+    },
+    {
+      "mapIndex": 10,
+      "mapCommandOffset": 108153,
+      "transferCommandOffset": 108145,
+      "transferCommandOffsets": [
+        108131,
+        108139,
+        108145
+      ],
+      "paletteCommandOffset": 108158,
+      "transferIndices": [
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        29,
+        30,
+        31,
+        32
+      ],
+      "bgPaletteIndex": 19,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 6,
+      "scriptAddress": 26196,
+      "usedTransferIndices": [
+        29,
+        30,
+        31
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "dd362da982b4c163f015740352d2a4e5420ca71d2f112205e9c89f90b01ddf0d",
+      "referencedContentSha256": "f15c7e7a2c8069b584d514f89bde08060926fcafe90b511f8551a560d43496f4",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "793b166ce4cfb916e411e981578b94c18e5a1ca92e80cf7caf102ec387cffec9",
+      "scriptRootOffset": 108116,
+      "requiredEvidence": [
+        {
+          "offset": 107897,
+          "raw": "115466cd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 46,
+          "commandOffset": 108131,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127744,
+          "descriptorHex": "1410e0490080",
+          "romOffset": 264672,
+          "bytes": 320,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "e9eba667bee17ceb402ed53d0bcccac1f4667932cc04047819fb646b9f2cf6e0",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 47,
+          "commandOffset": 108131,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127750,
+          "descriptorHex": "1c1060514081",
+          "romOffset": 266592,
+          "bytes": 448,
+          "vramBank": 0,
+          "vramAddress": 33088,
+          "compressionSelector": null,
+          "sha256": "da91bf60ae6d9c268c87590dd75a382e5a845f669986d8d38e92eefe85a2d0e9",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 48,
+          "commandOffset": 108131,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127756,
+          "descriptorHex": "1610004e0083",
+          "romOffset": 265728,
+          "bytes": 352,
+          "vramBank": 0,
+          "vramAddress": 33536,
+          "compressionSelector": null,
+          "sha256": "581c4d3266d79ed51cf819c6a2a19bcd985f38847e6fcf17390305256188afd1",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 49,
+          "commandOffset": 108131,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127762,
+          "descriptorHex": "3410a0576084",
+          "romOffset": 268192,
+          "bytes": 832,
+          "vramBank": 0,
+          "vramAddress": 33888,
+          "compressionSelector": null,
+          "sha256": "e7429025bd2d38c63cde1a736bfb4f4e9f01e534316b40193a9354a0d55aad76",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 4,
+          "index": 50,
+          "commandOffset": 108139,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127768,
+          "descriptorHex": "4090a0530080",
+          "romOffset": 267168,
+          "bytes": 1024,
+          "vramBank": 1,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "4ee0c6e3c868dd7e0d91096fa6cd2596204d283e25c7f5edc6907a703bf18df8",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 5,
+          "index": 51,
+          "commandOffset": 108139,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127774,
+          "descriptorHex": "1290a05b0084",
+          "romOffset": 269216,
+          "bytes": 288,
+          "vramBank": 1,
+          "vramAddress": 33792,
+          "compressionSelector": null,
+          "sha256": "8ddcae968b3602e012d5f76f384836fc0b98f765458bea7f954e6adcafb02e06",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 6,
+          "index": 29,
+          "commandOffset": 108145,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127642,
+          "descriptorHex": "8010c05c0090",
+          "romOffset": 269504,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "8286fba55ef130587423470bb77710190680556164babf652f938d274d4698dd",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 7,
+          "index": 30,
+          "commandOffset": 108145,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127648,
+          "descriptorHex": "8010c0640088",
+          "romOffset": 271552,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "5f541e3ccf15b7e525d24875cd025206db37afa6ff793b1884da502d0b20d26c",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 8,
+          "index": 31,
+          "commandOffset": 108145,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127654,
+          "descriptorHex": "8090c06c0090",
+          "romOffset": 273600,
+          "bytes": 2048,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "041201591aa0e5e9ddc52410ccdbd4d3458f92159c620e86e1ea3b8d9a072c08",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 9,
+          "index": 32,
+          "commandOffset": 108145,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127660,
+          "descriptorHex": "6090c0740088",
+          "romOffset": 275648,
+          "bytes": 1536,
+          "vramBank": 1,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "34ad6001294a0e2a1fb6d501a71b35dcaf1f93d9fe433d73c98c550d57ea50da",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 11,
+      "mapCommandOffset": 8419,
+      "transferCommandOffset": 8415,
+      "transferCommandOffsets": [
+        8415
+      ],
+      "paletteCommandOffset": 8424,
+      "transferIndices": [
+        38,
+        39
+      ],
+      "bgPaletteIndex": 14,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 0,
+      "scriptAddress": 8397,
+      "usedTransferIndices": [
+        38,
+        39
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "2ba5c0a0559ea007405aa9187b98540604f1432e375226ace4b6f45b6582a3e7",
+      "referencedContentSha256": "ac7d3c0f0913a9b28f767e4122271578575a0abb911fc0f39789c21ffba01ea8",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "8c80dd636d99934390995f95c413f5ced2e361abcade4a69741d0696ef784481",
+      "scriptRootOffset": 8397,
+      "requiredEvidence": [
+        {
+          "offset": 8235,
+          "raw": "11cd20cd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 38,
+          "commandOffset": 8415,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127696,
+          "descriptorHex": "801300500090",
+          "romOffset": 315392,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "8f2439bbf3ca2348599a3aad4c1da1414225756f6843a7febf9822089496bb30",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 39,
+          "commandOffset": 8415,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127702,
+          "descriptorHex": "801300580088",
+          "romOffset": 317440,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "864d49761951c18a2f561a469fa1b5f037789df2e26425d931c26a3deb7c64d2",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 12,
+      "mapCommandOffset": 8449,
+      "transferCommandOffset": 8446,
+      "transferCommandOffsets": [
+        8415,
+        8446
+      ],
+      "paletteCommandOffset": 8454,
+      "transferIndices": [
+        38,
+        39,
+        40
+      ],
+      "bgPaletteIndex": 15,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 0,
+      "scriptAddress": 8397,
+      "usedTransferIndices": [
+        40
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "b980760733ae87d3e24a40f24e177d2b8ea6a57ae907c78e9ae4afa7a057a543",
+      "referencedContentSha256": "9b45340184184a88285c67b0a86b8a790f101bbf14f06b946dbe7bb0c8da485b",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "d3df611a0ed2e328b050d285287637c60643ba96ec09e4aaefaad7f2cd114b77",
+      "scriptRootOffset": 8397,
+      "requiredEvidence": [
+        {
+          "offset": 8235,
+          "raw": "11cd20cd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 38,
+          "commandOffset": 8415,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127696,
+          "descriptorHex": "801300500090",
+          "romOffset": 315392,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "8f2439bbf3ca2348599a3aad4c1da1414225756f6843a7febf9822089496bb30",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 39,
+          "commandOffset": 8415,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127702,
+          "descriptorHex": "801300580088",
+          "romOffset": 317440,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "864d49761951c18a2f561a469fa1b5f037789df2e26425d931c26a3deb7c64d2",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 40,
+          "commandOffset": 8446,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127708,
+          "descriptorHex": "8013f05d0090",
+          "romOffset": 318960,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "2b025c9c969d180185634a89b47eb540f1560e297b522675843b6e5ff9293f84",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 13,
+      "mapCommandOffset": 8480,
+      "transferCommandOffset": 8477,
+      "transferCommandOffsets": [
+        8415,
+        8446,
+        8477
+      ],
+      "paletteCommandOffset": 8485,
+      "transferIndices": [
+        38,
+        39,
+        40,
+        41
+      ],
+      "bgPaletteIndex": 16,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 0,
+      "scriptAddress": 8397,
+      "usedTransferIndices": [
+        41
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "88c029112b3cee9cc45e3cc6210334a959249473da14ddb4778fba75334361b0",
+      "referencedContentSha256": "9ca50a977c9038589bfac62960c113854eb150efd7f34819a8ea88775adcd568",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "3926e2a24365e3fb3ff48b91ff6e4a42a6e8e293c6a88d7a64f3ff9f5291ecc9",
+      "scriptRootOffset": 8397,
+      "requiredEvidence": [
+        {
+          "offset": 8235,
+          "raw": "11cd20cd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 38,
+          "commandOffset": 8415,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127696,
+          "descriptorHex": "801300500090",
+          "romOffset": 315392,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "8f2439bbf3ca2348599a3aad4c1da1414225756f6843a7febf9822089496bb30",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 39,
+          "commandOffset": 8415,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127702,
+          "descriptorHex": "801300580088",
+          "romOffset": 317440,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "864d49761951c18a2f561a469fa1b5f037789df2e26425d931c26a3deb7c64d2",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 40,
+          "commandOffset": 8446,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127708,
+          "descriptorHex": "8013f05d0090",
+          "romOffset": 318960,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "2b025c9c969d180185634a89b47eb540f1560e297b522675843b6e5ff9293f84",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 41,
+          "commandOffset": 8477,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127714,
+          "descriptorHex": "8013b0600090",
+          "romOffset": 319664,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "6a812a9e23c38bc29f799f65758c8afc1d3ed84c744631a070dc587d7df590f9",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 15,
+      "mapCommandOffset": 72554,
+      "transferCommandOffset": 72551,
+      "transferCommandOffsets": [
+        72551
+      ],
+      "paletteCommandOffset": 72559,
+      "transferIndices": [
+        8
+      ],
+      "bgPaletteIndex": 20,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 4,
+      "scriptAddress": 23375,
+      "usedTransferIndices": [
+        8
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "3c8fcd9b5956dc0cfdea36585bdb9b77a45f4a0c0c1ccf6899743ab0c4c8d68a",
+      "referencedContentSha256": "a28d83f63ad7cca260820e421d44ce7a0e387abe22f9bfb6dc61c3bbb022e8c4",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "29d254a0fc83034d36d2cd61ad850f3fc593ab2ad1e2bb6f4612ea6824230d4c",
+      "scriptRootOffset": 72527,
+      "requiredEvidence": [
+        {
+          "offset": 72502,
+          "raw": "114f5bcd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 8,
+          "commandOffset": 72551,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127516,
+          "descriptorHex": "8011005a0090",
+          "romOffset": 285184,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "89f21120205d9408ae8600ee64155013f0dbfc1959e1acb4ca15dd162f6e7ea5",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 16,
+      "mapCommandOffset": 72582,
+      "transferCommandOffset": 72551,
+      "transferCommandOffsets": [
+        72551
+      ],
+      "paletteCommandOffset": 72587,
+      "transferIndices": [
+        8
+      ],
+      "bgPaletteIndex": 20,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 4,
+      "scriptAddress": 23375,
+      "usedTransferIndices": [
+        8
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "191c7752991780d9f43ae1ad4d2bc61a7c821ac12d0fc5590d8f45bb76bf6e3e",
+      "referencedContentSha256": "da02d1d582567d54c09998b173f31df4c318898b23e86c506b3d0ccc5c1c8046",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "1b77a99bb9e64ef6fe475b1ba8aea0cbd451541548239c02059461b420ac9306",
+      "scriptRootOffset": 72527,
+      "requiredEvidence": [
+        {
+          "offset": 72502,
+          "raw": "114f5bcd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 8,
+          "commandOffset": 72551,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127516,
+          "descriptorHex": "8011005a0090",
+          "romOffset": 285184,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "89f21120205d9408ae8600ee64155013f0dbfc1959e1acb4ca15dd162f6e7ea5",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 17,
+      "mapCommandOffset": 72610,
+      "transferCommandOffset": 72551,
+      "transferCommandOffsets": [
+        72551
+      ],
+      "paletteCommandOffset": 72615,
+      "transferIndices": [
+        8
+      ],
+      "bgPaletteIndex": 20,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 4,
+      "scriptAddress": 23375,
+      "usedTransferIndices": [
+        8
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "ca3b322c884f33dd1649be3678d6da82ac0ff40da0e7b65e2fdae82515035397",
+      "referencedContentSha256": "3dd7f0cfc3cb751ec71ec26ddb5686a79066146790643e79027b2a60ee100c88",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "6f8e9e4dc80052281e21a0e68cb8d9c7773f001acac7c6b0d141d68e056317f2",
+      "scriptRootOffset": 72527,
+      "requiredEvidence": [
+        {
+          "offset": 72502,
+          "raw": "114f5bcd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 8,
+          "commandOffset": 72551,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127516,
+          "descriptorHex": "8011005a0090",
+          "romOffset": 285184,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "89f21120205d9408ae8600ee64155013f0dbfc1959e1acb4ca15dd162f6e7ea5",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 18,
+      "mapCommandOffset": null,
+      "transferCommandOffset": 110127,
+      "transferCommandOffsets": [
+        110121,
+        110127
+      ],
+      "paletteCommandOffset": 110143,
+      "transferIndices": [
+        53,
+        54,
+        85,
+        86,
+        55,
+        87,
+        118
+      ],
+      "bgPaletteIndex": 21,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 28189,
+      "mapMode": 2,
+      "layer": "authored template before source-driven text/widget overlays",
+      "usedTransferIndices": [
+        53,
+        54
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "84ac285685de78649e104916b22b3f95f0a866e15fcf41966180621c9599d2eb",
+      "referencedContentSha256": "ffe2a585de8bd1737af1950dc115a645a357d1573e3be9a611a8465ef620b074",
+      "selector": null,
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "effectiveAttributesSha256": "3de03f4f1bcc3196502c82070f2fde9574843e99f10a6aee2730776d8a9f2511",
+      "scriptRootOffset": 110109,
+      "requiredEvidence": [
+        {
+          "offset": 109239,
+          "raw": "111d6ecd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 110156,
+          "raw": "0100121600cd120a",
+          "role": "literal-native-map-submit"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 53,
+          "commandOffset": 110121,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127786,
+          "descriptorHex": "807f00400090",
+          "romOffset": 2080768,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "510fc4c002d0f24f4b25cfc3297cec9d68be0f288a6748d38b8c0c16415fcdbc",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 54,
+          "commandOffset": 110121,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127792,
+          "descriptorHex": "207f00480088",
+          "romOffset": 2082816,
+          "bytes": 512,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "e3a2b23d796f18654b602d9525c672a72e63654a725bb48f8bf816878716e785",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 85,
+          "commandOffset": 110121,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127978,
+          "descriptorHex": "8092a0650090",
+          "romOffset": 304544,
+          "bytes": 2048,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "6afa983c698c63dfcd520d38147f77ff6681c338a7d71b0f911617a5829b1a69",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 86,
+          "commandOffset": 110121,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127984,
+          "descriptorHex": "3192a06d0088",
+          "romOffset": 306592,
+          "bytes": 784,
+          "vramBank": 1,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "36802d48948232e7235226774fd051ff1b239ba8211466f1f593bf1ef222df34",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 4,
+          "index": 55,
+          "commandOffset": 110127,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127798,
+          "descriptorHex": "047f70490080",
+          "romOffset": 2083184,
+          "bytes": 64,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "471aae77333bf4957ac83c9ef30e1b1018f0c8e4c0087d5314de5a0813126996",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 5,
+          "index": 87,
+          "commandOffset": 110127,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127990,
+          "descriptorHex": "0612d0700081",
+          "romOffset": 307408,
+          "bytes": 96,
+          "vramBank": 0,
+          "vramAddress": 33024,
+          "compressionSelector": null,
+          "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 6,
+          "index": 118,
+          "commandOffset": 110127,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128176,
+          "descriptorHex": "0292b070108b",
+          "romOffset": 307376,
+          "bytes": 32,
+          "vramBank": 1,
+          "vramAddress": 35600,
+          "compressionSelector": null,
+          "sha256": "5568697757d35c4cb09d34126152db1bf37d32e003530667c7c32c260b4afffc",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 19,
+      "mapCommandOffset": null,
+      "transferCommandOffset": 108934,
+      "transferCommandOffsets": [
+        108928,
+        108934
+      ],
+      "paletteCommandOffset": 108958,
+      "transferIndices": [
+        76,
+        77,
+        85,
+        86,
+        55,
+        87,
+        101,
+        118
+      ],
+      "bgPaletteIndex": 26,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 26996,
+      "mapMode": 2,
+      "layer": "authored template before source-driven text/widget overlays",
+      "usedTransferIndices": [
+        76
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "cfc5c5705c231b4f5a6ff1a2e54a738f5dcce73644122460e177ace5d42577cd",
+      "referencedContentSha256": "beb7e980655e890db1eb9da82cab6ffd1d84fdff432c322feabbacb1c4ec9827",
+      "selector": null,
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "effectiveAttributesSha256": "d7fe17967bc95aa95bbcdc57d9bbb04631f0ac6886a4667899261646ae7571f6",
+      "scriptRootOffset": 108916,
+      "requiredEvidence": [
+        {
+          "offset": 108586,
+          "raw": "117469cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 109024,
+          "raw": "0100131600cd120a",
+          "role": "literal-native-map-submit"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 76,
+          "commandOffset": 108928,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127924,
+          "descriptorHex": "7d7fb0490090",
+          "romOffset": 2083248,
+          "bytes": 2000,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "f1bd0409612964bc13b218e9ff8321a66e3dd3ca3561b58974045e7fd4ff74ce",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 77,
+          "commandOffset": 108928,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127930,
+          "descriptorHex": "017fb0510088",
+          "romOffset": 2085296,
+          "bytes": 16,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 85,
+          "commandOffset": 108928,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127978,
+          "descriptorHex": "8092a0650090",
+          "romOffset": 304544,
+          "bytes": 2048,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "6afa983c698c63dfcd520d38147f77ff6681c338a7d71b0f911617a5829b1a69",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 86,
+          "commandOffset": 108928,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127984,
+          "descriptorHex": "3192a06d0088",
+          "romOffset": 306592,
+          "bytes": 784,
+          "vramBank": 1,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "36802d48948232e7235226774fd051ff1b239ba8211466f1f593bf1ef222df34",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 4,
+          "index": 55,
+          "commandOffset": 108934,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127798,
+          "descriptorHex": "047f70490080",
+          "romOffset": 2083184,
+          "bytes": 64,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "471aae77333bf4957ac83c9ef30e1b1018f0c8e4c0087d5314de5a0813126996",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 5,
+          "index": 87,
+          "commandOffset": 108934,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127990,
+          "descriptorHex": "0612d0700081",
+          "romOffset": 307408,
+          "bytes": 96,
+          "vramBank": 0,
+          "vramAddress": 33024,
+          "compressionSelector": null,
+          "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 6,
+          "index": 101,
+          "commandOffset": 108934,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128074,
+          "descriptorHex": "267fd06e0084",
+          "romOffset": 2092752,
+          "bytes": 608,
+          "vramBank": 0,
+          "vramAddress": 33792,
+          "compressionSelector": null,
+          "sha256": "21352638794eb6f07b5181aa241cbb5b2d55f58ff9c79077e6fdf4c5413cd6bb",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 7,
+          "index": 118,
+          "commandOffset": 108934,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128176,
+          "descriptorHex": "0292b070108b",
+          "romOffset": 307376,
+          "bytes": 32,
+          "vramBank": 1,
+          "vramAddress": 35600,
+          "compressionSelector": null,
+          "sha256": "5568697757d35c4cb09d34126152db1bf37d32e003530667c7c32c260b4afffc",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 21,
+      "mapCommandOffset": null,
+      "transferCommandOffset": 111649,
+      "paletteCommandOffset": 111653,
+      "transferIndices": [
+        74,
+        75
+      ],
+      "bgPaletteIndex": 27,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 29714,
+      "mapMode": 2,
+      "selector": 0,
+      "layer": "authored template before source-driven text/progress overlays",
+      "usedTransferIndices": [
+        74
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "5ae3ad1eb2c3b48f96c21d2410bce3699cfd524c8711276bcad005e644099d96",
+      "referencedContentSha256": "c99b3a35640c6506f0a755e45e40d9b50e634141b63e396cb67e442047ebdaab",
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "effectiveAttributesSha256": "b199a37bc7828bb06ecf1c8daeb4307421065624e73618a9d4a4dad2af096504",
+      "scriptRootOffset": 111634,
+      "requiredEvidence": [
+        {
+          "offset": 111583,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 111788,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 101346,
+          "raw": "2166c6af0e07223c0d20fbc338",
+          "role": "level-selector-values0..6"
+        },
+        {
+          "offset": 101022,
+          "raw": "fa53c64f06002166c6097eeaf6c5",
+          "role": "selected-level-id"
+        },
+        {
+          "offset": 111709,
+          "raw": "faf6c5c615470e001600cd120aafc93e18",
+          "role": "map-selector-plus21"
+        },
+        {
+          "offset": 111649,
+          "raw": "0e024a4b12e4e4e41b1c0202245d74020224",
+          "role": "script-transfer-palette-map-order"
+        }
+      ],
+      "transferCommandOffsets": [
+        111649
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 74,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127912,
+          "descriptorHex": "7a11d0600090",
+          "romOffset": 286928,
+          "bytes": 1952,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "3170fa82c657bff5b071d1217129c73b4d9638cc86f2cb014b14e4509e7aa476",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 75,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127918,
+          "descriptorHex": "081170680080",
+          "romOffset": 288880,
+          "bytes": 128,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "9defafcfd4f19d610f7c7de8a403f3893b14dd8b4e81df9337c72a5b81eff963",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 22,
+      "mapCommandOffset": null,
+      "transferCommandOffset": 111649,
+      "paletteCommandOffset": 111653,
+      "transferIndices": [
+        74,
+        75
+      ],
+      "bgPaletteIndex": 27,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 29714,
+      "mapMode": 2,
+      "selector": 1,
+      "layer": "authored template before source-driven text/progress overlays",
+      "usedTransferIndices": [
+        74
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "df88855c0a2eb4d88ab184c8692aba01837e5684c90314b0018d8993df198bca",
+      "referencedContentSha256": "4c015be8eb15c25cd61f9057b1625ef3b25abfc2ba6b6725c4e1062986f615ff",
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "effectiveAttributesSha256": "7fc290b79c476f92df397bd0765a22de392557a646fa6f59244f1cc8e3e189a4",
+      "scriptRootOffset": 111634,
+      "requiredEvidence": [
+        {
+          "offset": 111583,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 111788,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 101346,
+          "raw": "2166c6af0e07223c0d20fbc338",
+          "role": "level-selector-values0..6"
+        },
+        {
+          "offset": 101022,
+          "raw": "fa53c64f06002166c6097eeaf6c5",
+          "role": "selected-level-id"
+        },
+        {
+          "offset": 111709,
+          "raw": "faf6c5c615470e001600cd120aafc93e18",
+          "role": "map-selector-plus21"
+        },
+        {
+          "offset": 111649,
+          "raw": "0e024a4b12e4e4e41b1c0202245d74020224",
+          "role": "script-transfer-palette-map-order"
+        }
+      ],
+      "transferCommandOffsets": [
+        111649
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 74,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127912,
+          "descriptorHex": "7a11d0600090",
+          "romOffset": 286928,
+          "bytes": 1952,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "3170fa82c657bff5b071d1217129c73b4d9638cc86f2cb014b14e4509e7aa476",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 75,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127918,
+          "descriptorHex": "081170680080",
+          "romOffset": 288880,
+          "bytes": 128,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "9defafcfd4f19d610f7c7de8a403f3893b14dd8b4e81df9337c72a5b81eff963",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 23,
+      "mapCommandOffset": null,
+      "transferCommandOffset": 111649,
+      "paletteCommandOffset": 111653,
+      "transferIndices": [
+        74,
+        75
+      ],
+      "bgPaletteIndex": 27,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 29714,
+      "mapMode": 2,
+      "selector": 2,
+      "layer": "authored template before source-driven text/progress overlays",
+      "usedTransferIndices": [
+        74
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "bf7d989789289cb5f0f118fcf52f63520ac827d9be8042413aa54087af913608",
+      "referencedContentSha256": "86fd9d20143c2bacac45f9010bbdaa68bbf9681de888d648e9d43747b2dd32e2",
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "effectiveAttributesSha256": "f1792a5e37c65f24a1a3268128c4f47b8a1cff1543458dccf9785cf0c623f4a4",
+      "scriptRootOffset": 111634,
+      "requiredEvidence": [
+        {
+          "offset": 111583,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 111788,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 101346,
+          "raw": "2166c6af0e07223c0d20fbc338",
+          "role": "level-selector-values0..6"
+        },
+        {
+          "offset": 101022,
+          "raw": "fa53c64f06002166c6097eeaf6c5",
+          "role": "selected-level-id"
+        },
+        {
+          "offset": 111709,
+          "raw": "faf6c5c615470e001600cd120aafc93e18",
+          "role": "map-selector-plus21"
+        },
+        {
+          "offset": 111649,
+          "raw": "0e024a4b12e4e4e41b1c0202245d74020224",
+          "role": "script-transfer-palette-map-order"
+        }
+      ],
+      "transferCommandOffsets": [
+        111649
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 74,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127912,
+          "descriptorHex": "7a11d0600090",
+          "romOffset": 286928,
+          "bytes": 1952,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "3170fa82c657bff5b071d1217129c73b4d9638cc86f2cb014b14e4509e7aa476",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 75,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127918,
+          "descriptorHex": "081170680080",
+          "romOffset": 288880,
+          "bytes": 128,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "9defafcfd4f19d610f7c7de8a403f3893b14dd8b4e81df9337c72a5b81eff963",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 24,
+      "mapCommandOffset": null,
+      "transferCommandOffset": 111649,
+      "paletteCommandOffset": 111653,
+      "transferIndices": [
+        74,
+        75
+      ],
+      "bgPaletteIndex": 27,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 29714,
+      "mapMode": 2,
+      "selector": 3,
+      "layer": "authored template before source-driven text/progress overlays",
+      "usedTransferIndices": [
+        74
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "26462272787d4950f59c5adad70db99ed89f179955188b7f4bb9ccf42ffbb314",
+      "referencedContentSha256": "78fe049dcc9b1384e9e956c9d6ff4bed37589f18541721649baab828efaf65fb",
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "effectiveAttributesSha256": "8f56702399371bb5cc4b047fb9d98eac51a186bb9c540872fa4dcbf9975ed33a",
+      "scriptRootOffset": 111634,
+      "requiredEvidence": [
+        {
+          "offset": 111583,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 111788,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 101346,
+          "raw": "2166c6af0e07223c0d20fbc338",
+          "role": "level-selector-values0..6"
+        },
+        {
+          "offset": 101022,
+          "raw": "fa53c64f06002166c6097eeaf6c5",
+          "role": "selected-level-id"
+        },
+        {
+          "offset": 111709,
+          "raw": "faf6c5c615470e001600cd120aafc93e18",
+          "role": "map-selector-plus21"
+        },
+        {
+          "offset": 111649,
+          "raw": "0e024a4b12e4e4e41b1c0202245d74020224",
+          "role": "script-transfer-palette-map-order"
+        }
+      ],
+      "transferCommandOffsets": [
+        111649
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 74,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127912,
+          "descriptorHex": "7a11d0600090",
+          "romOffset": 286928,
+          "bytes": 1952,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "3170fa82c657bff5b071d1217129c73b4d9638cc86f2cb014b14e4509e7aa476",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 75,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127918,
+          "descriptorHex": "081170680080",
+          "romOffset": 288880,
+          "bytes": 128,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "9defafcfd4f19d610f7c7de8a403f3893b14dd8b4e81df9337c72a5b81eff963",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 25,
+      "mapCommandOffset": null,
+      "transferCommandOffset": 111649,
+      "paletteCommandOffset": 111653,
+      "transferIndices": [
+        74,
+        75
+      ],
+      "bgPaletteIndex": 27,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 29714,
+      "mapMode": 2,
+      "selector": 4,
+      "layer": "authored template before source-driven text/progress overlays",
+      "usedTransferIndices": [
+        74
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "bc6b67e35f74decbe4edddc71395db634bfc9018381b62df0ad9c1f229ed9c3c",
+      "referencedContentSha256": "2eea607af4e907aa1d3e36a61240be7cb5c8f76b5d2cf0cd6803b65eb2b29200",
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "effectiveAttributesSha256": "3fd5af32db0464f8aef32edeab45a5a25234d5b3147e35ff0b4f10a86960ec34",
+      "scriptRootOffset": 111634,
+      "requiredEvidence": [
+        {
+          "offset": 111583,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 111788,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 101346,
+          "raw": "2166c6af0e07223c0d20fbc338",
+          "role": "level-selector-values0..6"
+        },
+        {
+          "offset": 101022,
+          "raw": "fa53c64f06002166c6097eeaf6c5",
+          "role": "selected-level-id"
+        },
+        {
+          "offset": 111709,
+          "raw": "faf6c5c615470e001600cd120aafc93e18",
+          "role": "map-selector-plus21"
+        },
+        {
+          "offset": 111649,
+          "raw": "0e024a4b12e4e4e41b1c0202245d74020224",
+          "role": "script-transfer-palette-map-order"
+        }
+      ],
+      "transferCommandOffsets": [
+        111649
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 74,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127912,
+          "descriptorHex": "7a11d0600090",
+          "romOffset": 286928,
+          "bytes": 1952,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "3170fa82c657bff5b071d1217129c73b4d9638cc86f2cb014b14e4509e7aa476",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 75,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127918,
+          "descriptorHex": "081170680080",
+          "romOffset": 288880,
+          "bytes": 128,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "9defafcfd4f19d610f7c7de8a403f3893b14dd8b4e81df9337c72a5b81eff963",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 26,
+      "mapCommandOffset": null,
+      "transferCommandOffset": 111649,
+      "paletteCommandOffset": 111653,
+      "transferIndices": [
+        74,
+        75
+      ],
+      "bgPaletteIndex": 27,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 29714,
+      "mapMode": 2,
+      "selector": 5,
+      "layer": "authored template before source-driven text/progress overlays",
+      "usedTransferIndices": [
+        74
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "9ba2be2ace02595509ebbcb594ca55aa77755d2eb6c58f2e79174b2acca02708",
+      "referencedContentSha256": "664fd06c77021bdb1dc92b5c22b8abef3eebe73443cf1e9dced7c16bf3a46999",
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "effectiveAttributesSha256": "de9f92c277e8f12e3846d50d3f3cd6370ec30fb2ce67e01c3d293fb5173bee43",
+      "scriptRootOffset": 111634,
+      "requiredEvidence": [
+        {
+          "offset": 111583,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 111788,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 101346,
+          "raw": "2166c6af0e07223c0d20fbc338",
+          "role": "level-selector-values0..6"
+        },
+        {
+          "offset": 101022,
+          "raw": "fa53c64f06002166c6097eeaf6c5",
+          "role": "selected-level-id"
+        },
+        {
+          "offset": 111709,
+          "raw": "faf6c5c615470e001600cd120aafc93e18",
+          "role": "map-selector-plus21"
+        },
+        {
+          "offset": 111649,
+          "raw": "0e024a4b12e4e4e41b1c0202245d74020224",
+          "role": "script-transfer-palette-map-order"
+        }
+      ],
+      "transferCommandOffsets": [
+        111649
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 74,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127912,
+          "descriptorHex": "7a11d0600090",
+          "romOffset": 286928,
+          "bytes": 1952,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "3170fa82c657bff5b071d1217129c73b4d9638cc86f2cb014b14e4509e7aa476",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 75,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127918,
+          "descriptorHex": "081170680080",
+          "romOffset": 288880,
+          "bytes": 128,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "9defafcfd4f19d610f7c7de8a403f3893b14dd8b4e81df9337c72a5b81eff963",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 27,
+      "mapCommandOffset": null,
+      "transferCommandOffset": 111649,
+      "paletteCommandOffset": 111653,
+      "transferIndices": [
+        74,
+        75
+      ],
+      "bgPaletteIndex": 27,
+      "tileNumberAddend": 0,
+      "scriptBank": 6,
+      "scriptAddress": 29714,
+      "mapMode": 2,
+      "selector": 6,
+      "layer": "authored template before source-driven text/progress overlays",
+      "usedTransferIndices": [
+        74
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "ed4b0a32b43045406cf519ab5d6f3234c8b0e3c7dd6cb723bcdc2c8be7b92ac5",
+      "referencedContentSha256": "36403cc219aa852724407cd903f9e9bf5bad465792cd3182b61d6eadf8258778",
+      "attributeOverride": null,
+      "destinationSelector": 0,
+      "effectiveAttributesSha256": "002abcee72760f5415af52ada5b39a26d7f30a2e0402d88a9f4260d04d9f9241",
+      "scriptRootOffset": 111634,
+      "requiredEvidence": [
+        {
+          "offset": 111583,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 111788,
+          "raw": "111274cd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 101346,
+          "raw": "2166c6af0e07223c0d20fbc338",
+          "role": "level-selector-values0..6"
+        },
+        {
+          "offset": 101022,
+          "raw": "fa53c64f06002166c6097eeaf6c5",
+          "role": "selected-level-id"
+        },
+        {
+          "offset": 111709,
+          "raw": "faf6c5c615470e001600cd120aafc93e18",
+          "role": "map-selector-plus21"
+        },
+        {
+          "offset": 111649,
+          "raw": "0e024a4b12e4e4e41b1c0202245d74020224",
+          "role": "script-transfer-palette-map-order"
+        }
+      ],
+      "transferCommandOffsets": [
+        111649
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 74,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127912,
+          "descriptorHex": "7a11d0600090",
+          "romOffset": 286928,
+          "bytes": 1952,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "3170fa82c657bff5b071d1217129c73b4d9638cc86f2cb014b14e4509e7aa476",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 75,
+          "commandOffset": 111649,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127918,
+          "descriptorHex": "081170680080",
+          "romOffset": 288880,
+          "bytes": 128,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "9defafcfd4f19d610f7c7de8a403f3893b14dd8b4e81df9337c72a5b81eff963",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 28,
+      "mapCommandOffset": 100167,
+      "transferCommandOffset": 100162,
+      "transferCommandOffsets": [
+        100157,
+        100162
+      ],
+      "paletteCommandOffset": 100174,
+      "transferIndices": [
+        78,
+        85,
+        86,
+        87,
+        88,
+        89
+      ],
+      "bgPaletteIndex": 30,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 6,
+      "scriptAddress": 18224,
+      "usedTransferIndices": [
+        78
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "d281d495dc5a24191fee36ca0b02adb20c3cc2d8a19c922afc08f38314b32f63",
+      "referencedContentSha256": "dcfad016e92dc1995eef58ac1220064471278897f08193270f1703e73df4cc57",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "ffb01a6e1071feee433f453682969190abd6e78ca01284c5aa99d428e0469055",
+      "scriptRootOffset": 100144,
+      "requiredEvidence": [
+        {
+          "offset": 100001,
+          "raw": "113047cd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 78,
+          "commandOffset": 100157,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127936,
+          "descriptorHex": "667fc0610090",
+          "romOffset": 2089408,
+          "bytes": 1632,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "8ecf430fd6c95c11d97908a52a1ee7400d3450f5359cd12ed20ffe0212d16cf2",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 85,
+          "commandOffset": 100157,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127978,
+          "descriptorHex": "8092a0650090",
+          "romOffset": 304544,
+          "bytes": 2048,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "6afa983c698c63dfcd520d38147f77ff6681c338a7d71b0f911617a5829b1a69",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 86,
+          "commandOffset": 100157,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127984,
+          "descriptorHex": "3192a06d0088",
+          "romOffset": 306592,
+          "bytes": 784,
+          "vramBank": 1,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "36802d48948232e7235226774fd051ff1b239ba8211466f1f593bf1ef222df34",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 87,
+          "commandOffset": 100162,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127990,
+          "descriptorHex": "0612d0700081",
+          "romOffset": 307408,
+          "bytes": 96,
+          "vramBank": 0,
+          "vramAddress": 33024,
+          "compressionSelector": null,
+          "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 4,
+          "index": 88,
+          "commandOffset": 100162,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127996,
+          "descriptorHex": "021200720082",
+          "romOffset": 307712,
+          "bytes": 32,
+          "vramBank": 0,
+          "vramAddress": 33280,
+          "compressionSelector": null,
+          "sha256": "06bb04cfaad6588ae6d7cc11e34c0d5901763742c549f359f2124e1f2978196f",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 5,
+          "index": 89,
+          "commandOffset": 100162,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128002,
+          "descriptorHex": "0d923071008e",
+          "romOffset": 307504,
+          "bytes": 208,
+          "vramBank": 1,
+          "vramAddress": 36352,
+          "compressionSelector": null,
+          "sha256": "1deb786e5d75702bbd9a6a0032c2bd72db68adfd0d572df55e4bcb8b94f776b6",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 29,
+      "mapCommandOffset": 104110,
+      "transferCommandOffset": 104105,
+      "transferCommandOffsets": [
+        104100,
+        104105
+      ],
+      "paletteCommandOffset": 104117,
+      "transferIndices": [
+        82,
+        85,
+        86,
+        87,
+        88,
+        89
+      ],
+      "bgPaletteIndex": 33,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 6,
+      "scriptAddress": 22168,
+      "usedTransferIndices": [
+        82
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "38788cfad0729fb502e1df8cf39dd12ecb128506eef57aed1ee31f7968eac04e",
+      "referencedContentSha256": "7ee16ff0ddfea65ddf06d706980b2f5d9eeff4ab593ce508dfc9422f4e16d955",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "02ea146201598e757f435e7891bf39fecccad70e3cc68801cfc95f23f038310d",
+      "scriptRootOffset": 104088,
+      "requiredEvidence": [
+        {
+          "offset": 103626,
+          "raw": "119856cd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 82,
+          "commandOffset": 104100,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127960,
+          "descriptorHex": "757f80510090",
+          "romOffset": 2085248,
+          "bytes": 1872,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "04086f6b759bae4a1275fecc47eb088d3fe0772155c3aa01f312456a570a4952",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 85,
+          "commandOffset": 104100,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127978,
+          "descriptorHex": "8092a0650090",
+          "romOffset": 304544,
+          "bytes": 2048,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "6afa983c698c63dfcd520d38147f77ff6681c338a7d71b0f911617a5829b1a69",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 86,
+          "commandOffset": 104100,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127984,
+          "descriptorHex": "3192a06d0088",
+          "romOffset": 306592,
+          "bytes": 784,
+          "vramBank": 1,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "36802d48948232e7235226774fd051ff1b239ba8211466f1f593bf1ef222df34",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 87,
+          "commandOffset": 104105,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127990,
+          "descriptorHex": "0612d0700081",
+          "romOffset": 307408,
+          "bytes": 96,
+          "vramBank": 0,
+          "vramAddress": 33024,
+          "compressionSelector": null,
+          "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 4,
+          "index": 88,
+          "commandOffset": 104105,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127996,
+          "descriptorHex": "021200720082",
+          "romOffset": 307712,
+          "bytes": 32,
+          "vramBank": 0,
+          "vramAddress": 33280,
+          "compressionSelector": null,
+          "sha256": "06bb04cfaad6588ae6d7cc11e34c0d5901763742c549f359f2124e1f2978196f",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 5,
+          "index": 89,
+          "commandOffset": 104105,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128002,
+          "descriptorHex": "0d923071008e",
+          "romOffset": 307504,
+          "bytes": 208,
+          "vramBank": 1,
+          "vramAddress": 36352,
+          "compressionSelector": null,
+          "sha256": "1deb786e5d75702bbd9a6a0032c2bd72db68adfd0d572df55e4bcb8b94f776b6",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 30,
+      "mapCommandOffset": 106047,
+      "transferCommandOffset": 106042,
+      "transferCommandOffsets": [
+        106036,
+        106042
+      ],
+      "paletteCommandOffset": 106054,
+      "transferIndices": [
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89
+      ],
+      "bgPaletteIndex": 34,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 6,
+      "scriptAddress": 24103,
+      "usedTransferIndices": [
+        83,
+        84
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "46fc9635ea444662a56204070748325095171769cba433d2cfb170349788e361",
+      "referencedContentSha256": "7a5f11b112d12b8f85808baf7fa8c28a068bf6c21836c482ee44c44e2d347edc",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "fa4bd5355c0a35966ba8a5a9fe1da0d9860ec5ed335df7f312181f813cec3502",
+      "scriptRootOffset": 106023,
+      "requiredEvidence": [
+        {
+          "offset": 105819,
+          "raw": "11275ecd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 83,
+          "commandOffset": 106036,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127966,
+          "descriptorHex": "807fd0580090",
+          "romOffset": 2087120,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "2b6462028786fef9fdd13e0b35a96696293623acb25c43466cab650b600366f0",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 84,
+          "commandOffset": 106036,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127972,
+          "descriptorHex": "0f7fd0600088",
+          "romOffset": 2089168,
+          "bytes": 240,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "e866e6f1a32b7964313a629d2263cb2138ae608e4662146b0ef59b10065c602a",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 85,
+          "commandOffset": 106036,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127978,
+          "descriptorHex": "8092a0650090",
+          "romOffset": 304544,
+          "bytes": 2048,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "6afa983c698c63dfcd520d38147f77ff6681c338a7d71b0f911617a5829b1a69",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 86,
+          "commandOffset": 106036,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127984,
+          "descriptorHex": "3192a06d0088",
+          "romOffset": 306592,
+          "bytes": 784,
+          "vramBank": 1,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "36802d48948232e7235226774fd051ff1b239ba8211466f1f593bf1ef222df34",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 4,
+          "index": 87,
+          "commandOffset": 106042,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127990,
+          "descriptorHex": "0612d0700081",
+          "romOffset": 307408,
+          "bytes": 96,
+          "vramBank": 0,
+          "vramAddress": 33024,
+          "compressionSelector": null,
+          "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 5,
+          "index": 88,
+          "commandOffset": 106042,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127996,
+          "descriptorHex": "021200720082",
+          "romOffset": 307712,
+          "bytes": 32,
+          "vramBank": 0,
+          "vramAddress": 33280,
+          "compressionSelector": null,
+          "sha256": "06bb04cfaad6588ae6d7cc11e34c0d5901763742c549f359f2124e1f2978196f",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 6,
+          "index": 89,
+          "commandOffset": 106042,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128002,
+          "descriptorHex": "0d923071008e",
+          "romOffset": 307504,
+          "bytes": 208,
+          "vramBank": 1,
+          "vramAddress": 36352,
+          "compressionSelector": null,
+          "sha256": "1deb786e5d75702bbd9a6a0032c2bd72db68adfd0d572df55e4bcb8b94f776b6",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 31,
+      "mapCommandOffset": 101595,
+      "transferCommandOffset": 101590,
+      "transferCommandOffsets": [
+        101584,
+        101590
+      ],
+      "paletteCommandOffset": 101602,
+      "transferIndices": [
+        79,
+        80,
+        85,
+        86,
+        81,
+        87,
+        99
+      ],
+      "bgPaletteIndex": 36,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 6,
+      "scriptAddress": 19651,
+      "usedTransferIndices": [
+        79,
+        80
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "7147b41096f469d313454e46b443e7f73d0cffb222c2703e9a13028ac19933a5",
+      "referencedContentSha256": "1d4ba294a66153bc37e18cd52d2e6695265dd5732a8d53d7e6d782bb4c18e90f",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "0563f425dced04670cc713d6b9555240702a97adb85ec50a3ce355b3d2773663",
+      "scriptRootOffset": 101571,
+      "requiredEvidence": [
+        {
+          "offset": 100829,
+          "raw": "11c34ccd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 79,
+          "commandOffset": 101584,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127942,
+          "descriptorHex": "807300400090",
+          "romOffset": 1884160,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "09487d5438f3cc25c799a92d0e8f20d9e1e33dfcbadad0f79d56ebf98379fa4e",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 80,
+          "commandOffset": 101584,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127948,
+          "descriptorHex": "447300480088",
+          "romOffset": 1886208,
+          "bytes": 1088,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "69ffdba5f1fcdd227e4a8b755f23606b313eb65dcb68bec27d2f67f6c99950f9",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 85,
+          "commandOffset": 101584,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127978,
+          "descriptorHex": "8092a0650090",
+          "romOffset": 304544,
+          "bytes": 2048,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "6afa983c698c63dfcd520d38147f77ff6681c338a7d71b0f911617a5829b1a69",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 86,
+          "commandOffset": 101584,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127984,
+          "descriptorHex": "3192a06d0088",
+          "romOffset": 306592,
+          "bytes": 784,
+          "vramBank": 1,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "36802d48948232e7235226774fd051ff1b239ba8211466f1f593bf1ef222df34",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 4,
+          "index": 81,
+          "commandOffset": 101590,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127954,
+          "descriptorHex": "0273404c0080",
+          "romOffset": 1887296,
+          "bytes": 32,
+          "vramBank": 0,
+          "vramAddress": 32768,
+          "compressionSelector": null,
+          "sha256": "45674201af5044e9e49da9692f8034ab481f60f35505d0799d4946a3163053e5",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 5,
+          "index": 87,
+          "commandOffset": 101590,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127990,
+          "descriptorHex": "0612d0700081",
+          "romOffset": 307408,
+          "bytes": 96,
+          "vramBank": 0,
+          "vramAddress": 33024,
+          "compressionSelector": null,
+          "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 6,
+          "index": 99,
+          "commandOffset": 101590,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128062,
+          "descriptorHex": "08123070008f",
+          "romOffset": 307248,
+          "bytes": 128,
+          "vramBank": 0,
+          "vramAddress": 36608,
+          "compressionSelector": null,
+          "sha256": "208aa67bd6546d622a58cf70740bf8a4f6848f7cf6d8015c7ac94b0aac4dfe7b",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 32,
+      "mapCommandOffset": 73152,
+      "transferCommandOffset": 73143,
+      "transferCommandOffsets": [
+        73138,
+        73143
+      ],
+      "paletteCommandOffset": 73157,
+      "transferIndices": [
+        100,
+        85,
+        86,
+        101,
+        87
+      ],
+      "bgPaletteIndex": 39,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 4,
+      "scriptAddress": 23973,
+      "usedTransferIndices": [
+        100
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "29e5d7a5e3d701e92271f231976bd987193d55e113877175a2041ec3a4601488",
+      "referencedContentSha256": "dc8e2934e69438960b97cefe60479db38a09fcb8e4845412cf65a9a8473838be",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "9abca95750c9c1e2910ac9d3cfb289e881da6386d227895cc61b4e64cf39e1dc",
+      "scriptRootOffset": 73125,
+      "requiredEvidence": [
+        {
+          "offset": 72756,
+          "raw": "11a55dcd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 100,
+          "commandOffset": 73138,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128068,
+          "descriptorHex": "6b7f20680090",
+          "romOffset": 2091040,
+          "bytes": 1712,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "c6fa00c0c1cec342417ac7105a09fb0f5a22c2c7e4399aab37ae304710b7bf8d",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 85,
+          "commandOffset": 73138,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127978,
+          "descriptorHex": "8092a0650090",
+          "romOffset": 304544,
+          "bytes": 2048,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "6afa983c698c63dfcd520d38147f77ff6681c338a7d71b0f911617a5829b1a69",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 86,
+          "commandOffset": 73138,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127984,
+          "descriptorHex": "3192a06d0088",
+          "romOffset": 306592,
+          "bytes": 784,
+          "vramBank": 1,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "36802d48948232e7235226774fd051ff1b239ba8211466f1f593bf1ef222df34",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 101,
+          "commandOffset": 73143,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128074,
+          "descriptorHex": "267fd06e0084",
+          "romOffset": 2092752,
+          "bytes": 608,
+          "vramBank": 0,
+          "vramAddress": 33792,
+          "compressionSelector": null,
+          "sha256": "21352638794eb6f07b5181aa241cbb5b2d55f58ff9c79077e6fdf4c5413cd6bb",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 4,
+          "index": 87,
+          "commandOffset": 73143,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127990,
+          "descriptorHex": "0612d0700081",
+          "romOffset": 307408,
+          "bytes": 96,
+          "vramBank": 0,
+          "vramAddress": 33024,
+          "compressionSelector": null,
+          "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 33,
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": 73343,
+      "transferIndices": [
+        102,
+        110
+      ],
+      "bgPaletteIndex": 40,
+      "tileNumberAddend": 0,
+      "attributeOverride": 4,
+      "scriptBank": 4,
+      "scriptAddress": 24168,
+      "selector": 0,
+      "usedTransferIndices": [
+        102,
+        110
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "58a87ec8b106ab5525b9aa397c3d1f801c5d337c32102da6f61ba71054603c13",
+      "referencedContentSha256": "47016b8df1bafda874341119fd3b573ca1c2344caf719bd848e562fa00752d72",
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "082b8e542b2321dc48f7bf162b9cb1775237d1dc8b5d92f53f4897860d615f15",
+      "scriptRootOffset": 73320,
+      "requiredEvidence": [
+        {
+          "offset": 72829,
+          "raw": "11685ecd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 72855,
+          "raw": "fa53c63cfe082001afea53c6180dfa53c63dfeff20023e07ea53c6",
+          "role": "selector-domain0..7"
+        },
+        {
+          "offset": 73363,
+          "raw": "fa53c6874f060021b05e092ae5cd0c08e12ab72803cd0c08cd4b08afc9",
+          "role": "transfer-consumer"
+        },
+        {
+          "offset": 73392,
+          "raw": "666e",
+          "role": "correlated-transfer-pair"
+        },
+        {
+          "offset": 73417,
+          "raw": "fa53c6c621470e001600cd160ac9",
+          "role": "map-selector-plus33"
+        },
+        {
+          "offset": 73431,
+          "raw": "2100d406120e14e53e04220d20fae1112000190520ef3e01ea57c0c9",
+          "role": "authored-attribute-override04"
+        }
+      ],
+      "transferCommandOffsets": [],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 102,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128080,
+          "descriptorHex": "807500400090",
+          "romOffset": 1916928,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "208fd001779d131693ea9b7e8e24600fb7bae7379f95dd7bc9dc73f52fb74326",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 110,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128128,
+          "descriptorHex": "807500480088",
+          "romOffset": 1918976,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "9fb346f7cded080991741eb18f638e015049c0585bc2a521b6b98ca7a0c11b22",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 34,
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": 73343,
+      "transferIndices": [
+        103,
+        111
+      ],
+      "bgPaletteIndex": 40,
+      "tileNumberAddend": 0,
+      "attributeOverride": 4,
+      "scriptBank": 4,
+      "scriptAddress": 24168,
+      "selector": 1,
+      "usedTransferIndices": [
+        103,
+        111
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "4721a0fbe6c6470446418e46fa1fa5f456fd2cfb72788214786ed8deb102694b",
+      "referencedContentSha256": "9d0f4261e9e8a2f02f2144329b2de40f61ba9c7bf992f33ba2330fcd14297d58",
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "082b8e542b2321dc48f7bf162b9cb1775237d1dc8b5d92f53f4897860d615f15",
+      "scriptRootOffset": 73320,
+      "requiredEvidence": [
+        {
+          "offset": 72829,
+          "raw": "11685ecd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 72855,
+          "raw": "fa53c63cfe082001afea53c6180dfa53c63dfeff20023e07ea53c6",
+          "role": "selector-domain0..7"
+        },
+        {
+          "offset": 73363,
+          "raw": "fa53c6874f060021b05e092ae5cd0c08e12ab72803cd0c08cd4b08afc9",
+          "role": "transfer-consumer"
+        },
+        {
+          "offset": 73394,
+          "raw": "676f",
+          "role": "correlated-transfer-pair"
+        },
+        {
+          "offset": 73417,
+          "raw": "fa53c6c621470e001600cd160ac9",
+          "role": "map-selector-plus33"
+        },
+        {
+          "offset": 73431,
+          "raw": "2100d406120e14e53e04220d20fae1112000190520ef3e01ea57c0c9",
+          "role": "authored-attribute-override04"
+        }
+      ],
+      "transferCommandOffsets": [],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 103,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128086,
+          "descriptorHex": "807550490090",
+          "romOffset": 1919312,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "69c8d1009a7efdff096c9d119e8c2fa89d92ab48eb82e13318f828506c3ce8c5",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 111,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128134,
+          "descriptorHex": "807550510088",
+          "romOffset": 1921360,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "87f83d44eef7409ff319718780a257c7852bce8fcd43dcc6025c6b2356f9bdd8",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 35,
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": 73343,
+      "transferIndices": [
+        104,
+        112
+      ],
+      "bgPaletteIndex": 40,
+      "tileNumberAddend": 0,
+      "attributeOverride": 4,
+      "scriptBank": 4,
+      "scriptAddress": 24168,
+      "selector": 2,
+      "usedTransferIndices": [
+        104,
+        112
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "f83e9521f1c6ecc83986f6639c34cc2f885b9f24519a9332c93bede04417cc18",
+      "referencedContentSha256": "993dc8d256c083645f64f3b021188790869ba7b4283ffdaeca74e9f20145bbd7",
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "082b8e542b2321dc48f7bf162b9cb1775237d1dc8b5d92f53f4897860d615f15",
+      "scriptRootOffset": 73320,
+      "requiredEvidence": [
+        {
+          "offset": 72829,
+          "raw": "11685ecd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 72855,
+          "raw": "fa53c63cfe082001afea53c6180dfa53c63dfeff20023e07ea53c6",
+          "role": "selector-domain0..7"
+        },
+        {
+          "offset": 73363,
+          "raw": "fa53c6874f060021b05e092ae5cd0c08e12ab72803cd0c08cd4b08afc9",
+          "role": "transfer-consumer"
+        },
+        {
+          "offset": 73396,
+          "raw": "6870",
+          "role": "correlated-transfer-pair"
+        },
+        {
+          "offset": 73417,
+          "raw": "fa53c6c621470e001600cd160ac9",
+          "role": "map-selector-plus33"
+        },
+        {
+          "offset": 73431,
+          "raw": "2100d406120e14e53e04220d20fae1112000190520ef3e01ea57c0c9",
+          "role": "authored-attribute-override04"
+        }
+      ],
+      "transferCommandOffsets": [],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 104,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128092,
+          "descriptorHex": "8075e0510090",
+          "romOffset": 1921504,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "a8ce9690a53317333b961c902b4a076d8458e2952cff72338474b1d6f438213f",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 112,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128140,
+          "descriptorHex": "8075e0590088",
+          "romOffset": 1923552,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "107c71da3849ce660f0d17c9316a147c12087690911d88d37da650ee98265335",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 36,
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": 73343,
+      "transferIndices": [
+        105,
+        113
+      ],
+      "bgPaletteIndex": 40,
+      "tileNumberAddend": 0,
+      "attributeOverride": 4,
+      "scriptBank": 4,
+      "scriptAddress": 24168,
+      "selector": 3,
+      "usedTransferIndices": [
+        105,
+        113
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "5f14fc91e123d331212c37b77be4962e9f6b15dcb188f6144d0e40edd7c1e7f3",
+      "referencedContentSha256": "fdda59662814c80159554b7ddcb4c2bb5f41efdebc41bd44c860a812884bb7a1",
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "082b8e542b2321dc48f7bf162b9cb1775237d1dc8b5d92f53f4897860d615f15",
+      "scriptRootOffset": 73320,
+      "requiredEvidence": [
+        {
+          "offset": 72829,
+          "raw": "11685ecd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 72855,
+          "raw": "fa53c63cfe082001afea53c6180dfa53c63dfeff20023e07ea53c6",
+          "role": "selector-domain0..7"
+        },
+        {
+          "offset": 73363,
+          "raw": "fa53c6874f060021b05e092ae5cd0c08e12ab72803cd0c08cd4b08afc9",
+          "role": "transfer-consumer"
+        },
+        {
+          "offset": 73398,
+          "raw": "6971",
+          "role": "correlated-transfer-pair"
+        },
+        {
+          "offset": 73417,
+          "raw": "fa53c6c621470e001600cd160ac9",
+          "role": "map-selector-plus33"
+        },
+        {
+          "offset": 73431,
+          "raw": "2100d406120e14e53e04220d20fae1112000190520ef3e01ea57c0c9",
+          "role": "authored-attribute-override04"
+        }
+      ],
+      "transferCommandOffsets": [],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 105,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128098,
+          "descriptorHex": "8075505b0090",
+          "romOffset": 1923920,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "3dbd026a548edc020b4aa52cd5862315c9e89e969209058ea5f8dae4b4f7e0b2",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 113,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128146,
+          "descriptorHex": "807550630088",
+          "romOffset": 1925968,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "abdff4fa90c4d19326c662932f67bc55c9fbc99b0795d00d1efe9d311a9f37e5",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 37,
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": 73343,
+      "transferIndices": [
+        106,
+        114
+      ],
+      "bgPaletteIndex": 40,
+      "tileNumberAddend": 0,
+      "attributeOverride": 4,
+      "scriptBank": 4,
+      "scriptAddress": 24168,
+      "selector": 4,
+      "usedTransferIndices": [
+        106,
+        114
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "3471a22b546f75a9c0118820d3871f5b9992d853749677a8a3780bd32dea1990",
+      "referencedContentSha256": "1f19ed4c0f4c3f9a2a35772937cd9eb3b211589e7aef5623515730850b6c9738",
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "082b8e542b2321dc48f7bf162b9cb1775237d1dc8b5d92f53f4897860d615f15",
+      "scriptRootOffset": 73320,
+      "requiredEvidence": [
+        {
+          "offset": 72829,
+          "raw": "11685ecd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 72855,
+          "raw": "fa53c63cfe082001afea53c6180dfa53c63dfeff20023e07ea53c6",
+          "role": "selector-domain0..7"
+        },
+        {
+          "offset": 73363,
+          "raw": "fa53c6874f060021b05e092ae5cd0c08e12ab72803cd0c08cd4b08afc9",
+          "role": "transfer-consumer"
+        },
+        {
+          "offset": 73400,
+          "raw": "6a72",
+          "role": "correlated-transfer-pair"
+        },
+        {
+          "offset": 73417,
+          "raw": "fa53c6c621470e001600cd160ac9",
+          "role": "map-selector-plus33"
+        },
+        {
+          "offset": 73431,
+          "raw": "2100d406120e14e53e04220d20fae1112000190520ef3e01ea57c0c9",
+          "role": "authored-attribute-override04"
+        }
+      ],
+      "transferCommandOffsets": [],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 106,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128104,
+          "descriptorHex": "8075c0640090",
+          "romOffset": 1926336,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "d8a6f1336507cf1760b6522923c6182521ea073fbbc0384b53297ea139a51854",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 114,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128152,
+          "descriptorHex": "8075c06c0088",
+          "romOffset": 1928384,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "a60708e67fc2e50076fc95cde44a2c05a6cc2298e5cbb9a097660057f71e1eff",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 38,
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": 73343,
+      "transferIndices": [
+        107,
+        115
+      ],
+      "bgPaletteIndex": 40,
+      "tileNumberAddend": 0,
+      "attributeOverride": 4,
+      "scriptBank": 4,
+      "scriptAddress": 24168,
+      "selector": 5,
+      "usedTransferIndices": [
+        107,
+        115
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "0578144a79d7bc6c96fd4672d3336e71f19d27c8ffb09ef43b9cb10db811f64a",
+      "referencedContentSha256": "209acf02d16187a72b8e0cd3f97b206a6885a2d3edab3f82f521856792a0d01a",
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "082b8e542b2321dc48f7bf162b9cb1775237d1dc8b5d92f53f4897860d615f15",
+      "scriptRootOffset": 73320,
+      "requiredEvidence": [
+        {
+          "offset": 72829,
+          "raw": "11685ecd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 72855,
+          "raw": "fa53c63cfe082001afea53c6180dfa53c63dfeff20023e07ea53c6",
+          "role": "selector-domain0..7"
+        },
+        {
+          "offset": 73363,
+          "raw": "fa53c6874f060021b05e092ae5cd0c08e12ab72803cd0c08cd4b08afc9",
+          "role": "transfer-consumer"
+        },
+        {
+          "offset": 73402,
+          "raw": "6b73",
+          "role": "correlated-transfer-pair"
+        },
+        {
+          "offset": 73417,
+          "raw": "fa53c6c621470e001600cd160ac9",
+          "role": "map-selector-plus33"
+        },
+        {
+          "offset": 73431,
+          "raw": "2100d406120e14e53e04220d20fae1112000190520ef3e01ea57c0c9",
+          "role": "authored-attribute-override04"
+        }
+      ],
+      "transferCommandOffsets": [],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 107,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128110,
+          "descriptorHex": "8075a06d0090",
+          "romOffset": 1928608,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "f4a3f4182a0fedd167a8180d9421ca38529ccf1669cc327944e39161027177ce",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 115,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128158,
+          "descriptorHex": "8075a0750088",
+          "romOffset": 1930656,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "2eaf90be99caf7d3f3758fac7138668e9b3a9039fe97e302707328a7819c234f",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 39,
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": 73343,
+      "transferIndices": [
+        108,
+        116
+      ],
+      "bgPaletteIndex": 40,
+      "tileNumberAddend": 0,
+      "attributeOverride": 4,
+      "scriptBank": 4,
+      "scriptAddress": 24168,
+      "selector": 6,
+      "usedTransferIndices": [
+        108,
+        116
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "40390dbf806d4e93d42245d9db8413f0b5eeb3dbaaa9710accf9a823890a28a2",
+      "referencedContentSha256": "b47860eb7eb4edd2ed3b17803e9e375df7963a7ddc6a2de32029d259119db43f",
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "082b8e542b2321dc48f7bf162b9cb1775237d1dc8b5d92f53f4897860d615f15",
+      "scriptRootOffset": 73320,
+      "requiredEvidence": [
+        {
+          "offset": 72829,
+          "raw": "11685ecd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 72855,
+          "raw": "fa53c63cfe082001afea53c6180dfa53c63dfeff20023e07ea53c6",
+          "role": "selector-domain0..7"
+        },
+        {
+          "offset": 73363,
+          "raw": "fa53c6874f060021b05e092ae5cd0c08e12ab72803cd0c08cd4b08afc9",
+          "role": "transfer-consumer"
+        },
+        {
+          "offset": 73404,
+          "raw": "6c74",
+          "role": "correlated-transfer-pair"
+        },
+        {
+          "offset": 73417,
+          "raw": "fa53c6c621470e001600cd160ac9",
+          "role": "map-selector-plus33"
+        },
+        {
+          "offset": 73431,
+          "raw": "2100d406120e14e53e04220d20fae1112000190520ef3e01ea57c0c9",
+          "role": "authored-attribute-override04"
+        }
+      ],
+      "transferCommandOffsets": [],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 108,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128116,
+          "descriptorHex": "807400400090",
+          "romOffset": 1900544,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "ed8cb02d90d89634ac6e6a8548e3dd4ead431c3697b81f3f35d2e57a845b6267",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 116,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128164,
+          "descriptorHex": "807400480088",
+          "romOffset": 1902592,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "22b5a4a4efca7772829fe5cb7585401e86b694306df9e6a8b56ffb0482b26e94",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 40,
+      "mapCommandOffset": null,
+      "transferCommandOffset": null,
+      "paletteCommandOffset": 73343,
+      "transferIndices": [
+        109,
+        117
+      ],
+      "bgPaletteIndex": 40,
+      "tileNumberAddend": 0,
+      "attributeOverride": 4,
+      "scriptBank": 4,
+      "scriptAddress": 24168,
+      "selector": 7,
+      "usedTransferIndices": [
+        109,
+        117
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "ac028b5d00aa5b354e8da31d7fd2a31b9b93f62431aa20900cfd0b0274aa9745",
+      "referencedContentSha256": "4eb6ab3d88adab443dfb4daff4be6425ea6d08e7bd0ff046c55fb7bd4171a72c",
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "effectiveAttributesSha256": "082b8e542b2321dc48f7bf162b9cb1775237d1dc8b5d92f53f4897860d615f15",
+      "scriptRootOffset": 73320,
+      "requiredEvidence": [
+        {
+          "offset": 72829,
+          "raw": "11685ecd0a19",
+          "role": "literal-script-selection"
+        },
+        {
+          "offset": 72855,
+          "raw": "fa53c63cfe082001afea53c6180dfa53c63dfeff20023e07ea53c6",
+          "role": "selector-domain0..7"
+        },
+        {
+          "offset": 73363,
+          "raw": "fa53c6874f060021b05e092ae5cd0c08e12ab72803cd0c08cd4b08afc9",
+          "role": "transfer-consumer"
+        },
+        {
+          "offset": 73406,
+          "raw": "6d75",
+          "role": "correlated-transfer-pair"
+        },
+        {
+          "offset": 73417,
+          "raw": "fa53c6c621470e001600cd160ac9",
+          "role": "map-selector-plus33"
+        },
+        {
+          "offset": 73431,
+          "raw": "2100d406120e14e53e04220d20fae1112000190520ef3e01ea57c0c9",
+          "role": "authored-attribute-override04"
+        }
+      ],
+      "transferCommandOffsets": [],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 109,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128122,
+          "descriptorHex": "8074b0480090",
+          "romOffset": 1902768,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "9ae03a0a2bd1872d24ab5a7d8c39081995c0d1d3a261891162b40af0b144b7f6",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 117,
+          "commandOffset": null,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128170,
+          "descriptorHex": "8074b0500088",
+          "romOffset": 1904816,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "15a313e94f167d8221ecdd5cd0e95e68904cdef241fe332b2cd71244721a61b2",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 41,
+      "mapCommandOffset": 73147,
+      "transferCommandOffset": 73143,
+      "transferCommandOffsets": [
+        73138,
+        73143
+      ],
+      "paletteCommandOffset": 73157,
+      "transferIndices": [
+        100,
+        85,
+        86,
+        101,
+        87
+      ],
+      "bgPaletteIndex": 39,
+      "tileNumberAddend": 0,
+      "destinationSelector": 1,
+      "mapMode": 0,
+      "scriptBank": 4,
+      "scriptAddress": 23973,
+      "usedTransferIndices": [
+        86
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "fc25121efb4a45f650f86e5ba6acb8f0916478fe3c99ae04f5dbf1102a650462",
+      "referencedContentSha256": "4dfcca26e0b02bc594fe645d2e3b99eb5121658f49750213d0ba871b499acf5b",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "18c03fec8588f5f7adff0502a9ac9152abbf658022e7a5715258350cefb3626b",
+      "scriptRootOffset": 73125,
+      "requiredEvidence": [
+        {
+          "offset": 72756,
+          "raw": "11a55dcd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 100,
+          "commandOffset": 73138,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128068,
+          "descriptorHex": "6b7f20680090",
+          "romOffset": 2091040,
+          "bytes": 1712,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "c6fa00c0c1cec342417ac7105a09fb0f5a22c2c7e4399aab37ae304710b7bf8d",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 1,
+          "index": 85,
+          "commandOffset": 73138,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127978,
+          "descriptorHex": "8092a0650090",
+          "romOffset": 304544,
+          "bytes": 2048,
+          "vramBank": 1,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "6afa983c698c63dfcd520d38147f77ff6681c338a7d71b0f911617a5829b1a69",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 2,
+          "index": 86,
+          "commandOffset": 73138,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127984,
+          "descriptorHex": "3192a06d0088",
+          "romOffset": 306592,
+          "bytes": 784,
+          "vramBank": 1,
+          "vramAddress": 34816,
+          "compressionSelector": null,
+          "sha256": "36802d48948232e7235226774fd051ff1b239ba8211466f1f593bf1ef222df34",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 3,
+          "index": 101,
+          "commandOffset": 73143,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 128074,
+          "descriptorHex": "267fd06e0084",
+          "romOffset": 2092752,
+          "bytes": 608,
+          "vramBank": 0,
+          "vramAddress": 33792,
+          "compressionSelector": null,
+          "sha256": "21352638794eb6f07b5181aa241cbb5b2d55f58ff9c79077e6fdf4c5413cd6bb",
+          "sourceKind": "rom"
+        },
+        {
+          "order": 4,
+          "index": 87,
+          "commandOffset": 73143,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127990,
+          "descriptorHex": "0612d0700081",
+          "romOffset": 307408,
+          "bytes": 96,
+          "vramBank": 0,
+          "vramAddress": 33024,
+          "compressionSelector": null,
+          "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 42,
+      "mapCommandOffset": 72638,
+      "transferCommandOffset": 72551,
+      "transferCommandOffsets": [
+        72551
+      ],
+      "paletteCommandOffset": 72643,
+      "transferIndices": [
+        8
+      ],
+      "bgPaletteIndex": 20,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 4,
+      "scriptAddress": 23375,
+      "usedTransferIndices": [
+        8
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "23d4bc16eb355ebe4e240f91606fd1fa4cdd9ab6a59438ab519726f11493d873",
+      "referencedContentSha256": "f1d2e6637e3354bfba01e02042a976e5168237d8d2ce0126deaff6b7a054d6f6",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "ccbb8c80beb1a7b93183f004965b851f4e6894873b8f9637bb4d8a0eb561127a",
+      "scriptRootOffset": 72527,
+      "requiredEvidence": [
+        {
+          "offset": 72502,
+          "raw": "114f5bcd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 8,
+          "commandOffset": 72551,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127516,
+          "descriptorHex": "8011005a0090",
+          "romOffset": 285184,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "89f21120205d9408ae8600ee64155013f0dbfc1959e1acb4ca15dd162f6e7ea5",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 43,
+      "mapCommandOffset": 72666,
+      "transferCommandOffset": 72551,
+      "transferCommandOffsets": [
+        72551
+      ],
+      "paletteCommandOffset": 72671,
+      "transferIndices": [
+        8
+      ],
+      "bgPaletteIndex": 20,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 4,
+      "scriptAddress": 23375,
+      "usedTransferIndices": [
+        8
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "e60e52c086968c0e6448bae71a16e34686770011e582357553e01d8593b30722",
+      "referencedContentSha256": "2e9126b73b051364624ec7487bf809c838e4aadf53cd345a29b9fc8ffe1ac6b3",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "da63430b96cbe8af527c8156084f5db36217144c07a8ccdce7f3d3f059de4e3a",
+      "scriptRootOffset": 72527,
+      "requiredEvidence": [
+        {
+          "offset": 72502,
+          "raw": "114f5bcd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 8,
+          "commandOffset": 72551,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127516,
+          "descriptorHex": "8011005a0090",
+          "romOffset": 285184,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "89f21120205d9408ae8600ee64155013f0dbfc1959e1acb4ca15dd162f6e7ea5",
+          "sourceKind": "rom"
+        }
+      ]
+    },
+    {
+      "mapIndex": 44,
+      "mapCommandOffset": 72694,
+      "transferCommandOffset": 72551,
+      "transferCommandOffsets": [
+        72551
+      ],
+      "paletteCommandOffset": 72699,
+      "transferIndices": [
+        8
+      ],
+      "bgPaletteIndex": 20,
+      "tileNumberAddend": 0,
+      "destinationSelector": 0,
+      "mapMode": 0,
+      "scriptBank": 4,
+      "scriptAddress": 23375,
+      "usedTransferIndices": [
+        8
+      ],
+      "width": 160,
+      "height": 144,
+      "rgbaSha256": "a48141e4c7c79c22265d9033ae2dc242f2e7607f91b2e8227dac8472c39c5def",
+      "referencedContentSha256": "e62426dbb5521be6450904999f42560be6489be1ee63bb9e1eb40fa48bc3807f",
+      "selector": null,
+      "attributeOverride": null,
+      "effectiveAttributesSha256": "09bab4ceef93f53000353eaf5872cb4d3c1f722918be1c8650468ab260ca8857",
+      "scriptRootOffset": 72527,
+      "requiredEvidence": [
+        {
+          "offset": 72502,
+          "raw": "114f5bcd0a19",
+          "role": "literal-script-selection"
+        }
+      ],
+      "uploads": [
+        {
+          "order": 0,
+          "index": 8,
+          "commandOffset": 72551,
+          "compressionCommandOffset": null,
+          "descriptorOffset": 127516,
+          "descriptorHex": "8011005a0090",
+          "romOffset": 285184,
+          "bytes": 2048,
+          "vramBank": 0,
+          "vramAddress": 36864,
+          "compressionSelector": null,
+          "sha256": "89f21120205d9408ae8600ee64155013f0dbfc1959e1acb4ca15dd162f6e7ea5",
+          "sourceKind": "rom"
+        }
+      ]
+    }
+  ],
+  "compressed": [
+    {
+      "selector": 0,
+      "descriptor_offset": 128182,
+      "descriptor_hex": "807ad068",
+      "source_offset": 2009296,
+      "requested_bytes": 2048,
+      "decoded_bytes": 2048,
+      "decoded_sha256": "2795ca8d1ad345094fc1ffea4f9d334d877bb30adeb6a0b98bdb2d35db7d92ee",
+      "upload_transfer_index": 20,
+      "uploaded_bytes": 2048,
+      "decode": {
+        "offset": 2009296,
+        "stored_header_u16": 1852,
+        "consumed_size": 1854,
+        "requested_size": 2048,
+        "decoded_size": 2048,
+        "final_token_overshoot": 0,
+        "source_sha256": "7e6b8c133d75bda9352faefb5ed7b51db5ebef97f50c1b43a190da3d9eb9502d",
+        "decoded_sha256": "2795ca8d1ad345094fc1ffea4f9d334d877bb30adeb6a0b98bdb2d35db7d92ee",
+        "token_count": 1518
+      }
+    },
+    {
+      "selector": 3,
+      "descriptor_offset": 128194,
+      "descriptor_hex": "3c7a0e70",
+      "source_offset": 2011150,
+      "requested_bytes": 960,
+      "decoded_bytes": 960,
+      "decoded_sha256": "c4b08094679bba8e01596ad03d5af1ff6569d435a2a9199f0d49d777c0ecd809",
+      "upload_transfer_index": 23,
+      "uploaded_bytes": 960,
+      "decode": {
+        "offset": 2011150,
+        "stored_header_u16": 491,
+        "consumed_size": 493,
+        "requested_size": 960,
+        "decoded_size": 960,
+        "final_token_overshoot": 0,
+        "source_sha256": "eeff2328f32103df5ea88ce262a22e67d8f45d1bec1b80620d577f19455e9ae8",
+        "decoded_sha256": "c4b08094679bba8e01596ad03d5af1ff6569d435a2a9199f0d49d777c0ecd809",
+        "token_count": 376
+      }
+    }
+  ],
+  "captures": [
+    {
+      "capture": "frame_000120",
+      "mapIndex": 11,
+      "rawPaletteHex": "0000ef3dff7f1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c",
+      "matchedMapAndAttributeBytes": 720,
+      "transferComparisons": [
+        {
+          "index": 38,
+          "bytes": 2048,
+          "full_range_matches": true
+        },
+        {
+          "index": 39,
+          "bytes": 2048,
+          "full_range_matches": true
+        }
+      ],
+      "native_rgba_sha256": "2ba5c0a0559ea007405aa9187b98540604f1432e375226ace4b6f45b6582a3e7",
+      "authored_rgba_sha256": "2ba5c0a0559ea007405aa9187b98540604f1432e375226ace4b6f45b6582a3e7",
+      "different_rgba_channels": 0,
+      "source_tiles_with_captured_palette_rgba_sha256": "2ba5c0a0559ea007405aa9187b98540604f1432e375226ace4b6f45b6582a3e7",
+      "source_tiles_with_captured_palette_equal_native": true
+    },
+    {
+      "capture": "frame_000240",
+      "mapIndex": 12,
+      "rawPaletteHex": "06344e4d9666ff7f1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c",
+      "matchedMapAndAttributeBytes": 720,
+      "transferComparisons": [
+        {
+          "index": 40,
+          "bytes": 2048,
+          "full_range_matches": true
+        }
+      ],
+      "native_rgba_sha256": "b980760733ae87d3e24a40f24e177d2b8ea6a57ae907c78e9ae4afa7a057a543",
+      "authored_rgba_sha256": "b980760733ae87d3e24a40f24e177d2b8ea6a57ae907c78e9ae4afa7a057a543",
+      "different_rgba_channels": 0,
+      "source_tiles_with_captured_palette_rgba_sha256": "b980760733ae87d3e24a40f24e177d2b8ea6a57ae907c78e9ae4afa7a057a543",
+      "source_tiles_with_captured_palette_equal_native": true
+    },
+    {
+      "capture": "frame_000360",
+      "mapIndex": 12,
+      "rawPaletteHex": "06344e4d9666ff7f1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c",
+      "matchedMapAndAttributeBytes": 720,
+      "transferComparisons": [
+        {
+          "index": 40,
+          "bytes": 2048,
+          "full_range_matches": true
+        }
+      ],
+      "native_rgba_sha256": "b980760733ae87d3e24a40f24e177d2b8ea6a57ae907c78e9ae4afa7a057a543",
+      "authored_rgba_sha256": "b980760733ae87d3e24a40f24e177d2b8ea6a57ae907c78e9ae4afa7a057a543",
+      "different_rgba_channels": 0,
+      "source_tiles_with_captured_palette_rgba_sha256": "b980760733ae87d3e24a40f24e177d2b8ea6a57ae907c78e9ae4afa7a057a543",
+      "source_tiles_with_captured_palette_equal_native": true
+    },
+    {
+      "capture": "frame_000480",
+      "mapIndex": 13,
+      "rawPaletteHex": "ff7f96524a290000ff7f766fea6282561f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c1f7c",
+      "matchedMapAndAttributeBytes": 720,
+      "transferComparisons": [
+        {
+          "index": 41,
+          "bytes": 2048,
+          "full_range_matches": true
+        }
+      ],
+      "native_rgba_sha256": "284fa6274a54378915bf4ebb3f556e707d2558781b4f0d5514b2df95e92a15e7",
+      "authored_rgba_sha256": "88c029112b3cee9cc45e3cc6210334a959249473da14ddb4778fba75334361b0",
+      "different_rgba_channels": 811,
+      "source_tiles_with_captured_palette_rgba_sha256": "284fa6274a54378915bf4ebb3f556e707d2558781b4f0d5514b2df95e92a15e7",
+      "source_tiles_with_captured_palette_equal_native": true
+    },
+    {
+      "capture": "frame_000600",
+      "mapIndex": 13,
+      "rawPaletteHex": "f75eef3de71c0000f75e8f52274ae03d175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c175c",
+      "matchedMapAndAttributeBytes": 720,
+      "transferComparisons": [
+        {
+          "index": 41,
+          "bytes": 2048,
+          "full_range_matches": true
+        }
+      ],
+      "native_rgba_sha256": "7662629c4deba07eef2f1fb64245e80403c088593a66a4d0739628c5c2955da1",
+      "authored_rgba_sha256": "88c029112b3cee9cc45e3cc6210334a959249473da14ddb4778fba75334361b0",
+      "different_rgba_channels": 66705,
+      "source_tiles_with_captured_palette_rgba_sha256": "7662629c4deba07eef2f1fb64245e80403c088593a66a4d0739628c5c2955da1",
+      "source_tiles_with_captured_palette_equal_native": true
+    }
+  ]
+}

@@ -1,0 +1,4805 @@
+{
+  "schemaVersion": 1,
+  "sourceSha256": "1320a14ccfcd0e36a578620ea943da13655f85ed2a99f31eb96bd43b7bde57ec",
+  "expectationPolicy": "Register and memory expectations copied directly from retained native TSV/WRAM phases; neither production code nor the Python collision model generates expected outputs",
+  "controlled": [
+    {
+      "id": "anchor-32-0-2e",
+      "kind": "span",
+      "sourceCell": {
+        "level": 1,
+        "x": 955,
+        "y": 480,
+        "cellIndex": 4139,
+        "metatileIndex": 45,
+        "quadrant": 1,
+        "shape": 46,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29602,
+        "sourceOffset": 127906,
+        "sourceWordHex": "2e02",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 43
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 3,
+        "C": 187,
+        "D": 1,
+        "E": 224,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 955,
+        "DE": 480,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 3,
+        "C": 248,
+        "D": 2,
+        "E": 8,
+        "F": 0,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 1016,
+        "DE": 520,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-32-0-2e",
+        "sha256": {
+          "collision.tsv": "f44b390650d1b7afdb0bb367dd5b90ea78f7160c7e0826349f8f1f3db4e4ffe9",
+          "interventions.tsv": "ec13641fe76ff5671f118630949ad077e188d8f0819ee2c88193a18b1f10ba39",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "f3c050625c3a41c65a073405ed8abb60cac9d4500c82d0afafd87c5b9964a969"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 3,
+        "C": 187,
+        "D": 1,
+        "E": 224,
+        "F": 32,
+        "H": 2,
+        "L": 46,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 955,
+        "DE": 480,
+        "HL": 558
+      },
+      "classified": {
+        "A": 46,
+        "B": 3,
+        "C": 187,
+        "D": 1,
+        "E": 224,
+        "F": 64,
+        "H": 2,
+        "L": 46,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 955,
+        "DE": 480,
+        "HL": 558
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 46,
+        "B": 3,
+        "C": 187,
+        "D": 1,
+        "E": 224,
+        "F": 64,
+        "H": 2,
+        "L": 46,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 955,
+        "DE": 480,
+        "HL": 558
+      },
+      "nativeAnchorBytesHex": "2e2000f8030802"
+    },
+    {
+      "id": "anchor-32-0-31",
+      "kind": "span",
+      "sourceCell": {
+        "level": 1,
+        "x": 979,
+        "y": 456,
+        "cellIndex": 3869,
+        "metatileIndex": 39,
+        "quadrant": 2,
+        "shape": 49,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29556,
+        "sourceOffset": 127860,
+        "sourceWordHex": "3102",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13907,
+        "mapDecodedOffset": 3869
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 3,
+        "C": 211,
+        "D": 1,
+        "E": 200,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 979,
+        "DE": 456,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 3,
+        "C": 248,
+        "D": 2,
+        "E": 8,
+        "F": 0,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 1016,
+        "DE": 520,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-32-0-31",
+        "sha256": {
+          "collision.tsv": "91e18e6f01ca721784d72f3ad68ff32fd31c1d9b785dc1d001b4149f2f27d9a5",
+          "interventions.tsv": "17c07da1727631d4b55cbdb36bde5772d2f8acbdd1208ae3d74d6e927cf49163",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "6551ee22f2a51a23028ac8cb54052ab4d2eb4bc29a6304de4197b56a704c4b95"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 3,
+        "C": 211,
+        "D": 1,
+        "E": 200,
+        "F": 32,
+        "H": 2,
+        "L": 49,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 979,
+        "DE": 456,
+        "HL": 561
+      },
+      "classified": {
+        "A": 49,
+        "B": 3,
+        "C": 211,
+        "D": 1,
+        "E": 200,
+        "F": 96,
+        "H": 2,
+        "L": 49,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 979,
+        "DE": 456,
+        "HL": 561
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 49,
+        "B": 3,
+        "C": 211,
+        "D": 1,
+        "E": 200,
+        "F": 64,
+        "H": 2,
+        "L": 49,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 979,
+        "DE": 456,
+        "HL": 561
+      },
+      "nativeAnchorBytesHex": "312000f8030802"
+    },
+    {
+      "id": "anchor-32-1-32",
+      "kind": "span",
+      "sourceCell": {
+        "level": 1,
+        "x": 1027,
+        "y": 480,
+        "cellIndex": 4144,
+        "metatileIndex": 46,
+        "quadrant": 0,
+        "shape": 50,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29608,
+        "sourceOffset": 127912,
+        "sourceWordHex": "3202",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 48
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 4,
+        "C": 3,
+        "D": 1,
+        "E": 224,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1027,
+        "DE": 480,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 4,
+        "C": 71,
+        "D": 2,
+        "E": 8,
+        "F": 0,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 1095,
+        "DE": 520,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-32-1-32",
+        "sha256": {
+          "collision.tsv": "a358e1f38e7f580d52d0812ab27ee7f9fd4dc1e3642767beed74aae7f3dfdf0c",
+          "interventions.tsv": "220d3f39b01e8437708a8ed8a1525c152e94d0906b62a46c13020cf612415d93",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "80f100ba63a47a47fe2b76347d9ad2904dd1b06a5ca9fec3484761d6836d1bfa"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 4,
+        "C": 3,
+        "D": 1,
+        "E": 224,
+        "F": 32,
+        "H": 2,
+        "L": 50,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1027,
+        "DE": 480,
+        "HL": 562
+      },
+      "classified": {
+        "A": 50,
+        "B": 4,
+        "C": 3,
+        "D": 1,
+        "E": 224,
+        "F": 96,
+        "H": 2,
+        "L": 50,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 1027,
+        "DE": 480,
+        "HL": 562
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 50,
+        "B": 4,
+        "C": 3,
+        "D": 1,
+        "E": 224,
+        "F": 64,
+        "H": 2,
+        "L": 50,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 1027,
+        "DE": 480,
+        "HL": 562
+      },
+      "nativeAnchorBytesHex": "32200147040802"
+    },
+    {
+      "id": "anchor-32-1-35",
+      "kind": "span",
+      "sourceCell": {
+        "level": 1,
+        "x": 1003,
+        "y": 456,
+        "cellIndex": 3870,
+        "metatileIndex": 40,
+        "quadrant": 3,
+        "shape": 53,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29566,
+        "sourceOffset": 127870,
+        "sourceWordHex": "3502",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13907,
+        "mapDecodedOffset": 3870
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 3,
+        "C": 235,
+        "D": 1,
+        "E": 200,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1003,
+        "DE": 456,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 4,
+        "C": 71,
+        "D": 2,
+        "E": 8,
+        "F": 0,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 1095,
+        "DE": 520,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-32-1-35",
+        "sha256": {
+          "collision.tsv": "a1a37455f1344d49667f71a2ee116a75f5014901b36d98dc31aa320ff546fcbd",
+          "interventions.tsv": "9a4e931a69cc485a620812bfbff26579e8c95158a0d3168130c57386b94bcf41",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "f0b4bfd261202ecf29a2615d6d8381be917cd2410495590ec09295492dc699c7"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 3,
+        "C": 235,
+        "D": 1,
+        "E": 200,
+        "F": 32,
+        "H": 2,
+        "L": 53,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1003,
+        "DE": 456,
+        "HL": 565
+      },
+      "classified": {
+        "A": 53,
+        "B": 3,
+        "C": 235,
+        "D": 1,
+        "E": 200,
+        "F": 96,
+        "H": 2,
+        "L": 53,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 1003,
+        "DE": 456,
+        "HL": 565
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 53,
+        "B": 3,
+        "C": 235,
+        "D": 1,
+        "E": 200,
+        "F": 64,
+        "H": 2,
+        "L": 53,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 1003,
+        "DE": 456,
+        "HL": 565
+      },
+      "nativeAnchorBytesHex": "35200147040802"
+    },
+    {
+      "id": "anchor-48-0-22",
+      "kind": "span",
+      "sourceCell": {
+        "level": 0,
+        "x": 563,
+        "y": 312,
+        "cellIndex": 1897,
+        "metatileIndex": 66,
+        "quadrant": 2,
+        "shape": 34,
+        "plane": 3,
+        "sourceBank": 7,
+        "sourceAddress": 23596,
+        "sourceOffset": 121900,
+        "sourceWordHex": "2203",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 1897
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 2,
+        "C": 51,
+        "D": 1,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 563,
+        "DE": 312,
+        "HL": 664
+      },
+      "activePlane": 163,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 2,
+        "C": 112,
+        "D": 1,
+        "E": 80,
+        "F": 0,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 624,
+        "DE": 336,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-48-0-22",
+        "sha256": {
+          "collision.tsv": "afb5b8129d0e1fb66e8bebbe16d74a1d51a651986db71ddcdb759cf175b44ea1",
+          "interventions.tsv": "177899833b376507e19237707eb296ced42d982c70cf334b838993b6f01594b2",
+          "injected_wram.bin": "413e5217d92877f9d5a186c106a388f22d138f2c8330c000288065cc065259fc",
+          "return_wram.bin": "a87096ba0afe41692528c04088a118b0c32f4e193c89d04feffc9430c7a09b5d"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 2,
+        "C": 51,
+        "D": 1,
+        "E": 56,
+        "F": 32,
+        "H": 3,
+        "L": 34,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 563,
+        "DE": 312,
+        "HL": 802
+      },
+      "classified": {
+        "A": 34,
+        "B": 2,
+        "C": 51,
+        "D": 1,
+        "E": 56,
+        "F": 96,
+        "H": 3,
+        "L": 34,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 563,
+        "DE": 312,
+        "HL": 802
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 34,
+        "B": 2,
+        "C": 51,
+        "D": 1,
+        "E": 56,
+        "F": 64,
+        "H": 3,
+        "L": 34,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 563,
+        "DE": 312,
+        "HL": 802
+      },
+      "nativeAnchorBytesHex": "22300070025001"
+    },
+    {
+      "id": "anchor-48-0-27",
+      "kind": "span",
+      "sourceCell": {
+        "level": 0,
+        "x": 1003,
+        "y": 264,
+        "cellIndex": 1630,
+        "metatileIndex": 40,
+        "quadrant": 3,
+        "shape": 39,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 23390,
+        "sourceOffset": 121694,
+        "sourceWordHex": "2702",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 1630
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 3,
+        "C": 235,
+        "D": 1,
+        "E": 8,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1003,
+        "DE": 264,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 4,
+        "C": 0,
+        "D": 1,
+        "E": 72,
+        "F": 0,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 1024,
+        "DE": 328,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-48-0-27",
+        "sha256": {
+          "collision.tsv": "03f55c6b4e278532e8dae64d445a8213b406c87c9b034aaeea80054be322a82f",
+          "interventions.tsv": "7b65808e497aee581b7dc6cea0c03941b1f56e9ab5a939d66315196f63251557",
+          "injected_wram.bin": "883af9445e329fde270262612be8489d48d040763739eb80ef1e8fa047fd189d",
+          "return_wram.bin": "d402d917e47a7f1ce48243b726738fe2399c0330ff72365607b5b228f79be295"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 3,
+        "C": 235,
+        "D": 1,
+        "E": 8,
+        "F": 32,
+        "H": 2,
+        "L": 39,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1003,
+        "DE": 264,
+        "HL": 551
+      },
+      "classified": {
+        "A": 39,
+        "B": 3,
+        "C": 235,
+        "D": 1,
+        "E": 8,
+        "F": 96,
+        "H": 2,
+        "L": 39,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 1003,
+        "DE": 264,
+        "HL": 551
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 39,
+        "B": 3,
+        "C": 235,
+        "D": 1,
+        "E": 8,
+        "F": 64,
+        "H": 2,
+        "L": 39,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 1003,
+        "DE": 264,
+        "HL": 551
+      },
+      "nativeAnchorBytesHex": "27300000044801"
+    },
+    {
+      "id": "anchor-48-1-28",
+      "kind": "span",
+      "sourceCell": {
+        "level": 0,
+        "x": 427,
+        "y": 312,
+        "cellIndex": 1888,
+        "metatileIndex": 65,
+        "quadrant": 3,
+        "shape": 40,
+        "plane": 3,
+        "sourceBank": 7,
+        "sourceAddress": 23590,
+        "sourceOffset": 121894,
+        "sourceWordHex": "2803",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 1888
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 1,
+        "C": 171,
+        "D": 1,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 427,
+        "DE": 312,
+        "HL": 664
+      },
+      "activePlane": 163,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 1,
+        "C": 239,
+        "D": 1,
+        "E": 80,
+        "F": 0,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 495,
+        "DE": 336,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-48-1-28",
+        "sha256": {
+          "collision.tsv": "b7d4a870355b6828c4e02a1fe95bc8d141de7fdf743aa1dd27460655d8f29e6c",
+          "interventions.tsv": "ce161451841739d4686259c2aaf4462d1a5d0054ebda214b6c18a94048bd127c",
+          "injected_wram.bin": "413e5217d92877f9d5a186c106a388f22d138f2c8330c000288065cc065259fc",
+          "return_wram.bin": "94dbdb946a8f55c7361b1f934f6844d04b09eaef1f42d9569e2c3affce894be0"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 1,
+        "C": 171,
+        "D": 1,
+        "E": 56,
+        "F": 32,
+        "H": 3,
+        "L": 40,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 427,
+        "DE": 312,
+        "HL": 808
+      },
+      "classified": {
+        "A": 40,
+        "B": 1,
+        "C": 171,
+        "D": 1,
+        "E": 56,
+        "F": 64,
+        "H": 3,
+        "L": 40,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 427,
+        "DE": 312,
+        "HL": 808
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 40,
+        "B": 1,
+        "C": 171,
+        "D": 1,
+        "E": 56,
+        "F": 64,
+        "H": 3,
+        "L": 40,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 427,
+        "DE": 312,
+        "HL": 808
+      },
+      "nativeAnchorBytesHex": "283001ef015001"
+    },
+    {
+      "id": "anchor-48-1-2d",
+      "kind": "span",
+      "sourceCell": {
+        "level": 0,
+        "x": 1043,
+        "y": 264,
+        "cellIndex": 1633,
+        "metatileIndex": 42,
+        "quadrant": 2,
+        "shape": 45,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 23404,
+        "sourceOffset": 121708,
+        "sourceWordHex": "2d02",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 1633
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 4,
+        "C": 19,
+        "D": 1,
+        "E": 8,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 264,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 4,
+        "C": 127,
+        "D": 1,
+        "E": 72,
+        "F": 0,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 1151,
+        "DE": 328,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-48-1-2d",
+        "sha256": {
+          "collision.tsv": "cd094ac343a4ed81a888670763e19a38e75b772da2f22f6d593ddf2f117c2fd4",
+          "interventions.tsv": "e97fab96e1cf16e8d994f7ca4ee5cb52c9ad31c321570c449c867711411e3fc2",
+          "injected_wram.bin": "883af9445e329fde270262612be8489d48d040763739eb80ef1e8fa047fd189d",
+          "return_wram.bin": "a6a3eaeb83eaed5298974507e1380bfd6c369fb70cca75a7ef4a9908922dd817"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 4,
+        "C": 19,
+        "D": 1,
+        "E": 8,
+        "F": 32,
+        "H": 2,
+        "L": 45,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 264,
+        "HL": 557
+      },
+      "classified": {
+        "A": 45,
+        "B": 4,
+        "C": 19,
+        "D": 1,
+        "E": 8,
+        "F": 64,
+        "H": 2,
+        "L": 45,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 264,
+        "HL": 557
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 45,
+        "B": 4,
+        "C": 19,
+        "D": 1,
+        "E": 8,
+        "F": 64,
+        "H": 2,
+        "L": 45,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 1043,
+        "DE": 264,
+        "HL": 557
+      },
+      "nativeAnchorBytesHex": "2d30017f044801"
+    },
+    {
+      "id": "anchor-72-0-10",
+      "kind": "span",
+      "sourceCell": {
+        "level": 1,
+        "x": 2099,
+        "y": 312,
+        "cellIndex": 2715,
+        "metatileIndex": 24,
+        "quadrant": 2,
+        "shape": 16,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29436,
+        "sourceOffset": 127740,
+        "sourceWordHex": "1002",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13907,
+        "mapDecodedOffset": 2715
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 8,
+        "C": 51,
+        "D": 1,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 2099,
+        "DE": 312,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 8,
+        "C": 112,
+        "D": 1,
+        "E": 56,
+        "F": 128,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 2160,
+        "DE": 312,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-72-0-10",
+        "sha256": {
+          "collision.tsv": "122b69dc7f338fecd0df2d758d9556ebf7df8ab55a66e3232dc89676dc0fdecb",
+          "interventions.tsv": "175704eb0e4c2fa8eec1dead402e530acdd88ddaf9837e3bb7f111ee47ed9f7a",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "480bf449a3843abe3e563a894a83afaecc240a97158cfaa40c9fa1190f57aa42"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 8,
+        "C": 51,
+        "D": 1,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 16,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2099,
+        "DE": 312,
+        "HL": 528
+      },
+      "classified": {
+        "A": 16,
+        "B": 8,
+        "C": 51,
+        "D": 1,
+        "E": 56,
+        "F": 96,
+        "H": 2,
+        "L": 16,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 2099,
+        "DE": 312,
+        "HL": 528
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 16,
+        "B": 8,
+        "C": 51,
+        "D": 1,
+        "E": 56,
+        "F": 192,
+        "H": 2,
+        "L": 16,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 2099,
+        "DE": 312,
+        "HL": 528
+      },
+      "nativeAnchorBytesHex": "10480070083801"
+    },
+    {
+      "id": "anchor-72-0-18",
+      "kind": "span",
+      "sourceCell": {
+        "level": 0,
+        "x": 1531,
+        "y": 184,
+        "cellIndex": 1173,
+        "metatileIndex": 19,
+        "quadrant": 3,
+        "shape": 24,
+        "plane": 3,
+        "sourceBank": 7,
+        "sourceAddress": 23222,
+        "sourceOffset": 121526,
+        "sourceWordHex": "1803",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 1173
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 5,
+        "C": 251,
+        "D": 0,
+        "E": 184,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1531,
+        "DE": 184,
+        "HL": 664
+      },
+      "activePlane": 163,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 5,
+        "C": 248,
+        "D": 0,
+        "E": 248,
+        "F": 128,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 1528,
+        "DE": 248,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-72-0-18",
+        "sha256": {
+          "collision.tsv": "c52fb764fd3973e43166e21e8eb13f74e55ee022c0a10285e50b1eae275b9870",
+          "interventions.tsv": "aa0c89cb57f680626a38c02f143f314b59d99d83e04d2acf1d467efbe59bf9ab",
+          "injected_wram.bin": "413e5217d92877f9d5a186c106a388f22d138f2c8330c000288065cc065259fc",
+          "return_wram.bin": "5a9068e550684afc9796208648cba1770d2a708cf89033a0f676fe277894934e"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 5,
+        "C": 251,
+        "D": 0,
+        "E": 184,
+        "F": 32,
+        "H": 3,
+        "L": 24,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1531,
+        "DE": 184,
+        "HL": 792
+      },
+      "classified": {
+        "A": 24,
+        "B": 5,
+        "C": 251,
+        "D": 0,
+        "E": 184,
+        "F": 64,
+        "H": 3,
+        "L": 24,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 1531,
+        "DE": 184,
+        "HL": 792
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 24,
+        "B": 5,
+        "C": 251,
+        "D": 0,
+        "E": 184,
+        "F": 64,
+        "H": 3,
+        "L": 24,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 1531,
+        "DE": 184,
+        "HL": 792
+      },
+      "nativeAnchorBytesHex": "184800f805f800"
+    },
+    {
+      "id": "anchor-72-1-19",
+      "kind": "span",
+      "sourceCell": {
+        "level": 1,
+        "x": 75,
+        "y": 312,
+        "cellIndex": 2588,
+        "metatileIndex": 23,
+        "quadrant": 3,
+        "shape": 25,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29430,
+        "sourceOffset": 127734,
+        "sourceWordHex": "1902",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13907,
+        "mapDecodedOffset": 2588
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 0,
+        "C": 75,
+        "D": 1,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 75,
+        "DE": 312,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 0,
+        "C": 143,
+        "D": 1,
+        "E": 56,
+        "F": 128,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 143,
+        "DE": 312,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-72-1-19",
+        "sha256": {
+          "collision.tsv": "1b45b432965645aaf66ef0b0aedbf41f9adb7b35c79b4e833ed580147a33d22f",
+          "interventions.tsv": "3e0af076fb55e8e59a2cfa3a544461104192af089140dd4d32947039723f2616",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "feecc1bb1c09009916ec71d0217c200cbcc9b129fd192be83dd518273fe4722b"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 0,
+        "C": 75,
+        "D": 1,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 25,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 75,
+        "DE": 312,
+        "HL": 537
+      },
+      "classified": {
+        "A": 25,
+        "B": 0,
+        "C": 75,
+        "D": 1,
+        "E": 56,
+        "F": 64,
+        "H": 2,
+        "L": 25,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 75,
+        "DE": 312,
+        "HL": 537
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 25,
+        "B": 0,
+        "C": 75,
+        "D": 1,
+        "E": 56,
+        "F": 64,
+        "H": 2,
+        "L": 25,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 75,
+        "DE": 312,
+        "HL": 537
+      },
+      "nativeAnchorBytesHex": "1948018f003801"
+    },
+    {
+      "id": "anchor-72-1-21",
+      "kind": "span",
+      "sourceCell": {
+        "level": 0,
+        "x": 67,
+        "y": 144,
+        "cellIndex": 886,
+        "metatileIndex": 15,
+        "quadrant": 0,
+        "shape": 33,
+        "plane": 3,
+        "sourceBank": 7,
+        "sourceAddress": 23184,
+        "sourceOffset": 121488,
+        "sourceWordHex": "2103",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 886
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 0,
+        "C": 67,
+        "D": 0,
+        "E": 144,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 67,
+        "DE": 144,
+        "HL": 664
+      },
+      "activePlane": 163,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 0,
+        "C": 199,
+        "D": 0,
+        "E": 208,
+        "F": 128,
+        "H": 215,
+        "L": 191,
+        "PC": 22743,
+        "SP": 51771,
+        "BC": 199,
+        "DE": 208,
+        "HL": 55231
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 82,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/anchor-72-1-21",
+        "sha256": {
+          "collision.tsv": "e36360257a4fc70fa599995b01e7ebfb96eecb44e97c979644c84d83f9d1bec1",
+          "interventions.tsv": "e005dc7f3787607d1e3f1517ecbe6cb3736ef0fa25719124ee2484585e3d2bf0",
+          "injected_wram.bin": "413e5217d92877f9d5a186c106a388f22d138f2c8330c000288065cc065259fc",
+          "return_wram.bin": "2d9ca42e91d386db4b1bf35e11b4477d412217e3a6b1af279aa4bcb4c293a3ba"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 0,
+        "C": 67,
+        "D": 0,
+        "E": 144,
+        "F": 32,
+        "H": 3,
+        "L": 33,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 67,
+        "DE": 144,
+        "HL": 801
+      },
+      "classified": {
+        "A": 33,
+        "B": 0,
+        "C": 67,
+        "D": 0,
+        "E": 144,
+        "F": 96,
+        "H": 3,
+        "L": 33,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 67,
+        "DE": 144,
+        "HL": 801
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "anchorEntry": {
+        "A": 33,
+        "B": 0,
+        "C": 67,
+        "D": 0,
+        "E": 144,
+        "F": 64,
+        "H": 3,
+        "L": 33,
+        "PC": 22602,
+        "SP": 51771,
+        "BC": 67,
+        "DE": 144,
+        "HL": 801
+      },
+      "nativeAnchorBytesHex": "214801c700d000"
+    },
+    {
+      "id": "marker-08",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 2,
+        "x": 35,
+        "y": 568,
+        "cellIndex": 3047,
+        "metatileIndex": 200,
+        "quadrant": 2,
+        "shape": 8,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 31900,
+        "sourceOffset": 130204,
+        "sourceWordHex": "0802",
+        "descriptorOffset": 13920,
+        "mapDescriptorOffset": 13947,
+        "mapDecodedOffset": 3047
+      },
+      "level": 2,
+      "heightReductionD812": 32,
+      "maximumX": 1391,
+      "maximumY": 1023,
+      "input": {
+        "A": 152,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 568,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 56,
+        "F": 192,
+        "H": 2,
+        "L": 8,
+        "PC": 26291,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 568,
+        "HL": 520
+      },
+      "returnedFlags": {
+        "D7CC": 1,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/marker-08",
+        "sha256": {
+          "collision.tsv": "dd226a97d7d4a764bc5f18e31d54da97a27af0607a71697709c20c99967633d6",
+          "interventions.tsv": "43566ad38adbdfc6f089e9cfcc1686c2ac02f308d5cd34f9319e10a50b741bea",
+          "injected_wram.bin": "40f104075a073510bcc2abc61f3f0fc609162a9f2e68bebb7c4a5c3844d3dec2",
+          "return_wram.bin": "1d99baf734ec4f558925a0ac5fc3f53fffa297a07e292e0a2da8df36280a0896"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 8,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 568,
+        "HL": 520
+      },
+      "classified": {
+        "A": 1,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 56,
+        "F": 192,
+        "H": 2,
+        "L": 8,
+        "PC": 26291,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 568,
+        "HL": 520
+      },
+      "classifiedFlags": {
+        "D7CC": 1,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "marker-36",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 947,
+        "y": 568,
+        "cellIndex": 4819,
+        "metatileIndex": 91,
+        "quadrant": 2,
+        "shape": 54,
+        "plane": 1,
+        "sourceBank": 7,
+        "sourceAddress": 29972,
+        "sourceOffset": 128276,
+        "sourceWordHex": "3601",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 723
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 3,
+        "C": 179,
+        "D": 2,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 947,
+        "DE": 568,
+        "HL": 664
+      },
+      "activePlane": 161,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 3,
+        "C": 179,
+        "D": 2,
+        "E": 56,
+        "F": 192,
+        "H": 1,
+        "L": 54,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 947,
+        "DE": 568,
+        "HL": 310
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 54
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/marker-36",
+        "sha256": {
+          "collision.tsv": "07bfc2ff1a4cda9b2ce1289ae59f7d565281840200b8206079d9ea4d059d44e4",
+          "interventions.tsv": "cad672b94952d85394bccf634e5f8b06e3c64a8c3bb8e242b8f1fbd78aa59fe4",
+          "injected_wram.bin": "5bf76012c149bb86974a630439204466d7c82386559f7b2c4dc2665244170b2c",
+          "return_wram.bin": "479bb7d4c3c97c3c043f7712e8b08fc2daecedd2b0356cd4c6f184d7710892b8"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 3,
+        "C": 179,
+        "D": 2,
+        "E": 56,
+        "F": 32,
+        "H": 1,
+        "L": 54,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 947,
+        "DE": 568,
+        "HL": 310
+      },
+      "classified": {
+        "A": 1,
+        "B": 3,
+        "C": 179,
+        "D": 2,
+        "E": 56,
+        "F": 192,
+        "H": 1,
+        "L": 54,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 947,
+        "DE": 568,
+        "HL": 310
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 54
+      }
+    },
+    {
+      "id": "marker-37",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 947,
+        "y": 488,
+        "cellIndex": 4139,
+        "metatileIndex": 45,
+        "quadrant": 2,
+        "shape": 55,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29604,
+        "sourceOffset": 127908,
+        "sourceWordHex": "3702",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 43
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 3,
+        "C": 179,
+        "D": 1,
+        "E": 232,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 947,
+        "DE": 488,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 3,
+        "C": 179,
+        "D": 1,
+        "E": 232,
+        "F": 64,
+        "H": 2,
+        "L": 55,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 947,
+        "DE": 488,
+        "HL": 567
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 55
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/marker-37",
+        "sha256": {
+          "collision.tsv": "0f3d285296da25586019a6de986236fb1431d6ba8b96a5e177cd57c4ddf34c49",
+          "interventions.tsv": "e9212a6b8285696e99c9198dd1a3d92a2a3ee051cba0517d8e124ab0c24246dd",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "7086995a911fbee97e89c18a06efa2d18a3da836ad8b2cb38f0ef31b92fea64c"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 3,
+        "C": 179,
+        "D": 1,
+        "E": 232,
+        "F": 32,
+        "H": 2,
+        "L": 55,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 947,
+        "DE": 488,
+        "HL": 567
+      },
+      "classified": {
+        "A": 1,
+        "B": 3,
+        "C": 179,
+        "D": 1,
+        "E": 232,
+        "F": 64,
+        "H": 2,
+        "L": 55,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 947,
+        "DE": 488,
+        "HL": 567
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 55
+      }
+    },
+    {
+      "id": "marker-38",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 1035,
+        "y": 568,
+        "cellIndex": 4824,
+        "metatileIndex": 92,
+        "quadrant": 3,
+        "shape": 56,
+        "plane": 1,
+        "sourceBank": 7,
+        "sourceAddress": 29982,
+        "sourceOffset": 128286,
+        "sourceWordHex": "3801",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 728
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 4,
+        "C": 11,
+        "D": 2,
+        "E": 56,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1035,
+        "DE": 568,
+        "HL": 664
+      },
+      "activePlane": 161,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 4,
+        "C": 11,
+        "D": 2,
+        "E": 56,
+        "F": 64,
+        "H": 1,
+        "L": 56,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 1035,
+        "DE": 568,
+        "HL": 312
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 56
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/marker-38",
+        "sha256": {
+          "collision.tsv": "8b7d38ca463eb2c8080c435cbde1f2ab66504497034a9c6830d005660ac55bba",
+          "interventions.tsv": "68fa355e0bae931d5046a6778fd76e1733281906c514f8edd1f9b561da3bc5e6",
+          "injected_wram.bin": "5bf76012c149bb86974a630439204466d7c82386559f7b2c4dc2665244170b2c",
+          "return_wram.bin": "657879133749c5a452c4fac9dee04998f1788a051db1605d60a7bd11e55ce492"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 4,
+        "C": 11,
+        "D": 2,
+        "E": 56,
+        "F": 32,
+        "H": 1,
+        "L": 56,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1035,
+        "DE": 568,
+        "HL": 312
+      },
+      "classified": {
+        "A": 1,
+        "B": 4,
+        "C": 11,
+        "D": 2,
+        "E": 56,
+        "F": 64,
+        "H": 1,
+        "L": 56,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 1035,
+        "DE": 568,
+        "HL": 312
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 56
+      }
+    },
+    {
+      "id": "marker-39",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 1035,
+        "y": 488,
+        "cellIndex": 4144,
+        "metatileIndex": 46,
+        "quadrant": 3,
+        "shape": 57,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29614,
+        "sourceOffset": 127918,
+        "sourceWordHex": "3902",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 48
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 4,
+        "C": 11,
+        "D": 1,
+        "E": 232,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1035,
+        "DE": 488,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 4,
+        "C": 11,
+        "D": 1,
+        "E": 232,
+        "F": 64,
+        "H": 2,
+        "L": 57,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 1035,
+        "DE": 488,
+        "HL": 569
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 57
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/marker-39",
+        "sha256": {
+          "collision.tsv": "4246fd5f0a5d231fb8877b202369f10ab44d02db45a0fcabacea9ecc4ae4fb84",
+          "interventions.tsv": "e7b32c798fbcfb3824305ae204e4ca31020e7e140a352fd256893cdf8a0ea06c",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "4a28f4201559c86686686e3dc78eb411ab52cc655d96c903f9d2001ee20e3b90"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 4,
+        "C": 11,
+        "D": 1,
+        "E": 232,
+        "F": 32,
+        "H": 2,
+        "L": 57,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1035,
+        "DE": 488,
+        "HL": 569
+      },
+      "classified": {
+        "A": 1,
+        "B": 4,
+        "C": 11,
+        "D": 1,
+        "E": 232,
+        "F": 64,
+        "H": 2,
+        "L": 57,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 1035,
+        "DE": 488,
+        "HL": 569
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 57
+      }
+    },
+    {
+      "id": "marker-3a",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 0,
+        "x": 1499,
+        "y": 472,
+        "cellIndex": 2935,
+        "metatileIndex": 126,
+        "quadrant": 3,
+        "shape": 58,
+        "plane": 1,
+        "sourceBank": 7,
+        "sourceAddress": 24078,
+        "sourceOffset": 122382,
+        "sourceWordHex": "3a01",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 2935
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 5,
+        "C": 219,
+        "D": 1,
+        "E": 216,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1499,
+        "DE": 472,
+        "HL": 664
+      },
+      "activePlane": 161,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 5,
+        "C": 219,
+        "D": 1,
+        "E": 216,
+        "F": 64,
+        "H": 1,
+        "L": 58,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 1499,
+        "DE": 472,
+        "HL": 314
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 58
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/marker-3a",
+        "sha256": {
+          "collision.tsv": "543f03f50b418a769f0365d51d53a12a658edda70890ff3de73b2cbb7ca9c4c6",
+          "interventions.tsv": "a6eab676de0f3aa8dd8cd5c8521a44420f37506f605bba9276e2bac47c4bf6b2",
+          "injected_wram.bin": "97d850d1f22599f20363b36ffa704364f25c7bbea64916e2c42d9c04ba03c66f",
+          "return_wram.bin": "c00bdbafbf0aafa839948c5b079470bbfc0dcd62ef29ceae43124a431baa1083"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 5,
+        "C": 219,
+        "D": 1,
+        "E": 216,
+        "F": 32,
+        "H": 1,
+        "L": 58,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1499,
+        "DE": 472,
+        "HL": 314
+      },
+      "classified": {
+        "A": 1,
+        "B": 5,
+        "C": 219,
+        "D": 1,
+        "E": 216,
+        "F": 64,
+        "H": 1,
+        "L": 58,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 1499,
+        "DE": 472,
+        "HL": 314
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 58
+      }
+    },
+    {
+      "id": "marker-3b",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 2,
+        "x": 83,
+        "y": 232,
+        "cellIndex": 1223,
+        "metatileIndex": 133,
+        "quadrant": 2,
+        "shape": 59,
+        "plane": 1,
+        "sourceBank": 7,
+        "sourceAddress": 31364,
+        "sourceOffset": 129668,
+        "sourceWordHex": "3b01",
+        "descriptorOffset": 13920,
+        "mapDescriptorOffset": 13947,
+        "mapDecodedOffset": 1223
+      },
+      "level": 2,
+      "heightReductionD812": 32,
+      "maximumX": 1391,
+      "maximumY": 1023,
+      "input": {
+        "A": 152,
+        "B": 0,
+        "C": 83,
+        "D": 0,
+        "E": 232,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 83,
+        "DE": 232,
+        "HL": 664
+      },
+      "activePlane": 161,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 0,
+        "C": 83,
+        "D": 0,
+        "E": 232,
+        "F": 64,
+        "H": 1,
+        "L": 59,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 83,
+        "DE": 232,
+        "HL": 315
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 59
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/marker-3b",
+        "sha256": {
+          "collision.tsv": "54e6a449becef084c49f58c5f702efc2316b57b2a196fd55fc8945b779a984ce",
+          "interventions.tsv": "cec7a8ee0dec0befa7c3e6e48632656c549ab9f27b8fffba4daa0befd903a6f2",
+          "injected_wram.bin": "f113612f6b55154fe586ab394542b9cd2f3b8be9142fe605b43d9f4f35d4df0d",
+          "return_wram.bin": "2eede1c9c6b77d6fe447f5628de4dda1bb48293b4c3c16bfc2a3211e16cba110"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 0,
+        "C": 83,
+        "D": 0,
+        "E": 232,
+        "F": 32,
+        "H": 1,
+        "L": 59,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 83,
+        "DE": 232,
+        "HL": 315
+      },
+      "classified": {
+        "A": 1,
+        "B": 0,
+        "C": 83,
+        "D": 0,
+        "E": 232,
+        "F": 64,
+        "H": 1,
+        "L": 59,
+        "PC": 26297,
+        "SP": 51769,
+        "BC": 83,
+        "DE": 232,
+        "HL": 315
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 59
+      }
+    },
+    {
+      "id": "marker-3c",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 0,
+        "x": 443,
+        "y": 520,
+        "cellIndex": 3163,
+        "metatileIndex": 134,
+        "quadrant": 3,
+        "shape": 60,
+        "plane": 1,
+        "sourceBank": 7,
+        "sourceAddress": 24142,
+        "sourceOffset": 122446,
+        "sourceWordHex": "3c01",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 3163
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 1,
+        "C": 187,
+        "D": 2,
+        "E": 8,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 443,
+        "DE": 520,
+        "HL": 664
+      },
+      "activePlane": 161,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 1,
+        "C": 187,
+        "D": 2,
+        "E": 8,
+        "F": 128,
+        "H": 1,
+        "L": 60,
+        "PC": 26306,
+        "SP": 51769,
+        "BC": 443,
+        "DE": 520,
+        "HL": 316
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 1,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/marker-3c",
+        "sha256": {
+          "collision.tsv": "8ff0e16d3c9b565a3ec49430188d215e35d7a46d5666c4f0578be359f042ba45",
+          "interventions.tsv": "c0d67712dda0a0d486b61ff48f15dff4edbeed8d6a919db424c29f61f937fb45",
+          "injected_wram.bin": "97d850d1f22599f20363b36ffa704364f25c7bbea64916e2c42d9c04ba03c66f",
+          "return_wram.bin": "2d3d5d6f643b3474d86f8da34c44f05cd350dd204325806731d89fcc755def2c"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 1,
+        "C": 187,
+        "D": 2,
+        "E": 8,
+        "F": 32,
+        "H": 1,
+        "L": 60,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 443,
+        "DE": 520,
+        "HL": 316
+      },
+      "classified": {
+        "A": 0,
+        "B": 1,
+        "C": 187,
+        "D": 2,
+        "E": 8,
+        "F": 128,
+        "H": 1,
+        "L": 60,
+        "PC": 26306,
+        "SP": 51769,
+        "BC": 443,
+        "DE": 520,
+        "HL": 316
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 1,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "marker-3d",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 0,
+        "x": 803,
+        "y": 520,
+        "cellIndex": 3186,
+        "metatileIndex": 135,
+        "quadrant": 2,
+        "shape": 61,
+        "plane": 1,
+        "sourceBank": 7,
+        "sourceAddress": 24148,
+        "sourceOffset": 122452,
+        "sourceWordHex": "3d01",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 3186
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 3,
+        "C": 35,
+        "D": 2,
+        "E": 8,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 803,
+        "DE": 520,
+        "HL": 664
+      },
+      "activePlane": 161,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 3,
+        "C": 35,
+        "D": 2,
+        "E": 8,
+        "F": 128,
+        "H": 1,
+        "L": 61,
+        "PC": 26306,
+        "SP": 51769,
+        "BC": 803,
+        "DE": 520,
+        "HL": 317
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 2,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/marker-3d",
+        "sha256": {
+          "collision.tsv": "ffba829e54278f8287b8059e388762c17c36bd51ea5c077228fb228e7be054ee",
+          "interventions.tsv": "f409f153dc1a0b6671cfb0d6ffca796cb81ee7151183a3c7776ecd31b968c7f2",
+          "injected_wram.bin": "97d850d1f22599f20363b36ffa704364f25c7bbea64916e2c42d9c04ba03c66f",
+          "return_wram.bin": "dce8c5822e4f997195ac105c6a3690e389e92a57bddb3a2d6297b1845e1d4c5e"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 3,
+        "C": 35,
+        "D": 2,
+        "E": 8,
+        "F": 32,
+        "H": 1,
+        "L": 61,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 803,
+        "DE": 520,
+        "HL": 317
+      },
+      "classified": {
+        "A": 0,
+        "B": 3,
+        "C": 35,
+        "D": 2,
+        "E": 8,
+        "F": 128,
+        "H": 1,
+        "L": 61,
+        "PC": 26306,
+        "SP": 51769,
+        "BC": 803,
+        "DE": 520,
+        "HL": 317
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 2,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "mask-00-empty",
+      "kind": "mask",
+      "sourceCell": {
+        "level": 1,
+        "x": 35,
+        "y": 32,
+        "cellIndex": 274,
+        "metatileIndex": 0,
+        "quadrant": 0,
+        "shape": 0,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29240,
+        "sourceOffset": 127544,
+        "sourceWordHex": "0002",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13907,
+        "mapDecodedOffset": 274
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 0,
+        "B": 0,
+        "C": 35,
+        "D": 0,
+        "E": 32,
+        "F": 112,
+        "H": 0,
+        "L": 2,
+        "PC": 26307,
+        "SP": 51765,
+        "BC": 35,
+        "DE": 32,
+        "HL": 2
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 0,
+        "C": 16,
+        "D": 0,
+        "E": 40,
+        "F": 192,
+        "H": 58,
+        "L": 196,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 16,
+        "DE": 40,
+        "HL": 15044
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/mask-00-empty",
+        "sha256": {
+          "collision.tsv": "c0d0bdfb4022d548ff5793503c989655f991e00f02bbe2db05070a06d06fb4c0",
+          "interventions.tsv": "543a906830ae4c5d6df1b2ee844e5139106df285134dc45d2b14d7e25b40caaa",
+          "injected_wram.bin": "7c32449b51b7b78c0982f0367133b2de21cc064cbce2bdf5d35c4a7c29662718",
+          "return_wram.bin": "7c32449b51b7b78c0982f0367133b2de21cc064cbce2bdf5d35c4a7c29662718"
+        }
+      }
+    },
+    {
+      "id": "plane-0-match",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 35,
+        "y": 624,
+        "cellIndex": 5306,
+        "metatileIndex": 106,
+        "quadrant": 0,
+        "shape": 1,
+        "plane": 0,
+        "sourceBank": 7,
+        "sourceAddress": 30088,
+        "sourceOffset": 128392,
+        "sourceWordHex": "0100",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 1210
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 112,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 624,
+        "HL": 664
+      },
+      "activePlane": 160,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 112,
+        "F": 112,
+        "H": 0,
+        "L": 1,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 624,
+        "HL": 1
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/plane-0-match",
+        "sha256": {
+          "collision.tsv": "1a51897ae4d05bf665b47537e7152e4c8be619ef2331619b9b16157acfb2ba7f",
+          "interventions.tsv": "eb0c248ce28099e6a9c997522b67101f94bcffafa719b4c17fbad9d49af93b93",
+          "injected_wram.bin": "e1df4b71fc356935b1756d8765b10f3c7a96617cde72347c2ab9f8e0dc35830d",
+          "return_wram.bin": "b1721aa8cb6732b560f683a0d5d86d4c47c557a417932d98dafaa71b5b26a66f"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 112,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 624,
+        "HL": 1
+      },
+      "classified": {
+        "A": 1,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 112,
+        "F": 112,
+        "H": 0,
+        "L": 1,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 624,
+        "HL": 1
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "plane-0-mismatch",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 35,
+        "y": 624,
+        "cellIndex": 5306,
+        "metatileIndex": 106,
+        "quadrant": 0,
+        "shape": 1,
+        "plane": 0,
+        "sourceBank": 7,
+        "sourceAddress": 30088,
+        "sourceOffset": 128392,
+        "sourceWordHex": "0100",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 1210
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 112,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 624,
+        "HL": 664
+      },
+      "activePlane": 161,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 112,
+        "F": 128,
+        "H": 0,
+        "L": 1,
+        "PC": 26299,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 624,
+        "HL": 1
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/plane-0-mismatch",
+        "sha256": {
+          "collision.tsv": "caa17d1da21cfc6c0e3c340d6f6fd203bff36e78fce98a9ad6666136c2396f16",
+          "interventions.tsv": "39c4e4482511b4bdd883de82e5c9d6cef6b628f43ee3df934247d4ed1c238e24",
+          "injected_wram.bin": "5bf76012c149bb86974a630439204466d7c82386559f7b2c4dc2665244170b2c",
+          "return_wram.bin": "c873e9a40f6912250f77a0da0c907a0e453d8b290ce14820631b077ef9d2d5dc"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 112,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 624,
+        "HL": 1
+      },
+      "classified": {
+        "A": 0,
+        "B": 0,
+        "C": 35,
+        "D": 2,
+        "E": 112,
+        "F": 128,
+        "H": 0,
+        "L": 1,
+        "PC": 26299,
+        "SP": 51769,
+        "BC": 35,
+        "DE": 624,
+        "HL": 1
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "plane-1-match",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 355,
+        "y": 520,
+        "cellIndex": 4374,
+        "metatileIndex": 57,
+        "quadrant": 2,
+        "shape": 1,
+        "plane": 1,
+        "sourceBank": 7,
+        "sourceAddress": 29700,
+        "sourceOffset": 128004,
+        "sourceWordHex": "0101",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 278
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 1,
+        "C": 99,
+        "D": 2,
+        "E": 8,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 355,
+        "DE": 520,
+        "HL": 664
+      },
+      "activePlane": 161,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 1,
+        "C": 99,
+        "D": 2,
+        "E": 8,
+        "F": 112,
+        "H": 1,
+        "L": 1,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 355,
+        "DE": 520,
+        "HL": 257
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/plane-1-match",
+        "sha256": {
+          "collision.tsv": "07d4aeaa26772810ab2a9494951d3fef0ae03b596330b3f4aa931eda2cd73d90",
+          "interventions.tsv": "44e823bb6a6c29b4bad96b185ee41ef06ee0ea0d3843f91ae9bc072707b35565",
+          "injected_wram.bin": "5bf76012c149bb86974a630439204466d7c82386559f7b2c4dc2665244170b2c",
+          "return_wram.bin": "cc77ecf368849aee79fc7b7758e39fe7f565fcd008150fb56d917e77099e2b39"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 1,
+        "C": 99,
+        "D": 2,
+        "E": 8,
+        "F": 32,
+        "H": 1,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 355,
+        "DE": 520,
+        "HL": 257
+      },
+      "classified": {
+        "A": 1,
+        "B": 1,
+        "C": 99,
+        "D": 2,
+        "E": 8,
+        "F": 112,
+        "H": 1,
+        "L": 1,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 355,
+        "DE": 520,
+        "HL": 257
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "plane-1-mismatch",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 355,
+        "y": 520,
+        "cellIndex": 4374,
+        "metatileIndex": 57,
+        "quadrant": 2,
+        "shape": 1,
+        "plane": 1,
+        "sourceBank": 7,
+        "sourceAddress": 29700,
+        "sourceOffset": 128004,
+        "sourceWordHex": "0101",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13910,
+        "mapDecodedOffset": 278
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 1,
+        "C": 99,
+        "D": 2,
+        "E": 8,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 355,
+        "DE": 520,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 1,
+        "C": 99,
+        "D": 2,
+        "E": 8,
+        "F": 128,
+        "H": 1,
+        "L": 1,
+        "PC": 26299,
+        "SP": 51769,
+        "BC": 355,
+        "DE": 520,
+        "HL": 257
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/plane-1-mismatch",
+        "sha256": {
+          "collision.tsv": "f53842074f384f448a890e70f29bdcfb5ac36b06548fcedefe64764a456c8f16",
+          "interventions.tsv": "d7be0f74aa241d30920ec8fc395c18b45e2154778f142700eb7652438bcf2d54",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "85b5fef814a818e7e59daaaaad2de39fb5c2773afecd7255dc4e46733d48b5e8"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 1,
+        "C": 99,
+        "D": 2,
+        "E": 8,
+        "F": 32,
+        "H": 1,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 355,
+        "DE": 520,
+        "HL": 257
+      },
+      "classified": {
+        "A": 0,
+        "B": 1,
+        "C": 99,
+        "D": 2,
+        "E": 8,
+        "F": 128,
+        "H": 1,
+        "L": 1,
+        "PC": 26299,
+        "SP": 51769,
+        "BC": 355,
+        "DE": 520,
+        "HL": 257
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "plane-2-match",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 139,
+        "y": 176,
+        "cellIndex": 1504,
+        "metatileIndex": 6,
+        "quadrant": 1,
+        "shape": 1,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29290,
+        "sourceOffset": 127594,
+        "sourceWordHex": "0102",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13907,
+        "mapDecodedOffset": 1504
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 0,
+        "C": 139,
+        "D": 0,
+        "E": 176,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 139,
+        "DE": 176,
+        "HL": 664
+      },
+      "activePlane": 162,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 0,
+        "C": 139,
+        "D": 0,
+        "E": 176,
+        "F": 112,
+        "H": 2,
+        "L": 1,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 139,
+        "DE": 176,
+        "HL": 513
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/plane-2-match",
+        "sha256": {
+          "collision.tsv": "70580022f748ef4b6def2ee0500cf8c21a7ac31edd95177e15250c6eadee6a33",
+          "interventions.tsv": "00fdfaddf10eaf8f6ca6b14bb3ce4b3d9867df5dfeee16a62735cc36f782e987",
+          "injected_wram.bin": "8068c63be4eafd8a79e4d23dc5df2fb9947e27de8164e5796f3054b70adbc51b",
+          "return_wram.bin": "bb4537ce0783cbb82ad7cda61f083f5ffec017c67d169c125ac4c7b3579369d0"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 0,
+        "C": 139,
+        "D": 0,
+        "E": 176,
+        "F": 32,
+        "H": 2,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 139,
+        "DE": 176,
+        "HL": 513
+      },
+      "classified": {
+        "A": 1,
+        "B": 0,
+        "C": 139,
+        "D": 0,
+        "E": 176,
+        "F": 112,
+        "H": 2,
+        "L": 1,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 139,
+        "DE": 176,
+        "HL": 513
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "plane-2-mismatch",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 1,
+        "x": 139,
+        "y": 176,
+        "cellIndex": 1504,
+        "metatileIndex": 6,
+        "quadrant": 1,
+        "shape": 1,
+        "plane": 2,
+        "sourceBank": 7,
+        "sourceAddress": 29290,
+        "sourceOffset": 127594,
+        "sourceWordHex": "0102",
+        "descriptorOffset": 13880,
+        "mapDescriptorOffset": 13907,
+        "mapDecodedOffset": 1504
+      },
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "input": {
+        "A": 152,
+        "B": 0,
+        "C": 139,
+        "D": 0,
+        "E": 176,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 139,
+        "DE": 176,
+        "HL": 664
+      },
+      "activePlane": 163,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 0,
+        "C": 139,
+        "D": 0,
+        "E": 176,
+        "F": 128,
+        "H": 2,
+        "L": 1,
+        "PC": 26299,
+        "SP": 51769,
+        "BC": 139,
+        "DE": 176,
+        "HL": 513
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/plane-2-mismatch",
+        "sha256": {
+          "collision.tsv": "2ca90b31f70f7055616c5deaa4a7a4c973593595466a7e679788d34757404019",
+          "interventions.tsv": "4fdba04b7fdf3306e40b3e4e043a4ee2375be0b6cba85be9ba0b5621717c52a4",
+          "injected_wram.bin": "9946d62c3f6efe40804203a0fe3cdddc62c206dc23b5fc69229df5c65437986c",
+          "return_wram.bin": "94087cbd974048a52369078801828482b9da86c69b4d3a331deb31ddf5824eb5"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 0,
+        "C": 139,
+        "D": 0,
+        "E": 176,
+        "F": 32,
+        "H": 2,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 139,
+        "DE": 176,
+        "HL": 513
+      },
+      "classified": {
+        "A": 0,
+        "B": 0,
+        "C": 139,
+        "D": 0,
+        "E": 176,
+        "F": 128,
+        "H": 2,
+        "L": 1,
+        "PC": 26299,
+        "SP": 51769,
+        "BC": 139,
+        "DE": 176,
+        "HL": 513
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "plane-3-match",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 0,
+        "x": 1043,
+        "y": 104,
+        "cellIndex": 653,
+        "metatileIndex": 5,
+        "quadrant": 2,
+        "shape": 1,
+        "plane": 3,
+        "sourceBank": 7,
+        "sourceAddress": 23108,
+        "sourceOffset": 121412,
+        "sourceWordHex": "0103",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 653
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 4,
+        "C": 19,
+        "D": 0,
+        "E": 104,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 104,
+        "HL": 664
+      },
+      "activePlane": 163,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 1,
+        "B": 4,
+        "C": 19,
+        "D": 0,
+        "E": 104,
+        "F": 112,
+        "H": 3,
+        "L": 1,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 104,
+        "HL": 769
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/plane-3-match",
+        "sha256": {
+          "collision.tsv": "ab7fdaaf1cc9de6b731ee0a5085e91529a971c53521aa31871596d329453048f",
+          "interventions.tsv": "2b2ed9e0365f911ca1e608c6acfc6c8cde903d3e9b94de451b330b25c9e73a6a",
+          "injected_wram.bin": "413e5217d92877f9d5a186c106a388f22d138f2c8330c000288065cc065259fc",
+          "return_wram.bin": "b8f4a2ae073184a49b24b71b869a60adfe0301a8a72edbfc311681124f0a7b9e"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 4,
+        "C": 19,
+        "D": 0,
+        "E": 104,
+        "F": 32,
+        "H": 3,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 104,
+        "HL": 769
+      },
+      "classified": {
+        "A": 1,
+        "B": 4,
+        "C": 19,
+        "D": 0,
+        "E": 104,
+        "F": 112,
+        "H": 3,
+        "L": 1,
+        "PC": 26283,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 104,
+        "HL": 769
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    },
+    {
+      "id": "plane-3-mismatch",
+      "kind": "classify",
+      "sourceCell": {
+        "level": 0,
+        "x": 1043,
+        "y": 104,
+        "cellIndex": 653,
+        "metatileIndex": 5,
+        "quadrant": 2,
+        "shape": 1,
+        "plane": 3,
+        "sourceBank": 7,
+        "sourceAddress": 23108,
+        "sourceOffset": 121412,
+        "sourceWordHex": "0103",
+        "descriptorOffset": 13840,
+        "mapDescriptorOffset": 13867,
+        "mapDecodedOffset": 653
+      },
+      "level": 0,
+      "heightReductionD812": 32,
+      "maximumX": 1567,
+      "maximumY": 975,
+      "input": {
+        "A": 152,
+        "B": 4,
+        "C": 19,
+        "D": 0,
+        "E": 104,
+        "F": 32,
+        "H": 2,
+        "L": 152,
+        "PC": 26261,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 104,
+        "HL": 664
+      },
+      "activePlane": 160,
+      "inputFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "returned": {
+        "A": 0,
+        "B": 4,
+        "C": 19,
+        "D": 0,
+        "E": 104,
+        "F": 128,
+        "H": 3,
+        "L": 1,
+        "PC": 26299,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 104,
+        "HL": 769
+      },
+      "returnedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-controlled-01/plane-3-mismatch",
+        "sha256": {
+          "collision.tsv": "cbaf26cb996cc0ffba5ee7174fdc2a0cc645b295a6c0d08dce8298d0078c240a",
+          "interventions.tsv": "4f86545f430c6bb8ab3d281e469c5acf995a4866c8a13f62c3d25d4f49f3aec4",
+          "injected_wram.bin": "4286073f76cbdf7d453b931d6533f256efef87426b3bb1bc67dbc99361f083c4",
+          "return_wram.bin": "63a0f4b20754119e3e2a60fa80878cebf2593e213c60008122bbc924e4b2b83e"
+        }
+      },
+      "rawReturn": {
+        "A": 2,
+        "B": 4,
+        "C": 19,
+        "D": 0,
+        "E": 104,
+        "F": 32,
+        "H": 3,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 104,
+        "HL": 769
+      },
+      "classified": {
+        "A": 0,
+        "B": 4,
+        "C": 19,
+        "D": 0,
+        "E": 104,
+        "F": 128,
+        "H": 3,
+        "L": 1,
+        "PC": 26299,
+        "SP": 51769,
+        "BC": 1043,
+        "DE": 104,
+        "HL": 769
+      },
+      "classifiedFlags": {
+        "D7CC": 65,
+        "D7CD": 82,
+        "D7CE": 99,
+        "D7D1": 116
+      }
+    }
+  ],
+  "naturalQueries": [
+    {
+      "frame": 2711,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 664,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 152,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 664,
+        "HL": 1
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000001_frame_002711_wram.bin": "1d662887f2b2cd3a578cac98c89fcf5f885413b81410d21735c411535978ef5c"
+        }
+      }
+    },
+    {
+      "frame": 2711,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 656,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 144,
+        "F": 48,
+        "H": 0,
+        "L": 0,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 656,
+        "HL": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000002_frame_002711_wram.bin": "a602d1d7aad07c5dfd74a0ba3d16ecbfb21a3cca0bd3a550dd69e6c084fdfe5e"
+        }
+      }
+    },
+    {
+      "frame": 2713,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 664,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 152,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 664,
+        "HL": 1
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000003_frame_002713_wram.bin": "621fd4e6c727e4a78e38f42605986087b42eff01283b6cf5523847898dd1c77f"
+        }
+      }
+    },
+    {
+      "frame": 2713,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 656,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 144,
+        "F": 48,
+        "H": 0,
+        "L": 0,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 656,
+        "HL": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000004_frame_002713_wram.bin": "5e74865ca4f690118e6bfc772a0fcd3032fe94cf9a67674195226a84748fb2f1"
+        }
+      }
+    },
+    {
+      "frame": 2715,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 664,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 152,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 664,
+        "HL": 1
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000005_frame_002715_wram.bin": "6dd2df7f8485e6ff84d181809c296a23382cecc6c0bdfc54504fbd418f7b861f"
+        }
+      }
+    },
+    {
+      "frame": 2715,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 656,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 144,
+        "F": 48,
+        "H": 0,
+        "L": 0,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 656,
+        "HL": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000006_frame_002715_wram.bin": "ad474a174fe479bc0e0919b29d4f2f946ee2533686d4e147d168fc27563afc5e"
+        }
+      }
+    },
+    {
+      "frame": 2717,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 664,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 152,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 664,
+        "HL": 1
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000007_frame_002717_wram.bin": "ee4c4e9df24e816a07eea72fb181bb0fddff7b573eb8b7dd4c9a0ba40cb52a7d"
+        }
+      }
+    },
+    {
+      "frame": 2717,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 656,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 144,
+        "F": 48,
+        "H": 0,
+        "L": 0,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 656,
+        "HL": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000008_frame_002717_wram.bin": "527a45792581ef5322c4ac4632a4aa3fb12b5f6320e923ab63d390b8e35f2de2"
+        }
+      }
+    },
+    {
+      "frame": 2719,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 664,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 152,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 664,
+        "HL": 1
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000009_frame_002719_wram.bin": "4f75c04fd977186275784bfe96922a8e4a18694135c0fb85dded64f3572d1b0b"
+        }
+      }
+    },
+    {
+      "frame": 2719,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 656,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 144,
+        "F": 48,
+        "H": 0,
+        "L": 0,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 656,
+        "HL": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000010_frame_002719_wram.bin": "3dcd3b01fa493027ac49ef3d4af67300c8f424ccf39268ecc46436ba1076a0b7"
+        }
+      }
+    },
+    {
+      "frame": 2721,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 664,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 152,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 664,
+        "HL": 1
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000011_frame_002721_wram.bin": "e196b2568ab26d3102dd0ce247417ed0b54b933bb0f41777c52abd108b27d238"
+        }
+      }
+    },
+    {
+      "frame": 2721,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 656,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 144,
+        "F": 48,
+        "H": 0,
+        "L": 0,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 656,
+        "HL": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000012_frame_002721_wram.bin": "421b5384dd6fa9eb0c686697d07c81def92e9588c80d8e9c431e12daf44f85f4"
+        }
+      }
+    },
+    {
+      "frame": 2723,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 664,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 152,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 664,
+        "HL": 1
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000013_frame_002723_wram.bin": "2318f9604271bf108840901564078074b1ad164daccf43e5e0727bcd0703bac3"
+        }
+      }
+    },
+    {
+      "frame": 2723,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 656,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 144,
+        "F": 48,
+        "H": 0,
+        "L": 0,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 656,
+        "HL": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000014_frame_002723_wram.bin": "7be5103c1fe47ca916bd93867bf623b6d9abdbc7d4d1e31b9c61759533a7d2a8"
+        }
+      }
+    },
+    {
+      "frame": 2725,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 664,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 152,
+        "F": 32,
+        "H": 0,
+        "L": 1,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 664,
+        "HL": 1
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000015_frame_002725_wram.bin": "0ab3b7364a1be9b76ae8b74d6a5c9652ca122a9d002bb8e48298443a988e9880"
+        }
+      }
+    },
+    {
+      "frame": 2725,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "inputX": 2064,
+      "inputY": 656,
+      "returned": {
+        "A": 2,
+        "B": 8,
+        "C": 16,
+        "D": 2,
+        "E": 144,
+        "F": 48,
+        "H": 0,
+        "L": 0,
+        "PC": 26264,
+        "SP": 51769,
+        "BC": 2064,
+        "DE": 656,
+        "HL": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-query-01",
+        "sha256": {
+          "trace.tsv": "e2e6e76e010bce307af272a558c57f144d10e03707f3bd956821fc6b4e44b95c",
+          "watch_000016_frame_002725_wram.bin": "711c8a1fa0b7bac5c0d0f682b0ec07a7b597365769e23d7dfa053437756c8206"
+        }
+      }
+    }
+  ],
+  "naturalColumns": [
+    {
+      "frame": 3148,
+      "shape": 2,
+      "inputX": 1844,
+      "inputY": 664,
+      "returned": {
+        "A": 8,
+        "B": 5,
+        "C": 8,
+        "D": 2,
+        "E": 155,
+        "F": 32,
+        "H": 58,
+        "L": 220,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 1288,
+        "DE": 667,
+        "HL": 15068
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000001_frame_003148_wram.bin": "3843392ee19170ee01e7157c7a2c685bfa5faf52105d8c9674df2a7419812650"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000001_frame_003148_wram.bin": "3843392ee19170ee01e7157c7a2c685bfa5faf52105d8c9674df2a7419812650"
+        }
+      }
+    },
+    {
+      "frame": 3150,
+      "shape": 2,
+      "inputX": 1840,
+      "inputY": 664,
+      "returned": {
+        "A": 128,
+        "B": 1,
+        "C": 128,
+        "D": 2,
+        "E": 159,
+        "F": 32,
+        "H": 58,
+        "L": 228,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 384,
+        "DE": 671,
+        "HL": 15076
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000002_frame_003150_wram.bin": "b3ed78f666f993a74da07d4a555d1bc0e32e05c646fcf4566417b65865d9415c"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000002_frame_003150_wram.bin": "aa008a12a5124f14f9cb9b9e603a58aea17b6d46ef4652abf4aa56b7c5ecf61e"
+        }
+      }
+    },
+    {
+      "frame": 3152,
+      "shape": 2,
+      "inputX": 1836,
+      "inputY": 672,
+      "returned": {
+        "A": 8,
+        "B": 5,
+        "C": 8,
+        "D": 2,
+        "E": 163,
+        "F": 32,
+        "H": 58,
+        "L": 220,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 1288,
+        "DE": 675,
+        "HL": 15068
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000003_frame_003152_wram.bin": "60f5879b66792d79eb050dd30a62e6e364cd60c29598a7a62f38b888f105ac3e"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000003_frame_003152_wram.bin": "60f5879b66792d79eb050dd30a62e6e364cd60c29598a7a62f38b888f105ac3e"
+        }
+      }
+    },
+    {
+      "frame": 3154,
+      "shape": 2,
+      "inputX": 1831,
+      "inputY": 680,
+      "returned": {
+        "A": 1,
+        "B": 8,
+        "C": 1,
+        "D": 2,
+        "E": 168,
+        "F": 32,
+        "H": 58,
+        "L": 214,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 2049,
+        "DE": 680,
+        "HL": 15062
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000004_frame_003154_wram.bin": "93d794660f26ba835708acd333e51b6626e82a1de9cb76fe6685b82dbebf7467"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000004_frame_003154_wram.bin": "93d794660f26ba835708acd333e51b6626e82a1de9cb76fe6685b82dbebf7467"
+        }
+      }
+    },
+    {
+      "frame": 3156,
+      "shape": 2,
+      "inputX": 1827,
+      "inputY": 680,
+      "returned": {
+        "A": 16,
+        "B": 4,
+        "C": 16,
+        "D": 2,
+        "E": 172,
+        "F": 32,
+        "H": 58,
+        "L": 222,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 1040,
+        "DE": 684,
+        "HL": 15070
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000005_frame_003156_wram.bin": "1947d1efebc25e2663448eae03e59ff8aeea91878f9a3002c7823941c1c4be86"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000005_frame_003156_wram.bin": "1947d1efebc25e2663448eae03e59ff8aeea91878f9a3002c7823941c1c4be86"
+        }
+      }
+    },
+    {
+      "frame": 3158,
+      "shape": 2,
+      "inputX": 1823,
+      "inputY": 688,
+      "returned": {
+        "A": 1,
+        "B": 8,
+        "C": 1,
+        "D": 2,
+        "E": 176,
+        "F": 32,
+        "H": 58,
+        "L": 214,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 2049,
+        "DE": 688,
+        "HL": 15062
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000006_frame_003158_wram.bin": "45b4912ccc41d4369b582b215e9ca9154fb438ee4e6bb15a405002437e0c1f1f"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000006_frame_003158_wram.bin": "45b4912ccc41d4369b582b215e9ca9154fb438ee4e6bb15a405002437e0c1f1f"
+        }
+      }
+    },
+    {
+      "frame": 3160,
+      "shape": 2,
+      "inputX": 1818,
+      "inputY": 688,
+      "returned": {
+        "A": 32,
+        "B": 3,
+        "C": 32,
+        "D": 2,
+        "E": 181,
+        "F": 32,
+        "H": 58,
+        "L": 224,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 800,
+        "DE": 693,
+        "HL": 15072
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000007_frame_003160_wram.bin": "b62640ff650c99634cc8b68695ff847876569e0ddee46931b298c25dceda4ffb"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000007_frame_003160_wram.bin": "b62640ff650c99634cc8b68695ff847876569e0ddee46931b298c25dceda4ffb"
+        }
+      }
+    },
+    {
+      "frame": 3336,
+      "shape": 3,
+      "inputX": 1415,
+      "inputY": 688,
+      "returned": {
+        "A": 1,
+        "B": 1,
+        "C": 1,
+        "D": 2,
+        "E": 183,
+        "F": 32,
+        "H": 58,
+        "L": 244,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 257,
+        "DE": 695,
+        "HL": 15092
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000008_frame_003336_wram.bin": "73f609d527b4f611eedd8cb4e29cc4c09f4ce8ba8d2e13f580605bbc2b6ca357"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000008_frame_003336_wram.bin": "73f609d527b4f611eedd8cb4e29cc4c09f4ce8ba8d2e13f580605bbc2b6ca357"
+        }
+      }
+    },
+    {
+      "frame": 3338,
+      "shape": 3,
+      "inputX": 1411,
+      "inputY": 688,
+      "returned": {
+        "A": 16,
+        "B": 5,
+        "C": 16,
+        "D": 2,
+        "E": 179,
+        "F": 32,
+        "H": 58,
+        "L": 236,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 1296,
+        "DE": 691,
+        "HL": 15084
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000009_frame_003338_wram.bin": "c75c419a46e8ee5ef2b3f736032e0e23c68ca4f5df90acae41f7a00b3e15141b"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000009_frame_003338_wram.bin": "c75c419a46e8ee5ef2b3f736032e0e23c68ca4f5df90acae41f7a00b3e15141b"
+        }
+      }
+    },
+    {
+      "frame": 3340,
+      "shape": 3,
+      "inputX": 1406,
+      "inputY": 680,
+      "returned": {
+        "A": 2,
+        "B": 2,
+        "C": 2,
+        "D": 2,
+        "E": 174,
+        "F": 32,
+        "H": 58,
+        "L": 242,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 514,
+        "DE": 686,
+        "HL": 15090
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000010_frame_003340_wram.bin": "ba6526cd0b352561f0dec3cccb305e5f1d1c4d2bdf2d2cc35227121cab2e9140"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000010_frame_003340_wram.bin": "ba6526cd0b352561f0dec3cccb305e5f1d1c4d2bdf2d2cc35227121cab2e9140"
+        }
+      }
+    },
+    {
+      "frame": 3342,
+      "shape": 3,
+      "inputX": 1402,
+      "inputY": 680,
+      "returned": {
+        "A": 32,
+        "B": 6,
+        "C": 32,
+        "D": 2,
+        "E": 170,
+        "F": 32,
+        "H": 58,
+        "L": 234,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 1568,
+        "DE": 682,
+        "HL": 15082
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000011_frame_003342_wram.bin": "0c1a95aa63e3a87f73eb542a4dd54e85703ba434237068ca0ce0d07ceb7f2ada"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000011_frame_003342_wram.bin": "0c1a95aa63e3a87f73eb542a4dd54e85703ba434237068ca0ce0d07ceb7f2ada"
+        }
+      }
+    },
+    {
+      "frame": 3344,
+      "shape": 3,
+      "inputX": 1397,
+      "inputY": 672,
+      "returned": {
+        "A": 4,
+        "B": 3,
+        "C": 4,
+        "D": 2,
+        "E": 165,
+        "F": 32,
+        "H": 58,
+        "L": 240,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 772,
+        "DE": 677,
+        "HL": 15088
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000012_frame_003344_wram.bin": "f098e1fa067cd1b5357026acc8084f7221ed3e0260e9aca4bc988dfce243a42e"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000012_frame_003344_wram.bin": "f098e1fa067cd1b5357026acc8084f7221ed3e0260e9aca4bc988dfce243a42e"
+        }
+      }
+    },
+    {
+      "frame": 3346,
+      "shape": 3,
+      "inputX": 1393,
+      "inputY": 672,
+      "returned": {
+        "A": 64,
+        "B": 7,
+        "C": 64,
+        "D": 2,
+        "E": 161,
+        "F": 32,
+        "H": 58,
+        "L": 232,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 1856,
+        "DE": 673,
+        "HL": 15080
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000013_frame_003346_wram.bin": "465e4c064e1085b11f15e81d21cc1a99f0b8c91932a8728052869a1a6097834c"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000013_frame_003346_wram.bin": "465e4c064e1085b11f15e81d21cc1a99f0b8c91932a8728052869a1a6097834c"
+        }
+      }
+    },
+    {
+      "frame": 3348,
+      "shape": 3,
+      "inputX": 1389,
+      "inputY": 664,
+      "returned": {
+        "A": 4,
+        "B": 3,
+        "C": 4,
+        "D": 2,
+        "E": 157,
+        "F": 32,
+        "H": 58,
+        "L": 240,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 772,
+        "DE": 669,
+        "HL": 15088
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000014_frame_003348_wram.bin": "e2782e45b983873d8e04d6136ff06c8368dcd12176720dc80e201b539d41668d"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000014_frame_003348_wram.bin": "e2782e45b983873d8e04d6136ff06c8368dcd12176720dc80e201b539d41668d"
+        }
+      }
+    },
+    {
+      "frame": 3350,
+      "shape": 3,
+      "inputX": 1385,
+      "inputY": 664,
+      "returned": {
+        "A": 64,
+        "B": 7,
+        "C": 64,
+        "D": 2,
+        "E": 153,
+        "F": 32,
+        "H": 58,
+        "L": 232,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 1856,
+        "DE": 665,
+        "HL": 15080
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000015_frame_003350_wram.bin": "2d04b6f1c24940d9baef355e68d8998e9cb655747cdcb59233299c5830acb2b1"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000015_frame_003350_wram.bin": "2d04b6f1c24940d9baef355e68d8998e9cb655747cdcb59233299c5830acb2b1"
+        }
+      }
+    },
+    {
+      "frame": 3428,
+      "shape": 2,
+      "inputX": 1223,
+      "inputY": 664,
+      "returned": {
+        "A": 1,
+        "B": 8,
+        "C": 1,
+        "D": 2,
+        "E": 152,
+        "F": 32,
+        "H": 58,
+        "L": 214,
+        "PC": 26244,
+        "SP": 51767,
+        "BC": 2049,
+        "DE": 664,
+        "HL": 15062
+      },
+      "entryEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-entry-01",
+        "sha256": {
+          "trace.tsv": "08d69dcfefba12e70ab3efba94cce9d8b97f0d4483cee1dd42e3ed0788e12e01",
+          "watch_000016_frame_003428_wram.bin": "c9126f6c503ce3774d1bfe926d4ac8e928ef8da7e2d3ebe6f9c9489b23895d23"
+        }
+      },
+      "returnEvidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-mask-return-01",
+        "sha256": {
+          "trace.tsv": "715a72ac1872276b575a794c7b64e10af4fcdfe2201e060f3823b70f9616fea8",
+          "watch_000016_frame_003428_wram.bin": "c9126f6c503ce3774d1bfe926d4ac8e928ef8da7e2d3ebe6f9c9489b23895d23"
+        }
+      }
+    }
+  ],
+  "naturalVertical": [
+    {
+      "frame": 3146,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "worldX": 1912,
+      "worldY": 728,
+      "activePlane": 0,
+      "returned": {
+        "A": 1,
+        "B": 7,
+        "C": 56,
+        "D": 2,
+        "E": 216,
+        "F": 128,
+        "H": 2,
+        "L": 216,
+        "PC": 16686,
+        "SP": 51773,
+        "BC": 1848,
+        "DE": 728,
+        "HL": 728
+      },
+      "returnedFlags": {
+        "D7CC": 0,
+        "D7CD": 0,
+        "D7CE": 0,
+        "D7D1": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-solver-return-01",
+        "sha256": {
+          "trace.tsv": "fbb621a6f45b466de9a07707dda93669ec016cb396da4198ac0179fc26663a46",
+          "watch_000003_frame_003146_wram.bin": "9e83a6ccde419f487e2356e0924cf5fbacb300dc8d99a9feff32dc1d4aab6a2e"
+        }
+      }
+    },
+    {
+      "frame": 3148,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "worldX": 1908,
+      "worldY": 728,
+      "activePlane": 0,
+      "returned": {
+        "A": 2,
+        "B": 7,
+        "C": 52,
+        "D": 2,
+        "E": 219,
+        "F": 0,
+        "H": 2,
+        "L": 219,
+        "PC": 16686,
+        "SP": 51773,
+        "BC": 1844,
+        "DE": 731,
+        "HL": 731
+      },
+      "returnedFlags": {
+        "D7CC": 0,
+        "D7CD": 0,
+        "D7CE": 0,
+        "D7D1": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-solver-return-01",
+        "sha256": {
+          "trace.tsv": "fbb621a6f45b466de9a07707dda93669ec016cb396da4198ac0179fc26663a46",
+          "watch_000006_frame_003148_wram.bin": "3843392ee19170ee01e7157c7a2c685bfa5faf52105d8c9674df2a7419812650"
+        }
+      }
+    },
+    {
+      "frame": 3150,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "worldX": 1904,
+      "worldY": 731,
+      "activePlane": 0,
+      "returned": {
+        "A": 2,
+        "B": 7,
+        "C": 48,
+        "D": 2,
+        "E": 223,
+        "F": 0,
+        "H": 2,
+        "L": 223,
+        "PC": 16686,
+        "SP": 51773,
+        "BC": 1840,
+        "DE": 735,
+        "HL": 735
+      },
+      "returnedFlags": {
+        "D7CC": 0,
+        "D7CD": 0,
+        "D7CE": 0,
+        "D7D1": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-solver-return-01",
+        "sha256": {
+          "trace.tsv": "fbb621a6f45b466de9a07707dda93669ec016cb396da4198ac0179fc26663a46",
+          "watch_000009_frame_003150_wram.bin": "aa008a12a5124f14f9cb9b9e603a58aea17b6d46ef4652abf4aa56b7c5ecf61e"
+        }
+      }
+    },
+    {
+      "frame": 3152,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "worldX": 1900,
+      "worldY": 735,
+      "activePlane": 0,
+      "returned": {
+        "A": 2,
+        "B": 7,
+        "C": 44,
+        "D": 2,
+        "E": 227,
+        "F": 0,
+        "H": 2,
+        "L": 227,
+        "PC": 16686,
+        "SP": 51773,
+        "BC": 1836,
+        "DE": 739,
+        "HL": 739
+      },
+      "returnedFlags": {
+        "D7CC": 0,
+        "D7CD": 0,
+        "D7CE": 0,
+        "D7D1": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-solver-return-01",
+        "sha256": {
+          "trace.tsv": "fbb621a6f45b466de9a07707dda93669ec016cb396da4198ac0179fc26663a46",
+          "watch_000012_frame_003152_wram.bin": "60f5879b66792d79eb050dd30a62e6e364cd60c29598a7a62f38b888f105ac3e"
+        }
+      }
+    },
+    {
+      "frame": 3154,
+      "level": 1,
+      "heightReductionD812": 32,
+      "maximumX": 2175,
+      "maximumY": 767,
+      "worldX": 1895,
+      "worldY": 739,
+      "activePlane": 0,
+      "returned": {
+        "A": 2,
+        "B": 7,
+        "C": 39,
+        "D": 2,
+        "E": 232,
+        "F": 0,
+        "H": 2,
+        "L": 232,
+        "PC": 16686,
+        "SP": 51773,
+        "BC": 1831,
+        "DE": 744,
+        "HL": 744
+      },
+      "returnedFlags": {
+        "D7CC": 0,
+        "D7CD": 0,
+        "D7CE": 0,
+        "D7D1": 0
+      },
+      "evidence": {
+        "capture": "TestOutput/gbc-bizhawk/thps3-collision-solver-return-01",
+        "sha256": {
+          "trace.tsv": "fbb621a6f45b466de9a07707dda93669ec016cb396da4198ac0179fc26663a46",
+          "watch_000015_frame_003154_wram.bin": "93d794660f26ba835708acd333e51b6626e82a1de9cb76fe6685b82dbebf7467"
+        }
+      }
+    }
+  ]
+}

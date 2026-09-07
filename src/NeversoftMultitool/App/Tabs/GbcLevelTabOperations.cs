@@ -1,0 +1,66 @@
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Rendering.Level2d;
+
+namespace NeversoftMultitool;
+
+/// <summary>One 2D row per verified cartridge level, with no synthetic mesh counts.</summary>
+internal static class GbcLevelTabOperations
+{
+    public static void ExportPng(MeshFileEntry entry, Level2dLayer layer, string target,
+        CancellationToken token = default)
+    {
+        var level = entry.GbcLevelSource
+            ?? throw new ArgumentException("Entry is not a source-bound GBC level", nameof(entry));
+        var sourcePath = entry.Source.FileSystemPath ?? (entry.Source as ArchiveAssetSource)?.Backend.ArchivePath;
+        using var heldSource = sourcePath == null ? null : new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (entry.Source.FileSystemPath != null && heldSource != null &&
+            Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(heldSource)) != level.RomSha256)
+            throw new InvalidDataException("GBC cartridge changed after the level was scanned");
+        var sources = new List<string?> { sourcePath };
+        if (sourcePath != null)
+        {
+            long bytes = 0;
+            foreach (var adjacent in Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(sourcePath))!))
+            {
+                token.ThrowIfCancellationRequested();
+                bytes += new FileInfo(adjacent).Length;
+                if (sources.Count >= 4096 || bytes > 128 * 1024 * 1024)
+                    throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+                sources.Add(adjacent);
+            }
+        }
+        level.WritePng(layer, target, sources, token);
+    }
+
+    public static List<MeshFileEntry> Scan(AssetSource source, string displayPath, string rootDir,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            if (source.FileSystemPath is { } path && new FileInfo(path).Length is not (1048576 or 2097152))
+                return [];
+            if (source is ArchiveAssetSource archive && archive.Entry.Size is not (1048576 or 2097152))
+                return [];
+            var rom = source.ReadBytes();
+            if (!GbcLevel2dSource.IsSupported(rom)) return [];
+            var levels = GbcLevel2dSource.LoadLevels(rom, token);
+            var parent = string.IsNullOrEmpty(rootDir) ? displayPath : Path.GetRelativePath(rootDir, displayPath);
+            return levels.Select(level => new MeshFileEntry
+            {
+                FileName = level.EntryName,
+                FilePath = $"{displayPath}::{level.EntryName}",
+                RelativePath = $"{parent}::{level.DisplayName}",
+                Format = $"{level.TitleLabel} GBC Level",
+                ObjectCount = 0,
+                MeshCount = 0,
+                Source = source,
+                GbcLevelSource = level
+            }).ToList();
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+}
