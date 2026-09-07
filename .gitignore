@@ -90,6 +90,7 @@ tools/*
 !tools/reverse-engineering/
 !tools/safedisc/
 !tools/validation/
+!tools/scripts/
 !tools/vendor/
 
 # Build/runtime noise inside retained tools.
@@ -119,3 +120,8 @@ tools/vendor/bizhawk/*
 !tools/vendor/bizhawk-nds/
 tools/vendor/bizhawk-nds/*
 !tools/vendor/bizhawk-nds/README.md
+
+# Optional independent DSP PCM oracle: retain acquisition instructions, not binaries.
+!tools/vendor/vgmstream/
+tools/vendor/vgmstream/*
+!tools/vendor/vgmstream/README.md
