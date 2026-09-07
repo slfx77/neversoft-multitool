@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Numerics;
-using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using ParsedXbxScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 
@@ -51,7 +50,7 @@ public sealed class PspLevelFile
     /// <summary>Exact container, command-list, and primitive-stream counts.</summary>
     public PspLevelSummary Summary { get; }
 
-    /// <summary>Decoded base levels of the embedded GE texture resources.</summary>
+    /// <summary>Embedded GE texture resources with every authored mip image.</summary>
     public IReadOnlyList<PspLevelTexture> Textures { get; }
 
     /// <summary>Returns an embedded base-level texture as PNG for the shared exporter.</summary>
@@ -566,7 +565,14 @@ public sealed class PspLevelFile
             }
 
             var rowBytes = Align16(checked((bufferWidth * bpp + 7) / 8));
-            var encodedBytes = checked(rowBytes * height);
+            // GE tiles remain 16 bytes by eight rows even when an authored
+            // mip is shorter than eight rows. Wide short images can sample
+            // beyond rowBytes * height; only this texture blob may supply
+            // those bytes, never the following boxes or vertex data.
+            var logicalRowBytes = checked((width * bpp + 7) / 8);
+            var sampledBytes = checked(PspGeTextureDecoder.SwizzledByteOffset(
+                logicalRowBytes - 1, height - 1, rowBytes) + 1);
+            var encodedBytes = Math.Max(checked(rowBytes * height), sampledBytes);
             EnsureBlobRange(
                 state.TexturePointers[level], encodedBytes, textureBlobBytes,
                 $"GE list {listStart} mip {level}");
@@ -597,44 +603,39 @@ public sealed class PspLevelFile
         bool buildPixels,
         int listStart)
     {
-        var baseLevel = key.Levels[0];
-        var packed = blob.Slice(CheckedInt(baseLevel.Pointer, "texture pointer"), baseLevel.EncodedBytes);
-        var linear = GeUnswizzle(packed, baseLevel.RowBytes, baseLevel.Height);
         var palette = blob.Slice(CheckedInt(key.PalettePointer, "palette pointer"), key.PaletteBytes);
         var paletteEntries = key.PaletteBytes / 4;
-        byte[]? rgba = buildPixels
-            ? new byte[checked(baseLevel.Width * baseLevel.Height * 4)]
-            : null;
-
-        for (var y = 0; y < baseLevel.Height; y++)
+        var mipLevels = new PspGeMeshTextureMip[key.Levels.Length];
+        for (var mip = 0; mip < key.Levels.Length; mip++)
         {
-            var row = y * baseLevel.RowBytes;
-            for (var x = 0; x < baseLevel.Width; x++)
+            var level = key.Levels[mip];
+            var packed = blob.Slice(CheckedInt(level.Pointer, "texture pointer"), level.EncodedBytes);
+            byte[]? rgba = buildPixels
+                ? new byte[checked(level.Width * level.Height * 4)]
+                : null;
+
+            // Inspection validates the same sampled indices without creating
+            // decoded image arrays. Do not generate lower levels from mip zero.
+            for (var y = 0; y < level.Height; y++)
+            for (var x = 0; x < level.Width; x++)
             {
-                var index = key.PixelFormat == 5
-                    ? linear[row + x]
-                    : (x & 1) == 0
-                        ? linear[row + (x >> 1)] & 0xF
-                        : linear[row + (x >> 1)] >> 4;
+                var xByte = key.PixelFormat == 5 ? x : x / 2;
+                var value = packed[PspGeTextureDecoder.SwizzledByteOffset(xByte, y, level.RowBytes)];
+                var index = key.PixelFormat == 5 ? value : (value >> ((x & 1) * 4)) & 15;
                 if (index >= paletteEntries)
                 {
                     throw new InvalidDataException(
-                        $"PSP level GE list {listStart} pixel index {index} exceeds its " +
+                        $"PSP level GE list {listStart} mip {mip} pixel index {index} exceeds its " +
                         $"{paletteEntries}-entry palette");
                 }
 
                 if (rgba != null)
-                    palette.Slice(index * 4, 4).CopyTo(rgba.AsSpan((y * baseLevel.Width + x) * 4, 4));
+                    palette.Slice(index * 4, 4).CopyTo(rgba.AsSpan((y * level.Width + x) * 4, 4));
             }
+            mipLevels[mip] = new PspGeMeshTextureMip(level.Width, level.Height, rgba);
         }
 
-        return new PspLevelTexture(
-            checksum,
-            baseLevel.Width,
-            baseLevel.Height,
-            key.PixelFormat,
-            key.Levels.Length,
-            rgba);
+        return new PspLevelTexture(checksum, key.PixelFormat, mipLevels);
     }
 
     private static PrimitiveParseResult ParsePrimitiveStreams(
@@ -907,33 +908,6 @@ public sealed class PspLevelFile
             NoBfc = !descriptor.CullEnabled,
             Passes = passes
         };
-    }
-
-    private static byte[] GeUnswizzle(ReadOnlySpan<byte> swizzled, int stride, int rows)
-    {
-        if ((stride & 15) != 0 || stride <= 0 || rows <= 0
-            || swizzled.Length != checked(stride * rows))
-        {
-            throw new InvalidDataException("PSP level GE swizzle dimensions are inconsistent");
-        }
-
-        var linear = new byte[swizzled.Length];
-        var source = 0;
-        for (var blockY = 0; blockY < rows; blockY += 8)
-        {
-            var rowsInBlock = Math.Min(8, rows - blockY);
-            for (var blockX = 0; blockX < stride; blockX += 16)
-            for (var row = 0; row < rowsInBlock; row++)
-            {
-                swizzled.Slice(source, 16)
-                    .CopyTo(linear.AsSpan((blockY + row) * stride + blockX, 16));
-                source += 16;
-            }
-        }
-
-        if (source != swizzled.Length)
-            throw new InvalidDataException("PSP level GE swizzle walk did not consume its mip");
-        return linear;
     }
 
     private static bool IsSupportedTextureCommand(byte command)
@@ -1274,40 +1248,27 @@ public readonly record struct PspLevelSummary(
 
 public sealed class PspLevelTexture
 {
-    private readonly Lazy<byte[]>? _pngBytes;
-
     internal PspLevelTexture(
         uint checksum,
-        int width,
-        int height,
         int pixelFormat,
-        int mipCount,
-        byte[]? rgba)
+        PspGeMeshTextureMip[] mipLevels)
     {
+        if (mipLevels.Length is < 1 or > 4)
+            throw new ArgumentException("A PSP level texture must have one to four authored levels", nameof(mipLevels));
         Checksum = checksum;
-        Width = width;
-        Height = height;
         PixelFormat = pixelFormat;
-        MipCount = mipCount;
-        Rgba = rgba;
-        if (rgba != null)
-        {
-            _pngBytes = new Lazy<byte[]>(
-                () => ImageWriter.WritePngToMemory(width, height, rgba),
-                LazyThreadSafetyMode.ExecutionAndPublication);
-        }
+        MipLevels = Array.AsReadOnly((PspGeMeshTextureMip[])mipLevels.Clone());
     }
 
     public uint Checksum { get; }
-    public int Width { get; }
-    public int Height { get; }
+    public int Width => MipLevels[0].Width;
+    public int Height => MipLevels[0].Height;
     public int PixelFormat { get; }
-    public int MipCount { get; }
-    public byte[]? Rgba { get; }
+    public int MipCount => MipLevels.Count;
+    public byte[]? Rgba => MipLevels[0].Rgba;
 
-    internal byte[] GetPngBytes()
-    {
-        return _pngBytes?.Value
-               ?? throw new InvalidOperationException("This inspected PSP level did not retain texture pixels");
-    }
+    /// <summary>Source-authored GE slot order, including the unchanged portable base image.</summary>
+    public IReadOnlyList<PspGeMeshTextureMip> MipLevels { get; }
+
+    internal byte[] GetPngBytes() => MipLevels[0].GetPngBytes();
 }

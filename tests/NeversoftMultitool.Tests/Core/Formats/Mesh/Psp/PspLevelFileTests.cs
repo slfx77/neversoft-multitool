@@ -66,6 +66,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
         var route = MeshTypeDetector.DetectFromBytes("synthetic.psp_level", data, data.Length);
         Assert.True(route.IsSupported, route.UnsupportedReason);
         Assert.Equal(MeshFileKind.XbxScene, route.Kind);
+        Assert.Equal(ModelSourceKind.XbxScene, MeshTypeDetector.ToSourceKind(route.Kind));
         Assert.Equal("PSP Level (static world; objects omitted)", route.DisplayFormat);
         Assert.True(MeshTypeDetector.ReportsPartialSupport(route));
 

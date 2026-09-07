@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Qb;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
@@ -207,6 +208,36 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
             Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(glb, 0, 4));
             Assert.True(glb.Length > 100_000);
         }
+    }
+
+    [CorpusFact]
+    public void Corpus_CompositionRejectsLaterPreparedRigBeforeGeometryWriter()
+    {
+        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
+        var path = Path.Combine(
+            BuildDatap(RemixBuild), "levels", "tr", "tr.psp_level");
+        Assert.SkipWhen(!File.Exists(path), "THUG2 Remix training level is not available");
+        var source = new FileSystemAssetSource(path);
+
+        // A rejected provenance must be filtered before the writer touches the
+        // prepared object. The null bone sentinel makes a call-site bypass fail.
+        var document = new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "tr",
+            SourceKind = ModelSourceKind.XbxScene,
+            PreparedSkeleton = new Ps2Skeleton
+            {
+                Version = 2,
+                Flags = 0,
+                Bones = null!
+            },
+            PreparedSkeletonSourceName = "human.ske.ps3"
+        });
+
+        Assert.Single(document.NativeMetadata.OfType<PspLevelCompositionMetadata>());
+        Assert.Empty(document.Skeletons);
     }
 
     [CorpusFact]
