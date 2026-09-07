@@ -1,0 +1,158 @@
+{
+  "romSha256": "9b3505986288ff7f7648472e3caa555c044ec1f6b0e8f656f64811fd65b489a3",
+  "records": [
+    {
+      "index": 0,
+      "sourceOffset": 2009296,
+      "requestedBytes": 2048,
+      "consumedBytes": 1854,
+      "headerValue": 1852,
+      "decodedBytes": 2048,
+      "decodedSha256": "2795ca8d1ad345094fc1ffea4f9d334d877bb30adeb6a0b98bdb2d35db7d92ee"
+    },
+    {
+      "index": 1,
+      "sourceOffset": 327680,
+      "requestedBytes": 784,
+      "consumedBytes": 253,
+      "headerValue": 44862,
+      "decodedBytes": 784,
+      "decodedSha256": "e27930a6a2ccab31b2916c1dd74f581bf7da97f8f1d23a75987a5c66c820c5ce"
+    },
+    {
+      "index": 2,
+      "sourceOffset": 328464,
+      "requestedBytes": 1488,
+      "consumedBytes": 463,
+      "headerValue": 65535,
+      "decodedBytes": 1491,
+      "decodedSha256": "b5bd8daf77244347acdf52e85a38bd73e255948ff8b976d2a9add4b775ba0439"
+    },
+    {
+      "index": 3,
+      "sourceOffset": 2011150,
+      "requestedBytes": 960,
+      "consumedBytes": 493,
+      "headerValue": 491,
+      "decodedBytes": 960,
+      "decodedSha256": "c4b08094679bba8e01596ad03d5af1ff6569d435a2a9199f0d49d777c0ecd809"
+    },
+    {
+      "index": 4,
+      "sourceOffset": 2027616,
+      "requestedBytes": 544,
+      "consumedBytes": 326,
+      "headerValue": 324,
+      "decodedBytes": 544,
+      "decodedSha256": "c9821918dbec967880bda03d3d6b701b7a5f338ac5198c459ff3377270c74696"
+    },
+    {
+      "index": 5,
+      "sourceOffset": 2027942,
+      "requestedBytes": 480,
+      "consumedBytes": 247,
+      "headerValue": 245,
+      "decodedBytes": 480,
+      "decodedSha256": "599fa99c116d54749a6abd0b1d0b567f6dd70243a16db85c7c9419ef96a4a559"
+    },
+    {
+      "index": 6,
+      "sourceOffset": 2028189,
+      "requestedBytes": 512,
+      "consumedBytes": 279,
+      "headerValue": 277,
+      "decodedBytes": 512,
+      "decodedSha256": "91bd0cec827d409b7300274ad4e93b5419d37eae83ba514b91e8a2736adee009"
+    },
+    {
+      "index": 7,
+      "sourceOffset": 2028468,
+      "requestedBytes": 480,
+      "consumedBytes": 226,
+      "headerValue": 224,
+      "decodedBytes": 480,
+      "decodedSha256": "5f33ef20fb33a053aa4596d5f4893f67c3124297cf46d2c3796e2e82a5febafa"
+    },
+    {
+      "index": 8,
+      "sourceOffset": 2028694,
+      "requestedBytes": 448,
+      "consumedBytes": 242,
+      "headerValue": 240,
+      "decodedBytes": 448,
+      "decodedSha256": "38e0a42adf77ca05669aea3d0ecca1e24110c1403bedfa745d6b073341ecb317"
+    },
+    {
+      "index": 9,
+      "sourceOffset": 2028936,
+      "requestedBytes": 288,
+      "consumedBytes": 167,
+      "headerValue": 165,
+      "decodedBytes": 288,
+      "decodedSha256": "7b2581156bf8b7cf505666976d40b895f4afd5d3c60525080fca8ff94c5ebee6"
+    },
+    {
+      "index": 10,
+      "sourceOffset": 2029103,
+      "requestedBytes": 448,
+      "consumedBytes": 216,
+      "headerValue": 214,
+      "decodedBytes": 448,
+      "decodedSha256": "557580a3a752f339b54670b486f8d2dd03fbe83c16c0bd6d853abe1d9386b526"
+    },
+    {
+      "index": 11,
+      "sourceOffset": 2029319,
+      "requestedBytes": 416,
+      "consumedBytes": 253,
+      "headerValue": 251,
+      "decodedBytes": 416,
+      "decodedSha256": "611bb098ba8084f20ff45efe8848c8e26a4547956abb2a563a14a15e3df775c3"
+    },
+    {
+      "index": 12,
+      "sourceOffset": 2029572,
+      "requestedBytes": 608,
+      "consumedBytes": 383,
+      "headerValue": 420,
+      "decodedBytes": 609,
+      "decodedSha256": "335855b7ecc2acdec706be2fb65ecfe961db556391d63b13e8bebd8a69aeed65"
+    },
+    {
+      "index": 13,
+      "sourceOffset": 2029994,
+      "requestedBytes": 512,
+      "consumedBytes": 232,
+      "headerValue": 230,
+      "decodedBytes": 512,
+      "decodedSha256": "b88b3af8754775029c3009be64cd9905e57a7ecec46815e9d7249fbd1c30a3e0"
+    },
+    {
+      "index": 14,
+      "sourceOffset": 2030226,
+      "requestedBytes": 416,
+      "consumedBytes": 268,
+      "headerValue": 266,
+      "decodedBytes": 416,
+      "decodedSha256": "f8af8adb2fe592f1f8c7ef8847c4594854230391950afdd61a8c63161801463b"
+    },
+    {
+      "index": 15,
+      "sourceOffset": 2030494,
+      "requestedBytes": 416,
+      "consumedBytes": 229,
+      "headerValue": 227,
+      "decodedBytes": 416,
+      "decodedSha256": "d61dc0d7092b1d026edaaee7ac712edc66f2adfd1bd986b4486297cbe288f903"
+    },
+    {
+      "index": 16,
+      "sourceOffset": 2030723,
+      "requestedBytes": 384,
+      "consumedBytes": 216,
+      "headerValue": 214,
+      "decodedBytes": 384,
+      "decodedSha256": "42970d5bafbc8fcb14cdd7588ff894f0b11b949ebf6de2f74d9e62ca80b5b966"
+    }
+  ]
+}
