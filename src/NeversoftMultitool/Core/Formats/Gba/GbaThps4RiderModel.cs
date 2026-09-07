@@ -150,6 +150,55 @@ public static class GbaThps4RiderModel
     }
 
     /// <summary>
+    ///     Validates an already decompressed S3D version-6 model, independently of
+    ///     the cartridge directory. SourceOffset is provenance only, so named
+    ///     containers such as Zodiac's modldata bank need no fabricated ROM.
+    ///     The supplied array is retained by the returned model.
+    /// </summary>
+    public static ModelInfo? TryParsePayload(byte[] data, int index = 0, uint sourceOffset = 0,
+        bool compressed = false)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (index < 0 || !HasTag(data))
+            return null;
+
+        // Bound all arithmetic before passing the payload to the common model
+        // validator, whose original callers supplied ROM-derived section bounds.
+        var stride = ReadU32(data, 4);
+        var ticks = ReadU32(data, 8);
+        var clips = ReadU32(data, 12);
+        var remap = ReadU32(data, 24);
+        var clipTable = ReadU32(data, 28);
+        var pose = ReadU32(data, 36);
+        if (stride == 0 || stride > data.Length || ticks == 0 || ticks > data.Length / 2
+            || clips > 0x10000 || remap < HeaderSize || pose < HeaderSize || pose >= remap
+            || (ulong)remap + 2UL * ticks != clipTable
+            || (((ulong)clipTable + 4UL * clips + 3) & ~3UL) != (ulong)data.Length)
+            return null;
+        for (var part = 0; part < MaxParts; part++)
+        {
+            var staticOffset = ReadU32(data, (10 + part) * 4);
+            var frameOffset = ReadU32(data, (14 + part) * 4);
+            if (frameOffset > stride || staticOffset > pose
+                || (staticOffset != 0 && (staticOffset < HeaderSize
+                    || (ulong)staticOffset + 3UL * data[16 + part] > pose)))
+                return null;
+        }
+        var extra = ReadU32(data, 72);
+        if (extra > data.Length)
+            return null;
+        for (var clip = 0; clip < clips; clip++)
+        {
+            var at = (int)clipTable + clip * 4;
+            var first = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(at, 2));
+            var count = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(at + 2, 2));
+            if ((uint)first + count > ticks)
+                return null;
+        }
+        return TryClose(index, sourceOffset, compressed, data);
+    }
+
+    /// <summary>
     ///     Locates and closes the complex, or null when this ROM does not carry it
     ///     (only THPS4 GBA does; THPS2's skater, THPS3's rider and Downhill Jam's
     ///     are different containers and their carts decline here).

@@ -127,6 +127,24 @@ engine appears in the **Audio** tab as a bank of songs and samples. The
 Downhill Jam course/rider exporters currently have dedicated CLI routes rather
 than desktop-tab integration.
 
+## Occlusion chain correction from the Zodiac port
+
+Static tracing of Zodiac THPS4 confirms that each signed map entry starts a
+12-byte object chain, terminated by nonzero object byte `+5`. Byte `+4` is the
+grid row stride; unsigned bytes `+0..3` bound the drawn rectangle. The final
+chain can extend past the greatest map index: THPS4 Zoo needs object 2273 after
+start 2272, and Underground level-table entry 1 needs object 1226 after start
+1225. Raw reads stop at a bounded pool extent and reject unterminated chains.
+Element index zero remains blank regardless of its backing bytes.
+
+`inspect_gba_occlusion.py --render-hashes` independently checks all 37 levels
+and 54,645 object records across the four related cartridges. Every stored
+stride agrees with the rectangle width in this corpus. `GbaOcclusionChains.json`
+pins independently rendered RGBA for each level; synthetic tests distinguish
+explicit strides, aliased starts, early termination, negative empty entries,
+and a missing terminal before the next pool. The masks remain coverage assets;
+they do not reproduce depth-dependent runtime occlusion.
+
 ## Evidence and implementation
 
 - Visible art: [`GbaLevelImages.cs`](../../src/NeversoftMultitool/Core/Formats/Gba/GbaLevelImages.cs),

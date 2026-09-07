@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Rendering.Level2d;
@@ -147,6 +148,28 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
                         | mask.Value.Rgba[i + 1] << 8
                         | mask.Value.Rgba[i + 2] << 16);
         Assert.InRange(colours.Count, 2, 3);
+    }
+
+    [CorpusTheory]
+    [MemberData(nameof(Carts))]
+    public void EveryOcclusionChainMatchesIndependentPixelReferences(string build, string file, int expectedLevels)
+    {
+        var rom = Load(build, file);
+        Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
+        Assert.NotNull(paths.GoldenFilesDir);
+        using var reference = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "GbaOcclusionChains.json")));
+        var cart = reference.RootElement.EnumerateArray().Single(cart => cart.GetProperty("file").GetString() == file);
+        var expected = cart.GetProperty("levels").EnumerateArray().ToArray();
+        var levels = GbaLaterLevelArt.FindLevels(rom);
+        Assert.Equal(expectedLevels, levels.Count);
+        Assert.Equal(expectedLevels, expected.Length);
+        foreach (var level in levels)
+        {
+            var mask = GbaLaterLevelArt.RenderOcclusionMask(rom, level);
+            Assert.NotNull(mask);
+            Assert.Equal(expected[level.Index].GetProperty("rgba_sha256").GetString(),
+                Convert.ToHexStringLower(SHA256.HashData(mask.Value.Rgba)));
+        }
     }
 
     /// <summary>

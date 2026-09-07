@@ -44,10 +44,12 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     <para><b>Placement.</b> The parent level record states the level's pixel size
 ///     as a u16 pair scaled by 8, and the map is that size in <b>64-pixel cells</b>
 ///     (the loader computes the width as <c>(pixelWidth + 32) / 64</c>). The map is
-///     an array of u16 <b>run starts</b>: its non-empty entries are strictly
-///     increasing from 0 to <c>objectCount - 1</c>, so cell <c>c</c> owns objects
-///     <c>map[c]</c> up to the next non-empty cell's value, which partitions the
-///     object table exactly. <c>0xFFFF</c> marks an empty cell.</para>
+///     an array of signed u16 <b>run starts</b>, with negative entries empty.
+///     Each cell's object chain ends after the first record whose byte +5 is
+///     nonzero. The final chain can extend past the highest map index. Object
+///     byte +4 is the grid row stride, and bytes +0..3 are unsigned bounds.
+///     Static consumer tracing in the Zodiac THPS4 port and a census of all 37
+///     later-cart levels establish this shared record shape.</para>
 ///
 /// </summary>
 public static class GbaLaterLevelArt
@@ -63,7 +65,7 @@ public static class GbaLaterLevelArt
     private const int MetatilePixels = 32;
     private const int ElementPixels = 16;
     private const int ObjectRecordBytes = 12;
-    private const int EmptyCell = 0xFFFF;
+    private const int MaxOcclusionObjects = 65536;
     private const int MinTableRecords = 3;
     private const int MaxImageDimension = 8192;
     private const int ColourTilePixels = 8;
@@ -94,7 +96,8 @@ public static class GbaLaterLevelArt
 
     /// <summary>The five decoded occlusion payloads of one level.</summary>
     private sealed record OcclusionPayloads(
-        byte[] Map, byte[] Objects, byte[] Grids, byte[] Metatiles, byte[] Elements);
+        byte[] Objects, byte[] Grids, byte[] Metatiles, byte[] Elements,
+        List<(int Cell, int Start, int End)> Runs);
 
     private readonly record struct ColourPlane(int Width, int Height, ushort[] Metatiles);
 
@@ -253,6 +256,9 @@ public static class GbaLaterLevelArt
     public static GbaLevelImages.GbaLevelRender? RenderOcclusionMask(
         ReadOnlySpan<byte> rom, LaterLevel level)
     {
+        if (level.MapWidth is <= 0 or > MaxImageDimension / CellPixels
+            || level.MapHeight is <= 0 or > MaxImageDimension / CellPixels)
+            return null;
         var p = ReadOcclusionPayloads(rom, level);
         if (p == null)
             return null;
@@ -268,10 +274,7 @@ public static class GbaLaterLevelArt
             rgba[i * 4 + 3] = 0xFF;
         }
 
-        var objectCount = p.Objects.Length / ObjectRecordBytes;
-        var cells = level.MapWidth * level.MapHeight;
-        var runs = ReadRuns(p.Map, cells, objectCount);
-        foreach (var (cell, start, end) in runs)
+        foreach (var (cell, start, end) in p.Runs)
         {
             var originX = cell % level.MapWidth * CellPixels;
             var originY = cell / level.MapWidth * CellPixels;
@@ -531,27 +534,31 @@ public static class GbaLaterLevelArt
     private static byte Expand5(int value) => (byte)((value << 3) | (value >> 2));
 
     /// <summary>
-    ///     The map's runs as <c>(cell, firstObject, endObject)</c>. A non-empty cell
-    ///     owns every object up to the next non-empty cell's start.
+    ///     Resolve each signed map start through the object's terminal byte. Raw
+    ///     pools have no stored length, so the caller supplies a bounded view.
+    ///     Computing each suffix once also bounds work for repeated map starts.
     /// </summary>
-    private static List<(int Cell, int Start, int End)> ReadRuns(byte[] map, int cells, int objectCount)
+    private static List<(int Cell, int Start, int End)>? ReadRuns(
+        ReadOnlySpan<byte> map, ReadOnlySpan<byte> objects)
     {
-        var starts = new List<(int Cell, int Start)>();
-        for (var c = 0; c < cells && c * 2 + 2 <= map.Length; c++)
+        var objectCount = objects.Length / ObjectRecordBytes;
+        var ends = new int[objectCount];
+        var end = 0;
+        for (var index = objectCount - 1; index >= 0; index--)
         {
-            var v = BinaryPrimitives.ReadUInt16LittleEndian(map.AsSpan(c * 2, 2));
-            if (v != EmptyCell && v < objectCount)
-                starts.Add((c, v));
+            if (objects[index * ObjectRecordBytes + 5] != 0)
+                end = index + 1;
+            ends[index] = end;
         }
 
-        var runs = new List<(int, int, int)>(starts.Count);
-        for (var i = 0; i < starts.Count; i++)
+        var runs = new List<(int, int, int)>();
+        for (var cell = 0; cell < map.Length / 2; cell++)
         {
-            var end = i + 1 < starts.Count ? starts[i + 1].Start : objectCount;
-            if (end > starts[i].Start)
-                runs.Add((starts[i].Cell, starts[i].Start, end));
+            var start = BinaryPrimitives.ReadInt16LittleEndian(map.Slice(cell * 2, 2));
+            if (start < 0) continue;
+            if (start >= objectCount || ends[start] == 0) return null;
+            runs.Add((cell, start, ends[start]));
         }
-
         return runs;
     }
 
@@ -572,7 +579,7 @@ public static class GbaLaterLevelArt
         for (var gy = 0; gy < gridH; gy++)
         for (var gx = 0; gx < gridW; gx++)
         {
-            var index = baseCell + gy * gridW + gx;
+            var index = baseCell + gy * rec[4] + gx;
             if (index < 0 || index * 2 + 2 > p.Grids.Length)
                 continue;
             var metatile = BinaryPrimitives.ReadUInt16LittleEndian(p.Grids.AsSpan(index * 2, 2));
@@ -583,7 +590,7 @@ public static class GbaLaterLevelArt
             {
                 var element = BinaryPrimitives.ReadUInt16LittleEndian(
                     p.Metatiles.AsSpan(metatile * MetatileBytes + quad * 2, 2));
-                if (element >= elementCount)
+                if (element == 0 || element >= elementCount)
                     continue;
                 var px = originX + rec[0] + gx * MetatilePixels + quad % 2 * ElementPixels;
                 var py = originY + rec[1] + gy * MetatilePixels + quad / 2 * ElementPixels;
@@ -628,22 +635,48 @@ public static class GbaLaterLevelArt
         // The elements are always compressed; every other field follows a byte of the
         // flags word. A raw field carries no length, so each is sized by whatever
         // references it, which is why they are read in dependency order: the map from
-        // the level's own cell count, the object table from the map's highest index,
+        // the level's own cell count, the object table from its terminal chains,
         // the grid pool from the furthest grid any object reaches, and the metatile
         // table from the grid pool's highest index.
         var elements = ReadCompressed(rom, rec + 0x10);
-        if (elements == null)
+        if (elements == null || elements.Length % ElementBytes != 0)
             return null;
 
         var cells = level.MapWidth * level.MapHeight;
         var map = ReadField(rom, rec, 0x00, 0x18, cells * 2);
-        if (map == null)
+        if (map == null || map.Length != cells * 2)
             return null;
 
-        var objectCount = HighestIndex(map, EmptyCell) + 1;
-        var objects = ReadField(rom, rec, 0x04, 0x19, objectCount * ObjectRecordBytes);
-        if (objects == null || objects.Length < objectCount * ObjectRecordBytes)
-            return null;
+        byte[] objects;
+        List<(int Cell, int Start, int End)>? runs;
+        if (rom[rec + 0x19] != 0)
+        {
+            var decoded = ReadCompressed(rom, rec + 4);
+            if (decoded == null || decoded.Length % ObjectRecordBytes != 0
+                || decoded.Length > MaxOcclusionObjects * ObjectRecordBytes) return null;
+            objects = decoded;
+            runs = ReadRuns(map, objects);
+        }
+        else
+        {
+            var offset = PointerToOffset(rom, rec + 4);
+            if (offset < 0) return null;
+            // Stop at the nearest other referenced pool: a missing terminal must
+            // not wander into the grids, elements or depth-profile data.
+            var limit = Math.Min(rom.Length, offset + MaxOcclusionObjects * ObjectRecordBytes);
+            for (var field = 0; field < 6; field++)
+            {
+                if (field == 1) continue;
+                var next = PointerToOffset(rom, rec + field * 4);
+                if (next > offset && next < limit) limit = next;
+            }
+            runs = ReadRuns(map, rom.Slice(offset, limit - offset));
+            if (runs == null) return null;
+            var count = runs.Count == 0 ? 0 : runs.Max(run => run.End);
+            objects = rom.Slice(offset, count * ObjectRecordBytes).ToArray();
+        }
+        if (runs == null) return null;
+        var objectCount = objects.Length / ObjectRecordBytes;
 
         var grids = ReadField(rom, rec, 0x08, level.GridFlagOffset, GridPoolBytes(objects, objectCount));
         if (grids == null)
@@ -654,7 +687,7 @@ public static class GbaLaterLevelArt
         if (metatiles == null || metatiles.Length < metatileCount * MetatileBytes)
             return null;
 
-        return new OcclusionPayloads(map, objects, grids, metatiles, elements);
+        return new OcclusionPayloads(objects, grids, metatiles, elements, runs);
     }
 
     /// <summary>Highest u16 in the buffer, ignoring <paramref name="ignore" />.</summary>
@@ -710,7 +743,7 @@ public static class GbaLaterLevelArt
             var h = (rec[3] - rec[1]) / MetatilePixels;
             if (w <= 0 || h <= 0)
                 continue;
-            var end = BinaryPrimitives.ReadUInt16LittleEndian(rec[8..10]) / 2 + w * h;
+            var end = BinaryPrimitives.ReadUInt16LittleEndian(rec[8..10]) / 2 + (h - 1) * rec[4] + w;
             if (end > cells)
                 cells = end;
         }

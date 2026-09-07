@@ -46,12 +46,24 @@ internal static class GbaThps4RiderAnimatedWriter
             return false;
         }
 
+        return TryPopulate(document, model, clipIndex,
+            model.Index == 0 ? GbaThps4RiderTexturePage.TryBuildRider(native.Rom) : null);
+    }
+
+    /// <summary>Uses a validated standalone payload; playback rate remains an explicit export policy.</summary>
+    internal static bool TryPopulate(ModelDocument document, GbaThps4RiderModel.ModelInfo model,
+        int clipIndex, GbaRiderPage? texturePage = null, float ticksPerSecond = TicksPerSecond,
+        Func<int, Vector3[]>? poseReader = null, IReadOnlyList<GbaThps4RiderModel.Face>? selectedFaces = null)
+    {
+        if (!float.IsFinite(ticksPerSecond) || ticksPerSecond <= 0)
+            return false;
+
         var clips = GbaThps4RiderModel.ReadClips(model);
         if (clipIndex < 0 || clipIndex >= clips.Count || clips[clipIndex].TickCount == 0)
             return false;
 
         var ticks = GbaThps4RiderModel.ClipFrames(model, clips[clipIndex]);
-        var basePose = GbaThps4RiderGeometryWriter.PoseOf(model, frame: 0);
+        var basePose = poseReader?.Invoke(0) ?? GbaThps4RiderGeometryWriter.PoseOf(model, frame: 0);
 
         // Targets are keyed by POSE, not by frame: a hold reuses one target, and a
         // frame whose pose IS the base contributes none (an all-zero target would
@@ -62,7 +74,7 @@ internal static class GbaThps4RiderAnimatedWriter
         var deltas = new List<Vector3[]>();
         foreach (var frame in ticks.Distinct())
         {
-            var pose = GbaThps4RiderGeometryWriter.PoseOf(model, frame);
+            var pose = poseReader?.Invoke(frame) ?? GbaThps4RiderGeometryWriter.PoseOf(model, frame);
             var delta = new Vector3[pose.Length];
             var moved = false;
             for (var i = 0; i < pose.Length; i++)
@@ -86,8 +98,9 @@ internal static class GbaThps4RiderAnimatedWriter
         }
 
         var name = ClipName(clipIndex);
-        GbaThps4RiderGeometryWriter.Populate(document, native,
-            morphTargets: frames.Count == 0 ? null : new GbaMorphTargets([.. frames], [.. deltas], name));
+        GbaThps4RiderGeometryWriter.Populate(document, model, texturePage,
+            morphTargets: frames.Count == 0 ? null : new GbaMorphTargets([.. frames], [.. deltas], name),
+            poseReader: poseReader, selectedFaces: selectedFaces);
 
         // A clip that never leaves the base pose has no motion to express.
         if (frames.Count == 0)
@@ -97,7 +110,7 @@ internal static class GbaThps4RiderAnimatedWriter
         var weights = new float[ticks.Length * frames.Count];
         for (var tick = 0; tick < ticks.Length; tick++)
         {
-            times[tick] = tick / TicksPerSecond;
+            times[tick] = tick / ticksPerSecond;
             if (targetOfFrame.TryGetValue(ticks[tick], out var target))
                 weights[tick * frames.Count + target] = 1f;
         }

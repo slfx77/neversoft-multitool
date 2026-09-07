@@ -36,18 +36,26 @@ internal static class GbaThps4RiderGeometryWriter
         ModelDocument document, GbaThps4RiderNativeSource native, GbaMorphTargets? morphTargets = null)
     {
         var model = Locate(native);
+        Populate(document, model, model.Index == 0 ? GbaThps4RiderTexturePage.TryBuildRider(native.Rom) : null,
+            morphTargets);
+    }
+
+    /// <summary>Uses a validated standalone payload and its explicitly selected texture page.</summary>
+    internal static void Populate(ModelDocument document, GbaThps4RiderModel.ModelInfo model,
+        GbaRiderPage? texturePage = null, GbaMorphTargets? morphTargets = null,
+        Func<int, Vector3[]>? poseReader = null, IReadOnlyList<GbaThps4RiderModel.Face>? selectedFaces = null)
+    {
         var name = ModelName(model);
-        var faces = GbaThps4RiderModel.ReadFaces(model);
+        var faces = selectedFaces?.ToList() ?? GbaThps4RiderModel.ReadFaces(model);
         var bases = PartBases(model);
-        var pose = PoseOf(model, StaticFrame);
+        var pose = poseReader?.Invoke(StaticFrame) ?? PoseOf(model, StaticFrame);
         var normals = morphTargets == null ? null : AverageVertexNormals(faces, bases, pose);
 
         // The rider's page is composited into IWRAM at load and rebuildable from the
         // ROM; which outfit and deck a character wears is runtime state, so the
         // first of each is a STATED choice. The other models share no page.
         int? pageTexture = null;
-        if (model.Index == 0
-            && GbaThps4RiderTexturePage.TryBuildRider(native.Rom) is { } page)
+        if (texturePage is { } page)
         {
             document.Textures.Add(new ModelTexture
             {
