@@ -1,0 +1,7015 @@
+{
+  "armSha256": "d5dfa574470175fb48d18cba5a0239ee919498694a1321536185512739f34dc7",
+  "modelSha256": "cb6f692b6515643585f983ff3ae8f178a42b8a5eb1963c6ced31e0f1589cf82b",
+  "textureBankSha256": "fdba40745546448147b562d5d944658421f7f3adc0467bd603aee0e7fa80a391",
+  "initializerGates": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1
+  ],
+  "code": [
+    {
+      "name": "mask_initial_gates",
+      "offset": 540656,
+      "end": 540808,
+      "sha256": "1583ad2cf3f993356466db676282e63dc66f6e178993e165424c06ed1df57c05"
+    },
+    {
+      "name": "mask_paired_gate_setter",
+      "offset": 540852,
+      "end": 540924,
+      "sha256": "7ac0d417912dc3d4bc224ce3d345114ea8cefeadf5b43d8d54976b46baf0b394"
+    },
+    {
+      "name": "mask_rectangle_and_sampling",
+      "offset": 396736,
+      "end": 397384,
+      "sha256": "d46d36b10dbc495a66ac428d227fe6a5ddd66c735515054151ce1756e432a6ba"
+    },
+    {
+      "name": "mask_record_selection",
+      "offset": 369072,
+      "end": 369608,
+      "sha256": "e53caa5a4d1a7bd6b85ae400c24fb0591f0bb3d780737907308bba5f3023cf9d"
+    },
+    {
+      "name": "mask_single_object_blit",
+      "offset": 368256,
+      "end": 369060,
+      "sha256": "b71ac2f299214c62b8ab8b545d6360de381bc96546c93cea43238cf0f85cf379"
+    },
+    {
+      "name": "native_painter_order",
+      "offset": 521336,
+      "end": 521768,
+      "sha256": "daa73cffc982fea241f33f36f97d2b98591fded8b7bb0f8f22ca322ea4d253d5"
+    }
+  ],
+  "recordCount": 75,
+  "statusCounts": {
+    "selected": 44,
+    "no-passing-object": 25,
+    "empty-cell": 6
+  },
+  "nativeBoundedLookahead": true,
+  "rasterPolicy": "64px-authored-texture-affine-pixel-centre-inclusive-edge-v1",
+  "scope": "Every authored gameplay start, explicit source frame0, heading-only adjusted orientation, ordinary visual offset/state0; no cadence inferred",
+  "rows": [
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 0,
+        "offset": 1311412,
+        "flags": 8257,
+        "heading": 126,
+        "rawPosition": [
+          181248,
+          91648,
+          0
+        ],
+        "rawHex": "412000007e000000c402660100000000"
+      },
+      "visualPosition": [
+        181248,
+        91648,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 487936,
+        "fixed_v": 390912,
+        "fixed_depth": -272896,
+        "image_x": 1906,
+        "image_y": 1527,
+        "occlusion_depth": -1066
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1874,
+          1487
+        ],
+        "alignedTopLeft": [
+          1872,
+          1472
+        ],
+        "lookupSize": 80,
+        "phase": [
+          2,
+          15
+        ],
+        "cell": [
+          29,
+          23
+        ],
+        "u": 1906,
+        "depth": -1066,
+        "visited": [
+          {
+            "index": 313,
+            "rawHex": "00008080040000004a144600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 70,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 314,
+            "rawHex": "00008080040000006a145201",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 338,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 315,
+            "rawHex": "00008080040000008a14e000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 224,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 315
+      },
+      "actorRgbaSha256": "a69836fb4a8ded5395d548c5d2f920bee4a4e104d6c86784059bcc8667d638ad",
+      "maskSha256": "7e669a7c041a073616d0b3fd4f61d66b280dc9bdaf7335fe943459716e065377",
+      "visibleActorRgbaSha256": "a69836fb4a8ded5395d548c5d2f920bee4a4e104d6c86784059bcc8667d638ad",
+      "coveredActorPixels": 0,
+      "poseSha256": "965086552499667eee589addbdcf1982853ee20512bec666404938ba0a14f236",
+      "options": {
+        "level": 0,
+        "startIndex": 0,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 1,
+        "offset": 1311428,
+        "flags": 2,
+        "heading": 0,
+        "rawPosition": [
+          210432,
+          308224,
+          -12288
+        ],
+        "rawHex": "02000000000000003603b404d0ff0000"
+      },
+      "visualPosition": [
+        210432,
+        308224,
+        -10752
+      ],
+      "projection": {
+        "fixed_u": 675328,
+        "fixed_v": 526080,
+        "fixed_depth": -518656,
+        "image_x": 2638,
+        "image_y": 2055,
+        "occlusion_depth": -2026
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          2606,
+          2015
+        ],
+        "alignedTopLeft": [
+          2592,
+          2000
+        ],
+        "lookupSize": 80,
+        "phase": [
+          14,
+          15
+        ],
+        "cell": [
+          40,
+          31
+        ],
+        "u": 2638,
+        "depth": -2026,
+        "visited": [
+          {
+            "index": 1033,
+            "rawHex": "606080800101000078478804",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1160,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 0,
+        "startIndex": 1,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 2,
+        "offset": 1311444,
+        "flags": 4,
+        "heading": 64,
+        "rawPosition": [
+          305920,
+          60416,
+          -1024
+        ],
+        "rawHex": "0400000040000000ab04ec00fcff0000"
+      },
+      "visualPosition": [
+        305920,
+        60416,
+        512
+      ],
+      "projection": {
+        "fixed_u": 332032,
+        "fixed_v": 438656,
+        "fixed_depth": -366336,
+        "image_x": 1297,
+        "image_y": 1713,
+        "occlusion_depth": -1431
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1265,
+          1673
+        ],
+        "alignedTopLeft": [
+          1264,
+          1664
+        ],
+        "lookupSize": 80,
+        "phase": [
+          1,
+          9
+        ],
+        "cell": [
+          19,
+          26
+        ],
+        "u": 1297,
+        "depth": -1431,
+        "visited": [
+          {
+            "index": 556,
+            "rawHex": "00008080040000009026c201",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 450,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 686404,
+              "rawHex": "03007905",
+              "deltaU": 3,
+              "deltaV": 1401
+            }
+          },
+          {
+            "index": 557,
+            "rawHex": "0000808004010000b026f601",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 502,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 557
+      },
+      "actorRgbaSha256": "401285dd84d30e8e354a5353780bb6757812e0938c5d96f616bf2b7b74dde032",
+      "maskSha256": "ee30923ecc817441019d623c7aeae779c2efeee693f805dbc415ccd2139f4c7d",
+      "visibleActorRgbaSha256": "401285dd84d30e8e354a5353780bb6757812e0938c5d96f616bf2b7b74dde032",
+      "coveredActorPixels": 0,
+      "poseSha256": "a4de2833d8d9f943309ed59fad50ab4c01800497ebeb53482102e9272b679024",
+      "options": {
+        "level": 0,
+        "startIndex": 2,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 3,
+        "offset": 1311460,
+        "flags": 8,
+        "heading": 125,
+        "rawPosition": [
+          70400,
+          66560,
+          0
+        ],
+        "rawHex": "080000007d0000001301040100000000"
+      },
+      "visualPosition": [
+        70400,
+        66560,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 573696,
+        "fixed_v": 322944,
+        "fixed_depth": -136960,
+        "image_x": 2241,
+        "image_y": 1261,
+        "occlusion_depth": -535
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2209,
+          1221
+        ],
+        "alignedTopLeft": [
+          2208,
+          1216
+        ],
+        "lookupSize": 80,
+        "phase": [
+          1,
+          5
+        ],
+        "cell": [
+          34,
+          19
+        ],
+        "u": 2241,
+        "depth": -535,
+        "visited": [
+          {
+            "index": 64,
+            "rawHex": "002080800400040068033800",
+            "gateIndex": 4,
+            "enabled": false,
+            "profileRelativeOffset": 56,
+            "predicate": "disabled",
+            "lookahead": null
+          },
+          {
+            "index": 65,
+            "rawHex": "006040800201000064034600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 70,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 65
+      },
+      "actorRgbaSha256": "31a68db29a530b8ac5ca11761ddcdd584d412cfa5afbf3c986135e51a96c5af3",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "31a68db29a530b8ac5ca11761ddcdd584d412cfa5afbf3c986135e51a96c5af3",
+      "coveredActorPixels": 0,
+      "poseSha256": "f415f5896f1d050acdbfdd5760ba750493a674a8a7c11f648da6370988af3d50",
+      "options": {
+        "level": 0,
+        "startIndex": 3,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 4,
+        "offset": 1311476,
+        "flags": 16,
+        "heading": 189,
+        "rawPosition": [
+          102144,
+          292608,
+          0
+        ],
+        "rawHex": "10000000bd0000008f01770400000000"
+      },
+      "visualPosition": [
+        102144,
+        292608,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 768000,
+        "fixed_v": 451840,
+        "fixed_depth": -394752,
+        "image_x": 3000,
+        "image_y": 1765,
+        "occlusion_depth": -1542
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2968,
+          1725
+        ],
+        "alignedTopLeft": [
+          2960,
+          1712
+        ],
+        "lookupSize": 80,
+        "phase": [
+          8,
+          13
+        ],
+        "cell": [
+          46,
+          26
+        ],
+        "u": 3000,
+        "depth": -1542,
+        "visited": [
+          {
+            "index": 612,
+            "rawHex": "0000808004000000562ace02",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 718,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 686672,
+              "rawHex": "03004f0b",
+              "deltaU": 3,
+              "deltaV": 2895
+            }
+          },
+          {
+            "index": 613,
+            "rawHex": "0000808004000000762a4602",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 582,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 613
+      },
+      "actorRgbaSha256": "b4f340e9caa48f19bafbb4c7d7ab4fb5f8a248208526cdbed2d863f26c938b9e",
+      "maskSha256": "6fa83bf32e84b2059ff4221f5389640abe5c18dc632bf5a9c9712a00c930bca4",
+      "visibleActorRgbaSha256": "b4f340e9caa48f19bafbb4c7d7ab4fb5f8a248208526cdbed2d863f26c938b9e",
+      "coveredActorPixels": 0,
+      "poseSha256": "6105515708dd8fe3260eeb1d8424d33410889042c96d36a14fac6eeff0f824b5",
+      "options": {
+        "level": 0,
+        "startIndex": 4,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 5,
+        "offset": 1311492,
+        "flags": 32,
+        "heading": 129,
+        "rawPosition": [
+          183552,
+          89344,
+          0
+        ],
+        "rawHex": "2000000081000000cd025d0100000000"
+      },
+      "visualPosition": [
+        183552,
+        89344,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 483328,
+        "fixed_v": 390912,
+        "fixed_depth": -272896,
+        "image_x": 1888,
+        "image_y": 1527,
+        "occlusion_depth": -1066
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1856,
+          1487
+        ],
+        "alignedTopLeft": [
+          1856,
+          1472
+        ],
+        "lookupSize": 80,
+        "phase": [
+          0,
+          15
+        ],
+        "cell": [
+          29,
+          23
+        ],
+        "u": 1888,
+        "depth": -1066,
+        "visited": [
+          {
+            "index": 313,
+            "rawHex": "00008080040000004a144600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 70,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 314,
+            "rawHex": "00008080040000006a145201",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 338,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 315,
+            "rawHex": "00008080040000008a14e000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 224,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 315
+      },
+      "actorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "maskSha256": "c5960dbf2715119ff6bf9d82825633c2caa5a40ee432a48936ac45ff37c7b4a9",
+      "visibleActorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "coveredActorPixels": 0,
+      "poseSha256": "6169b0236e1c620ce4c1f8ce3ca2d5a1913c9442b4268cada18c461379efdf18",
+      "options": {
+        "level": 0,
+        "startIndex": 5,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 6,
+        "offset": 1311508,
+        "flags": 128,
+        "heading": 129,
+        "rawPosition": [
+          228608,
+          86272,
+          0
+        ],
+        "rawHex": "80000000810000007d03510100000000"
+      },
+      "visualPosition": [
+        228608,
+        86272,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 435200,
+        "fixed_v": 411904,
+        "fixed_depth": -314880,
+        "image_x": 1700,
+        "image_y": 1609,
+        "occlusion_depth": -1230
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1668,
+          1569
+        ],
+        "alignedTopLeft": [
+          1664,
+          1568
+        ],
+        "lookupSize": 80,
+        "phase": [
+          4,
+          1
+        ],
+        "cell": [
+          26,
+          24
+        ],
+        "u": 1700,
+        "depth": -1230,
+        "visited": [
+          {
+            "index": 397,
+            "rawHex": "00008080040000009a1a4801",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 328,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 398,
+            "rawHex": "0000808004000000ba1ae801",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 488,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 399,
+            "rawHex": "0000808004000000da1a3a01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 314,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 399
+      },
+      "actorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "maskSha256": "ef440660652aa1fb738841f3d1b9a3de6409d950c24d1b5fd7a1efcf76b28611",
+      "visibleActorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "coveredActorPixels": 0,
+      "poseSha256": "6169b0236e1c620ce4c1f8ce3ca2d5a1913c9442b4268cada18c461379efdf18",
+      "options": {
+        "level": 0,
+        "startIndex": 6,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 7,
+        "offset": 1311524,
+        "flags": 256,
+        "heading": 0,
+        "rawPosition": [
+          179712,
+          380928,
+          0
+        ],
+        "rawHex": "0001000000000000be02d00500000000"
+      },
+      "visualPosition": [
+        179712,
+        380928,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 778752,
+        "fixed_v": 534784,
+        "fixed_depth": -560640,
+        "image_x": 3042,
+        "image_y": 2089,
+        "occlusion_depth": -2190
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          3010,
+          2049
+        ],
+        "alignedTopLeft": [
+          3008,
+          2048
+        ],
+        "lookupSize": 80,
+        "phase": [
+          2,
+          1
+        ],
+        "cell": [
+          47,
+          32
+        ],
+        "u": 3042,
+        "depth": -2190,
+        "visited": [
+          {
+            "index": 1175,
+            "rawHex": "2020808003000000be51b204",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1202,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 1175
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "f7960f1d6a1a2623bcf76a4a235c46bc3e7959833179ca95bd579b4832870398",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 0,
+        "startIndex": 7,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 8,
+        "offset": 1311540,
+        "flags": 512,
+        "heading": 166,
+        "rawPosition": [
+          362240,
+          352256,
+          0
+        ],
+        "rawHex": "00020000a60000008705600500000000"
+      },
+      "visualPosition": [
+        362240,
+        352256,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 567552,
+        "fixed_v": 611712,
+        "fixed_depth": -714496,
+        "image_x": 2217,
+        "image_y": 2389,
+        "occlusion_depth": -2791
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          2185,
+          2349
+        ],
+        "alignedTopLeft": [
+          2176,
+          2336
+        ],
+        "lookupSize": 80,
+        "phase": [
+          9,
+          13
+        ],
+        "cell": [
+          34,
+          36
+        ],
+        "u": 2217,
+        "depth": -2791,
+        "visited": [
+          {
+            "index": 1555,
+            "rawHex": "6040808001010000526e7206",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1650,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "b9e57365a16f8c8f67d39bdcb86e68bef732bd77b193fe01f162f14c4d9a5201",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "b9e57365a16f8c8f67d39bdcb86e68bef732bd77b193fe01f162f14c4d9a5201",
+      "coveredActorPixels": 0,
+      "poseSha256": "dc2714b8693f3b0c132404804eaa76061a56821667dddb2828db361654eb093b",
+      "options": {
+        "level": 0,
+        "startIndex": 8,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 9,
+        "offset": 1311556,
+        "flags": 1024,
+        "heading": 139,
+        "rawPosition": [
+          327168,
+          89600,
+          0
+        ],
+        "rawHex": "000400008b000000fe045e0100000000"
+      },
+      "visualPosition": [
+        327168,
+        89600,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 339968,
+        "fixed_v": 462848,
+        "fixed_depth": -416768,
+        "image_x": 1328,
+        "image_y": 1808,
+        "occlusion_depth": -1628
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1296,
+          1768
+        ],
+        "alignedTopLeft": [
+          1296,
+          1760
+        ],
+        "lookupSize": 80,
+        "phase": [
+          0,
+          8
+        ],
+        "cell": [
+          20,
+          27
+        ],
+        "u": 1328,
+        "depth": -1628,
+        "visited": [
+          {
+            "index": 647,
+            "rawHex": "0000808004010000882cf601",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 502,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 647
+      },
+      "actorRgbaSha256": "51d6d64cbbcfcbc6fa0ca981d16a2268a418f7dc6dbc95b5146972be78f95a6a",
+      "maskSha256": "51337472b1bf3b158dccaf38649a0d8ab157f664aec73257b0c11f53142a460b",
+      "visibleActorRgbaSha256": "51d6d64cbbcfcbc6fa0ca981d16a2268a418f7dc6dbc95b5146972be78f95a6a",
+      "coveredActorPixels": 0,
+      "poseSha256": "ff6658254d87d52a86574ab01903316be5c63e14e28b51daa1286516dcb7e01e",
+      "options": {
+        "level": 0,
+        "startIndex": 9,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 10,
+        "offset": 1311572,
+        "flags": 2048,
+        "heading": 127,
+        "rawPosition": [
+          101120,
+          123904,
+          0
+        ],
+        "rawHex": "000800007f0000008b01e40100000000"
+      },
+      "visualPosition": [
+        101120,
+        123904,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 600320,
+        "fixed_v": 366976,
+        "fixed_depth": -225024,
+        "image_x": 2345,
+        "image_y": 1433,
+        "occlusion_depth": -879
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2313,
+          1393
+        ],
+        "alignedTopLeft": [
+          2304,
+          1392
+        ],
+        "lookupSize": 80,
+        "phase": [
+          9,
+          1
+        ],
+        "cell": [
+          36,
+          21
+        ],
+        "u": 2345,
+        "depth": -879,
+        "visited": [
+          {
+            "index": 160,
+            "rawHex": "0000808004000400d2093800",
+            "gateIndex": 4,
+            "enabled": false,
+            "profileRelativeOffset": 56,
+            "predicate": "disabled",
+            "lookahead": null
+          },
+          {
+            "index": 161,
+            "rawHex": "0000808004000400f2096000",
+            "gateIndex": 4,
+            "enabled": false,
+            "profileRelativeOffset": 96,
+            "predicate": "disabled",
+            "lookahead": null
+          },
+          {
+            "index": 162,
+            "rawHex": "0000808004000000120a4600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 70,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 162
+      },
+      "actorRgbaSha256": "599b01792935828518fe49f4b49c21967c1bdcd55800be19575c6ae6d28fc746",
+      "maskSha256": "4e6c602864fa8ea136ef417599e08bc86de563519f77b402ec85c2fdaa84930d",
+      "visibleActorRgbaSha256": "6bffed3a658aaae1b81973c8e3c42f732f3b5ac631586be3f30ad6a0ea0bdd58",
+      "coveredActorPixels": 89,
+      "poseSha256": "837d38c2a8cba06579317dd55d29ee6905c8dd1a77f1cdd99d74a9c39d07a2a5",
+      "options": {
+        "level": 0,
+        "startIndex": 10,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 11,
+        "offset": 1311588,
+        "flags": 4096,
+        "heading": 0,
+        "rawPosition": [
+          296704,
+          263424,
+          0
+        ],
+        "rawHex": "00100000000000008704050400000000"
+      },
+      "visualPosition": [
+        296704,
+        263424,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 544256,
+        "fixed_v": 534528,
+        "fixed_depth": -560128,
+        "image_x": 2126,
+        "image_y": 2088,
+        "occlusion_depth": -2188
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          2094,
+          2048
+        ],
+        "alignedTopLeft": [
+          2080,
+          2048
+        ],
+        "lookupSize": 80,
+        "phase": [
+          14,
+          0
+        ],
+        "cell": [
+          32,
+          32
+        ],
+        "u": 2126,
+        "depth": -2188,
+        "visited": [
+          {
+            "index": 1133,
+            "rawHex": "00008080040000001c4f9a03",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 922,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1134,
+            "rawHex": "00008080040000003c4f2a04",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1066,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1135,
+            "rawHex": "00004080020000005c4f7803",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 888,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1136,
+            "rawHex": "00404080020100006c4f6804",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1128,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 687082,
+              "rawHex": "04008908",
+              "deltaU": 4,
+              "deltaV": 2185
+            }
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 0,
+        "startIndex": 11,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 0,
+      "name": "cal_coll",
+      "start": {
+        "index": 12,
+        "offset": 1311604,
+        "flags": 16384,
+        "heading": 103,
+        "rawPosition": [
+          395520,
+          45824,
+          43008
+        ],
+        "rawHex": "00400000670000000906b300a8000000"
+      },
+      "visualPosition": [
+        395520,
+        45824,
+        44544
+      ],
+      "projection": {
+        "fixed_u": 227840,
+        "fixed_v": 432128,
+        "fixed_depth": -441344,
+        "image_x": 890,
+        "image_y": 1688,
+        "occlusion_depth": -1724
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          858,
+          1648
+        ],
+        "alignedTopLeft": [
+          848,
+          1648
+        ],
+        "lookupSize": 80,
+        "phase": [
+          10,
+          0
+        ],
+        "cell": [
+          13,
+          25
+        ],
+        "u": 890,
+        "depth": -1724,
+        "visited": [
+          {
+            "index": 452,
+            "rawHex": "0000808004010000321f2201",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 290,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "edcd82e399c877043bd5c62c74db62ab7b8d98a2316ab4f0a5705dac6514aee4",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "edcd82e399c877043bd5c62c74db62ab7b8d98a2316ab4f0a5705dac6514aee4",
+      "coveredActorPixels": 0,
+      "poseSha256": "029656bba2c4a9d9c6a8e49d27ad2db75ed0a4837657bc6a40376aa8da1773d2",
+      "options": {
+        "level": 0,
+        "startIndex": 12,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 0,
+        "offset": 1262244,
+        "flags": 16449,
+        "heading": 71,
+        "rawPosition": [
+          396032,
+          188160,
+          49152
+        ],
+        "rawHex": "41400000470000000b06df02c0000000"
+      },
+      "visualPosition": [
+        396032,
+        188160,
+        50688
+      ],
+      "projection": {
+        "fixed_u": 234240,
+        "fixed_v": 280320,
+        "fixed_depth": -584192,
+        "image_x": 915,
+        "image_y": 1095,
+        "occlusion_depth": -2282
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          883,
+          1055
+        ],
+        "alignedTopLeft": [
+          880,
+          1040
+        ],
+        "lookupSize": 80,
+        "phase": [
+          3,
+          15
+        ],
+        "cell": [
+          13,
+          16
+        ],
+        "u": 915,
+        "depth": -2282,
+        "visited": [
+          {
+            "index": 720,
+            "rawHex": "0000808004000000482b0001",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 256,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 721,
+            "rawHex": "0000808004000000682bf600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 246,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 672784,
+              "rawHex": "02008c03",
+              "deltaU": 2,
+              "deltaV": 908
+            }
+          },
+          {
+            "index": 722,
+            "rawHex": "0060808004000000882b6601",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 358,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 672904,
+              "rawHex": "02008a06",
+              "deltaU": 2,
+              "deltaV": 1674
+            }
+          },
+          {
+            "index": 723,
+            "rawHex": "2060808003010000902ba801",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 424,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 723
+      },
+      "actorRgbaSha256": "992131cd26e9a3610d3f7f36a6972acc096f389a651507d9b916dfc96841d303",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "992131cd26e9a3610d3f7f36a6972acc096f389a651507d9b916dfc96841d303",
+      "coveredActorPixels": 0,
+      "poseSha256": "0b470ee23bf72156d27968de33bf9f12145c0497f2d7fd7df70eb5ac395fd0da",
+      "options": {
+        "level": 1,
+        "startIndex": 0,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 1,
+        "offset": 1262260,
+        "flags": 210,
+        "heading": 231,
+        "rawPosition": [
+          147456,
+          316416,
+          -12032
+        ],
+        "rawHex": "d2000000e70000004002d404d1ff0000"
+      },
+      "visualPosition": [
+        147456,
+        316416,
+        -10496
+      ],
+      "projection": {
+        "fixed_u": 611072,
+        "fixed_v": 281344,
+        "fixed_depth": -463872,
+        "image_x": 2387,
+        "image_y": 1099,
+        "occlusion_depth": -1812
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2355,
+          1059
+        ],
+        "alignedTopLeft": [
+          2352,
+          1056
+        ],
+        "lookupSize": 80,
+        "phase": [
+          3,
+          3
+        ],
+        "cell": [
+          36,
+          16
+        ],
+        "u": 2387,
+        "depth": -1812,
+        "visited": [
+          {
+            "index": 759,
+            "rawHex": "000080800400000010013001",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 304,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 672854,
+              "rawHex": "05005209",
+              "deltaU": 5,
+              "deltaV": 2386
+            }
+          },
+          {
+            "index": 760,
+            "rawHex": "2000808003000000f62d4601",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 326,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 761,
+            "rawHex": "20006080020000000e2e5c01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 348,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 762,
+            "rawHex": "40606080010100001e2e1802",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 536,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 762
+      },
+      "actorRgbaSha256": "85bdb3ca3a256d7d051cf91c536e6d0086116a27c5ebff61b932d6aa7fcfe091",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "85bdb3ca3a256d7d051cf91c536e6d0086116a27c5ebff61b932d6aa7fcfe091",
+      "coveredActorPixels": 0,
+      "poseSha256": "8baf52e2d91cc4d839bb700ef2380c064d30b8f4877893d4cf994e07d8e7fc1d",
+      "options": {
+        "level": 1,
+        "startIndex": 1,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 2,
+        "offset": 1262276,
+        "flags": 324,
+        "heading": 192,
+        "rawPosition": [
+          194304,
+          159488,
+          88064
+        ],
+        "rawHex": "44010000c0000000f7026f0258010000"
+      },
+      "visualPosition": [
+        194304,
+        159488,
+        89600
+      ],
+      "projection": {
+        "fixed_u": 407296,
+        "fixed_v": 126208,
+        "fixed_depth": -353792,
+        "image_x": 1591,
+        "image_y": 493,
+        "occlusion_depth": -1382
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          1559,
+          453
+        ],
+        "alignedTopLeft": [
+          1552,
+          448
+        ],
+        "lookupSize": 80,
+        "phase": [
+          7,
+          5
+        ],
+        "cell": [
+          24,
+          7
+        ],
+        "u": 1591,
+        "depth": -1382,
+        "visited": [
+          {
+            "index": 66,
+            "rawHex": "000080800400000010010a00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 10,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 67,
+            "rawHex": "404080800200000034021400",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 20,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 68,
+            "rawHex": "40608080020100003c022600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 38,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "0ebb2851398f5a3738bf7bf6fe901258f87870f1e65c35852d6c58058a6f8b89",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "0ebb2851398f5a3738bf7bf6fe901258f87870f1e65c35852d6c58058a6f8b89",
+      "coveredActorPixels": 0,
+      "poseSha256": "edc6999621ed283e59b1095619b298fe21080967ee7bbf92c1722e073f09c6fb",
+      "options": {
+        "level": 1,
+        "startIndex": 2,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 3,
+        "offset": 1262292,
+        "flags": 2120,
+        "heading": 160,
+        "rawPosition": [
+          348160,
+          106752,
+          49408
+        ],
+        "rawHex": "48080000a00000005005a101c1000000"
+      },
+      "visualPosition": [
+        348160,
+        106752,
+        50944
+      ],
+      "projection": {
+        "fixed_u": 200704,
+        "fixed_v": 215424,
+        "fixed_depth": -454912,
+        "image_x": 784,
+        "image_y": 841,
+        "occlusion_depth": -1777
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          752,
+          801
+        ],
+        "alignedTopLeft": [
+          752,
+          800
+        ],
+        "lookupSize": 80,
+        "phase": [
+          0,
+          1
+        ],
+        "cell": [
+          11,
+          12
+        ],
+        "u": 784,
+        "depth": -1777,
+        "visited": [
+          {
+            "index": 317,
+            "rawHex": "0000808004000000ee0f0000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 0,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 318,
+            "rawHex": "00008080040100000e109200",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 146,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "5c9b56439788d6f0b8a4cd929a034a6d4a7b66253050370a9b16b73caf38e151",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "5c9b56439788d6f0b8a4cd929a034a6d4a7b66253050370a9b16b73caf38e151",
+      "coveredActorPixels": 0,
+      "poseSha256": "a6c0249f480d710f642479399b3ecc106f4ff12c70dc2697e49f2aee253b31d0",
+      "options": {
+        "level": 1,
+        "startIndex": 3,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 4,
+        "offset": 1262308,
+        "flags": 96,
+        "heading": 61,
+        "rawPosition": [
+          203520,
+          407296,
+          -73728
+        ],
+        "rawHex": "600000003d0000001b033706e0fe0000"
+      },
+      "visualPosition": [
+        203520,
+        407296,
+        -72192
+      ],
+      "projection": {
+        "fixed_u": 645888,
+        "fixed_v": 416512,
+        "fixed_depth": -610816,
+        "image_x": 2523,
+        "image_y": 1627,
+        "occlusion_depth": -2386
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          2491,
+          1587
+        ],
+        "alignedTopLeft": [
+          2480,
+          1584
+        ],
+        "lookupSize": 80,
+        "phase": [
+          11,
+          3
+        ],
+        "cell": [
+          38,
+          24
+        ],
+        "u": 2523,
+        "depth": -2386,
+        "visited": [
+          {
+            "index": 1436,
+            "rawHex": "00006020030100003c5f2a03",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 810,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 673348,
+              "rawHex": "0200bd09",
+              "deltaU": 2,
+              "deltaV": 2493
+            }
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "5416cf8b4e9da27bf7402cf3f4c7fbb346b10173e06a2dda3b59684708b07121",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "5416cf8b4e9da27bf7402cf3f4c7fbb346b10173e06a2dda3b59684708b07121",
+      "coveredActorPixels": 0,
+      "poseSha256": "86fe03af9ded2dac94de0bc696fb51a0cd2e8d726838e66314c645ba5c8e7e45",
+      "options": {
+        "level": 1,
+        "startIndex": 4,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 5,
+        "offset": 1262324,
+        "flags": 576,
+        "heading": 83,
+        "rawPosition": [
+          389120,
+          317696,
+          -73728
+        ],
+        "rawHex": "4002000053000000f005d904e0fe0000"
+      },
+      "visualPosition": [
+        389120,
+        317696,
+        -72192
+      ],
+      "projection": {
+        "fixed_u": 370688,
+        "fixed_v": 464512,
+        "fixed_depth": -706816,
+        "image_x": 1448,
+        "image_y": 1814,
+        "occlusion_depth": -2761
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1416,
+          1774
+        ],
+        "alignedTopLeft": [
+          1408,
+          1760
+        ],
+        "lookupSize": 80,
+        "phase": [
+          8,
+          14
+        ],
+        "cell": [
+          22,
+          27
+        ],
+        "u": 1448,
+        "depth": -2761,
+        "visited": [
+          {
+            "index": 1546,
+            "rawHex": "000080800400000048667203",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 882,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 1546
+      },
+      "actorRgbaSha256": "c42fa703e01d2819134b9f5ff765d87c5d1539735a1b1e849fa3708e46faaa9e",
+      "maskSha256": "8ce7f6a000134b41600cd796430340538a6128d43b305118e8ed008209e2e25f",
+      "visibleActorRgbaSha256": "d841456152aeb58aee7fe17c77bd4d736aaf5edd98be7178f14c82d4ba957be3",
+      "coveredActorPixels": 43,
+      "poseSha256": "dccc71b19e908d943d1d451dab4d15170fd07bd3c4eb3324d30e9975b59735a4",
+      "options": {
+        "level": 1,
+        "startIndex": 5,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 6,
+        "offset": 1262340,
+        "flags": 1088,
+        "heading": 189,
+        "rawPosition": [
+          66048,
+          422656,
+          -73728
+        ],
+        "rawHex": "40040000bd00000002017306e0fe0000"
+      },
+      "visualPosition": [
+        66048,
+        422656,
+        -72192
+      ],
+      "projection": {
+        "fixed_u": 798720,
+        "fixed_v": 355456,
+        "fixed_depth": -488704,
+        "image_x": 3120,
+        "image_y": 1388,
+        "occlusion_depth": -1909
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          3088,
+          1348
+        ],
+        "alignedTopLeft": [
+          3088,
+          1344
+        ],
+        "lookupSize": 80,
+        "phase": [
+          0,
+          4
+        ],
+        "cell": [
+          48,
+          21
+        ],
+        "u": 3120,
+        "depth": -1909,
+        "visited": [
+          {
+            "index": 1293,
+            "rawHex": "00008080040000006e56e402",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 740,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1294,
+            "rawHex": "20008080030000008e560203",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 770,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1295,
+            "rawHex": "6000808001010000a6560c03",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 780,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "b4f340e9caa48f19bafbb4c7d7ab4fb5f8a248208526cdbed2d863f26c938b9e",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "b4f340e9caa48f19bafbb4c7d7ab4fb5f8a248208526cdbed2d863f26c938b9e",
+      "coveredActorPixels": 0,
+      "poseSha256": "6105515708dd8fe3260eeb1d8424d33410889042c96d36a14fac6eeff0f824b5",
+      "options": {
+        "level": 1,
+        "startIndex": 6,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 7,
+        "offset": 1262356,
+        "flags": 4160,
+        "heading": 68,
+        "rawPosition": [
+          277248,
+          112384,
+          88064
+        ],
+        "rawHex": "40100000440000003b04b70158010000"
+      },
+      "visualPosition": [
+        277248,
+        112384,
+        89600
+      ],
+      "projection": {
+        "fixed_u": 277248,
+        "fixed_v": 144128,
+        "fixed_depth": -389632,
+        "image_x": 1083,
+        "image_y": 563,
+        "occlusion_depth": -1522
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          1051,
+          523
+        ],
+        "alignedTopLeft": [
+          1040,
+          512
+        ],
+        "lookupSize": 80,
+        "phase": [
+          11,
+          11
+        ],
+        "cell": [
+          16,
+          8
+        ],
+        "u": 1083,
+        "depth": -1522,
+        "visited": [
+          {
+            "index": 90,
+            "rawHex": "000080800401000010010000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 0,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "10abb452d4a033e324a110f9819dfcf0db1ec353ab7de5f01ea202bedd6debe9",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "10abb452d4a033e324a110f9819dfcf0db1ec353ab7de5f01ea202bedd6debe9",
+      "coveredActorPixels": 0,
+      "poseSha256": "cbb6a517bbdb12971a62ac3e588ba2ae2c080f0131205357a8c23216cba0cfd1",
+      "options": {
+        "level": 1,
+        "startIndex": 7,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 8,
+        "offset": 1262372,
+        "flags": 8256,
+        "heading": 168,
+        "rawPosition": [
+          142592,
+          243456,
+          49152
+        ],
+        "rawHex": "40200000a80000002d02b703c0000000"
+      },
+      "visualPosition": [
+        142592,
+        243456,
+        50688
+      ],
+      "projection": {
+        "fixed_u": 542976,
+        "fixed_v": 181248,
+        "fixed_depth": -386048,
+        "image_x": 2121,
+        "image_y": 708,
+        "occlusion_depth": -1508
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2089,
+          668
+        ],
+        "alignedTopLeft": [
+          2080,
+          656
+        ],
+        "lookupSize": 80,
+        "phase": [
+          9,
+          12
+        ],
+        "cell": [
+          32,
+          10
+        ],
+        "u": 2121,
+        "depth": -1508,
+        "visited": [
+          {
+            "index": 233,
+            "rawHex": "00008080040000001c0a3000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 48,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 234,
+            "rawHex": "00408080040000003c0a9c00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 156,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 672702,
+              "rawHex": "06007b07",
+              "deltaU": 6,
+              "deltaV": 1915
+            }
+          },
+          {
+            "index": 235,
+            "rawHex": "00408080040000003c0aae00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 174,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 672728,
+              "rawHex": "04006707",
+              "deltaU": 4,
+              "deltaV": 1895
+            }
+          },
+          {
+            "index": 236,
+            "rawHex": "20408080030100004c0ac800",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 200,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 236
+      },
+      "actorRgbaSha256": "b5c7535ba6cfe7949186eb6a9a8deda1b40957fe0dc5b798088fa6134fb2f456",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "b5c7535ba6cfe7949186eb6a9a8deda1b40957fe0dc5b798088fa6134fb2f456",
+      "coveredActorPixels": 0,
+      "poseSha256": "f3d7397759e32733fc3a2fe60ffc9e0a4676c7a50f47e2ff4b9ca34a345b3734",
+      "options": {
+        "level": 1,
+        "startIndex": 8,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 9,
+        "offset": 1262388,
+        "flags": 32768,
+        "heading": 192,
+        "rawPosition": [
+          344320,
+          165120,
+          49152
+        ],
+        "rawHex": "00800000c000000041058502c0000000"
+      },
+      "visualPosition": [
+        344320,
+        165120,
+        50688
+      ],
+      "projection": {
+        "fixed_u": 262912,
+        "fixed_v": 242944,
+        "fixed_depth": -509440,
+        "image_x": 1027,
+        "image_y": 949,
+        "occlusion_depth": -1990
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          995,
+          909
+        ],
+        "alignedTopLeft": [
+          992,
+          896
+        ],
+        "lookupSize": 80,
+        "phase": [
+          3,
+          13
+        ],
+        "cell": [
+          15,
+          14
+        ],
+        "u": 1027,
+        "depth": -1990,
+        "visited": [
+          {
+            "index": 505,
+            "rawHex": "0000808004000000961b0000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 0,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 506,
+            "rawHex": "0020408002010000b61b0001",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 256,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 672794,
+              "rawHex": "02005204",
+              "deltaU": 2,
+              "deltaV": 1106
+            }
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "0ebb2851398f5a3738bf7bf6fe901258f87870f1e65c35852d6c58058a6f8b89",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "0ebb2851398f5a3738bf7bf6fe901258f87870f1e65c35852d6c58058a6f8b89",
+      "coveredActorPixels": 0,
+      "poseSha256": "edc6999621ed283e59b1095619b298fe21080967ee7bbf92c1722e073f09c6fb",
+      "options": {
+        "level": 1,
+        "startIndex": 9,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 1,
+      "name": "alcatraz",
+      "start": {
+        "index": 10,
+        "offset": 1262404,
+        "flags": 131072,
+        "heading": 195,
+        "rawPosition": [
+          177152,
+          155136,
+          88576
+        ],
+        "rawHex": "00000200c3000000b4025e025a010000"
+      },
+      "visualPosition": [
+        177152,
+        155136,
+        90112
+      ],
+      "projection": {
+        "fixed_u": 420096,
+        "fixed_v": 114944,
+        "fixed_depth": -332288,
+        "image_x": 1641,
+        "image_y": 449,
+        "occlusion_depth": -1298
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1609,
+          409
+        ],
+        "alignedTopLeft": [
+          1600,
+          400
+        ],
+        "lookupSize": 80,
+        "phase": [
+          9,
+          9
+        ],
+        "cell": [
+          25,
+          6
+        ],
+        "u": 1641,
+        "depth": -1298,
+        "visited": [
+          {
+            "index": 44,
+            "rawHex": "000080800400000010010a00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 10,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 45,
+            "rawHex": "4060808002010000b2011400",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 20,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 45
+      },
+      "actorRgbaSha256": "563f5c00691911ae0bc088099eba03b40407c8eba76a04228850c585a134c093",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "563f5c00691911ae0bc088099eba03b40407c8eba76a04228850c585a134c093",
+      "coveredActorPixels": 0,
+      "poseSha256": "dc2bb7e3659688ce4f18c3755788a8799c257e32b3f37119160ef965b89b7c78",
+      "options": {
+        "level": 1,
+        "startIndex": 10,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 2,
+      "name": "kona",
+      "start": {
+        "index": 0,
+        "offset": 1381160,
+        "flags": 69,
+        "heading": 123,
+        "rawPosition": [
+          249856,
+          62208,
+          0
+        ],
+        "rawHex": "450000007b000000d003f30000000000"
+      },
+      "visualPosition": [
+        249856,
+        62208,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 266752,
+        "fixed_v": 236416,
+        "fixed_depth": -312064,
+        "image_x": 1042,
+        "image_y": 923,
+        "occlusion_depth": -1219
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          1010,
+          883
+        ],
+        "alignedTopLeft": [
+          1008,
+          880
+        ],
+        "lookupSize": 80,
+        "phase": [
+          2,
+          3
+        ],
+        "cell": [
+          15,
+          13
+        ],
+        "u": 1042,
+        "depth": -1219,
+        "visited": [
+          {
+            "index": 189,
+            "rawHex": "0000808004000000f00a3600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 54,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 190,
+            "rawHex": "0020408002010000100b9c00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 156,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 670866,
+              "rawHex": "0200b808",
+              "deltaU": 2,
+              "deltaV": 2232
+            }
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "5d61b12cc62f6d814f2da44f01e657db82f8e02f0bb0b2196f9a21341dee31fa",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "5d61b12cc62f6d814f2da44f01e657db82f8e02f0bb0b2196f9a21341dee31fa",
+      "coveredActorPixels": 0,
+      "poseSha256": "449ce5b2029a6b879c87bb72a3e7a9caec49f18a4b23604e181a55e44ee4bbbc",
+      "options": {
+        "level": 2,
+        "startIndex": 0,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 2,
+      "name": "kona",
+      "start": {
+        "index": 1,
+        "offset": 1381176,
+        "flags": 4114,
+        "heading": 0,
+        "rawPosition": [
+          256000,
+          464640,
+          6144
+        ],
+        "rawHex": "1210000000000000e803170718000000"
+      },
+      "visualPosition": [
+        256000,
+        464640,
+        7680
+      ],
+      "projection": {
+        "fixed_u": 663040,
+        "fixed_v": 434560,
+        "fixed_depth": -720640,
+        "image_x": 2590,
+        "image_y": 1697,
+        "occlusion_depth": -2815
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          2558,
+          1657
+        ],
+        "alignedTopLeft": [
+          2544,
+          1648
+        ],
+        "lookupSize": 80,
+        "phase": [
+          14,
+          9
+        ],
+        "cell": [
+          39,
+          25
+        ],
+        "u": 2590,
+        "depth": -2815,
+        "visited": [
+          {
+            "index": 1074,
+            "rawHex": "00008080040000006247c202",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 706,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 671432,
+              "rawHex": "03009908",
+              "deltaU": 3,
+              "deltaV": 2201
+            }
+          },
+          {
+            "index": 1075,
+            "rawHex": "00008080040000008247ea02",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 746,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1076,
+            "rawHex": "2000806003000000a247f402",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 756,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1077,
+            "rawHex": "4000806002010000b4473a03",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 826,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 2,
+        "startIndex": 1,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 2,
+      "name": "kona",
+      "start": {
+        "index": 2,
+        "offset": 1381192,
+        "flags": 1032,
+        "heading": 63,
+        "rawPosition": [
+          235008,
+          232704,
+          0
+        ],
+        "rawHex": "080400003f00000096038d0300000000"
+      },
+      "visualPosition": [
+        235008,
+        232704,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 452096,
+        "fixed_v": 314240,
+        "fixed_depth": -467712,
+        "image_x": 1766,
+        "image_y": 1227,
+        "occlusion_depth": -1827
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1734,
+          1187
+        ],
+        "alignedTopLeft": [
+          1728,
+          1184
+        ],
+        "lookupSize": 80,
+        "phase": [
+          6,
+          3
+        ],
+        "cell": [
+          27,
+          18
+        ],
+        "u": 1766,
+        "depth": -1827,
+        "visited": [
+          {
+            "index": 523,
+            "rawHex": "000080800400000080220c01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 268,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 524,
+            "rawHex": "0000808004000000a0228e01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 398,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 525,
+            "rawHex": "4000808002000000c022a801",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 424,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 525
+      },
+      "actorRgbaSha256": "5b98ce2a48667673ade06e53770f1e77f80d0814e7308e0772fa073b55a8d4bb",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "5b98ce2a48667673ade06e53770f1e77f80d0814e7308e0772fa073b55a8d4bb",
+      "coveredActorPixels": 0,
+      "poseSha256": "20ee7151e6ece62929ff6c25ec0773776163cc8f6f306f5354ba7c6aab715a2f",
+      "options": {
+        "level": 2,
+        "startIndex": 2,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 2,
+      "name": "kona",
+      "start": {
+        "index": 3,
+        "offset": 1381208,
+        "flags": 288,
+        "heading": 0,
+        "rawPosition": [
+          106496,
+          281088,
+          0
+        ],
+        "rawHex": "2001000000000000a0014a0400000000"
+      },
+      "visualPosition": [
+        106496,
+        281088,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 628992,
+        "fixed_v": 274176,
+        "fixed_depth": -387584,
+        "image_x": 2457,
+        "image_y": 1071,
+        "occlusion_depth": -1514
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2425,
+          1031
+        ],
+        "alignedTopLeft": [
+          2416,
+          1024
+        ],
+        "lookupSize": 80,
+        "phase": [
+          9,
+          7
+        ],
+        "cell": [
+          37,
+          16
+        ],
+        "u": 2457,
+        "depth": -1514,
+        "visited": [
+          {
+            "index": 393,
+            "rawHex": "00408080040100008c17b601",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 438,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 393
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 2,
+        "startIndex": 3,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 2,
+      "name": "kona",
+      "start": {
+        "index": 4,
+        "offset": 1381224,
+        "flags": 128,
+        "heading": 78,
+        "rawPosition": [
+          125696,
+          457984,
+          0
+        ],
+        "rawHex": "800000004e000000eb01fd0600000000"
+      },
+      "visualPosition": [
+        125696,
+        457984,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 786688,
+        "fixed_v": 372224,
+        "fixed_depth": -583680,
+        "image_x": 3073,
+        "image_y": 1454,
+        "occlusion_depth": -2280
+      },
+      "occlusion": {
+        "status": "empty-cell",
+        "topLeft": [
+          3041,
+          1414
+        ],
+        "alignedTopLeft": [
+          3040,
+          1408
+        ],
+        "lookupSize": 80,
+        "phase": [
+          1,
+          6
+        ],
+        "cell": [
+          47,
+          22
+        ],
+        "u": 3073,
+        "depth": -2280,
+        "visited": [],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "6a7205323da99e898a968411e0ea6a501b5217ad28fb0b5748dddcbe6317b8da",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "6a7205323da99e898a968411e0ea6a501b5217ad28fb0b5748dddcbe6317b8da",
+      "coveredActorPixels": 0,
+      "poseSha256": "dece4556e38f23f7abe9af3c2661fdcf80874dfc788f35447afaed287d6e028d",
+      "options": {
+        "level": 2,
+        "startIndex": 4,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 2,
+      "name": "kona",
+      "start": {
+        "index": 5,
+        "offset": 1381240,
+        "flags": 512,
+        "heading": 46,
+        "rawPosition": [
+          162048,
+          55296,
+          0
+        ],
+        "rawHex": "000200002e0000007902d80000000000"
+      },
+      "visualPosition": [
+        162048,
+        55296,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 347648,
+        "fixed_v": 189056,
+        "fixed_depth": -217344,
+        "image_x": 1358,
+        "image_y": 738,
+        "occlusion_depth": -849
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1326,
+          698
+        ],
+        "alignedTopLeft": [
+          1312,
+          688
+        ],
+        "lookupSize": 80,
+        "phase": [
+          14,
+          10
+        ],
+        "cell": [
+          20,
+          10
+        ],
+        "u": 1358,
+        "depth": -849,
+        "visited": [
+          {
+            "index": 81,
+            "rawHex": "000080400401000056041e00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 30,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 81
+      },
+      "actorRgbaSha256": "ae1d0241d5a02847c95babac47b80aed7434eb18b6a0f0144b14a5f1f5b485f4",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "ae1d0241d5a02847c95babac47b80aed7434eb18b6a0f0144b14a5f1f5b485f4",
+      "coveredActorPixels": 0,
+      "poseSha256": "56b24faae4832716690c5d381ff1a00df6a95597e8b0ba43d71f074b1d581391",
+      "options": {
+        "level": 2,
+        "startIndex": 5,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 2,
+      "name": "kona",
+      "start": {
+        "index": 6,
+        "offset": 1381256,
+        "flags": 2048,
+        "heading": 0,
+        "rawPosition": [
+          326656,
+          345600,
+          0
+        ],
+        "rawHex": "0008000000000000fc04460500000000"
+      },
+      "visualPosition": [
+        326656,
+        345600,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 473344,
+        "fixed_v": 416512,
+        "fixed_depth": -672256,
+        "image_x": 1849,
+        "image_y": 1627,
+        "occlusion_depth": -2626
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1817,
+          1587
+        ],
+        "alignedTopLeft": [
+          1808,
+          1584
+        ],
+        "lookupSize": 80,
+        "phase": [
+          9,
+          3
+        ],
+        "cell": [
+          28,
+          24
+        ],
+        "u": 1849,
+        "depth": -2626,
+        "visited": [
+          {
+            "index": 953,
+            "rawHex": "0000808004000000923e8402",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 644,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 954,
+            "rawHex": "0000808004000000b23e6602",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 614,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 955,
+            "rawHex": "0000808004000000d23eb802",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 696,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 671406,
+              "rawHex": "06005909",
+              "deltaU": 6,
+              "deltaV": 2393
+            }
+          },
+          {
+            "index": 956,
+            "rawHex": "0060208001010000d027a602",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 678,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 956
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 2,
+        "startIndex": 6,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 2,
+      "name": "kona",
+      "start": {
+        "index": 7,
+        "offset": 1381272,
+        "flags": 8192,
+        "heading": 0,
+        "rawPosition": [
+          276992,
+          163072,
+          -8192
+        ],
+        "rawHex": "00200000000000003a047d02e0ff0000"
+      },
+      "visualPosition": [
+        276992,
+        163072,
+        -6656
+      ],
+      "projection": {
+        "fixed_u": 340480,
+        "fixed_v": 308608,
+        "fixed_depth": -440064,
+        "image_x": 1330,
+        "image_y": 1205,
+        "occlusion_depth": -1719
+      },
+      "occlusion": {
+        "status": "empty-cell",
+        "topLeft": [
+          1298,
+          1165
+        ],
+        "alignedTopLeft": [
+          1296,
+          1152
+        ],
+        "lookupSize": 80,
+        "phase": [
+          2,
+          13
+        ],
+        "cell": [
+          20,
+          18
+        ],
+        "u": 1330,
+        "depth": -1719,
+        "visited": [],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 2,
+        "startIndex": 7,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 2,
+      "name": "kona",
+      "start": {
+        "index": 8,
+        "offset": 1381288,
+        "flags": 16384,
+        "heading": 62,
+        "rawPosition": [
+          183040,
+          171264,
+          -8192
+        ],
+        "rawHex": "004000003e000000cb029d02e0ff0000"
+      },
+      "visualPosition": [
+        183040,
+        171264,
+        -6656
+      ],
+      "projection": {
+        "fixed_u": 442624,
+        "fixed_v": 265728,
+        "fixed_depth": -354304,
+        "image_x": 1729,
+        "image_y": 1038,
+        "occlusion_depth": -1384
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          1697,
+          998
+        ],
+        "alignedTopLeft": [
+          1696,
+          992
+        ],
+        "lookupSize": 80,
+        "phase": [
+          1,
+          6
+        ],
+        "cell": [
+          26,
+          15
+        ],
+        "u": 1729,
+        "depth": -1384,
+        "visited": [
+          {
+            "index": 297,
+            "rawHex": "600080200101000090117200",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 114,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "5b98ce2a48667673ade06e53770f1e77f80d0814e7308e0772fa073b55a8d4bb",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "5b98ce2a48667673ade06e53770f1e77f80d0814e7308e0772fa073b55a8d4bb",
+      "coveredActorPixels": 0,
+      "poseSha256": "f84caa1c989a3fc5a73b9f131af7e93474dd0a2ca2c9af0952c9916e75cf782b",
+      "options": {
+        "level": 2,
+        "startIndex": 8,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 0,
+        "offset": 1497808,
+        "flags": 69,
+        "heading": 191,
+        "rawPosition": [
+          128000,
+          206848,
+          6144
+        ],
+        "rawHex": "45000000bf000000f401280318000000"
+      },
+      "visualPosition": [
+        128000,
+        206848,
+        7680
+      ],
+      "projection": {
+        "fixed_u": 594944,
+        "fixed_v": 159744,
+        "fixed_depth": -334848,
+        "image_x": 2324,
+        "image_y": 624,
+        "occlusion_depth": -1308
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2292,
+          584
+        ],
+        "alignedTopLeft": [
+          2288,
+          576
+        ],
+        "lookupSize": 80,
+        "phase": [
+          4,
+          8
+        ],
+        "cell": [
+          35,
+          9
+        ],
+        "u": 2324,
+        "depth": -1308,
+        "visited": [
+          {
+            "index": 337,
+            "rawHex": "000080800400000016185e00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 94,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 338,
+            "rawHex": "000080800400000036188000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 128,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 338
+      },
+      "actorRgbaSha256": "9a7cd97afd1d0583e4dac4613860b7819d3b9c67183a269464301c0586eaa405",
+      "maskSha256": "8e219c0e090f9db06ae341afb9b48b59fae96d45c022451e28f6d5379ea5f534",
+      "visibleActorRgbaSha256": "9a7cd97afd1d0583e4dac4613860b7819d3b9c67183a269464301c0586eaa405",
+      "coveredActorPixels": 0,
+      "poseSha256": "649b6e5cff44069a742474c4d1c3f33e6a6ee0f0172b1eeba3cd615bf9c7826b",
+      "options": {
+        "level": 3,
+        "startIndex": 0,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 1,
+        "offset": 1497824,
+        "flags": 10,
+        "heading": 0,
+        "rawPosition": [
+          271360,
+          258560,
+          6144
+        ],
+        "rawHex": "0a000000000000002404f20318000000"
+      },
+      "visualPosition": [
+        271360,
+        258560,
+        7680
+      ],
+      "projection": {
+        "fixed_u": 503296,
+        "fixed_v": 257280,
+        "fixed_depth": -529920,
+        "image_x": 1966,
+        "image_y": 1005,
+        "occlusion_depth": -2070
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1934,
+          965
+        ],
+        "alignedTopLeft": [
+          1920,
+          960
+        ],
+        "lookupSize": 80,
+        "phase": [
+          14,
+          5
+        ],
+        "cell": [
+          30,
+          15
+        ],
+        "u": 1966,
+        "depth": -2070,
+        "visited": [
+          {
+            "index": 901,
+            "rawHex": "00008080040000003003fc01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 508,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 902,
+            "rawHex": "0040608003010000a2426402",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 612,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 902
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 3,
+        "startIndex": 1,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 2,
+        "offset": 1497840,
+        "flags": 1040,
+        "heading": 0,
+        "rawPosition": [
+          429312,
+          231424,
+          4096
+        ],
+        "rawHex": "10040000000000008d06880310000000"
+      },
+      "visualPosition": [
+        429312,
+        231424,
+        5632
+      ],
+      "projection": {
+        "fixed_u": 318208,
+        "fixed_v": 324736,
+        "fixed_depth": -660736,
+        "image_x": 1243,
+        "image_y": 1268,
+        "occlusion_depth": -2581
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1211,
+          1228
+        ],
+        "alignedTopLeft": [
+          1200,
+          1216
+        ],
+        "lookupSize": 80,
+        "phase": [
+          11,
+          12
+        ],
+        "cell": [
+          18,
+          19
+        ],
+        "u": 1243,
+        "depth": -2581,
+        "visited": [
+          {
+            "index": 1185,
+            "rawHex": "0000808004000000a2544203",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 834,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1186,
+            "rawHex": "0020808004010000c2549003",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 912,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 1186
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 3,
+        "startIndex": 2,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 3,
+        "offset": 1497856,
+        "flags": 96,
+        "heading": 63,
+        "rawPosition": [
+          506368,
+          381696,
+          0
+        ],
+        "rawHex": "600000003f000000ba07d30500000000"
+      },
+      "visualPosition": [
+        506368,
+        381696,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 391424,
+        "fixed_v": 442496,
+        "fixed_depth": -888064,
+        "image_x": 1529,
+        "image_y": 1728,
+        "occlusion_depth": -3469
+      },
+      "occlusion": {
+        "status": "empty-cell",
+        "topLeft": [
+          1497,
+          1688
+        ],
+        "alignedTopLeft": [
+          1488,
+          1680
+        ],
+        "lookupSize": 80,
+        "phase": [
+          9,
+          8
+        ],
+        "cell": [
+          23,
+          26
+        ],
+        "u": 1529,
+        "depth": -3469,
+        "visited": [],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "5b98ce2a48667673ade06e53770f1e77f80d0814e7308e0772fa073b55a8d4bb",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "5b98ce2a48667673ade06e53770f1e77f80d0814e7308e0772fa073b55a8d4bb",
+      "coveredActorPixels": 0,
+      "poseSha256": "20ee7151e6ece62929ff6c25ec0773776163cc8f6f306f5354ba7c6aab715a2f",
+      "options": {
+        "level": 3,
+        "startIndex": 3,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 4,
+        "offset": 1497872,
+        "flags": 128,
+        "heading": 0,
+        "rawPosition": [
+          185344,
+          262400,
+          0
+        ],
+        "rawHex": "8000000000000000d402010400000000"
+      },
+      "visualPosition": [
+        185344,
+        262400,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 593152,
+        "fixed_v": 222336,
+        "fixed_depth": -447744,
+        "image_x": 2317,
+        "image_y": 868,
+        "occlusion_depth": -1749
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          2285,
+          828
+        ],
+        "alignedTopLeft": [
+          2272,
+          816
+        ],
+        "lookupSize": 80,
+        "phase": [
+          13,
+          12
+        ],
+        "cell": [
+          35,
+          12
+        ],
+        "u": 2317,
+        "depth": -1749,
+        "visited": [
+          {
+            "index": 625,
+            "rawHex": "0000808004000000ec2d3a01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 314,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 684544,
+              "rawHex": "02002209",
+              "deltaU": 2,
+              "deltaV": 2338
+            }
+          },
+          {
+            "index": 626,
+            "rawHex": "60008080010100000c2e7001",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 368,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 3,
+        "startIndex": 4,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 5,
+        "offset": 1497888,
+        "flags": 320,
+        "heading": 65,
+        "rawPosition": [
+          303104,
+          420608,
+          -8192
+        ],
+        "rawHex": "4001000041000000a0046b06e0ff0000"
+      },
+      "visualPosition": [
+        303104,
+        420608,
+        -6656
+      ],
+      "projection": {
+        "fixed_u": 633600,
+        "fixed_v": 368512,
+        "fixed_depth": -723712,
+        "image_x": 2475,
+        "image_y": 1439,
+        "occlusion_depth": -2827
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          2443,
+          1399
+        ],
+        "alignedTopLeft": [
+          2432,
+          1392
+        ],
+        "lookupSize": 80,
+        "phase": [
+          11,
+          7
+        ],
+        "cell": [
+          38,
+          21
+        ],
+        "u": 2475,
+        "depth": -2827,
+        "visited": [
+          {
+            "index": 1480,
+            "rawHex": "0000808004000000926ad802",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 728,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1481,
+            "rawHex": "0000808004000000926a7803",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 888,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1482,
+            "rawHex": "2000808003000000b26a1a04",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1050,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1483,
+            "rawHex": "2060808003010000ca6aa404",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1188,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "762dd9b0569ed9f53b589d7782ff27eccc5fecde29fd8f885fe706986a89a328",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "762dd9b0569ed9f53b589d7782ff27eccc5fecde29fd8f885fe706986a89a328",
+      "coveredActorPixels": 0,
+      "poseSha256": "0617dfacccba3a5233e3bd88d3e2b1b82c1a9a8a4200c144b57b30e52d61283d",
+      "options": {
+        "level": 3,
+        "startIndex": 5,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 6,
+        "offset": 1497904,
+        "flags": 16448,
+        "heading": 78,
+        "rawPosition": [
+          177920,
+          335360,
+          0
+        ],
+        "rawHex": "404000004e000000b7021e0500000000"
+      },
+      "visualPosition": [
+        177920,
+        335360,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 673536,
+        "fixed_v": 255104,
+        "fixed_depth": -513280,
+        "image_x": 2631,
+        "image_y": 996,
+        "occlusion_depth": -2005
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          2599,
+          956
+        ],
+        "alignedTopLeft": [
+          2592,
+          944
+        ],
+        "lookupSize": 80,
+        "phase": [
+          7,
+          12
+        ],
+        "cell": [
+          40,
+          14
+        ],
+        "u": 2631,
+        "depth": -2005,
+        "visited": [
+          {
+            "index": 834,
+            "rawHex": "00008080040000006c3d4e01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 334,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 835,
+            "rawHex": "00008080040000008c3d1802",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 536,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 836,
+            "rawHex": "0000408002010000ac3d0e02",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 526,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 684756,
+              "rawHex": "0200190a",
+              "deltaU": 2,
+              "deltaV": 2585
+            }
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "6a7205323da99e898a968411e0ea6a501b5217ad28fb0b5748dddcbe6317b8da",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "6a7205323da99e898a968411e0ea6a501b5217ad28fb0b5748dddcbe6317b8da",
+      "coveredActorPixels": 0,
+      "poseSha256": "dece4556e38f23f7abe9af3c2661fdcf80874dfc788f35447afaed287d6e028d",
+      "options": {
+        "level": 3,
+        "startIndex": 6,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 7,
+        "offset": 1497920,
+        "flags": 576,
+        "heading": 127,
+        "rawPosition": [
+          521472,
+          169472,
+          0
+        ],
+        "rawHex": "400200007f000000f507960200000000"
+      },
+      "visualPosition": [
+        521472,
+        169472,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 164096,
+        "fixed_v": 343936,
+        "fixed_depth": -690944,
+        "image_x": 641,
+        "image_y": 1343,
+        "occlusion_depth": -2699
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          609,
+          1303
+        ],
+        "alignedTopLeft": [
+          608,
+          1296
+        ],
+        "lookupSize": 80,
+        "phase": [
+          1,
+          7
+        ],
+        "cell": [
+          9,
+          20
+        ],
+        "u": 641,
+        "depth": -2699,
+        "visited": [
+          {
+            "index": 1275,
+            "rawHex": "0000608003000000585b8603",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 902,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 685132,
+              "rawHex": "03001804",
+              "deltaU": 3,
+              "deltaV": 1048
+            }
+          },
+          {
+            "index": 1276,
+            "rawHex": "0040608003010000705bea03",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1002,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 1276
+      },
+      "actorRgbaSha256": "599b01792935828518fe49f4b49c21967c1bdcd55800be19575c6ae6d28fc746",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "599b01792935828518fe49f4b49c21967c1bdcd55800be19575c6ae6d28fc746",
+      "coveredActorPixels": 0,
+      "poseSha256": "837d38c2a8cba06579317dd55d29ee6905c8dd1a77f1cdd99d74a9c39d07a2a5",
+      "options": {
+        "level": 3,
+        "startIndex": 7,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 8,
+        "offset": 1497936,
+        "flags": 2048,
+        "heading": 65,
+        "rawPosition": [
+          459776,
+          101120,
+          30720
+        ],
+        "rawHex": "000800004100000004078b0178000000"
+      },
+      "visualPosition": [
+        459776,
+        101120,
+        32256
+      ],
+      "projection": {
+        "fixed_u": 157440,
+        "fixed_v": 248192,
+        "fixed_depth": -560896,
+        "image_x": 615,
+        "image_y": 969,
+        "occlusion_depth": -2191
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          583,
+          929
+        ],
+        "alignedTopLeft": [
+          576,
+          928
+        ],
+        "lookupSize": 80,
+        "phase": [
+          7,
+          1
+        ],
+        "cell": [
+          9,
+          14
+        ],
+        "u": 615,
+        "depth": -2191,
+        "visited": [
+          {
+            "index": 775,
+            "rawHex": "40008060020100000039ce01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 462,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "762dd9b0569ed9f53b589d7782ff27eccc5fecde29fd8f885fe706986a89a328",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "762dd9b0569ed9f53b589d7782ff27eccc5fecde29fd8f885fe706986a89a328",
+      "coveredActorPixels": 0,
+      "poseSha256": "0617dfacccba3a5233e3bd88d3e2b1b82c1a9a8a4200c144b57b30e52d61283d",
+      "options": {
+        "level": 3,
+        "startIndex": 8,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 9,
+        "offset": 1497952,
+        "flags": 4096,
+        "heading": 63,
+        "rawPosition": [
+          334080,
+          123648,
+          43008
+        ],
+        "rawHex": "001000003f0000001905e301a8000000"
+      },
+      "visualPosition": [
+        334080,
+        123648,
+        44544
+      ],
+      "projection": {
+        "fixed_u": 305664,
+        "fixed_v": 184320,
+        "fixed_depth": -457728,
+        "image_x": 1194,
+        "image_y": 720,
+        "occlusion_depth": -1788
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1162,
+          680
+        ],
+        "alignedTopLeft": [
+          1152,
+          672
+        ],
+        "lookupSize": 80,
+        "phase": [
+          10,
+          8
+        ],
+        "cell": [
+          18,
+          10
+        ],
+        "u": 1194,
+        "depth": -1788,
+        "visited": [
+          {
+            "index": 393,
+            "rawHex": "0000808004000000bc1ca200",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 162,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 394,
+            "rawHex": "00604080020100003e151c01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 284,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 394
+      },
+      "actorRgbaSha256": "5b98ce2a48667673ade06e53770f1e77f80d0814e7308e0772fa073b55a8d4bb",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "5b98ce2a48667673ade06e53770f1e77f80d0814e7308e0772fa073b55a8d4bb",
+      "coveredActorPixels": 0,
+      "poseSha256": "20ee7151e6ece62929ff6c25ec0773776163cc8f6f306f5354ba7c6aab715a2f",
+      "options": {
+        "level": 3,
+        "startIndex": 9,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 3,
+      "name": "shipyard",
+      "start": {
+        "index": 10,
+        "offset": 1497968,
+        "flags": 8192,
+        "heading": 34,
+        "rawPosition": [
+          364544,
+          304640,
+          0
+        ],
+        "rawHex": "00200000220000009005a60400000000"
+      },
+      "visualPosition": [
+        364544,
+        304640,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 456192,
+        "fixed_v": 333056,
+        "fixed_depth": -669184,
+        "image_x": 1782,
+        "image_y": 1301,
+        "occlusion_depth": -2614
+      },
+      "occlusion": {
+        "status": "empty-cell",
+        "topLeft": [
+          1750,
+          1261
+        ],
+        "alignedTopLeft": [
+          1744,
+          1248
+        ],
+        "lookupSize": 80,
+        "phase": [
+          6,
+          13
+        ],
+        "cell": [
+          27,
+          19
+        ],
+        "u": 1782,
+        "depth": -2614,
+        "visited": [],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "45532fef4128954eb27b7e88a371f530c13f44f1e5112d14911b7a23efa9a4e7",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "45532fef4128954eb27b7e88a371f530c13f44f1e5112d14911b7a23efa9a4e7",
+      "coveredActorPixels": 0,
+      "poseSha256": "ce09b56176cee8f3c2585051a3d09e4ce72a5f61b24a11586f335d0ec7577933",
+      "options": {
+        "level": 3,
+        "startIndex": 10,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 0,
+        "offset": 1187892,
+        "flags": 1089,
+        "heading": 0,
+        "rawPosition": [
+          212736,
+          481024,
+          12288
+        ],
+        "rawHex": "41040000000000003f03570730000000"
+      },
+      "visualPosition": [
+        212736,
+        481024,
+        13824
+      ],
+      "projection": {
+        "fixed_u": 722944,
+        "fixed_v": 589056,
+        "fixed_depth": -693760,
+        "image_x": 2824,
+        "image_y": 2301,
+        "occlusion_depth": -2710
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2792,
+          2261
+        ],
+        "alignedTopLeft": [
+          2784,
+          2256
+        ],
+        "lookupSize": 80,
+        "phase": [
+          8,
+          5
+        ],
+        "cell": [
+          43,
+          35
+        ],
+        "u": 2824,
+        "depth": -2710,
+        "visited": [
+          {
+            "index": 1758,
+            "rawHex": "0000808004000000767ea003",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 928,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1759,
+            "rawHex": "0020808004000000967ee404",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1252,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1760,
+            "rawHex": "0060608003010000ae7e1e05",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1310,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 1760
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 4,
+        "startIndex": 0,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 1,
+        "offset": 1187908,
+        "flags": 128,
+        "heading": 193,
+        "rawPosition": [
+          155392,
+          157184,
+          0
+        ],
+        "rawHex": "80000000c10000005f02660200000000"
+      },
+      "visualPosition": [
+        155392,
+        157184,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 456448,
+        "fixed_v": 410752,
+        "fixed_depth": -312576,
+        "image_x": 1783,
+        "image_y": 1604,
+        "occlusion_depth": -1221
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1751,
+          1564
+        ],
+        "alignedTopLeft": [
+          1744,
+          1552
+        ],
+        "lookupSize": 80,
+        "phase": [
+          7,
+          12
+        ],
+        "cell": [
+          27,
+          24
+        ],
+        "u": 1783,
+        "depth": -1221,
+        "visited": [
+          {
+            "index": 313,
+            "rawHex": "000040800200000024145400",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 84,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 679378,
+              "rawHex": "02009a06",
+              "deltaU": 2,
+              "deltaV": 1690
+            }
+          },
+          {
+            "index": 314,
+            "rawHex": "000040800200000034145601",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 342,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 679640,
+              "rawHex": "07004b04",
+              "deltaU": 7,
+              "deltaV": 1099
+            }
+          },
+          {
+            "index": 315,
+            "rawHex": "002040800200000044147401",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 372,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 679670,
+              "rawHex": "02002e09",
+              "deltaU": 2,
+              "deltaV": 2350
+            }
+          },
+          {
+            "index": 316,
+            "rawHex": "00604080020000005014ba01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 442,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 316
+      },
+      "actorRgbaSha256": "65f252394fb4936c922e3848d4c543ab727ef7d5993134e7e030dfe39a096122",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "65f252394fb4936c922e3848d4c543ab727ef7d5993134e7e030dfe39a096122",
+      "coveredActorPixels": 0,
+      "poseSha256": "98956cb5977f530ca4b2f13d465963202bf3c6b8c8f7ccfae5e53cf919fba201",
+      "options": {
+        "level": 4,
+        "startIndex": 1,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 2,
+        "offset": 1187924,
+        "flags": 2050,
+        "heading": 67,
+        "rawPosition": [
+          233472,
+          220416,
+          20480
+        ],
+        "rawHex": "020800004300000090035d0350000000"
+      },
+      "visualPosition": [
+        233472,
+        220416,
+        22016
+      ],
+      "projection": {
+        "fixed_u": 441600,
+        "fixed_v": 460928,
+        "fixed_depth": -453888,
+        "image_x": 1725,
+        "image_y": 1800,
+        "occlusion_depth": -1773
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1693,
+          1760
+        ],
+        "alignedTopLeft": [
+          1680,
+          1760
+        ],
+        "lookupSize": 80,
+        "phase": [
+          13,
+          0
+        ],
+        "cell": [
+          26,
+          27
+        ],
+        "u": 1725,
+        "depth": -1773,
+        "visited": [
+          {
+            "index": 659,
+            "rawHex": "00008080040000005e2b7401",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 372,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 660,
+            "rawHex": "00008080040000007e2bba01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 442,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 661,
+            "rawHex": "00008080040000007e2bc801",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 456,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 662,
+            "rawHex": "00008080040000009e2b6202",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 610,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 663,
+            "rawHex": "0000808004000000be2b3602",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 566,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 664,
+            "rawHex": "0040808004010000de2b6c02",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 620,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 664
+      },
+      "actorRgbaSha256": "998b4ce2bd1911588b33aa2bf5fe2e1de4d5acf24a7f45ddc2c97ace5cb1552e",
+      "maskSha256": "44404f00f7b4456421a3be379d58ac93783b8107210fa9a95b3992ba3aa4eb7d",
+      "visibleActorRgbaSha256": "998b4ce2bd1911588b33aa2bf5fe2e1de4d5acf24a7f45ddc2c97ace5cb1552e",
+      "coveredActorPixels": 0,
+      "poseSha256": "ec7c93b195369f6539204e9c24b4e02167a1851a26ac0bc92bcb284df07eb54a",
+      "options": {
+        "level": 4,
+        "startIndex": 2,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 3,
+        "offset": 1187940,
+        "flags": 580,
+        "heading": 0,
+        "rawPosition": [
+          397312,
+          315392,
+          0
+        ],
+        "rawHex": "44020000000000001006d00400000000"
+      },
+      "visualPosition": [
+        397312,
+        315392,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 372736,
+        "fixed_v": 610816,
+        "fixed_depth": -712704,
+        "image_x": 1456,
+        "image_y": 2386,
+        "occlusion_depth": -2784
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          1424,
+          2346
+        ],
+        "alignedTopLeft": [
+          1424,
+          2336
+        ],
+        "lookupSize": 80,
+        "phase": [
+          0,
+          10
+        ],
+        "cell": [
+          22,
+          36
+        ],
+        "u": 1456,
+        "depth": -2784,
+        "visited": [
+          {
+            "index": 1815,
+            "rawHex": "00006040030100003a82c204",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1218,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 4,
+        "startIndex": 3,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 4,
+        "offset": 1187956,
+        "flags": 264,
+        "heading": 68,
+        "rawPosition": [
+          345856,
+          86784,
+          0
+        ],
+        "rawHex": "08010000440000004705530100000000"
+      },
+      "visualPosition": [
+        345856,
+        86784,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 195584,
+        "fixed_v": 470784,
+        "fixed_depth": -432640,
+        "image_x": 764,
+        "image_y": 1839,
+        "occlusion_depth": -1690
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          732,
+          1799
+        ],
+        "alignedTopLeft": [
+          720,
+          1792
+        ],
+        "lookupSize": 80,
+        "phase": [
+          12,
+          7
+        ],
+        "cell": [
+          11,
+          28
+        ],
+        "u": 764,
+        "depth": -1690,
+        "visited": [
+          {
+            "index": 750,
+            "rawHex": "0000808004000000a8020202",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 514,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 751,
+            "rawHex": "0000808004000000c6324a02",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 586,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 751
+      },
+      "actorRgbaSha256": "10abb452d4a033e324a110f9819dfcf0db1ec353ab7de5f01ea202bedd6debe9",
+      "maskSha256": "f9f141479217f1e5522ae153b7e6b435680950c2c92dee4627bf638879b4567b",
+      "visibleActorRgbaSha256": "8f9edd53998baac8aff11632883e45796170e029ecb854cd95ac366f5e8a39b2",
+      "coveredActorPixels": 49,
+      "poseSha256": "cbb6a517bbdb12971a62ac3e588ba2ae2c080f0131205357a8c23216cba0cfd1",
+      "options": {
+        "level": 4,
+        "startIndex": 4,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 5,
+        "offset": 1187972,
+        "flags": 16,
+        "heading": 192,
+        "rawPosition": [
+          82176,
+          182272,
+          8192
+        ],
+        "rawHex": "10000000c00000004101c80220000000"
+      },
+      "visualPosition": [
+        82176,
+        182272,
+        9728
+      ],
+      "projection": {
+        "fixed_u": 554752,
+        "fixed_v": 378496,
+        "fixed_depth": -264448,
+        "image_x": 2167,
+        "image_y": 1478,
+        "occlusion_depth": -1033
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2135,
+          1438
+        ],
+        "alignedTopLeft": [
+          2128,
+          1424
+        ],
+        "lookupSize": 80,
+        "phase": [
+          7,
+          14
+        ],
+        "cell": [
+          33,
+          22
+        ],
+        "u": 2167,
+        "depth": -1033,
+        "visited": [
+          {
+            "index": 195,
+            "rawHex": "20008080030000002c0b3000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 48,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 196,
+            "rawHex": "6060808001010000440b4201",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 322,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 196
+      },
+      "actorRgbaSha256": "0ebb2851398f5a3738bf7bf6fe901258f87870f1e65c35852d6c58058a6f8b89",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "0ebb2851398f5a3738bf7bf6fe901258f87870f1e65c35852d6c58058a6f8b89",
+      "coveredActorPixels": 0,
+      "poseSha256": "edc6999621ed283e59b1095619b298fe21080967ee7bbf92c1722e073f09c6fb",
+      "options": {
+        "level": 4,
+        "startIndex": 5,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 6,
+        "offset": 1187988,
+        "flags": 16384,
+        "heading": 124,
+        "rawPosition": [
+          212480,
+          71680,
+          0
+        ],
+        "rawHex": "004000007c0000003e03180100000000"
+      },
+      "visualPosition": [
+        212480,
+        71680,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 313856,
+        "fixed_v": 396544,
+        "fixed_depth": -284160,
+        "image_x": 1226,
+        "image_y": 1549,
+        "occlusion_depth": -1110
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1194,
+          1509
+        ],
+        "alignedTopLeft": [
+          1184,
+          1504
+        ],
+        "lookupSize": 80,
+        "phase": [
+          10,
+          5
+        ],
+        "cell": [
+          18,
+          23
+        ],
+        "u": 1226,
+        "depth": -1110,
+        "visited": [
+          {
+            "index": 214,
+            "rawHex": "0000808004000000a80cec00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 236,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 215,
+            "rawHex": "0040808004010000c80cd600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 214,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 215
+      },
+      "actorRgbaSha256": "b1a7271befd45277a349b69e702b36001b7333ba94dde5c796e2d3827b7d0f63",
+      "maskSha256": "109f8833a9db223a2aa6835cb20f0bcc0b3f2bcb4bd2c3f2ce6070b003081f93",
+      "visibleActorRgbaSha256": "b1a7271befd45277a349b69e702b36001b7333ba94dde5c796e2d3827b7d0f63",
+      "coveredActorPixels": 0,
+      "poseSha256": "d40914f29617a737f546d2f836a5e437c06a0a292e5d32c2d27f4d2fbd2baee2",
+      "options": {
+        "level": 4,
+        "startIndex": 6,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 7,
+        "offset": 1188004,
+        "flags": 4096,
+        "heading": 66,
+        "rawPosition": [
+          124672,
+          310528,
+          0
+        ],
+        "rawHex": "0010000042000000e701bd0400000000"
+      },
+      "visualPosition": [
+        124672,
+        310528,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 640512,
+        "fixed_v": 472064,
+        "fixed_depth": -435200,
+        "image_x": 2502,
+        "image_y": 1844,
+        "occlusion_depth": -1700
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2470,
+          1804
+        ],
+        "alignedTopLeft": [
+          2464,
+          1792
+        ],
+        "lookupSize": 80,
+        "phase": [
+          6,
+          12
+        ],
+        "cell": [
+          38,
+          28
+        ],
+        "u": 2502,
+        "depth": -1700,
+        "visited": [
+          {
+            "index": 863,
+            "rawHex": "0000808004000000323b9201",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 402,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 864,
+            "rawHex": "0000808004000000523bd601",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 470,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 865,
+            "rawHex": "0000808004000000723b4002",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 576,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 866,
+            "rawHex": "0040808004000000923b7602",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 630,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 866
+      },
+      "actorRgbaSha256": "2b1ebc947d811127a3428ce7d63cb48118e8c26dd14574a0e6247cd95374d2db",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "2b1ebc947d811127a3428ce7d63cb48118e8c26dd14574a0e6247cd95374d2db",
+      "coveredActorPixels": 0,
+      "poseSha256": "44d87941fa41f871bb857aeebaa902edb44e01ba156cb7c5ee6a7c99a6a60544",
+      "options": {
+        "level": 4,
+        "startIndex": 7,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 8,
+        "offset": 1188020,
+        "flags": 8192,
+        "heading": 187,
+        "rawPosition": [
+          384256,
+          89088,
+          0
+        ],
+        "rawHex": "00200000bb000000dd055c0100000000"
+      },
+      "visualPosition": [
+        384256,
+        89088,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 159488,
+        "fixed_v": 491136,
+        "fixed_depth": -473344,
+        "image_x": 623,
+        "image_y": 1918,
+        "occlusion_depth": -1849
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          591,
+          1878
+        ],
+        "alignedTopLeft": [
+          576,
+          1872
+        ],
+        "lookupSize": 80,
+        "phase": [
+          15,
+          6
+        ],
+        "cell": [
+          9,
+          29
+        ],
+        "u": 623,
+        "depth": -1849,
+        "visited": [
+          {
+            "index": 915,
+            "rawHex": "0000808004000000a8020202",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 514,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 916,
+            "rawHex": "0000808004000000a8024a02",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 586,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 917,
+            "rawHex": "0000808004000000f83ea601",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 422,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 918,
+            "rawHex": "0020808004000000183f0003",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 768,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 680050,
+              "rawHex": "0200b906",
+              "deltaU": 2,
+              "deltaV": 1721
+            }
+          },
+          {
+            "index": 919,
+            "rawHex": "0020808004000000183f8e02",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 654,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 919
+      },
+      "actorRgbaSha256": "6b082f2b4d141b467f0dfd5d28afddd54893826d541b1934f1c32d6076a65841",
+      "maskSha256": "57c84256870e762051d171d5bf5d5ef6dd723b00db5c0fb6fb47b56ad29952ff",
+      "visibleActorRgbaSha256": "6b082f2b4d141b467f0dfd5d28afddd54893826d541b1934f1c32d6076a65841",
+      "coveredActorPixels": 0,
+      "poseSha256": "0c87b0896dd8d2e8fc03788f4ede7f6caa825ae0b0188986096d47f4bb682cab",
+      "options": {
+        "level": 4,
+        "startIndex": 8,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 9,
+        "offset": 1188036,
+        "flags": 64,
+        "heading": 164,
+        "rawPosition": [
+          349952,
+          443136,
+          4608
+        ],
+        "rawHex": "40000000a40000005705c30612000000"
+      },
+      "visualPosition": [
+        349952,
+        443136,
+        6144
+      ],
+      "projection": {
+        "fixed_u": 547840,
+        "fixed_v": 646400,
+        "fixed_depth": -793088,
+        "image_x": 2140,
+        "image_y": 2525,
+        "occlusion_depth": -3098
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          2108,
+          2485
+        ],
+        "alignedTopLeft": [
+          2096,
+          2480
+        ],
+        "lookupSize": 80,
+        "phase": [
+          12,
+          5
+        ],
+        "cell": [
+          32,
+          38
+        ],
+        "u": 2140,
+        "depth": -3098,
+        "visited": [
+          {
+            "index": 2036,
+            "rawHex": "0000808004000000a8020605",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1286,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 2037,
+            "rawHex": "0000808004010000a8025e05",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1374,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "c619a35372a4debaf118b21bd34e5d2345b011e26d99e6bfb0094fea66b63fc3",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "c619a35372a4debaf118b21bd34e5d2345b011e26d99e6bfb0094fea66b63fc3",
+      "coveredActorPixels": 0,
+      "poseSha256": "271a4d096f29fa1f04e190c2e96d40ebc56bb6e0446a8658a0ee3a958c8b6c3d",
+      "options": {
+        "level": 4,
+        "startIndex": 9,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 10,
+        "offset": 1188052,
+        "flags": 32,
+        "heading": 0,
+        "rawPosition": [
+          308736,
+          216320,
+          0
+        ],
+        "rawHex": "2000000000000000b6044d0300000000"
+      },
+      "visualPosition": [
+        308736,
+        216320,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 362240,
+        "fixed_v": 516992,
+        "fixed_depth": -525056,
+        "image_x": 1415,
+        "image_y": 2019,
+        "occlusion_depth": -2051
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          1383,
+          1979
+        ],
+        "alignedTopLeft": [
+          1376,
+          1968
+        ],
+        "lookupSize": 80,
+        "phase": [
+          7,
+          11
+        ],
+        "cell": [
+          21,
+          30
+        ],
+        "u": 1415,
+        "depth": -2051,
+        "visited": [
+          {
+            "index": 1097,
+            "rawHex": "00008060040000002e4c7401",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 372,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1098,
+            "rawHex": "4000806002000000464c6202",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 610,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1099,
+            "rawHex": "4000806002010000524c3602",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 566,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 4,
+        "startIndex": 10,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 4,
+      "name": "zoo",
+      "start": {
+        "index": 11,
+        "offset": 1188068,
+        "flags": 64,
+        "heading": 0,
+        "rawPosition": [
+          63488,
+          116736,
+          12288
+        ],
+        "rawHex": "4000000000000000f800c80130000000"
+      },
+      "visualPosition": [
+        63488,
+        116736,
+        13824
+      ],
+      "projection": {
+        "fixed_u": 507904,
+        "fixed_v": 332288,
+        "fixed_depth": -180224,
+        "image_x": 1984,
+        "image_y": 1298,
+        "occlusion_depth": -704
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1952,
+          1258
+        ],
+        "alignedTopLeft": [
+          1952,
+          1248
+        ],
+        "lookupSize": 80,
+        "phase": [
+          0,
+          10
+        ],
+        "cell": [
+          30,
+          19
+        ],
+        "u": 1984,
+        "depth": -704,
+        "visited": [
+          {
+            "index": 38,
+            "rawHex": "20606080020100008a017800",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 120,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 38
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "61ea7c2341f029e5e84744d7d9d807b0f34e3653b320f8e8a4a78e057901554b",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 4,
+        "startIndex": 11,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 5,
+      "name": "london",
+      "start": {
+        "index": 0,
+        "offset": 1430800,
+        "flags": 265,
+        "heading": 0,
+        "rawPosition": [
+          214784,
+          182016,
+          -20480
+        ],
+        "rawHex": "09010000000000004703c702b0ff0000"
+      },
+      "visualPosition": [
+        214784,
+        182016,
+        -18944
+      ],
+      "projection": {
+        "fixed_u": 622592,
+        "fixed_v": 473088,
+        "fixed_depth": -396800,
+        "image_x": 2432,
+        "image_y": 1848,
+        "occlusion_depth": -1550
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2400,
+          1808
+        ],
+        "alignedTopLeft": [
+          2400,
+          1808
+        ],
+        "lookupSize": 80,
+        "phase": [
+          0,
+          0
+        ],
+        "cell": [
+          37,
+          28
+        ],
+        "u": 2432,
+        "depth": -1550,
+        "visited": [
+          {
+            "index": 613,
+            "rawHex": "0000808004000000802b0802",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 520,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 614,
+            "rawHex": "0000808004000000a02bb002",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 688,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 690266,
+              "rawHex": "0200f70e",
+              "deltaU": 2,
+              "deltaV": 3831
+            }
+          },
+          {
+            "index": 615,
+            "rawHex": "00008040040100007423f401",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 500,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 615
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "43c8f9556faa8924035f44e193a9684fa01f80507105f29d870397340b42e408",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 5,
+        "startIndex": 0,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 5,
+      "name": "london",
+      "start": {
+        "index": 1,
+        "offset": 1430816,
+        "flags": 2066,
+        "heading": 162,
+        "rawPosition": [
+          96768,
+          86016,
+          -9216
+        ],
+        "rawHex": "12080000a20000007a015001dcff0000"
+      },
+      "visualPosition": [
+        96768,
+        86016,
+        -7680
+      ],
+      "projection": {
+        "fixed_u": 644608,
+        "fixed_v": 354816,
+        "fixed_depth": -182784,
+        "image_x": 2518,
+        "image_y": 1386,
+        "occlusion_depth": -714
+      },
+      "occlusion": {
+        "status": "empty-cell",
+        "topLeft": [
+          2486,
+          1346
+        ],
+        "alignedTopLeft": [
+          2480,
+          1344
+        ],
+        "lookupSize": 80,
+        "phase": [
+          6,
+          2
+        ],
+        "cell": [
+          38,
+          21
+        ],
+        "u": 2518,
+        "depth": -714,
+        "visited": [],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "903b7bd23e813c40b97bba6d47957e75e32462ced4970de04b039f6e0716e06a",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "903b7bd23e813c40b97bba6d47957e75e32462ced4970de04b039f6e0716e06a",
+      "coveredActorPixels": 0,
+      "poseSha256": "b9cb5dbf083284dd213f696ce250af47a20b697917060fc96eb96979a91e54aa",
+      "options": {
+        "level": 5,
+        "startIndex": 1,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 5,
+      "name": "london",
+      "start": {
+        "index": 2,
+        "offset": 1430832,
+        "flags": 1028,
+        "heading": 66,
+        "rawPosition": [
+          314880,
+          96256,
+          -8192
+        ],
+        "rawHex": "0404000042000000ce047801e0ff0000"
+      },
+      "visualPosition": [
+        314880,
+        96256,
+        -6656
+      ],
+      "projection": {
+        "fixed_u": 436736,
+        "fixed_v": 467968,
+        "fixed_depth": -411136,
+        "image_x": 1706,
+        "image_y": 1828,
+        "occlusion_depth": -1606
+      },
+      "occlusion": {
+        "status": "empty-cell",
+        "topLeft": [
+          1674,
+          1788
+        ],
+        "alignedTopLeft": [
+          1664,
+          1776
+        ],
+        "lookupSize": 80,
+        "phase": [
+          10,
+          12
+        ],
+        "cell": [
+          26,
+          27
+        ],
+        "u": 1706,
+        "depth": -1606,
+        "visited": [],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "2b1ebc947d811127a3428ce7d63cb48118e8c26dd14574a0e6247cd95374d2db",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "2b1ebc947d811127a3428ce7d63cb48118e8c26dd14574a0e6247cd95374d2db",
+      "coveredActorPixels": 0,
+      "poseSha256": "44d87941fa41f871bb857aeebaa902edb44e01ba156cb7c5ee6a7c99a6a60544",
+      "options": {
+        "level": 5,
+        "startIndex": 2,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 5,
+      "name": "london",
+      "start": {
+        "index": 3,
+        "offset": 1430848,
+        "flags": 32,
+        "heading": 0,
+        "rawPosition": [
+          192768,
+          420608,
+          -25344
+        ],
+        "rawHex": "2000000000000000f1026b069dff0000"
+      },
+      "visualPosition": [
+        192768,
+        420608,
+        -23808
+      ],
+      "projection": {
+        "fixed_u": 883200,
+        "fixed_v": 586240,
+        "fixed_depth": -613376,
+        "image_x": 3450,
+        "image_y": 2290,
+        "occlusion_depth": -2396
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          3418,
+          2250
+        ],
+        "alignedTopLeft": [
+          3408,
+          2240
+        ],
+        "lookupSize": 80,
+        "phase": [
+          10,
+          10
+        ],
+        "cell": [
+          53,
+          35
+        ],
+        "u": 3450,
+        "depth": -2396,
+        "visited": [
+          {
+            "index": 1305,
+            "rawHex": "00402080010100000e604204",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1090,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 690648,
+              "rawHex": "0600700e",
+              "deltaU": 6,
+              "deltaV": 3696
+            }
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 5,
+        "startIndex": 3,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 5,
+      "name": "london",
+      "start": {
+        "index": 4,
+        "offset": 1430864,
+        "flags": 192,
+        "heading": 0,
+        "rawPosition": [
+          61696,
+          494336,
+          -36864
+        ],
+        "rawHex": "c000000000000000f1008b0770ff0000"
+      },
+      "visualPosition": [
+        61696,
+        494336,
+        -35328
+      ],
+      "projection": {
+        "fixed_u": 1088000,
+        "fixed_v": 569088,
+        "fixed_depth": -556032,
+        "image_x": 4250,
+        "image_y": 2223,
+        "occlusion_depth": -2172
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          4218,
+          2183
+        ],
+        "alignedTopLeft": [
+          4208,
+          2176
+        ],
+        "lookupSize": 80,
+        "phase": [
+          10,
+          7
+        ],
+        "cell": [
+          65,
+          34
+        ],
+        "u": 4250,
+        "depth": -2172,
+        "visited": [
+          {
+            "index": 1251,
+            "rawHex": "0000808004000000445cac03",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 940,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 690502,
+              "rawHex": "02005011",
+              "deltaU": 2,
+              "deltaV": 4432
+            }
+          },
+          {
+            "index": 1252,
+            "rawHex": "0000808004000000645cd604",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1238,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 690796,
+              "rawHex": "03005b08",
+              "deltaU": 3,
+              "deltaV": 2139
+            }
+          },
+          {
+            "index": 1253,
+            "rawHex": "0000808004000000845cc403",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 964,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 1253
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "835ac1a5d76717e56f35e1591569c58a57f5689a85573e9a6570230d6d827fac",
+      "visibleActorRgbaSha256": "58d9ad03f1133772fd89b9beb9ea2b8a54375df3aa7c16a1abc1b843f250a0cc",
+      "coveredActorPixels": 10,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 5,
+        "startIndex": 4,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 5,
+      "name": "london",
+      "start": {
+        "index": 5,
+        "offset": 1430880,
+        "flags": 512,
+        "heading": 61,
+        "rawPosition": [
+          399104,
+          163584,
+          -14592
+        ],
+        "rawHex": "000200003d00000017067f02c7ff0000"
+      },
+      "visualPosition": [
+        399104,
+        163584,
+        -13056
+      ],
+      "projection": {
+        "fixed_u": 419840,
+        "fixed_v": 550144,
+        "fixed_depth": -562688,
+        "image_x": 1640,
+        "image_y": 2149,
+        "occlusion_depth": -2198
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1608,
+          2109
+        ],
+        "alignedTopLeft": [
+          1600,
+          2096
+        ],
+        "lookupSize": 80,
+        "phase": [
+          8,
+          13
+        ],
+        "cell": [
+          25,
+          32
+        ],
+        "u": 1640,
+        "depth": -2198,
+        "visited": [
+          {
+            "index": 949,
+            "rawHex": "6060808001010000e43c7a03",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 890,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 949
+      },
+      "actorRgbaSha256": "5416cf8b4e9da27bf7402cf3f4c7fbb346b10173e06a2dda3b59684708b07121",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "5416cf8b4e9da27bf7402cf3f4c7fbb346b10173e06a2dda3b59684708b07121",
+      "coveredActorPixels": 0,
+      "poseSha256": "86fe03af9ded2dac94de0bc696fb51a0cd2e8d726838e66314c645ba5c8e7e45",
+      "options": {
+        "level": 5,
+        "startIndex": 5,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 5,
+      "name": "london",
+      "start": {
+        "index": 6,
+        "offset": 1430896,
+        "flags": 4096,
+        "heading": 105,
+        "rawPosition": [
+          302592,
+          27392,
+          24576
+        ],
+        "rawHex": "00100000690000009e046b0060000000"
+      },
+      "visualPosition": [
+        302592,
+        27392,
+        26112
+      ],
+      "projection": {
+        "fixed_u": 380160,
+        "fixed_v": 394624,
+        "fixed_depth": -329984,
+        "image_x": 1485,
+        "image_y": 1541,
+        "occlusion_depth": -1289
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1453,
+          1501
+        ],
+        "alignedTopLeft": [
+          1440,
+          1488
+        ],
+        "lookupSize": 80,
+        "phase": [
+          13,
+          13
+        ],
+        "cell": [
+          22,
+          23
+        ],
+        "u": 1485,
+        "depth": -1289,
+        "visited": [
+          {
+            "index": 136,
+            "rawHex": "000080800400000072072800",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 40,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 137,
+            "rawHex": "004040800200000092073c00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 60,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 689618,
+              "rawHex": "06003a09",
+              "deltaU": 6,
+              "deltaV": 2362
+            }
+          },
+          {
+            "index": 138,
+            "rawHex": "00402080010000009a07b800",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 184,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 689762,
+              "rawHex": "02004705",
+              "deltaU": 2,
+              "deltaV": 1351
+            }
+          },
+          {
+            "index": 139,
+            "rawHex": "00602080010100009e07d600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 214,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 139
+      },
+      "actorRgbaSha256": "e9a6257bc131935262b5f202719f1473209bb4dc02c3402f395c3ead35631c63",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "e9a6257bc131935262b5f202719f1473209bb4dc02c3402f395c3ead35631c63",
+      "coveredActorPixels": 0,
+      "poseSha256": "2a64b12bcad6fefed874efe324975e251b61622dfadcb81647a4694a1e478f00",
+      "options": {
+        "level": 5,
+        "startIndex": 6,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 5,
+      "name": "london",
+      "start": {
+        "index": 7,
+        "offset": 1430912,
+        "flags": 8192,
+        "heading": 0,
+        "rawPosition": [
+          216064,
+          266240,
+          -25600
+        ],
+        "rawHex": "00200000000000004c0310049cff0000"
+      },
+      "visualPosition": [
+        216064,
+        266240,
+        -24064
+      ],
+      "projection": {
+        "fixed_u": 705536,
+        "fixed_v": 520960,
+        "fixed_depth": -482304,
+        "image_x": 2756,
+        "image_y": 2035,
+        "occlusion_depth": -1884
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2724,
+          1995
+        ],
+        "alignedTopLeft": [
+          2720,
+          1984
+        ],
+        "lookupSize": 80,
+        "phase": [
+          4,
+          11
+        ],
+        "cell": [
+          42,
+          31
+        ],
+        "u": 2756,
+        "depth": -1884,
+        "visited": [
+          {
+            "index": 889,
+            "rawHex": "0000808004000000f23f5802",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 600,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 890,
+            "rawHex": "406080800201000012401e03",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 798,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 890
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 5,
+        "startIndex": 7,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 5,
+      "name": "london",
+      "start": {
+        "index": 8,
+        "offset": 1430928,
+        "flags": 16384,
+        "heading": 0,
+        "rawPosition": [
+          378624,
+          111360,
+          36864
+        ],
+        "rawHex": "0040000000000000c705b30190000000"
+      },
+      "visualPosition": [
+        378624,
+        111360,
+        38400
+      ],
+      "projection": {
+        "fixed_u": 388096,
+        "fixed_v": 462336,
+        "fixed_depth": -489984,
+        "image_x": 1516,
+        "image_y": 1806,
+        "occlusion_depth": -1914
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          1484,
+          1766
+        ],
+        "alignedTopLeft": [
+          1472,
+          1760
+        ],
+        "lookupSize": 80,
+        "phase": [
+          12,
+          6
+        ],
+        "cell": [
+          23,
+          27
+        ],
+        "u": 1516,
+        "depth": -1914,
+        "visited": [
+          {
+            "index": 482,
+            "rawHex": "0000808004010000b420d600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 214,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 5,
+        "startIndex": 8,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 6,
+      "name": "zone",
+      "start": {
+        "index": 0,
+        "offset": 1157460,
+        "flags": 8261,
+        "heading": 125,
+        "rawPosition": [
+          276480,
+          55808,
+          163840
+        ],
+        "rawHex": "452000007d0000003804da0080020000"
+      },
+      "visualPosition": [
+        276480,
+        55808,
+        165376
+      ],
+      "projection": {
+        "fixed_u": 442880,
+        "fixed_v": 256512,
+        "fixed_depth": -332288,
+        "image_x": 1730,
+        "image_y": 1002,
+        "occlusion_depth": -1298
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          1698,
+          962
+        ],
+        "alignedTopLeft": [
+          1696,
+          960
+        ],
+        "lookupSize": 80,
+        "phase": [
+          2,
+          2
+        ],
+        "cell": [
+          26,
+          15
+        ],
+        "u": 1730,
+        "depth": -1298,
+        "visited": [
+          {
+            "index": 29,
+            "rawHex": "0000808004000000cc010000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 0,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 30,
+            "rawHex": "4040808002000000f0011800",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 24,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 31,
+            "rawHex": "4060808002010000f8013600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 54,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "31a68db29a530b8ac5ca11761ddcdd584d412cfa5afbf3c986135e51a96c5af3",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "31a68db29a530b8ac5ca11761ddcdd584d412cfa5afbf3c986135e51a96c5af3",
+      "coveredActorPixels": 0,
+      "poseSha256": "f415f5896f1d050acdbfdd5760ba750493a674a8a7c11f648da6370988af3d50",
+      "options": {
+        "level": 6,
+        "startIndex": 0,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 6,
+      "name": "zone",
+      "start": {
+        "index": 1,
+        "offset": 1157476,
+        "flags": 130,
+        "heading": 128,
+        "rawPosition": [
+          303104,
+          55808,
+          163840
+        ],
+        "rawHex": "8200000080000000a004da0080020000"
+      },
+      "visualPosition": [
+        303104,
+        55808,
+        165376
+      ],
+      "projection": {
+        "fixed_u": 416256,
+        "fixed_v": 269824,
+        "fixed_depth": -358912,
+        "image_x": 1626,
+        "image_y": 1054,
+        "occlusion_depth": -1402
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1594,
+          1014
+        ],
+        "alignedTopLeft": [
+          1584,
+          1008
+        ],
+        "lookupSize": 80,
+        "phase": [
+          10,
+          6
+        ],
+        "cell": [
+          24,
+          15
+        ],
+        "u": 1626,
+        "depth": -1402,
+        "visited": [
+          {
+            "index": 25,
+            "rawHex": "000080800400000094010000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 0,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 26,
+            "rawHex": "0020808004010000b4010e00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 14,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 26
+      },
+      "actorRgbaSha256": "68129535888f15e0729b61ca3f5d1e3108a00e20c0f0e5d07ed4ce067100f640",
+      "maskSha256": "58cf1186e60b49e11d13f4df873496d3df1d0e17226ea250233803e9a5f00eba",
+      "visibleActorRgbaSha256": "68129535888f15e0729b61ca3f5d1e3108a00e20c0f0e5d07ed4ce067100f640",
+      "coveredActorPixels": 0,
+      "poseSha256": "f420e4ca9071ee771d98cc192a9cf76f2a5de53b4dd1adc04756b33624dfa2a5",
+      "options": {
+        "level": 6,
+        "startIndex": 1,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 6,
+      "name": "zone",
+      "start": {
+        "index": 2,
+        "offset": 1157492,
+        "flags": 264,
+        "heading": 129,
+        "rawPosition": [
+          373248,
+          52736,
+          77824
+        ],
+        "rawHex": "0801000081000000b205ce0030010000"
+      },
+      "visualPosition": [
+        373248,
+        52736,
+        79360
+      ],
+      "projection": {
+        "fixed_u": 343040,
+        "fixed_v": 389376,
+        "fixed_depth": -425984,
+        "image_x": 1340,
+        "image_y": 1521,
+        "occlusion_depth": -1664
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1308,
+          1481
+        ],
+        "alignedTopLeft": [
+          1296,
+          1472
+        ],
+        "lookupSize": 80,
+        "phase": [
+          12,
+          9
+        ],
+        "cell": [
+          20,
+          23
+        ],
+        "u": 1340,
+        "depth": -1664,
+        "visited": [
+          {
+            "index": 246,
+            "rawHex": "0000808004000000cc014800",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 72,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 247,
+            "rawHex": "00408080040000004010d000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 208,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 247
+      },
+      "actorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "coveredActorPixels": 0,
+      "poseSha256": "6169b0236e1c620ce4c1f8ce3ca2d5a1913c9442b4268cada18c461379efdf18",
+      "options": {
+        "level": 6,
+        "startIndex": 2,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 6,
+      "name": "zone",
+      "start": {
+        "index": 3,
+        "offset": 1157508,
+        "flags": 592,
+        "heading": 129,
+        "rawPosition": [
+          439040,
+          56576,
+          0
+        ],
+        "rawHex": "5002000081000000b306dd0000000000"
+      },
+      "visualPosition": [
+        439040,
+        56576,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 281088,
+        "fixed_v": 502016,
+        "fixed_depth": -495616,
+        "image_x": 1098,
+        "image_y": 1961,
+        "occlusion_depth": -1936
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1066,
+          1921
+        ],
+        "alignedTopLeft": [
+          1056,
+          1920
+        ],
+        "lookupSize": 80,
+        "phase": [
+          10,
+          1
+        ],
+        "cell": [
+          16,
+          30
+        ],
+        "u": 1098,
+        "depth": -1936,
+        "visited": [
+          {
+            "index": 801,
+            "rawHex": "0000808004000000cc01c401",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 452,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 802,
+            "rawHex": "0020808004000000fc330602",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 518,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 802
+      },
+      "actorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "coveredActorPixels": 0,
+      "poseSha256": "6169b0236e1c620ce4c1f8ce3ca2d5a1913c9442b4268cada18c461379efdf18",
+      "options": {
+        "level": 6,
+        "startIndex": 3,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 6,
+      "name": "zone",
+      "start": {
+        "index": 4,
+        "offset": 1157524,
+        "flags": 1120,
+        "heading": 0,
+        "rawPosition": [
+          437248,
+          475648,
+          -28672
+        ],
+        "rawHex": "6004000000000000ac06420790ff0000"
+      },
+      "visualPosition": [
+        437248,
+        475648,
+        -27136
+      ],
+      "projection": {
+        "fixed_u": 701952,
+        "fixed_v": 739328,
+        "fixed_depth": -912896,
+        "image_x": 2742,
+        "image_y": 2888,
+        "occlusion_depth": -3566
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2710,
+          2848
+        ],
+        "alignedTopLeft": [
+          2704,
+          2848
+        ],
+        "lookupSize": 80,
+        "phase": [
+          6,
+          0
+        ],
+        "cell": [
+          42,
+          44
+        ],
+        "u": 2742,
+        "depth": -3566,
+        "visited": [
+          {
+            "index": 1856,
+            "rawHex": "0020808004000000a86e5a04",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 1114,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 1856
+      },
+      "actorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "maskSha256": "01f05b01ac934848e5831356ac64bb448fc9b7ff64e27f5c836c36854009240b",
+      "visibleActorRgbaSha256": "60bd226466043609107bb55c08227d53384d273e5052507e12c8ca797bda0e28",
+      "coveredActorPixels": 0,
+      "poseSha256": "7bf026e8b0ac5b3dc67940adefc9a4a3c6d6f931c3f6c4f883a2c96b19aa8b20",
+      "options": {
+        "level": 6,
+        "startIndex": 4,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 6,
+      "name": "zone",
+      "start": {
+        "index": 5,
+        "offset": 1157540,
+        "flags": 2048,
+        "heading": 129,
+        "rawPosition": [
+          267520,
+          390144,
+          81920
+        ],
+        "rawHex": "00080000810000001504f40540010000"
+      },
+      "visualPosition": [
+        267520,
+        390144,
+        83456
+      ],
+      "projection": {
+        "fixed_u": 786176,
+        "fixed_v": 501120,
+        "fixed_depth": -657664,
+        "image_x": 3071,
+        "image_y": 1957,
+        "occlusion_depth": -2569
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          3039,
+          1917
+        ],
+        "alignedTopLeft": [
+          3024,
+          1904
+        ],
+        "lookupSize": 80,
+        "phase": [
+          15,
+          13
+        ],
+        "cell": [
+          47,
+          29
+        ],
+        "u": 3071,
+        "depth": -2569,
+        "visited": [
+          {
+            "index": 788,
+            "rawHex": "00008080040000004833aa01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 426,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 789,
+            "rawHex": "004080800401000068338802",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 648,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "3b1beed16d64937d32d0feb5c9f1276f88ded9bc468cc3259eee46e9d30652f6",
+      "coveredActorPixels": 0,
+      "poseSha256": "6169b0236e1c620ce4c1f8ce3ca2d5a1913c9442b4268cada18c461379efdf18",
+      "options": {
+        "level": 6,
+        "startIndex": 5,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 6,
+      "name": "zone",
+      "start": {
+        "index": 6,
+        "offset": 1157556,
+        "flags": 4096,
+        "heading": 196,
+        "rawPosition": [
+          280320,
+          231424,
+          122880
+        ],
+        "rawHex": "00100000c400000047048803e0010000"
+      },
+      "visualPosition": [
+        280320,
+        231424,
+        124416
+      ],
+      "projection": {
+        "fixed_u": 614656,
+        "fixed_v": 387200,
+        "fixed_depth": -511744,
+        "image_x": 2401,
+        "image_y": 1512,
+        "occlusion_depth": -1999
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          2369,
+          1472
+        ],
+        "alignedTopLeft": [
+          2368,
+          1472
+        ],
+        "lookupSize": 80,
+        "phase": [
+          1,
+          0
+        ],
+        "cell": [
+          37,
+          23
+        ],
+        "u": 2401,
+        "depth": -1999,
+        "visited": [
+          {
+            "index": 298,
+            "rawHex": "0000808004000000cc018e00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 142,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 299,
+            "rawHex": "000080800400000058140e01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 270,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 673920,
+              "rawHex": "0700d907",
+              "deltaU": 7,
+              "deltaV": 2009
+            }
+          },
+          {
+            "index": 300,
+            "rawHex": "002080800400000078142801",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 296,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 300
+      },
+      "actorRgbaSha256": "1dc493a65732948295c62fc402c92a6b5559b4b0605d7ff72a483abeb4c19147",
+      "maskSha256": "d07ae8d2e84b5200736f86231846783ad27041d47e0c503cf6c787e2200f4dff",
+      "visibleActorRgbaSha256": "1dc493a65732948295c62fc402c92a6b5559b4b0605d7ff72a483abeb4c19147",
+      "coveredActorPixels": 0,
+      "poseSha256": "303ce926850b4e56251d251fc29fad093914b362d5aa32d08803826b292f9fd6",
+      "options": {
+        "level": 6,
+        "startIndex": 6,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 6,
+      "name": "zone",
+      "start": {
+        "index": 7,
+        "offset": 1157572,
+        "flags": 16384,
+        "heading": 189,
+        "rawPosition": [
+          290560,
+          466944,
+          78336
+        ],
+        "rawHex": "00400000bd0000006f04200732010000"
+      },
+      "visualPosition": [
+        290560,
+        466944,
+        79872
+      ],
+      "projection": {
+        "fixed_u": 839936,
+        "fixed_v": 554624,
+        "fixed_depth": -757504,
+        "image_x": 3281,
+        "image_y": 2166,
+        "occlusion_depth": -2959
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          3249,
+          2126
+        ],
+        "alignedTopLeft": [
+          3248,
+          2112
+        ],
+        "lookupSize": 80,
+        "phase": [
+          1,
+          14
+        ],
+        "cell": [
+          50,
+          33
+        ],
+        "u": 3281,
+        "depth": -2959,
+        "visited": [
+          {
+            "index": 1153,
+            "rawHex": "0000808004000000cc01aa01",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 426,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1154,
+            "rawHex": "0000808004000000cc018802",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 648,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 1155,
+            "rawHex": "00608080040000002a4bcc02",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 716,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 674362,
+              "rawHex": "0400e10c",
+              "deltaU": 4,
+              "deltaV": 3297
+            }
+          },
+          {
+            "index": 1156,
+            "rawHex": "6060808001010000324b3203",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 818,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 1156
+      },
+      "actorRgbaSha256": "b4f340e9caa48f19bafbb4c7d7ab4fb5f8a248208526cdbed2d863f26c938b9e",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "b4f340e9caa48f19bafbb4c7d7ab4fb5f8a248208526cdbed2d863f26c938b9e",
+      "coveredActorPixels": 0,
+      "poseSha256": "6105515708dd8fe3260eeb1d8424d33410889042c96d36a14fac6eeff0f824b5",
+      "options": {
+        "level": 6,
+        "startIndex": 7,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 6,
+      "name": "zone",
+      "start": {
+        "index": 8,
+        "offset": 1157588,
+        "flags": 131072,
+        "heading": 125,
+        "rawPosition": [
+          279296,
+          52992,
+          163840
+        ],
+        "rawHex": "000002007d0000004304cf0080020000"
+      },
+      "visualPosition": [
+        279296,
+        52992,
+        165376
+      ],
+      "projection": {
+        "fixed_u": 437248,
+        "fixed_v": 256512,
+        "fixed_depth": -332288,
+        "image_x": 1708,
+        "image_y": 1002,
+        "occlusion_depth": -1298
+      },
+      "occlusion": {
+        "status": "no-passing-object",
+        "topLeft": [
+          1676,
+          962
+        ],
+        "alignedTopLeft": [
+          1664,
+          960
+        ],
+        "lookupSize": 80,
+        "phase": [
+          12,
+          2
+        ],
+        "cell": [
+          26,
+          15
+        ],
+        "u": 1708,
+        "depth": -1298,
+        "visited": [
+          {
+            "index": 29,
+            "rawHex": "0000808004000000cc010000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 0,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 30,
+            "rawHex": "4040808002000000f0011800",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 24,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 31,
+            "rawHex": "4060808002010000f8013600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 54,
+            "predicate": "false",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": null
+      },
+      "actorRgbaSha256": "31a68db29a530b8ac5ca11761ddcdd584d412cfa5afbf3c986135e51a96c5af3",
+      "maskSha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "visibleActorRgbaSha256": "31a68db29a530b8ac5ca11761ddcdd584d412cfa5afbf3c986135e51a96c5af3",
+      "coveredActorPixels": 0,
+      "poseSha256": "f415f5896f1d050acdbfdd5760ba750493a674a8a7c11f648da6370988af3d50",
+      "options": {
+        "level": 6,
+        "startIndex": 8,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    },
+    {
+      "level": 8,
+      "name": "cellblock",
+      "start": {
+        "index": 0,
+        "offset": 1375196,
+        "flags": 3,
+        "heading": 191,
+        "rawPosition": [
+          102656,
+          84736,
+          0
+        ],
+        "rawHex": "03000000bf00000091014b0100000000"
+      },
+      "visualPosition": [
+        102656,
+        84736,
+        1536
+      ],
+      "projection": {
+        "fixed_u": 350720,
+        "fixed_v": 348160,
+        "fixed_depth": -187392,
+        "image_x": 1370,
+        "image_y": 1360,
+        "occlusion_depth": -732
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1338,
+          1320
+        ],
+        "alignedTopLeft": [
+          1328,
+          1312
+        ],
+        "lookupSize": 80,
+        "phase": [
+          10,
+          8
+        ],
+        "cell": [
+          20,
+          20
+        ],
+        "u": 1370,
+        "depth": -732,
+        "visited": [
+          {
+            "index": 71,
+            "rawHex": "000080800400000006051e00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 30,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 72,
+            "rawHex": "004080800400000026053600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 54,
+            "predicate": "false",
+            "lookahead": {
+              "offset": 668340,
+              "rawHex": "0200f302",
+              "deltaU": 2,
+              "deltaV": 755
+            }
+          },
+          {
+            "index": 73,
+            "rawHex": "406080800200000036054a00",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 74,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 73
+      },
+      "actorRgbaSha256": "9a7cd97afd1d0583e4dac4613860b7819d3b9c67183a269464301c0586eaa405",
+      "maskSha256": "fb99c9fab9a2fb620fd4159612276a68b88981a49e31bed526ce29f56be2706a",
+      "visibleActorRgbaSha256": "9a7cd97afd1d0583e4dac4613860b7819d3b9c67183a269464301c0586eaa405",
+      "coveredActorPixels": 0,
+      "poseSha256": "649b6e5cff44069a742474c4d1c3f33e6a6ee0f0172b1eeba3cd615bf9c7826b",
+      "options": {
+        "level": 8,
+        "startIndex": 0,
+        "frame": 0,
+        "outfit": 0,
+        "board": 0,
+        "actorState": 0
+      }
+    }
+  ],
+  "extras": [
+    {
+      "name": "explicit_327_28",
+      "level": 0,
+      "options": {
+        "level": 0,
+        "rawPosition": [
+          181371,
+          91327,
+          785
+        ],
+        "heading": 37,
+        "frame": 327,
+        "outfit": 28,
+        "board": 189,
+        "actorState": 3,
+        "gateOverrides": {
+          "4": 1,
+          "5": 0
+        }
+      },
+      "poseSha256": "381c9b46216ec85a2ce2a1e1e09b655f951eb67c9e1d46f31c60cfa52c28c245",
+      "visualPosition": [
+        181371,
+        91327,
+        2321
+      ],
+      "projection": {
+        "fixed_u": 487492,
+        "fixed_v": 390028,
+        "fixed_depth": -272698,
+        "image_x": 1904,
+        "image_y": 1523,
+        "occlusion_depth": -1065
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1872,
+          1486
+        ],
+        "alignedTopLeft": [
+          1872,
+          1472
+        ],
+        "lookupSize": 80,
+        "phase": [
+          0,
+          14
+        ],
+        "cell": [
+          29,
+          23
+        ],
+        "u": 1904,
+        "depth": -1068,
+        "visited": [
+          {
+            "index": 313,
+            "rawHex": "00008080040000004a144600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 70,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 314,
+            "rawHex": "00008080040000006a145201",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 338,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 315,
+            "rawHex": "00008080040000008a14e000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 224,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 315
+      },
+      "actorRgbaSha256": "63e92b4f0cc19a9832efe0047d4ca7f2ab73515fcb86af692b14bc61a6828234",
+      "maskSha256": "0ab8780c1c9100a6e36f925fc76ac4a7321de1f0861dba998f5124934bb731cb",
+      "visibleActorRgbaSha256": "63e92b4f0cc19a9832efe0047d4ca7f2ab73515fcb86af692b14bc61a6828234",
+      "textureRgbaSha256": "de1ed156db1dac17015189ae6a72d0508d2d33531bdd69d6b63c2c5243ee84ef",
+      "coveredActorPixels": 0
+    },
+    {
+      "name": "explicit_2027_29",
+      "level": 0,
+      "options": {
+        "level": 0,
+        "rawPosition": [
+          181371,
+          91327,
+          785
+        ],
+        "heading": 213,
+        "frame": 2027,
+        "outfit": 29,
+        "board": 189,
+        "actorState": 4,
+        "gateOverrides": {
+          "4": 1,
+          "5": 0
+        }
+      },
+      "poseSha256": "bae4a4a604e2034c22746b16e053c8623894a1c6caa2d6c9b8e06faed8b95ea8",
+      "visualPosition": [
+        182128,
+        92663,
+        785
+      ],
+      "projection": {
+        "fixed_u": 488071,
+        "fixed_v": 392610,
+        "fixed_depth": -274791,
+        "image_x": 1906,
+        "image_y": 1533,
+        "occlusion_depth": -1073
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1875,
+          1498
+        ],
+        "alignedTopLeft": [
+          1872,
+          1488
+        ],
+        "lookupSize": 80,
+        "phase": [
+          3,
+          10
+        ],
+        "cell": [
+          29,
+          23
+        ],
+        "u": 1906,
+        "depth": -1073,
+        "visited": [
+          {
+            "index": 313,
+            "rawHex": "00008080040000004a144600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 70,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 314,
+            "rawHex": "00008080040000006a145201",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 338,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 315,
+            "rawHex": "00008080040000008a14e000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 224,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 315
+      },
+      "actorRgbaSha256": "fd053bed4e586404e1d541e29fe8519c2e054040a80ff0ae3aa32b744a00897f",
+      "maskSha256": "094e8c2d3eee5f075c577793c4ad43a1d7c316f9258b3b5b8e60809060cb54b8",
+      "visibleActorRgbaSha256": "fd053bed4e586404e1d541e29fe8519c2e054040a80ff0ae3aa32b744a00897f",
+      "textureRgbaSha256": "4cdf24c36367fda3b027b3e4816f18560ff2ae9f55059c5955faabb25370de26",
+      "coveredActorPixels": 0
+    },
+    {
+      "name": "explicit_5843_28",
+      "level": 0,
+      "options": {
+        "level": 0,
+        "rawPosition": [
+          181371,
+          91327,
+          785
+        ],
+        "heading": 89,
+        "frame": 5843,
+        "outfit": 28,
+        "board": 189,
+        "actorState": 5,
+        "gateOverrides": {
+          "4": 1,
+          "5": 0
+        }
+      },
+      "poseSha256": "498ab7e5ff2a9572ed1332cfbbb2bbf0d874e5e23cb9c61339bef710764bec69",
+      "visualPosition": [
+        181371,
+        91327,
+        2321
+      ],
+      "projection": {
+        "fixed_u": 487492,
+        "fixed_v": 390028,
+        "fixed_depth": -272698,
+        "image_x": 1904,
+        "image_y": 1523,
+        "occlusion_depth": -1065
+      },
+      "occlusion": {
+        "status": "selected",
+        "topLeft": [
+          1867,
+          1484
+        ],
+        "alignedTopLeft": [
+          1856,
+          1472
+        ],
+        "lookupSize": 80,
+        "phase": [
+          11,
+          12
+        ],
+        "cell": [
+          29,
+          23
+        ],
+        "u": 1904,
+        "depth": -1074,
+        "visited": [
+          {
+            "index": 313,
+            "rawHex": "00008080040000004a144600",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 70,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 314,
+            "rawHex": "00008080040000006a145201",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 338,
+            "predicate": "false",
+            "lookahead": null
+          },
+          {
+            "index": 315,
+            "rawHex": "00008080040000008a14e000",
+            "gateIndex": 0,
+            "enabled": true,
+            "profileRelativeOffset": 224,
+            "predicate": "true",
+            "lookahead": null
+          }
+        ],
+        "selectedObject": 315
+      },
+      "actorRgbaSha256": "22da2c1b42b02758e7c4ff50f2e11992869a663e785c9265731b82282567b571",
+      "maskSha256": "b0f8e8e8a6703665ef601b738cd6d2a20052eefcd2930ce9951c25e9bcd5c004",
+      "visibleActorRgbaSha256": "22da2c1b42b02758e7c4ff50f2e11992869a663e785c9265731b82282567b571",
+      "textureRgbaSha256": "de1ed156db1dac17015189ae6a72d0508d2d33531bdd69d6b63c2c5243ee84ef",
+      "coveredActorPixels": 0
+    }
+  ]
+}

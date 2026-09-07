@@ -1,0 +1,197 @@
+using System.Buffers.Binary;
+using NeversoftMultitool.Core.Formats.Audio;
+
+namespace NeversoftMultitool.Core.Formats.Archives;
+
+/// <summary>
+///     Reads the numbered res*.raw resource bundles used by Project 8 and Proving Ground J2ME.
+///     Their table.raw companion is a resource-to-bundle lookup and is not an archive.
+///     See docs/formats/mobile-later-j2me.md for loader evidence and corpus validation.
+/// </summary>
+public static class J2meResourceArchive
+{
+    private const int HeaderSize = 5;
+    private const int RecordSize = 10;
+
+    public static bool IsArchive(string filePath)
+    {
+        if (!IsResourceFileName(filePath)) return false;
+        using var stream = File.OpenRead(filePath);
+        return TryReadIndex(stream, out _);
+    }
+
+    /// <summary>The generic .raw suffix alone is not evidence of a mobile resource bundle.</summary>
+    public static bool IsResourceFileName(string path)
+    {
+        var name = Path.GetFileName(path);
+        if (name.Equals("res.raw", StringComparison.OrdinalIgnoreCase)) return true;
+        if (!name.StartsWith("res", StringComparison.OrdinalIgnoreCase) ||
+            !name.EndsWith(".raw", StringComparison.OrdinalIgnoreCase)) return false;
+        var number = name.AsSpan(3, name.Length - 7);
+        return number.Length > 0 && number[0] != '0' &&
+               int.TryParse(number, System.Globalization.NumberStyles.None,
+                   System.Globalization.CultureInfo.InvariantCulture, out var index) && index is >= 2 and <= 255;
+    }
+
+    public static bool IsArchive(ReadOnlySpan<byte> data)
+        => TryValidateIndex(data, data.Length, out _);
+
+    public static List<ArchiveEntry> GetFileList(string filePath)
+    {
+        using var stream = File.OpenRead(filePath);
+        return ReadFileList(stream);
+    }
+
+    public static List<ArchiveEntry> GetFileList(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        using var stream = new MemoryStream(data, false);
+        return ReadFileList(stream);
+    }
+
+    public static void ExtractFiles(string filePath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        using var stream = File.OpenRead(filePath);
+        var entries = ReadFileList(stream);
+        var extractionRoot = ArchiveExtractionPath.GetContainedPath(
+            Path.GetFullPath(outputDir), ArchiveNaming.GetExtractionStem(filePath), "J2ME archive");
+        var exportPaths = entries.Select(entry => ArchiveExtractionPath.GetContainedPath(
+            extractionRoot, entry.Name, "J2ME resource")).ToArray();
+
+        // Validate the complete directory and every destination before creating output.
+        token.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(extractionRoot);
+        var buffer = new byte[81920];
+        for (var i = 0; i < entries.Count; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            var entry = entries[i];
+            stream.Position = entry.Offset;
+            using (var output = File.Create(exportPaths[i]))
+            {
+                var remaining = entry.Size;
+                while (remaining > 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var length = (int)Math.Min(remaining, buffer.Length);
+                    stream.ReadExactly(buffer.AsSpan(0, length));
+                    output.Write(buffer, 0, length);
+                    remaining -= length;
+                }
+            }
+
+            onFileExtracted?.Invoke(i + 1, entries.Count);
+        }
+    }
+
+    private static List<ArchiveEntry> ReadFileList(Stream stream)
+    {
+        if (!TryReadIndex(stream, out var index))
+            throw new InvalidDataException("Invalid J2ME resource bundle directory or payload bounds");
+
+        var entries = new List<ArchiveEntry>(index[4]);
+        Span<byte> prefix = stackalloc byte[33];
+        for (var i = 0; i < index[4]; i++)
+        {
+            var record = index.AsSpan(HeaderSize + i * RecordSize, RecordSize);
+            var offset = index.Length + (long)BinaryPrimitives.ReadUInt32BigEndian(record[2..]);
+            var length = BinaryPrimitives.ReadUInt32BigEndian(record[6..]);
+            var prefixLength = (int)Math.Min(length, (uint)prefix.Length);
+            stream.Position = offset;
+            stream.ReadExactly(prefix[..prefixLength]);
+            var extension = GetExtension(prefix[..prefixLength], length);
+            if (extension == ".bin" && length <= 65536 && NokiaOtaAudio.HasMagic(prefix[..prefixLength]))
+            {
+                var tone = new byte[(int)length];
+                stream.Position = offset;
+                stream.ReadExactly(tone);
+                try { NokiaOtaAudio.Parse(tone); extension = ".ott"; }
+                catch (InvalidDataException) { /* Keep malformed or unsupported carriers as original binary data. */ }
+            }
+            entries.Add(new ArchiveEntry
+            {
+                Name = FormattableString.Invariant($"resource_{record[0]:D3}_type_{record[1]:X2}{extension}"),
+                Offset = offset,
+                Size = length,
+                CompressedSize = length,
+                IsCompressed = false
+            });
+        }
+
+        return entries;
+    }
+
+    private static bool TryReadIndex(Stream stream, out byte[] index)
+    {
+        index = [];
+        if (stream.Length < HeaderSize)
+            return false;
+
+        Span<byte> header = stackalloc byte[HeaderSize];
+        stream.Position = 0;
+        stream.ReadExactly(header);
+        var indexLength = HeaderSize + header[4] * RecordSize;
+        if (indexLength > stream.Length)
+            return false;
+
+        index = new byte[indexLength];
+        header.CopyTo(index);
+        stream.ReadExactly(index.AsSpan(HeaderSize));
+        return TryValidateIndex(index, stream.Length, out _);
+    }
+
+    private static bool TryValidateIndex(ReadOnlySpan<byte> index, long fileLength, out int indexLength)
+    {
+        indexLength = 0;
+        if (index.Length < HeaderSize || index[4] == 0 ||
+            BinaryPrimitives.ReadUInt32BigEndian(index) != fileLength - 4)
+            return false;
+
+        indexLength = HeaderSize + index[4] * RecordSize;
+        if (index.Length < indexLength)
+            return false;
+
+        Span<bool> seenIds = stackalloc bool[256];
+        seenIds.Clear();
+        long previousEnd = 0;
+        var payloadLength = fileLength - indexLength;
+        for (var i = 0; i < index[4]; i++)
+        {
+            var record = index.Slice(HeaderSize + i * RecordSize, RecordSize);
+            if (seenIds[record[0]] || record[1] is not (0 or 2 or 3 or 6))
+                return false;
+
+            seenIds[record[0]] = true;
+            var offset = BinaryPrimitives.ReadUInt32BigEndian(record[2..]);
+            var length = BinaryPrimitives.ReadUInt32BigEndian(record[6..]);
+            if (offset != previousEnd || length > payloadLength - offset)
+                return false;
+
+            previousEnd = (long)offset + length;
+        }
+
+        // All supplied bundles pack their resources contiguously without a trailer.
+        // This is intentionally strict because the format has no identifying magic.
+        return previousEnd == payloadLength;
+    }
+
+    private static string GetExtension(ReadOnlySpan<byte> prefix, long length)
+    {
+        if (prefix.Length >= 33 && prefix[0] == 0x89 && prefix.Slice(1, 7).SequenceEqual("PNG\r\n\x1a\n"u8) &&
+            BinaryPrimitives.ReadUInt32BigEndian(prefix[8..]) == 13 &&
+            prefix.Slice(12, 4).SequenceEqual("IHDR"u8))
+            return ".png";
+
+        if (prefix.Length >= 14 && prefix[..4].SequenceEqual("MThd"u8) &&
+            BinaryPrimitives.ReadUInt32BigEndian(prefix[4..]) == 6)
+            return ".mid";
+
+        if (prefix.Length >= 8 && prefix[..4].SequenceEqual("MMMD"u8) &&
+            BinaryPrimitives.ReadUInt32BigEndian(prefix[4..]) == length - 8)
+            return ".mmf";
+
+        return ".bin";
+    }
+}

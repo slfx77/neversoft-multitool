@@ -1,0 +1,231 @@
+{
+  "arm_sha256": "d5dfa574470175fb48d18cba5a0239ee919498694a1321536185512739f34dc7",
+  "levels": [
+    {
+      "index": 0,
+      "name": "cal_coll",
+      "parent_offset": 670160,
+      "definition_offset": 1018924,
+      "origin_offset": 1024584,
+      "origin": [
+        577536,
+        256000
+      ],
+      "scene_size": [
+        3840,
+        2960
+      ],
+      "parent_image_size": [
+        3840,
+        2960
+      ],
+      "scene_dimensions_match": true,
+      "scene_sha256": "10fcfcd37786ada9ec4dbb656341b56599e3035e37fa3cd1d95e278dc094d5dc",
+      "scene_rgba_sha256": "06c06e2a3b667c2fe3f4830c2b8aa32bcd6c5f682b215983a713fc80a29fe199",
+      "projected_fixed_points_sha256": "e1a5ee3dc89c7783b2f5d41a06d982b608b3b307a94830875740c19b16d39d21",
+      "rail_count": 392,
+      "line_count": 314
+    },
+    {
+      "index": 1,
+      "name": "alcatraz",
+      "parent_offset": 670220,
+      "definition_offset": 1024592,
+      "origin_offset": 1030252,
+      "origin": [
+        442112,
+        38912
+      ],
+      "scene_size": [
+        3584,
+        2224
+      ],
+      "parent_image_size": [
+        3584,
+        2224
+      ],
+      "scene_dimensions_match": true,
+      "scene_sha256": "4fb0c3ba652d195e5bb1f73ea6d7a290a72af80b2b223e1624e54154a22164cb",
+      "scene_rgba_sha256": "c52cb8d08d31b5f896a8e3b7b82041d0c4665985c1ab8f21f2e225c26e330f13",
+      "projected_fixed_points_sha256": "b8063eb6a5fc7ea105816d251cc8b9adfadf0145ebbecac4d1f5321cd471bc6e",
+      "rail_count": 216,
+      "line_count": 188
+    },
+    {
+      "index": 2,
+      "name": "kona",
+      "parent_offset": 670280,
+      "definition_offset": 1030260,
+      "origin_offset": 1035920,
+      "origin": [
+        454400,
+        81920
+      ],
+      "scene_size": [
+        3520,
+        2336
+      ],
+      "parent_image_size": [
+        3520,
+        2336
+      ],
+      "scene_dimensions_match": true,
+      "scene_sha256": "c5847862cc805aea2d8534d85594a030e5c1e3de9e360908b8dea52309cd0111",
+      "scene_rgba_sha256": "d93a35f6b6918931725932b0e0fa2afda5434c3d9da631618a76699e9c31fc3d",
+      "projected_fixed_points_sha256": "83f5883a68536f9b6c22a5db13d689871e9d331645285ea1bc7366021c5d9e7b",
+      "rail_count": 248,
+      "line_count": 204
+    },
+    {
+      "index": 3,
+      "name": "shipyard",
+      "parent_offset": 670340,
+      "definition_offset": 1035928,
+      "origin_offset": 1041588,
+      "origin": [
+        516096,
+        0
+      ],
+      "scene_size": [
+        4096,
+        2400
+      ],
+      "parent_image_size": [
+        4096,
+        2400
+      ],
+      "scene_dimensions_match": true,
+      "scene_sha256": "512266f7098731c908655124762fbc8908d10a36eeaa6b867bcc8c99405c0c84",
+      "scene_rgba_sha256": "0c6576f7408ca606b7c4e1a8cd1079b43784cf88d4870950b9a70553b6e9694c",
+      "projected_fixed_points_sha256": "4a3f09317895efa9dbed6afb1d44247119257382e9249042bd14857078a37969",
+      "rail_count": 354,
+      "line_count": 328
+    },
+    {
+      "index": 4,
+      "name": "zoo",
+      "parent_offset": 670400,
+      "definition_offset": 1041596,
+      "origin_offset": 1047256,
+      "origin": [
+        454656,
+        256000
+      ],
+      "scene_size": [
+        4000,
+        3200
+      ],
+      "parent_image_size": [
+        4000,
+        3200
+      ],
+      "scene_dimensions_match": true,
+      "scene_sha256": "180d9f886c55cb79d07b32ec94f4525667d6a0462b424e23854e39a29a1670fe",
+      "scene_rgba_sha256": "56b300bfd5564b317b75a14fdfee5a75ea7bca56d51e47470e8b22afe60621b8",
+      "projected_fixed_points_sha256": "605aab7aeb96391a33bc34639ac2dda50c68dc63b802532f40995b3460bbed18",
+      "rail_count": 361,
+      "line_count": 335
+    },
+    {
+      "index": 5,
+      "name": "london",
+      "parent_offset": 670460,
+      "definition_offset": 1047264,
+      "origin_offset": 1052924,
+      "origin": [
+        655360,
+        255744
+      ],
+      "scene_size": [
+        4800,
+        3632
+      ],
+      "parent_image_size": [
+        4800,
+        3632
+      ],
+      "scene_dimensions_match": true,
+      "scene_sha256": "aa7e5ce147539079d45d9d5e79338d15114d3bfa25d60032d0c82392262ce03a",
+      "scene_rgba_sha256": "022c66b47f31aefc09e11d0dd79693b2f28fe739a6dfd2e5fd75dd8ba7b05ba0",
+      "projected_fixed_points_sha256": "728a07b24edfbedab5a947fd5e9f4a74a89d037554205816a81aaf4b2cf20093",
+      "rail_count": 402,
+      "line_count": 368
+    },
+    {
+      "index": 6,
+      "name": "zone",
+      "parent_offset": 670520,
+      "definition_offset": 1052932,
+      "origin_offset": 1058592,
+      "origin": [
+        663552,
+        255744
+      ],
+      "scene_size": [
+        4096,
+        3104
+      ],
+      "parent_image_size": [
+        4096,
+        3104
+      ],
+      "scene_dimensions_match": true,
+      "scene_sha256": "e01d041511bbe6ee71037e26936e122689cbfd101e4c11b3bb4279a234c98004",
+      "scene_rgba_sha256": "946466b14843ae42fd3c939c730cc53b0b26a5cb656716a4f112f2850e88f03a",
+      "projected_fixed_points_sha256": "20e3801c67b33e6ebe82c2358b3f1e1bb86c262bee0b6413d08515a9693b751d",
+      "rail_count": 154,
+      "line_count": 112
+    },
+    {
+      "index": 7,
+      "name": "skatshop",
+      "parent_offset": 670580,
+      "definition_offset": 1058600,
+      "origin_offset": 1064260,
+      "origin": [
+        40192,
+        -25600
+      ],
+      "scene_size": [
+        480,
+        960
+      ],
+      "parent_image_size": [
+        240,
+        160
+      ],
+      "scene_dimensions_match": false,
+      "scene_sha256": "620d45194a9cb555e124acc4cc3572be8e60f9ac4c6f1a9eb75b5ff429026562",
+      "projected_fixed_points_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "rail_count": 0,
+      "line_count": 0
+    },
+    {
+      "index": 8,
+      "name": "cellblock",
+      "parent_offset": 670640,
+      "definition_offset": 1064268,
+      "origin_offset": 1069928,
+      "origin": [
+        368640,
+        256000
+      ],
+      "scene_size": [
+        1664,
+        1760
+      ],
+      "parent_image_size": [
+        1664,
+        1760
+      ],
+      "scene_dimensions_match": true,
+      "scene_sha256": "2b1db77a47f2d402a1394f2119d044e5375bc7e17f44c1e1b607927f9d98de1c",
+      "scene_rgba_sha256": "cbfa787c85a531f999ed0206b1aff4680f426f97dc56d3f2fc0e55bdc69292ac",
+      "projected_fixed_points_sha256": "e104afa98398be3f025f452ce06831b4ff83fee710c1d9044d23beab6781ed11",
+      "rail_count": 12,
+      "line_count": 12
+    }
+  ],
+  "projected_fixed_points_sha256": "310ecbdf727895b39b01312be92d719c30c8ce0f778451fe4743f1b08ab429f2",
+  "projected_points": 6417
+}
