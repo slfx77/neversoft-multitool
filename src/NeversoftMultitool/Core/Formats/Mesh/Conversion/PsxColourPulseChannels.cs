@@ -38,6 +38,30 @@ public sealed class PsxColourPulseChannels
 
     public bool HasChannels => _channels.Count > 0;
 
+    internal int Count => _channels.Count;
+
+    /// <summary>
+    ///     Restores a writer transaction to an earlier channel count. Pulse
+    ///     source caches are immutable lookup data and may remain; only channel
+    ///     bindings created after the checkpoint must be removed.
+    /// </summary>
+    internal void Truncate(int count)
+    {
+        if (count < 0 || count > _channels.Count)
+            throw new ArgumentOutOfRangeException(nameof(count));
+        if (count == _channels.Count)
+            return;
+
+        _channels.RemoveRange(count, _channels.Count - count);
+        foreach (var key in _index
+                     .Where(pair => pair.Value > count)
+                     .Select(static pair => pair.Key)
+                     .ToArray())
+        {
+            _index.Remove(key);
+        }
+    }
+
     /// <summary>
     ///     The 1-based channel for one face corner, or 0 when that corner's
     ///     colour is static.

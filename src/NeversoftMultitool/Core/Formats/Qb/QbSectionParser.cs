@@ -328,6 +328,12 @@ public static class QbSectionParser
     /// </summary>
     private static long EmitStruct(Context ctx, long pos, bool expectMarker, List<QbToken> tokens)
     {
+        using var traversal = ctx.Traversal.EnterValue(pos);
+        return EmitStructCore(ctx, pos, expectMarker, tokens);
+    }
+
+    private static long EmitStructCore(Context ctx, long pos, bool expectMarker, List<QbToken> tokens)
+    {
         if (expectMarker)
         {
             if (ctx.KindAt(pos) != ItemKind.StructHeader)
@@ -342,8 +348,15 @@ public static class QbSectionParser
 
         tokens.Add(new QbToken { Type = QbTokenType.StartStruct, Offset = pos });
 
+        // A linked list must not revisit an item, even when its pointers remain
+        // in bounds. This set belongs to this invocation: separate references
+        // to the same acyclic struct are legitimate and must still parse.
+        var visitedItems = new HashSet<long>();
         while (ptr != 0)
         {
+            if (!visitedItems.Add(ptr))
+                throw new InvalidDataException($"Sectioned-QB struct item cycle at 0x{ptr:X}");
+
             // THAW-specific struct item: inline script. The info word packs the raw
             // (uncompressed) script byte length alongside the type marker; the data
             // is a bare little-endian token stream ending with an endscript token.
@@ -459,6 +472,12 @@ public static class QbSectionParser
     ///     the elements. Simple element kinds store values inline. Returns the end position.
     /// </summary>
     private static long EmitArray(Context ctx, long pos, List<QbToken> tokens)
+    {
+        using var traversal = ctx.Traversal.EnterValue(pos);
+        return EmitArrayCore(ctx, pos, tokens);
+    }
+
+    private static long EmitArrayCore(Context ctx, long pos, List<QbToken> tokens)
     {
         var elemKind = ctx.KindAt(pos) ?? throw new InvalidDataException(
             $"Unknown array element value 0x{ctx.U32(pos):X8} at 0x{pos:X}");
@@ -640,6 +659,36 @@ public static class QbSectionParser
         StructHeader
     }
 
+    /// <summary>
+    ///     Shared by copies of one context so recursive structs and arrays share
+    ///     an active path. Completed values are removed, allowing shared acyclic
+    ///     references without allowing recursive pointer cycles or stack exhaustion.
+    /// </summary>
+    private sealed class TraversalState
+    {
+        private const int MaximumValueDepth = 128;
+        private readonly HashSet<long> _activeValues = [];
+
+        public ValueScope EnterValue(long position)
+        {
+            if (_activeValues.Contains(position))
+                throw new InvalidDataException($"Sectioned-QB value cycle at 0x{position:X}");
+            if (_activeValues.Count >= MaximumValueDepth)
+                throw new InvalidDataException(
+                    $"Sectioned-QB value nesting exceeds maximum depth {MaximumValueDepth} at 0x{position:X}");
+            _activeValues.Add(position);
+            return new ValueScope(this, position);
+        }
+
+        public readonly struct ValueScope(TraversalState state, long position) : IDisposable
+        {
+            public void Dispose()
+            {
+                state._activeValues.Remove(position);
+            }
+        }
+    }
+
     /// <summary>A section/item value tree reader bound to one buffer + encoding.</summary>
     private readonly struct Context(
         byte[] data, bool bigEndian, bool newEncoding, long pointerBase, long limit)
@@ -647,6 +696,7 @@ public static class QbSectionParser
         public byte[] Data { get; } = data;
         public bool BigEndian { get; } = bigEndian;
         public bool NewEncoding { get; } = newEncoding;
+        public TraversalState Traversal { get; } = new();
 
         /// <summary>Exclusive upper bound owned by this parse context.</summary>
         public long Limit { get; } = limit;

@@ -1,9 +1,10 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 namespace NeversoftMultitool.Core.Formats.Wgt;
 
-/// <summary>Writes deterministic schema-v1 inspection JSON for compiled WGT v1 metadata.</summary>
+/// <summary>Writes deterministic schema-v1 inspection JSON for supported compiled WGT metadata.</summary>
 public static class CutsceneWeightMapJsonExporter
 {
     public const string SchemaName = "neversoft.wgt.meshScaling";
@@ -35,8 +36,14 @@ public static class CutsceneWeightMapJsonExporter
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(document.Vertices);
 
-        if (document.Version != 1)
-            throw new InvalidDataException($"Unsupported WGT version {document.Version}; expected exactly version 1");
+        if (document.Version is not (1 or 2))
+        {
+            throw new InvalidDataException(
+                $"Unsupported WGT version {document.Version}; expected version 1, or version 2 on PS2");
+        }
+
+        if (document.Version == 2 && document.Platform != CutsceneWeightMapPlatform.Ps2)
+            throw new InvalidDataException("WGT version 2 is supported only for the PS2 layout");
 
         var platform = document.Platform switch
         {
@@ -57,10 +64,25 @@ public static class CutsceneWeightMapJsonExporter
                 throw new InvalidDataException($"WGT vertex {i} contains a non-finite mesh-scaling weight");
             }
 
+            if (document.Version == 2 && vertex.Version2UnknownLeadingRawWord is null)
+            {
+                throw new InvalidDataException(
+                    $"WGT version 2 vertex {i} is missing its unknown leading raw word");
+            }
+
+            if (document.Version == 1 && vertex.Version2UnknownLeadingRawWord is not null)
+            {
+                throw new InvalidDataException(
+                    $"WGT version 1 vertex {i} contains a version-2-only leading raw word");
+            }
+
             vertices[i] = new VertexManifest
             {
                 Weights = vertex.Weights,
-                BoneIndices = vertex.BoneIndices
+                BoneIndices = vertex.BoneIndices,
+                Version2UnknownLeadingRawWord = vertex.Version2UnknownLeadingRawWord is uint rawWord
+                    ? ToHex(rawWord)
+                    : null
             };
         }
 
@@ -82,6 +104,11 @@ public static class CutsceneWeightMapJsonExporter
         return JsonSerializer.Serialize(manifest, JsonOptions);
     }
 
+    private static string ToHex(uint value)
+    {
+        return $"0x{value:X8}";
+    }
+
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -101,5 +128,8 @@ public static class CutsceneWeightMapJsonExporter
     {
         public required float[] Weights { get; init; }
         public required sbyte[] BoneIndices { get; init; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Version2UnknownLeadingRawWord { get; init; }
     }
 }

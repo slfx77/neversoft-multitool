@@ -3,8 +3,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>
 ///     Marks a primitive as belonging to a camera-locked sky/background layer.
 ///     PSX families derive this through <see cref="PsxSkyDomeClassifier" /> and
-///     TRG <c>BackgroundCreate</c>; THPS3 PS2 and THPS4 Windows use their
-///     authored <c>Levels.qb</c> sky-world/scene joins. The
+///     TRG <c>BackgroundCreate</c>; Spider-Man alternate-bank recovery admits
+///     explicit registrations only. DDM, THPS3 PS2, THPS4 PS2/Windows,
+///     THUG/THUG2 PS2, DS, and PSP use their proved authored joins. The
 ///     glTF exporter publishes it as mesh extras <c>neversoftSky</c> (+
 ///     <c>neversoftSkyColor</c>, the TRG SetSkyColor backdrop RGB); the in-app
 ///     viewer renders tagged meshes first without depth writes, camera-locks
@@ -14,11 +15,13 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     hideable NeversoftSky collection.
 ///
 ///     <paramref name="LayerIndex" /> is the layer's paint rank within the sky
-///     pass: 0 draws first (furthest back), higher ranks paint over it. It comes
-///     from the TRG BackgroundCreate registration order — see
-///     <see cref="PsxSkyDomeClassifier.Result" /> for why that order is the
-///     engine's paint order. Without it a multi-layer sky is ordered by
-///     three.js object id, which put l2a1's dome over its skyline.
+///     pass: 0 draws first (furthest back), higher ranks paint over it. For
+///     TRG-authored PSX/DDM layers it comes from <c>BackgroundCreate</c>
+///     registration order — see <see cref="PsxSkyDomeClassifier.Result" /> for
+///     why that order is the engine's paint order. Manifest/set joins instead
+///     preserve their proved scene order. Without an explicit rank a
+///     multi-layer sky is ordered by three.js object id, which put l2a1's dome
+///     over its skyline.
 /// </summary>
 public sealed record PsxSkyRenderMetadata(uint? SkyColor = null, int LayerIndex = 0)
     : NativeRenderMetadata("psx_sky");

@@ -182,8 +182,9 @@ internal static class MeshExportCliOptions
                 file, output, format, blenderHelperPath, cancellationToken, stem, exportStem, clips);
         }
 
-        var document = Parser.Parse(new MeshImportRequest
+        var request = new MeshImportRequest
         {
+            CancellationToken = cancellationToken,
             Source = new FileSystemAssetSource(file),
             FileName = Path.GetFileName(file),
             OutputStem = stem,
@@ -205,7 +206,35 @@ internal static class MeshExportCliOptions
             GbaAnimationIndices = animationOptions.GbaAnimationIndices,
             WorldzoneDebugDirectory = worldzoneDebugDirectory,
             IncludeCollisionOverlay = includeCollisionOverlay
-        });
+        };
+
+        return ExportRequest(
+            request,
+            output,
+            format,
+            blenderHelperPath,
+            cancellationToken,
+            exportStem);
+    }
+
+    /// <summary>
+    ///     Exports an already-authored import request. Archive-backed callers use
+    ///     this seam so the parser retains the selected <see cref="AssetSource" />
+    ///     and any exact prepared rig instead of being forced through a temporary
+    ///     loose file.
+    /// </summary>
+    public static MeshExportResult ExportRequest(
+        MeshImportRequest request,
+        string output,
+        MeshOutputFormat format,
+        string? blenderHelperPath,
+        CancellationToken cancellationToken,
+        string? exportStem = null)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var document = Parser.Parse(request);
 
         return ModelExportService.Export(
             document,
@@ -218,8 +247,8 @@ internal static class MeshExportCliOptions
                 OutputStem = exportStem ?? document.Name,
                 Format = format,
                 BlenderHelperPath = blenderHelperPath,
-                WorldzoneTimeOfDay = worldzoneTimeOfDay,
-                WorldzoneScale = worldzoneScale,
+                WorldzoneTimeOfDay = request.WorldzoneTimeOfDay,
+                WorldzoneScale = request.WorldzoneScale,
                 CancellationToken = cancellationToken
             });
     }

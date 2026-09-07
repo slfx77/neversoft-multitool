@@ -183,9 +183,14 @@ pathlib.Path(marker_path).write_text("PASS", encoding="utf-8")
     {
         public TempDirectory()
         {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(),
-                $"neversoft-psx-carrier-{Guid.NewGuid():N}");
+            var root = System.IO.Path.GetFullPath(new TestPaths().TestOutputDir ??
+                throw new InvalidOperationException("TestOutput is unavailable for retained carrier evidence."));
+            Path = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                root, "psx-carrier-" + Guid.NewGuid().ToString("N")[..8]));
+            if (!Path.StartsWith(root.TrimEnd(System.IO.Path.DirectorySeparatorChar,
+                    System.IO.Path.AltDirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Carrier evidence path escapes TestOutput.");
             Directory.CreateDirectory(Path);
         }
 
@@ -193,18 +198,7 @@ pathlib.Path(marker_path).write_text("PASS", encoding="utf-8")
 
         public void Dispose()
         {
-            try
-            {
-                Directory.Delete(Path, recursive: true);
-            }
-            catch (IOException)
-            {
-                // Best-effort cleanup after an external Blender process.
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // Best-effort cleanup after an external Blender process.
-            }
+            // Retain the GLB, importer script and all twelve per-process markers.
         }
     }
 }

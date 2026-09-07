@@ -8,6 +8,7 @@ using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Trg;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Ngc;
+using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.SceneTex;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
@@ -329,6 +330,238 @@ internal static class MeshCompanionResolver
                 && command.Args[0] is string registeredStem
                 && registeredStem.Equals(sourceStem, StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>
+    ///     Resolves the one Spider-Man v2.1 edge case where an authored
+    ///     environment uses another environment's object bank for its
+    ///     background models. This is deliberately narrower than ordinary
+    ///     level-object discovery: the selected <c>*_g.psx</c> must own a
+    ///     unique same-directory, same-stem TRG; that TRG must register the
+    ///     exact geometry through <c>SpoolEnv</c>; and its AUTOEXEC must select
+    ///     one unique bank different from the ordinary same-stem
+    ///     <c>*_o.psx</c>. The caller consumes only the bank objects joined by
+    ///     <c>BackgroundCreate</c>, never its props or pickups.
+    /// </summary>
+    internal static bool TryResolvePsxAlternateAuthoredSkyBank(
+        AssetSource source,
+        string fileName,
+        string ordinaryBankCompanionName,
+        out PsxAlternateAuthoredSkyBank resolution,
+        CancellationToken cancellationToken = default)
+    {
+        resolution = default;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!Path.GetExtension(fileName).Equals(".psx", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var requestedBasename = Path.GetFileName(fileName);
+            var selectedBasename = source switch
+            {
+                ArchiveAssetSource archive => ArchiveEntryBasename(archive.Entry.Name),
+                _ when source.FileSystemPath is { } sourcePath => Path.GetFileName(sourcePath),
+                _ => Path.GetFileName(source.EntryName)
+            };
+            if (!requestedBasename.Equals(selectedBasename, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            var sourceStem = Path.GetFileNameWithoutExtension(fileName);
+            if (sourceStem.Length <= 2
+                || !sourceStem.EndsWith("_g", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var levelStem = sourceStem[..^2];
+            if (!IsPsxRuntimeIdentifier(sourceStem)
+                || !TryReadUniqueSameOwnerCompanion(
+                    source,
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        levelStem + PsxTriggerSuffix
+                    },
+                    out var triggerCompanion,
+                    cancellationToken))
+            {
+                return false;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            TrgFile trigger;
+            using (var stream = new MemoryStream(triggerCompanion.Bytes, false))
+            using (var reader = new BinaryReader(stream))
+            {
+                trigger = TrgFile.Parse(reader, triggerCompanion.Name);
+            }
+
+            if (trigger is not { VersionMajor: 2, VersionMinor: 1 }
+                || !HasExactSpoolEnvironmentRegistration(trigger, sourceStem)
+                || !PsxTrgBootScript.TryResolveBank(
+                    trigger, twoPlayer: false, out var selection)
+                || !selection.NamesBank
+                || !IsPsxRuntimeIdentifier(selection.BankName))
+            {
+                return false;
+            }
+
+            var authoredBankName = selection.BankName + ".psx";
+            if (authoredBankName.Equals(
+                    Path.GetFileName(ordinaryBankCompanionName),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var acceptedBankNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                authoredBankName
+            };
+            if (!TryReadUniqueSameOwnerCompanion(
+                    source,
+                    acceptedBankNames,
+                    out var bankCompanion,
+                    cancellationToken))
+            {
+                return false;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            resolution = new PsxAlternateAuthoredSkyBank(
+                trigger,
+                bankCompanion.Name,
+                bankCompanion.Bytes);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException
+                                   or UnauthorizedAccessException
+                                   or InvalidDataException
+                                   or ArgumentException
+                                   or NotSupportedException
+                                   or OverflowException
+                                   or IndexOutOfRangeException
+                                   or KeyNotFoundException
+                                   or InvalidOperationException
+                                   or FormatException)
+        {
+            // This is an optional background layer. An inaccessible, ambiguous,
+            // or malformed owner is absence of proof, not permission to guess.
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Selects exactly one path from a pre-bounded owner directory. Kept
+    ///     independently testable because Windows cannot create case-only
+    ///     duplicate filenames, while extracted console trees on other hosts
+    ///     can. Multiple matching names are ambiguous and fail closed.
+    /// </summary>
+    internal static string? SelectUniqueOwnedPsxCompanionPath(
+        IEnumerable<string> candidates,
+        IReadOnlySet<string> acceptedBasenames,
+        CancellationToken cancellationToken = default)
+    {
+        string? match = null;
+        foreach (var candidate in candidates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!acceptedBasenames.Contains(Path.GetFileName(candidate)))
+                continue;
+            if (match != null)
+                return null;
+            match = candidate;
+        }
+
+        return match;
+    }
+
+    private static bool TryReadUniqueSameOwnerCompanion(
+        AssetSource source,
+        IReadOnlySet<string> acceptedBasenames,
+        out OwnedPsxCompanion companion,
+        CancellationToken cancellationToken)
+    {
+        companion = default;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (source.FileSystemPath is { } sourcePath)
+        {
+            var sourceDirectory = Path.GetDirectoryName(Path.GetFullPath(sourcePath));
+            if (sourceDirectory == null)
+                return false;
+
+            // Enumerating the exact owner directory is intentional: a missing,
+            // inaccessible, or case-ambiguous owner must fail closed. Do not use
+            // Directory.Exists as a proxy for accessibility.
+            var match = SelectUniqueOwnedPsxCompanionPath(
+                Directory.EnumerateFiles(sourceDirectory),
+                acceptedBasenames,
+                cancellationToken);
+            if (match == null)
+                return false;
+
+            cancellationToken.ThrowIfCancellationRequested();
+            companion = new OwnedPsxCompanion(
+                Path.GetFileName(match),
+                File.ReadAllBytes(match));
+            return true;
+        }
+
+        if (source is not ArchiveAssetSource archiveSource)
+            return false;
+
+        var selectedDirectory = ArchiveEntryDirectory(archiveSource.Entry);
+        ArchiveEntry? matchedEntry = null;
+        foreach (var entry in archiveSource.Backend.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!acceptedBasenames.Contains(ArchiveEntryBasename(entry.Name))
+                || !ArchiveEntryDirectory(entry).Equals(
+                    selectedDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (matchedEntry != null)
+                return false;
+            matchedEntry = entry;
+        }
+
+        if (matchedEntry == null)
+            return false;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        companion = new OwnedPsxCompanion(
+            ArchiveEntryBasename(matchedEntry.Name),
+            archiveSource.Backend.ReadEntryBytes(matchedEntry));
+        return true;
+    }
+
+    private static bool IsPsxRuntimeIdentifier(string value) =>
+        value.Length is > 0 and <= 128
+        && value.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
+
+    private static string ArchiveEntryDirectory(ArchiveEntry entry)
+    {
+        if (!string.IsNullOrEmpty(entry.Directory))
+            return entry.Directory.Replace('\\', '/').Trim('/');
+
+        var normalized = entry.Name.Replace('\\', '/');
+        var separator = normalized.LastIndexOf('/');
+        return separator < 0 ? string.Empty : normalized[..separator].Trim('/');
+    }
+
+    private static string ArchiveEntryBasename(string name)
+    {
+        var separator = name.LastIndexOfAny(['/', '\\']);
+        return separator < 0 ? name : name[(separator + 1)..];
+    }
+
+    private readonly record struct OwnedPsxCompanion(string Name, byte[] Bytes);
 
     private enum V20EnvironmentMatch
     {
@@ -692,10 +925,131 @@ internal static class MeshCompanionResolver
         };
     }
 
+    /// <summary>
+    ///     Resolves the exact same-directory texture dictionary owned by a strict
+    ///     THAW Xbox 360 skin. Loose skins use
+    ///     <c>name.skin.xen -&gt; name.tex.xen</c>; skins extracted from a PAK use
+    ///     <c>name.skin.skin.xen -&gt; name.tex.stex.xen</c>. No explicit path,
+    ///     subdirectory search, archive-wide basename fallback, or nearest-entry
+    ///     heuristic participates in this proof-bound route.
+    /// </summary>
+    internal static MeshChecksumTextureResolver? BuildThawXenSkinTextureProvider(
+        AssetSource source,
+        string skinFileName)
+    {
+        var selectedName = GetAssetBasename(skinFileName);
+        if (!selectedName.Equals(
+                GetAssetBasename(source.EntryName),
+                StringComparison.OrdinalIgnoreCase)
+            || !TryGetThawXenSkinTextureCompanionName(
+                selectedName,
+                out var companionName))
+        {
+            return null;
+        }
+
+        try
+        {
+            var bytes = source switch
+            {
+                FileSystemAssetSource => source.TryReadCompanion(companionName),
+                ArchiveAssetSource archive =>
+                    archive.TryReadSameDirectoryCompanion(companionName),
+                _ => null
+            };
+            if (bytes == null
+                || !NextGenTexFile.TryProbe(bytes, out var isPs3, out _)
+                || isPs3)
+            {
+                return null;
+            }
+
+            var result = NextGenTexFile.Parse(bytes);
+            if (!result.Success)
+                return null;
+
+            var textures = new Dictionary<uint, Ps2Texture>();
+            foreach (var texture in result.Textures)
+            {
+                // A Xenon dictionary is not usable unless every record decoded
+                // pixels. Duplicate checksums have no deterministic owner; the
+                // audited 2,350-dictionary population contains none.
+                if (texture.Pixels == null
+                    || !textures.TryAdd(texture.Checksum, texture))
+                {
+                    return null;
+                }
+            }
+
+            var pngCache =
+                new System.Collections.Concurrent.ConcurrentDictionary<uint, byte[]>();
+            return checksum =>
+            {
+                if (!textures.TryGetValue(checksum, out var texture)
+                    || texture.Pixels == null)
+                {
+                    return null;
+                }
+
+                return pngCache.GetOrAdd(
+                    checksum,
+                    _ => ImageWriter.WritePngToMemory(
+                        texture.Width,
+                        texture.Height,
+                        texture.Pixels));
+            };
+        }
+        catch (Exception ex) when (ex is IOException
+                                   or InvalidDataException
+                                   or UnauthorizedAccessException
+                                   or ArgumentException
+                                   or NotSupportedException
+                                   or OverflowException)
+        {
+            // Texture enrichment is optional. Missing access or malformed path
+            // state must leave the otherwise-valid strict skin untextured.
+            return null;
+        }
+    }
+
+    internal static bool TryGetThawXenSkinTextureCompanionName(
+        string skinFileName,
+        out string companionName)
+    {
+        const string packagedSkinSuffix = ".skin.skin.xen";
+        const string looseSkinSuffix = ".skin.xen";
+
+        companionName = string.Empty;
+        var name = GetAssetBasename(skinFileName);
+        if (name.EndsWith(packagedSkinSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            if (name.Length == packagedSkinSuffix.Length)
+                return false;
+            companionName = name[..^packagedSkinSuffix.Length] + ".tex.stex.xen";
+            return true;
+        }
+
+        if (!name.EndsWith(looseSkinSuffix, StringComparison.OrdinalIgnoreCase)
+            || name.Length == looseSkinSuffix.Length)
+        {
+            return false;
+        }
+
+        companionName = name[..^looseSkinSuffix.Length] + ".tex.xen";
+        return true;
+    }
+
+    private static string GetAssetBasename(string name)
+    {
+        var separator = name.LastIndexOfAny(['/', '\\']);
+        return separator < 0 ? name : name[(separator + 1)..];
+    }
+
     internal static MeshChecksumTextureResolver BuildPsxTextureProvider(
         AssetSource source,
         string fileName,
-        byte[] psxData)
+        byte[] psxData,
+        IReadOnlyList<string>? additionalLibraryNames = null)
     {
         var meshLabel = fileName;
         var stem = Path.GetFileNameWithoutExtension(fileName);
@@ -710,6 +1064,18 @@ internal static class MeshCompanionResolver
             var bytes = source.TryReadCompanion(libraryName);
             if (bytes != null)
                 libraries.Add((bytes, libraryName));
+        }
+
+        // Explicit N-Gage startup state may name libraries that no filename
+        // heuristic can recover (SkRosO2 -> SpoolIn SkRos_L). These exact,
+        // revision-gated boot registrations are fallback-only; ordinary calls
+        // retain their existing provider and precedence.
+        if (additionalLibraryNames != null)
+        foreach (var libraryName in additionalLibraryNames.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (libraries.Any(library => library.Label.Equals(libraryName, StringComparison.OrdinalIgnoreCase))) continue;
+            var bytes = source.TryReadCompanion(libraryName);
+            if (bytes != null) libraries.Add((bytes, libraryName));
         }
 
         // THPS1's selected skateboard equipment is stored separately from the
@@ -851,11 +1217,15 @@ internal static class MeshCompanionResolver
             if (tex.Pixels != null)
                 cache.TryAdd(tex.Checksum, tex);
 
+        var pngCache = new System.Collections.Concurrent.ConcurrentDictionary<uint, byte[]>();
+
         return checksum =>
         {
             if (!cache.TryGetValue(checksum, out var tex) || tex.Pixels == null)
                 return null;
-            return ImageWriter.WritePngToMemory(tex.Width, tex.Height, tex.Pixels);
+            return pngCache.GetOrAdd(
+                checksum,
+                _ => ImageWriter.WritePngToMemory(tex.Width, tex.Height, tex.Pixels));
         };
     }
 
@@ -870,7 +1240,9 @@ internal static class MeshCompanionResolver
             stem,
             [".ske.ps2", ".ske.ngc", ".ske"],
             ["SKE", "Skeletons"]);
-        if (explicitPath != null)
+        if (explicitPath != null
+            && SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(
+                Path.GetFileName(explicitPath)))
         {
             try
             {
@@ -1052,4 +1424,9 @@ internal static class MeshCompanionResolver
         string LevelStem,
         string BankCompanionName,
         bool ApplyTriggerOverlay);
+
+    internal readonly record struct PsxAlternateAuthoredSkyBank(
+        TrgFile Trigger,
+        string BankCompanionName,
+        byte[] BankBytes);
 }

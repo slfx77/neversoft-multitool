@@ -111,6 +111,8 @@ public static class Ps2VramAllocator
                 // Duplicate reference — skip VRAM allocation but still skip file data
                 var isDuplicate = mxlRaw < 0;
                 var mxl = isDuplicate ? 0 : mxlRaw & 0xFF;
+                if (mxl >= MaxMipLevels)
+                    return mapping;
 
                 // Skip past texture data in file
                 if (!isDuplicate)

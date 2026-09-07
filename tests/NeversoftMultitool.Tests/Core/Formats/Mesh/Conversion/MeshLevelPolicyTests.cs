@@ -165,6 +165,16 @@ public sealed class MeshLevelPolicyTests
     }
 
     [Fact]
+    public void PspLevelContainersAreLevelsButHaveNoInventedWalkEyeHeight()
+    {
+        var level = Facts("tr.psp_level");
+
+        Assert.True(MeshLevelPolicy.IsLevelContent(level));
+        Assert.Null(MeshLevelPolicy.ResolveWalkEyeHeight(level, true));
+        Assert.False(MeshLevelPolicy.IsLevelContent(Facts("skater.skin.psp")));
+    }
+
+    [Fact]
     public void PsxSupersAreCharactersEvenInApocalypseLevelSpace()
     {
         var bruce = Facts("bruce.psx") with
@@ -191,6 +201,12 @@ public sealed class MeshLevelPolicyTests
         // Backslashes and the archive-internal scene PRE path work too.
         Assert.True(MeshLevelPolicy.IsLevelContent(
             geom with { FilePath = @"pre\AlcScn\Levels\alc\alc.geom.ps2" }));
+        Assert.True(MeshLevelPolicy.IsLevelContent(
+            geom with
+            {
+                RelativePath = "alc.geom.ps2",
+                FilePath = "SKATE5.WAD::levels/NJ/NJ.geom.ps2"
+            }));
         // A trailing "Levels" that IS the file name does not count.
         Assert.False(MeshLevelPolicy.IsLevelContent(
             geom with { RelativePath = "Models/Levels" }));

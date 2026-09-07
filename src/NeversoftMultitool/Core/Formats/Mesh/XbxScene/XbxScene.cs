@@ -24,6 +24,23 @@ public sealed class XbxScene
     /// </summary>
     public bool ApplyHierarchyTransforms { get; init; }
 
+    /// <summary>
+    ///     Exact native skin contract proven by the parser. This is deliberately
+    ///     independent of sector flags: later P8/PG scenes are exposed by a generic
+    ///     rigid reader too, and only the strict caller-selected skin route may
+    ///     authorize a next-generation rig.
+    /// </summary>
+    public XbxNativeSkinProfile NativeSkinProfile { get; init; }
+
     public int TotalTriangles => Sectors.Sum(s => s.TotalTriangles);
     public int TotalVertices => Sectors.Sum(s => s.TotalVertices);
+}
+
+public enum XbxNativeSkinProfile
+{
+    None,
+    ThawXen,
+    LaterXen,
+    LaterPs3,
+    Psp
 }

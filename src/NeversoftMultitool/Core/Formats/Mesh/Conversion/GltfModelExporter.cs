@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using SharpGLTF.Geometry;
 using SharpGLTF.Geometry.VertexTypes;
 using SharpGLTF.Materials;
@@ -6,7 +7,9 @@ using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 using SharpGLTF.Transforms;
+using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using AlphaMode = SharpGLTF.Materials.AlphaMode;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -37,7 +40,7 @@ public sealed class GltfModelExporter : IModelExporter
         if (model == null)
             return (null, 0);
 
-        if (triangles > 0)
+        if (triangles > 0 && !document.PreserveVertexNormals)
             GltfNormalSmoother.SmoothNormals(model);
         using var ms = new MemoryStream();
         model.WriteGLB(ms);
@@ -53,15 +56,15 @@ public sealed class GltfModelExporter : IModelExporter
             return MeshExportResult.Empty;
 
         var outputPath = Path.Combine(request.OutputDirectory, (request.OutputStem ?? document.Name) + ".glb");
-        if (triangles > 0)
+        if (triangles > 0 && !document.PreserveVertexNormals)
             GltfNormalSmoother.SmoothNormals(model);
         model.SaveGLB(outputPath);
         return new MeshExportResult
         {
             OutputPaths = [outputPath],
             Triangles = triangles,
-            MaterialCount = document.Materials.Count,
-            TextureCount = document.Textures.Count
+            MaterialCount = model.LogicalMaterials.Count,
+            TextureCount = model.LogicalTextures.Count
         };
     }
 
@@ -70,6 +73,7 @@ public sealed class GltfModelExporter : IModelExporter
         var scene = new SceneBuilder();
         var materials = document.Materials.Select(material => BuildMaterial(material, document.Textures)).ToArray();
         var (skeletonJoints, skeletonRoots) = BuildSkeletonJointTrees(document.Skeletons);
+        MarkNativePoseJoints(skeletonJoints, document.Animations);
         ApplyAnimations(skeletonJoints, document.Animations);
         var (cameraSkeletons, cameraNames) =
             AddPerspectiveCameras(scene, skeletonJoints, document);
@@ -113,8 +117,56 @@ public sealed class GltfModelExporter : IModelExporter
         for (var i = 0; i < cameraNames.Count && i < model.LogicalCameras.Count; i++)
             model.LogicalCameras[i].Name = cameraNames[i];
         ApplyMorphAnimations(model, document);
+        ApplyNativePoseAnimations(model, document);
         ApplySceneExtras(model, document);
         return (model, totalTriangles);
+    }
+
+    private const string NativeJointMarker = "neversoftPspExportJoint";
+
+    private static void MarkNativePoseJoints((NodeBuilder Node, Matrix4x4 InverseBindMatrix)[][] joints,
+        IReadOnlyList<ModelAnimation> animations)
+    {
+        foreach (var animation in animations.Where(animation => animation.NativePspPose != null))
+        {
+            var index = animation.NativePspSkeletonIndex;
+            if ((uint)index >= joints.Length || joints[index].Length != animation.NativePspPose!.BoneCount
+                || animations.Count(other => other.Name == animation.Name) != 1)
+                throw new InvalidDataException("Native PSP export requires an exact rig and unique clip name.");
+            for (var bone = 0; bone < joints[index].Length; bone++)
+                joints[index][bone].Node.Extras = new JsonObject
+                {
+                    [NativeJointMarker] = new JsonArray(index, bone)
+                };
+        }
+    }
+
+    private static void ApplyNativePoseAnimations(ModelRoot model, ModelDocument document)
+    {
+        // SceneBuilder may reorder nodes. Carry source slots through conversion;
+        // never match joints by names (which need not be unique).
+        var slots = new Dictionary<(int Skeleton, int Bone), int>();
+        foreach (var node in model.LogicalNodes)
+        {
+            if (node.Extras is not JsonObject extras || extras[NativeJointMarker] is not JsonArray marker) continue;
+            if (!slots.TryAdd((marker[0]!.GetValue<int>(), marker[1]!.GetValue<int>()), node.LogicalIndex))
+                throw new InvalidDataException("Native PSP export duplicated a joint slot.");
+            extras.Remove(NativeJointMarker);
+            if (extras.Count == 0) node.Extras = null;
+        }
+        foreach (var animation in document.Animations)
+        {
+            if (animation.NativePspPose is not { } pose) continue;
+            var nodes = Enumerable.Range(0, pose.BoneCount).Select(bone =>
+                slots.TryGetValue((animation.NativePspSkeletonIndex, bone), out var index)
+                    ? index : throw new InvalidDataException("Native PSP joint was not exported.")).ToArray();
+            var target = model.LogicalAnimations.SingleOrDefault(candidate => candidate.Name == animation.Name)
+                ?? throw new InvalidDataException("Native PSP animation was not exported.");
+            var extras = target.Extras as JsonObject ?? new JsonObject();
+            extras[PspNativePoseAnimation.MetadataKey] = pose.ToJson(nodes);
+            extras["neversoftPortablePoseFidelity"] = "normalized_endpoint_approximation";
+            target.Extras = extras;
+        }
     }
 
     /// <summary>
@@ -215,8 +267,17 @@ public sealed class GltfModelExporter : IModelExporter
         if (backdrop != null)
             extras["neversoftSkyBackdrop"] = backdrop.SkyColor;
 
+        var thps4Collision = document.NativeMetadata.OfType<Thps4Ps2CollisionOverlayMetadata>()
+            .Select(static metadata => BlendPackageManifest.ToDictionary(metadata)).ToArray();
+        if (thps4Collision.Length != 0)
+        {
+            extras["neversoftThps4Ps2Collision"] = System.Text.Json.JsonSerializer.SerializeToNode(
+                thps4Collision, BlendPackageManifest.JsonOptions);
+        }
+
         ApplyColourPulseTable(extras, document);
         ApplyLevelLights(extras, document);
+        PspGeMipChainExport.WriteSceneExtras(extras, model, document);
         if (extras.Count > 0)
             model.DefaultScene.Extras = extras;
     }
@@ -407,10 +468,8 @@ public sealed class GltfModelExporter : IModelExporter
             // parentIndex == -1, so hang every orphan from a synthetic root
             // NodeBuilder. RW DFF / PS2 Scene skeletons have a single root and
             // are unaffected (the synthetic root just becomes their parent).
-            var syntheticRoot = new NodeBuilder($"{skeleton.Name}_root")
-            {
-                LocalMatrix = skeleton.RootTransform
-            };
+            var syntheticRoot = new NodeBuilder($"{skeleton.Name}_root");
+            AssignSkeletonBindTransform(syntheticRoot, skeleton.RootTransform);
 
             // Iterate parents-before-children — PSX character skeletons can
             // reference parent indices LARGER than the child's own (e.g.
@@ -428,7 +487,7 @@ public sealed class GltfModelExporter : IModelExporter
                 nodes[i] = hasUsableParent
                     ? nodes[bone.ParentIndex].CreateNode(name)
                     : syntheticRoot.CreateNode(name);
-                nodes[i].LocalMatrix = bone.LocalTransform;
+                AssignSkeletonBindTransform(nodes[i], bone.LocalTransform);
                 skeletonJoints[i] = (nodes[i], bone.InverseBindMatrix);
             }
 
@@ -437,6 +496,29 @@ public sealed class GltfModelExporter : IModelExporter
         }
 
         return (joints, roots);
+    }
+
+    private static void AssignSkeletonBindTransform(NodeBuilder node, Matrix4x4 transform)
+    {
+        if (Matrix4x4.Invert(transform, out _))
+        {
+            // Preserve the existing matrix path for ordinary invertible binds.
+            node.LocalMatrix = transform;
+            return;
+        }
+
+        // SharpGLTF's matrix setter requires invertibility, while its explicit
+        // TRS setter supports authored zero scale. Permit only a finite affine
+        // transform whose normalized TRS reproduces the supplied matrix; do not
+        // replace collapsed axes with epsilon or discard shear to make it fit.
+        if (!ModelTransformDecomposition.TryDecomposeFiniteAffine(
+                transform, out var scale, out var rotation, out var translation))
+        {
+            throw new InvalidDataException(
+                $"Skeleton node '{node.Name}' has a singular bind transform that cannot be represented by finite affine TRS without loss.");
+        }
+
+        node.LocalTransform = new AffineTransform(scale, rotation, translation);
     }
 
     /// <summary>
@@ -688,7 +770,7 @@ public sealed class GltfModelExporter : IModelExporter
     }
 
     /// <summary>
-    ///     Preserves the classification boundaries of PSX/RW inline collision
+    ///     Preserves the classification boundaries of PSX/RW/N64 inline collision
     ///     primitives. Both collision writers intentionally use one overlay
     ///     material, and <see cref="MeshBuilder{TMaterial,TvG,TvM,TvS}.UsePrimitive" />
     ///     consequently coalesces every classification into one glTF primitive.
@@ -707,15 +789,33 @@ public sealed class GltfModelExporter : IModelExporter
             var rw = primitive.NativeMetadata
                 .OfType<RwBspCollisionFlagsRenderMetadata>()
                 .FirstOrDefault();
+            var n64 = primitive.NativeMetadata
+                .OfType<N64CollisionTriggerRenderMetadata>()
+                .FirstOrDefault();
 
-            if (psx != null || rw != null)
+            if (psx != null || rw != null || n64 != null)
             {
                 var group = new System.Text.Json.Nodes.JsonObject
                 {
                     ["triangleStart"] = triangleStart,
-                    ["triangleCount"] = triangleCount,
-                    ["collisionFlags"] = (int)(psx?.CollisionFlags ?? rw!.CollisionFlags)
+                    ["triangleCount"] = triangleCount
                 };
+                if (n64 != null)
+                {
+                    // Unlike the PSX/RW records, only the two-bit function
+                    // class has a proven cross-platform interpretation. Keep
+                    // the complete N64 word so consumers need not infer names
+                    // for the remaining collision/trigger classifications.
+                    group["rawFlags"] = (long)n64.RawFlags;
+                    group["collisionTriggerFlags"] = (int)n64.CollisionTriggerFlags;
+                    group["renderFlags"] = (int)n64.FaceFlags;
+                    group["loaderInvisible"] = n64.LoaderInvisible;
+                }
+                else
+                {
+                    group["collisionFlags"] = (int)(psx?.CollisionFlags ?? rw!.CollisionFlags);
+                }
+
                 if (psx != null)
                     group["loaderInvisible"] = psx.LoaderInvisible;
 
@@ -741,8 +841,7 @@ public sealed class GltfModelExporter : IModelExporter
         if (HasPsxPacketColor(modelMesh) || HasOutOfRangeVertexColor(modelMesh) || HasColourPulse(modelMesh))
             return AddPsxOverbrightSkinnedMesh(scene, modelMesh, materials, skeletonJoints);
 
-        var mesh =
-            new MeshBuilder<VertexPositionNormal, HighPrecisionVertexColor1Texture1, VertexJoints4>(modelMesh.Name);
+        var mesh = new GltfSkinnedMeshBuilder<HighPrecisionVertexColor1Texture1>(modelMesh.Name);
         var totalTriangles = 0;
         var skeletonIndex = -1;
         foreach (var primitive in modelMesh.Primitives)
@@ -752,7 +851,7 @@ public sealed class GltfModelExporter : IModelExporter
                 skeletonIndex = skin.SkeletonIndex;
                 var material = ResolveMaterial(primitive, materials);
                 var prim = mesh.UsePrimitive(material);
-                totalTriangles += AddSkinnedTriangles(prim, primitive, skin);
+                totalTriangles += AddSkinnedTriangles(mesh, prim, primitive, skin);
             }
         }
 
@@ -791,8 +890,7 @@ public sealed class GltfModelExporter : IModelExporter
         IReadOnlyList<MaterialBuilder> materials,
         IReadOnlyList<(NodeBuilder Node, Matrix4x4 InverseBindMatrix)[]> skeletonJoints)
     {
-        var mesh = new MeshBuilder<VertexPositionNormal, PsxAnimatedVertexColor1Texture1, VertexJoints4>(
-            modelMesh.Name);
+        var mesh = new GltfSkinnedMeshBuilder<PsxAnimatedVertexColor1Texture1>(modelMesh.Name);
         var totalTriangles = 0;
         var skeletonIndex = -1;
         foreach (var primitive in modelMesh.Primitives)
@@ -806,7 +904,7 @@ public sealed class GltfModelExporter : IModelExporter
             skeletonIndex = skin.SkeletonIndex;
             var material = ResolveMaterial(primitive, materials);
             var prim = mesh.UsePrimitive(material);
-            totalTriangles += AddPsxAnimatedSkinnedTriangles(prim, primitive, skin);
+            totalTriangles += AddPsxAnimatedSkinnedTriangles(mesh, prim, primitive, skin);
         }
 
         ApplyMeshExtras(mesh, modelMesh, psxVertexCarriers: true);
@@ -843,8 +941,7 @@ public sealed class GltfModelExporter : IModelExporter
         IReadOnlyList<MaterialBuilder> materials,
         IReadOnlyList<(NodeBuilder Node, Matrix4x4 InverseBindMatrix)[]> skeletonJoints)
     {
-        var mesh = new MeshBuilder<VertexPositionNormal, PsxOverbrightVertexColor1Texture1, VertexJoints4>(
-            modelMesh.Name);
+        var mesh = new GltfSkinnedMeshBuilder<PsxOverbrightVertexColor1Texture1>(modelMesh.Name);
         var totalTriangles = 0;
         var skeletonIndex = -1;
         foreach (var primitive in modelMesh.Primitives)
@@ -858,7 +955,7 @@ public sealed class GltfModelExporter : IModelExporter
             skeletonIndex = skin.SkeletonIndex;
             var material = ResolveMaterial(primitive, materials);
             var prim = mesh.UsePrimitive(material);
-            totalTriangles += AddPsxOverbrightSkinnedTriangles(prim, primitive, skin);
+            totalTriangles += AddPsxOverbrightSkinnedTriangles(mesh, prim, primitive, skin);
         }
 
         ApplyMeshExtras(mesh, modelMesh, psxVertexCarriers: true);
@@ -911,6 +1008,9 @@ public sealed class GltfModelExporter : IModelExporter
 
     private static MaterialBuilder BuildMaterial(RenderMaterial material, List<ModelTexture> textures)
     {
+        if (material.TextureIndex is { } nativeIndex && (uint)nativeIndex < textures.Count
+            && textures[nativeIndex].NativePspMipLevels != null)
+            PspGeMipChainExport.Validate(textures[nativeIndex]);
         var builder = new MaterialBuilder(material.Name)
             .WithBaseColor(material.BaseColor)
             .WithDoubleSide(material.DoubleSided);
@@ -932,11 +1032,39 @@ public sealed class GltfModelExporter : IModelExporter
             textures[textureIndex].PngBytes is { Length: > 0 } pngBytes)
         {
             var gltfPngBytes = ProcessTextureForPortableGltf(material, pngBytes);
+            if (textures[textureIndex].NativePspMipLevels != null
+                && !gltfPngBytes.AsSpan().SequenceEqual(pngBytes))
+                throw new InvalidDataException(
+                    "Native PSP authored mips cannot replace a transformed portable base image.");
             builder.WithChannelImage(KnownChannel.BaseColor, new MemoryImage(gltfPngBytes));
+            if (textures[textureIndex].NativePspMipLevels != null)
+            {
+                // Authored PSP image provenance is independent of the shading
+                // metadata: exact level resources do not invent native-model
+                // GE registers merely to retain their source mip ladder.
+                SetMaterialExtra(builder, PspGeMipChainExport.MaterialKey, JsonValue.Create(textureIndex));
+            }
             var channel = builder.GetChannel(KnownChannel.BaseColor);
             var wrapS = ToTextureWrapMode(textures[textureIndex].WrapU);
             var wrapT = ToTextureWrapMode(textures[textureIndex].WrapV);
-            if (textures[textureIndex].NearestFilter)
+            var pspFilter = material.NativeMetadata.OfType<PspGeMaterialRenderMetadata>()
+                .FirstOrDefault()?.State.TextureFilter;
+            if (PspGeMaterialRenderMetadata.IsPortableFilter(pspFilter))
+            {
+                var minFilter = (pspFilter!.Value & 7) switch
+                {
+                    0 => TextureMipMapFilter.NEAREST,
+                    1 => TextureMipMapFilter.LINEAR,
+                    4 => TextureMipMapFilter.NEAREST_MIPMAP_NEAREST,
+                    5 => TextureMipMapFilter.LINEAR_MIPMAP_NEAREST,
+                    6 => TextureMipMapFilter.NEAREST_MIPMAP_LINEAR,
+                    _ => TextureMipMapFilter.LINEAR_MIPMAP_LINEAR
+                };
+                channel.Texture.WithSampler(wrapS, wrapT, minFilter,
+                    (pspFilter.Value & 0x100) != 0
+                        ? TextureInterpolationFilter.LINEAR : TextureInterpolationFilter.NEAREST);
+            }
+            else if (textures[textureIndex].NearestFilter)
             {
                 channel.Texture.WithSampler(
                     wrapS, wrapT,
@@ -972,10 +1100,10 @@ public sealed class GltfModelExporter : IModelExporter
                 var bakeClass = Ps2GeomRenderSemantics.ClassifyPortableBakeClass((byte)(alphaReg & 0xFF));
                 if (bakeClass != "none")
                 {
-                    builder.Extras = new System.Text.Json.Nodes.JsonObject
-                    {
-                        ["neversoftBlendClass"] = bakeClass
-                    };
+                    SetMaterialExtra(
+                        builder,
+                        "neversoftBlendClass",
+                        System.Text.Json.Nodes.JsonValue.Create(bakeClass));
                 }
 
                 // No unlit handling needed here: RenderMaterial.Unlit defaults
@@ -987,7 +1115,50 @@ public sealed class GltfModelExporter : IModelExporter
             }
         }
 
+        foreach (var metadata in material.NativeMetadata)
+        {
+            if (metadata is PspGeMaterialRenderMetadata psp)
+            {
+                var pspValue = System.Text.Json.JsonSerializer.SerializeToNode(
+                    BlendPackageManifest.ToDictionary(psp),
+                    BlendPackageManifest.JsonOptions);
+                SetMaterialExtra(builder, "neversoftPspGeMaterial", pspValue);
+                continue;
+            }
+
+            if (metadata is not ThawXenV3MaterialRenderMetadata thawXen)
+                continue;
+
+            var value = System.Text.Json.JsonSerializer.SerializeToNode(
+                BlendPackageManifest.ToDictionary(thawXen),
+                BlendPackageManifest.JsonOptions);
+            SetMaterialExtra(builder, "neversoftThawXenMaterial", value);
+            break;
+        }
+
         return builder;
+    }
+
+    private static void SetMaterialExtra(
+        MaterialBuilder builder,
+        string name,
+        System.Text.Json.Nodes.JsonNode? value)
+    {
+        if (builder.Extras is not System.Text.Json.Nodes.JsonObject extras)
+        {
+            extras = new System.Text.Json.Nodes.JsonObject();
+            if (builder.Extras != null)
+            {
+                // glTF permits any JSON value in extras. Preserve an existing
+                // non-object value instead of discarding it when adding the
+                // Neversoft material namespace.
+                extras["neversoftOriginalExtras"] = builder.Extras.DeepClone();
+            }
+
+            builder.Extras = extras;
+        }
+
+        extras[name] = value;
     }
 
     private static byte[] ProcessTextureForPortableGltf(RenderMaterial material, byte[] pngBytes)
@@ -1185,6 +1356,7 @@ public sealed class GltfModelExporter : IModelExporter
     }
 
     private static int AddSkinnedTriangles(
+        GltfSkinnedMeshBuilder<HighPrecisionVertexColor1Texture1> mesh,
         PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, HighPrecisionVertexColor1Texture1, VertexJoints4> prim,
         ModelPrimitive primitive,
         ModelSkinBinding skin)
@@ -1203,11 +1375,13 @@ public sealed class GltfModelExporter : IModelExporter
                 continue;
             }
 
-            prim.AddTriangle(
+            if (mesh.AddSkinnedTriangle(prim,
                 MakeSkinnedVertex(primitive.Vertices[ia], skin.Influences[ia]),
                 MakeSkinnedVertex(primitive.Vertices[ib], skin.Influences[ib]),
-                MakeSkinnedVertex(primitive.Vertices[ic], skin.Influences[ic]));
-            triangles++;
+                MakeSkinnedVertex(primitive.Vertices[ic], skin.Influences[ic])))
+            {
+                triangles++;
+            }
         }
 
         return triangles;
@@ -1226,6 +1400,7 @@ public sealed class GltfModelExporter : IModelExporter
     }
 
     private static int AddPsxAnimatedSkinnedTriangles(
+        GltfSkinnedMeshBuilder<PsxAnimatedVertexColor1Texture1> mesh,
         PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, PsxAnimatedVertexColor1Texture1, VertexJoints4> prim,
         ModelPrimitive primitive,
         ModelSkinBinding skin)
@@ -1244,11 +1419,13 @@ public sealed class GltfModelExporter : IModelExporter
                 continue;
             }
 
-            prim.AddTriangle(
+            if (mesh.AddSkinnedTriangle(prim,
                 MakePsxAnimatedSkinnedVertex(primitive.Vertices[ia], skin.Influences[ia]),
                 MakePsxAnimatedSkinnedVertex(primitive.Vertices[ib], skin.Influences[ib]),
-                MakePsxAnimatedSkinnedVertex(primitive.Vertices[ic], skin.Influences[ic]));
-            triangles++;
+                MakePsxAnimatedSkinnedVertex(primitive.Vertices[ic], skin.Influences[ic])))
+            {
+                triangles++;
+            }
         }
 
         return triangles;
@@ -1269,6 +1446,7 @@ public sealed class GltfModelExporter : IModelExporter
     }
 
     private static int AddPsxOverbrightSkinnedTriangles(
+        GltfSkinnedMeshBuilder<PsxOverbrightVertexColor1Texture1> mesh,
         PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, PsxOverbrightVertexColor1Texture1, VertexJoints4> prim,
         ModelPrimitive primitive,
         ModelSkinBinding skin)
@@ -1287,11 +1465,13 @@ public sealed class GltfModelExporter : IModelExporter
                 continue;
             }
 
-            prim.AddTriangle(
+            if (mesh.AddSkinnedTriangle(prim,
                 MakePsxOverbrightSkinnedVertex(primitive.Vertices[ia], skin.Influences[ia]),
                 MakePsxOverbrightSkinnedVertex(primitive.Vertices[ib], skin.Influences[ib]),
-                MakePsxOverbrightSkinnedVertex(primitive.Vertices[ic], skin.Influences[ic]));
-            triangles++;
+                MakePsxOverbrightSkinnedVertex(primitive.Vertices[ic], skin.Influences[ic])))
+            {
+                triangles++;
+            }
         }
 
         return triangles;

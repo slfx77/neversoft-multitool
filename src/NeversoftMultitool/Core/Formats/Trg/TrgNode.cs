@@ -90,7 +90,7 @@ public sealed class TrgNode
 
                 case TypeRailDef:
                 case TypeRailPoint:
-                    ParseRailPoint(reader, node, isSpiderMan);
+                    ParseRailPoint(reader, node, isSpiderMan, startPos + nodeSize);
                     break;
 
                 case TypeCamPt:
@@ -262,9 +262,22 @@ public sealed class TrgNode
         node.Position = ReadPosition(reader);
     }
 
-    private static void ParseRailPoint(EndianBinaryReader reader, TrgNode node, bool isSpiderMan)
+    private static void ParseRailPoint(EndianBinaryReader reader, TrgNode node, bool isSpiderMan, long endPosition)
     {
-        node.Links = ReadLinks(reader);
+        // Offsets delimit each node independently. In particular a short
+        // RAILDEF must not borrow its trailer, links or position from the next
+        // node merely because those bytes still exist in the file stream.
+        if (reader.BaseStream.Position + 2 > endPosition)
+            throw new InvalidDataException("TRG rail is missing its link count.");
+        var count = reader.ReadUInt16();
+        var linksEnd = reader.BaseStream.Position + count * 2L;
+        var positionStart = (linksEnd + 3) & ~3L;
+        if (positionStart > endPosition - 14)
+            throw new InvalidDataException("TRG rail links or position exceed the node boundary.");
+        var links = new List<int>(count);
+        for (var i = 0; i < count; i++) links.Add(reader.ReadUInt16());
+        node.Links = links;
+        reader.BaseStream.Position = positionStart;
         node.Position = ReadPosition(reader);
 
         var terrainType = reader.ReadUInt16();
@@ -273,8 +286,17 @@ public sealed class TrgNode
 
         if (!isSpiderMan)
         {
-            // v2.0 (THPS/Apocalypse): extra 6 bytes + 0xFFFF terminator
-            // Skip over them
+            var remaining = endPosition - reader.BaseStream.Position;
+            // THPS2 PS1 and N-Gage v2.0 type-10 records also occur with no
+            // trailer, or only FFFF. Type 11 retains the full three words +
+            // terminator. These are exact node extents, not EOF leniency.
+            if (node.TypeId == TypeRailDef)
+            {
+                if (remaining == 0) return;
+                if (remaining == 2 && reader.ReadUInt16() == ushort.MaxValue) return;
+            }
+            if (remaining < 8)
+                throw new InvalidDataException("TRG rail trailer is incomplete within the node boundary.");
             reader.ReadBytes(6);
             reader.ReadUInt16(); // 0xFFFF
         }

@@ -6,6 +6,13 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 public sealed class MeshImportRequest
 {
+    /// <summary>
+    ///     Cancels container-scale import work. Parsers that do not yet perform
+    ///     long-running composition may ignore it; DS level composition observes
+    ///     it while cataloguing textures, grouping pieces, and writing the scene.
+    /// </summary>
+    public CancellationToken CancellationToken { get; init; }
+
     public required AssetSource Source { get; init; }
     public required string FileName { get; init; }
     public required string OutputStem { get; init; }
@@ -28,6 +35,11 @@ public sealed class MeshImportRequest
     ///     choice and never inferred.
     /// </summary>
     public string? PsxLightPreset { get; init; }
+    /// <summary>
+    /// Explicit N-Gage startup bank selection, gated by the exact original TRG
+    /// revision. Null preserves ordinary filename-based companion behavior.
+    /// </summary>
+    public NgageStartupSelection? NgageStartupSelection { get; init; }
     public IReadOnlySet<int>? PsxFlatBoneIndices { get; init; }
 
     /// <summary>
@@ -53,7 +65,9 @@ public sealed class MeshImportRequest
     ///     file. Companion pairing remains deliberately conservative: same
     ///     directory/archive owner, one unambiguous platform-compatible payload,
     ///     THPS2X's complete DDM/PSX authored-level marker set, or a structurally
-    ///     proven NGC external render-scene position pool.
+    ///     proven NGC external render-scene position pool. DS levels additionally
+    ///     require the cart-recovered, case-sensitive set name and the exact
+    ///     canonical same-container LWC name/CRC owner.
     /// </summary>
     public bool IncludeCollisionOverlay { get; init; }
 
@@ -139,12 +153,34 @@ public sealed class MeshImportRequest
     public IReadOnlyList<(string Name, SkaAnimation Animation)>? SkaAnimations { get; init; }
 
     /// <summary>
+    ///     Authored numeric camera-segment selections for a skin in one physical
+    ///     Remix CUT. The parser revalidates CIF2 skin/rig/clip ownership; these
+    ///     are not indices into every SKA in the container. Each selected clip
+    ///     exports its authored global-time window rebased to zero, not a stitched
+    ///     cutscene. Missing object slots remain absent.
+    /// </summary>
+    public IReadOnlyList<int>? PspCutAnimationIndices { get; init; }
+
+    /// <summary>Embed every exact local clip owned by the selected Remix CUT skin.</summary>
+    public bool IncludeAllPspCutAnimations { get; init; }
+
+    /// <summary>
     ///     Optional exact-QbKey mapping from the skeleton that authored
     ///     <see cref="SkaAnimations" /> to the target mesh skeleton. This map is
     ///     created explicitly by a CLI or GUI caller; null retains the existing
     ///     same-rig index binding.
     /// </summary>
     public SkaQbKeyBoneMap? SkaQbKeyBoneMap { get; init; }
+
+    /// <summary>
+    ///     Exact source-rig provenance for later native animation binding. A
+    ///     later Xen or Project 8 PS3 target requires the platform-matching flag
+    ///     together with an exact QbKey map; track count alone never authorizes
+    ///     the Project 8 v0x28 animation route.
+    /// </summary>
+    public string? SkaSourceSkeletonSourceName { get; init; }
+    public bool SkaSourceSkeletonIsExactLaterXen { get; init; }
+    public bool SkaSourceSkeletonIsExactLaterPs3 { get; init; }
 
     /// <summary>
     ///     Optional pre-loaded skeleton override for PS2 Scene or XbxScene parsing.
@@ -154,6 +190,17 @@ public sealed class MeshImportRequest
     ///     upstream and preserve it through the parser.
     /// </summary>
     public Ps2Skeleton? PreparedSkeleton { get; init; }
+
+    /// <summary>
+    ///     Provenance for a pre-parsed manual mesh rig. Next-generation rigs are
+    ///     trusted only when the caller records their source name and the exact,
+    ///     platform-specific content verdict; an unannotated prepared rig retains
+    ///     the legacy Xbox/PC/GC rule.
+    /// </summary>
+    public string? PreparedSkeletonSourceName { get; init; }
+    public bool PreparedSkeletonIsExactThawXen { get; init; }
+    public bool PreparedSkeletonIsExactLaterXen { get; init; }
+    public bool PreparedSkeletonIsExactLaterPs3 { get; init; }
 
     /// <summary>
     ///     Which of a DS model's clips to bake, by their index in its own library.
