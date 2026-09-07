@@ -1,0 +1,20 @@
+# Default MSBuild arguments for every build in this repo.
+#
+# MSBuild auto-loads this file for `dotnet build` / `dotnet msbuild` invoked at or below the
+# repo root. Anything passed explicitly on the command line still wins, so these are safe
+# defaults rather than a policy you have to fight (verified: an explicit -m:1 beats -m:4).
+#
+# WHY (measured 2026-09-05, 20-core / 31.7 GB machine, several concurrent agent sessions):
+# MSBuild defaults to one node per logical core - 20 here - and every node feeds the SAME
+# shared Roslyn compiler server, which ships with Server GC enabled and therefore retains
+# heap rather than returning it to the OS. That combination drove VBCSCompiler to 14.29 GB
+# private and the machine to 0 GB free. Capping nodes costs very little wall clock on a small
+# project graph and removes a large multiplier on peak memory.
+#
+# NOTE: this file caps parallelism only, and parallelism is the multiplier, not the cause.
+# The actual fix is running the compiler under workstation GC (DOTNET_gcServer=0), which an
+# .rsp cannot express because it is an environment variable rather than an MSBuild argument.
+# Use tools\scripts\build.ps1, which sets both and also serializes builds across repos.
+
+-m:4
+-nodeReuse:false
