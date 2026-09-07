@@ -191,10 +191,15 @@ internal static class SkaPlatformParser
         var qOff = keyDataStart;
         var tOff = qDataEnd;
         var tracks = new SkaBoneTrack[numBones];
+        var retainSourceTicks = version == 1 && flags is
+            0x17111000u or 0x17111100u or 0x17511000u or 0x17511100u;
 
         for (var bone = 0; bone < numBones; bone++)
         {
             var rotKeys = new SkaRotationKey[perBoneQCount[bone]];
+            var sourceQTicks = retainSourceTicks ? new int[rotKeys.Length] : null;
+            var sourceQWNegative = retainSourceTicks ? new bool[rotKeys.Length] : null;
+            var sourceQComponents = retainSourceTicks ? new Vector3[rotKeys.Length] : null;
             for (var k = 0; k < rotKeys.Length; k++)
             {
                 var header = BitConverter.ToUInt16(data[qOff..]);
@@ -225,10 +230,17 @@ internal static class SkaPlatformParser
                 rotKeys[k] = new SkaRotationKey(
                     timestamp / 60f,
                     SkaFile.ReconstructQuat(qx, qy, qz, signBit));
+                if (sourceQTicks != null)
+                {
+                    sourceQTicks[k] = timestamp;
+                    sourceQWNegative![k] = signBit;
+                    sourceQComponents![k] = new Vector3(qx, qy, qz);
+                }
                 qOff += keySize;
             }
 
             var transKeys = new SkaTranslationKey[perBoneTCount[bone]];
+            var sourceTTicks = retainSourceTicks ? new int[transKeys.Length] : null;
             for (var k = 0; k < transKeys.Length; k++)
             {
                 var timestamp = BitConverter.ToInt16(data[tOff..]);
@@ -258,6 +270,7 @@ internal static class SkaPlatformParser
                 }
 
                 transKeys[k] = new SkaTranslationKey(timestamp / 60f, new Vector3(tx, ty, tz));
+                if (sourceTTicks != null) sourceTTicks[k] = timestamp;
                 tOff += keySize;
             }
 
@@ -266,7 +279,11 @@ internal static class SkaPlatformParser
                 BoneIndex = bone,
                 RotationKeys = rotKeys,
                 TranslationKeys = transKeys,
-                BoneNameChecksum = boneNames?[bone]
+                BoneNameChecksum = boneNames?[bone],
+                SourceRotationTicks = sourceQTicks,
+                SourceTranslationTicks = sourceTTicks,
+                SourceRotationWNegative = sourceQWNegative,
+                SourceRotationComponents = sourceQComponents
             };
         }
 

@@ -18,6 +18,8 @@ public sealed class ArchiveSourceRigCatalogTests(TestPaths paths)
     [InlineData("human.ske.ps2", true)]
     [InlineData("human.SKE.NGC", true)]
     [InlineData("rigs/human.ske.ngc", true)]
+    [InlineData("human.SKE.XEN", true)]
+    [InlineData("human.SKE.PS3", true)]
     [InlineData("human.ske.xbx", false)]
     [InlineData("human.ps2", false)]
     [InlineData("human.ske.ngc.tmp", false)]
@@ -41,7 +43,22 @@ public sealed class ArchiveSourceRigCatalogTests(TestPaths paths)
         Assert.Contains(".ngc", extensions);
         Assert.Contains(".wpc", extensions);
         Assert.Contains(".xbx", extensions);
+        Assert.Contains(".xen", extensions);
+        Assert.Contains(".ps3", extensions);
         Assert.DoesNotContain(".z64", extensions);
+    }
+
+    [Theory]
+    [InlineData("human.ske", true)]
+    [InlineData("human.ske.xbx", true)]
+    [InlineData("human.ske.xen", false)]
+    [InlineData("human.ske.ps3", false)]
+    public void ExplicitMeshPolicy_DoesNotAdmitAnimationOnlyNextGenRigs(
+        string entryName,
+        bool expected)
+    {
+        Assert.Equal(expected,
+            SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(entryName));
     }
 
     [Fact]
@@ -105,7 +122,7 @@ public sealed class ArchiveSourceRigCatalogTests(TestPaths paths)
             Ps2Skeleton[] parsed;
             using (var meshCatalog = ArchiveSourceRigCatalog.Open(
                        path,
-                       SkeletonAssetLoader.IsSkeletonFileName,
+                       SkeletonAssetLoader.IsExplicitMeshSkeletonFileName,
                        TestContext.Current.CancellationToken))
             {
                 Assert.Equal(2, meshCatalog.Candidates.Count);

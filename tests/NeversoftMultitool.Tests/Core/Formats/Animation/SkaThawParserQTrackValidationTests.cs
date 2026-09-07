@@ -34,6 +34,34 @@ public sealed class SkaThawParserQTrackValidationTests
         Assert.Empty(track.TranslationKeys);
     }
 
+    [Fact]
+    public void ParseThaw_WholeQuaternionLookupWithoutTable_IsRejected()
+    {
+        var data = BuildCompressedQTrack(3, 0x4000);
+        data[QDataOffset + 2] = 7;
+
+        var exception = Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
+
+        Assert.Equal(
+            "THAW SKA compressed Q lookup index 7 requires a Q48 compression table.",
+            exception.Message);
+    }
+
+    [Fact]
+    public void ParseThaw_ComponentQuaternionLookupWithoutTable_IsRejected()
+    {
+        var data = BuildCompressedQTrack(5, 0x7800);
+        data[QDataOffset + 2] = 7;
+        data[QDataOffset + 3] = 8;
+        data[QDataOffset + 4] = 9;
+
+        var exception = Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
+
+        Assert.Equal(
+            "THAW SKA compressed Q component index 7 requires a Q48 compression table.",
+            exception.Message);
+    }
+
     [Theory]
     [InlineData(false, 4, 0x7FC00000u)] // LE X = NaN
     [InlineData(false, 8, 0x7F800000u)] // LE Y = +Infinity

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using NeversoftMultitool.Core.Formats.Mesh.N64;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -126,6 +127,71 @@ internal sealed class BlendPackageManifest
                 result["isBlend"] = rw.IsBlend;
                 result["textureName"] = rw.TextureName;
                 break;
+            case PspGeMaterialRenderMetadata psp:
+                result["checksum"] = psp.Checksum;
+                result["textureChecksum"] = psp.TextureChecksum;
+                result["baseTextureDecoded"] = psp.BaseTextureDecoded;
+                result["baseTextureBound"] = psp.BaseTextureBound;
+                result["bindingStatus"] = psp.BindingStatus;
+                result["portableAppearance"] = psp.PortableAppearance;
+                result["rgbDoublingUnapplied"] = psp.RgbDoublingUnapplied;
+                result["lightingUnapplied"] = psp.LightingUnapplied;
+                result["generatedCoordinatesUnapplied"] = psp.GeneratedCoordinatesUnapplied;
+                result["textureFunctionUnapplied"] = psp.TextureFunctionUnapplied;
+                result["blendUnapplied"] = psp.BlendUnapplied;
+                result["alphaTestUnapplied"] = psp.AlphaTestUnapplied;
+                result["samplerUnapplied"] = psp.SamplerUnapplied;
+                result["nativeMipChainUnapplied"] = psp.NativeMipChainUnapplied;
+                result["cullUnapplied"] = psp.CullUnapplied;
+                result["cullEnable"] = psp.State.CullEnable;
+                result["lightingEnable"] = psp.State.LightingEnable;
+                result["materialSpecularColor"] = psp.State.MaterialSpecularColor;
+                result["materialSpecularExponentRaw"] = psp.State.MaterialSpecularExponentRaw;
+                result["cullMode"] = psp.State.CullMode;
+                result["textureEnable"] = psp.State.TextureEnable;
+                result["alphaBlendEnable"] = psp.State.AlphaBlendEnable;
+                result["alphaTestEnable"] = psp.State.AlphaTestEnable;
+                result["textureFunction"] = psp.State.TextureFunction;
+                result["textureFilter"] = psp.State.TextureFilter;
+                result["textureWrap"] = psp.State.TextureWrap;
+                result["textureMode"] = psp.State.TextureMode;
+                result["mapMode"] = psp.State.MapMode;
+                result["mapLights"] = psp.State.MapLights;
+                result["alphaTest"] = psp.State.AlphaTest;
+                result["blend"] = psp.State.Blend;
+                result["blendFixA"] = psp.State.BlendFixA;
+                result["blendFixB"] = psp.State.BlendFixB;
+                break;
+            case ThawXenV3MaterialRenderMetadata thawXen:
+                result["checksum"] = thawXen.Checksum;
+                result["version"] = thawXen.Version;
+                result["headerSize"] = thawXen.HeaderSize;
+                result["rawNameLikeWord"] = thawXen.RawNameLikeWord;
+                result["rawHeaderWord"] = thawXen.RawHeaderWord;
+                result["rawAlphaWord"] = thawXen.RawAlphaWord;
+                result["rawWord2C"] = thawXen.RawWord2C;
+                result["doubleSidedByte"] = thawXen.DoubleSidedByte;
+                result["rawCutoffByte"] = thawXen.RawCutoffByte;
+                result["cutoffEnabled"] = thawXen.CutoffEnabled;
+                result["sourcePassCount"] = thawXen.SourcePassCount;
+                result["projectedPassCount"] = thawXen.ProjectedPassCount;
+                result["auxiliaryPassCount"] = thawXen.AuxiliaryPassCount;
+                result["passes"] = thawXen.Passes.Select(static pass =>
+                    new Dictionary<string, object?>
+                    {
+                        ["sourceIndex"] = pass.SourceIndex,
+                        ["role"] = pass.Role,
+                        ["rawFlags"] = pass.RawFlags,
+                        ["textureChecksum"] = pass.TextureChecksum,
+                        ["colorRawBits"] = new[]
+                        {
+                            pass.ColorXBits, pass.ColorYBits, pass.ColorZBits, pass.ColorWBits
+                        },
+                        ["rawBlendWord"] = pass.RawBlendWord,
+                        ["rawAddressingWord"] = pass.RawAddressingWord,
+                        ["projected"] = pass.Projected
+                    }).ToList();
+                break;
             case XbxMaterialRenderMetadata xbx:
                 result["checksum"] = xbx.Checksum;
                 result["nameChecksum"] = xbx.NameChecksum;
@@ -148,12 +214,25 @@ internal sealed class BlendPackageManifest
                 result["objectCount"] = collisionOverlay.ObjectCount;
                 result["triangleCount"] = collisionOverlay.TriangleCount;
                 break;
+            case Thps4Ps2CollisionOverlayMetadata thps4Collision:
+                result["structureName"] = thps4Collision.StructureName;
+                result["ownerName"] = thps4Collision.OwnerName;
+                result["companionName"] = thps4Collision.CompanionName;
+                result["isDictionary"] = thps4Collision.IsDictionary;
+                result["matchedRenderObjects"] = thps4Collision.MatchedRenderObjects;
+                break;
             case RwBspCollisionFlagsRenderMetadata rwBspCollisionFlags:
                 result["collisionFlags"] = rwBspCollisionFlags.CollisionFlags;
                 break;
             case PsxCollisionFlagsRenderMetadata psxCollisionFlags:
                 result["collisionFlags"] = psxCollisionFlags.CollisionFlags;
                 result["loaderInvisible"] = psxCollisionFlags.LoaderInvisible;
+                break;
+            case N64CollisionTriggerRenderMetadata n64CollisionTrigger:
+                result["rawFlags"] = n64CollisionTrigger.RawFlags;
+                result["collisionTriggerFlags"] = n64CollisionTrigger.CollisionTriggerFlags;
+                result["renderFlags"] = n64CollisionTrigger.FaceFlags;
+                result["loaderInvisible"] = n64CollisionTrigger.LoaderInvisible;
                 break;
             case NgcCollisionRenderMetadata ngcCollision:
                 result["companionName"] = ngcCollision.CompanionName;

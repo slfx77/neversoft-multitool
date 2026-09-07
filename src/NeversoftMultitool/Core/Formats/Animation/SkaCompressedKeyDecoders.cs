@@ -114,7 +114,8 @@ internal static class SkaCompressedKeyDecoders
     }
 
     internal static SkaTranslationKey[] DecodeCompressedTKeys(
-        ReadOnlySpan<byte> data, ref int off, int end, SkaCompressTable? table)
+        ReadOnlySpan<byte> data, ref int off, int end, SkaCompressTable? table,
+        List<int>? sourceTicks = null)
     {
         ValidateRange(data.Length, off, end, "T key");
         var keys = new List<SkaTranslationKey>();
@@ -173,6 +174,7 @@ internal static class SkaCompressedKeyDecoders
 
             var time = timestamp / 60f;
             keys.Add(new SkaTranslationKey(time, new Vector3(tx, ty, tz)));
+            sourceTicks?.Add(timestamp);
         }
 
         return keys.ToArray();

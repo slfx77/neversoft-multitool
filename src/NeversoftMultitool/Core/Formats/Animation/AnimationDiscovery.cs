@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
@@ -10,6 +11,11 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 /// </summary>
 internal static class AnimationDiscovery
 {
+    private static readonly string[] SkaSuffixes =
+    [
+        ".ska.ps2", ".ska.xbx", ".ska.wpc", ".ska.ngc", ".ska.psp", ".ska.xen", ".ska.ps3", ".ska"
+    ];
+
     /// <summary>
     ///     Anim subdirs walked during ancestor search. Mirrors the conventions
     ///     used by <c>SkaCommand.FindCompressTable</c>:
@@ -54,6 +60,13 @@ internal static class AnimationDiscovery
 
         if (IsPsxCharacter(skinSource))
             return FindForPsxCharacter(skinSource, ct);
+
+        // A CUT can hold many unrelated equal-sized rigs. PSP ownership is
+        // authored by CIF2 and numeric camera segments, never by track count.
+        if (skinSource.EntryName.EndsWith(".skin.psp", StringComparison.OrdinalIgnoreCase))
+            return skinSource is ArchiveAssetSource pspSource
+                ? PspCutAnimationCatalog.FindForCharacter(pspSource, skeletonBoneCount, ct)
+                : [];
 
         var fsPath = skinSource.FileSystemPath;
         if (fsPath == null)
@@ -147,17 +160,19 @@ internal static class AnimationDiscovery
     /// <summary>Reports whether a path looks like a SKA animation file.</summary>
     public static bool IsAnimFileName(string path)
     {
-        return path.EndsWith(".ska", StringComparison.OrdinalIgnoreCase)
-               || path.EndsWith(".ska.ps2", StringComparison.OrdinalIgnoreCase)
-               || path.EndsWith(".ska.xbx", StringComparison.OrdinalIgnoreCase)
-               || path.EndsWith(".ska.wpc", StringComparison.OrdinalIgnoreCase)
-               || path.EndsWith(".ska.ngc", StringComparison.OrdinalIgnoreCase)
-               // Xbox 360 / PS3: THAW v0x28 plus Project 8 / Proving Ground's
-               // later wrapped, section-addressed revision.
-               || path.EndsWith(".ska.xen", StringComparison.OrdinalIgnoreCase)
-               || path.EndsWith(".ska.ps3", StringComparison.OrdinalIgnoreCase)
+        return GetSkaSuffix(path) != null
                || Thps4PcDatAnimationFile.IsCandidateFileName(path);
     }
+
+    /// <summary>
+    ///     Returns the complete SKA/platform suffix used by both discovery and
+    ///     output-stem normalization. Keeping one list prevents a format from
+    ///     being selectable in directory mode but retaining a stray platform
+    ///     extension in its output name (or vice versa).
+    /// </summary>
+    internal static string? GetSkaSuffix(string path) =>
+        SkaSuffixes.FirstOrDefault(suffix =>
+            path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
 
     public static bool IsPsxAnimationBankFileName(string path)
     {
@@ -389,14 +404,23 @@ internal static class AnimationDiscovery
                 : SkaFile.TryProbe(data);
             if (probe == null) return null;
 
-            // THPS3 RpHAnim files do not store a bone count in their header, but
-            // the full parser derives the track count without any external
-            // compression table. Resolve it here so an unrelated level PRE clip
-            // is not treated as compatible merely because its header count is
-            // unknown (for example a 3-bone bird animation beside a 29-bone pro).
             var boneCount = probe.BoneCount;
-            if (!boneCount.HasValue && source is ArchiveAssetSource)
-                boneCount = SkaFile.Parse(data).BoneTracks.Length;
+            if (source is ArchiveAssetSource archiveSource)
+            {
+                // Archive candidates must be fully decodable before the GUI lists
+                // them. In particular, a header-only probe cannot reveal that a
+                // compressed Xen clip needs a missing or ambiguous table pair.
+                // This also derives THPS3's implicit track count.
+                var table = SkaFile.RequiresCompressionTable(data)
+                    ? SkaArchiveCompressionTableResolver.TryResolve(archiveSource)
+                    : null;
+                var animation = Thps4PcDatAnimationFile.IsCandidateFileName(displayName)
+                    ? Thps4PcDatAnimationFile.ParseExact(data, table)
+                    : SkaFile.ParseExportableCharacterAnimation(data, table);
+                if (animation == null)
+                    return null;
+                boneCount = animation.BoneTracks.Length;
+            }
 
             // Bone-count match: only flag mismatched when both counts are known.
             var matches = !skeletonBoneCount.HasValue

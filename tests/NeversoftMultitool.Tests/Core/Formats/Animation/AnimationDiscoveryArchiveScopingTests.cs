@@ -48,7 +48,10 @@ public sealed class AnimationDiscoveryArchiveScopingTests
 
     private static byte[] BuildSkaHeader()
     {
-        var data = new byte[28];
+        // One PLATFORM track needs its Q/T count bytes after the 28-byte
+        // header. Zero counts plus alignment form a valid empty-pose clip;
+        // a header alone is correctly rejected by full archive validation.
+        var data = new byte[32];
         BinaryPrimitives.WriteUInt32LittleEndian(data, 1);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), SkaFile.FlagPlatform);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8), 0x3FC00000u);

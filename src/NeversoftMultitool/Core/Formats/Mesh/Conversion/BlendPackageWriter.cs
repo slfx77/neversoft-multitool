@@ -27,6 +27,10 @@ internal static class BlendPackageWriter
         foreach (var primitive in document.Meshes.SelectMany(static mesh => mesh.Primitives))
             ValidateCompleteTriangleIndices(primitive);
 
+        // New joint-local bindings fail before opening the ZIP or writing any
+        // package bytes. Ordinary skeletons retain their existing interpretation.
+        BlendJointLocalBinding.Validate(document);
+
         using var archive = new ZipArchive(packageStream, ZipArchiveMode.Create, true);
         var textures = WriteTextures(document, archive);
         var (colourPulseChannels, colourPulseCodeMap) = BuildColourPulseChannels(document);
@@ -39,19 +43,7 @@ internal static class BlendPackageWriter
             ChildNodeIndices = node.ChildNodeIndices.ToList(),
             NativeMetadata = node.NativeMetadata.Select(BlendPackageManifest.ToDictionary).ToList()
         }).ToList();
-        var skeletons = document.Skeletons.Select(static skeleton => new BlendSkeletonManifest
-        {
-            Name = skeleton.Name,
-            RootTransform = ToArray(skeleton.RootTransform),
-            Bones = skeleton.Bones.Select(static bone => new BlendBoneManifest
-            {
-                Name = bone.Name,
-                ParentIndex = bone.ParentIndex,
-                LocalTransform = ToArray(bone.LocalTransform),
-                InverseBindMatrix = ToArray(bone.InverseBindMatrix),
-                NativeChecksum = bone.NativeChecksum
-            }).ToList()
-        }).ToList();
+        var skeletons = document.Skeletons.Select(CreateSkeletonManifest).ToList();
         var animations = WriteAnimations(document, archive);
 
         var manifest =
@@ -79,12 +71,56 @@ internal static class BlendPackageWriter
         }
     }
 
+    private static BlendSkeletonManifest CreateSkeletonManifest(ModelSkeleton skeleton)
+    {
+        var jointLocal = skeleton.BindMode == ModelSkeletonBindMode.FlatJointLocalIdentityInverseBind;
+        return new BlendSkeletonManifest
+        {
+            Name = skeleton.Name,
+            RootTransform = ToArray(skeleton.RootTransform),
+            BindMode = jointLocal ? BlendJointLocalBinding.ManifestMode : null,
+            Bones = skeleton.Bones.Select(bone => CreateBoneManifest(bone, jointLocal)).ToList()
+        };
+    }
+
+    private static BlendBoneManifest CreateBoneManifest(ModelBone bone, bool jointLocal)
+    {
+        float[]? translation = null;
+        float[]? rotation = null;
+        float[]? scale = null;
+        if (jointLocal)
+        {
+            if (!ModelTransformDecomposition.TryDecomposeFiniteAffine(
+                    bone.LocalTransform, out var s, out var r, out var t))
+            {
+                throw new InvalidDataException($"Joint-local bone '{bone.Name}' no longer has finite affine TRS.");
+            }
+
+            translation = [t.X, t.Y, t.Z];
+            rotation = [r.X, r.Y, r.Z, r.W];
+            scale = [s.X, s.Y, s.Z];
+        }
+
+        return new BlendBoneManifest
+        {
+            Name = bone.Name,
+            ParentIndex = bone.ParentIndex,
+            LocalTransform = ToArray(bone.LocalTransform),
+            InverseBindMatrix = ToArray(bone.InverseBindMatrix),
+            NativeChecksum = bone.NativeChecksum,
+            BindTranslation = translation,
+            BindRotation = rotation,
+            BindScale = scale
+        };
+    }
+
     private static List<BlendTextureManifest> WriteTextures(ModelDocument document, ZipArchive archive)
     {
         var textures = new List<BlendTextureManifest>(document.Textures.Count);
         for (var i = 0; i < document.Textures.Count; i++)
         {
             var texture = document.Textures[i];
+            PspGeMipChainExport.Validate(texture);
             string? rgbaPath = null;
             int? width = null;
             int? height = null;
@@ -102,6 +138,28 @@ internal static class BlendPackageWriter
                 stream.Write(pixels);
             }
 
+            List<BlendTextureMipManifest>? nativeMips = null;
+            if (texture.NativePspMipLevels is { } levels)
+            {
+                nativeMips = new List<BlendTextureMipManifest>(levels.Count);
+                for (var level = 0; level < levels.Count; level++)
+                {
+                    var mip = levels[level];
+                    var mipPath = level == 0 ? rgbaPath! :
+                        $"textures/{i:D4}_{SanitizeFileName(texture.Name)}.mip{level}.rgba";
+                    if (level != 0)
+                    {
+                        var entry = archive.CreateEntry(mipPath, CompressionLevel.Fastest);
+                        using var stream = entry.Open();
+                        stream.Write(mip.Rgba!);
+                    }
+                    nativeMips.Add(new BlendTextureMipManifest
+                    {
+                        Level = level, Width = mip.Width, Height = mip.Height, RgbaPath = mipPath
+                    });
+                }
+            }
+
             textures.Add(new BlendTextureManifest
             {
                 Name = texture.Name,
@@ -111,7 +169,9 @@ internal static class BlendPackageWriter
                 Height = height,
                 WrapU = texture.WrapU.ToString(),
                 WrapV = texture.WrapV.ToString(),
-                NativeChecksum = texture.NativeChecksum
+                NativeChecksum = texture.NativeChecksum,
+                NearestFilter = texture.NearestFilter,
+                NativePspMipLevels = nativeMips
             });
         }
 
@@ -357,6 +417,9 @@ internal static class BlendPackageWriter
             {
                 Name = animation.Name,
                 Channels = channels,
+                NativePspPose = animation.NativePspPose?.ToJson(
+                    Enumerable.Range(0, animation.NativePspPose.BoneCount).ToArray()),
+                NativePspSkeletonIndex = animation.NativePspPose == null ? null : animation.NativePspSkeletonIndex,
                 MorphChannel = BlendMorphPackageWriter.WriteChannel(archive, document, animation, animIndex)
             });
         }

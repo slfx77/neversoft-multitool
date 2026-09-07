@@ -49,7 +49,7 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
     public static IReadOnlyList<string> PickerExtensions { get; } =
         ArchiveTypeDetector.ArchiveExtensions
             .Where(EnumerableArchiveExtensions.Contains)
-            .Concat([".ps2", ".ngc", ".wpc", ".xbx", ".xen"])
+            .Concat([".ps2", ".ngc", ".wpc", ".xbx", ".xen", ".ps3"])
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(static extension => extension, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -57,15 +57,18 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
     public IReadOnlyList<ArchiveSourceRigCandidate> Candidates { get; }
 
     /// <summary>
-    ///     The GUI contract intentionally remains narrower than the general
-    ///     skeleton loader: Xbox/WPC mesh-rig selection is a separate feature,
-    ///     so .ske.xbx must not appear here merely because the core loader can
-    ///     parse it.
+    ///     The animation contract intentionally remains narrower than the
+    ///     general skeleton loader: Xbox/WPC mesh-rig selection is a separate
+    ///     feature, so .ske.xbx must not appear here merely because the core
+    ///     loader can parse it. Content-gated Xbox 360 and PS3 skeletons are
+    ///     admitted as explicit animation source rigs only.
     /// </summary>
     public static bool IsCandidateEntryName(string name) =>
         name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".ske.ps2", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.ngc", StringComparison.OrdinalIgnoreCase);
+        || name.EndsWith(".ske.ngc", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
 
     public static ArchiveSourceRigCatalog Open(
         string archivePath,
@@ -74,8 +77,9 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
 
     /// <summary>
     ///     Opens the same bounded catalog with a caller-owned exact entry-name
-    ///     policy. Mesh-rig selection passes the general skeleton loader's
-    ///     policy so .ske.xbx is admitted without widening animation sources.
+    ///     policy. Ordinary mesh-rig selection admits legacy .ske.xbx without
+    ///     inheriting next-generation .ske.xen/.ske.ps3; a strictly proven THAW
+    ///     Xbox 360 skin may instead supply its own exact .ske.xen-only policy.
     /// </summary>
     public static ArchiveSourceRigCatalog Open(
         string archivePath,

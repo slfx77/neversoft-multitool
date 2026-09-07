@@ -15,7 +15,9 @@ internal static class SkaAnimationWriter
         int skeletonIndex,
         IReadOnlyList<(string Name, SkaAnimation Animation)> animations,
         SkaCompositionMode composition = SkaCompositionMode.Raw,
-        IReadOnlyList<int>? boneIndexMap = null)
+        IReadOnlyList<int>? boneIndexMap = null,
+        bool preserveConstantChannels = false,
+        bool resetScaleToIdentity = false)
     {
         if ((uint)skeletonIndex >= (uint)document.Skeletons.Count)
             return;
@@ -33,7 +35,15 @@ internal static class SkaAnimationWriter
                     $"animation-source skeleton has {qbKeyMap.SourceBoneCount} bones.");
             }
 
-            var modelAnimation = new ModelAnimation { Name = name };
+            if (animation.NativePspPose is { } native && (composition != SkaCompositionMode.Raw
+                || boneIndexMap != null || !preserveConstantChannels || !resetScaleToIdentity
+                || native.BoneCount != skeleton.Bones.Count
+                || skeleton.Bones.Where((bone, index) => bone.ParentIndex != native.Parents[index]).Any()))
+                throw new InvalidDataException("Native PSP pose data cannot be retargeted or partially bound.");
+            var modelAnimation = new ModelAnimation
+            {
+                Name = name, NativePspPose = animation.NativePspPose, NativePspSkeletonIndex = skeletonIndex
+            };
             for (var trackIndex = 0; trackIndex < animation.BoneTracks.Length; trackIndex++)
             {
                 var track = animation.BoneTracks[trackIndex];
@@ -42,10 +52,23 @@ internal static class SkaAnimationWriter
                     continue;
 
                 AddRotationChannel(modelAnimation, skeletonIndex, boneIndex,
-                    skeleton.Bones[boneIndex], track.RotationKeys, composition);
+                    skeleton.Bones[boneIndex], track.RotationKeys, composition, preserveConstantChannels);
                 AddTranslationChannel(modelAnimation, skeletonIndex, boneIndex,
                     skeleton.Bones[boneIndex], track.TranslationKeys, composition,
-                    animation.IsAdditiveTranslation);
+                    animation.IsAdditiveTranslation, preserveConstantChannels);
+                if (resetScaleToIdentity)
+                {
+                    // Absolute portable Q/T replaces the complete local pose.
+                    // glTF otherwise retains scale decomposed from the neutral
+                    // matrix, including non-unit authored SKE quaternions.
+                    modelAnimation.Channels.Add(new ModelAnimationChannel
+                    {
+                        SkeletonIndex = skeletonIndex, BoneIndex = boneIndex,
+                        Property = ModelAnimationProperty.Scale,
+                        Times = animation.Duration > 0 ? [0, animation.Duration] : [0],
+                        Values = animation.Duration > 0 ? [1, 1, 1, 1, 1, 1] : [1, 1, 1]
+                    });
+                }
             }
 
             if (modelAnimation.Channels.Count > 0)
@@ -66,9 +89,10 @@ internal static class SkaAnimationWriter
         int boneIndex,
         ModelBone bone,
         SkaRotationKey[] keys,
-        SkaCompositionMode composition)
+        SkaCompositionMode composition,
+        bool preserveConstantChannels)
     {
-        if (keys.Length == 0 || IsRotationPlaceholder(keys))
+        if (keys.Length == 0 || !preserveConstantChannels && IsRotationPlaceholder(keys))
             return;
 
         var bindRotation = ExtractBindRotation(bone);
@@ -116,9 +140,10 @@ internal static class SkaAnimationWriter
         ModelBone bone,
         SkaTranslationKey[] keys,
         SkaCompositionMode composition,
-        bool additive = false)
+        bool additive = false,
+        bool preserveConstantChannels = false)
     {
-        if (keys.Length == 0 || IsTranslationPlaceholder(keys))
+        if (keys.Length == 0 || !preserveConstantChannels && IsTranslationPlaceholder(keys))
             return;
 
         var bindTranslation = ExtractBindTranslation(bone);

@@ -11,10 +11,18 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
 {
     private readonly int[] _sourceToTarget;
+    private readonly uint[] _targetNames;
+    private readonly int[] _targetParents;
 
-    private SkaQbKeyBoneMap(int[] sourceToTarget)
+    private SkaQbKeyBoneMap(int[] sourceToTarget, Ps2Skeleton target)
     {
         _sourceToTarget = sourceToTarget;
+        _targetNames = target.Bones
+            .Select(static bone => bone.NameChecksum)
+            .ToArray();
+        _targetParents = target.Bones
+            .Select(static bone => bone.ParentIndex)
+            .ToArray();
         MappedBoneCount = sourceToTarget.Count(static index => index >= 0);
     }
 
@@ -22,6 +30,30 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
     public int MappedBoneCount { get; }
     public int Count => _sourceToTarget.Length;
     public int this[int index] => _sourceToTarget[index];
+
+    /// <summary>
+    ///     Returns true only when this map's target bone ordering and immediate
+    ///     parent edges match the supplied skeleton. A map is an index binding,
+    ///     so reusing it with another same-sized rig is not safe even when every
+    ///     source track happened to map when the binding was created.
+    /// </summary>
+    public bool MatchesTarget(Ps2Skeleton target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Bones.Length != _targetNames.Length)
+            return false;
+
+        for (var index = 0; index < target.Bones.Length; index++)
+        {
+            if (target.Bones[index].NameChecksum != _targetNames[index]
+                || target.Bones[index].ParentIndex != _targetParents[index])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     ///     Builds an exact-QbKey map. Duplicate names, malformed hierarchies,
@@ -103,7 +135,7 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
             }
         }
 
-        return new SkaQbKeyBoneMap(map);
+        return new SkaQbKeyBoneMap(map, target);
     }
 
     public IEnumerator<int> GetEnumerator() =>

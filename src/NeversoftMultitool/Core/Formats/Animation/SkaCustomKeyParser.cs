@@ -16,6 +16,13 @@ internal static class SkaCustomKeyParser
         if (rawCount > int.MaxValue)
             throw new InvalidDataException($"{context}: custom-key count {rawCount} is out of range");
 
+        // Every record owns at least its 12-byte header. Check this before
+        // allocating: a corrupt count in an otherwise valid compact stream
+        // must not request a huge array before the first bounds check.
+        if (offset < 0 || offset > data.Length || rawCount > (data.Length - offset) / 12)
+            throw new InvalidDataException(
+                $"{context}: custom-key count {rawCount} overruns the remaining file");
+
         var count = (int)rawCount;
         var keys = new SkaCustomKey[count];
         for (var i = 0; i < keys.Length; i++)

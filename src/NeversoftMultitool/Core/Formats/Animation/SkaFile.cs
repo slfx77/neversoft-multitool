@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
@@ -111,6 +112,28 @@ internal static class SkaFile
 
         // THPS3 RpHAnim has no explicit bone count in the header; signal "unknown".
         return new SkaProbeResult(duration, null);
+    }
+
+    /// <summary>
+    ///     Reports whether a structurally recognized SKA declares lookup-table
+    ///     compression. Discovery uses this to avoid archive/table resolution
+    ///     entirely for platform and THPS3 clips.
+    /// </summary>
+    internal static bool RequiresCompressionTable(ReadOnlySpan<byte> data)
+    {
+        if (SkaNextGenParser.TryGetFlags(data, out var nextGenFlags))
+            return (nextGenFlags & FlagUseCompressTable) != 0;
+
+        if (SkaThawParser.IsThawSka(data, out var thawBigEndian))
+        {
+            var flags = thawBigEndian
+                ? BinaryPrimitives.ReadUInt32BigEndian(data[4..])
+                : BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
+            return (flags & FlagUseCompressTable) != 0;
+        }
+
+        return data.Length >= 8 &&
+               (BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) & FlagUseCompressTable) != 0;
     }
 
     private static bool IsValidProbeDuration(float duration) =>
