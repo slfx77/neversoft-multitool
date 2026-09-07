@@ -198,7 +198,7 @@ internal static class PsxLibraryLookup
             var header = PsxLibrary.GetTextureHeader(reader);
             var nameHash = header.Index < texNames.Length ? texNames[header.Index] : 0u;
             results.Add((header, nameHash));
-            SkipTextureData(reader, header);
+            SkipTextureData(reader, header, i == textureCount - 1);
         }
 
         return results;
@@ -249,7 +249,7 @@ internal static class PsxLibraryLookup
                 : header.Index == (uint)targetIndex;
             if (!isTarget)
             {
-                SkipTextureData(reader, header);
+                SkipTextureData(reader, header, i == textureCount - 1);
                 continue;
             }
 
@@ -258,7 +258,8 @@ internal static class PsxLibraryLookup
                 header,
                 palette4Bit,
                 palette8Bit,
-                preserveRuntimeSemiTransparency);
+                preserveRuntimeSemiTransparency,
+                i == textureCount - 1);
             if (pixels == null)
             {
                 diagnostics?.Add($"{fileName}: texture at index {i} (pal={header.PalSize}) decode returned null");
@@ -281,20 +282,23 @@ internal static class PsxLibraryLookup
         PsxTextureHeader header,
         List<PsxPalette> palette4Bit,
         List<PsxPalette> palette8Bit,
-        bool preserveRuntimeSemiTransparency)
+        bool preserveRuntimeSemiTransparency,
+        bool allowMissingFinalAlignment)
     {
         if (header.PalSize == 16)
             return Ps1TextureDecoder.Extract4BitTexture(
                 reader,
                 header,
                 palette4Bit,
-                preserveRuntimeSemiTransparency);
+                preserveRuntimeSemiTransparency,
+                allowMissingFinalAlignment);
         if (header.PalSize == 256)
             return Ps1TextureDecoder.Extract8BitTexture(
                 reader,
                 header,
                 palette8Bit,
-                preserveRuntimeSemiTransparency);
+                preserveRuntimeSemiTransparency,
+                allowMissingFinalAlignment);
         if (header.PalSize != 65536)
             return null;
 
@@ -309,9 +313,10 @@ internal static class PsxLibraryLookup
             textureBuffer);
     }
 
-    private static void SkipTextureData(BinaryReader reader, PsxTextureHeader header)
+    private static void SkipTextureData(BinaryReader reader, PsxTextureHeader header, bool isFinalTexture)
     {
         long payloadLength;
+        var padding = 0;
         if (header.PalSize == 65536)
         {
             payloadLength = header.Size;
@@ -319,13 +324,13 @@ internal static class PsxLibraryLookup
         else if (header.PalSize == 16)
         {
             var paddedWidth = (((long)header.Width + 0x3) & ~0x3L) >> 1;
-            var padding = GetPaddingAmount(header, paddedWidth);
+            padding = GetPaddingAmount(header, paddedWidth);
             payloadLength = paddedWidth * header.Height + padding;
         }
         else if (header.PalSize == 256)
         {
             var paddedWidth = ((long)header.Width + 0x1) & ~0x1L;
-            var padding = GetPaddingAmount(header, paddedWidth);
+            padding = GetPaddingAmount(header, paddedWidth);
             payloadLength = paddedWidth * header.Height + padding;
         }
         else
@@ -337,6 +342,8 @@ internal static class PsxLibraryLookup
         var available = header.TextureOffset >= 0 && header.TextureOffset <= streamLength
             ? streamLength - header.TextureOffset
             : 0;
+        if (isFinalTexture && padding != 0 && available == payloadLength - padding)
+            payloadLength = available;
         if (header.TextureOffset < 0 || header.TextureOffset > streamLength || payloadLength > available)
         {
             throw new InvalidDataException(

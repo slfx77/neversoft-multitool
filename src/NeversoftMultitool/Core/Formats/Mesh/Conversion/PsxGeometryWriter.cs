@@ -366,6 +366,9 @@ internal static class PsxGeometryWriter
                 psxFile.Version, psxMesh, overlayGroup, liftContext.SpriteResolver) * drawRank;
             foreach (var primitive in overlayMesh.Primitives)
             {
+                if (isSky)
+                    primitive.NativeMetadata.Add(new PsxSkyRenderMetadata(skyColor, skyLayerIndex));
+
                 primitive.NativeMetadata.Add(new MeshDrawOrderMetadata(
                     drawRank, drawRank, groupId, offset.X, offset.Y, offset.Z));
             }
@@ -1067,6 +1070,36 @@ internal static class PsxGeometryWriter
         ///     channel indices have to be unique across all of them.
         /// </summary>
         internal PsxColourPulseChannels ColourPulses { get; } = new();
+
+        internal RollbackPoint CaptureRollbackPoint()
+        {
+            return new RollbackPoint(
+                TextureDimensions.ToArray(),
+                Materials.ToArray(),
+                UntexturedMaterialIndex,
+                ColourPulses.Count);
+        }
+
+        internal void Restore(RollbackPoint rollbackPoint)
+        {
+            TextureDimensions.Clear();
+            foreach (var pair in rollbackPoint.TextureDimensions)
+                TextureDimensions.Add(pair.Key, pair.Value);
+
+            Materials.Clear();
+            foreach (var pair in rollbackPoint.Materials)
+                Materials.Add(pair.Key, pair.Value);
+
+            UntexturedMaterialIndex = rollbackPoint.UntexturedMaterialIndex;
+            ColourPulses.Truncate(rollbackPoint.ColourPulseCount);
+        }
+
+        internal readonly record struct RollbackPoint(
+            KeyValuePair<uint, (int Width, int Height)>[] TextureDimensions,
+            KeyValuePair<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>[]
+                Materials,
+            int? UntexturedMaterialIndex,
+            int ColourPulseCount);
 
         /// <summary>
         ///     Which engine light rig to bake into engine-lit faces, or null to

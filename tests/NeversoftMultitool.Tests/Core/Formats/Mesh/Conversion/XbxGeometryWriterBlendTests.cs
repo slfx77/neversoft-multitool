@@ -367,6 +367,68 @@ public sealed class XbxGeometryWriterBlendTests
     }
 
     [Fact]
+    public void ThawXenV3Profile_BindsOnlyTheSafeBaseState()
+    {
+        // A binary-alpha image would enter the legacy histogram-driven MASK
+        // branch. V3 cutoff/threshold semantics are not proven, so even this
+        // texture must remain opaque until they are.
+        var basePng = CreatePngBytes(new Rgba32(80, 60, 40, 0));
+        var laterPng = CreatePngBytes(new Rgba32(10, 220, 30, 255));
+        var source = new ThawXenV3MaterialInfo(
+            3,
+            0x10,
+            0x11112222,
+            0,
+            0xFE00DEAD,
+            0x3F800000,
+            [
+                new ThawXenV3PassInfo(
+                    0, 0x1024, BaseTextureChecksum,
+                    0x3F000000, 0x3E800000, 0x3E000000, 0,
+                    0xFFFF0005, 0x00000001),
+                new ThawXenV3PassInfo(
+                    1, 0x0024, OverlayTextureChecksum,
+                    0x3F800000, 0x3F800000, 0x3F800000, 0,
+                    0xFFFF0005, 0x00010000)
+            ]);
+        var material = new XbxMaterial
+        {
+            Checksum = MaterialChecksum,
+            NumPasses = 1,
+            AlphaCutoff = 0,
+            SingleSided = true,
+            Passes =
+            [
+                new XbxPass
+                {
+                    TextureChecksum = BaseTextureChecksum,
+                    UAddressing = 3,
+                    VAddressing = 1,
+                    HasColor = true,
+                    Color = new Vector3(0.5f, 0.25f, 0.125f)
+                }
+            ],
+            ThawXenV3 = source
+        };
+
+        var document = Convert(
+            CreateScene(material),
+            CreateResolver(
+                (BaseTextureChecksum, basePng),
+                (OverlayTextureChecksum, laterPng)));
+
+        var texture = Assert.Single(document.Textures);
+        Assert.True(texture.PngBytes.AsSpan().SequenceEqual(basePng));
+        Assert.Equal(BaseTextureChecksum, texture.NativeChecksum);
+        Assert.Equal(ModelTextureWrap.ClampToEdge, texture.WrapU);
+        Assert.Equal(ModelTextureWrap.Repeat, texture.WrapV);
+        var rendered = Assert.Single(document.Materials);
+        Assert.False(rendered.DoubleSided);
+        Assert.Equal(Vector4.One, rendered.BaseColor);
+        Assert.Equal(ModelAlphaMode.Opaque, rendered.AlphaMode);
+    }
+
+    [Fact]
     public void SyntheticChecksum_Deterministic()
     {
         // The same material baked into two separate documents must land on the

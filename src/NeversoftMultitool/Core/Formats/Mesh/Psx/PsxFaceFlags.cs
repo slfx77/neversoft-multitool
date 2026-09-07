@@ -2,10 +2,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 /// <summary>
 ///     The Neversoft PS1 face flag word, shared by the PS1 mesh reader and the
-///     N64 render bank (whose per-triangle side table stores the same word in
-///     its low half, in the same DISC form — measured 2026-08-06: applying the
-///     loader rewrite leaves 8.8% of THPS2 N64 faces invisible, whereas reading
-///     the raw word as runtime state would discard 89.6% of the corpus).
+///     N64 render bank, whose per-triangle side table stores the same DISC word
+///     in its low half. The table's high half is a separate collision/trigger
+///     classification and must not be passed through these render predicates.
 /// </summary>
 public static class PsxFaceFlags
 {

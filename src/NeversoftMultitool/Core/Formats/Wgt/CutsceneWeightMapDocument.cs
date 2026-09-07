@@ -1,6 +1,6 @@
 namespace NeversoftMultitool.Core.Formats.Wgt;
 
-/// <summary>The two compiled-platform suffixes that carry the source-proven WGT v1 layout.</summary>
+/// <summary>The compiled-platform suffixes that carry the supported WGT layouts.</summary>
 public enum CutsceneWeightMapPlatform
 {
     Ps2,
@@ -30,6 +30,12 @@ public sealed record CutsceneWeightMapVertex(
     sbyte BoneIndex1,
     sbyte BoneIndex2)
 {
+    /// <summary>
+    ///     The opaque 32-bit lane that precedes the weight and bone-index lanes in version 2.
+    ///     It is preserved losslessly for inspection, but its runtime meaning is not inferred.
+    /// </summary>
+    public uint? Version2UnknownLeadingRawWord { get; init; }
+
     public float[] Weights => [Weight0, Weight1, Weight2];
 
     public sbyte[] BoneIndices => [BoneIndex0, BoneIndex1, BoneIndex2];

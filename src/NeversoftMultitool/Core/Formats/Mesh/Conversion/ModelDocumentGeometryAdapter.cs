@@ -166,7 +166,8 @@ internal static class ModelDocumentGeometryAdapter
                  (texture.WrapU == wrapU &&
                   texture.WrapV == wrapV &&
                   texture.PngBytes is { } existingBytes &&
-                  existingBytes.AsSpan().SequenceEqual(pngBytes))))
+                  (ReferenceEquals(existingBytes, pngBytes) ||
+                   existingBytes.AsSpan().SequenceEqual(pngBytes)))))
                 return i;
             if (!checksum.HasValue && string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase))
                 return i;

@@ -1,5 +1,7 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Formats.Trg;
 using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
@@ -17,6 +19,49 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
 {
     private const string FinalBuild = "Spider-Man (2000-9-1, PSX - Final)";
+
+    [Fact]
+    public void ExplicitRegistrationsOnly_DoesNotClaimColocatedDistantBackdrop()
+    {
+        const uint registeredHash = 0x12345678;
+        var bank = CreateBank(
+            [
+                new PsxMeshObject { MeshIndex = 0 },
+                new PsxMeshObject { MeshIndex = 1, Flags = 0x2000 }
+            ],
+            [CreateMesh(), CreateMesh()],
+            [registeredHash, 0x87654321]);
+        var trg = CreateBackgroundTrigger(registeredHash);
+
+        var ordinary = Assert.IsType<PsxSkyDomeClassifier.Result>(
+            PsxSkyDomeClassifier.Classify(CreateBank(), bank, trg));
+        var explicitOnly = Assert.IsType<PsxSkyDomeClassifier.Result>(
+            PsxSkyDomeClassifier.ClassifyExplicitRegistrationsOnly(bank, trg));
+
+        Assert.Equal([0, 1], ordinary.ObjectIndices.Order());
+        Assert.Equal([0], explicitOnly.ObjectIndices.Order());
+        Assert.DoesNotContain(1, explicitOnly.LayerOrder.Keys);
+    }
+
+    [Fact]
+    public void ExplicitRegistrationsOnly_DoesNotUseGeometricFallback()
+    {
+        var level = CreateBank(
+            [new PsxMeshObject { MeshIndex = 0 }],
+            [CreateMesh((-1, -1, -1), (1, 1, 1))],
+            [0x11111111]);
+        var donor = CreateBank(
+            [new PsxMeshObject { MeshIndex = 0 }],
+            [CreateMesh((-10, -10, -10), (10, 10, 10))],
+            [0x22222222]);
+        var trg = CreateBackgroundTrigger(0x33333333);
+
+        var ordinary = Assert.IsType<PsxSkyDomeClassifier.Result>(
+            PsxSkyDomeClassifier.Classify(level, donor, trg));
+
+        Assert.Equal([0], ordinary.ObjectIndices.Order());
+        Assert.Null(PsxSkyDomeClassifier.ClassifyExplicitRegistrationsOnly(donor, trg));
+    }
 
     [CorpusFact]
     public void L1a1_Final_ClaimsTheUnregisteredSkylineAsSky()
@@ -155,4 +200,58 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
             IncludeLevelObjects = true
         });
     }
+
+    private static PsxMeshFile CreateBank(
+        List<PsxMeshObject>? objects = null,
+        List<PsxMesh>? meshes = null,
+        uint[]? hashes = null) =>
+        new()
+        {
+            Version = 4,
+            Objects = objects ?? [],
+            Meshes = meshes ?? [],
+            MeshNameHashes = hashes ?? [],
+            TextureHashes = [],
+            ScaleDivisor = 1f,
+            TranslationDivisor = 1f
+        };
+
+    private static PsxMesh CreateMesh(
+        (float X, float Y, float Z)? minimum = null,
+        (float X, float Y, float Z)? maximum = null)
+    {
+        var vertices = new List<PsxVertex>();
+        if (minimum is { } min && maximum is { } max)
+        {
+            vertices.Add(new PsxVertex { X = min.X, Y = min.Y, Z = min.Z });
+            vertices.Add(new PsxVertex { X = max.X, Y = max.Y, Z = max.Z });
+        }
+
+        return new PsxMesh
+        {
+            Vertices = vertices,
+            Normals = [],
+            Faces = []
+        };
+    }
+
+    private static TrgFile CreateBackgroundTrigger(uint checksum) =>
+        new()
+        {
+            Nodes =
+            [
+                new TrgNode
+                {
+                    Position = new TrgPosition(),
+                    Commands =
+                    [
+                        new TrgCommand
+                        {
+                            Opcode = 0xAB,
+                            Args = [$"0x{checksum:X8}"]
+                        }
+                    ]
+                }
+            ]
+        };
 }

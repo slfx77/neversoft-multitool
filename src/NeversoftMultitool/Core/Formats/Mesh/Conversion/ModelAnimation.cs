@@ -4,6 +4,9 @@ public sealed class ModelAnimation
 {
     public required string Name { get; init; }
 
+    internal Psp.PspNativePoseAnimation? NativePspPose { get; init; }
+    internal int NativePspSkeletonIndex { get; init; }
+
     /// <summary>Bone TRS tracks. Empty for a clip that animates only by morphing.</summary>
     public List<ModelAnimationChannel> Channels { get; } = [];
 

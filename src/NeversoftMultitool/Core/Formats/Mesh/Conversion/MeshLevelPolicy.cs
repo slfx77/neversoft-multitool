@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -30,7 +31,8 @@ public readonly record struct MeshLevelFacts(
     bool HasSupportedLevelObjectCompanion,
     float N64MaxBoundsRadius,
     int ObjectCount,
-    bool IsNdsLevel = false)
+    bool IsNdsLevel = false,
+    bool IsGbcLevel = false)
 {
     /// <summary>THAW <c>.pak.ps2</c> worldzones are levels by sub-format.</summary>
     public bool IsPakWorldzone => Ps2SubFormat == Ps2SceneSubFormat.PakWorldzone;
@@ -81,12 +83,18 @@ public static class MeshLevelPolicy
     ///     Identifies level-scale content for the viewer's default camera mode
     ///     (levels start in Fly, everything else in Orbit) and walk-height
     ///     tuning. Worldzones, Apocalypse level files, RW BSP worlds, scene
-    ///     files, placed DDM levels, _g.psx level geometry, and PSX levels the
-    ///     companion resolver recognizes (THPS bare-stem levels with sibling
-    ///     _o.psx+_t.trg, Apocalypse chunk primaries) qualify.
+    ///     files, PSP static-world containers, placed DDM levels, _g.psx level
+    ///     geometry, and PSX levels the companion resolver recognizes (THPS
+    ///     bare-stem levels with sibling _o.psx+_t.trg, Apocalypse chunk
+    ///     primaries) qualify.
     /// </summary>
     public static bool IsLevelContent(in MeshLevelFacts facts)
     {
+        // GBC rows are bound to an exact cartridge's authored level selector.
+        // They render as 2D art and do not declare any 3D geometry.
+        if (facts.IsGbcLevel)
+            return true;
+
         // Carved N64 bundles: bounds.bin's largest per-mesh radius separates
         // world content (level geometry AND level object banks, both authored in
         // world space) from characters and props, with an empty band between the
@@ -120,7 +128,8 @@ public static class MeshLevelPolicy
             return true;
 
         var name = facts.FileName;
-        if (name.EndsWith(".bsp", StringComparison.OrdinalIgnoreCase) ||
+        if (name.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith(".bsp", StringComparison.OrdinalIgnoreCase) ||
             name.EndsWith(".scn.xbx", StringComparison.OrdinalIgnoreCase) ||
             name.EndsWith(".scn.wpc", StringComparison.OrdinalIgnoreCase) ||
             name.EndsWith(".scn.ngc", StringComparison.OrdinalIgnoreCase) ||
@@ -206,6 +215,9 @@ public static class MeshLevelPolicy
         static bool ContainsLevelsSegment(string path)
         {
             if (string.IsNullOrEmpty(path)) return false;
+            var archiveSeparator = path.LastIndexOf("::", StringComparison.Ordinal);
+            if (archiveSeparator >= 0)
+                path = path[(archiveSeparator + 2)..];
             var parts = path.Split(['/', '\\'], StringSplitOptions.None);
             // The last part is the file name; only directory segments count.
             for (var i = 0; i < parts.Length - 1; i++)

@@ -89,7 +89,7 @@ internal static class MeshContentProbe
                 ? route with
                 {
                     RequiresContentProbe = false,
-                    DisplayFormat = "PSP GE Mesh (rigid bind pose)"
+                    DisplayFormat = "PSP GE Mesh (native display list)"
                 }
                 : MeshFileRoute.Rejected(
                     route.Suffix,
@@ -182,7 +182,7 @@ internal static class MeshContentProbe
         if (PspGeMeshFile.ContainsMagic(data))
         {
             return PspGeMeshFile.TryInspect(data, out _, out var pspError)
-                ? Scene(route, "PSP GE Mesh (rigid bind pose)")
+                ? Scene(route, "PSP GE Mesh (native display list)")
                 : MeshFileRoute.Rejected(
                     route.Suffix,
                     "PSP GE Mesh",

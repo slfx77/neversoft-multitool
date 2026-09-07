@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.Ddm;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
@@ -26,6 +27,7 @@ public sealed class MeshModelParser : IModelParser
 
     public ModelDocument Parse(MeshImportRequest request)
     {
+        request.CancellationToken.ThrowIfCancellationRequested();
         var document = request.SourceKind switch
         {
             ModelSourceKind.Collision => ParseCollision(request),
@@ -47,14 +49,19 @@ public sealed class MeshModelParser : IModelParser
             ModelSourceKind.NdsCollision => ParseNdsCollision(request),
             _ => throw new NotSupportedException($"Unsupported mesh source kind: {request.SourceKind}")
         };
+        request.CancellationToken.ThrowIfCancellationRequested();
 
         if (request.IncludeCollisionOverlay && request.SourceKind != ModelSourceKind.Collision)
         {
+            request.CancellationToken.ThrowIfCancellationRequested();
             CollisionOverlayResolver.TryPopulate(
                 document,
                 request.Source,
                 request.FileName,
-                request.SourceKind);
+                request.SourceKind,
+                request.CancellationToken,
+                xbxCoordinateScale: request.WorldzoneScale);
+            request.CancellationToken.ThrowIfCancellationRequested();
         }
 
         return document;
@@ -107,7 +114,10 @@ public sealed class MeshModelParser : IModelParser
             new CollisionNativeSource(scene),
             scene.Objects.Sum(static obj => obj.Faces.Length));
         document.NativeMetadata.Add(new CollisionRenderMetadata(scene.Objects.Length));
-        CollisionGeometryWriter.PopulateCollision(document, scene);
+        CollisionGeometryWriter.PopulateCollision(
+            document,
+            scene,
+            cancellationToken: request.CancellationToken);
         return document;
     }
 
@@ -270,13 +280,18 @@ public sealed class MeshModelParser : IModelParser
             throw new InvalidOperationException("The entry does not name a DS model set");
 
         var container = archive.Backend.FileSystem;
+        var textures = Nds.NdsTextureLookup.Build(container, request.CancellationToken);
+        request.CancellationToken.ThrowIfCancellationRequested();
+        var naming = Nds.NdsModelNaming.For(container);
+        request.CancellationToken.ThrowIfCancellationRequested();
         var composed = Nds.NdsLevelComposer.Compose(
             container,
             idA,
             request.OutputStem,
-            Nds.NdsTextureLookup.Build(container),
-            Nds.NdsModelNaming.For(container),
-            placeEntities: true);
+            textures,
+            naming,
+            placeEntities: true,
+            cancellationToken: request.CancellationToken);
 
         return composed?.Document
                ?? throw new InvalidOperationException(
@@ -478,6 +493,8 @@ public sealed class MeshModelParser : IModelParser
 
     private static ModelDocument ParsePsx(MeshImportRequest request)
     {
+        if (request.NgageStartupSelection != null && !request.IncludeLevelObjects)
+            throw new ArgumentException("Explicit N-Gage startup selection requires level-object composition");
         var psxData = request.Source.ReadBytes();
         // Banks bake pulses like every region (the engine ticks the obj
         // region every frame — see PsxSurfaceAnimationReader).
@@ -619,8 +636,15 @@ public sealed class MeshModelParser : IModelParser
         IReadOnlySet<int>? hiddenLevelObjectIndices)
     {
         var geometryTranslationDivisor = levelMesh.TranslationDivisor;
-        if (!MeshCompanionResolver.TryResolvePsxLevelCompanions(
-                request.Source, request.FileName, out var companions))
+        MeshCompanionResolver.PsxLevelCompanions companions;
+        NgageStartupScene.Resolution? startupResolution = null;
+        if (request.NgageStartupSelection is { } startup)
+        {
+            startupResolution = NgageStartupScene.Resolve(request.Source, request.FileName, startup, request.CancellationToken);
+            companions = startupResolution.Companions;
+        }
+        else if (!MeshCompanionResolver.TryResolvePsxLevelCompanions(
+                     request.Source, request.FileName, out companions))
             return;
 
         try
@@ -659,10 +683,28 @@ public sealed class MeshModelParser : IModelParser
                     items.File, powerupPlacements);
             }
 
+            var skyPrimitiveCountBeforeBank = CountPsxSkyPrimitives(document);
             PopulatePsxBankLayer(
                 document, request, geometryContext, companions,
                 trg, items, itemsPlacements, suppressHashes, levelMesh,
-                hiddenLevelObjectIndices);
+                hiddenLevelObjectIndices, startupResolution?.SpooledRegions);
+
+            // Spider-Man v2.1 occasionally selects another environment's bank
+            // in AUTOEXEC (L1A2a -> L1A2_O, LFA variants -> LFA1_O, DEM4 ->
+            // L5A5_O). Ten Windows regions already carry a same-stem copy of
+            // their registered sky, so the authored bank is a FALLBACK only
+            // when the ordinary bank scope emitted no sky. Compare the local
+            // before/after primitive count rather than any preexisting sky tag
+            // the main document might acquire from another composition layer.
+            if (CountPsxSkyPrimitives(document) == skyPrimitiveCountBeforeBank)
+            {
+                PopulatePsxAlternateAuthoredSkyIfAvailable(
+                    document,
+                    request,
+                    geometryContext,
+                    companions,
+                    levelMesh);
+            }
 
             if (items != null && itemsPlacements.Count > 0)
             {
@@ -685,12 +727,128 @@ public sealed class MeshModelParser : IModelParser
                 trg,
                 geometryTranslationDivisor);
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             // Both layers are optional. A malformed or unrelated sibling must
             // not prevent the selected geometry layer from opening.
             Debug.WriteLine(
                 $"Unable to parse optional PSX level-object companion: {ex.Message}");
+        }
+    }
+
+    private static int CountPsxSkyPrimitives(ModelDocument document) =>
+        document.Meshes
+            .SelectMany(static mesh => mesh.Primitives)
+            .Count(static primitive =>
+                primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>().Any());
+
+    /// <summary>
+    ///     Adds only TRG-registered background objects from a uniquely owned,
+    ///     different AUTOEXEC-selected Spider-Man bank. The layer is atomic:
+    ///     malformed bank/texture/writer data restores both the document and
+    ///     the shared PSX writer caches before the ordinary bank/items layers
+    ///     continue.
+    /// </summary>
+    private static void PopulatePsxAlternateAuthoredSkyIfAvailable(
+        ModelDocument document,
+        MeshImportRequest request,
+        PsxGeometryWriter.PsxGeometryWriterContext geometryContext,
+        MeshCompanionResolver.PsxLevelCompanions companions,
+        PsxMeshFile levelMesh)
+    {
+        request.CancellationToken.ThrowIfCancellationRequested();
+        if (!MeshCompanionResolver.TryResolvePsxAlternateAuthoredSkyBank(
+                request.Source,
+                request.FileName,
+                companions.BankCompanionName,
+                out var resolution,
+                request.CancellationToken))
+        {
+            return;
+        }
+
+        var documentSnapshot = ModelDocumentAppendSnapshot.Capture(document);
+        var contextSnapshot = geometryContext.CaptureRollbackPoint();
+        try
+        {
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var bank = PsxMeshFile.Parse(resolution.BankBytes);
+            if (bank == null || PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(bank))
+                return;
+
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var sky = PsxSkyDomeClassifier.ClassifyExplicitRegistrationsOnly(
+                bank,
+                resolution.Trigger);
+            if (sky == null || sky.ObjectIndices.Count == 0)
+                return;
+
+            var anchor = sky.AnchorNodePosition != null
+                ? PsxLevelObjectPlacementResolver.CreateNodeTranslation(
+                    sky.AnchorNodePosition, levelMesh.TranslationDivisor)
+                : Matrix4x4.CreateTranslation(PsxSkyDomeClassifier.LevelCentroidGltf(levelMesh));
+            var placements = sky.ObjectIndices.ToDictionary(
+                static objectIndex => objectIndex,
+                _ => (IReadOnlyList<PsxLevelObjectPlacement>)
+                [
+                    new PsxLevelObjectPlacement(
+                        PsxLevelObjectPlacementResolver.BankInstanceNodeIndex,
+                        anchor)
+                ]);
+
+            var meshStart = document.Meshes.Count;
+            var nodeStart = document.Nodes.Count;
+            PsxGeometryWriter.PopulatePsx(
+                document,
+                bank,
+                MeshCompanionResolver.BuildPsxTextureProvider(
+                    request.Source,
+                    resolution.BankCompanionName,
+                    resolution.BankBytes),
+                nodeNamePrefix: "objects",
+                context: geometryContext,
+                objectPlacements: placements,
+                skyObjectIndices: sky.ObjectIndices,
+                skyLayerOrder: sky.LayerOrder,
+                skyColor: sky.SkyColor);
+            request.CancellationToken.ThrowIfCancellationRequested();
+
+            var emittedMeshes = document.Meshes.Skip(meshStart).ToArray();
+            var emittedNodes = document.Nodes.Skip(nodeStart).ToArray();
+            if (emittedMeshes.Length == 0
+                || emittedNodes.Length == 0
+                || emittedMeshes.Sum(static mesh =>
+                    mesh.Primitives.Sum(static primitive => primitive.TriangleCount)) <= 0
+                || emittedMeshes.Any(static mesh =>
+                    !mesh.Name.StartsWith("sky__", StringComparison.Ordinal)
+                    || mesh.Primitives.Count == 0
+                    || mesh.Primitives.Any(static primitive =>
+                        primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>().Count() != 1))
+                || emittedNodes.Any(static node =>
+                    !node.Name.StartsWith("sky__", StringComparison.Ordinal)))
+            {
+                throw new InvalidDataException(
+                    "Alternate PSX sky bank emitted incomplete or non-sky geometry");
+            }
+
+            return;
+        }
+        catch (OperationCanceledException)
+        {
+            documentSnapshot.Restore(document);
+            geometryContext.Restore(contextSnapshot);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            documentSnapshot.Restore(document);
+            geometryContext.Restore(contextSnapshot);
+            Debug.WriteLine(
+                $"Unable to compose optional alternate PSX sky bank: {ex.Message}");
         }
     }
 
@@ -968,7 +1126,7 @@ public sealed class MeshModelParser : IModelParser
         int TextureCount,
         int SkeletonCount,
         int AnimationCount,
-        int NativeMetadataCount,
+        NativeRenderMetadata[] NativeMetadata,
         int TriangleCount)
     {
         internal static ModelDocumentAppendSnapshot Capture(ModelDocument document)
@@ -982,7 +1140,7 @@ public sealed class MeshModelParser : IModelParser
                 document.Textures.Count,
                 document.Skeletons.Count,
                 document.Animations.Count,
-                document.NativeMetadata.Count,
+                document.NativeMetadata.ToArray(),
                 document.TriangleCount);
         }
 
@@ -998,7 +1156,8 @@ public sealed class MeshModelParser : IModelParser
             Truncate(document.Textures, TextureCount);
             Truncate(document.Skeletons, SkeletonCount);
             Truncate(document.Animations, AnimationCount);
-            Truncate(document.NativeMetadata, NativeMetadataCount);
+            document.NativeMetadata.Clear();
+            document.NativeMetadata.AddRange(NativeMetadata);
             document.TriangleCount = TriangleCount;
         }
 
@@ -1025,7 +1184,8 @@ public sealed class MeshModelParser : IModelParser
         Dictionary<int, List<PsxLevelObjectPlacement>> itemsPlacements,
         IReadOnlySet<uint> suppressHashes,
         PsxMeshFile levelMesh,
-        IReadOnlySet<int>? hiddenLevelObjectIndices)
+        IReadOnlySet<int>? hiddenLevelObjectIndices,
+        IReadOnlyList<string>? startupTextureLibraries)
     {
         // The *_o.psx bank is optional and independent of the POWERUP layer: a
         // missing, malformed, or unreadable bank must not prevent the items
@@ -1086,7 +1246,12 @@ public sealed class MeshModelParser : IModelParser
                 // Anchor the static bake at the registering node (the camera's
                 // start) or the level centroid; the in-app viewer re-locks it
                 // to the camera per frame.
-                var sky = PsxSkyDomeClassifier.Classify(levelMesh, bank, trg);
+                // Exact N-Gage TRGs contain no BackgroundCreate registrations.
+                // Preserve their bank positions rather than inferring a native
+                // camera-locked layer from the shape of a reused PS1 model.
+                var sky = NgageSceneProfile.UsesExplicitSkyBindings(request.Source, trg)
+                    ? PsxSkyDomeClassifier.ClassifyExplicitRegistrationsOnly(bank, trg)
+                    : PsxSkyDomeClassifier.Classify(levelMesh, bank, trg);
                 if (sky != null)
                 {
                     var anchor = sky.AnchorNodePosition != null
@@ -1138,7 +1303,7 @@ public sealed class MeshModelParser : IModelParser
                     document,
                     bank,
                     MeshCompanionResolver.BuildPsxTextureProvider(
-                        request.Source, companionName, companionBytes),
+                        request.Source, companionName, companionBytes, startupTextureLibraries),
                     nodeNamePrefix: "objects",
                     context: geometryContext,
                     objectPlacements: remainingBank,
@@ -1213,7 +1378,12 @@ public sealed class MeshModelParser : IModelParser
         if (request.Ps2SubFormat == Ps2SceneSubFormat.PakMdl)
         {
             var geomScene = Ps2GeomFile.ParsePakMdl(data);
-            return BuildPs2GeomDocument(request.OutputStem, geomScene, textureProvider, tex0Resolver);
+            return BuildPs2GeomDocument(
+                request.OutputStem,
+                geomScene,
+                textureProvider,
+                tex0Resolver,
+                request.CancellationToken);
         }
 
         var scene = request.Ps2SubFormat switch
@@ -1223,11 +1393,13 @@ public sealed class MeshModelParser : IModelParser
             _ => Ps2SceneFile.Parse(data)
         };
 
-        var skeleton = request.PreparedSkeleton ?? MeshCompanionResolver.TryLoadPs2Skeleton(
-            request.Source,
-            request.OutputStem,
-            request.Ps2SubFormat,
-            request.SkeletonPath);
+        var skeleton = request.PreparedSkeleton != null
+            ? ResolveCompatiblePreparedMeshSkeleton(request, requireThawXen: false)
+            : MeshCompanionResolver.TryLoadPs2Skeleton(
+                request.Source,
+                request.OutputStem,
+                request.Ps2SubFormat,
+                request.SkeletonPath);
         if (skeleton != null && request.Ps2SubFormat == Ps2SceneSubFormat.ThawSkin)
         {
             var pcBytes = request.Source.TryReadCompanion(request.OutputStem, PcSkinExtensions, PcSkinSubdirs);
@@ -1278,17 +1450,98 @@ public sealed class MeshModelParser : IModelParser
 
     private static ModelDocument ParsePs2Geom(MeshImportRequest request)
     {
+        request.CancellationToken.ThrowIfCancellationRequested();
         var scene = Ps2GeomFile.Parse(request.Source.ReadBytes());
-        var companionTexData = MeshCompanionResolver.ReadTextureCompanion(
-            request.Source,
+        request.CancellationToken.ThrowIfCancellationRequested();
+
+        // Resolve THUG2 before the generic/build-tree texture search. Its authored
+        // composition deliberately owns only the exact dictionaries beside the
+        // selected main and sky; a malformed PRE mirror must not abort otherwise
+        // valid loose-tree composition before that stricter ownership runs.
+        if (Thug2Ps2LevelManifest.TryResolve(
+                request.Source, out var thug2Composition, request.CancellationToken)
+            && thug2Composition != null
+            && TryComposeThug2Ps2Level(
+                request,
+                scene,
+                thug2Composition,
+                out var thug2Composed))
+        {
+            return thug2Composed;
+        }
+
+        // THUG's selected normal/_net PRE package, rather than the GEOM
+        // directory or root WAD namespace, owns every main/sky dictionary.
+        // Resolve that exact raw/extracted package before generic stem-based
+        // discovery can select the normal package for a network scene.
+        if (ThugPs2LevelManifest.TryResolve(
+                request.Source, out var thugComposition, request.CancellationToken)
+            && thugComposition != null
+            && TryComposeThugPs2Level(
+                request,
+                scene,
+                thugComposition,
+                out var thugComposed))
+        {
+            return thugComposed;
+        }
+
+        byte[]? companionTexData = null;
+        MeshChecksumTextureResolver? textureProvider = null;
+        Ps2Tex0ChecksumResolver? tex0Resolver = null;
+        try
+        {
+            companionTexData = MeshCompanionResolver.ReadTextureCompanion(
+                request.Source,
+                request.OutputStem,
+                Ps2TexExtensions,
+                Ps2TexSubdirs,
+                request.TexturePath,
+                true);
+            request.CancellationToken.ThrowIfCancellationRequested();
+            textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(companionTexData);
+            tex0Resolver = BuildPs2GeomTex0Resolver(companionTexData);
+        }
+        catch (Exception ex) when (ex is InvalidDataException
+                                   or IOException
+                                   or UnauthorizedAccessException
+                                   or OverflowException
+                                   or ArgumentException
+                                   or FormatException
+                                   or InvalidOperationException
+                                   or KeyNotFoundException
+                                   or IndexOutOfRangeException
+                                   or NotSupportedException)
+        {
+            // Texture dictionaries are optional for geometry access. A damaged
+            // automatic or explicit companion leaves the selected GEOM readable
+            // and untextured instead of defeating composition's fail-open path.
+            Debug.WriteLine($"Unable to parse optional PS2 GEOM texture companion: {ex.Message}");
+            textureProvider = null;
+            tex0Resolver = null;
+        }
+
+        if (request.Source.FileSystemPath is { } scenePath
+            && Thps4Ps2LevelManifest.TryResolve(
+                scenePath, out var composition, request.CancellationToken)
+            && composition != null
+            && TryComposeThps4Ps2Level(
+                request,
+                scene,
+                textureProvider,
+                tex0Resolver,
+                composition,
+                out var composed))
+        {
+            return composed;
+        }
+
+        return BuildPs2GeomDocument(
             request.OutputStem,
-            Ps2TexExtensions,
-            Ps2TexSubdirs,
-            request.TexturePath,
-            true);
-        var textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(companionTexData);
-        var tex0Resolver = BuildPs2GeomTex0Resolver(companionTexData);
-        return BuildPs2GeomDocument(request.OutputStem, scene, textureProvider, tex0Resolver);
+            scene,
+            textureProvider,
+            tex0Resolver,
+            request.CancellationToken);
     }
 
     /// <summary>
@@ -1348,15 +1601,41 @@ public sealed class MeshModelParser : IModelParser
         string name,
         Ps2GeomScene scene,
         MeshChecksumTextureResolver? textureProvider,
-        Ps2Tex0ChecksumResolver? tex0Resolver)
+        Ps2Tex0ChecksumResolver? tex0Resolver,
+        CancellationToken cancellationToken = default)
     {
         var document = ModelDocument.CreateNative(
             name,
             ModelSourceKind.Ps2Geom,
             new Ps2GeomNativeSource(scene, textureProvider, tex0Resolver));
 
+        AppendPs2GeomMaterials(document, scene, tex0Resolver,
+            cancellationToken: cancellationToken);
+        Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
+            document,
+            scene,
+            textureProvider,
+            tex0Resolver,
+            0,
+            null,
+            null,
+            null,
+            cancellationToken);
+        return document;
+    }
+
+    private static int AppendPs2GeomMaterials(
+        ModelDocument document,
+        Ps2GeomScene scene,
+        Ps2Tex0ChecksumResolver? tex0Resolver,
+        string? namePrefix = null,
+        CancellationToken cancellationToken = default)
+    {
+        var firstIndex = document.Materials.Count;
+        var prefix = namePrefix ?? string.Empty;
         foreach (var leaf in scene.Leaves)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var textureChecksum = leaf.TextureChecksum != 0
                 ? leaf.TextureChecksum
                 : tex0Resolver?.Invoke(leaf.DmaTex0, leaf.GroupChecksum);
@@ -1364,7 +1643,7 @@ public sealed class MeshModelParser : IModelParser
                 ? QbKey.QbKey.TryResolve(textureChecksum.Value) ?? $"tex_{textureChecksum.Value:X8}"
                 : "default";
 
-            var renderMaterial = new RenderMaterial { Name = materialName };
+            var renderMaterial = new RenderMaterial { Name = prefix + materialName };
             renderMaterial.NativeMetadata.Add(new Ps2GsRenderMetadata(
                 leaf.DmaAlpha1,
                 leaf.DmaTest1,
@@ -1380,8 +1659,671 @@ public sealed class MeshModelParser : IModelParser
             document.Materials.Add(renderMaterial);
         }
 
-        Ps2SceneGeometryWriter.PopulatePs2Geom(document, scene, textureProvider, tex0Resolver);
-        return document;
+        return firstIndex;
+    }
+
+    private static bool TryComposeThps4Ps2Level(
+        MeshImportRequest request,
+        Ps2GeomScene levelScene,
+        MeshChecksumTextureResolver? levelTextureProvider,
+        Ps2Tex0ChecksumResolver? levelTex0Resolver,
+        Thps4Ps2LevelManifest.Resolved composition,
+        out ModelDocument document)
+    {
+        document = null!;
+        try
+        {
+            request.CancellationToken.ThrowIfCancellationRequested();
+            Ps2GeomScene? skyScene = null;
+            MeshChecksumTextureResolver? skyTextureProvider = null;
+            Ps2Tex0ChecksumResolver? skyTex0Resolver = null;
+            if (composition.SkyScenePath != null)
+            {
+                var skySource = new FileSystemAssetSource(composition.SkyScenePath);
+                skyScene = Ps2GeomFile.Parse(skySource.ReadBytes());
+                request.CancellationToken.ThrowIfCancellationRequested();
+                var skyTextureBytes = MeshCompanionResolver.ReadTextureCompanion(
+                    skySource,
+                    composition.ManifestEntry.SkyName!,
+                    Ps2TexExtensions,
+                    Ps2TexSubdirs,
+                    searchBuildTree: true);
+                skyTextureProvider = MeshCompanionResolver.BuildPs2TextureProvider(skyTextureBytes);
+                skyTex0Resolver = BuildPs2GeomTex0Resolver(skyTextureBytes);
+            }
+
+            request.CancellationToken.ThrowIfCancellationRequested();
+            Ps2GeomScene? shellScene = null;
+            MeshChecksumTextureResolver? shellTextureProvider = null;
+            Ps2Tex0ChecksumResolver? shellTex0Resolver = null;
+            if (composition.OuterShellScenePath != null)
+            {
+                var shellSource = new FileSystemAssetSource(composition.OuterShellScenePath);
+                shellScene = Ps2GeomFile.Parse(shellSource.ReadBytes());
+                request.CancellationToken.ThrowIfCancellationRequested();
+                var shellTextureBytes = MeshCompanionResolver.ReadTextureCompanion(
+                    shellSource,
+                    composition.ManifestEntry.OuterShellName!,
+                    Ps2TexExtensions,
+                    Ps2TexSubdirs,
+                    searchBuildTree: true);
+                shellTextureProvider = MeshCompanionResolver.BuildPs2TextureProvider(shellTextureBytes);
+                shellTex0Resolver = BuildPs2GeomTex0Resolver(shellTextureBytes);
+            }
+
+            // Build into a fresh document only after every optional GEOM has
+            // parsed. Any later append failure is likewise isolated here, so
+            // the caller can rebuild the selected main through its unchanged
+            // standalone path without retaining half a sky or shell.
+            var composed = ModelDocument.CreateNative(
+                request.OutputStem,
+                ModelSourceKind.Ps2Geom,
+                new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver));
+
+            // Shipping load_level order is sky, main level, then the optional
+            // park-editor outer shell. Separate names keep equal checksums from
+            // merging materials or textures across independently loaded scenes.
+            if (skyScene != null)
+            {
+                request.CancellationToken.ThrowIfCancellationRequested();
+                var skyMaterialStart = AppendPs2GeomMaterials(
+                    composed,
+                    skyScene,
+                    skyTex0Resolver,
+                    "sky__",
+                    request.CancellationToken);
+                Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
+                    composed,
+                    skyScene,
+                    skyTextureProvider,
+                    skyTex0Resolver,
+                    skyMaterialStart,
+                    "sky__",
+                    new PsxSkyRenderMetadata(LayerIndex: 0),
+                    "sky__",
+                    request.CancellationToken);
+            }
+
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var levelMaterialStart = AppendPs2GeomMaterials(
+                composed,
+                levelScene,
+                levelTex0Resolver,
+                "level__",
+                request.CancellationToken);
+            Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
+                composed,
+                levelScene,
+                levelTextureProvider,
+                levelTex0Resolver,
+                levelMaterialStart,
+                "level__",
+                null,
+                "level__",
+                request.CancellationToken);
+
+            if (shellScene != null)
+            {
+                request.CancellationToken.ThrowIfCancellationRequested();
+                var shellMaterialStart = AppendPs2GeomMaterials(
+                    composed,
+                    shellScene,
+                    shellTex0Resolver,
+                    "shell__",
+                    request.CancellationToken);
+                Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
+                    composed,
+                    shellScene,
+                    shellTextureProvider,
+                    shellTex0Resolver,
+                    shellMaterialStart,
+                    "shell__",
+                    null,
+                    "shell__",
+                    request.CancellationToken);
+            }
+
+            composed.NativeMetadata.Add(new Thps4Ps2LevelCompositionMetadata(
+                composition.ManifestEntry.StructureName,
+                Path.GetFileName(composition.LevelScenePath),
+                composition.SkyScenePath == null
+                    ? null
+                    : Path.GetFileName(composition.SkyScenePath),
+                composition.OuterShellScenePath == null
+                    ? null
+                    : Path.GetFileName(composition.OuterShellScenePath)));
+            document = composed;
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidDataException
+                                   or IOException
+                                   or UnauthorizedAccessException
+                                   or OverflowException
+                                   or ArgumentException
+                                   or FormatException
+                                   or InvalidOperationException
+                                   or KeyNotFoundException
+                                   or IndexOutOfRangeException
+                                   or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryComposeThugPs2Level(
+        MeshImportRequest request,
+        Ps2GeomScene levelScene,
+        ThugPs2LevelManifest.Resolved composition,
+        out ModelDocument document)
+    {
+        document = null!;
+        try
+        {
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var levelTextureBytes = ReadThugPs2TextureCompanion(
+                composition,
+                request.OutputStem,
+                composition.ManifestEntry.LevelName,
+                composition.IsNetworkVariant,
+                composition.LevelTexturePath,
+                request.TexturePath,
+                request.CancellationToken);
+            BuildOptionalPs2TextureResolvers(
+                levelTextureBytes,
+                levelScene,
+                "THUG PS2 main",
+                request.CancellationToken,
+                out var levelTextureProvider,
+                out var levelTex0Resolver);
+
+            Ps2GeomScene? skyScene = null;
+            MeshChecksumTextureResolver? skyTextureProvider = null;
+            Ps2Tex0ChecksumResolver? skyTex0Resolver = null;
+            if (composition.SkySource != null)
+            {
+                var skySource = composition.SkySource;
+                var skyBytes = skySource.ReadBytes();
+                request.CancellationToken.ThrowIfCancellationRequested();
+                skyScene = Ps2GeomFile.Parse(skyBytes);
+                request.CancellationToken.ThrowIfCancellationRequested();
+                var skyTextureBytes = ReadThugPs2TextureCompanion(
+                    composition,
+                    composition.ManifestEntry.SkyName!,
+                    composition.ManifestEntry.SkyName!,
+                    isNetworkAsset: false,
+                    packagedTexturePath: composition.SkyTexturePath,
+                    explicitPath: null,
+                    cancellationToken: request.CancellationToken);
+                BuildOptionalPs2TextureResolvers(
+                    skyTextureBytes,
+                    skyScene,
+                    "THUG PS2 sky",
+                    request.CancellationToken,
+                    out skyTextureProvider,
+                    out skyTex0Resolver);
+            }
+
+            Ps2GeomScene? shellScene = null;
+            MeshChecksumTextureResolver? shellTextureProvider = null;
+            Ps2Tex0ChecksumResolver? shellTex0Resolver = null;
+            if (composition.OuterShellSource != null)
+            {
+                request.CancellationToken.ThrowIfCancellationRequested();
+                var shellSource = composition.OuterShellSource;
+                var shellBytes = shellSource.ReadBytes();
+                request.CancellationToken.ThrowIfCancellationRequested();
+                shellScene = Ps2GeomFile.Parse(shellBytes);
+                request.CancellationToken.ThrowIfCancellationRequested();
+                var shellTextureBytes = ReadThugPs2TextureCompanion(
+                    composition,
+                    composition.ManifestEntry.OuterShellName!,
+                    composition.ManifestEntry.OuterShellName!,
+                    isNetworkAsset: false,
+                    packagedTexturePath: composition.OuterShellTexturePath,
+                    explicitPath: null,
+                    cancellationToken: request.CancellationToken);
+                BuildOptionalPs2TextureResolvers(
+                    shellTextureBytes,
+                    shellScene,
+                    "THUG PS2 outer shell",
+                    request.CancellationToken,
+                    out shellTextureProvider,
+                    out shellTex0Resolver);
+            }
+
+            // Build only after every authored geometry companion has parsed.
+            // Optional dictionary failures have already become null providers,
+            // so they preserve both geometry layers instead of defeating the
+            // composition or borrowing a dictionary from another package.
+            var composed = ModelDocument.CreateNative(
+                request.OutputStem,
+                ModelSourceKind.Ps2Geom,
+                new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver));
+
+            // THUG's load_level script loads the unsuffixed sky first, then the
+            // selected normal/_net main. Prefixes preserve separately loaded
+            // material and texture namespaces even when checksums coincide.
+            if (skyScene != null)
+            {
+                request.CancellationToken.ThrowIfCancellationRequested();
+                var skyMaterialStart = AppendPs2GeomMaterials(
+                    composed,
+                    skyScene,
+                    skyTex0Resolver,
+                    "sky__",
+                    request.CancellationToken);
+                Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
+                    composed,
+                    skyScene,
+                    skyTextureProvider,
+                    skyTex0Resolver,
+                    skyMaterialStart,
+                    "sky__",
+                    new PsxSkyRenderMetadata(LayerIndex: 0),
+                    "sky__",
+                    request.CancellationToken);
+            }
+
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var levelMaterialStart = AppendPs2GeomMaterials(
+                composed,
+                levelScene,
+                levelTex0Resolver,
+                "level__",
+                request.CancellationToken);
+            Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
+                composed,
+                levelScene,
+                levelTextureProvider,
+                levelTex0Resolver,
+                levelMaterialStart,
+                "level__",
+                null,
+                "level__",
+                request.CancellationToken);
+
+            if (shellScene != null)
+            {
+                request.CancellationToken.ThrowIfCancellationRequested();
+                var shellMaterialStart = AppendPs2GeomMaterials(
+                    composed,
+                    shellScene,
+                    shellTex0Resolver,
+                    "shell__",
+                    request.CancellationToken);
+                Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
+                    composed,
+                    shellScene,
+                    shellTextureProvider,
+                    shellTex0Resolver,
+                    shellMaterialStart,
+                    "shell__",
+                    null,
+                    "shell__",
+                    request.CancellationToken);
+            }
+
+            request.CancellationToken.ThrowIfCancellationRequested();
+            composed.NativeMetadata.Add(new ThugPs2LevelCompositionMetadata(
+                composition.ManifestEntry.StructureName,
+                Path.GetFileName(composition.LevelScenePath),
+                composition.SkyScenePath == null
+                    ? null
+                    : Path.GetFileName(composition.SkyScenePath),
+                composition.OuterShellScenePath == null
+                    ? null
+                    : Path.GetFileName(composition.OuterShellScenePath),
+                composition.IsNetworkVariant));
+            document = composed;
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidDataException
+                                   or IOException
+                                   or UnauthorizedAccessException
+                                   or OverflowException
+                                   or ArgumentException
+                                   or FormatException
+                                   or InvalidOperationException
+                                   or KeyNotFoundException
+                                   or IndexOutOfRangeException
+                                   or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryComposeThug2Ps2Level(
+        MeshImportRequest request,
+        Ps2GeomScene levelScene,
+        Thug2Ps2LevelManifest.Resolved composition,
+        out ModelDocument document)
+    {
+        document = null!;
+        try
+        {
+            request.CancellationToken.ThrowIfCancellationRequested();
+
+            // THUG2's extracted tree and root WAD own one dictionary beside each
+            // GEOM. Re-resolve the selected main here instead of retaining the
+            // standalone parser's opt-in build-tree fallback: a PRE mirror or
+            // another level subtree must never provide composition textures.
+            var levelTextureBytes = ReadSameOwnerPs2TextureCompanion(
+                composition.LevelSource,
+                request.CancellationToken);
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var levelTextureProvider = MeshCompanionResolver.BuildPs2TextureProvider(
+                levelTextureBytes);
+            var levelTex0Resolver = levelScene.Leaves.Any(
+                static leaf => leaf.TextureChecksum == 0)
+                ? BuildPs2GeomTex0Resolver(levelTextureBytes)
+                : null;
+
+            var skySource = composition.SkySource;
+            var skyBytes = skySource.ReadBytes();
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var skyScene = Ps2GeomFile.Parse(skyBytes);
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var skyTextureBytes = ReadSameOwnerPs2TextureCompanion(
+                skySource,
+                request.CancellationToken);
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var skyTextureProvider = MeshCompanionResolver.BuildPs2TextureProvider(
+                skyTextureBytes);
+            var skyTex0Resolver = skyScene.Leaves.Any(
+                static leaf => leaf.TextureChecksum == 0)
+                ? BuildPs2GeomTex0Resolver(skyTextureBytes)
+                : null;
+            request.CancellationToken.ThrowIfCancellationRequested();
+
+            // Do not expose a partial geometry join. The authored sky and any
+            // present exact-owner dictionaries are read and parsed before the
+            // fresh document exists; a missing dictionary deliberately leaves
+            // that layer untextured. Subsequent append failures remain isolated
+            // from the selected standalone main.
+            var composed = ModelDocument.CreateNative(
+                request.OutputStem,
+                ModelSourceKind.Ps2Geom,
+                new Ps2GeomNativeSource(levelScene, levelTextureProvider, levelTex0Resolver));
+
+            // The shipping load_level scripts load the unsuffixed sky before
+            // either the normal or _net main. Independent namespaces preserve
+            // equal checksums from the two separately loaded scenes.
+            var skyMeshStart = composed.Meshes.Count;
+            var skyTriangleStart = composed.TriangleCount;
+            var skyMaterialStart = AppendPs2GeomMaterials(
+                composed,
+                skyScene,
+                skyTex0Resolver,
+                "sky__",
+                request.CancellationToken);
+            Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
+                composed,
+                skyScene,
+                skyTextureProvider,
+                skyTex0Resolver,
+                skyMaterialStart,
+                "sky__",
+                new PsxSkyRenderMetadata(LayerIndex: 0),
+                "sky__",
+                request.CancellationToken);
+            if (composed.Meshes.Count == skyMeshStart
+                || composed.TriangleCount <= skyTriangleStart
+                || composed.Meshes.Skip(skyMeshStart).Any(static mesh =>
+                    !mesh.Name.StartsWith("sky__", StringComparison.Ordinal)
+                    || mesh.Primitives.Count == 0
+                    || mesh.Primitives.Any(static primitive =>
+                        primitive.TriangleCount <= 0
+                        || primitive.NativeMetadata
+                            .OfType<PsxSkyRenderMetadata>()
+                            .Count() != 1)))
+            {
+                throw new InvalidDataException(
+                    "THUG2 PS2 authored sky emitted no complete renderable sky layer");
+            }
+
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var levelMeshStart = composed.Meshes.Count;
+            var levelTriangleStart = composed.TriangleCount;
+            var levelMaterialStart = AppendPs2GeomMaterials(
+                composed,
+                levelScene,
+                levelTex0Resolver,
+                "level__",
+                request.CancellationToken);
+            Ps2SceneGeometryWriter.PopulatePs2GeomCancellable(
+                composed,
+                levelScene,
+                levelTextureProvider,
+                levelTex0Resolver,
+                levelMaterialStart,
+                "level__",
+                null,
+                "level__",
+                request.CancellationToken);
+            if (composed.Meshes.Count == levelMeshStart
+                || composed.TriangleCount <= levelTriangleStart
+                || composed.Meshes.Skip(levelMeshStart).Any(static mesh =>
+                    !mesh.Name.StartsWith("level__", StringComparison.Ordinal)
+                    || mesh.Primitives.Count == 0
+                    || mesh.Primitives.Any(static primitive =>
+                        primitive.TriangleCount <= 0
+                        || primitive.NativeMetadata
+                            .OfType<PsxSkyRenderMetadata>()
+                            .Any())))
+            {
+                throw new InvalidDataException(
+                    "THUG2 PS2 authored main emitted no complete renderable level layer");
+            }
+
+            request.CancellationToken.ThrowIfCancellationRequested();
+            composed.NativeMetadata.Add(new Thug2Ps2LevelCompositionMetadata(
+                composition.ManifestEntry.StructureName,
+                Path.GetFileName(composition.LevelScenePath),
+                Path.GetFileName(composition.SkyScenePath),
+                composition.IsNetworkVariant));
+            document = composed;
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidDataException
+                                   or IOException
+                                   or UnauthorizedAccessException
+                                   or OverflowException
+                                   or ArgumentException
+                                   or FormatException
+                                   or InvalidOperationException
+                                   or KeyNotFoundException
+                                   or IndexOutOfRangeException
+                                   or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static byte[]? ReadSameOwnerPs2TextureCompanion(
+        AssetSource sceneSource,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var sceneName = Path.GetFileName(sceneSource.EntryName);
+        if (!sceneName.EndsWith(".geom.ps2", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("THUG2 PS2 scene has no canonical GEOM suffix");
+        var stem = sceneName[..^".geom.ps2".Length];
+        var expectedName = stem + ".tex.ps2";
+
+        if (sceneSource.FileSystemPath is { } scenePath)
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(scenePath));
+            if (directory == null || !Directory.Exists(directory))
+                return null;
+
+            string? match = null;
+            foreach (var candidate in Directory.EnumerateFiles(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!Path.GetFileName(candidate).Equals(
+                        expectedName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (match != null)
+                    throw new InvalidDataException(
+                        $"Ambiguous same-owner THUG2 PS2 texture companion: {expectedName}");
+                match = candidate;
+            }
+
+            if (match == null)
+                return null;
+
+            var bytes = File.ReadAllBytes(match);
+            cancellationToken.ThrowIfCancellationRequested();
+            return bytes;
+        }
+
+        if (sceneSource is not ArchiveAssetSource archive)
+            return null;
+
+        var selectedDirectory = ArchiveEntryDirectory(archive.Entry);
+        ArchiveEntry? archiveMatch = null;
+        foreach (var candidate in archive.Backend.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!ArchiveEntryBasename(candidate).Equals(
+                    expectedName, StringComparison.OrdinalIgnoreCase)
+                || !ArchiveEntryDirectory(candidate).Equals(
+                    selectedDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (archiveMatch != null)
+                throw new InvalidDataException(
+                    $"Ambiguous same-owner THUG2 PS2 texture companion: {expectedName}");
+            archiveMatch = candidate;
+        }
+
+        if (archiveMatch == null)
+            return null;
+
+        var archiveBytes = archive.Backend.ReadEntryBytes(archiveMatch);
+        cancellationToken.ThrowIfCancellationRequested();
+        return archiveBytes;
+    }
+
+    private static string ArchiveEntryBasename(ArchiveEntry entry)
+    {
+        var normalized = entry.FullName.Replace('\\', '/').Trim('/');
+        var separator = normalized.LastIndexOf('/');
+        return separator < 0 ? normalized : normalized[(separator + 1)..];
+    }
+
+    private static string ArchiveEntryDirectory(ArchiveEntry entry)
+    {
+        var normalized = entry.FullName.Replace('\\', '/').Trim('/');
+        var separator = normalized.LastIndexOf('/');
+        return separator < 0 ? string.Empty : normalized[..separator];
+    }
+
+    private static byte[]? ReadThugPs2TextureCompanion(
+        ThugPs2LevelManifest.Resolved composition,
+        string stem,
+        string assetName,
+        bool isNetworkAsset,
+        string? packagedTexturePath,
+        string? explicitPath,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var selectedExplicitPath = MeshCompanionResolver.ResolveExplicitPath(
+                explicitPath,
+                stem,
+                Ps2TexExtensions,
+                Ps2TexSubdirs);
+            byte[]? bytes;
+            if (selectedExplicitPath != null)
+            {
+                bytes = File.ReadAllBytes(selectedExplicitPath);
+            }
+            else
+            {
+                byte[]? extractedBytes = null;
+                if (packagedTexturePath != null)
+                    extractedBytes = File.ReadAllBytes(packagedTexturePath);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var rawBytes = ThugPs2LevelManifest.ReadRawPackagedTexture(
+                    composition,
+                    assetName,
+                    isNetworkAsset,
+                    out _,
+                    cancellationToken);
+                if (extractedBytes != null && rawBytes != null
+                    && !extractedBytes.AsSpan().SequenceEqual(rawBytes))
+                {
+                    throw new InvalidDataException(
+                        "THUG PS2 extracted and raw PRE dictionaries disagree");
+                }
+
+                bytes = rawBytes ?? extractedBytes;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return bytes;
+        }
+        catch (Exception ex) when (ex is InvalidDataException
+                                   or IOException
+                                   or UnauthorizedAccessException
+                                   or OverflowException
+                                   or ArgumentException
+                                   or FormatException
+                                   or InvalidOperationException
+                                   or KeyNotFoundException
+                                   or IndexOutOfRangeException
+                                   or NotSupportedException)
+        {
+            Debug.WriteLine($"Unable to read optional THUG PS2 texture companion: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static void BuildOptionalPs2TextureResolvers(
+        byte[]? textureBytes,
+        Ps2GeomScene scene,
+        string layerName,
+        CancellationToken cancellationToken,
+        out MeshChecksumTextureResolver? textureProvider,
+        out Ps2Tex0ChecksumResolver? tex0Resolver)
+    {
+        textureProvider = null;
+        tex0Resolver = null;
+        if (textureBytes == null)
+            return;
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(textureBytes);
+            if (scene.Leaves.Any(static leaf => leaf.TextureChecksum == 0))
+                tex0Resolver = BuildPs2GeomTex0Resolver(textureBytes);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (Exception ex) when (ex is InvalidDataException
+                                   or IOException
+                                   or UnauthorizedAccessException
+                                   or OverflowException
+                                   or ArgumentException
+                                   or FormatException
+                                   or InvalidOperationException
+                                   or KeyNotFoundException
+                                   or IndexOutOfRangeException
+                                   or NotSupportedException)
+        {
+            Debug.WriteLine($"Unable to parse optional {layerName} texture companion: {ex.Message}");
+            textureProvider = null;
+            tex0Resolver = null;
+        }
     }
 
     private static ModelDocument ParsePs2Worldzone(MeshImportRequest request)
@@ -1466,6 +2408,13 @@ public sealed class MeshModelParser : IModelParser
         var data = request.Source.ReadBytes();
         var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(request.FileName);
         var isNgc = NgcSceneFile.IsNgcScene(data);
+        var nextGenRoute = NextGenSceneFile.IsNextGenScene(data)
+            ? NextGenSceneAssetRouter.Parse(
+                request.FileName,
+                data,
+                request.Source)
+            : null;
+        var isThawXenSkin = nextGenRoute?.IsExactThawXenSkin == true;
         PspLevelFile? pspLevel = null;
         PspGeMeshFile? pspMesh = null;
         if (request.FileName.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
@@ -1477,21 +2426,26 @@ public sealed class MeshModelParser : IModelParser
             _ when isThps4PcDat => Thps4PcDatSceneFile.Parse(data),
             _ when pspLevel != null => pspLevel.Scene,
             _ when pspMesh != null => pspMesh.Scene,
-            _ when NextGenSceneFile.IsNextGenScene(data) =>
-                NextGenSceneFile.Parse(data, ReadNextGenVramCompanion(request)),
+            _ when nextGenRoute != null => nextGenRoute.Scene,
             _ when isNgc => NgcSceneFile.Parse(data),
             _ when ThawSceneFile.IsThawScene(data) => ThawSceneFile.Parse(data),
             _ => XbxSceneFile.Parse(data)
         };
-        MeshChecksumTextureResolver? textureProvider = pspLevel == null
-            ? null
-            : new MeshChecksumTextureResolver(pspLevel.ResolveTexture);
+        MeshChecksumTextureResolver? textureProvider = pspLevel != null
+            ? new MeshChecksumTextureResolver(pspLevel.ResolveTexture)
+            : pspMesh != null
+                ? new MeshChecksumTextureResolver(pspMesh.ResolveTexture)
+                : null;
         if (pspLevel == null && pspMesh == null)
         {
             var textureStem = isThps4PcDat
                 ? MeshTypeDetector.GetStem(request.FileName)
                 : request.OutputStem;
-            textureProvider = isNgc
+            textureProvider = isThawXenSkin
+                ? MeshCompanionResolver.BuildThawXenSkinTextureProvider(
+                    request.Source,
+                    request.FileName)
+                : isNgc
                 ? MeshCompanionResolver.BuildNgcSceneTextureProvider(request.Source, request.OutputStem,
                     request.TexturePath)
                 : MeshCompanionResolver.BuildXbxSceneTextureProvider(request.Source, textureStem,
@@ -1512,9 +2466,29 @@ public sealed class MeshModelParser : IModelParser
             return composed;
         }
 
+        if (!isThps4PcDat
+            && XbxSceneFile.IsXbxScene(data)
+            && request.Source.FileSystemPath is { } thug2ScenePath
+            && Thug2XbxLevelManifest.TryResolve(
+                thug2ScenePath,
+                out var thug2Composition,
+                request.CancellationToken)
+            && thug2Composition != null
+            && TryComposeThug2XbxLevel(
+                request,
+                scene,
+                thug2Composition,
+                out var thug2Composed))
+        {
+            return thug2Composed;
+        }
+
         if (pspLevel != null
             && request.Source.FileSystemPath is { } pspLevelPath
-            && PspLevelCompositionManifest.TryResolve(pspLevelPath, out var pspComposition)
+            && PspLevelCompositionManifest.TryResolve(
+                pspLevelPath,
+                out var pspComposition,
+                request.CancellationToken)
             && pspComposition != null
             && TryComposePspLevel(request, pspLevel, pspComposition, out var pspComposed))
         {
@@ -1528,8 +2502,26 @@ public sealed class MeshModelParser : IModelParser
 
         AppendXbxMaterials(document, scene);
 
-        var explicitSkeleton = request.PreparedSkeleton ?? TryLoadExplicitXbxSkeleton(
-            request.SkeletonPath, request.OutputStem);
+        var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;
+        var isLaterPs3Skin = nextGenRoute?.IsExactLaterPs3Skin == true;
+        var skeletonDomain = pspMesh != null
+            ? XbxMeshSkeletonDomain.Psp
+            : isThawXenSkin
+                ? XbxMeshSkeletonDomain.ThawXen
+            : isLaterXenSkin
+                ? XbxMeshSkeletonDomain.LaterXen
+                : isLaterPs3Skin
+                    ? XbxMeshSkeletonDomain.LaterPs3
+                    : XbxMeshSkeletonDomain.Legacy;
+        var explicitSkeleton = ResolveExplicitXbxSkeleton(request, skeletonDomain);
+        PspCutAnimationImport.Prepared? pspAnimations = null;
+        if (request.IncludeAllPspCutAnimations || request.PspCutAnimationIndices is { Count: > 0 })
+        {
+            if (pspMesh == null)
+                throw new InvalidDataException("PSP CUT animation selection requires a native PSP skin.");
+            pspAnimations = PspCutAnimationImport.Prepare(request, pspMesh);
+            explicitSkeleton = pspAnimations.Skeleton;
+        }
         var isStandalonePspSky = pspLevel != null
                                  && PspLevelFile.IsStandaloneSkyFileName(request.FileName);
         XbxGeometryWriter.PopulateXbxScene(
@@ -1542,6 +2534,79 @@ public sealed class MeshModelParser : IModelParser
             primitiveMetadata: isStandalonePspSky
                 ? new PsxSkyRenderMetadata(LayerIndex: 0)
                 : null);
+
+        if (pspLevel != null)
+            AttachPspLevelMipImages(document, pspLevel, 0);
+
+        if (pspMesh != null)
+        {
+            // This lookup is confined to this exact parsed native payload.
+            // Its local resource checksums are not cross-file ownership keys.
+            var nativeTextures = pspMesh.Textures.ToDictionary(texture => texture.Checksum);
+            foreach (var texture in document.Textures)
+            {
+                if (texture.NativeChecksum is { } checksum
+                    && nativeTextures.TryGetValue(checksum, out var nativeTexture))
+                {
+                    texture.NativePspMipLevels = nativeTexture.MipLevels;
+                    PspGeMipChainExport.Validate(texture);
+                }
+            }
+        }
+
+        if (pspAnimations is { Animations.Count: > 0 })
+        {
+            if (document.Skeletons.Count != 1)
+                throw new InvalidDataException("The authored PSP animation rig did not bind to its complete skin.");
+            SkaAnimationWriter.PopulateSkaAnimations(document, 0, pspAnimations.Animations,
+                preserveConstantChannels: true, resetScaleToIdentity: true);
+        }
+
+        if ((isThawXenSkin || isLaterXenSkin || isLaterPs3Skin)
+            && request.SkaAnimations is { Count: > 0 } xenAnimations)
+        {
+            if (document.Skeletons.Count == 0)
+            {
+                throw new InvalidDataException(
+                    "Native SKA animation export requires an exact compatible target mesh rig.");
+            }
+
+            if (isLaterXenSkin || isLaterPs3Skin)
+            {
+                var sourceName = request.SkaSourceSkeletonSourceName ?? string.Empty;
+                var hasExactSource = request.SkaQbKeyBoneMap is { } laterBoneMap
+                                     && laterBoneMap.MappedBoneCount == laterBoneMap.SourceBoneCount
+                                     && explicitSkeleton != null
+                                     && laterBoneMap.MatchesTarget(explicitSkeleton)
+                                     && (isLaterXenSkin
+                                         ? request.SkaSourceSkeletonIsExactLaterXen
+                                           && !request.SkaSourceSkeletonIsExactLaterPs3
+                                           && sourceName.EndsWith(
+                                               ".ske.xen", StringComparison.OrdinalIgnoreCase)
+                                         : request.SkaSourceSkeletonIsExactLaterPs3
+                                           && !request.SkaSourceSkeletonIsExactLaterXen
+                                           && sourceName.EndsWith(
+                                               ".ske.ps3", StringComparison.OrdinalIgnoreCase));
+                if (!hasExactSource)
+                {
+                    throw new InvalidDataException(
+                        "Later-native Project 8 animation export requires a platform-matching exact "
+                        + "later source rig and a complete exact QbKey bone map; track count or "
+                        + "a partial retarget is insufficient.");
+                }
+
+                if (xenAnimations.Any(static item =>
+                        !item.Animation.IsNextGenWrappedFormat || item.Animation.Version != 0x28))
+                {
+                    throw new InvalidDataException(
+                        "This later-native animation route is proven only for Project 8 v0x28 "
+                        + "wrapped SKAs; Proving Ground v0x48 clips remain disabled.");
+                }
+            }
+
+            SkaAnimationWriter.PopulateSkaAnimations(
+                document, 0, xenAnimations, boneIndexMap: request.SkaQbKeyBoneMap);
+        }
 
         // GE ALPHABLENDENABLE is authoritative even when the base texture is
         // opaque: PSP levels also modulate alpha per vertex. The generic Xbox
@@ -1556,6 +2621,110 @@ public sealed class MeshModelParser : IModelParser
             }
         }
         return document;
+    }
+
+    private static bool TryComposeThug2XbxLevel(
+        MeshImportRequest request,
+        XbxScene.XbxScene levelScene,
+        Thug2XbxLevelManifest.Resolved composition,
+        out ModelDocument document)
+    {
+        document = null!;
+        try
+        {
+            request.CancellationToken.ThrowIfCancellationRequested();
+            var skyScene = XbxSceneFile.Parse(composition.SkyScenePath);
+            var skySource = new FileSystemAssetSource(composition.SkyScenePath);
+            var skyTextureProvider = MeshCompanionResolver.BuildXbxSceneTextureProvider(
+                skySource,
+                composition.ManifestEntry.SkyName,
+                composition.SkyTexturePath);
+            // A fingerprinted manifest owner must use its fingerprinted TEX.
+            // The request's generic/explicit texture path is valid for standalone
+            // conversion, but cannot override this authored level composition.
+            var effectiveLevelTextureProvider =
+                MeshCompanionResolver.BuildXbxSceneTextureProvider(
+                    new FileSystemAssetSource(composition.LevelScenePath),
+                    composition.ManifestEntry.LevelName
+                    + (composition.IsNetworkVariant ? "_net" : string.Empty),
+                    composition.LevelTexturePath);
+            if (effectiveLevelTextureProvider == null || skyTextureProvider == null)
+                return false;
+
+            var composed = ModelDocument.CreateNative(
+                request.OutputStem,
+                ModelSourceKind.XbxScene,
+                new XbxSceneNativeSource(levelScene, effectiveLevelTextureProvider));
+
+            // THUG2's load contract mounts the shared unsuffixed sky before the
+            // selected normal/_net main. Prefix materials, textures, and nodes
+            // independently so duplicate checksums retain both authored banks.
+            var skyMaterialStart = AppendXbxMaterials(composed, skyScene, "sky__");
+            XbxGeometryWriter.PopulateXbxScene(
+                composed,
+                skyScene,
+                skyTextureProvider,
+                request.WorldzoneScale,
+                materialStartIndex: skyMaterialStart,
+                namePrefix: "sky__",
+                primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0),
+                textureNamePrefix: "sky__");
+            if (composed.TriangleCount <= 0)
+                return false;
+
+            var skyTriangles = composed.TriangleCount;
+            var levelMaterialStart = AppendXbxMaterials(composed, levelScene, "level__");
+            var explicitSkeleton = ResolveExplicitXbxSkeleton(
+                request, XbxMeshSkeletonDomain.Legacy);
+            XbxGeometryWriter.PopulateXbxScene(
+                composed,
+                levelScene,
+                effectiveLevelTextureProvider,
+                request.WorldzoneScale,
+                explicitSkeleton,
+                levelMaterialStart,
+                namePrefix: "level__",
+                textureNamePrefix: "level__");
+            if (composed.TriangleCount <= skyTriangles)
+                return false;
+
+            composed.NativeMetadata.Add(new Thug2XbxLevelCompositionMetadata(
+                SourceLayoutName(composition.SourceLayout),
+                composition.BuildLabel,
+                composition.ManifestEntry.StructureName,
+                Path.GetFileName(composition.LevelScenePath),
+                Path.GetFileName(composition.SkyScenePath),
+                composition.IsNetworkVariant));
+            document = composed;
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is InvalidDataException
+                                   or IOException
+                                   or UnauthorizedAccessException
+                                   or OverflowException
+                                   or ArgumentException
+                                   or IndexOutOfRangeException
+                                   or KeyNotFoundException
+                                   or NotSupportedException)
+        {
+            // Composition is optional enrichment of an already valid main.
+            // Any damaged sky/TEX or conversion failure returns to the existing
+            // standalone path without publishing a partially composed document.
+            return false;
+        }
+
+        static string SourceLayoutName(Thug2XbxLevelManifest.Layout layout) =>
+            layout switch
+            {
+                Thug2XbxLevelManifest.Layout.XboxExtractedPre => "xbox_pre",
+                Thug2XbxLevelManifest.Layout.WindowsExtractedPre => "windows_pre",
+                Thug2XbxLevelManifest.Layout.WindowsDirect => "windows_direct",
+                _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
+            };
     }
 
     private static bool TryComposeThps4PcLevel(
@@ -1623,8 +2792,9 @@ public sealed class MeshModelParser : IModelParser
             primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0));
 
         var levelMaterialStart = AppendXbxMaterials(document, levelScene);
-        var explicitSkeleton = request.PreparedSkeleton ?? TryLoadExplicitXbxSkeleton(
-            request.SkeletonPath, request.OutputStem);
+        var explicitSkeleton = request.PreparedSkeleton != null
+            ? ResolveCompatiblePreparedMeshSkeleton(request, requireThawXen: false)
+            : TryLoadExplicitXbxSkeleton(request.SkeletonPath, request.OutputStem);
         XbxGeometryWriter.PopulateXbxScene(
             document,
             levelScene,
@@ -1681,6 +2851,7 @@ public sealed class MeshModelParser : IModelParser
             {
                 var skyProvider = new MeshChecksumTextureResolver(sky.ResolveTexture);
                 var skyMaterialStart = AppendXbxMaterials(document, sky.Scene, "sky__");
+                var skyTextureStart = document.Textures.Count;
                 XbxGeometryWriter.PopulateXbxScene(
                     document,
                     sky.Scene,
@@ -1690,12 +2861,15 @@ public sealed class MeshModelParser : IModelParser
                     namePrefix: "sky__",
                     primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0),
                     textureNamePrefix: "sky__");
+                AttachPspLevelMipImages(document, sky, skyTextureStart);
                 RestorePspSortedAlpha(document, sky.Scene, skyMaterialStart);
             }
 
             var levelMaterialStart = AppendXbxMaterials(document, level.Scene, "level__");
-            var explicitSkeleton = request.PreparedSkeleton ?? TryLoadExplicitXbxSkeleton(
-                request.SkeletonPath, request.OutputStem);
+            var explicitSkeleton = request.PreparedSkeleton != null
+                ? ResolveCompatiblePreparedMeshSkeleton(request, requireThawXen: false)
+                : TryLoadExplicitXbxSkeleton(request.SkeletonPath, request.OutputStem);
+            var levelTextureStart = document.Textures.Count;
             XbxGeometryWriter.PopulateXbxScene(
                 document,
                 level.Scene,
@@ -1705,12 +2879,14 @@ public sealed class MeshModelParser : IModelParser
                 levelMaterialStart,
                 namePrefix: "level__",
                 textureNamePrefix: "level__");
+            AttachPspLevelMipImages(document, level, levelTextureStart);
             RestorePspSortedAlpha(document, level.Scene, levelMaterialStart);
 
             if (shell != null)
             {
                 var shellProvider = new MeshChecksumTextureResolver(shell.ResolveTexture);
                 var shellMaterialStart = AppendXbxMaterials(document, shell.Scene, "shell__");
+                var shellTextureStart = document.Textures.Count;
                 XbxGeometryWriter.PopulateXbxScene(
                     document,
                     shell.Scene,
@@ -1719,6 +2895,7 @@ public sealed class MeshModelParser : IModelParser
                     materialStartIndex: shellMaterialStart,
                     namePrefix: "shell__",
                     textureNamePrefix: "shell__");
+                AttachPspLevelMipImages(document, shell, shellTextureStart);
                 RestorePspSortedAlpha(document, shell.Scene, shellMaterialStart);
             }
 
@@ -1744,6 +2921,26 @@ public sealed class MeshModelParser : IModelParser
             // shell must leave the already parsed selected scene standalone.
             document = null!;
             return false;
+        }
+    }
+
+    private static void AttachPspLevelMipImages(
+        ModelDocument document,
+        PspLevelFile owner,
+        int firstTexture)
+    {
+        // Local resource checksums restart in each level container. Restrict
+        // this join to textures just appended by this exact main/sky/shell;
+        // equal base PNGs or checksums in another layer do not prove ownership.
+        var nativeTextures = owner.Textures.ToDictionary(static texture => texture.Checksum);
+        for (var index = firstTexture; index < document.Textures.Count; index++)
+        {
+            var texture = document.Textures[index];
+            if (texture.NativeChecksum is not { } checksum
+                || !nativeTextures.TryGetValue(checksum, out var nativeTexture))
+                throw new InvalidDataException("PSP level texture lost its exact mip resource owner.");
+            texture.NativePspMipLevels = nativeTexture.MipLevels;
+            PspGeMipChainExport.Validate(texture);
         }
     }
 
@@ -1777,43 +2974,190 @@ public sealed class MeshModelParser : IModelParser
                 Name = (namePrefix ?? string.Empty) +
                        (QbKey.QbKey.TryResolve(material.Checksum) ?? $"mat_{material.Checksum:X8}")
             };
-            renderMaterial.NativeMetadata.Add(new XbxMaterialRenderMetadata(
-                material.Checksum,
-                material.NameChecksum,
-                material.AlphaCutoff,
-                material.Sorted,
-                material.DrawOrder,
-                material.ZBias,
-                firstTexture,
-                material.Passes.Length > 0 ? material.Passes[0].BlendMode : 0,
-                material.Passes.Length > 0 ? material.Passes[0].FixedAlpha : 0,
-                material.Passes.Length));
+            if (material.PspGe is { } pspGe)
+            {
+                renderMaterial.NativeMetadata.Add(
+                    new PspGeMaterialRenderMetadata(material.Checksum, firstTexture, pspGe));
+            }
+            else if (material.ThawXenV3 is { } thawXenV3)
+            {
+                renderMaterial.NativeMetadata.Add(
+                    ThawXenV3MaterialRenderMetadata.From(material.Checksum, thawXenV3));
+            }
+            else
+            {
+                renderMaterial.NativeMetadata.Add(new XbxMaterialRenderMetadata(
+                    material.Checksum,
+                    material.NameChecksum,
+                    material.AlphaCutoff,
+                    material.Sorted,
+                    material.DrawOrder,
+                    material.ZBias,
+                    firstTexture,
+                    material.Passes.Length > 0 ? material.Passes[0].BlendMode : 0,
+                    material.Passes.Length > 0 ? material.Passes[0].FixedAlpha : 0,
+                    material.Passes.Length));
+            }
             document.Materials.Add(renderMaterial);
         }
 
         return firstIndex;
     }
 
+    private static Ps2Skeleton? ResolveExplicitXbxSkeleton(
+        MeshImportRequest request,
+        XbxMeshSkeletonDomain domain)
+    {
+        if (request.PreparedSkeleton != null)
+            return ResolveCompatiblePreparedMeshSkeleton(request, domain);
+
+        return TryLoadExplicitXbxSkeleton(
+            request.SkeletonPath,
+            request.OutputStem,
+            domain);
+    }
+
+    /// <summary>
+    ///     Keeps caller-prepared mesh rigs in the same provenance domains as
+    ///     filesystem-selected rigs. A next-generation skeleton binds only when
+    ///     the target has the matching strict THAW Xen, later Xen, or Project 8
+    ///     PS3 native-skin verdict and the caller retained the corresponding exact
+    ///     content verdict plus platform suffix. Unannotated prepared rigs preserve
+    ///     the established legacy contract.
+    /// </summary>
+    internal static Ps2Skeleton? ResolveCompatiblePreparedMeshSkeleton(
+        MeshImportRequest request,
+        bool requireThawXen) =>
+        ResolveCompatiblePreparedMeshSkeleton(
+            request,
+            requireThawXen
+                ? XbxMeshSkeletonDomain.ThawXen
+                : XbxMeshSkeletonDomain.Legacy);
+
+    internal static Ps2Skeleton? ResolveCompatiblePreparedMeshSkeleton(
+        MeshImportRequest request,
+        XbxMeshSkeletonDomain domain)
+    {
+        if (request.PreparedSkeleton == null)
+            return null;
+
+        var sourceName = request.PreparedSkeletonSourceName ?? string.Empty;
+        var isXen = sourceName.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase);
+        var isPs3 = sourceName.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
+
+        if (domain == XbxMeshSkeletonDomain.ThawXen)
+        {
+            return request.PreparedSkeletonIsExactThawXen
+                   && !request.PreparedSkeletonIsExactLaterXen
+                   && !request.PreparedSkeletonIsExactLaterPs3
+                   && isXen
+                ? request.PreparedSkeleton
+                : null;
+        }
+
+        if (domain == XbxMeshSkeletonDomain.LaterXen)
+        {
+            return request.PreparedSkeletonIsExactLaterXen
+                   && !request.PreparedSkeletonIsExactThawXen
+                   && !request.PreparedSkeletonIsExactLaterPs3
+                   && isXen
+                ? request.PreparedSkeleton
+                : null;
+        }
+
+        if (domain == XbxMeshSkeletonDomain.LaterPs3)
+        {
+            return request.PreparedSkeletonIsExactLaterPs3
+                   && !request.PreparedSkeletonIsExactThawXen
+                   && !request.PreparedSkeletonIsExactLaterXen
+                   && isPs3
+                ? request.PreparedSkeleton
+                : null;
+        }
+
+        if (domain == XbxMeshSkeletonDomain.Psp)
+        {
+            return !request.PreparedSkeletonIsExactThawXen
+                   && !request.PreparedSkeletonIsExactLaterXen
+                   && !request.PreparedSkeletonIsExactLaterPs3
+                   && SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(sourceName)
+                ? request.PreparedSkeleton
+                : null;
+        }
+
+        return request.PreparedSkeletonIsExactThawXen
+               || request.PreparedSkeletonIsExactLaterXen
+               || request.PreparedSkeletonIsExactLaterPs3
+               || isXen || isPs3
+            ? null
+            : request.PreparedSkeleton;
+    }
+
     private static Ps2Skeleton? TryLoadExplicitXbxSkeleton(
         string? skeletonPath,
-        string meshStem)
+        string meshStem,
+        XbxMeshSkeletonDomain domain = XbxMeshSkeletonDomain.Legacy)
     {
         // Skin emission on this route is intentionally caller-explicit. Callers
         // provide an exact file or a directory containing an exact-stem companion;
         // a missing, malformed, or unrelated skeleton preserves historical rigid
         // output. No implicit rig discovery or bone-count inference is permitted.
-        var resolvedPath = MeshCompanionResolver.ResolveExplicitPath(
-            skeletonPath,
-            meshStem,
-            [".ske.ps2", ".ske.xbx", ".ske.ngc", ".ske"],
-            ["SKE", "Skeletons"]);
+        // PSP and later skins accept one caller-named file only. A directory
+        // would turn the mesh stem into an ownership guess, which both corpora
+        // disprove (including PSP containers with several skins and same-sized rigs,
+        // and PG's live 104-bone cutscene false companion).
+        var resolvedPath = domain is XbxMeshSkeletonDomain.Psp
+            or XbxMeshSkeletonDomain.LaterXen
+            or XbxMeshSkeletonDomain.LaterPs3
+            ? !string.IsNullOrWhiteSpace(skeletonPath) && File.Exists(skeletonPath)
+                ? skeletonPath
+                : null
+            : MeshCompanionResolver.ResolveExplicitPath(
+                skeletonPath,
+                meshStem,
+                domain == XbxMeshSkeletonDomain.ThawXen
+                    ? [".ske.xen"]
+                    : [".ske.ps2", ".ske.xbx", ".ske.ngc", ".ske"],
+                ["SKE", "Skeletons"]);
         if (resolvedPath == null)
             return null;
 
+        var fileName = Path.GetFileName(resolvedPath);
+        var validName = domain switch
+        {
+            XbxMeshSkeletonDomain.Psp =>
+                SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(fileName),
+            XbxMeshSkeletonDomain.Legacy =>
+                SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(fileName),
+            XbxMeshSkeletonDomain.LaterPs3 =>
+                SkeletonAssetLoader.IsExplicitLaterPs3MeshSkeletonFileName(fileName),
+            _ => SkeletonAssetLoader.IsExplicitThawXenMeshSkeletonFileName(fileName)
+        };
+        if (!validName)
+        {
+            return null;
+        }
+
         try
         {
-            return SkeletonAssetLoader.Parse(
-                Path.GetFileName(resolvedPath), File.ReadAllBytes(resolvedPath));
+            var bytes = File.ReadAllBytes(resolvedPath);
+            if (domain == XbxMeshSkeletonDomain.ThawXen
+                && !SkeletonAssetLoader.IsExactThawXenMeshSkeleton(fileName, bytes))
+            {
+                return null;
+            }
+            if (domain == XbxMeshSkeletonDomain.LaterXen
+                && !SkeletonAssetLoader.IsExactLaterXenMeshSkeleton(fileName, bytes))
+            {
+                return null;
+            }
+            if (domain == XbxMeshSkeletonDomain.LaterPs3
+                && !SkeletonAssetLoader.IsExactLaterPs3MeshSkeleton(fileName, bytes))
+            {
+                return null;
+            }
+
+            return SkeletonAssetLoader.Parse(fileName, bytes);
         }
         catch
         {

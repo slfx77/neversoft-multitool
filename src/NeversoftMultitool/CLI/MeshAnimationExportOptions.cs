@@ -36,5 +36,8 @@ public sealed record MeshAnimationExportOptions(
     bool IncludeAllGbaAnimations = false,
     IReadOnlyList<int>? GbaAnimationIndices = null)
 {
+    public bool IncludeAllPspCutAnimations { get; init; }
+    public IReadOnlyList<int>? PspCutAnimationIndices { get; init; }
+
     public static MeshAnimationExportOptions None { get; } = new();
 }

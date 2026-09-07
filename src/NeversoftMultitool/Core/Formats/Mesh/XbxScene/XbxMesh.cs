@@ -23,6 +23,12 @@ public sealed class XbxMesh
     /// <summary>Face indices from LOD 0 (degenerate triangle strip or pre-triangulated).</summary>
     public required ushort[] FaceIndices { get; init; }
 
+    /// <summary>
+    ///     Number of native position/weight batches consumed for this mesh when
+    ///     the source format exposes them. Zero for ordinary interleaved meshes.
+    /// </summary>
+    public int SourceVertexBatchCount { get; init; }
+
     /// <summary>True if FaceIndices are pre-triangulated (every 3 = one triangle). THAW format.</summary>
     public bool IsPreTriangulated { get; init; }
 

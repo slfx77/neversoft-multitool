@@ -53,6 +53,7 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
             var png = provider!(checksum);
             Assert.NotNull(png);
             Assert.Equal(ImageWriter.WritePngToMemory(texture.Width, texture.Height, texture.Pixels!), png);
+            Assert.Same(png, provider(checksum));
         }
     }
 

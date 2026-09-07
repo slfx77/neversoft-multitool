@@ -928,7 +928,7 @@ public sealed class PsxBlendColourPulseTests
         mesh = bpy.data.meshes.new('fps_base_triangle')
         mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
         mesh.update()
-        module._assign_colors(mesh, [(1.0, 0.0, 0.0, 1.0)] * 3, force_float=True)
+        module._assign_colors(mesh, [(1.0, 0.0, 0.0, 1.0)] * 3)
         if not module._assign_colour_pulse_attribute(mesh, [1, 1, 1]):
             raise RuntimeError('failed to assign the POINT pulse attribute')
         obj = bpy.data.objects.new('fps_base_triangle', mesh)
@@ -1149,8 +1149,14 @@ public sealed class PsxBlendColourPulseTests
     {
         public TempDirectory()
         {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(), "nmt-psx-pulse-" + Guid.NewGuid().ToString("N"));
+            var root = System.IO.Path.GetFullPath(new TestPaths().TestOutputDir ??
+                throw new InvalidOperationException("TestOutput is unavailable for retained pulse evidence."));
+            Path = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                root, "psx-pulse-" + Guid.NewGuid().ToString("N")[..8]));
+            if (!Path.StartsWith(root.TrimEnd(System.IO.Path.DirectorySeparatorChar,
+                    System.IO.Path.AltDirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Pulse evidence path escapes TestOutput.");
             Directory.CreateDirectory(Path);
         }
 
@@ -1158,14 +1164,7 @@ public sealed class PsxBlendColourPulseTests
 
         public void Dispose()
         {
-            try
-            {
-                Directory.Delete(Path, true);
-            }
-            catch
-            {
-                // Blender can briefly retain handles during process teardown.
-            }
+            // Retain saved scenes and observer reports for regression diagnosis.
         }
     }
 

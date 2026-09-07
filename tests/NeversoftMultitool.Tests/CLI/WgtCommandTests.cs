@@ -11,16 +11,22 @@ public sealed class WgtCommandTests
         "0000803F00000000000000000000803E0000403F00000000" +
         "1D00FF1E1F00");
 
-    private static readonly byte[] UnsupportedV2 = Convert.FromHexString("0200000000000000");
+    private static readonly byte[] SyntheticV2 = Convert.FromHexString(
+        "0200000002000000" +
+        "44332211DDCCBBAA" +
+        "0000803F00000000000000000000803E0000403F00000000" +
+        "1D00FF1E1F00");
+
+    private static readonly byte[] UnsupportedV3 = Convert.FromHexString("0300000000000000");
 
     [Fact]
-    public void Create_AdvertisesInspectionOnlyCompiledV1Contract()
+    public void Create_AdvertisesInspectionOnlyCompiledVersionContract()
     {
         var command = WgtCommand.Create();
 
         Assert.Equal("wgt", command.Name);
-        Assert.Contains("PS2/Xbox", command.Description, StringComparison.Ordinal);
-        Assert.Contains("v1", command.Description, StringComparison.Ordinal);
+        Assert.Contains("PS2 WGT v1/v2", command.Description, StringComparison.Ordinal);
+        Assert.Contains("Xbox WGT v1", command.Description, StringComparison.Ordinal);
         Assert.Contains("does not alter geometry", command.Description, StringComparison.Ordinal);
     }
 
@@ -37,7 +43,7 @@ public sealed class WgtCommandTests
         var badPath = Path.Combine(input, "[bad].wgt.ps2");
         File.WriteAllBytes(ps2Path, SyntheticV1);
         File.WriteAllBytes(xboxPath, SyntheticV1);
-        File.WriteAllBytes(badPath, UnsupportedV2);
+        File.WriteAllBytes(badPath, UnsupportedV3);
         File.WriteAllBytes(Path.Combine(input, "ignored.wgt.ngc"), SyntheticV1);
         File.WriteAllBytes(Path.Combine(input, "ignored.wgt"), SyntheticV1);
 
@@ -78,6 +84,25 @@ public sealed class WgtCommandTests
 
         Assert.Equal(0, WgtCommand.Execute(input, output, verbose: true, CancellationToken.None));
         Assert.True(File.Exists(Path.Combine(output, "[single].wgt.xbx.json")));
+    }
+
+    [Fact]
+    public void Execute_Version2Ps2_PreservesOpaqueLaneAndNeverAppliesGeometry()
+    {
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "[v2].wgt.ps2");
+        var output = Path.Combine(temp.Path, "output");
+        File.WriteAllBytes(input, SyntheticV2);
+
+        Assert.Equal(0, WgtCommand.Execute(input, output, verbose: true, CancellationToken.None));
+        var outputPath = Path.Combine(output, "[v2].wgt.ps2.json");
+        Assert.True(File.Exists(outputPath));
+        using var json = JsonDocument.Parse(File.ReadAllText(outputPath));
+        Assert.Equal(2, json.RootElement.GetProperty("formatVersion").GetInt32());
+        Assert.Equal("notApplied",
+            json.RootElement.GetProperty("geometryApplicationStatus").GetString());
+        Assert.Equal("0x11223344", json.RootElement.GetProperty("vertices")[0]
+            .GetProperty("version2UnknownLeadingRawWord").GetString());
     }
 
     [Fact]

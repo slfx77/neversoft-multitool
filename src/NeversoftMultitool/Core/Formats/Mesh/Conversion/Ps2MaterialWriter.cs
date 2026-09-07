@@ -132,7 +132,8 @@ internal static class Ps2MaterialWriter
         Ps2TexaTextureResolver? texaTextureProvider = null,
         uint? textureChecksumOverride = null,
         bool useTextureAlphaMode = false,
-        string? alphaModeOverride = null)
+        string? alphaModeOverride = null,
+        string? textureNamePrefix = null)
     {
         var textureChecksum = textureChecksumOverride
                               ?? (leaf.TextureChecksum != 0
@@ -147,12 +148,14 @@ internal static class Ps2MaterialWriter
             {
                 renderMaterial.TextureIndex ??= ModelDocumentGeometryAdapter.AddTexture(
                     document,
-                    ModelDocumentGeometryAdapter.ResolveQbName(textureChecksum, $"tex_{textureChecksum:X8}"),
+                    (textureNamePrefix ?? string.Empty)
+                    + ModelDocumentGeometryAdapter.ResolveQbName(textureChecksum, $"tex_{textureChecksum:X8}"),
                     pngBytes,
                     textureChecksum,
                     Ps2ClampToWrap((uint)(leaf.DmaClamp1 & 0x3)),
                     Ps2ClampToWrap((uint)((leaf.DmaClamp1 >> 2) & 0x3)),
-                    distinguishChecksumVariantsByContent: true);
+                    distinguishChecksumVariantsByContent: true,
+                    distinguishChecksumVariantsByName: textureNamePrefix != null);
             }
         }
 

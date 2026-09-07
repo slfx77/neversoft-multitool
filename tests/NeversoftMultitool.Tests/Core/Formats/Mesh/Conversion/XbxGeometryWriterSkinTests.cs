@@ -19,20 +19,135 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
     private const string ThawGcBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+    private const string ThawX360Build =
+        "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
+    private const string P8Ps3Build =
+        "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
 
     [Theory]
-    [InlineData("Xbox (THUG2)", true, true)]
-    [InlineData("PC (THAW)", true, true)]
-    [InlineData("GameCube (THAW)", true, true)]
-    [InlineData("GameCube (THAW)", false, false)]
-    [InlineData("PS2 (THAW)", true, false)]
-    [InlineData(null, true, false)]
+    [InlineData("Xbox (THUG2)", true)]
+    [InlineData("Xbox 360 (Project 8/Proving Ground)", true)]
+    [InlineData("PS3 (Project 8/Proving Ground)", true)]
+    [InlineData("PC (THAW)", true)]
+    [InlineData("GameCube (THAW)", true)]
+    [InlineData("PSP (Project 8)", true)]
+    [InlineData("PSP Level (static world; objects omitted)", true)]
+    [InlineData("PS2 (THAW)", false)]
+    [InlineData("DDM", false)]
+    [InlineData(null, false)]
+    public void GuiSceneFormatPolicyKeepsEveryScannerLabelOnTheXbxSceneRoute(
+        string? format,
+        bool expected)
+    {
+        Assert.Equal(expected, XbxSceneFormatPolicy.IsSceneFormat(format));
+    }
+
+    [Theory]
+    [InlineData("Xbox (THUG2)", true, false, false, true)]
+    [InlineData("PC (THAW)", true, false, false, true)]
+    [InlineData("GameCube (THAW)", true, false, false, true)]
+    [InlineData("PSP (native GE mesh)", true, false, false, true)]
+    [InlineData("PSP (native GE mesh)", false, false, false, false)]
+    [InlineData("GameCube (THAW)", false, false, false, false)]
+    [InlineData("Xbox 360 (THAW)", true, false, false, false)]
+    [InlineData("Xbox 360 (THAW)", true, true, false, true)]
+    [InlineData("Xbox 360 (Project 8/Proving Ground)", true, false, true, true)]
+    [InlineData("Xbox 360 (Project 8/Proving Ground)", true, false, false, false)]
+    [InlineData("PS3 (Project 8/Proving Ground)", true, false, true, false)]
+    [InlineData("PS2 (THAW)", true, false, false, false)]
+    [InlineData(null, true, false, false, false)]
     public void GuiEligibility_RequiresRetainedSkinRecordsOnAnXbxFamilyScene(
         string? format,
         bool hasSkinnedSectors,
+        bool isThawXenSkin,
+        bool isLaterXenSkin,
         bool expected)
     {
-        Assert.Equal(expected, XbxSkeletonEligibility.Supports(format, hasSkinnedSectors));
+        Assert.Equal(expected, XbxSkeletonEligibility.Supports(
+            format, hasSkinnedSectors, isThawXenSkin, isLaterXenSkin));
+    }
+
+    [Fact]
+    public void GuiEligibility_KeepsProjectEightPs3InItsOwnExactDomain()
+    {
+        Assert.True(XbxSkeletonEligibility.Supports(
+            "PS3 (Project 8)",
+            hasSkinnedSectors: true,
+            isLaterPs3Skin: true));
+        Assert.False(XbxSkeletonEligibility.Supports(
+            "PS3 (Project 8)",
+            hasSkinnedSectors: true,
+            isLaterXenSkin: true));
+        Assert.False(XbxSkeletonEligibility.Supports(
+            "Xbox 360 (Project 8/Proving Ground)",
+            hasSkinnedSectors: true,
+            isLaterPs3Skin: true));
+    }
+
+    [Theory]
+    [InlineData("chosen.ske", true)]
+    [InlineData("CHOSEN.SKE", true)]
+    [InlineData(null, false)]
+    [InlineData("chosen.ske.ps2", false)]
+    [InlineData("chosen.ske.xbx", false)]
+    [InlineData("chosen.ske.xen", false)]
+    public void PreparedPspRig_RequiresExactPlainSkeProvenance(
+        string? sourceName,
+        bool expected)
+    {
+        var skeleton = BuildSkeleton(4);
+        var request = new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource("fixture.skin.psp"),
+            FileName = "fixture.skin.psp",
+            OutputStem = "fixture",
+            SourceKind = ModelSourceKind.XbxScene,
+            PreparedSkeleton = skeleton,
+            PreparedSkeletonSourceName = sourceName
+        };
+
+        Assert.Equal(
+            expected ? skeleton : null,
+            MeshModelParser.ResolveCompatiblePreparedMeshSkeleton(
+                request,
+                XbxMeshSkeletonDomain.Psp));
+    }
+
+    [Theory]
+    [InlineData(null, false, false, true)]
+    [InlineData("legacy.ske", false, false, true)]
+    [InlineData("thaw.ske.xen", true, false, false)]
+    [InlineData("later.ske.xen", false, false, false)]
+    [InlineData("later.ske.ps3", false, false, false)]
+    [InlineData("thaw.ske.xen", true, true, true)]
+    [InlineData("later.ske.xen", false, true, false)]
+    [InlineData("legacy.ske", false, true, false)]
+    public void PreparedRigCompatibility_KeepsLegacyAndThawXenMeshDomainsDisjoint(
+        string? sourceName,
+        bool isExactThawXen,
+        bool requireThawXen,
+        bool expected)
+    {
+        // This one guard is consumed by the legacy PS2 writer, both THPS4-PC
+        // and PSP composition branches, and the ordinary/Xen Xbx scene route.
+        var skeleton = BuildSkeleton(4);
+        var request = new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource("fixture.skin"),
+            FileName = "fixture.skin",
+            OutputStem = "fixture",
+            SourceKind = ModelSourceKind.XbxScene,
+            PreparedSkeleton = skeleton,
+            PreparedSkeletonSourceName = sourceName,
+            PreparedSkeletonIsExactThawXen = isExactThawXen
+        };
+
+        var resolved = MeshModelParser.ResolveCompatiblePreparedMeshSkeleton(
+            request, requireThawXen);
+        if (expected)
+            Assert.Same(skeleton, resolved);
+        else
+            Assert.Null(resolved);
     }
 
     [Fact]
@@ -62,6 +177,33 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
                 eligibleEntrySelected: true,
                 skeletonSelected: true,
                 operationActive: true));
+    }
+
+    [Fact]
+    public void GuiPreparedSkeletonRequest_CapturesSkeletonAndProvenanceAtomically()
+    {
+        var skeleton = BuildSkeleton(4);
+        var selection = new XbxSkeletonSelection(
+            "human.ske.xen",
+            skeleton,
+            "chars/human.ske.xen",
+            IsExactThawXen: true);
+
+        var captured = XbxPreparedSkeletonRequest.Create(
+            supportsExplicitXbxSkeleton: true,
+            selection);
+
+        Assert.Same(skeleton, captured.Skeleton);
+        Assert.Equal("chars/human.ske.xen", captured.SourceEntryName);
+        Assert.True(captured.IsExactThawXen);
+        Assert.False(captured.IsExactLaterXen);
+        Assert.False(captured.IsExactLaterPs3);
+        Assert.Equal(default, XbxPreparedSkeletonRequest.Create(
+            supportsExplicitXbxSkeleton: false,
+            selection));
+        Assert.Equal(default, XbxPreparedSkeletonRequest.Create(
+            supportsExplicitXbxSkeleton: true,
+            selection: null));
     }
 
     [Fact]
@@ -185,6 +327,70 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.NotNull(Assert.Single(Assert.Single(document.Meshes).Primitives).Skin);
     }
 
+    [Theory]
+    [InlineData(XbxNativeSkinProfile.LaterXen)]
+    [InlineData(XbxNativeSkinProfile.LaterPs3)]
+    [InlineData(XbxNativeSkinProfile.Psp)]
+    public void LaterNativeSkin_PreflightsUnreferencedPositiveInfluencesBeforeAnyEmission(
+        XbxNativeSkinProfile profile)
+    {
+        var vertices = new[]
+        {
+            CreateVertex(Vector3.Zero, true, weight0: 1f),
+            CreateVertex(Vector3.UnitX, true, weight0: 1f),
+            CreateVertex(Vector3.UnitY, true, weight0: 1f),
+            CreateVertex(Vector3.One, true, joint0: 4, weight0: 1f)
+        };
+        var sector = CreateSector(vertices, [0, 1, 2], isSkinned: true);
+        var scene = new ParsedXbxScene
+        {
+            Materials = [],
+            Links = [],
+            Sectors = [sector],
+            NativeSkinProfile = profile
+        };
+
+        AssertRigidByteParity(scene, BuildSkeleton(4), coordinateScale: 1f);
+    }
+
+    [Theory]
+    [InlineData((int)XbxMeshSkeletonDomain.Legacy, "legacy.ske", false, false, false, true)]
+    [InlineData((int)XbxMeshSkeletonDomain.Legacy, "later.ske.xen", false, true, false, false)]
+    [InlineData((int)XbxMeshSkeletonDomain.ThawXen, "thaw.ske.xen", true, false, false, true)]
+    [InlineData((int)XbxMeshSkeletonDomain.ThawXen, "later.ske.xen", false, true, false, false)]
+    [InlineData((int)XbxMeshSkeletonDomain.LaterXen, "later.ske.xen", false, true, false, true)]
+    [InlineData((int)XbxMeshSkeletonDomain.LaterXen, "thaw.ske.xen", true, false, false, false)]
+    [InlineData((int)XbxMeshSkeletonDomain.LaterXen, "later.ske.ps3", false, true, false, false)]
+    [InlineData((int)XbxMeshSkeletonDomain.LaterPs3, "later.ske.ps3", false, false, true, true)]
+    [InlineData((int)XbxMeshSkeletonDomain.LaterPs3, "later.ske.xen", false, true, false, false)]
+    [InlineData((int)XbxMeshSkeletonDomain.LaterPs3, "thaw.ske.xen", true, false, false, false)]
+    public void PreparedRigCompatibility_KeepsLaterPlatformDomainsDistinct(
+        int domainValue,
+        string sourceName,
+        bool exactThaw,
+        bool exactLater,
+        bool exactLaterPs3,
+        bool expected)
+    {
+        var skeleton = BuildSkeleton(4);
+        var request = new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource("fixture.skin"),
+            FileName = "fixture.skin",
+            OutputStem = "fixture",
+            SourceKind = ModelSourceKind.XbxScene,
+            PreparedSkeleton = skeleton,
+            PreparedSkeletonSourceName = sourceName,
+            PreparedSkeletonIsExactThawXen = exactThaw,
+            PreparedSkeletonIsExactLaterXen = exactLater,
+            PreparedSkeletonIsExactLaterPs3 = exactLaterPs3
+        };
+
+        var domain = (XbxMeshSkeletonDomain)domainValue;
+        var resolved = MeshModelParser.ResolveCompatiblePreparedMeshSkeleton(request, domain);
+        Assert.Equal(expected, ReferenceEquals(skeleton, resolved));
+    }
+
     [Fact]
     public void InvalidDiscardedDegenerateTriangle_DoesNotBlockValidTriangle()
     {
@@ -206,6 +412,41 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         var primitive = Assert.Single(Assert.Single(document.Meshes).Primitives);
         Assert.NotNull(primitive.Skin);
         Assert.Equal(3, primitive.Vertices.Length);
+    }
+
+    [Fact]
+    public void FivePositiveLanesOnGeometricallyDegenerateTriangle_AreNotConstructed()
+    {
+        var discarded = CreateVertex(new Vector3(4f, 0f, 0f), true, weight0: 0.2f);
+        discarded.BoneIndex1 = 1;
+        discarded.BoneIndex2 = 2;
+        discarded.BoneIndex3 = 3;
+        discarded.BoneIndex4 = 4;
+        discarded.BoneWeight1 = 0.2f;
+        discarded.BoneWeight2 = 0.2f;
+        discarded.BoneWeight3 = 0.2f;
+        discarded.BoneWeight4 = 0.2f;
+        var vertices = new[]
+        {
+            CreateVertex(Vector3.Zero, true, weight0: 1f),
+            CreateVertex(Vector3.UnitX, true, weight0: 1f),
+            CreateVertex(Vector3.UnitY, true, weight0: 1f),
+            CreateVertex(new Vector3(2f, 0f, 0f), false),
+            CreateVertex(new Vector3(3f, 0f, 0f), false),
+            discarded
+        };
+        var scene = CreateScene(CreateSector(
+            vertices,
+            [0, 1, 2, 3, 4, 5],
+            isSkinned: true));
+
+        var document = BuildDocument(scene, BuildSkeleton(5));
+
+        Assert.Single(document.Skeletons);
+        Assert.Equal(1, document.TriangleCount);
+        var primitive = Assert.Single(Assert.Single(document.Meshes).Primitives);
+        var skin = Assert.IsType<ModelSkinBinding>(primitive.Skin);
+        Assert.Equal(3, skin.Influences.Length);
     }
 
     [Fact]
@@ -356,6 +597,52 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
     }
 
     [CorpusFact]
+    public void RealThawXenPigeon_PreparedRigRequiresExactSourceProvenance()
+    {
+        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
+        var skinPath = Path.Combine(
+            paths.SampleBuildsDir!, ThawX360Build,
+            "Compressed", "Worlds", "worldZones", "z_sv2", "z_sv2ped.pak",
+            "models", "animals", "anl_pigeon", "anl_pigeon.skin.skin.xen");
+        var skeletonPath = Path.Combine(
+            paths.SampleBuildsDir!, ThawX360Build,
+            "Compressed", "Worlds", "worldZones", "z_sv2", "z_sv2.pak",
+            "anl_pigeon.ske.xen");
+        Assert.SkipWhen(!File.Exists(skinPath) || !File.Exists(skeletonPath),
+            "THAW Xbox 360 pigeon skin/skeleton fixtures are unavailable");
+
+        var skeleton = SkeletonAssetLoader.Parse(
+            Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
+        var rigid = ParseReal(skinPath, skeletonPath: null);
+        var authorized = ParseReal(
+            skinPath,
+            skeletonPath: null,
+            preparedSkeleton: skeleton,
+            preparedSkeletonSourceName: Path.GetFileName(skeletonPath),
+            preparedSkeletonIsExactThawXen: true);
+
+        Assert.Equal(45, authorized.TriangleCount);
+        Assert.Equal(4, Assert.Single(authorized.Skeletons).Bones.Count);
+        Assert.Single(authorized.Meshes.SelectMany(static mesh => mesh.Primitives),
+            static primitive => primitive.Skin != null);
+
+        var rigidBytes = new GltfModelExporter().BuildGlbBytes(rigid).GlbBytes;
+        foreach (var rejected in new[]
+                 {
+                     ParseReal(skinPath, null, skeleton),
+                     ParseReal(skinPath, null, skeleton, "later.ske.xen", false),
+                     ParseReal(skinPath, null, skeleton, "legacy.ske.xbx", false),
+                     ParseReal(skinPath, null, skeleton, "rig.ske.ps3", true)
+                 })
+        {
+            Assert.Empty(rejected.Skeletons);
+            Assert.Equal(
+                rigidBytes,
+                new GltfModelExporter().BuildGlbBytes(rejected).GlbBytes);
+        }
+    }
+
+    [CorpusFact]
     public void RealThawWpcPigeon_WithExplicitGcPigeonSkeletonEmitsSkin()
     {
         var skinPath = paths.FindSampleFile(ThawPcBuild, "anl_pigeon.skin.wpc");
@@ -433,6 +720,55 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.Equal(46, glb.LogicalMeshes
             .SelectMany(mesh => mesh.Primitives)
             .Sum(primitive => primitive.GetVertexAccessor("POSITION").Count));
+    }
+
+    [CorpusFact]
+    public void RealProjectEightPs3Pigeon_ExplicitExactRigEmitsNativeSkin()
+    {
+        Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
+        var root = Path.Combine(paths.SampleBuildsDir!, P8Ps3Build, "PS3_GAME", "USRDIR", "DATA");
+        var skinPath = Path.Combine(root, "MODELS", "ANIMALS", "anl_pigeon.skin.ps3");
+        var skeletonPath = Path.Combine(root, "ZONES", "global.pak", "anl_pigeon.ske.ps3");
+        Assert.SkipWhen(!File.Exists(skinPath) || !File.Exists(skeletonPath),
+            "Project 8 PS3 pigeon skin/VRAM/rig fixtures are unavailable");
+
+        var rigid = ParseReal(skinPath, skeletonPath: null);
+        var direct = ParseReal(skinPath, skeletonPath);
+        Assert.Empty(rigid.Skeletons);
+        var skeleton = Assert.Single(direct.Skeletons);
+        Assert.Equal(8, skeleton.Bones.Count);
+        Assert.Equal(334, direct.TriangleCount);
+        Assert.Equal(rigid.TriangleCount, direct.TriangleCount);
+        Assert.All(direct.Meshes.SelectMany(static mesh => mesh.Primitives),
+            static primitive =>
+            {
+                Assert.NotNull(primitive.Skin);
+                Assert.Equal(primitive.Vertices.Length, primitive.Skin!.Influences.Length);
+            });
+        AssertRestPoseIdentity(direct, skeleton);
+
+        var parsedSkeleton = SkeletonAssetLoader.Parse(
+            Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
+        var prepared = ParseReal(
+            skinPath,
+            skeletonPath: null,
+            preparedSkeleton: parsedSkeleton,
+            preparedSkeletonSourceName: Path.GetFileName(skeletonPath),
+            preparedSkeletonIsExactLaterPs3: true);
+        var rejectedXenProvenance = ParseReal(
+            skinPath,
+            skeletonPath: null,
+            preparedSkeleton: parsedSkeleton,
+            preparedSkeletonSourceName: "anl_pigeon.ske.xen",
+            preparedSkeletonIsExactLaterXen: true);
+
+        var exporter = new GltfModelExporter();
+        Assert.Equal(
+            exporter.BuildGlbBytes(direct).GlbBytes,
+            exporter.BuildGlbBytes(prepared).GlbBytes);
+        Assert.Equal(
+            exporter.BuildGlbBytes(rigid).GlbBytes,
+            exporter.BuildGlbBytes(rejectedXenProvenance).GlbBytes);
     }
 
     [CorpusFact]
@@ -520,7 +856,11 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
     private static ModelDocument ParseReal(
         string skinPath,
         string? skeletonPath,
-        Ps2Skeleton? preparedSkeleton = null)
+        Ps2Skeleton? preparedSkeleton = null,
+        string? preparedSkeletonSourceName = null,
+        bool preparedSkeletonIsExactThawXen = false,
+        bool preparedSkeletonIsExactLaterXen = false,
+        bool preparedSkeletonIsExactLaterPs3 = false)
     {
         return new MeshModelParser().Parse(new MeshImportRequest
         {
@@ -529,7 +869,11 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             OutputStem = "Anl_Pigeon",
             SourceKind = ModelSourceKind.XbxScene,
             SkeletonPath = skeletonPath,
-            PreparedSkeleton = preparedSkeleton
+            PreparedSkeleton = preparedSkeleton,
+            PreparedSkeletonSourceName = preparedSkeletonSourceName,
+            PreparedSkeletonIsExactThawXen = preparedSkeletonIsExactThawXen,
+            PreparedSkeletonIsExactLaterXen = preparedSkeletonIsExactLaterXen,
+            PreparedSkeletonIsExactLaterPs3 = preparedSkeletonIsExactLaterPs3
         });
     }
 

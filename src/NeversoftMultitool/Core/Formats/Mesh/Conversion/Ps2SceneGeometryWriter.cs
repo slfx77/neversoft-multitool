@@ -103,25 +103,76 @@ internal static class Ps2SceneGeometryWriter
         ModelDocument document,
         Ps2GeomScene scene,
         MeshChecksumTextureResolver? textureProvider,
-        Ps2Tex0ChecksumResolver? tex0Resolver)
+        Ps2Tex0ChecksumResolver? tex0Resolver,
+        int materialStartIndex = 0,
+        string? namePrefix = null,
+        NativeRenderMetadata? primitiveMetadata = null,
+        string? textureNamePrefix = null) =>
+        PopulatePs2GeomCore(
+            document,
+            scene,
+            textureProvider,
+            tex0Resolver,
+            materialStartIndex,
+            namePrefix,
+            primitiveMetadata,
+            textureNamePrefix,
+            CancellationToken.None);
+
+    internal static void PopulatePs2GeomCancellable(
+        ModelDocument document,
+        Ps2GeomScene scene,
+        MeshChecksumTextureResolver? textureProvider,
+        Ps2Tex0ChecksumResolver? tex0Resolver,
+        int materialStartIndex,
+        string? namePrefix,
+        NativeRenderMetadata? primitiveMetadata,
+        string? textureNamePrefix,
+        CancellationToken cancellationToken) =>
+        PopulatePs2GeomCore(
+            document,
+            scene,
+            textureProvider,
+            tex0Resolver,
+            materialStartIndex,
+            namePrefix,
+            primitiveMetadata,
+            textureNamePrefix,
+            cancellationToken);
+
+    private static void PopulatePs2GeomCore(
+        ModelDocument document,
+        Ps2GeomScene scene,
+        MeshChecksumTextureResolver? textureProvider,
+        Ps2Tex0ChecksumResolver? tex0Resolver,
+        int materialStartIndex,
+        string? namePrefix,
+        NativeRenderMetadata? primitiveMetadata,
+        string? textureNamePrefix,
+        CancellationToken cancellationToken)
     {
+        if (materialStartIndex < 0 || materialStartIndex > document.Materials.Count)
+            throw new ArgumentOutOfRangeException(nameof(materialStartIndex));
+
+        var prefix = namePrefix ?? string.Empty;
         for (var leafIndex = 0; leafIndex < scene.Leaves.Count; leafIndex++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var leaf = scene.Leaves[leafIndex];
             if (leaf.Vertices.Length < 3)
                 continue;
 
-            var materialIndex = leafIndex < document.Materials.Count
-                ? leafIndex
+            var materialIndex = materialStartIndex + leafIndex < document.Materials.Count
+                ? materialStartIndex + leafIndex
                 : ModelDocumentGeometryAdapter.AddMaterial(document,
-                    new RenderMaterial { Name = $"leaf_{leafIndex:D5}" });
+                    new RenderMaterial { Name = $"{prefix}leaf_{leafIndex:D5}" });
             Ps2MaterialWriter.ApplyPs2GeomMaterial(document, document.Materials[materialIndex], leaf, textureProvider,
-                tex0Resolver);
+                tex0Resolver, textureNamePrefix: textureNamePrefix);
 
-            var mesh = new ModelMesh { Name = $"leaf_{leafIndex:D5}" };
+            var mesh = new ModelMesh { Name = $"{prefix}leaf_{leafIndex:D5}" };
             var alphaMode = Ps2GeomRenderSemantics.ClassifyWorldzoneAlphaMode(leaf);
             var preserveVertexAlpha = ShouldPreservePs2GeomVertexAlpha(leaf, alphaMode);
-            AddPs2StripPrimitive(
+            var primitive = AddPs2StripPrimitive(
                 mesh,
                 "strip",
                 materialIndex,
@@ -130,6 +181,8 @@ internal static class Ps2SceneGeometryWriter
                 null,
                 preserveVertexAlpha,
                 false);
+            if (primitive != null && primitiveMetadata != null)
+                primitive.NativeMetadata.Add(primitiveMetadata);
             ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh);
         }
 

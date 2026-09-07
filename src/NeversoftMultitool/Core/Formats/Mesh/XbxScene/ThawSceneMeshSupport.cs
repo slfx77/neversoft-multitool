@@ -179,7 +179,7 @@ internal static class ThawSceneMeshSupport
         };
     }
 
-    private static uint ConvertThawAddressMode(uint mode)
+    internal static uint ConvertThawAddressMode(uint mode)
     {
         // THAW PC stores pass addressing as packed 16-bit fields where 0 is
         // wrap and 1 is clamp. Normalize to the D3D-style values used by the

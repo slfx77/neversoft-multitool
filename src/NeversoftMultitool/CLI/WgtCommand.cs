@@ -5,14 +5,14 @@ using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Inspection-only JSON export for source-proven compiled WGT version-1 metadata.</summary>
+/// <summary>Inspection-only JSON export for supported source-proven compiled WGT metadata.</summary>
 public static class WgtCommand
 {
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a compiled v1 .wgt.ps2/.wgt.xbx file or directory"
+            Description = "Path to a compiled v1/v2 .wgt.ps2 or v1 .wgt.xbx file or directory"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
@@ -26,7 +26,7 @@ public static class WgtCommand
 
         var command = new Command(
             "wgt",
-            "Inspect compiled PS2/Xbox WGT v1 mesh-scaling metadata as JSON (does not alter geometry)");
+            "Inspect compiled PS2 WGT v1/v2 or Xbox WGT v1 mesh-scaling metadata as JSON (does not alter geometry)");
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
@@ -97,7 +97,8 @@ public static class WgtCommand
                     var platformName = platform == CutsceneWeightMapPlatform.Ps2 ? "PS2" : "Xbox";
                     AnsiConsole.MarkupLine(
                         $"  [green]{Markup.Escape(Path.GetFileName(file))}[/]: " +
-                        $"platform={platformName} vertices={document.Vertices.Length}");
+                        $"platform={platformName} version={document.Version} " +
+                        $"vertices={document.Vertices.Length}");
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

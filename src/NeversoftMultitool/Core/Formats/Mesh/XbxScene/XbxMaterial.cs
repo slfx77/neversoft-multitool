@@ -1,4 +1,5 @@
 using System.Numerics;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -19,4 +20,15 @@ public sealed class XbxMaterial
     public float SpecularPower { get; init; }
     public Vector3 SpecularColor { get; init; }
     public required XbxPass[] Passes { get; init; }
+
+    /// <summary>
+    ///     Raw, metadata-only THAW Xbox 360 v3 material state. Render-facing
+    ///     <see cref="Passes" /> contains only the proven source-slot-zero base;
+    ///     later role-zero passes, auxiliary GPU roles, and unproved packed
+    ///     fields remain here.
+    /// </summary>
+    public ThawXenV3MaterialInfo? ThawXenV3 { get; init; }
+
+    /// <summary>Native PSP GE registers; never interpret these as Xbox pass blend modes.</summary>
+    public PspGeMaterialInfo? PspGe { get; init; }
 }

@@ -29,6 +29,17 @@ public sealed class Ps2VramAllocatorTests
     }
 
     [Fact]
+    public void BuildMapping_OutOfRangeMipCount_ReturnsEmpty()
+    {
+        var data = CreateVersion3Texture(
+            tw: 0, th: 0, psm: 0, cpsm: 0, payloadBytes: 4, mxl: 13);
+
+        var mapping = Ps2VramAllocator.BuildMapping(data);
+
+        Assert.Empty(mapping);
+    }
+
+    [Fact]
     public void BuildMapping_TruncatedGroupHeader_ReturnsEmpty()
     {
         var data = new byte[16];
@@ -58,7 +69,7 @@ public sealed class Ps2VramAllocatorTests
     }
 
     private static byte[] CreateVersion3Texture(
-        uint tw, uint th, uint psm, uint cpsm, int payloadBytes)
+        uint tw, uint th, uint psm, uint cpsm, int payloadBytes, uint mxl = 0)
     {
         var data = new byte[48 + payloadBytes];
         BinaryPrimitives.WriteUInt32LittleEndian(data, 3); // version
@@ -71,7 +82,7 @@ public sealed class Ps2VramAllocatorTests
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32), th);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(36), psm);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(40), cpsm);
-        // MXL at offset 44 remains zero.
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(44), mxl);
         return data;
     }
 }

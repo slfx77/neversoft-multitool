@@ -80,7 +80,10 @@ internal static class PsxSkyDomeClassifier
     internal static Result? Classify(PsxMeshFile levelMesh, PsxMeshFile bank, TrgFile? trg)
     {
         var skyColor = FindSkyColor(trg);
-        var fromTrg = ClassifyFromTrg(bank, trg);
+        var fromTrg = ClassifyFromTrg(
+            bank,
+            trg,
+            includeColocatedDistantBackdrops: true);
         if (fromTrg != null)
             return fromTrg with { SkyColor = skyColor };
 
@@ -92,9 +95,31 @@ internal static class PsxSkyDomeClassifier
             : new Result(geometric, null, skyColor, EmptyLayerOrder);
     }
 
+    /// <summary>
+    ///     Classifies only bank objects explicitly named by a TRG
+    ///     <c>BackgroundCreate</c> command. This deliberately excludes both the
+    ///     geometric fallback and the co-located flag-0x2000 repair used for an
+    ///     owning level's ordinary bank. It is the fail-closed path for a donor
+    ///     bank selected from another AUTOEXEC entry, where neither heuristic
+    ///     is evidence that an unregistered donor object belongs to this level.
+    /// </summary>
+    internal static Result? ClassifyExplicitRegistrationsOnly(PsxMeshFile bank, TrgFile? trg)
+    {
+        var fromTrg = ClassifyFromTrg(
+            bank,
+            trg,
+            includeColocatedDistantBackdrops: false);
+        return fromTrg == null
+            ? null
+            : fromTrg with { SkyColor = FindSkyColor(trg) };
+    }
+
     private static readonly Dictionary<int, int> EmptyLayerOrder = [];
 
-    private static Result? ClassifyFromTrg(PsxMeshFile bank, TrgFile? trg)
+    private static Result? ClassifyFromTrg(
+        PsxMeshFile bank,
+        TrgFile? trg,
+        bool includeColocatedDistantBackdrops)
     {
         if (trg == null)
             return null;
@@ -120,7 +145,9 @@ internal static class PsxSkyDomeClassifier
         if (indices == null)
             return null;
 
-        var claimed = ClaimColocatedDistantBackdrops(bank, indices);
+        var claimed = includeColocatedDistantBackdrops
+            ? ClaimColocatedDistantBackdrops(bank, indices)
+            : [];
 
         // A claimed backdrop has no 0xAB record, so its rank is not measured. It
         // paints IN FRONT of every registered layer: the engine draws it as

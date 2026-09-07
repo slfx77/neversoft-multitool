@@ -18,16 +18,18 @@ public static class Ps1TextureDecoder
     /// </summary>
     public static byte[]? Extract4BitTexture(BinaryReader reader, PsxTextureHeader header,
         List<PsxPalette> palette4Bit,
-        bool preserveRuntimeSemiTransparency = false)
+        bool preserveRuntimeSemiTransparency = false,
+        bool allowMissingFinalAlignment = false)
     {
         if (header.Width <= 0 || header.Height <= 0)
             return null;
 
         var padWidth = (header.Width + 0x3) & ~0x3;
         padWidth >>= 1;
-        var realLen = padWidth * header.Height + GetPaddingAmount(header, padWidth);
+        var pixelLength = padWidth * header.Height;
+        var realLen = pixelLength + GetPaddingAmount(header, padWidth);
         var palIndices = reader.ReadBytes(realLen);
-        if (palIndices.Length != realLen)
+        if (!HasCompletePayload(reader, palIndices.Length, pixelLength, realLen, allowMissingFinalAlignment))
             return null;
 
         // Find matching palette
@@ -79,15 +81,17 @@ public static class Ps1TextureDecoder
     /// </summary>
     public static byte[]? Extract8BitTexture(BinaryReader reader, PsxTextureHeader header,
         List<PsxPalette> palette8Bit,
-        bool preserveRuntimeSemiTransparency = false)
+        bool preserveRuntimeSemiTransparency = false,
+        bool allowMissingFinalAlignment = false)
     {
         if (header.Width <= 0 || header.Height <= 0)
             return null;
 
         var padWidth = (header.Width + 0x1) & ~0x1;
-        var realLen = padWidth * header.Height + GetPaddingAmount(header, padWidth);
+        var pixelLength = padWidth * header.Height;
+        var realLen = pixelLength + GetPaddingAmount(header, padWidth);
         var palIndices = reader.ReadBytes(realLen);
-        if (palIndices.Length != realLen)
+        if (!HasCompletePayload(reader, palIndices.Length, pixelLength, realLen, allowMissingFinalAlignment))
             return null;
 
         // Find matching palette
@@ -131,6 +135,17 @@ public static class Ps1TextureDecoder
         }
 
         return null;
+    }
+
+    private static bool HasCompletePayload(BinaryReader reader, int actualLength, int pixelLength,
+        int alignedLength, bool allowMissingFinalAlignment)
+    {
+        // Shipped PS1/N-Gage bits.psx ends immediately after its final texel row.
+        // Only a library caller that knows this is the last physical record may
+        // omit the complete alignment gap. Missing texels or partial gaps fail.
+        return actualLength == alignedLength ||
+               allowMissingFinalAlignment && actualLength == pixelLength &&
+               reader.BaseStream.Position == reader.BaseStream.Length;
     }
 
     private static byte[] BuildRuntimePaletteAlpha(ushort[] colors)

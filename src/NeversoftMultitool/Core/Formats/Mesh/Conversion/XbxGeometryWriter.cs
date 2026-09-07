@@ -1,6 +1,7 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using ParsedXbxScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 
@@ -79,7 +80,10 @@ internal static class XbxGeometryWriter
                 var influences = skeletonIndex.HasValue && sector.IsSkinned
                     ? new List<ModelBoneInfluences>()
                     : null;
-                AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale);
+                var reverseWinding = document.Materials[materialIndex].NativeMetadata
+                    .OfType<PspGeMaterialRenderMetadata>()
+                    .Any(static metadata => metadata.State is { CullEnable: 1, CullMode: 1 });
+                AddXbxTriangles(vertices, indices, influences, xbxMesh, coordinateScale, reverseWinding);
 
                 var skin = influences is { Count: > 0 }
                     ? new ModelSkinBinding
@@ -183,6 +187,27 @@ internal static class XbxGeometryWriter
         MeshChecksumTextureResolver? textureProvider,
         string? textureNamePrefix)
     {
+        if (material.PspGe is { } psp)
+        {
+            ApplyPspGeMaterial(document, renderMaterial, material, psp, textureProvider, textureNamePrefix);
+            return;
+        }
+
+        if (material.ThawXenV3 != null)
+        {
+            // +0x0D is the only v3 header render flag independently matched
+            // against the Windows twin. Keep the legacy material defaults out
+            // of this exact profile.
+            renderMaterial.DoubleSided = !material.SingleSided;
+            RegisterPass0Texture(
+                document,
+                renderMaterial,
+                material,
+                textureProvider,
+                textureNamePrefix);
+            return;
+        }
+
         var (textureAlphaMode, bakeApplied) =
             RegisterPass0Texture(document, renderMaterial, material, textureProvider, textureNamePrefix);
 
@@ -210,6 +235,61 @@ internal static class XbxGeometryWriter
                 ? material.AlphaCutoff / 255f
                 : 0.5f;
         }
+    }
+
+    private static void ApplyPspGeMaterial(
+        ModelDocument document,
+        RenderMaterial renderMaterial,
+        XbxMaterial material,
+        PspGeMaterialInfo state,
+        MeshChecksumTextureResolver? textureProvider,
+        string? textureNamePrefix)
+    {
+        renderMaterial.DoubleSided = state.CullEnable != 1 || state.CullMode is not (0 or 1);
+        // A GE alpha-test reference does nothing while command 0x22 disables
+        // the test. Do not let an image histogram or Xbox pass defaults turn
+        // these authored opaque draws into MASK/BLEND materials.
+        if (state.AlphaBlendEnable == 1 && state.Blend == 0x32)
+            renderMaterial.AlphaMode = ModelAlphaMode.Blend;
+        else if (state.AlphaBlendEnable == 0 && state.AlphaTestEnable == 1
+                 && PspGeMaterialRenderMetadata.IsPortableAlphaTest(state.AlphaTest))
+        {
+            renderMaterial.AlphaMode = ModelAlphaMode.Mask;
+            renderMaterial.AlphaCutoff = ((state.AlphaTest!.Value >> 8) & 0xFF) / 255f;
+        }
+
+        var textureChecksum = material.Passes.Length > 0 ? material.Passes[0].TextureChecksum : (uint?)null;
+        var metadata = new PspGeMaterialRenderMetadata(material.Checksum, textureChecksum, state);
+        if (textureChecksum is > 0 && textureProvider?.Invoke(textureChecksum.Value) is { Length: > 0 } png)
+        {
+            // Raw embedded pixels: no Xbox overlay compositor, framebuffer
+            // blend bake, alpha scaling, or RGB-double texture modification.
+            var textureIndex = ModelDocumentGeometryAdapter.AddTexture(
+                document,
+                (textureNamePrefix ?? string.Empty) + $"psp_tex_{textureChecksum.Value:X8}",
+                png,
+                textureChecksum,
+                (state.TextureWrap.GetValueOrDefault() & 1) != 0
+                    ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
+                (state.TextureWrap.GetValueOrDefault() & 0x100) != 0
+                    ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
+                distinguishChecksumVariantsByContent: true,
+                distinguishChecksumVariantsByName: textureNamePrefix != null);
+            metadata = metadata with { BaseTextureDecoded = true };
+            if (state.TextureEnable == 1 && state.MapMode is { } mapMode && (mapMode & 3) == 0
+                                         && !metadata.TextureFunctionUnapplied)
+            {
+                renderMaterial.TextureIndex = textureIndex;
+                metadata = metadata with { BaseTextureBound = true };
+            }
+        }
+
+        // Standalone writer callers need the same metadata as MeshModelParser.
+        var metadataIndex = renderMaterial.NativeMetadata.FindIndex(static item => item is PspGeMaterialRenderMetadata);
+        if (metadataIndex < 0)
+            renderMaterial.NativeMetadata.Add(metadata);
+        else
+            renderMaterial.NativeMetadata[metadataIndex] = metadata;
     }
 
     /// <summary>
@@ -244,10 +324,11 @@ internal static class XbxGeometryWriter
         // portable alpha approximation.
         var finalPng = pngBytes;
         var composited = 0;
-        if (material.Passes.Length > 1)
+        if (material.Passes.Length > 1 && material.ThawXenV3 == null)
             (finalPng, composited) = XbxPassCompositor.CompositeOverlays(material, finalPng, textureProvider);
 
-        var bakeApplied = XbxPassCompositor.IsFramebufferBakeMode(pass.BlendMode);
+        var bakeApplied = material.ThawXenV3 == null
+                          && XbxPassCompositor.IsFramebufferBakeMode(pass.BlendMode);
         if (bakeApplied)
         {
             finalPng = XbxPassCompositor.ApplyFramebufferBlendBake(finalPng, pass.BlendMode, pass.FixedAlpha);
@@ -296,13 +377,30 @@ internal static class XbxGeometryWriter
         List<int> indices,
         List<ModelBoneInfluences>? influences,
         XbxMesh mesh,
-        float coordinateScale)
+        float coordinateScale,
+        bool reverseWinding)
     {
         foreach (var (i0, i1, i2) in EnumerateTriangleIndices(mesh))
         {
-            var v0 = MakeXbxVertex(mesh.Vertices[i0], coordinateScale);
-            var v1 = MakeXbxVertex(mesh.Vertices[i1], coordinateScale);
-            var v2 = MakeXbxVertex(mesh.Vertices[i2], coordinateScale);
+            // PSPSDK sceGuFrontFace(GU_CW) writes GE 9B=1. glTF front faces
+            // are CCW, and PSP decoding's (x,z,-y) basis has determinant +1.
+            // Reverse after strip alternation, carrying every vertex channel
+            // and skin influence with its corner. Never alter disabled draws.
+            var source0 = mesh.Vertices[i0];
+            var source1 = mesh.Vertices[reverseWinding ? i2 : i1];
+            var source2 = mesh.Vertices[reverseWinding ? i1 : i2];
+            if (influences != null
+                && ModelDocumentGeometryAdapter.IsDegenerate(
+                    source0.Position,
+                    source1.Position,
+                    source2.Position))
+            {
+                continue;
+            }
+
+            var v0 = MakeXbxVertex(source0, coordinateScale);
+            var v1 = MakeXbxVertex(source1, coordinateScale);
+            var v2 = MakeXbxVertex(source2, coordinateScale);
             if (influences == null)
             {
                 ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, v0, v1, v2);
@@ -311,9 +409,9 @@ internal static class XbxGeometryWriter
             {
                 ModelDocumentGeometryAdapter.AddSkinnedTriangle(
                     vertices, indices, influences,
-                    v0, MakeXbxSkinInfluence(mesh.Vertices[i0]),
-                    v1, MakeXbxSkinInfluence(mesh.Vertices[i1]),
-                    v2, MakeXbxSkinInfluence(mesh.Vertices[i2]));
+                    v0, MakeXbxSkinInfluence(source0),
+                    v1, MakeXbxSkinInfluence(source1),
+                    v2, MakeXbxSkinInfluence(source2));
             }
         }
     }
@@ -360,6 +458,24 @@ internal static class XbxGeometryWriter
             BitConverter.SingleToInt32Bits(coordinateScale) != BitConverter.SingleToInt32Bits(1f))
             return false;
 
+        if (scene.NativeSkinProfile is XbxNativeSkinProfile.LaterXen
+            or XbxNativeSkinProfile.LaterPs3
+            or XbxNativeSkinProfile.Psp)
+        {
+            // Later Xen/PS3 and PSP palettes are raw rig indices. Validate the
+            // complete decoded source before publishing a single skin binding:
+            // one positive out-of-range influence makes the whole document fall
+            // back to the established rigid output.
+            foreach (var vertex in scene.Sectors
+                         .Where(static sector => sector.IsSkinned)
+                         .SelectMany(static sector => sector.Meshes)
+                         .SelectMany(static mesh => mesh.Vertices))
+            {
+                if (!HasValidInfluences(vertex, skeleton.Bones.Length))
+                    return false;
+            }
+        }
+
         var hasSkinnedTriangle = false;
         foreach (var sector in scene.Sectors)
         {
@@ -401,23 +517,30 @@ internal static class XbxGeometryWriter
         if (!vertex.HasSkinData)
             return true;
 
-        var joints = new[]
+        Span<int> joints = stackalloc int[]
         {
-            vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3
+            vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3,
+            vertex.BoneIndex4, vertex.BoneIndex5, vertex.BoneIndex6, vertex.BoneIndex7
         };
-        var weights = new[]
+        Span<float> weights = stackalloc float[]
         {
-            vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, vertex.BoneWeight3
+            vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, vertex.BoneWeight3,
+            vertex.BoneWeight4, vertex.BoneWeight5, vertex.BoneWeight6, vertex.BoneWeight7
         };
         var totalWeight = 0d;
+        var positiveCount = 0;
         for (var i = 0; i < weights.Length; i++)
         {
             var weight = weights[i];
             if (!float.IsFinite(weight) || weight < 0f)
                 return false;
             totalWeight += weight;
-            if (weight > 0f && (joints[i] < 0 || joints[i] >= jointCount))
-                return false;
+            if (weight > 0f)
+            {
+                positiveCount++;
+                if (positiveCount > 4 || joints[i] < 0 || joints[i] >= jointCount)
+                    return false;
+            }
         }
 
         return double.IsFinite(totalWeight) && totalWeight > 0d;
@@ -428,22 +551,40 @@ internal static class XbxGeometryWriter
         if (!vertex.HasSkinData)
             return ModelBoneInfluences.Single(0);
 
-        var weights = new[]
+        Span<float> sourceWeights = stackalloc float[]
         {
-            vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, vertex.BoneWeight3
+            vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, vertex.BoneWeight3,
+            vertex.BoneWeight4, vertex.BoneWeight5, vertex.BoneWeight6, vertex.BoneWeight7
         };
-        var joints = new[]
+        Span<int> sourceJoints = stackalloc int[]
         {
-            vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3
+            vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3,
+            vertex.BoneIndex4, vertex.BoneIndex5, vertex.BoneIndex6, vertex.BoneIndex7
         };
-        var totalWeight = weights.Sum(static weight => (double)weight);
-        for (var i = 0; i < weights.Length; i++)
+        Span<float> weights = stackalloc float[4];
+        Span<int> joints = stackalloc int[4];
+        weights.Clear();
+        joints.Clear();
+        var totalWeight = 0d;
+        var compactIndex = 0;
+        for (var i = 0; i < sourceWeights.Length; i++)
         {
-            if (weights[i] > 0f)
-                weights[i] = (float)(weights[i] / totalWeight);
-            else
-                joints[i] = 0;
+            if (sourceWeights[i] <= 0f)
+                continue;
+            if (compactIndex == weights.Length)
+            {
+                throw new InvalidDataException(
+                    "A skinned vertex has more than four positive bone influences");
+            }
+
+            joints[compactIndex] = sourceJoints[i];
+            weights[compactIndex] = sourceWeights[i];
+            totalWeight += sourceWeights[i];
+            compactIndex++;
         }
+
+        for (var i = 0; i < compactIndex; i++)
+            weights[i] = (float)(weights[i] / totalWeight);
 
         return new ModelBoneInfluences(
             joints[0], joints[1], joints[2], joints[3],
@@ -452,10 +593,12 @@ internal static class XbxGeometryWriter
 
     private static ModelVertex MakeXbxVertex(XbxVertex vertex, float coordinateScale)
     {
-        // Vertex colours are decoded at /128 (raw 128 = neutral 1.0, up to ~2.0
-        // overbright — the D3D MODULATE2X-family convention). Pass them through
-        // UNCLAMPED: clamping here crushed every overbright highlight and
-        // darkened THAW/THUG2 scenes wherever authored shading sat below 128.
+        // Legacy Xbox/THAW vertex colours use 128 as neutral 1.0 and can reach
+        // roughly 2.0 overbright under the D3D MODULATE2X-family convention.
+        // P8/PG's later AARRGGBB stream uses ordinary 8-bit UNORM. Pass either range
+        // through UNCLAMPED: clamping here crushed every legacy overbright
+        // highlight and darkened THAW/THUG2 scenes wherever authored shading sat
+        // below 128.
         // The glTF exporter's out-of-range gate routes such meshes to the
         // overbright vertex layout (portable COLOR_0 clamped + raw values in
         // the _PSX_COLOR_0 float attribute), and the .blend path preserves the

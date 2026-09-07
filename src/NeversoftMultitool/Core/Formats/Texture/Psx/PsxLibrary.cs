@@ -127,11 +127,13 @@ public static class PsxLibrary
 
                 if (header.PalSize == 16)
                 {
-                    pixels = Ps1TextureDecoder.Extract4BitTexture(reader, header, palette4Bit);
+                    pixels = Ps1TextureDecoder.Extract4BitTexture(reader, header, palette4Bit,
+                        allowMissingFinalAlignment: i == numActualTex - 1);
                 }
                 else if (header.PalSize == 256)
                 {
-                    pixels = Ps1TextureDecoder.Extract8BitTexture(reader, header, palette8Bit);
+                    pixels = Ps1TextureDecoder.Extract8BitTexture(reader, header, palette8Bit,
+                        allowMissingFinalAlignment: i == numActualTex - 1);
                 }
                 else if (header.PalSize == 65536)
                 {

@@ -1,9 +1,12 @@
 ﻿using System.CommandLine;
 using System.Diagnostics;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -14,7 +17,7 @@ public static class MeshCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a supported mesh file or directory"
+            Description = "Path to a supported mesh file, authored PSP .cut.psp/.pak.psp archive, or directory"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
@@ -28,8 +31,11 @@ public static class MeshCommand
         var skeletonOption = new Option<string?>("--ske")
         {
             Description =
-                "Skeleton file or directory for PS2, Xbox, PC, and GameCube skin weights " +
-                "when compatible"
+                "Skeleton file or directory for PS2, Xbox, PC, GameCube, and exact THAW " +
+                "Xbox 360 skin weights when compatible; Project 8/Proving Ground Xbox 360 " +
+                "skins require one explicitly named exact .ske.xen file, and Project 8 PS3 " +
+                "skins require one explicitly named exact .ske.ps3 file; .cut.psp/.pak.psp inputs use " +
+                "their authored archive-local skeletons and reject this option"
         };
         var ddxOption = new Option<string?>("--ddx")
         {
@@ -75,8 +81,9 @@ public static class MeshCommand
                 "Include a proven collision surface in supported level exports (inline PSX-lineage "
                 + "level faces, THPS3 BSP triangle flags, exact-stem COL, authored THPS2X "
                 + "DDM/PSX pairs, or structurally bound NGC pools including unique typed PAK "
-                + "peers). Off by default; ambiguous, malformed, and structurally incompatible "
-                + "sources are ignored."
+                + "peers). Strictly gated world-scale N64 inputs can also expose their inline "
+                + "collision/trigger surfaces. Off by default; ambiguous, malformed, and "
+                + "structurally incompatible sources are ignored."
         };
         var n64AnimationsOption = new Option<bool>("--n64-animations")
         {
@@ -86,6 +93,18 @@ public static class MeshCommand
                 + "(use --n64-animation <n> to pick individual slots); direct tween endings default "
                 + "to the PSX CycleAnim export policy, selectable with --one-shot, while N64 timing "
                 + "and loop/clamp behavior remain unproven."
+        };
+        var pspCutAnimationsOption = new Option<bool>("--psp-cut-animations")
+        {
+            Description = "For a physical Remix .cut.psp, embed every authored skin's exact camera-segment clips. "
+                + "Each segment is rebased to a local timeline; this does not stitch a cinematic. Off by default."
+        };
+        var pspCutAnimationOption = new Option<int[]>("--psp-cut-animation")
+        {
+            Description = "For a physical Remix .cut.psp, embed selected numeric camera segments for their exact "
+                + "skin/rig owners. Missing object slots remain absent. Repeat to select several segments.",
+            Arity = ArgumentArity.OneOrMore,
+            AllowMultipleArgumentsPerToken = true
         };
         var n64AnimationOption = new Option<int[]>("--n64-animation")
         {
@@ -142,6 +161,8 @@ public static class MeshCommand
         command.Options.Add(psxLightOption);
         command.Options.Add(collisionOverlayOption);
         command.Options.Add(n64AnimationsOption);
+        command.Options.Add(pspCutAnimationsOption);
+        command.Options.Add(pspCutAnimationOption);
         command.Options.Add(n64AnimationOption);
         command.Options.Add(oneShotOption);
         command.Options.Add(gbaAnimationsOption);
@@ -170,7 +191,12 @@ public static class MeshCommand
                 parseResult.GetValue(gbaAnimationsOption),
                 parseResult.GetValue(gbaAnimationOption) is { Length: > 0 } gbaSelected
                     ? gbaSelected
-                    : null);
+                    : null)
+            {
+                IncludeAllPspCutAnimations = parseResult.GetValue(pspCutAnimationsOption),
+                PspCutAnimationIndices = parseResult.GetValue(pspCutAnimationOption) is { Length: > 0 } pspSelected
+                    ? pspSelected : null
+            };
             if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
                 return Task.FromResult(1);
             var blenderHelperPath = parseResult.GetValue(blenderHelperOption);
@@ -243,6 +269,29 @@ public static class MeshCommand
         bool includeCollisionOverlay = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (IsPhysicalPspArchive(input))
+        {
+            return ExecutePspArchive(
+                input,
+                output,
+                texturePath,
+                skeletonPath,
+                coordinateScale,
+                verbose,
+                format,
+                blenderHelperPath,
+                cancellationToken,
+                includeCollisionOverlay,
+                animationOptions);
+        }
+
+        if (animationOptions.IncludeAllPspCutAnimations
+            || animationOptions.PspCutAnimationIndices is { Count: > 0 })
+        {
+            AnsiConsole.MarkupLine("[red]Error:[/] PSP CUT animations require one physical .cut.psp input.");
+            return 1;
+        }
+
         var isSingleFile = File.Exists(input);
         var files = CollectInputFiles(input);
         if (files == null)
@@ -363,6 +412,296 @@ public static class MeshCommand
         return failed > 0 ? 1 : 0;
     }
 
+    /// <summary>
+    ///     Converts only the archive-local skin/rig relationships explicitly
+    ///     authored by a physical Remix .cut.psp or Project 8 .pak.psp. This is
+    ///     separate from ordinary mesh/archive discovery: directory scans do
+    ///     not implicitly enumerate these containers or choose nearby rigs.
+    /// </summary>
+    private static int ExecutePspArchive(
+        string input,
+        string output,
+        string? texturePath,
+        string? skeletonPath,
+        float coordinateScale,
+        bool verbose,
+        MeshOutputFormat format,
+        string? blenderHelperPath,
+        CancellationToken cancellationToken,
+        bool includeCollisionOverlay,
+        MeshAnimationExportOptions animationOptions)
+    {
+        var isCut = Path.GetFileName(input).EndsWith(".cut.psp", StringComparison.OrdinalIgnoreCase);
+        var suffix = isCut ? ".cut.psp" : ".pak.psp";
+        var archiveKind = isCut ? "CUT" : "PAK";
+        if (!isCut && (animationOptions.IncludeAllPspCutAnimations
+                       || animationOptions.PspCutAnimationIndices is { Count: > 0 }))
+        {
+            AnsiConsole.MarkupLine("[red]Error:[/] PSP animation attachment is currently proven only for Remix CUT owners.");
+            return 1;
+        }
+        if (!string.IsNullOrWhiteSpace(skeletonPath))
+        {
+            AnsiConsole.MarkupLine(
+                $"[red]Error:[/] --ske cannot be used with a {suffix} input; " +
+                "authored ownership selects each exact archive-local skeleton.");
+            return 1;
+        }
+
+        if (BitConverter.SingleToInt32Bits(coordinateScale)
+            != BitConverter.SingleToInt32Bits(1f))
+        {
+            AnsiConsole.MarkupLine(
+                $"[red]Error:[/] {suffix} authored skinning requires --scale 1; " +
+                "a scaled PSP mesh cannot retain its exact skin binding.");
+            return 1;
+        }
+
+        ArchiveAssetBackend? backend = null;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            backend = isCut
+                ? ArchiveAssetBackend.TryOpenIncludingCut(input)
+                : ArchiveAssetBackend.TryOpen(input);
+            if (backend == null
+                || backend.Type != (isCut ? ArchiveAssetType.Cut : ArchiveAssetType.Pak)
+                || backend.FileSystem.NestingDepth != 0)
+            {
+                AnsiConsole.MarkupLine(
+                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(input))} " +
+                    $"is not a valid root PSP {suffix} archive.");
+                return 1;
+            }
+
+            PspCutSkinRigResolver.Map? cutMap = null;
+            PspPakSkinRigResolver.Map? pakMap = null;
+            var hasOwnership = isCut
+                ? PspCutSkinRigResolver.TryRead(backend, out cutMap) && cutMap != null
+                : PspPakSkinRigResolver.TryRead(backend, out pakMap) && pakMap != null;
+            if (!hasOwnership)
+            {
+                AnsiConsole.MarkupLine(
+                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(input))} " +
+                    $"has no valid authored PSP {archiveKind} ownership table.");
+                return 1;
+            }
+
+            var bindings = isCut
+                ? cutMap!.Bindings.Select(static binding => new PspArchiveBinding(
+                    binding.SkinNameChecksum, binding.SkinEntryName, binding.SkinOffset,
+                    binding.SkinSize, binding.SkeletonEntryName)).ToArray()
+                : pakMap!.Bindings.Select(static binding => new PspArchiveBinding(
+                    binding.SkinNameChecksum, binding.SkinEntryName, binding.SkinOffset,
+                    binding.SkinSize, binding.SkeletonEntryName)).ToArray();
+            if (bindings.Length == 0)
+            {
+                AnsiConsole.MarkupLine(
+                    $"[yellow]No authored PSP skin/skeleton bindings found in " +
+                    $"{Markup.Escape(Path.GetFileName(input))}.[/]");
+                return 1;
+            }
+
+            var candidates = new List<PspArchiveCandidate>(bindings.Length);
+            var failed = 0;
+            foreach (var binding in bindings)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var matchingEntries = backend.Entries.Where(entry =>
+                        (isCut ? entry.Crc : entry.PakAssetChecksum) == binding.SkinNameChecksum
+                        && entry.Offset == binding.SkinOffset
+                        && entry.Size == binding.SkinSize
+                        && string.Equals(
+                            entry.Name,
+                            binding.SkinEntryName,
+                            StringComparison.OrdinalIgnoreCase))
+                    .Take(2)
+                    .ToArray();
+                if (matchingEntries.Length != 1)
+                {
+                    failed++;
+                    AnsiConsole.MarkupLine(
+                        $"  [red]error[/] {Markup.Escape(binding.SkinEntryName)}: " +
+                        "authored skin entry is not unique");
+                    continue;
+                }
+
+                var skinEntry = matchingEntries[0];
+                var source = new ArchiveAssetSource(backend, skinEntry);
+                try
+                {
+                    if (!PspGeMeshFile.TryParse(source.ReadBytes(), out var mesh)
+                        || mesh == null)
+                    {
+                        failed++;
+                        AnsiConsole.MarkupLine(
+                            $"  [red]error[/] {Markup.Escape(skinEntry.Name)}: " +
+                            "invalid PSP GE skin payload");
+                        continue;
+                    }
+
+                    Ps2Skeleton? skeleton = null;
+                    if (isCut && PspCutSkinRigResolver.TryPrepare(
+                            backend,
+                            skinEntry,
+                            mesh,
+                            cutMap!,
+                            out var cutPrepared))
+                    {
+                        skeleton = cutPrepared?.Skeleton;
+                    }
+                    else if (!isCut && PspPakSkinRigResolver.TryPrepare(
+                                 backend,
+                                 skinEntry,
+                                 mesh,
+                                 pakMap!,
+                                 out var pakPrepared))
+                    {
+                        skeleton = pakPrepared?.Skeleton;
+                    }
+
+                    if (skeleton == null)
+                    {
+                        failed++;
+                        AnsiConsole.MarkupLine(
+                            $"  [red]error[/] {Markup.Escape(skinEntry.Name)}: " +
+                            "authored skeleton is invalid or incompatible");
+                        continue;
+                    }
+
+                    candidates.Add(new PspArchiveCandidate(
+                        source.DisplayName,
+                        source,
+                        MeshTypeDetector.GetStem(skinEntry.Name),
+                        skeleton,
+                        binding.SkeletonEntryName));
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failed++;
+                    AnsiConsole.MarkupLine(
+                        $"  [red]error[/] {Markup.Escape(skinEntry.Name)}: " +
+                        Markup.Escape(ex.Message));
+                }
+            }
+
+            if (candidates.Count == 0)
+            {
+                AnsiConsole.MarkupLine(
+                    $"[yellow]No exportable authored PSP skin/skeleton pairs found in " +
+                    $"{Markup.Escape(Path.GetFileName(input))}.[/]");
+                return 1;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(output);
+            AnsiConsole.MarkupLine(
+                $"Found [green]{candidates.Count}[/] authored PSP skin/skeleton pair(s)" +
+                (failed > 0 ? $" ([red]{failed} invalid[/])" : ""));
+
+            var byFile = candidates.ToDictionary(
+                static candidate => candidate.VirtualPath,
+                StringComparer.OrdinalIgnoreCase);
+            var plan = MeshOutputPathPlanner.Plan(
+                [.. candidates.Select(static candidate => candidate.VirtualPath)],
+                file => byFile[file].OutputStem,
+                inputRoot: null);
+            var relocated = plan.Count(static planned => planned.Subdirectory.Length > 0);
+            if (relocated > 0)
+            {
+                AnsiConsole.MarkupLine(
+                    $"[yellow]{relocated}[/] entry/entries share an output name; " +
+                    "separating them so none are overwritten.");
+            }
+
+            var converted = 0;
+            var totalTriangles = 0;
+            foreach (var (file, subdirectory, exportStem) in plan)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var candidate = byFile[file];
+                try
+                {
+                    var request = new MeshImportRequest
+                    {
+                        CancellationToken = cancellationToken,
+                        Source = candidate.Source,
+                        FileName = candidate.Source.EntryName,
+                        OutputStem = candidate.OutputStem,
+                        SourceKind = ModelSourceKind.XbxScene,
+                        TexturePath = texturePath,
+                        WorldzoneScale = coordinateScale,
+                        IncludeCollisionOverlay = includeCollisionOverlay,
+                        PreparedSkeleton = candidate.Skeleton,
+                        PreparedSkeletonSourceName = candidate.SkeletonEntryName,
+                        IncludeAllPspCutAnimations = animationOptions.IncludeAllPspCutAnimations,
+                        PspCutAnimationIndices = animationOptions.PspCutAnimationIndices
+                    };
+                    var result = MeshExportCliOptions.ExportRequest(
+                        request,
+                        subdirectory.Length == 0
+                            ? output
+                            : Path.Combine(output, subdirectory),
+                        format,
+                        blenderHelperPath,
+                        cancellationToken,
+                        exportStem);
+
+                    if (result.OutputPaths.Count == 0)
+                        throw new InvalidDataException("Mesh export produced no output.");
+
+                    converted++;
+                    totalTriangles += result.Triangles;
+                    if (verbose)
+                    {
+                        var paths = string.Join(", ", result.OutputPaths.Select(Path.GetFileName));
+                        AnsiConsole.MarkupLine(
+                            $"  [green]ok[/] {Markup.Escape(candidate.Source.EntryName)} " +
+                            $"(PSP {archiveKind} authored rig): {result.Triangles:N0} triangles -> " +
+                            Markup.Escape(paths));
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failed++;
+                    AnsiConsole.MarkupLine(
+                        $"  [red]error[/] {Markup.Escape(candidate.Source.EntryName)}: " +
+                        Markup.Escape(ex.Message));
+                }
+            }
+
+            AnsiConsole.MarkupLine(
+                $"Converted [green]{converted}[/]/{bindings.Length} authored PSP pairs " +
+                $"({totalTriangles:N0} triangles)" +
+                (failed > 0 ? $", [red]{failed} failed[/]" : ""));
+            return failed > 0 ? 1 : 0;
+        }
+        catch (Exception ex) when (ex is IOException
+                                   or UnauthorizedAccessException
+                                   or InvalidDataException
+                                   or ArgumentException
+                                   or OverflowException
+                                   or ObjectDisposedException
+                                   or NotSupportedException)
+        {
+            AnsiConsole.MarkupLine(
+                $"[red]Error:[/] Unable to read {Markup.Escape(Path.GetFileName(input))}: " +
+                Markup.Escape(ex.Message));
+            return 1;
+        }
+        finally
+        {
+            backend?.FileSystem.Dispose();
+        }
+    }
+
+    private static bool IsPhysicalPspArchive(string input)
+    {
+        return File.Exists(input)
+               && (Path.GetFileName(input).EndsWith(".cut.psp", StringComparison.OrdinalIgnoreCase)
+                   || Path.GetFileName(input).EndsWith(".pak.psp", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static List<string>? CollectInputFiles(string input)
     {
         if (File.Exists(input))
@@ -462,4 +801,18 @@ public static class MeshCommand
         string DisplayFormat,
         Ps2SceneSubFormat Ps2SubFormat = Ps2SceneSubFormat.None,
         bool HasPlacedPsxCompanion = false);
+
+    private readonly record struct PspArchiveBinding(
+        uint SkinNameChecksum,
+        string SkinEntryName,
+        long SkinOffset,
+        long SkinSize,
+        string SkeletonEntryName);
+
+    private readonly record struct PspArchiveCandidate(
+        string VirtualPath,
+        ArchiveAssetSource Source,
+        string OutputStem,
+        Ps2Skeleton Skeleton,
+        string SkeletonEntryName);
 }
