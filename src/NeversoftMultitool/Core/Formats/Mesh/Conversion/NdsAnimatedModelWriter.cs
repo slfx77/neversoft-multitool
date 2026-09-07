@@ -11,7 +11,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     "bone" is one of the matrices the list transformed vertices with, identified
 ///     by provenance. The engine has no runtime skeleton — the hierarchy lives in
 ///     the list's PUSH/MULT/POP nesting — so the bones here are flat, carrying their
-///     measured GLOBAL transform per frame, which is exact by construction.
+///     measured GLOBAL transform per frame. Portable TRS channels can still lose
+///     non-TRS affine detail; quaternion normalization is not a fidelity proof.
 ///
 ///     Fail-closed: a clip that cannot be applied (channel counts disagreeing with
 ///     the geometry's flag census), fails to decompose, or changes the set of
@@ -65,30 +66,32 @@ internal static class NdsAnimatedModelWriter
         for (var i = 0; i < provenances.Length; i++)
             boneOf[provenances[i]] = i;
 
-        var skeletonIndex = document.Skeletons.Count;
-        var animations = new List<ModelAnimation>();
-        foreach (var (name, clip) in applicable)
+        // Ordinary models keep their existing posed vertices and inverse binds.
+        // If any bind is singular, retain every vertex in its original joint
+        // frame instead; identity inverse binds then apply the authored matrices
+        // directly, including their zero scales, without ever inverting them.
+        var useLocalPositions = provenances.Any(p =>
+            !TryInvertBind(Convert(bind.UsedMatrices[p]), out _));
+        var skeleton = new ModelSkeleton
         {
-            var animation = BakeClip(name, data, file, clip, provenances, skeletonIndex);
-            if (animation != null)
-                animations.Add(animation);
-        }
-
-        if (animations.Count == 0)
-            return 0;
-
-        var skeleton = new ModelSkeleton { Name = "skeleton" };
+            Name = "skeleton",
+            BindMode = useLocalPositions
+                ? ModelSkeletonBindMode.FlatJointLocalIdentityInverseBind
+                : ModelSkeletonBindMode.Standard
+        };
         foreach (var provenance in provenances)
         {
             var global = Convert(bind.UsedMatrices[provenance]);
-
-            // A bind matrix the writer cannot invert has no inverse bind matrix, and
-            // glTF export inverts every one — a Downhill Jam model whose display list
-            // collapses a joint to zero scale reached the exporter and threw there
-            // instead of failing here. Refusing the clip keeps the static document,
-            // which is what the rest of this writer's failure paths do.
-            if (!Matrix4x4.Invert(global, out var inverse))
+            var inverse = Matrix4x4.Identity;
+            if (useLocalPositions)
+            {
+                if (!ModelTransformDecomposition.TryDecomposeFiniteAffine(global, out _, out _, out _))
+                    return 0;
+            }
+            else if (!TryInvertBind(global, out inverse))
+            {
                 return 0;
+            }
 
             skeleton.Bones.Add(new ModelBone
             {
@@ -98,12 +101,41 @@ internal static class NdsAnimatedModelWriter
             });
         }
 
+        var skeletonIndex = document.Skeletons.Count;
+        var animations = new List<ModelAnimation>();
+        var drawableTriangles = useLocalPositions ? CreateTriangleSelection(bind.Groups) : null;
+        if (drawableTriangles != null)
+            IncludeDrawableTriangles(drawableTriangles, bind.Groups);
+        foreach (var (name, clip) in applicable)
+        {
+            var clipTriangles = useLocalPositions ? CreateTriangleSelection(bind.Groups) : null;
+            var animation = BakeClip(name, data, file, clip, provenances, skeletonIndex,
+                useLocalPositions ? bind : null, clipTriangles);
+            if (animation != null)
+            {
+                animations.Add(animation);
+                if (drawableTriangles != null && clipTriangles != null)
+                {
+                    for (var g = 0; g < drawableTriangles.Length; g++)
+                    for (var t = 0; t < drawableTriangles[g].Length; t++)
+                        drawableTriangles[g][t] |= clipTriangles[g][t];
+                }
+            }
+        }
+
+        if (animations.Count == 0)
+            return 0;
+
         document.Skeletons.Add(skeleton);
         NdsGeometryWriter.PopulateNdsGeometry(document, file, bind.Groups, textures,
             new NdsSkinAssignment
             {
                 SkeletonIndex = skeletonIndex,
-                BoneByProvenance = boneOf
+                BoneByProvenance = boneOf,
+                UseLocalPositions = useLocalPositions,
+                DrawableTrianglesByGroup = drawableTriangles == null ? null :
+                    bind.Groups.Select((group, i) => (group, selection: drawableTriangles[i]))
+                        .ToDictionary(pair => pair.group, pair => pair.selection)
             });
         document.Animations.AddRange(animations);
         return animations.Count;
@@ -115,7 +147,8 @@ internal static class NdsAnimatedModelWriter
     /// </summary>
     private static ModelAnimation? BakeClip(
         string name, ReadOnlySpan<byte> data, NdsGeometryFile file,
-        NdsAnimationFile clip, int[] provenances, int skeletonIndex)
+        NdsAnimationFile clip, int[] provenances, int skeletonIndex,
+        NdsGxInterpreter? localBind, bool[][]? drawableTriangles)
     {
         var frames = clip.Frames;
         var times = new float[frames];
@@ -135,22 +168,29 @@ internal static class NdsAnimatedModelWriter
             times[f] = f / FramesPerSecond;
             var patched = NdsPoseScatter.Apply(data, file, clip, f);
             var posed = NdsGxInterpreter.RunInterpreter(patched, file);
+            if (posed.UsedMatrices.Count != provenances.Length ||
+                (localBind != null && !HasSameLocalGeometry(localBind.Groups, posed.Groups)))
+                return null;
+            if (drawableTriangles != null)
+                IncludeDrawableTriangles(drawableTriangles, posed.Groups);
 
             for (var b = 0; b < provenances.Length; b++)
             {
                 if (!posed.UsedMatrices.TryGetValue(provenances[b], out var native))
                     return null;
                 var global = Convert(native);
-                if (!Matrix4x4.Decompose(global, out var s, out var r, out var t))
+                var decomposed = localBind != null
+                    ? ModelTransformDecomposition.TryDecomposeFiniteAffine(global, out var s, out var r, out var t)
+                    : Matrix4x4.Decompose(global, out s, out r, out t);
+                if (!decomposed)
                     return null;
 
-                // glTF requires a unit rotation, and Decompose does not always give
-                // one: a display list that shears or scales a joint non-uniformly
-                // leaves residue in the quaternion (one Proving Ground model came
-                // out at 0.9737, well past float noise, and the validator rejected
-                // all 105 of its keys). The scale it belongs to is already separated
-                // into `s`, so normalising here loses nothing.
-                r = Quaternion.Normalize(r);
+                // Required by glTF. Existing nonsingular TRS export can lose
+                // shear here (including the measured PG frontend clock); it needs
+                // an affine-preserving representation, not further normalization.
+                // The new raw-local route validates recomposition above.
+                if (localBind == null)
+                    r = Quaternion.Normalize(r);
 
                 // glTF SLERPs the short way; keep successive keys on one hemisphere
                 // or an interpolated playhead snaps at sign flips.
@@ -201,6 +241,84 @@ internal static class NdsAnimatedModelWriter
         }
 
         return animation;
+    }
+
+    private static bool[][] CreateTriangleSelection(IReadOnlyList<NdsGeometryGroup> groups) =>
+        groups.Select(group => new bool[group.Indices.Count / 3]).ToArray();
+
+    internal static bool TryInvertBind(Matrix4x4 bind, out Matrix4x4 inverse)
+    {
+        // A mathematically singular matrix assembled with float operations may
+        // acquire a tiny nonzero determinant. Invert then returns true but can
+        // produce a matrix that does not undo the bind at all. Route those binds
+        // through original local coordinates too; never publish that unstable IBM.
+        return Matrix4x4.Invert(bind, out inverse)
+               && IsNearIdentity(bind * inverse) && IsNearIdentity(inverse * bind);
+
+        static bool IsNearIdentity(Matrix4x4 product)
+        {
+            // Translation cancellation is expressed in model units, so an
+            // absolute identity tolerance there would reject otherwise usable
+            // transforms solely because the model is authored far from origin.
+            // Require finite translations, and test the dimensionless linear /
+            // homogeneous identity. Spatial round-trip fidelity remains a
+            // separate source-vertex check, not an implication of this guard.
+            if (!float.IsFinite(product.M41) || !float.IsFinite(product.M42) || !float.IsFinite(product.M43))
+                return false;
+            ReadOnlySpan<float> errors =
+            [
+                product.M11 - 1, product.M12, product.M13, product.M14,
+                product.M21, product.M22 - 1, product.M23, product.M24,
+                product.M31, product.M32, product.M33 - 1, product.M34,
+                product.M44 - 1
+            ];
+            foreach (var error in errors)
+                if (!float.IsFinite(error) || MathF.Abs(error) > 1e-4f)
+                    return false;
+            return true;
+        }
+    }
+
+    private static void IncludeDrawableTriangles(bool[][] selection, IReadOnlyList<NdsGeometryGroup> groups)
+    {
+        for (var g = 0; g < groups.Count; g++)
+        {
+            var group = groups[g];
+            for (var t = 0; t < selection[g].Length; t++)
+            {
+                if (selection[g][t])
+                    continue;
+                var at = t * 3;
+                selection[g][t] = NdsGeometryWriter.IsDrawableTriangle(
+                    group.Vertices[group.Indices[at]], group.Vertices[group.Indices[at + 1]],
+                    group.Vertices[group.Indices[at + 2]]);
+            }
+        }
+    }
+
+    private static bool HasSameLocalGeometry(
+        IReadOnlyList<NdsGeometryGroup> bind, IReadOnlyList<NdsGeometryGroup> posed)
+    {
+        if (bind.Count != posed.Count)
+            return false;
+        for (var g = 0; g < bind.Count; g++)
+        {
+            var a = bind[g];
+            var b = posed[g];
+            if (a.Material != b.Material || a.Vertices.Count != b.Vertices.Count ||
+                !a.Indices.SequenceEqual(b.Indices))
+                return false;
+            for (var v = 0; v < a.Vertices.Count; v++)
+            {
+                var av = a.Vertices[v];
+                var bv = b.Vertices[v];
+                if (av.LocalPosition != bv.LocalPosition || av.Matrix != bv.Matrix ||
+                    av.Color != bv.Color || av.TexCoord != bv.TexCoord)
+                    return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Conjugates a native (Z-up) transform into glTF's Y-up space.</summary>

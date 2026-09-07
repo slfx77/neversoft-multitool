@@ -29,11 +29,14 @@ public sealed class NdsTextureLookup
         _container = container;
     }
 
-    public static NdsTextureLookup Build(IArchiveFileSystem container)
+    public static NdsTextureLookup Build(
+        IArchiveFileSystem container,
+        CancellationToken cancellationToken = default)
     {
         var catalog = new NdsTextureLookup(container);
         foreach (var entry in container.Entries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var name = entry.Name;
             if (name.EndsWith(".texture.bin", StringComparison.OrdinalIgnoreCase)
                 && uint.TryParse(name.AsSpan(0, Math.Min(8, name.Length)),
@@ -47,6 +50,7 @@ public sealed class NdsTextureLookup
 
         foreach (var entry in container.Entries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             byte[] data;
             try
             {

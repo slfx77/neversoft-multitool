@@ -88,7 +88,7 @@ public sealed class NdsAnimationBindingTests(TestPaths paths)
 
     [CorpusTheory]
     [InlineData("Tony Hawk's Downhill Jam (2006-10-24, DS - Final)",
-        "Tony Hawk's Downhill Jam (USA).nds", "vvobj/generated/gob/main.gob", 322, 121)]
+        "Tony Hawk's Downhill Jam (USA).nds", "vvobj/generated/gob/main.gob", 322, 128)]
     [InlineData("Tony Hawk's Proving Ground (2007-10-15, DS - Final)",
         "Tony Hawk's Proving Ground (USA).nds", "gob/mainUS.gob", 467, 131)]
     public void RealCart_EveryBoundClipAppliesAndMostOfThemBake(
@@ -102,9 +102,11 @@ public sealed class NdsAnimationBindingTests(TestPaths paths)
         // widely across models, so a shuffled binding would mismatch almost
         // everywhere. It is an independent check on a rule derived from the code.
         //
-        // Baking is a further step and declines more: a model whose display list
-        // leaves a joint singular has no inverse bind matrix, and the writer refuses
-        // rather than hand the exporter a matrix it cannot invert.
+        // Baking is a further step and declines more: camera stubs have no
+        // drawing matrices, and genuinely non-TRS drawing clips still reject.
+        // All seven DHJ singular-bind models now use original local vertices
+        // with identity inverse binds; their actual GLBs/source frames are
+        // independently gated by NdsSingularAnimationTests.
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 

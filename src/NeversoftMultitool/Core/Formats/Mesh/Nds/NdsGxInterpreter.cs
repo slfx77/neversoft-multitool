@@ -13,7 +13,15 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 ///     place rather than by restructuring the list.
 /// </summary>
 public readonly record struct NdsVertex(
-    Vector3 Position, Vector4 Color, Vector2 TexCoord, int Matrix = -1);
+    Vector3 Position, Vector4 Color, Vector2 TexCoord, int Matrix = -1)
+{
+    /// <summary>
+    ///     Original vertex coordinates before the position matrix. A singular
+    ///     matrix cannot be inverted to recover these from <see cref="Position" />.
+    ///     Manually supplied vertices default to the same coordinates as Position.
+    /// </summary>
+    public Vector3 LocalPosition { get; init; } = Position;
+}
 
 /// <summary>
 ///     The render state a run of triangles was drawn under. The low 16 bits of
@@ -356,10 +364,13 @@ public sealed class NdsGxInterpreter
             _stripGroup = group;
         }
 
-        var position = Vector3.Transform(
-            new Vector3(_vx / 4096f, _vy / 4096f, _vz / 4096f), _matrices[1]);
+        var localPosition = new Vector3(_vx / 4096f, _vy / 4096f, _vz / 4096f);
+        var position = Vector3.Transform(localPosition, _matrices[1]);
         _usedMatrices[_provenance] = _matrices[1];
-        group.Vertices.Add(new NdsVertex(position, _color, _texCoord, _provenance));
+        group.Vertices.Add(new NdsVertex(position, _color, _texCoord, _provenance)
+        {
+            LocalPosition = localPosition
+        });
         _strip.Add(group.Vertices.Count - 1);
         Assemble(group);
     }

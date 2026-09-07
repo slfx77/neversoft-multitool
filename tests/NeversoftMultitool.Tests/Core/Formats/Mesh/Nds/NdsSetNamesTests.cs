@@ -26,6 +26,32 @@ public sealed class NdsSetNamesTests(TestPaths paths)
     }
 
     [Fact]
+    public void SkyNameFor_DerivesOnlyTheExactAuthoredLevelSpelling()
+    {
+        Assert.Equal(
+            "Level_Alcatraz_Sky_Visual",
+            NdsSetNames.SkyNameFor("Level_Alcatraz_Visual"));
+        Assert.Equal("Frontend_Sky_Visual", NdsSetNames.SkyNameFor("Frontend_Visual"));
+        Assert.Null(NdsSetNames.SkyNameFor("Level_Alcatraz_Sky_Visual"));
+        Assert.Null(NdsSetNames.SkyNameFor("skate_s"));
+        Assert.Null(NdsSetNames.SkyNameFor(null));
+    }
+
+    [Fact]
+    public void CollisionNameFor_DerivesOnlyTheExactAuthoredLevelSpelling()
+    {
+        Assert.Equal(
+            "Level_Alcatraz_Collision.lwc",
+            NdsSetNames.CollisionNameFor("Level_Alcatraz_Visual"));
+        Assert.Equal(
+            "Frontend_Collision.lwc",
+            NdsSetNames.CollisionNameFor("Frontend_Visual"));
+        Assert.Null(NdsSetNames.CollisionNameFor("Level_Alcatraz_Sky_Visual"));
+        Assert.Null(NdsSetNames.CollisionNameFor("skate_s"));
+        Assert.Null(NdsSetNames.CollisionNameFor(null));
+    }
+
+    [Fact]
     public void Harvest_DeclinesAnIdTwoDifferentStringsWouldClaim()
     {
         // Contrived: two spellings can only collide by CRC accident, and none does

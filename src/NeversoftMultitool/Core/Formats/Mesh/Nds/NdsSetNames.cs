@@ -99,6 +99,32 @@ public static class NdsSetNames
     }
 
     /// <summary>
+    ///     The exact authored set name a level uses for its separate sky, or null
+    ///     for a non-level set. This only derives the loader's spelling; callers
+    ///     must still require that the cart recovered that exact name and id.
+    /// </summary>
+    public static string? SkyNameFor(string? levelSetName)
+    {
+        return IsLevel(levelSetName)
+            ? levelSetName![..^LevelSuffix.Length] + SkySuffix
+            : null;
+    }
+
+    /// <summary>
+    ///     The exact collision-world filename authored beside a level set, or
+    ///     null for anything that is not the level's own <c>*_Visual</c> set.
+    ///     This derives spelling only; the collision resolver additionally
+    ///     requires the cart-recovered set name and both of the container's CRCs
+    ///     to agree before it reads the entry.
+    /// </summary>
+    public static string? CollisionNameFor(string? levelSetName)
+    {
+        return IsLevel(levelSetName)
+            ? levelSetName![..^LevelSuffix.Length] + "_Collision.lwc"
+            : null;
+    }
+
+    /// <summary>
     ///     The name to SHOW a set under, and to export it as.
     ///
     ///     <c>_Visual</c> is the exporter's tag marking which of a level's sets holds

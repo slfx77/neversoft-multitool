@@ -51,6 +51,12 @@ public static class NdsMeshCommand
             Description = "Composite each multi-piece model set into one level glTF "
                           + "(pieces are authored in world space and simply merge)"
         };
+        var collisionOverlayOption = new Option<bool>("--collision-overlay")
+        {
+            Description = "With --levels, include each cart-named level's exact same-container "
+                          + "LWC collision world as a translucent debug overlay. Off by default; "
+                          + "missing, ambiguous, malformed, or name/CRC-mismatched peers are ignored."
+        };
 
         var command = new Command("nds-mesh", "Convert Nintendo DS (Vicarious Visions) models to glTF");
         command.Arguments.Add(inputArgument);
@@ -59,6 +65,7 @@ public static class NdsMeshCommand
         command.Options.Add(verboseOption);
         command.Options.Add(animationsOption);
         command.Options.Add(levelsOption);
+        command.Options.Add(collisionOverlayOption);
         command.SetAction((parseResult, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -69,6 +76,7 @@ public static class NdsMeshCommand
                 parseResult.GetValue(verboseOption),
                 parseResult.GetValue(animationsOption),
                 parseResult.GetValue(levelsOption),
+                parseResult.GetValue(collisionOverlayOption),
                 cancellationToken));
         });
         return command;
@@ -77,6 +85,7 @@ public static class NdsMeshCommand
     internal static int Execute(
         string input, string? outputDir, int limit, bool verbose,
         bool animations = false, bool levels = false,
+        bool collisionOverlay = false,
         CancellationToken cancellationToken = default)
     {
         if (!File.Exists(input))
@@ -98,10 +107,13 @@ public static class NdsMeshCommand
             Path.GetFileNameWithoutExtension(input) + "_models");
         Directory.CreateDirectory(output);
 
-        var catalog = NdsTextureLookup.Build(container);
+        var catalog = NdsTextureLookup.Build(container, cancellationToken);
         var clipSource = animations ? NdsClipSource.Build(container) : null;
         if (levels)
-            return ExportLevels(container, catalog, output, verbose, cancellationToken);
+        {
+            return ExportLevels(
+                container, catalog, output, verbose, collisionOverlay, cancellationToken);
+        }
 
         var naming = NdsModelNaming.For(container);
         var converted = 0;
@@ -164,7 +176,7 @@ public static class NdsMeshCommand
     /// </summary>
     private static int ExportLevels(
         IArchiveFileSystem container, NdsTextureLookup catalog, string output,
-        bool verbose, CancellationToken cancellationToken)
+        bool verbose, bool collisionOverlay, CancellationToken cancellationToken)
     {
         var naming = NdsModelNaming.For(container);
         var exported = 0;
@@ -174,7 +186,7 @@ public static class NdsMeshCommand
         var triangles = 0;
         var authored = 0;
 
-        var sets = NdsLevelComposer.GroupSets(container);
+        var sets = NdsLevelComposer.GroupSets(container, cancellationToken);
         foreach (var (idA, members) in sets.OrderByDescending(s => s.Value.Count))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -195,6 +207,20 @@ public static class NdsMeshCommand
                 container, idA, name, catalog, naming, placeEntities: isLevel, cancellationToken);
             if (composed == null)
                 continue;
+
+            if (collisionOverlay && isLevel && setName != null)
+            {
+                var selectedEntry = members
+                    .OrderBy(static member => member.IdB)
+                    .First().Entry;
+                CollisionOverlayResolver.TryPopulateNdsLevel(
+                    composed.Document,
+                    container,
+                    selectedEntry,
+                    idA,
+                    naming,
+                    cancellationToken);
+            }
 
             var result = ModelExportService.Export(composed.Document, new MeshExportRequest
             {
