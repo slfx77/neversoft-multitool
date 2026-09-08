@@ -25,9 +25,9 @@ public sealed class GbaGaxMusicTests(TestPaths paths)
     {
         var notes = new List<int>();
         for (var ch = 0; ch < header.ChannelCount; ch++)
-        foreach (var e in GbaGaxMusic.DecodeChannel(rom, header, ch, out _))
-            if (e.Note >= 2)
-                notes.Add(e.Note);
+            foreach (var e in GbaGaxMusic.DecodeChannel(rom, header, ch, out _))
+                if (e.Note >= 2)
+                    notes.Add(e.Note);
         var distinctPc = notes.Select(n => (n - 2) % 12).Distinct().Count();
         var top = notes.GroupBy(n => n).OrderByDescending(g => g.Count()).First().Key;
         return (notes.Count, distinctPc, top);

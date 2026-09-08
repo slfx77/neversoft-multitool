@@ -2,7 +2,6 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
@@ -21,22 +20,24 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
 {
     private const string Thps1N64Build =
         "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)";
+
     private const string Thps1N64Rom = "Tony Hawk's Pro Skater (USA).z64";
+
     private const string Thps1PsxBuild =
         "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
 
     private static readonly (string Build, string Rom, int WorldBundles,
         int SupportedBundles, long PlacedTriangles, long ParticipatingTriangles,
         long RenderableTriangles)[] Corpus =
-    [
-        (Thps1N64Build, Thps1N64Rom, 32, 32, 111_427, 80_823, 80_526),
-        ("Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
-            "Tony Hawk's Pro Skater 2 (USA).z64", 57, 57, 146_746, 108_120, 107_883),
-        ("Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)",
-            "Tony Hawk's Pro Skater 3 (USA).z64", 57, 57, 185_250, 139_126, 138_674),
-        ("Spider-Man (2000-11-21, N64 - Final)",
-            "Spider-Man (USA).z64", 95, 94, 190_827, 156_559, 156_489)
-    ];
+        [
+            (Thps1N64Build, Thps1N64Rom, 32, 32, 111_427, 80_823, 80_526),
+            ("Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
+                "Tony Hawk's Pro Skater 2 (USA).z64", 57, 57, 146_746, 108_120, 107_883),
+            ("Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)",
+                "Tony Hawk's Pro Skater 3 (USA).z64", 57, 57, 185_250, 139_126, 138_674),
+            ("Spider-Man (2000-11-21, N64 - Final)",
+                "Spider-Man (USA).z64", 95, 94, 190_827, 156_559, 156_489)
+        ];
 
     [Theory]
     [InlineData(0x0100, true)]
@@ -66,7 +67,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
             new PsxMeshObject { MeshIndex = 0 },
             new PsxMeshObject { MeshIndex = 99, RawX = 4096 });
         var mesh = CreateMesh(
-            CreateTriangle(visibleRaw, 0, 1, 2, matrix0: 0, matrix1: 1, matrix2: 0),
+            CreateTriangle(visibleRaw, 0, 1, 2, 0, 1, 0),
             CreateTriangle(loaderHiddenRaw, 0, 2, 3),
             // Function class one is rejected before its deliberately invalid
             // vertex is resolved.
@@ -125,7 +126,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
         Assert.Equal((ushort)0x0003, blend["renderFlags"]);
         Assert.False(Assert.IsType<bool>(blend["loaderInvisible"]));
 
-        using var json = ExportJson(document, expectedTriangles: 2);
+        using var json = ExportJson(document, 2);
         var groups = Assert.Single(json.RootElement.GetProperty("meshes").EnumerateArray())
             .GetProperty("extras")
             .GetProperty("neversoftCollisionGroups")
@@ -134,9 +135,9 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
         Assert.Collection(
             groups,
             group => AssertGltfGroup(
-                group, 0, loaderHiddenRaw, 0x0002, 0x0080, loaderInvisible: true),
+                group, 0, loaderHiddenRaw, 0x0002, 0x0080, true),
             group => AssertGltfGroup(
-                group, 1, visibleRaw, 0x0420, 0x0003, loaderInvisible: false));
+                group, 1, visibleRaw, 0x0420, 0x0003, false));
     }
 
     [Fact]
@@ -146,7 +147,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
             new PsxMeshObject { MeshIndex = 0 },
             new PsxMeshObject { MeshIndex = 99, RawX = 4096 });
         var mesh = CreateMesh(CreateTriangle(
-            0x0002_0000, 0, 1, 2, matrix0: 0, matrix1: 1, matrix2: 0));
+            0x0002_0000, 0, 1, 2, 0, 1, 0));
         var context = new N64ActiveGeometryContext(
             N64GeometryBindingPlan.AnimatedGlobal(shell.Objects.Count, 1f),
             1f,
@@ -214,17 +215,21 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
             actor, actor.EntryName, ModelSourceKind.N64Model));
 
         var parser = new MeshModelParser();
-        ModelDocument Parse(bool overlay) => parser.Parse(new MeshImportRequest
-        {
-            Source = world,
-            FileName = world.EntryName,
-            OutputStem = "n64_004_skate1",
-            SourceKind = ModelSourceKind.N64Model,
-            IncludeCollisionOverlay = overlay
-        });
 
-        var plain = Parse(overlay: false);
-        var withOverlay = Parse(overlay: true);
+        ModelDocument Parse(bool overlay)
+        {
+            return parser.Parse(new MeshImportRequest
+            {
+                Source = world,
+                FileName = world.EntryName,
+                OutputStem = "n64_004_skate1",
+                SourceKind = ModelSourceKind.N64Model,
+                IncludeCollisionOverlay = overlay
+            });
+        }
+
+        var plain = Parse(false);
+        var withOverlay = Parse(true);
         Assert.Equal(9_865, plain.TriangleCount);
         Assert.DoesNotContain(plain.Materials,
             static material => material.Name == "n64_collision_trigger_overlay");
@@ -328,8 +333,9 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
         Assert.Equal(7_031, exactClasses);
     }
 
-    public static IEnumerable<object[]> CorpusRows() =>
-        Corpus.Select(static row => new object[]
+    public static IEnumerable<object[]> CorpusRows()
+    {
+        return Corpus.Select(static row => new object[]
         {
             row.Build,
             row.Rom,
@@ -339,6 +345,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
             row.ParticipatingTriangles,
             row.RenderableTriangles
         });
+    }
 
     [CorpusTheory]
     [MemberData(nameof(CorpusRows))]
@@ -419,31 +426,37 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
         Assert.Equal(expectedWorldBundles - expectedSupportedBundles, rejected.Count);
     }
 
-    private static PsxMeshFile CreateShell(params PsxMeshObject[] objects) => new()
+    private static PsxMeshFile CreateShell(params PsxMeshObject[] objects)
     {
-        Version = 4,
-        Objects = objects.ToList(),
-        Meshes = [],
-        MeshNameHashes = [],
-        TextureHashes = [],
-        HasHierarchy = false,
-        IsSuperModel = false,
-        ScaleDivisor = 1f,
-        TranslationDivisor = 1f
-    };
+        return new PsxMeshFile
+        {
+            Version = 4,
+            Objects = objects.ToList(),
+            Meshes = [],
+            MeshNameHashes = [],
+            TextureHashes = [],
+            HasHierarchy = false,
+            IsSuperModel = false,
+            ScaleDivisor = 1f,
+            TranslationDivisor = 1f
+        };
+    }
 
     private static N64RenderBankFile.N64RenderMesh CreateMesh(
-        params N64RenderBankFile.N64Triangle[] triangles) => new(
-        [
-            new N64RenderBankFile.N64Vertex(0, 0, 0, 0, 0, 255, 255, 255, 255),
-            new N64RenderBankFile.N64Vertex(1, 0, 0, 0, 0, 255, 255, 255, 255),
-            new N64RenderBankFile.N64Vertex(0, 1, 0, 0, 0, 255, 255, 255, 255),
-            new N64RenderBankFile.N64Vertex(0, 0, 1, 0, 0, 255, 255, 255, 255)
-        ],
-        triangles,
-        [0f, 0f, 0f, 1f, 1f, 1f],
-        HasNormals: false,
-        NodeIndex: 0);
+        params N64RenderBankFile.N64Triangle[] triangles)
+    {
+        return new N64RenderBankFile.N64RenderMesh(
+            [
+                new N64RenderBankFile.N64Vertex(0, 0, 0, 0, 0, 255, 255, 255, 255),
+                new N64RenderBankFile.N64Vertex(1, 0, 0, 0, 0, 255, 255, 255, 255),
+                new N64RenderBankFile.N64Vertex(0, 1, 0, 0, 0, 255, 255, 255, 255),
+                new N64RenderBankFile.N64Vertex(0, 0, 1, 0, 0, 255, 255, 255, 255)
+            ],
+            triangles,
+            [0f, 0f, 0f, 1f, 1f, 1f],
+            false,
+            0);
+    }
 
     private static N64RenderBankFile.N64Triangle CreateTriangle(
         uint flags,
@@ -452,13 +465,16 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
         int vertex2,
         int matrix0 = 0,
         int matrix1 = 0,
-        int matrix2 = 0) => new(
-        new N64RenderBankFile.N64Corner(vertex0, 0, 0, matrix0),
-        new N64RenderBankFile.N64Corner(vertex1, 0, 0, matrix1),
-        new N64RenderBankFile.N64Corner(vertex2, 0, 0, matrix2),
-        flags,
-        matrix0,
-        TextureSlot: 0);
+        int matrix2 = 0)
+    {
+        return new N64RenderBankFile.N64Triangle(
+            new N64RenderBankFile.N64Corner(vertex0, 0, 0, matrix0),
+            new N64RenderBankFile.N64Corner(vertex1, 0, 0, matrix1),
+            new N64RenderBankFile.N64Corner(vertex2, 0, 0, matrix2),
+            flags,
+            matrix0,
+            0);
+    }
 
     private static void AssertGltfGroup(
         JsonElement group,
@@ -484,7 +500,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
         var (glbBytes, triangles) = new GltfModelExporter().BuildGlbBytes(document);
         Assert.Equal(expectedTriangles, triangles);
         Assert.NotNull(glbBytes);
-        using var stream = new MemoryStream(glbBytes, writable: false);
+        using var stream = new MemoryStream(glbBytes, false);
         using var reader = new BinaryReader(stream);
         Assert.Equal(0x46546C67u, reader.ReadUInt32());
         Assert.Equal(2u, reader.ReadUInt32());
@@ -533,6 +549,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
                         flags = [];
                         result.Add(key, flags);
                     }
+
                     flags.Add(face.CollisionFlags);
                 }
 
@@ -567,6 +584,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
                     triangles = [];
                     result.Add(key, triangles);
                 }
+
                 triangles.Add(triangle);
             }
         }

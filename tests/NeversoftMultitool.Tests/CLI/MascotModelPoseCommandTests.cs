@@ -1,6 +1,5 @@
 using System.Text.Json;
 using NeversoftMultitool.CLI;
-using NeversoftMultitool.Tests.Helpers;
 using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool.Tests.CLI;
@@ -9,13 +8,19 @@ public sealed class MascotModelPoseCommandTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "mascot-pose-" + Guid.NewGuid().ToString("N"));
 
+    public void Dispose()
+    {
+        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+    }
+
     [Fact]
     public void ExplicitFractionalPoseWritesResolvedPatternsAndEveryOriginalActionField()
     {
         var model = Source("source/model.mbac", MascotModelFixture.Build(conditionalQuad: true));
         var action = Source("source/model.mtra", MascotPoseFixture.Build());
         var output = Path.Combine(_root, "output");
-        Assert.Equal(0, MascotModelCommand.Execute(model, output, pose: new(action, Frame: 5.5)));
+        Assert.Equal(0,
+            MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action, Frame: 5.5)));
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "model.json")));
         var root = json.RootElement;
         Assert.Equal(2u, root.GetProperty("patternMask").GetUInt32());
@@ -31,7 +36,8 @@ public sealed class MascotModelPoseCommandTests : IDisposable
         Assert.Equal(2, keys.GetArrayLength());
         Assert.Equal(4, keys[1].GetProperty("values")[0].GetInt32());
         Assert.Equal(2u, clip.GetProperty("dynamicPatterns")[1].GetProperty("mask").GetUInt32());
-        Assert.Equal(Convert.ToHexStringLower(MascotPoseFixture.Build()[^20..]), metadata.GetProperty("footerHex").GetString());
+        Assert.Equal(Convert.ToHexStringLower(MascotPoseFixture.Build()[^20..]),
+            metadata.GetProperty("footerHex").GetString());
         Assert.Equal(MascotModelFixture.Build(conditionalQuad: true), File.ReadAllBytes(model));
         Assert.Equal(MascotPoseFixture.Build(), File.ReadAllBytes(action));
     }
@@ -40,9 +46,9 @@ public sealed class MascotModelPoseCommandTests : IDisposable
     public void FullyCollapsedAuthoredPoseRetainsAllSourceFacesAndProducesValidEmptyGlb()
     {
         var model = Source("source/model.mbac", MascotModelFixture.Build());
-        var action = Source("source/model.mtra", MascotPoseFixture.Build(collapseRoot: true));
+        var action = Source("source/model.mtra", MascotPoseFixture.Build(true));
         var output = Path.Combine(_root, "output");
-        Assert.Equal(0, MascotModelCommand.Execute(model, output, pose: new(action)));
+        Assert.Equal(0, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action)));
         using var stream = File.OpenRead(Path.Combine(output, "model.glb"));
         Assert.Empty(ModelRoot.ReadGLB(stream).LogicalMeshes);
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "model.json")));
@@ -51,7 +57,7 @@ public sealed class MascotModelPoseCommandTests : IDisposable
         Assert.Equal(0, root.GetProperty("exportTriangles").GetInt32());
         Assert.Equal(3, root.GetProperty("omittedCoincidentTriangles").GetArrayLength());
         Assert.Equal(2, root.GetProperty("polygons").GetArrayLength());
-        Assert.Equal(MascotPoseFixture.Build(collapseRoot: true), File.ReadAllBytes(action));
+        Assert.Equal(MascotPoseFixture.Build(true), File.ReadAllBytes(action));
     }
 
     [Fact]
@@ -60,7 +66,7 @@ public sealed class MascotModelPoseCommandTests : IDisposable
         var model = Source("source/model.mbac", MascotModelFixture.Build());
         var action = Source("external/model.json", MascotPoseFixture.Build());
         var output = Path.GetDirectoryName(action)!;
-        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new(action)));
+        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action)));
         Assert.False(File.Exists(Path.Combine(output, "model.glb")));
         Assert.Equal(MascotPoseFixture.Build(), File.ReadAllBytes(action));
     }
@@ -72,19 +78,25 @@ public sealed class MascotModelPoseCommandTests : IDisposable
         Source("source/b.mbac", MascotModelFixture.Build());
         var action = Source("source/model.mtra", MascotPoseFixture.Build());
         var output = Path.Combine(_root, "output");
-        Assert.Equal(1, MascotModelCommand.Execute(Path.GetDirectoryName(model)!, output, pose: new(action)));
-        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new(action, Frame: double.PositiveInfinity)));
-        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new(action, ActionIndex: 1)));
-        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new("", Frame: 1)));
+        Assert.Equal(1,
+            MascotModelCommand.Execute(Path.GetDirectoryName(model)!, output,
+                pose: new MascotModelCommand.PoseOptions(action)));
+        Assert.Equal(1,
+            MascotModelCommand.Execute(model, output,
+                pose: new MascotModelCommand.PoseOptions(action, Frame: double.PositiveInfinity)));
+        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action, 1)));
+        Assert.Equal(1,
+            MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions("", Frame: 1)));
         var bad = Source("external/bad.mtra", [0]);
-        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new(bad)));
+        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(bad)));
         Assert.False(Directory.Exists(output));
     }
 
     private string Source(string relative, byte[] data)
     {
-        var path = Path.Combine(_root, relative); Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path, data); return path;
+        var path = Path.Combine(_root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, data);
+        return path;
     }
-    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 }

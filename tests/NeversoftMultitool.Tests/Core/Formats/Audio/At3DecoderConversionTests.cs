@@ -10,8 +10,10 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
     private const string RemixBuild = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
     private const string Project8FinalBuild = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
     private const string Project8Rev1Build = "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
+
     private const string Project8Mono =
         "PSP_GAME/USRDIR/Streams/streamsp/streams/at3/peds/ped_skateclub_01/ped_skateclub_01_bumps_09.at3";
+
     private const string Project8Stereo =
         "PSP_GAME/USRDIR/Streams/streamsp/streams/at3/vo/crowds/cheer_small_03.at3";
 
@@ -225,6 +227,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
         var outputDirectory = Path.Combine(temp.Path, "not-created");
         File.WriteAllBytes(inputPath, source);
         var calls = 0;
+
         bool Transcode(string input, string output, out string error, CancellationToken cancellationToken)
         {
             calls++;
@@ -254,6 +257,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
         var inputPath = Path.Combine(temp.Path, "source.wav");
         File.WriteAllBytes(inputPath, source);
         var calls = 0;
+
         bool Transcode(string input, string output, out string error, CancellationToken cancellationToken)
         {
             calls++;
@@ -297,6 +301,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
         var source = new byte[64];
         File.WriteAllBytes(inputPath, source);
         var calls = 0;
+
         bool Transcode(string input, string output, out string error, CancellationToken cancellationToken)
         {
             calls++;
@@ -323,6 +328,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
         var sentinel = BuildWave(8_000, 1);
         File.WriteAllBytes(destination, sentinel);
         var calls = 0;
+
         bool Transcode(string input, string output, out string error, CancellationToken cancellationToken)
         {
             calls++;
@@ -354,7 +360,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
             var unchanged = source.ToArray();
             var inputPath = Path.Combine(temp.Path, "source.at3");
             File.WriteAllBytes(inputPath, source);
-            using var input = new MemoryStream(source, writable: false);
+            using var input = new MemoryStream(source, false);
             var window = At3RiffPlaybackWindow.Read(input);
             Assert.NotNull(window);
             Assert.Equal(delay + 368L, window.FirstValidSample);
@@ -373,6 +379,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
             File.WriteAllBytes(destination, sentinel);
             string? stagedOutput = null;
             string? stagedInput = null;
+
             bool Transcode(string original, string output, out string error, CancellationToken cancellationToken)
             {
                 stagedInput = original;
@@ -419,7 +426,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
         var source = InsertChunk(BuildNativeAt3(channels, frames, delay, loop), 12, junk);
         var unchanged = source.ToArray();
         Assert.False(RiffWaveReader.TryRead(source.AsSpan(0, RiffWaveReader.HeaderProbeBytes), out _));
-        using var input = new MemoryStream(source, writable: false);
+        using var input = new MemoryStream(source, false);
         var window = At3RiffPlaybackWindow.Read(input);
         Assert.NotNull(window);
         Assert.Equal(frames / 44_100d, AudioDurationProbe.Probe("AT3", source));
@@ -431,6 +438,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
             checked(rawWave.DataOffset + ((int)delay + 368) * channels * sizeof(short)),
             checked((int)frames * channels * sizeof(short))).ToArray();
         var calls = 0;
+
         bool Transcode(string original, string output, out string error, CancellationToken cancellationToken)
         {
             calls++;
@@ -482,6 +490,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
             };
             string? stagedOutput = null;
             string? stagedInput = null;
+
             bool Transcode(string original, string output, out string error, CancellationToken cancellationToken)
             {
                 stagedInput = original;
@@ -569,19 +578,22 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
             case "loop-before-window": WriteUInt32(source, 140, 2047); break;
             case "loop-after-window": WriteUInt32(source, 144, 2048 + 6410); break;
         }
-        using (var stream = new MemoryStream(source, writable: false))
+
+        using (var stream = new MemoryStream(source, false))
             Assert.Throws<InvalidDataException>(() => At3RiffPlaybackWindow.Read(stream));
         Assert.Null(AudioDurationProbe.Probe("AT3", source));
         var inputPath = Path.Combine(temp.Path, "source.at3");
         File.WriteAllBytes(inputPath, source);
         var outputDirectory = Path.Combine(temp.Path, "not-created");
         var calls = 0;
+
         bool Transcode(string original, string output, out string error, CancellationToken cancellationToken)
         {
             calls++;
             error = "must not run";
             return false;
         }
+
         foreach (var result in new[]
                  {
                      At3Decoder.ConvertToWav(inputPath, "converted", outputDirectory, Transcode),
@@ -591,6 +603,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
             Assert.False(result.Success);
             Assert.False(result.Skipped);
         }
+
         Assert.Equal(0, calls);
         Assert.False(Directory.Exists(outputDirectory));
         Assert.Equal(source, File.ReadAllBytes(inputPath));
@@ -607,16 +620,18 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
             BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(20), 0x0270);
         else
             source[44] ^= 1;
-        using var input = new MemoryStream(source, writable: false);
+        using var input = new MemoryStream(source, false);
         Assert.Null(At3RiffPlaybackWindow.Read(input));
         Assert.Null(AudioDurationProbe.Probe("AT3", source));
         var genericDecoded = BuildWave(44_100, 1);
+
         bool Transcode(string original, string output, out string error, CancellationToken cancellationToken)
         {
             File.WriteAllBytes(output, genericDecoded);
             error = "";
             return true;
         }
+
         var result = At3Decoder.ConvertToWav(source, "converted", temp.Path, Transcode);
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(genericDecoded, File.ReadAllBytes(Path.Combine(temp.Path, "converted.wav")));
@@ -629,7 +644,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
     public void NativePlaybackWindow_UsesTheAuthoredEncodedBlockAlignment(ushort alignment)
     {
         var source = BuildNativeAt3(1, 6410, 2048, blockAlignment: alignment);
-        using var input = new MemoryStream(source, writable: false);
+        using var input = new MemoryStream(source, false);
         var window = At3RiffPlaybackWindow.Read(input);
         Assert.NotNull(window);
         Assert.Equal(alignment, window.EncodedBlockAlignment);
@@ -689,11 +704,12 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
                 Assert.Equal(2048u, window.FactFirstSampleOffset);
                 Assert.Null(window.Loop);
             }
+
             Assert.Equal(52U, BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(16)));
             Assert.Equal(input.Length - 8,
-                (long)BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)));
+                BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)));
             Assert.Equal(input.Length - wave.DataOffset,
-                (long)BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(wave.DataOffset - 4)));
+                BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(wave.DataOffset - 4)));
             if (wave.Channels == 1) mono++;
             else stereo++;
         }
@@ -759,7 +775,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
         var inputPath = Path.Combine(paths.SampleBuildsDir!, build, "PSP_GAME", "SND0.AT3");
         Assert.True(File.Exists(inputPath), inputPath);
         var source = File.ReadAllBytes(inputPath);
-        using var input = new MemoryStream(source, writable: false);
+        using var input = new MemoryStream(source, false);
         var window = At3RiffPlaybackWindow.Read(input);
         Assert.NotNull(window);
         Assert.Equal(frames, window.FactSampleCount);
@@ -795,8 +811,11 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
         BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(32), blockAlignment);
         BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(38), 2048);
         WriteUInt32(source, 40, channels == 1 ? 1u : 3u);
-        new byte[] { 0xBF, 0xAA, 0x23, 0xE9, 0x58, 0xCB, 0x71, 0x44,
-            0xA1, 0x19, 0xFF, 0xFA, 0x01, 0xE4, 0xCE, 0x62 }.CopyTo(source, 44);
+        new byte[]
+        {
+            0xBF, 0xAA, 0x23, 0xE9, 0x58, 0xCB, 0x71, 0x44,
+            0xA1, 0x19, 0xFF, 0xFA, 0x01, 0xE4, 0xCE, 0x62
+        }.CopyTo(source, 44);
         WriteUInt32(source, 80, frames);
         WriteUInt32(source, 84, delay);
         if (loop is { } authoredLoop)
@@ -810,6 +829,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
             WriteUInt32(source, 144, authoredLoop.EndSampleFrameInclusive + delay);
             WriteUInt32(source, 152, authoredLoop.PlayCount);
         }
+
         "data"u8.CopyTo(source.AsSpan(dataOffset - 8));
         WriteUInt32(source, dataOffset - 4, (uint)dataBytes);
         source.AsSpan(dataOffset).Fill(0x3C);
@@ -825,6 +845,7 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
             var sample = (short)((frame * 13 + channel * 997) % 30000 - 15000);
             BinaryPrimitives.WriteInt16LittleEndian(wave.AsSpan(44 + (frame * channels + channel) * 2), sample);
         }
+
         // Exercise arbitrary validated PCM data offsets and odd padded chunks.
         return InsertChunk(wave, 36, "JUNK\x03\0\0\0abc\0"u8.ToArray());
     }
@@ -854,13 +875,17 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
                     BinaryPrimitives.ReadUInt32LittleEndian(wave.AsSpan(offset + 56)),
                     BinaryPrimitives.ReadUInt32LittleEndian(wave.AsSpan(offset + 64)));
             }
+
             offset = checked(offset + 8 + (int)size + ((int)size & 1));
         }
+
         return null;
     }
 
-    private static void WriteUInt32(byte[] data, int offset, uint value) =>
+    private static void WriteUInt32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+    }
 
     private static byte[] BuildAt3(int formatTag = 0xFFFE, int sampleRate = 44_100, int channels = 1)
     {
@@ -908,10 +933,16 @@ public sealed class At3DecoderConversionTests(TestPaths paths)
     {
         private readonly CompressedAudioCancellationDirectory _owned = new();
 
-        public TempDirectory(TestPaths paths) => _ = paths;
+        public TempDirectory(TestPaths paths)
+        {
+            _ = paths;
+        }
 
         public string Path => _owned.Path;
 
-        public void Dispose() => _owned.Dispose();
+        public void Dispose()
+        {
+            _owned.Dispose();
+        }
     }
 }

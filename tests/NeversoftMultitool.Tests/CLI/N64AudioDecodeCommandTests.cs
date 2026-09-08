@@ -14,7 +14,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
     public void Command_RequiredOptionsAndValidationFailures_DoNotCreateOutput()
     {
         using var temp = new TempDirectory();
-        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(pointerTail: 0, waveTail: 0);
+        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(0, 0);
         var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
         var wavePath = Path.Combine(temp.Path, "waves.wbk");
         File.WriteAllBytes(pointerPath, pointerData);
@@ -22,7 +22,10 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
 
         string[][] missingRequiredCases =
         [
-            [pointerPath, "--wave", wavePath, "--sample-rate", "32000", "-o", Path.Combine(temp.Path, "missing-index.wav")],
+            [
+                pointerPath, "--wave", wavePath, "--sample-rate", "32000", "-o",
+                Path.Combine(temp.Path, "missing-index.wav")
+            ],
             [pointerPath, "--wave", wavePath, "--index", "0", "-o", Path.Combine(temp.Path, "missing-rate.wav")],
             [pointerPath, "--wave", wavePath, "--index", "0", "--sample-rate", "32000"]
         ];
@@ -128,7 +131,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
     public void Command_CanonicalOutputPathsCannotOverwritePointerOrWaveSources()
     {
         using var temp = new TempDirectory();
-        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(pointerTail: 6, waveTail: 1);
+        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(6, 1);
         var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
         var wavePath = Path.Combine(temp.Path, "waves.wbk");
         File.WriteAllBytes(pointerPath, pointerData);
@@ -155,7 +158,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
     {
         using var temp = new TempDirectory();
         var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(
-            pointerTail: 6, waveTail: 1);
+            6, 1);
         var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
         var wavePath = Path.Combine(temp.Path, "waves.wbk");
         var outputPath = Path.Combine(temp.Path, "hard-link.wav");
@@ -182,7 +185,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
     {
         using var temp = new TempDirectory();
         var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(
-            pointerTail: 6, waveTail: 1);
+            6, 1);
         var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
         var wavePath = Path.Combine(temp.Path, "waves.wbk");
         var outputPath = Path.Combine(temp.Path, "symbolic-link.wav");
@@ -215,7 +218,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
             "directory symbolic links are unavailable on this filesystem");
 
         var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(
-            pointerTail: 6, waveTail: 1);
+            6, 1);
         var pointerPath = Path.Combine(realDirectory, "bank.ptr.n64");
         var wavePath = Path.Combine(realDirectory, "waves.wbk");
         var outputPath = Path.Combine(linkedDirectory, "bank.ptr.n64");
@@ -240,7 +243,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
     {
         using var temp = new TempDirectory();
         var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(
-            pointerTail: 6, waveTail: 1);
+            6, 1);
         var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
         var wavePath = Path.Combine(temp.Path, "waves.wbk");
         var outputPath = Path.Combine(temp.Path, "BANK.PTR.N64");
@@ -274,11 +277,11 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
 
         Assert.Throws<OperationCanceledException>(() => N64AudioDecodeCommand.Execute(
             input,
-            wavePath: null,
-            waveIndex: 0,
-            sampleRate: 32_000,
-            outputPath: output,
-            cancellationToken: cancellation.Token));
+            null,
+            0,
+            32_000,
+            output,
+            cancellation.Token));
 
         Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
         Assert.False(File.Exists(output));
@@ -288,7 +291,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
     public void Command_ExplicitPair_WritesExactMonoPcm16WavAtCallerRate()
     {
         using var temp = new TempDirectory();
-        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(pointerTail: 6, waveTail: 1);
+        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(6, 1);
         var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
         var wavePath = Path.Combine(temp.Path, "waves.wbk");
         var outputPath = Path.Combine(temp.Path, "nested", "wave.wav");
@@ -329,12 +332,12 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
     [Fact]
     public void ResolveWavLoop_ConvertsOnlyProvenInfiniteAlEndExclusiveForm()
     {
-        var (pointerData, _) = N64SoundToolsBankTests.BuildPair(pointerTail: 0, waveTail: 0);
+        var (pointerData, _) = N64SoundToolsBankTests.BuildPair(0, 0);
         var pointer = N64SoundToolsBank.ParsePointer(pointerData);
 
         Assert.Null(N64AudioDecodeCommand.ResolveWavLoop(pointer.Waves[0]));
         Assert.Equal(
-            new Pcm16WavLoop(0, 15, PlayCount: 0),
+            new Pcm16WavLoop(0, 15, 0),
             N64AudioDecodeCommand.ResolveWavLoop(pointer.Waves[1]));
         Assert.Throws<InvalidDataException>(() =>
             N64AudioDecodeCommand.ResolveWavLoop(pointer.Waves[2]));
@@ -349,10 +352,10 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
                 : CreateHardLinkUnix(targetPath, linkPath) == 0;
         }
         catch (Exception exception) when (exception is IOException or
-                                          UnauthorizedAccessException or
-                                          NotSupportedException or
-                                          DllNotFoundException or
-                                          EntryPointNotFoundException)
+                                              UnauthorizedAccessException or
+                                              NotSupportedException or
+                                              DllNotFoundException or
+                                              EntryPointNotFoundException)
         {
             return false;
         }
@@ -366,8 +369,8 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
             return true;
         }
         catch (Exception exception) when (exception is IOException or
-                                          UnauthorizedAccessException or
-                                          NotSupportedException)
+                                              UnauthorizedAccessException or
+                                              NotSupportedException)
         {
             return false;
         }
@@ -381,8 +384,8 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
             return true;
         }
         catch (Exception exception) when (exception is IOException or
-                                          UnauthorizedAccessException or
-                                          NotSupportedException)
+                                              UnauthorizedAccessException or
+                                              NotSupportedException)
         {
             return false;
         }
@@ -406,7 +409,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
         const string romName = "Tony Hawk's Pro Skater 3 (USA).z64";
         var romPath = paths.FindSampleFile(build, romName);
         Assert.SkipWhen(romPath == null, "THPS3 N64 ROM sample not available");
-        var sources = N64AudioInspectCommand.ResolveSources(romPath!, wavePath: null);
+        var sources = N64AudioInspectCommand.ResolveSources(romPath!, null);
 
         using var temp = new TempDirectory();
         var pointerPath = Path.Combine(temp.Path, sources.PointerSource);
@@ -444,7 +447,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

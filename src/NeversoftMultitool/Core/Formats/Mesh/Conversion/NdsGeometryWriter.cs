@@ -6,45 +6,9 @@ using NeversoftMultitool.Core.Formats.Texture.Nds;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     Supplies a DS model's texture images: the bank its display list draws from,
-///     and the texel bytes for a record in that bank. Both live in the GOB container
-///     rather than beside the model, so the caller owns the lookup.
-/// </summary>
-public sealed record NdsTextureSource(
-    IReadOnlyList<NdsTextureEntry> Bank,
-    Func<uint, byte[]?> ReadTexels);
-
-/// <summary>
-///     Binds decoded vertices to skeleton bones by matrix provenance. The DS has no
-///     per-vertex weights — a vertex belongs entirely to the matrix that transformed
-///     it — so every influence is a single joint at weight 1.
-/// </summary>
-public sealed class NdsSkinAssignment
-{
-    public required int SkeletonIndex { get; init; }
-    public required IReadOnlyDictionary<int, int> BoneByProvenance { get; init; }
-
-    /// <summary>Use original joint-local coordinates with identity inverse binds.</summary>
-    public bool UseLocalPositions { get; init; }
-
-    /// <summary>
-    ///     Source triangles drawable at bind or any accepted source frame. A
-    ///     collapsed bind can hide geometry that expands later in the clip.
-    /// </summary>
-    internal IReadOnlyDictionary<NdsGeometryGroup, bool[]>? DrawableTrianglesByGroup { get; init; }
-
-    public ModelBoneInfluences InfluenceOf(in NdsVertex vertex)
-    {
-        return ModelBoneInfluences.Single(
-            BoneByProvenance.TryGetValue(vertex.Matrix, out var bone) ? bone : 0);
-    }
-}
-
-/// <summary>
 ///     Turns a decoded DS display list into a <see cref="ModelDocument" />: one mesh
 ///     per render state, with vertex colours, UVs and — where the model's texture
 ///     bank can be identified — the texture image itself.
-///
 ///     Two conversions happen here rather than in the interpreter, which stays in
 ///     native console space. The DS models are Z-up and glTF is Y-up, so positions
 ///     rotate by (x, y, z) -> (x, z, -y); that is a rotation, not a mirror, so
@@ -154,9 +118,11 @@ internal static class NdsGeometryWriter
         indices.Add(offset + 2);
     }
 
-    internal static bool IsDrawableTriangle(NdsVertex a, NdsVertex b, NdsVertex c) =>
-        !ModelDocumentGeometryAdapter.IsDegenerate(
+    internal static bool IsDrawableTriangle(NdsVertex a, NdsVertex b, NdsVertex c)
+    {
+        return !ModelDocumentGeometryAdapter.IsDegenerate(
             Convert(a, Vector2.One).Position, Convert(b, Vector2.One).Position, Convert(c, Vector2.One).Position);
+    }
 
     private static RenderMaterial BuildMaterial(
         ModelDocument document,
@@ -257,9 +223,9 @@ internal static class NdsGeometryWriter
             entry.PixelId,
             Wrap(key.RepeatS, key.MirrorS),
             Wrap(key.RepeatT, key.MirrorT),
-            distinguishChecksumVariantsByContent: resourceNamePrefix.Length > 0,
-            nearestFilter: true,
-            distinguishChecksumVariantsByName: resourceNamePrefix.Length > 0);
+            resourceNamePrefix.Length > 0,
+            true,
+            resourceNamePrefix.Length > 0);
     }
 
     private static void FlipRows(byte[] rgba, int width, int height)

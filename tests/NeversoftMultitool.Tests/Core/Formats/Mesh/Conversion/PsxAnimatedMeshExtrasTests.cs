@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -142,6 +143,6 @@ public sealed class PsxAnimatedMeshExtrasTests
     {
         var chunkLength = BitConverter.ToInt32(glbBytes, 12);
         return JsonDocument.Parse(
-            System.Text.Encoding.UTF8.GetString(glbBytes, 20, chunkLength).TrimEnd('\0'));
+            Encoding.UTF8.GetString(glbBytes, 20, chunkLength).TrimEnd('\0'));
     }
 }

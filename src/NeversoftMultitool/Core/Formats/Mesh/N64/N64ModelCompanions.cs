@@ -79,31 +79,6 @@ public static class N64ModelCompanions
     }
 
     /// <summary>
-    ///     A resolved texture plus its alpha profile. N64 art carries real
-    ///     transparency — RGBA5551 has a 1-bit alpha and CI palettes mark
-    ///     transparent entries with A=0 — which is how wheels, steering wheels
-    ///     and foliage are cut out of their quads.
-    /// </summary>
-    public sealed record N64ResolvedTexture(
-        string Name, int Width, int Height, byte[] Png, bool HasCutout, bool HasGraduatedAlpha)
-    {
-        /// <summary>
-        ///     The authored render state composites this texture with the
-        ///     framebuffer even when its decoded alpha is only binary or solid.
-        /// </summary>
-        public bool ForcesBlend { get; init; }
-
-        /// <summary>
-        ///     Authored RDP clamp/mirror state, carried through to the glTF
-        ///     sampler. Wrap belongs to the dictionary SLOT, not to a material,
-        ///     so it needs no extra material-cache key.
-        /// </summary>
-        public ModelTextureWrap WrapU { get; init; } = ModelTextureWrap.Repeat;
-
-        public ModelTextureWrap WrapV { get; init; } = ModelTextureWrap.Repeat;
-    }
-
-    /// <summary>
     ///     Resolves textures by dictionary slot, caching decoded PNGs (the
     ///     material cache asks once per material, but many groups share a
     ///     texture). Slot addressing is required rather than the
@@ -344,5 +319,35 @@ public static class N64ModelCompanions
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///     A resolved texture plus its alpha profile. N64 art carries real
+    ///     transparency — RGBA5551 has a 1-bit alpha and CI palettes mark
+    ///     transparent entries with A=0 — which is how wheels, steering wheels
+    ///     and foliage are cut out of their quads.
+    /// </summary>
+    public sealed record N64ResolvedTexture(
+        string Name,
+        int Width,
+        int Height,
+        byte[] Png,
+        bool HasCutout,
+        bool HasGraduatedAlpha)
+    {
+        /// <summary>
+        ///     The authored render state composites this texture with the
+        ///     framebuffer even when its decoded alpha is only binary or solid.
+        /// </summary>
+        public bool ForcesBlend { get; init; }
+
+        /// <summary>
+        ///     Authored RDP clamp/mirror state, carried through to the glTF
+        ///     sampler. Wrap belongs to the dictionary SLOT, not to a material,
+        ///     so it needs no extra material-cache key.
+        /// </summary>
+        public ModelTextureWrap WrapU { get; init; } = ModelTextureWrap.Repeat;
+
+        public ModelTextureWrap WrapV { get; init; } = ModelTextureWrap.Repeat;
     }
 }

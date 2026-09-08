@@ -5,16 +5,22 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
 /// <summary>
-/// CGB two-plane tiles, tilemap attributes and hardware sprite cells.
-/// Layout follows Pan Docs Tile_Data, Tile_Maps, OAM and Palettes.
-/// Colors use uncorrected RGB555 scaled to 8 bits (BizHawk's vivid policy).
+///     CGB two-plane tiles, tilemap attributes and hardware sprite cells.
+///     Layout follows Pan Docs Tile_Data, Tile_Maps, OAM and Palettes.
+///     Colors use uncorrected RGB555 scaled to 8 bits (BizHawk's vivid policy).
 /// </summary>
 public static class GbcGraphics
 {
-    public static Rgba32 DecodeColor(ushort value) => new(
-        Expand(value & 31), Expand((value >> 5) & 31), Expand((value >> 10) & 31), 255);
+    public static Rgba32 DecodeColor(ushort value)
+    {
+        return new Rgba32(
+            Expand(value & 31), Expand((value >> 5) & 31), Expand((value >> 10) & 31), 255);
+    }
 
-    private static byte Expand(int value) => (byte)((value * 255 + 15) / 31);
+    private static byte Expand(int value)
+    {
+        return (byte)((value * 255 + 15) / 31);
+    }
 
     public static void DecodeTile(ReadOnlySpan<byte> source, Span<byte> indices)
     {
@@ -23,7 +29,7 @@ public static class GbcGraphics
         for (var y = 0; y < 8; y++)
         for (var x = 0; x < 8; x++)
             indices[y * 8 + x] = (byte)(((source[y * 2] >> (7 - x)) & 1)
-                | (((source[y * 2 + 1] >> (7 - x)) & 1) << 1));
+                                        | (((source[y * 2 + 1] >> (7 - x)) & 1) << 1));
     }
 
     /// <summary>Renders a packed logical map using both 8 KiB VRAM banks and eight palettes.</summary>
@@ -35,7 +41,7 @@ public static class GbcGraphics
         // THPS1's fifth scrolling level is 64 by 1280 cells. Keep the total
         // pixel bound while allowing that source-authored vertical extent.
         if (widthTiles is < 1 or > 1024 || heightTiles is < 1 or > 2048
-            || (long)widthTiles * heightTiles > 262144)
+                                        || (long)widthTiles * heightTiles > 262144)
             throw new ArgumentOutOfRangeException(nameof(widthTiles), "GBC map exceeds 16 million pixels");
         var cells = widthTiles * heightTiles;
         if (map.Length != cells || attributes.Length != cells)
@@ -45,16 +51,17 @@ public static class GbcGraphics
         {
             var flags = attributes[cell];
             var offset = ((flags & 8) != 0 ? 8192 : 0)
-                + (unsignedTileAddressing ? map[cell] * 16 : 4096 + unchecked((sbyte)map[cell]) * 16);
+                         + (unsignedTileAddressing ? map[cell] * 16 : 4096 + unchecked((sbyte)map[cell]) * 16);
             DrawCell(result, vram.Slice(offset, 16), palettes.Slice((flags & 7) * 8, 8),
                 cell % widthTiles * 8, cell / widthTiles * 8, (flags & 32) != 0, (flags & 64) != 0, false);
         }
+
         return result;
     }
 
     /// <summary>
-    /// Renders one CGB OAM cell at its local origin. Position/priority belong to its
-    /// owner; color zero is transparent. Tall cells ignore the tile index's low bit.
+    ///     Renders one CGB OAM cell at its local origin. Position/priority belong to its
+    ///     owner; color zero is transparent. Tall cells ignore the tile index's low bit.
     /// </summary>
     public static Image<Rgba32> RenderSprite(ReadOnlySpan<byte> vram, ReadOnlySpan<byte> palettes,
         byte tile, byte attributes, bool tall)
@@ -71,6 +78,7 @@ public static class GbcGraphics
             DrawCell(result, vram.Slice(bank + sourceTile * 16, 16), palette, 0, part * 8,
                 (attributes & 32) != 0, flipY, true);
         }
+
         return result;
     }
 

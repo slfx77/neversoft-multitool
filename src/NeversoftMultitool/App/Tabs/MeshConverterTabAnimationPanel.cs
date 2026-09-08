@@ -36,8 +36,10 @@ internal sealed class MeshConverterTabAnimationPanel(
 {
     private readonly List<AnimationProbe> _allProbes = [];
     private readonly List<ArchiveAnimationCatalog> _archiveCatalogs = [];
+
     private readonly Dictionary<AssetSource, ArchiveAnimationCatalog> _archiveProbeOwners =
         new(ReferenceEqualityComparer.Instance);
+
     private bool _characterReady;
     private CancellationTokenSource? _loadCts;
     private long _stateGeneration;
@@ -232,11 +234,11 @@ internal sealed class MeshConverterTabAnimationPanel(
         try
         {
             catalog = await Task.Run(() => ArchiveAnimationCatalog.Open(
-                    path,
-                    boneCount,
-                    includePsxAnimationBanks: isPsx,
-                    targetCharacterSource: targetCharacterSource,
-                    cancellationToken: token), token);
+                path,
+                boneCount,
+                includePsxAnimationBanks: isPsx,
+                targetCharacterSource: targetCharacterSource,
+                cancellationToken: token), token);
             if (!IsCurrentOperation(character, expectedTargetRig, cts, generation)) return;
 
             var added = MergeAnimationProbes(catalog.Probes, catalog);
@@ -530,18 +532,6 @@ internal sealed class MeshConverterTabAnimationPanel(
             leases[index].Dispose();
     }
 
-    private sealed class SourceLeaseSet(List<IDisposable> leases) : IDisposable
-    {
-        private List<IDisposable>? _leases = leases;
-
-        public void Dispose()
-        {
-            var owned = Interlocked.Exchange(ref _leases, null);
-            if (owned != null)
-                DisposeLeases(owned);
-        }
-    }
-
     private void RebuildList(bool preserveChecked = true)
     {
         var showAll = showAllCheckBox.IsChecked == true;
@@ -570,7 +560,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         var hasMatching = Animations.Any(a => a.MatchesSkeleton);
         exportGlbButton.IsEnabled = hasMatching && HasRequiredSourceRig;
         exportBlendButton.IsEnabled = hasMatching && HasRequiredSourceRig
-            && blendExportAvailable();
+                                                  && blendExportAvailable();
     }
 
     private void UpdateStatus(int? boneCount)
@@ -659,8 +649,10 @@ internal sealed class MeshConverterTabAnimationPanel(
         cts.Cancel();
     }
 
-    /// <summary>Characters whose clips live only inside their own source, so an
-    ///     external animation folder or archive can never apply to them.</summary>
+    /// <summary>
+    ///     Characters whose clips live only inside their own source, so an
+    ///     external animation folder or archive can never apply to them.
+    /// </summary>
     // A DS model's clips are container files the loader names from the model's own
     // two ids, so like the N64 and GBA routes there is no external bank to add.
     private static bool IsEmbeddedOnly(MeshFileEntry character)
@@ -681,5 +673,17 @@ internal sealed class MeshConverterTabAnimationPanel(
         chooseSourceRigButton.IsEnabled = state.ChooseSourceRigEnabled;
         chooseArchiveSourceRigButton.IsEnabled = state.ChooseArchiveSourceRigEnabled;
         clearSourceRigButton.IsEnabled = state.ClearSourceRigEnabled;
+    }
+
+    private sealed class SourceLeaseSet(List<IDisposable> leases) : IDisposable
+    {
+        private List<IDisposable>? _leases = leases;
+
+        public void Dispose()
+        {
+            var owned = Interlocked.Exchange(ref _leases, null);
+            if (owned != null)
+                DisposeLeases(owned);
+        }
     }
 }

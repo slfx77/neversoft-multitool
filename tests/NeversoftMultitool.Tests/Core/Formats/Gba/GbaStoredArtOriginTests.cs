@@ -65,7 +65,8 @@ public sealed class GbaStoredArtOriginTests(TestPaths paths)
     {
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
-        Assert.All(GbaLaterLevelArt.FindLevels(rom!), l => Assert.Null(GbaLevelArtProjection.TryReadThps4Origin(rom!, l)));
+        Assert.All(GbaLaterLevelArt.FindLevels(rom!),
+            l => Assert.Null(GbaLevelArtProjection.TryReadThps4Origin(rom!, l)));
     }
 
     /// <summary>

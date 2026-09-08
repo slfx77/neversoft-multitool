@@ -1,8 +1,9 @@
+using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
-using NeversoftMultitool.Tests.Helpers;
+using NeversoftMultitool.Core.Formats.Qb;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -53,17 +54,17 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
         RwBspGeometryWriter.PopulateRwBsp(
             document,
             sky,
-            textureProvider: null,
-            materialStartIndex: 0,
-            namePrefix: "sky__",
-            primitiveMetadata: new PsxSkyRenderMetadata(),
+            null,
+            0,
+            "sky__",
+            new PsxSkyRenderMetadata(),
             includeUntexturedMaterials: true);
         RwBspGeometryWriter.PopulateRwBsp(
             document,
             dev,
-            textureProvider: null,
-            materialStartIndex: 1,
-            namePrefix: "dev__",
+            null,
+            1,
+            "dev__",
             includeUntexturedMaterials: true);
 
         Assert.Single(document.Meshes.SelectMany(static mesh => mesh.Primitives));
@@ -78,7 +79,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THPS3 PS2 build is not available");
         Assert.True(Thps3Ps2LevelManifest.TryParse(
-            NeversoftMultitool.Core.Formats.Qb.QbFile.Parse(manifest!), out var entries));
+            QbFile.Parse(manifest!), out var entries));
         var skate3 = Directory.GetParent(Path.GetDirectoryName(manifest!)!)!.FullName;
         var pre = Path.Combine(skate3, "pre");
         var allBsp = Directory.EnumerateFiles(pre, "*", SearchOption.AllDirectories)
@@ -109,7 +110,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
             var expected = Assert.Single(entries,
                 entry => entry.LevelAssetPath.Equals(composition.LevelAssetPath,
                     StringComparison.OrdinalIgnoreCase));
-            Assert.Equal(expected.SkyAssetPath, composition.SkyAssetPath, ignoreCase: true);
+            Assert.Equal(expected.SkyAssetPath, composition.SkyAssetPath, true);
             Assert.NotEmpty(document.Meshes);
             Assert.All(document.Meshes.SelectMany(static mesh => mesh.Primitives), primitive =>
                 Assert.InRange(primitive.MaterialIndex, 0, document.Materials.Count - 1));
@@ -169,7 +170,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
         var composition = Assert.Single(
             document.NativeMetadata.OfType<Thps3Ps2LevelCompositionMetadata>());
         Assert.Equal("Levels/Sk3Ed_Bch_Sky/Sk3Ed_Bch_Sky.bsp",
-            composition.SkyAssetPath, ignoreCase: true);
+            composition.SkyAssetPath, true);
         Assert.Contains(document.Meshes,
             static mesh => mesh.Name.StartsWith("sky__", StringComparison.Ordinal));
 
@@ -233,29 +234,6 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
         File.Copy(source, destination);
     }
 
-    private sealed class TempDirectory : IDisposable
-    {
-        internal TempDirectory()
-        {
-            Path = Directory.CreateTempSubdirectory("nmt-thps3-bsp-").FullName;
-        }
-
-        internal string Path { get; }
-
-        public void Dispose()
-        {
-            try
-            {
-                if (Directory.Exists(Path))
-                    Directory.Delete(Path, recursive: true);
-            }
-            catch
-            {
-                // Test cleanup is best-effort.
-            }
-        }
-    }
-
     private static RwBspWorld World(string? texture)
     {
         return new RwBspWorld
@@ -280,15 +258,17 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
                 new RwBspSection
                 {
                     MatListWindowBase = 0,
-                    Vertices = [
-                        System.Numerics.Vector3.Zero,
-                        System.Numerics.Vector3.UnitX,
-                        System.Numerics.Vector3.UnitY
+                    Vertices =
+                    [
+                        Vector3.Zero,
+                        Vector3.UnitX,
+                        Vector3.UnitY
                     ],
-                    UVs = [
-                        System.Numerics.Vector2.Zero,
-                        System.Numerics.Vector2.UnitX,
-                        System.Numerics.Vector2.UnitY
+                    UVs =
+                    [
+                        Vector2.Zero,
+                        Vector2.UnitX,
+                        Vector2.UnitY
                     ],
                     Normals = null,
                     Colors = null,
@@ -296,5 +276,28 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
                 }
             ]
         };
+    }
+
+    private sealed class TempDirectory : IDisposable
+    {
+        internal TempDirectory()
+        {
+            Path = Directory.CreateTempSubdirectory("nmt-thps3-bsp-").FullName;
+        }
+
+        internal string Path { get; }
+
+        public void Dispose()
+        {
+            try
+            {
+                if (Directory.Exists(Path))
+                    Directory.Delete(Path, true);
+            }
+            catch
+            {
+                // Test cleanup is best-effort.
+            }
+        }
     }
 }

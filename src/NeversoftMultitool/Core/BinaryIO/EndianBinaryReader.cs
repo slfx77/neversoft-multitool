@@ -38,7 +38,7 @@ internal sealed class EndianBinaryReader : IDisposable
     /// <summary>Reads <paramref name="stream" />; the stream itself is left open.</summary>
     public EndianBinaryReader(Stream stream, bool bigEndian)
     {
-        _reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        _reader = new BinaryReader(stream, Encoding.UTF8, true);
         _ownsReader = true;
         BigEndian = bigEndian;
     }

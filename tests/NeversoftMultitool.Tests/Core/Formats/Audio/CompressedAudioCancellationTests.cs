@@ -69,7 +69,7 @@ public sealed class CompressedAudioCancellationTests
         if (existingOutput) File.WriteAllBytes(output, original);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        var source = PsmfTestBuilder.Create(frameCount: 3, frameSize: 568, splitPayload: true);
+        var source = PsmfTestBuilder.Create(3, 568, true);
 
         Assert.ThrowsAny<OperationCanceledException>(() =>
             PsmfAudioExtractor.TryWriteOma(source, output, out _, out _, cancellation.Token));
@@ -122,8 +122,8 @@ public sealed class CompressedAudioCancellationTests
 /// <summary>Every new cancellation artifact is an exact owned child of repository TestOutput.</summary>
 internal sealed class CompressedAudioCancellationDirectory : IDisposable
 {
-    private readonly string _outputRoot;
     private readonly string _directoryId;
+    private readonly string _outputRoot;
 
     public CompressedAudioCancellationDirectory()
     {
@@ -137,14 +137,6 @@ internal sealed class CompressedAudioCancellationDirectory : IDisposable
 
     public string Path { get; }
 
-    private static string FindRepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-            if (File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
-                return directory.FullName;
-        throw new DirectoryNotFoundException("The source checkout root was not found.");
-    }
-
     public void Dispose()
     {
         var resolved = System.IO.Path.GetFullPath(Path);
@@ -156,11 +148,23 @@ internal sealed class CompressedAudioCancellationDirectory : IDisposable
             || !string.Equals(System.IO.Path.GetFileName(resolved), _directoryId, StringComparison.Ordinal)
             || !string.Equals(resolved, System.IO.Path.Combine(_outputRoot, _directoryId), comparison))
         {
-            throw new InvalidOperationException("Refusing to clean a path outside the exact owned TestOutput GUID child.");
+            throw new InvalidOperationException(
+                "Refusing to clean a path outside the exact owned TestOutput GUID child.");
         }
+
         if (!Directory.Exists(resolved)) return;
         if ((File.GetAttributes(resolved) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidOperationException("Refusing recursive cleanup of a redirected test directory.");
-        Directory.Delete(resolved, recursive: true);
+        Directory.Delete(resolved, true);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory != null;
+             directory = directory.Parent)
+            if (File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+                return directory.FullName;
+        throw new DirectoryNotFoundException("The source checkout root was not found.");
     }
 }

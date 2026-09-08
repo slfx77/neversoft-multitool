@@ -2,8 +2,6 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 
 public sealed partial class GbcThps3AudioSequencer
 {
-    private readonly record struct SequenceEvent(byte Value, byte? Instrument, bool Secondary);
-
     private int Order(int at, int pointer)
     {
         _state[at + 4] = Read(pointer);
@@ -15,7 +13,7 @@ public sealed partial class GbcThps3AudioSequencer
     private SequenceEvent? Event(int channel, bool shadow = false)
     {
         var at = ChannelBases[channel];
-        var effect = !shadow && (channel is 1 or 3) && _state[0x5F] == at;
+        var effect = !shadow && channel is 1 or 3 && _state[0x5F] == at;
         var active = effect ? 0x56 : at;
         if (!Decrement(active)) return null;
         _state[active] = effect ? (byte)1 : _state[0x62 + channel];
@@ -43,7 +41,8 @@ public sealed partial class GbcThps3AudioSequencer
                     _state[at + 7] = _state[at + 8] = 1;
                     return null;
                 }
-                pointer = Read(pointer + 1) | high << 8;
+
+                pointer = Read(pointer + 1) | (high << 8);
                 PutWord(active + 2, pointer);
                 duration = Read(pointer);
             }
@@ -53,12 +52,13 @@ public sealed partial class GbcThps3AudioSequencer
                 duration = Read(pointer);
             }
         }
+
         _state[destination + 1] = duration;
         var value = Read(pointer + 1);
         var special = channel == 2 && !shadow ? value is 254 or 255 : value is 253 or 254 or 255;
         byte? instrument = special ? null : Read(pointer + 2);
         PutWord(destination + 2, pointer + (special ? 2 : 3));
-        return new(value, instrument, effect);
+        return new SequenceEvent(value, instrument, effect);
     }
 
     private void Instrument(int channel, int index)
@@ -125,6 +125,7 @@ public sealed partial class GbcThps3AudioSequencer
                 Instrument(channel, instrument);
                 return;
             }
+
             if (command.Value == 254)
             {
                 Emit(channel == 0 ? 0x406B : 0x4231, register + 2, _state[at + 8]);
@@ -136,12 +137,14 @@ public sealed partial class GbcThps3AudioSequencer
                 Emit(channel == 0 ? 0x4084 : 0x424A, register + 2, _state[at + 7]);
             }
         }
+
         if (_state[at + 9] != 0)
         {
             _state[at + 9] = 0;
             Emit(channel == 0 ? 0x40F3 : 0x42C4, register + 2, _state[at + 7]);
             Emit(channel == 0 ? 0x40F7 : 0x42C8, register + 4, 128);
         }
+
         Emit(channel == 0 ? 0x40FB : 0x42CC, register + 1, _state[at + 10]);
         var period = Pitch(at, 0xB, 0x10, 0x13, 0xE, 0x16);
         Emit(channel == 0 ? 0x4189 : 0x435A, register + 4, period >> 8);
@@ -159,12 +162,14 @@ public sealed partial class GbcThps3AudioSequencer
                 Instrument(2, instrument);
                 return;
             }
+
             if (command.Value == 254)
             {
                 _state[0x35] = 1;
                 PutWord(0x36, Word(0x38));
             }
         }
+
         Emit(0x4456, 0x1C, Parameter(0x35, 1));
         var period = Pitch(0x2E, 0xC, 0x11, 0x14, 0xF, 0x17);
         Emit(0x44E7, 0x1E, period >> 8);
@@ -179,15 +184,26 @@ public sealed partial class GbcThps3AudioSequencer
         var pending = Event(3);
         if (pending is { } command)
         {
-            if (command.Instrument is { } instrument) { Instrument(3, instrument); return; }
+            if (command.Instrument is { } instrument)
+            {
+                Instrument(3, instrument);
+                return;
+            }
+
             if (command.Value == 254)
             {
                 Emit(0x4597, 0x21, _state[0x4E]);
                 Emit(0x459B, 0x23, 128);
                 return;
             }
-            if (command.Value == 253) { _state[0x4F] = 1; return; }
+
+            if (command.Value == 253)
+            {
+                _state[0x4F] = 1;
+                return;
+            }
         }
+
         var trigger = _state[0x4F] != 0;
         if (trigger)
         {
@@ -195,6 +211,7 @@ public sealed partial class GbcThps3AudioSequencer
             Emit(0x4610, 0x21, _state[0x4D]);
             Emit(0x4614, 0x23, 128);
         }
+
         Emit(0x4616, 0x20, trigger ? 128 : 0);
         Emit(0x4638, 0x22, Parameter(0x50, 1));
         Emit(0x4658, 0x23, Parameter(0x53, 1));
@@ -205,9 +222,10 @@ public sealed partial class GbcThps3AudioSequencer
         if (_state[0x5F] != 255)
         {
             if (Word(0x5F) is not (0xC417 or 0xC446)) throw Invalid("Unknown explicit underlying channel address");
-            var pending = Event(_state[0x5F] == 0x17 ? 1 : 3, shadow: true);
+            var pending = Event(_state[0x5F] == 0x17 ? 1 : 3, true);
             if (pending is { Instrument: { } instrument }) _ = ReadWord(0x4B11 + 2 * instrument);
         }
+
         if (_state[0x61] == 255) _state[0x5F] = 255; // Preserve the high pointer byte and stop marker.
     }
 
@@ -216,7 +234,12 @@ public sealed partial class GbcThps3AudioSequencer
         if (!Decrement(0x67)) return;
         var pointer = (Word(0x68) + 2) & 65535;
         var duration = Read(pointer++);
-        if (duration == 0) { pointer = ReadWord(pointer); duration = Read(pointer++); }
+        if (duration == 0)
+        {
+            pointer = ReadWord(pointer);
+            duration = Read(pointer++);
+        }
+
         _state[0x67] = duration;
         var register = Read(pointer);
         var value = Read(pointer + 1);
@@ -237,4 +260,6 @@ public sealed partial class GbcThps3AudioSequencer
         Shadow();
         WaveMemory();
     }
+
+    private readonly record struct SequenceEvent(byte Value, byte? Instrument, bool Secondary);
 }

@@ -69,7 +69,7 @@ public static class GbaLevelCommand
         if (GbaDhjCourse.FindCourses(rom).Count > 0)
         {
             return GbaDhjLevelCommand.ExecuteRom(
-                rom, input, outputDir, selectedIndex: null, includeCollision: true,
+                rom, input, outputDir, null, true,
                 verbose, cancellationToken);
         }
 
@@ -298,7 +298,7 @@ public static class GbaLevelCommand
         {
             for (var x = 0; x < 256; x++)
             {
-                var index = (y / 16) * 16 + (x / 16);
+                var index = y / 16 * 16 + x / 16;
                 var o = (y * 256 + x) * 4;
                 Array.Copy(palette, index * 4, rgba, o, 4);
             }

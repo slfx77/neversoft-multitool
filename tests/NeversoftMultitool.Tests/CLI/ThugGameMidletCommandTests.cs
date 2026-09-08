@@ -19,10 +19,13 @@ public sealed class ThugGameMidletCommandTests
             var before = Directory.GetFiles(source).ToDictionary(path => path, File.ReadAllBytes);
             Assert.Equal(0, ThugGameMidletCommand.Execute(source, output));
             foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
-            Assert.Equal(fixture.Png, File.ReadAllBytes(Path.Combine(output, "level_00_resources", "image_001_s1moto.png")));
+            Assert.Equal(fixture.Png,
+                File.ReadAllBytes(Path.Combine(output, "level_00_resources", "image_001_s1moto.png")));
             Assert.Equal(ThugGameMidletFile.Parse(fixture.Resource).Metadata,
                 File.ReadAllBytes(Path.Combine(output, "level_00_resources", "level_metadata.bin")));
-            using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "animations", "animation_029", "animation.json")));
+            using var manifest =
+                JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "animations", "animation_029",
+                    "animation.json")));
             Assert.Equal(-1, manifest.RootElement.GetProperty("animation").GetProperty("facing").GetInt32());
             Assert.Equal(2, manifest.RootElement.GetProperty("animation").GetProperty("steps").GetArrayLength());
             Assert.Contains("FPS are unresolved", manifest.RootElement.GetProperty("timing").GetString());
@@ -93,7 +96,13 @@ public sealed class ThugGameMidletCommandTests
     {
         var directory = Path.Combine(Path.GetTempPath(), "nmt-thug-gamemidlet-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        try { action(directory); }
-        finally { Directory.Delete(directory, true); }
+        try
+        {
+            action(directory);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

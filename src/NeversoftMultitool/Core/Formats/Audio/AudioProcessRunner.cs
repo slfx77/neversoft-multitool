@@ -4,8 +4,6 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-internal sealed record AudioProcessResult(int ExitCode, string StandardError);
-
 /// <summary>
 ///     Owns one file-input audio process and its diagnostic pipe, never any input,
 ///     temporary output, or final output file. Encoding has no overall deadline.
@@ -94,27 +92,39 @@ internal static class AudioProcessRunner
                     // the parent has exited, descendants may already be orphaned;
                     // do not find or kill unrelated processes by name or reused PID.
                     if (!process.HasExited)
-                        process.Kill(entireProcessTree: true);
+                        process.Kill(true);
                     else
                         exit.TrySetResult();
                     await exit.Task.WaitAsync(CleanupGrace).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
-                                           or TimeoutException or NotSupportedException) { }
+                                               or TimeoutException or NotSupportedException)
+                {
+                }
             }
 
             // Closing our read end also bounds the exited-parent/held-write-end
             // case without claiming ownership of an already-orphaned descendant.
-            try { errorReader?.Dispose(); }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
+            try
+            {
+                errorReader?.Dispose();
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+            }
+
             if (drain != null)
             {
-                try { await drain.WaitAsync(CleanupGrace).ConfigureAwait(false); }
+                try
+                {
+                    await drain.WaitAsync(CleanupGrace).ConfigureAwait(false);
+                }
                 catch
                 {
                     ObserveLaterFault(drain);
                 }
             }
+
             if (completion != null)
                 ObserveLaterFault(completion);
             process.Exited -= exited;
@@ -136,10 +146,12 @@ internal static class AudioProcessRunner
         }
     }
 
-    private static void ObserveLaterFault(Task task) =>
+    private static void ObserveLaterFault(Task task)
+    {
         _ = task.ContinueWith(completed => { _ = completed.Exception; }, CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
+    }
 
     private sealed class DiagnosticBuffer
     {
@@ -147,8 +159,8 @@ internal static class AudioProcessRunner
         private readonly object _gate = new();
         private readonly StringBuilder _head = new();
         private char[]? _tail;
-        private int _tailPosition;
         private int _tailLength;
+        private int _tailPosition;
         private long _totalLength;
 
         internal void Append(ReadOnlySpan<char> text)
@@ -188,6 +200,7 @@ internal static class AudioProcessRunner
                     result.Append(_tail.AsSpan(start, first));
                     result.Append(_tail.AsSpan(0, _tailLength - first));
                 }
+
                 return result.ToString();
             }
         }

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Detection;
@@ -74,9 +75,9 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
         var budget = MeshTypeDetector.GetProbeByteBudget(fileName);
         var length = checked(budget + 64);
         var data = new byte[length];
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        BinaryPrimitives.WriteUInt32BigEndian(
             data.AsSpan(0x0C), checked((uint)(length - 64)));
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        BinaryPrimitives.WriteUInt32BigEndian(
             data.AsSpan(0x2C), 0xAAFFEEFF);
 
         var path = Path.Combine(Path.GetTempPath(), $"nmt-bare-ngc-{Guid.NewGuid():N}{Path.GetExtension(fileName)}");

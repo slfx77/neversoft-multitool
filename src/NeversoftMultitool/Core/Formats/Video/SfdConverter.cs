@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -17,15 +18,6 @@ public static partial class SfdConverter
     internal const string InvalidMp4OutputError =
         "ffmpeg completed successfully but did not produce a recognizable MP4 file.";
 
-    internal delegate SfdConvertResult FfmpegRunner(
-        string ffmpeg,
-        string arguments,
-        string outputPath,
-        double totalSeconds,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken,
-        byte[]? stdinData = null);
-
     private static string? _ffmpegPath;
     private static string? _ffprobePath;
     private static volatile bool _searched;
@@ -33,7 +25,10 @@ public static partial class SfdConverter
     /// <summary>
     ///     Finds ffmpeg on the system PATH. Caches the result.
     /// </summary>
-    public static string? FindFfmpeg() => FindFfmpeg(CancellationToken.None);
+    public static string? FindFfmpeg()
+    {
+        return FindFfmpeg(CancellationToken.None);
+    }
 
     public static string? FindFfmpeg(CancellationToken cancellationToken)
     {
@@ -56,7 +51,10 @@ public static partial class SfdConverter
     /// <summary>
     ///     Finds ffprobe on the system PATH. Calls FindFfmpeg() if not yet searched.
     /// </summary>
-    public static string? FindFfprobe() => FindFfprobe(CancellationToken.None);
+    public static string? FindFfprobe()
+    {
+        return FindFfprobe(CancellationToken.None);
+    }
 
     public static string? FindFfprobe(CancellationToken cancellationToken)
     {
@@ -69,7 +67,10 @@ public static partial class SfdConverter
     ///     Probes an SFD file for metadata using ffprobe.
     ///     Returns null if ffprobe is not available or the file cannot be probed.
     /// </summary>
-    public static SfdProbeResult? Probe(string inputPath) => Probe(inputPath, CancellationToken.None);
+    public static SfdProbeResult? Probe(string inputPath)
+    {
+        return Probe(inputPath, CancellationToken.None);
+    }
 
     public static SfdProbeResult? Probe(string inputPath, CancellationToken cancellationToken)
     {
@@ -92,7 +93,10 @@ public static partial class SfdConverter
     ///     ffprobe via stdin. PSS audio probe is not run (PSS-in-archive is rare
     ///     and its probe requires path-based parsing).
     /// </summary>
-    public static SfdProbeResult? Probe(byte[] data) => Probe(data, CancellationToken.None);
+    public static SfdProbeResult? Probe(byte[] data)
+    {
+        return Probe(data, CancellationToken.None);
+    }
 
     public static SfdProbeResult? Probe(byte[] data, CancellationToken cancellationToken)
     {
@@ -113,9 +117,11 @@ public static partial class SfdConverter
         PsmfAudioProbeResult? psmfAudio,
         byte[]? stdinData,
         CancellationToken cancellationToken = default,
-        TimeSpan? timeout = null) =>
-        RunProbeAsync(ffprobe, arguments, inputPathLabel, pssAudio, psmfAudio,
+        TimeSpan? timeout = null)
+    {
+        return RunProbeAsync(ffprobe, arguments, inputPathLabel, pssAudio, psmfAudio,
             stdinData, cancellationToken, timeout ?? TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+    }
 
     private static async Task<SfdProbeResult?> RunProbeAsync(
         string ffprobe, string arguments, string inputPathLabel,
@@ -150,7 +156,8 @@ public static partial class SfdConverter
             // deadline to input, output and process exit (not just a final wait).
             var stdout = process.StandardOutput.ReadToEndAsync(deadline.Token);
             var stderr = process.StandardError.ReadToEndAsync(deadline.Token);
-            var input = stdinData == null ? Task.CompletedTask
+            var input = stdinData == null
+                ? Task.CompletedTask
                 : Task.Run(() => WriteProcessInputAsync(process, stdinData, deadline.Token));
             pendingIo = Task.WhenAll(stdout, stderr, input, process.WaitForExitAsync(deadline.Token));
             await pendingIo.WaitAsync(deadline.Token).ConfigureAwait(false);
@@ -177,16 +184,17 @@ public static partial class SfdConverter
             {
                 try
                 {
-                    if (!process.HasExited) process.Kill(entireProcessTree: true);
+                    if (!process.HasExited) process.Kill(true);
                     await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
-                                           or TimeoutException or NotSupportedException)
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
+                                               or TimeoutException or NotSupportedException)
                 {
                     // Best effort when the child has already exited or the OS
                     // declines termination; never turn cleanup into a new hang.
                 }
             }
+
             if (pendingIo != null)
             {
                 try
@@ -219,8 +227,13 @@ public static partial class SfdConverter
         }
         finally
         {
-            try { process.StandardInput.Close(); }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException) { }
+            try
+            {
+                process.StandardInput.Close();
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException)
+            {
+            }
         }
     }
 
@@ -242,8 +255,8 @@ public static partial class SfdConverter
             RunFfmpeg,
             progress,
             previewQuality,
-            outputStem: null,
-            cancellationToken: cancellationToken);
+            null,
+            cancellationToken);
     }
 
     internal static SfdConvertResult ConvertToMp4WithStem(
@@ -353,7 +366,7 @@ public static partial class SfdConverter
             if (cancellationToken.IsCancellationRequested)
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
 
-            File.Move(stagedOutputPath, outputPath, overwrite: true);
+            File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
         }
         catch (Exception ex)
@@ -473,7 +486,7 @@ public static partial class SfdConverter
             if (cancellationToken.IsCancellationRequested)
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
 
-            File.Move(stagedOutputPath, outputPath, overwrite: true);
+            File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
         }
         catch (Exception ex)
@@ -588,9 +601,11 @@ public static partial class SfdConverter
         double totalSeconds,
         IProgress<double>? progress,
         CancellationToken cancellationToken,
-        byte[]? stdinData = null) =>
-        RunFfmpegAsync(ffmpeg, arguments, outputPath, totalSeconds, progress,
+        byte[]? stdinData = null)
+    {
+        return RunFfmpegAsync(ffmpeg, arguments, outputPath, totalSeconds, progress,
             cancellationToken, stdinData).GetAwaiter().GetResult();
+    }
 
     /// <summary>
     ///     Feeds archive bytes and drains progress concurrently with the process
@@ -634,7 +649,8 @@ public static partial class SfdConverter
 
             var stderr = ReadConversionProgressAsync(
                 process.StandardError, totalSeconds, progress, ioCancellation.Token);
-            var input = stdinData == null ? Task.CompletedTask
+            var input = stdinData == null
+                ? Task.CompletedTask
                 : Task.Run(() => WriteProcessInputAsync(process, stdinData, ioCancellation.Token));
             var exit = process.WaitForExitAsync(ioCancellation.Token);
             pendingIo = Task.WhenAll(stderr, input, exit);
@@ -671,15 +687,21 @@ public static partial class SfdConverter
                 {
                     // PATH shims can own a native child. Kill only our process
                     // tree, and never let failed OS cleanup become another hang.
-                    if (!process.HasExited) process.Kill(entireProcessTree: true);
+                    if (!process.HasExited) process.Kill(true);
                     await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
-                                           or TimeoutException or NotSupportedException) { }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
+                                               or TimeoutException or NotSupportedException)
+                {
+                }
             }
+
             if (pendingIo != null)
             {
-                try { await pendingIo.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); }
+                try
+                {
+                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                }
                 catch
                 {
                     // All input/output work remains owned and observed, even
@@ -873,7 +895,7 @@ public static partial class SfdConverter
         try
         {
             if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
+                Directory.Delete(path, true);
         }
         catch
         {
@@ -883,4 +905,13 @@ public static partial class SfdConverter
 
     [GeneratedRegex(@"time=(\d{2}):(\d{2}):(\d{2})\.(\d{2})")]
     private static partial Regex TimePattern();
+
+    internal delegate SfdConvertResult FfmpegRunner(
+        string ffmpeg,
+        string arguments,
+        string outputPath,
+        double totalSeconds,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken,
+        byte[]? stdinData = null);
 }

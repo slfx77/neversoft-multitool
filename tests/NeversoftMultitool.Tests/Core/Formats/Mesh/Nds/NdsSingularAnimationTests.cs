@@ -14,9 +14,9 @@ public sealed class NdsSingularAnimationTests(TestPaths paths)
     {
         Assert.SkipUnless(paths.SampleBuildsDir != null, "Sample corpus absent");
         var spec = NdsSingularAnimationVerification.Cases.Single(c => c.Name == name);
-        var result = NdsSingularAnimationVerification.Verify(paths.SampleBuildsDir!,spec);
-        Assert.Equal(spec.Frames,result.Frames);
-        Assert.Equal(0,result.NewlyDrawableBindRejectedTriangles);
+        var result = NdsSingularAnimationVerification.Verify(paths.SampleBuildsDir!, spec);
+        Assert.Equal(spec.Frames, result.Frames);
+        Assert.Equal(0, result.NewlyDrawableBindRejectedTriangles);
         Assert.True(result.ComparedCorners >= (long)spec.Frames * spec.Triangles * 3);
     }
 

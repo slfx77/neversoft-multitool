@@ -4,9 +4,9 @@ using NeversoftMultitool.Core.Formats.Audio;
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Byte-exact streaming regressions against the frozen pre-streaming renderer.
-/// Synthetic songs hold notes for milliseconds, followed by the existing two-
-/// second release tail. This proves refactor parity, not native PS1 fidelity.
+///     Byte-exact streaming regressions against the frozen pre-streaming renderer.
+///     Synthetic songs hold notes for milliseconds, followed by the existing two-
+///     second release tail. This proves refactor parity, not native PS1 fidelity.
 /// </summary>
 public sealed class SeqStreamingTests
 {
@@ -147,7 +147,7 @@ public sealed class SeqStreamingTests
                 Song(Event(55, SeqEventType.NoteOn, 48, 127),
                     Event(300, SeqEventType.NoteOff, 48, 0),
                     Event(441, SeqEventType.EndOfTrack, 0, 0)),
-                BuildBank(loops: false, tones: [new Tone(127, 96, 60, 96, 0x000F, 0x0010)])),
+                BuildBank(false, tones: [new Tone(127, 96, 60, 96, 0x000F, 0x0010)])),
             "tempo-controls-overlap" => new Fixture(
                 new SeqFile
                 {
@@ -160,8 +160,8 @@ public sealed class SeqStreamingTests
                         Event(2, SeqEventType.Control, 7, 46), Event(2, SeqEventType.Control, 11, 97),
                         Event(2, SeqEventType.Control, 10, 0), Event(2, SeqEventType.NoteOn, 48, 95),
                         Event(3, SeqEventType.Tempo, 0, 375_000),
-                        Event(3, SeqEventType.Control, 10, 127, channel: 1),
-                        Event(3, SeqEventType.NoteOn, 72, 80, channel: 1),
+                        Event(3, SeqEventType.Control, 10, 127, 1),
+                        Event(3, SeqEventType.NoteOn, 72, 80, 1),
                         Event(4, SeqEventType.NoteOff, 60, 0), Event(5, SeqEventType.NoteOff, 67, 0),
                         Event(6, SeqEventType.EndOfTrack, 0, 0)
                     ]
@@ -170,19 +170,24 @@ public sealed class SeqStreamingTests
         };
     }
 
-    private static SeqFile Song(params SeqEvent[] events) => new()
+    private static SeqFile Song(params SeqEvent[] events)
     {
-        Resolution = 44_100, InitialTempoMicroseconds = 1_000_000,
-        TimeSignatureNumerator = 4, TimeSignatureDenominatorPower = 2, Events = events
-    };
+        return new SeqFile
+        {
+            Resolution = 44_100, InitialTempoMicroseconds = 1_000_000,
+            TimeSignatureNumerator = 4, TimeSignatureDenominatorPower = 2, Events = events
+        };
+    }
 
-    private static SeqEvent Event(long tick, SeqEventType type, byte data, int value, byte channel = 0) =>
-        new(tick, type, channel, data, value);
+    private static SeqEvent Event(long tick, SeqEventType type, byte data, int value, byte channel = 0)
+    {
+        return new SeqEvent(tick, type, channel, data, value);
+    }
 
     private static VabProgramSet BuildBank(bool loops = true, byte programSlot = 0, byte masterVolume = 127,
         params Tone[] tones)
     {
-        Tone[] selected = tones.Length == 0 ? [new Tone(127, 64, 60, 0, 0x000F, 0x0010)] : tones;
+        var selected = tones.Length == 0 ? [new Tone(127, 64, 60, 0, 0x000F, 0x0010)] : tones;
         const int sizeTable = 0x820 + 0x200;
         const int pcmOffset = sizeTable + 512;
         var data = new byte[pcmOffset + 48];
@@ -206,6 +211,7 @@ public sealed class SeqStreamingTests
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset + 18), tone.Adsr2);
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 22), 1);
         }
+
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(sizeTable + 2), 6);
         // A distinct 28-sample intro followed by a 56-sample loop. At high
         // pitch a single step crosses many complete loop periods; fractional
@@ -249,5 +255,6 @@ public sealed class SeqStreamingTests
     }
 
     private sealed record Fixture(SeqFile Seq, VabProgramSet Vab);
+
     private readonly record struct Tone(byte Volume, byte Pan, byte Centre, byte Shift, ushort Adsr1, ushort Adsr2);
 }

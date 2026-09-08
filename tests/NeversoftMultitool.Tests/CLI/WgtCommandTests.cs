@@ -52,7 +52,7 @@ public sealed class WgtCommandTests
         const string sentinel = "do-not-replace";
         File.WriteAllText(badOutput, sentinel);
 
-        var result = WgtCommand.Execute(input, output, verbose: true, CancellationToken.None);
+        var result = WgtCommand.Execute(input, output, true, CancellationToken.None);
 
         Assert.Equal(1, result);
         Assert.Equal(sentinel, File.ReadAllText(badOutput));
@@ -82,7 +82,7 @@ public sealed class WgtCommandTests
         var output = Path.Combine(temp.Path, "output");
         File.WriteAllBytes(input, SyntheticV1);
 
-        Assert.Equal(0, WgtCommand.Execute(input, output, verbose: true, CancellationToken.None));
+        Assert.Equal(0, WgtCommand.Execute(input, output, true, CancellationToken.None));
         Assert.True(File.Exists(Path.Combine(output, "[single].wgt.xbx.json")));
     }
 
@@ -94,7 +94,7 @@ public sealed class WgtCommandTests
         var output = Path.Combine(temp.Path, "output");
         File.WriteAllBytes(input, SyntheticV2);
 
-        Assert.Equal(0, WgtCommand.Execute(input, output, verbose: true, CancellationToken.None));
+        Assert.Equal(0, WgtCommand.Execute(input, output, true, CancellationToken.None));
         var outputPath = Path.Combine(output, "[v2].wgt.ps2.json");
         Assert.True(File.Exists(outputPath));
         using var json = JsonDocument.Parse(File.ReadAllText(outputPath));
@@ -118,11 +118,11 @@ public sealed class WgtCommandTests
         File.WriteAllBytes(Path.Combine(unsupported, "only.wgt.ngc"), SyntheticV1);
         File.WriteAllBytes(Path.Combine(unsupported, "only.wgt"), SyntheticV1);
 
-        Assert.Equal(1, WgtCommand.Execute(missing, output, verbose: true, CancellationToken.None));
-        Assert.Equal(1, WgtCommand.Execute(empty, output, verbose: true, CancellationToken.None));
-        Assert.Equal(1, WgtCommand.Execute(unsupported, output, verbose: true, CancellationToken.None));
+        Assert.Equal(1, WgtCommand.Execute(missing, output, true, CancellationToken.None));
+        Assert.Equal(1, WgtCommand.Execute(empty, output, true, CancellationToken.None));
+        Assert.Equal(1, WgtCommand.Execute(unsupported, output, true, CancellationToken.None));
         Assert.Equal(1, WgtCommand.Execute(
-            Path.Combine(unsupported, "only.wgt.ngc"), output, verbose: true, CancellationToken.None));
+            Path.Combine(unsupported, "only.wgt.ngc"), output, true, CancellationToken.None));
         Assert.False(Directory.Exists(output));
     }
 
@@ -135,7 +135,7 @@ public sealed class WgtCommandTests
         File.WriteAllBytes(input, SyntheticV1);
 
         Assert.Throws<OperationCanceledException>(() =>
-            WgtCommand.Execute(input, output, verbose: true, new CancellationToken(canceled: true)));
+            WgtCommand.Execute(input, output, true, new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -151,8 +151,8 @@ public sealed class WgtCommandTests
             WgtCommand.Execute(
                 input,
                 output,
-                verbose: true,
-                new CancellationToken(canceled: true)));
+                true,
+                new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -201,7 +201,7 @@ public sealed class WgtCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

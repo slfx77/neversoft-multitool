@@ -147,5 +147,6 @@ internal static class NgcTexCmprDecoder
             (byte)((a.B + b.B) / 2),
             (byte)((a.A + b.A) / 2));
     }
+
     private readonly record struct Rgba32(byte R, byte G, byte B, byte A);
 }

@@ -1,5 +1,4 @@
 using NeversoftMultitool.Core.Formats.GsDump.Oracle;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.GsDump.Oracle;
 

@@ -47,7 +47,7 @@ public static class NextGenSkeletonFile
                 "Not a Project 8/Proving Ground next-generation skeleton (exact gate failed)");
         }
 
-        var reader = new EndianSpanReader(data, bigEndian: true);
+        var reader = new EndianSpanReader(data, true);
         var names = new uint[layout.NumBones];
         var parents = new uint[layout.NumBones];
         var nameToIndex = new Dictionary<uint, int>(layout.NumBones);
@@ -101,7 +101,7 @@ public static class NextGenSkeletonFile
         if (data.Length < HeaderSize)
             return false;
 
-        var reader = new EndianSpanReader(data, bigEndian: true);
+        var reader = new EndianSpanReader(data, true);
         if (reader.U16(0) != 1 || reader.U16(2) != HeaderSize ||
             reader.U32(8) != 0 || reader.U32(12) != 0)
         {
@@ -250,21 +250,27 @@ public static class NextGenSkeletonFile
             reader.F32(offset + 56), reader.F32(offset + 60));
     }
 
-    private static bool IsFinite(float x, float y, float z, float w) =>
-        float.IsFinite(x) && float.IsFinite(y) &&
-        float.IsFinite(z) && float.IsFinite(w);
+    private static bool IsFinite(float x, float y, float z, float w)
+    {
+        return float.IsFinite(x) && float.IsFinite(y) &&
+               float.IsFinite(z) && float.IsFinite(w);
+    }
 
-    private static bool IsFinite(Matrix4x4 value) =>
-        IsFinite(value.M11, value.M12, value.M13, value.M14) &&
-        IsFinite(value.M21, value.M22, value.M23, value.M24) &&
-        IsFinite(value.M31, value.M32, value.M33, value.M34) &&
-        IsFinite(value.M41, value.M42, value.M43, value.M44);
+    private static bool IsFinite(Matrix4x4 value)
+    {
+        return IsFinite(value.M11, value.M12, value.M13, value.M14) &&
+               IsFinite(value.M21, value.M22, value.M23, value.M24) &&
+               IsFinite(value.M31, value.M32, value.M33, value.M34) &&
+               IsFinite(value.M41, value.M42, value.M43, value.M44);
+    }
 
     // The field's semantics remain opaque, but this is the complete value
     // domain across all 56,248 bones in the 735-file P8/PG corpus. Keep it as
     // a discriminator rather than silently accepting arbitrary flag bytes.
-    private static bool IsKnownBoneFlags(byte value) =>
-        value is 0x00 or 0x01 or 0x04 or 0x05 or 0x07 or 0x08 or 0x09 or 0x0A;
+    private static bool IsKnownBoneFlags(byte value)
+    {
+        return value is 0x00 or 0x01 or 0x04 or 0x05 or 0x07 or 0x08 or 0x09 or 0x0A;
+    }
 
     private readonly record struct Layout(
         int NumBones,

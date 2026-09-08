@@ -1,7 +1,6 @@
 using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
@@ -15,49 +14,39 @@ public static class GbcAudioEventsCommand
     internal const int MaximumVBlanks = 3600;
     internal const int MaximumEvents = 65536;
     internal const int MaximumOutputBytes = 32 * 1024 * 1024;
-    private const string SchedulePolicy = "Zero-based steps each enqueue one native VBlank (byte counters +1 frame/+3 rate, then selected-bank mapping) and drain all pending work. Requests run once before step 0. There are no interrupts within a drain, cycle timestamps, APU simulation or PCM samples.";
+
+    private const string SchedulePolicy =
+        "Zero-based steps each enqueue one native VBlank (byte counters +1 frame/+3 rate, then selected-bank mapping) and drain all pending work. Requests run once before step 0. There are no interrupts within a drain, cycle timestamps, APU simulation or PCM samples.";
 
     public static Command Create()
     {
         var input = new Argument<string>("input") { Description = "Verified THPS1, THPS2 or THPS3 GBC cartridge" };
-        var music = new Option<int>("--music") { Required = true, Description = "THPS1/2: music slot 0..14 (0 stops); THPS3: bank3F primary slot 0..6 (0 initializes)" };
-        var effect = new Option<int?>("--effect") { Description = "Optional native effect slot (THPS1: 0..28; THPS2/3: 0..31)" };
-        var vblanks = new Option<int>("--steps", "--vblanks") { DefaultValueFactory = _ => 120, Description = "1..3600 explicit steps: THPS1/2 enqueue/drain; THPS3 untimed driver updates (default 120)" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory (default TestOutput/gbc-audio-events)" };
-        var command = new Command("gbc-audio-events", "Inspect THPS1/2/3 GBC audio selections, untimed register events and native driver state");
+        var music = new Option<int>("--music")
+        {
+            Required = true,
+            Description = "THPS1/2: music slot 0..14 (0 stops); THPS3: bank3F primary slot 0..6 (0 initializes)"
+        };
+        var effect = new Option<int?>("--effect")
+            { Description = "Optional native effect slot (THPS1: 0..28; THPS2/3: 0..31)" };
+        var vblanks = new Option<int>("--steps", "--vblanks")
+        {
+            DefaultValueFactory = _ => 120,
+            Description = "1..3600 explicit steps: THPS1/2 enqueue/drain; THPS3 untimed driver updates (default 120)"
+        };
+        var output = new Option<string?>("-o", "--output")
+            { Description = "Output directory (default TestOutput/gbc-audio-events)" };
+        var command = new Command("gbc-audio-events",
+            "Inspect THPS1/2/3 GBC audio selections, untimed register events and native driver state");
         command.Arguments.Add(input);
         command.Options.Add(music);
         command.Options.Add(effect);
         command.Options.Add(vblanks);
         command.Options.Add(output);
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!,
-            result.GetValue(music), result.GetValue(effect), result.GetValue(vblanks), result.GetValue(output), token)));
+            result.GetValue(music), result.GetValue(effect), result.GetValue(vblanks), result.GetValue(output),
+            token)));
         return command;
     }
-
-    internal sealed record StateMetadata(int MappedBank, int SelectedBank, byte SelectedMusic,
-        string NextPhase, ulong WriteOrdinal, int Bytes, string Sha256);
-    internal sealed record Step(int Index, int Phases, bool Drained, StateMetadata After,
-        IReadOnlyList<GbcThps12AudioSequencer.RegisterWrite> Writes);
-    internal sealed record Events(int SchemaVersion, string SourceSha256, string SchedulePolicy,
-        IReadOnlyList<GbcThps12AudioSequencer.RegisterWrite> NativeInitialization, IReadOnlyList<Step> Steps);
-    internal sealed record Catalog(IReadOnlyList<GbcThps12AudioCatalog.AudioBank> Banks,
-        IReadOnlyList<GbcThps12AudioCatalog.MusicSelection> MusicSelections,
-        GbcThps12AudioCatalog.SourceRange BankSelectionTableSource,
-        GbcThps12AudioCatalog.SourceRange UninterpretedBankSelectionTail,
-        GbcThps12AudioCatalog.SourceRange EffectPriorityTableSource,
-        GbcThps12AudioCatalog.SourceRange SelectorRoutineSource,
-        GbcThps12AudioCatalog.SourceRange EffectRequestRoutineSource);
-    internal sealed record Selection(int MusicSlot, int? EffectSlot, string? EffectRequestResult,
-        string RequestPolicy, GbcThps12AudioCatalog.MusicSelection MusicSelector,
-        GbcThps12AudioCatalog.Descriptor MusicDescriptor, GbcThps12AudioCatalog.Descriptor? EffectDescriptor);
-    internal sealed record Artifact(string Path, int Bytes, string Sha256);
-    internal sealed record Manifest(int SchemaVersion, string SourceName, string SourceSha256,
-        string TitleId, string TitleName, GbcCartridgeHeader Header, string TimingPolicy,
-        string SchedulePolicy, string SequenceExtentPolicy, int VBlanks, int EventCount,
-        int MaximumVBlanks, int MaximumEvents, int MaximumOutputBytes, int NativeStateAddress,
-        int ChannelStateStride, Catalog Catalog, Selection Selection, StateMetadata InitialState,
-        StateMetadata RequestedState, StateMetadata FinalState, IReadOnlyList<Artifact> Artifacts);
 
     internal static int Execute(string input, int music, int? effect, int vblanks,
         string? outputDirectory, CancellationToken token = default)
@@ -78,10 +67,15 @@ public static class GbcAudioEventsCommand
                 throw new ArgumentOutOfRangeException(nameof(music), "THPS1/2 music slot must be 0..14");
             var catalog = GbcThps12AudioCatalog.Load(rom, token);
             if (effect.HasValue && (uint)effect.Value >= catalog.EffectSlotCount)
-                throw new ArgumentOutOfRangeException(nameof(effect), $"Effect slot must be 0..{catalog.EffectSlotCount - 1}");
+                throw new ArgumentOutOfRangeException(nameof(effect),
+                    $"Effect slot must be 0..{catalog.EffectSlotCount - 1}");
             var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-audio-events"));
             var sources = SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
-            var names = new[] { "initial-state.bin", "requested-state.bin", "final-state.bin", "gbc-audio-events.json", "gbc-audio-events-manifest.json" };
+            var names = new[]
+            {
+                "initial-state.bin", "requested-state.bin", "final-state.bin", "gbc-audio-events.json",
+                "gbc-audio-events-manifest.json"
+            };
             var destinations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             // Check the whole fixed plan before running the sequencer or publishing files.
             foreach (var name in names)
@@ -90,11 +84,12 @@ public static class GbcAudioEventsCommand
                 if (!destinations.TryAdd(name, path)) throw new InvalidDataException("Duplicate GBC audio output");
                 if (Directory.Exists(path)) throw new InvalidDataException("GBC audio destination is a directory");
                 for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
-                    if (File.Exists(parent)) throw new InvalidDataException("GBC audio destination parent is a file");
+                    if (File.Exists(parent))
+                        throw new InvalidDataException("GBC audio destination parent is a file");
                 sources.RejectAliases(path);
             }
 
-            var sequencer = GbcThps12AudioSequencer.CreateCold(catalog, initialBank: 1);
+            var sequencer = GbcThps12AudioSequencer.CreateCold(catalog, 1);
             var initial = sequencer.CaptureState();
             sequencer.SelectMusic(music);
             var requestResult = effect.HasValue ? sequencer.RequestEffect(effect.Value).ToString() : null;
@@ -111,10 +106,12 @@ public static class GbcAudioEventsCommand
                 var remaining = MaximumEvents - eventCount;
                 if (remaining < 1) throw new InvalidDataException("GBC audio export exceeds 65,536 register events");
                 sequencer.EnqueueVBlank();
-                var drain = sequencer.DrainPendingWork(new(MaxPhases: 4, MaxRegisterWrites: remaining), token);
+                var drain = sequencer.DrainPendingWork(
+                    new GbcThps12AudioSequencer.ExecutionBounds(MaxPhases: 4, MaxRegisterWrites: remaining), token);
                 eventCount = checked(eventCount + drain.Writes.Count);
-                steps.Add(new(index, drain.Phases, drain.Drained, Metadata(drain.State), drain.Writes));
+                steps.Add(new Step(index, drain.Phases, drain.Drained, Metadata(drain.State), drain.Writes));
             }
+
             var final = sequencer.CaptureState();
             var materialized = new List<(string Path, byte[] Bytes)>();
             var artifacts = new List<Artifact>();
@@ -123,14 +120,16 @@ public static class GbcAudioEventsCommand
             Add("requested-state.bin", requested.NativeBytes.ToArray());
             Add("final-state.bin", final.NativeBytes.ToArray());
             Add("gbc-audio-events.json", SerializeBounded(new Events(1, catalog.RomSha256, SchedulePolicy,
-                sequencer.InitialRegisterWrites, steps), GbcAudioEventsJsonContext.Default.Events, MaximumOutputBytes - total));
+                    sequencer.InitialRegisterWrites, steps), GbcAudioEventsJsonContext.Default.Events,
+                MaximumOutputBytes - total));
             var manifest = new Manifest(1, Path.GetFileName(input), catalog.RomSha256, catalog.TitleId,
                 catalog.TitleName, GbcCartridgeHeader.Read(rom), GbcThps12AudioCatalog.TimingPolicy,
                 SchedulePolicy, GbcThps12AudioCatalog.SequenceExtentStatus, vblanks, eventCount,
                 MaximumVBlanks, MaximumEvents, MaximumOutputBytes, catalog.AudioStateAddress,
-                catalog.ChannelStateStride, new(catalog.Banks, catalog.MusicSelections,
+                catalog.ChannelStateStride, new Catalog(catalog.Banks, catalog.MusicSelections,
                     catalog.BankSelectionTableSource, catalog.UninterpretedBankSelectionTail,
-                    catalog.EffectPriorityTableSource, catalog.SelectorRoutineSource, catalog.EffectRequestRoutineSource),
+                    catalog.EffectPriorityTableSource, catalog.SelectorRoutineSource,
+                    catalog.EffectRequestRoutineSource),
                 selection, Metadata(initial), Metadata(requested), Metadata(final), artifacts.ToArray());
             Add("gbc-audio-events-manifest.json", SerializeBounded(manifest,
                 GbcAudioEventsJsonContext.Default.Manifest, MaximumOutputBytes - total));
@@ -140,10 +139,12 @@ public static class GbcAudioEventsCommand
                 token.ThrowIfCancellationRequested();
                 sources.RejectAliases(item.Path);
             }
+
             foreach (var item in materialized)
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
-            AnsiConsole.MarkupLine($"Exported [green]{eventCount}[/] untimed GBC register events over [green]{vblanks}[/] enqueue/drain steps to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(
+                $"Exported [green]{eventCount}[/] untimed GBC register events over [green]{vblanks}[/] enqueue/drain steps to [green]{Markup.Escape(root)}[/]");
             return 0;
 
             void Add(string name, byte[] bytes)
@@ -153,49 +154,28 @@ public static class GbcAudioEventsCommand
                     throw new InvalidDataException("GBC audio export exceeds 32 MiB");
                 total += bytes.Length;
                 materialized.Add((destinations[name], bytes));
-                artifacts.Add(new(name, bytes.Length, Hash(bytes)));
+                artifacts.Add(new Artifact(name, bytes.Length, Hash(bytes)));
             }
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
+                                       or UnauthorizedAccessException or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
     }
 
-    private static StateMetadata Metadata(GbcThps12AudioSequencer.Snapshot state) =>
-        new(state.MappedBank, state.SelectedBank, state.SelectedMusic, state.NextPhase.ToString(),
+    private static StateMetadata Metadata(GbcThps12AudioSequencer.Snapshot state)
+    {
+        return new StateMetadata(state.MappedBank, state.SelectedBank, state.SelectedMusic, state.NextPhase.ToString(),
             state.WriteOrdinal, state.NativeBytes.Count, Hash(state.NativeBytes.ToArray()));
+    }
 
     internal static byte[] SerializeBounded<T>(T value, JsonTypeInfo<T> type, int maximumBytes)
     {
         using var stream = new BoundedMemoryStream(maximumBytes);
         JsonSerializer.Serialize(stream, value, type);
         return stream.ToArray();
-    }
-
-    private sealed class BoundedMemoryStream(int maximumBytes) : MemoryStream
-    {
-        public override void Write(byte[] buffer, int offset, int count)
-        {
-            Require(count);
-            base.Write(buffer, offset, count);
-        }
-        public override void Write(ReadOnlySpan<byte> buffer)
-        {
-            Require(buffer.Length);
-            base.Write(buffer);
-        }
-        public override void WriteByte(byte value)
-        {
-            Require(1);
-            base.WriteByte(value);
-        }
-        private void Require(int count)
-        {
-            if (Position > maximumBytes - (long)count)
-                throw new InvalidDataException("GBC audio export exceeds 32 MiB");
-        }
     }
 
     internal static IEnumerable<string> AdjacentSources(string input, CancellationToken token)
@@ -212,11 +192,102 @@ public static class GbcAudioEventsCommand
         }
     }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-}
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true,
-    UseStringEnumConverter = true)]
-[JsonSerializable(typeof(GbcAudioEventsCommand.Manifest))]
-[JsonSerializable(typeof(GbcAudioEventsCommand.Events))]
-internal sealed partial class GbcAudioEventsJsonContext : JsonSerializerContext;
+    internal sealed record StateMetadata(
+        int MappedBank,
+        int SelectedBank,
+        byte SelectedMusic,
+        string NextPhase,
+        ulong WriteOrdinal,
+        int Bytes,
+        string Sha256);
+
+    internal sealed record Step(
+        int Index,
+        int Phases,
+        bool Drained,
+        StateMetadata After,
+        IReadOnlyList<GbcThps12AudioSequencer.RegisterWrite> Writes);
+
+    internal sealed record Events(
+        int SchemaVersion,
+        string SourceSha256,
+        string SchedulePolicy,
+        IReadOnlyList<GbcThps12AudioSequencer.RegisterWrite> NativeInitialization,
+        IReadOnlyList<Step> Steps);
+
+    internal sealed record Catalog(
+        IReadOnlyList<GbcThps12AudioCatalog.AudioBank> Banks,
+        IReadOnlyList<GbcThps12AudioCatalog.MusicSelection> MusicSelections,
+        GbcThps12AudioCatalog.SourceRange BankSelectionTableSource,
+        GbcThps12AudioCatalog.SourceRange UninterpretedBankSelectionTail,
+        GbcThps12AudioCatalog.SourceRange EffectPriorityTableSource,
+        GbcThps12AudioCatalog.SourceRange SelectorRoutineSource,
+        GbcThps12AudioCatalog.SourceRange EffectRequestRoutineSource);
+
+    internal sealed record Selection(
+        int MusicSlot,
+        int? EffectSlot,
+        string? EffectRequestResult,
+        string RequestPolicy,
+        GbcThps12AudioCatalog.MusicSelection MusicSelector,
+        GbcThps12AudioCatalog.Descriptor MusicDescriptor,
+        GbcThps12AudioCatalog.Descriptor? EffectDescriptor);
+
+    internal sealed record Artifact(string Path, int Bytes, string Sha256);
+
+    internal sealed record Manifest(
+        int SchemaVersion,
+        string SourceName,
+        string SourceSha256,
+        string TitleId,
+        string TitleName,
+        GbcCartridgeHeader Header,
+        string TimingPolicy,
+        string SchedulePolicy,
+        string SequenceExtentPolicy,
+        int VBlanks,
+        int EventCount,
+        int MaximumVBlanks,
+        int MaximumEvents,
+        int MaximumOutputBytes,
+        int NativeStateAddress,
+        int ChannelStateStride,
+        Catalog Catalog,
+        Selection Selection,
+        StateMetadata InitialState,
+        StateMetadata RequestedState,
+        StateMetadata FinalState,
+        IReadOnlyList<Artifact> Artifacts);
+
+    private sealed class BoundedMemoryStream(int maximumBytes) : MemoryStream
+    {
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            Require(count);
+            base.Write(buffer, offset, count);
+        }
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            Require(buffer.Length);
+            base.Write(buffer);
+        }
+
+        public override void WriteByte(byte value)
+        {
+            Require(1);
+            base.WriteByte(value);
+        }
+
+        private void Require(int count)
+        {
+            if (Position > maximumBytes - (long)count)
+                throw new InvalidDataException("GBC audio export exceeds 32 MiB");
+        }
+    }
+}

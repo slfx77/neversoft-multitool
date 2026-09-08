@@ -99,7 +99,7 @@ public static class N64AudioDecodeCommand
             input,
             wavePath,
             waveIndex,
-            effectIndex: null,
+            null,
             sampleRate,
             outputPath,
             cancellationToken);
@@ -119,8 +119,8 @@ public static class N64AudioDecodeCommand
             wavePath,
             waveIndex,
             effectIndex,
-            cueBankSource: null,
-            cueIndex: null,
+            null,
+            null,
             sampleRate,
             outputPath,
             cancellationToken);
@@ -171,6 +171,7 @@ public static class N64AudioDecodeCommand
                     throw new InvalidDataException(
                         $"--wave is not accepted with {(effectIndex.HasValue ? "--effect" : "--cue-bank")}");
                 }
+
                 if (sampleRate.HasValue)
                 {
                     throw new InvalidDataException(
@@ -194,6 +195,7 @@ public static class N64AudioDecodeCommand
                 throw new InvalidDataException(
                     "--index requires --sample-rate because standalone PTR/WBK wave metadata contains no rate");
             }
+
             if (sampleRate.Value is < MinimumSampleRate or > MaximumSampleRate)
             {
                 throw new InvalidDataException(
@@ -228,9 +230,9 @@ public static class N64AudioDecodeCommand
                 wavePath,
                 outputPath,
                 sampleRate.Value,
-                channels: 1,
+                1,
                 pcm,
-                loop: null,
+                null,
                 cancellationToken);
 
             AnsiConsole.MarkupLine(
@@ -242,11 +244,11 @@ public static class N64AudioDecodeCommand
             return 0;
         }
         catch (Exception ex) when (ex is InvalidDataException
-                                      or IOException
-                                      or UnauthorizedAccessException
-                                      or ArgumentException
-                                      or NotSupportedException
-                                      or OverflowException)
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException
+                                       or OverflowException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -279,7 +281,8 @@ public static class N64AudioDecodeCommand
         if (!catalog.HasPinnedCueMap)
         {
             throw new InvalidDataException(
-                catalog.CueMapUnavailableReason ?? "--cue-bank requires a ROM with an exact executable-pinned cue alias map");
+                catalog.CueMapUnavailableReason ??
+                "--cue-bank requires a ROM with an exact executable-pinned cue alias map");
         }
 
         var entry = catalog.GetCue(cueBankSource, cueIndex, cancellationToken);
@@ -301,8 +304,8 @@ public static class N64AudioDecodeCommand
         if (classification != "N64 ROM")
         {
             throw new InvalidDataException(classification ??
-                $"{selectionOption} requires a supported big-endian .z64 ROM, " +
-                "not a standalone audio file");
+                                           $"{selectionOption} requires a supported big-endian .z64 ROM, " +
+                                           "not a standalone audio file");
         }
 
         return N64RomAudioCatalog.Open(input, cancellationToken);
@@ -371,7 +374,7 @@ public static class N64AudioDecodeCommand
 
         // Nintendo AL loops use an exclusive end sample; RIFF smpl uses an
         // inclusive end and play count zero means infinite.
-        return new Pcm16WavLoop(loop.Start, checked(loop.End - 1), PlayCount: 0);
+        return new Pcm16WavLoop(loop.Start, checked(loop.End - 1), 0);
     }
 
     internal static void ValidateWavBounds(uint encodedLength, int sampleRate, bool hasLoop = false)

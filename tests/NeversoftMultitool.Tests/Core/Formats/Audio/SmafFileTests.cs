@@ -30,16 +30,20 @@ public sealed class SmafFileTests
             (v.AuthoredVoiceId, v.Bank, v.Program, v.RawProgram, v.Lfo, v.Feedback, v.Algorithm, v.BasicOctave));
         Assert.Equal(Convert.ToHexStringLower(voice), v.SourceHex);
         foreach (var op in v.Operators)
-            Assert.Equal(new[] { 15,1,1,1,1,15,15,15,15,63,3,3,3,1,7 },
-                new[] { op.Multiplier,op.Vibrato,op.EnvelopeType,op.Sustain,op.KeyScaleRate,op.ReleaseRate,
-                    op.DecayRate,op.AttackRate,op.SustainLevel,op.TotalLevel,op.KeyScaleLevel,op.VibratoDepth,
-                    op.AmplitudeDepth,op.AmplitudeModulation,op.Waveform });
+            Assert.Equal(new[] { 15, 1, 1, 1, 1, 15, 15, 15, 15, 63, 3, 3, 3, 1, 7 },
+                new[]
+                {
+                    op.Multiplier, op.Vibrato, op.EnvelopeType, op.Sustain, op.KeyScaleRate, op.ReleaseRate,
+                    op.DecayRate, op.AttackRate, op.SustainLevel, op.TotalLevel, op.KeyScaleLevel, op.VibratoDepth,
+                    op.AmplitudeDepth, op.AmplitudeModulation, op.Waveform
+                });
     }
 
     [Fact]
     public void SetupBindingsFollowTrackNumberRatherThanPhysicalChunkOrder()
     {
-        var second = Voice; second[4] = 1;
+        var second = Voice;
+        second[4] = 1;
         var file = SmafFile.Parse(Score(Track(2, Sequence(Nop()), [second]), Track(1, Sequence(Nop()))));
         Assert.Equal(new[] { 1, 2 }, file.Tracks.Select(t => t.Number));
         Assert.Equal(new[] { 1, 2 }, file.Voices.Select(v => v.Track));
@@ -50,7 +54,8 @@ public sealed class SmafFileTests
     public void BadChecksumAndUnsignedContainerLengthAreRejected()
     {
         var raw = Score(Track(1, Sequence(Nop())));
-        var corrupt = raw.ToArray(); corrupt[20] ^= 1;
+        var corrupt = raw.ToArray();
+        corrupt[20] ^= 1;
         Assert.Throws<InvalidDataException>(() => SmafFile.Parse(corrupt));
         BinaryPrimitives.WriteUInt32BigEndian(raw.AsSpan(12), uint.MaxValue);
         Rechecksum(raw);
@@ -76,7 +81,8 @@ public sealed class SmafFileTests
     public void UnsupportedProfilePartialSeekAndDuplicateBindingsFail()
     {
         var sequence = Sequence(Nop());
-        Assert.Throws<InvalidDataException>(() => SmafFile.Parse(Score(Track(1, sequence, header: [0,0,1,2,0,0]))));
+        Assert.Throws<InvalidDataException>(() =>
+            SmafFile.Parse(Score(Track(1, sequence, header: [0, 0, 1, 2, 0, 0]))));
         Assert.Throws<InvalidDataException>(() => SmafFile.Parse(Score(Track(1, sequence, stop: 0))));
         Assert.Throws<InvalidDataException>(() => SmafFile.Parse(Score(Track(1, sequence, [Voice, Voice]))));
         Assert.Throws<InvalidDataException>(() => SmafFile.Parse(Score(Track(1, sequence), Track(1, sequence))));
@@ -85,7 +91,8 @@ public sealed class SmafFileTests
     [Fact]
     public void CancellationPrecedesParsing()
     {
-        using var cancel = new CancellationTokenSource(); cancel.Cancel();
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
         Assert.Throws<OperationCanceledException>(() => SmafFile.Parse([], cancel.Token));
     }
 }

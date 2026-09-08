@@ -8,7 +8,8 @@ public sealed class PgAnimationGraphFileTests
     [Fact]
     public void PackedGraphRetainsNativeSignedFieldsWordNarrowingAndDefaultRecords()
     {
-        var fixture = Fixture(); var graph = PgAnimationGraphFile.Parse(fixture.Raw, PgAnimationTimelineTests.Body(20, 0, 2));
+        var fixture = Fixture();
+        var graph = PgAnimationGraphFile.Parse(fixture.Raw, PgAnimationTimelineTests.Body(20, 0, 2));
         Assert.Equal(new[] { 0 }, graph.ClipIds);
         Assert.Equal((65535, 4, -5), (graph.MotionKeys[1].Phase, graph.MotionKeys[1].X, graph.MotionKeys[1].Y));
         var action = graph.Actions[0];
@@ -43,7 +44,9 @@ public sealed class PgAnimationGraphFileTests
     [InlineData("route-area")]
     public void InvalidRecordRangesFailBeforeReturningAPartialGraph(string kind)
     {
-        var fixture = Fixture(); var raw = fixture.Raw; var offsets = fixture.Offsets;
+        var fixture = Fixture();
+        var raw = fixture.Raw;
+        var offsets = fixture.Offsets;
         switch (kind)
         {
             case "truncated": raw = raw[..^1]; break;
@@ -53,56 +56,140 @@ public sealed class PgAnimationGraphFileTests
             case "clip-id": raw[2] = 1; break;
             case "clip-start": raw[offsets["action"] + 3] = 255; break;
             case "clip-count": raw[offsets["action"] + 4] = 127; break;
-            case "motion-range": Word(raw, offsets["action"] + 5, 2 << 11 | 2047); break;
-            case "paired-odd": raw[offsets["action"]] |= 32; Word(raw, offsets["action"] + 5, 1 << 11); break;
+            case "motion-range": Word(raw, offsets["action"] + 5, (2 << 11) | 2047); break;
+            case "paired-odd":
+                raw[offsets["action"]] |= 32;
+                Word(raw, offsets["action"] + 5, 1 << 11);
+                break;
             case "route-target": Word(raw, offsets["target"] + 1, 255); break;
             case "node-action": raw[offsets["nodes"] + 6] = 3; break;
             case "area-range": Word(raw, offsets["area"], 2); break;
-            case "direct-link": Word(raw, offsets["nodes"] + 7, 1 << 10 | 2); break;
+            case "direct-link": Word(raw, offsets["nodes"] + 7, (1 << 10) | 2); break;
             case "indexed-link": raw[offsets["edges"] + 1] = 2; break;
             case "route-area": Word(raw, offsets["route"], 1); break;
         }
-        Assert.Throws<InvalidDataException>(() => PgAnimationGraphFile.Parse(raw, PgAnimationTimelineTests.Body(20, 0, 2)));
+
+        Assert.Throws<InvalidDataException>(() =>
+            PgAnimationGraphFile.Parse(raw, PgAnimationTimelineTests.Body(20, 0, 2)));
     }
 
     [Fact]
     public void AggregateNativeElementBudgetRejectsCompactDefaultActionAmplification()
     {
         using var stream = new MemoryStream();
-        void W(int value) { Span<byte> bytes = stackalloc byte[2]; BinaryPrimitives.WriteUInt16BigEndian(bytes, (ushort)value); stream.Write(bytes); }
-        W(0); W(6000);
+
+        void W(int value)
+        {
+            Span<byte> bytes = stackalloc byte[2];
+            BinaryPrimitives.WriteUInt16BigEndian(bytes, (ushort)value);
+            stream.Write(bytes);
+        }
+
+        W(0);
+        W(6000);
         stream.Write(new byte[6000 * 6]);
-        W(8192); stream.Write(Enumerable.Repeat((byte)7, 8192).ToArray());
-        W(0); W(0); W(0); W(0);
-        var error = Assert.Throws<InvalidDataException>(() => PgAnimationGraphFile.Parse(stream.ToArray(), PgAnimationTimelineTests.Body(20, 0, 2)));
+        W(8192);
+        stream.Write(Enumerable.Repeat((byte)7, 8192).ToArray());
+        W(0);
+        W(0);
+        W(0);
+        W(0);
+        var error = Assert.Throws<InvalidDataException>(() =>
+            PgAnimationGraphFile.Parse(stream.ToArray(), PgAnimationTimelineTests.Body(20, 0, 2)));
         Assert.Contains("aggregate element budget", error.Message);
     }
 
     [Fact]
     public void CancelledGraphReadFailsBeforeParsing()
     {
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(() => PgAnimationGraphFile.Parse(Fixture().Raw,
             PgAnimationTimelineTests.Body(20, 0, 2), cancellation.Token));
     }
 
     private static (byte[] Raw, Dictionary<string, int> Offsets) Fixture()
     {
-        using var stream = new MemoryStream(); var offsets = new Dictionary<string, int>();
-        void B(int value) => stream.WriteByte(unchecked((byte)value));
-        void W(int value) { Span<byte> bytes = stackalloc byte[2]; BinaryPrimitives.WriteUInt16BigEndian(bytes, unchecked((ushort)value)); stream.Write(bytes); }
-        void I(int value) { Span<byte> bytes = stackalloc byte[4]; BinaryPrimitives.WriteInt32BigEndian(bytes, value); stream.Write(bytes); }
-        void Mark(string name) => offsets.Add(name, checked((int)stream.Position));
-        W(1); B(0); W(2); W(0); W(2); W(-3); W(65535); W(4); W(-5);
-        W(3); Mark("action"); B(0x15); W(-2); B(0); B(1); W(2 << 11); W(100); W(40000); I(-1); I(0x11223344);
-        Mark("target"); B(3); W(256); W(256); B(7);
-        W(2); Mark("edges"); B(0); B(1);
-        W(2); Mark("nodes"); W(2 << 10); W(7); W(-8); B(0); W(3 << 14 | 1 << 10); W(-9); W(10); B(0);
-        W(1); Mark("area"); W(0); B(2); B(12);
-        W(1); Mark("route"); W(0); W(17);
+        using var stream = new MemoryStream();
+        var offsets = new Dictionary<string, int>();
+
+        void B(int value)
+        {
+            stream.WriteByte(unchecked((byte)value));
+        }
+
+        void W(int value)
+        {
+            Span<byte> bytes = stackalloc byte[2];
+            BinaryPrimitives.WriteUInt16BigEndian(bytes, unchecked((ushort)value));
+            stream.Write(bytes);
+        }
+
+        void I(int value)
+        {
+            Span<byte> bytes = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32BigEndian(bytes, value);
+            stream.Write(bytes);
+        }
+
+        void Mark(string name)
+        {
+            offsets.Add(name, checked((int)stream.Position));
+        }
+
+        W(1);
+        B(0);
+        W(2);
+        W(0);
+        W(2);
+        W(-3);
+        W(65535);
+        W(4);
+        W(-5);
+        W(3);
+        Mark("action");
+        B(0x15);
+        W(-2);
+        B(0);
+        B(1);
+        W(2 << 11);
+        W(100);
+        W(40000);
+        I(-1);
+        I(0x11223344);
+        Mark("target");
+        B(3);
+        W(256);
+        W(256);
+        B(7);
+        W(2);
+        Mark("edges");
+        B(0);
+        B(1);
+        W(2);
+        Mark("nodes");
+        W(2 << 10);
+        W(7);
+        W(-8);
+        B(0);
+        W((3 << 14) | (1 << 10));
+        W(-9);
+        W(10);
+        B(0);
+        W(1);
+        Mark("area");
+        W(0);
+        B(2);
+        B(12);
+        W(1);
+        Mark("route");
+        W(0);
+        W(17);
         return (stream.ToArray(), offsets);
     }
 
     private static void Word(byte[] raw, int offset, int value)
-        => BinaryPrimitives.WriteUInt16BigEndian(raw.AsSpan(offset, 2), (ushort)value);
+    {
+        BinaryPrimitives.WriteUInt16BigEndian(raw.AsSpan(offset, 2), (ushort)value);
+    }
 }

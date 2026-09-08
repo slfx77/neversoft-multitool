@@ -4,11 +4,6 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 
 public sealed partial class GbcThps1ScreenCatalog
 {
-    private sealed record OwnerBinding(int Map, int? MapCommand, int? TransferCommand, int? PaletteCommand,
-        int TransferValuesOffset, int TransferValueCount, int PaletteIndexOffset, bool SkipZeroTransfers,
-        byte Addend, byte Destination, string Kind, int? Root, int? Outer, int? Inner,
-        IReadOnlyList<SourceEvidence> Evidence);
-
     private static IEnumerable<OwnerBinding> ReadOwnerBindings(byte[] rom)
     {
         // These are source-selected script paths, not byte-pattern candidates.
@@ -73,7 +68,8 @@ public sealed partial class GbcThps1ScreenCatalog
             var kind = "scriptMap";
             if (item.MapCommand != 0)
             {
-                if (rom[item.MapCommand] != 0x10 || rom[item.MapCommand + 1] != item.Map || rom[item.MapCommand + 4] != 0)
+                if (rom[item.MapCommand] != 0x10 || rom[item.MapCommand + 1] != item.Map ||
+                    rom[item.MapCommand + 4] != 0)
                     throw new InvalidDataException("THPS1 static map script selector is inconsistent");
                 evidence.Add(Evidence(rom, "mapCommand", item.MapCommand, 5));
                 destination = rom[item.MapCommand + 2];
@@ -87,7 +83,8 @@ public sealed partial class GbcThps1ScreenCatalog
                 if (item.Native == 0x17934)
                 {
                     kind = "nativeMapFromBoolean";
-                    if (!rom.AsSpan(item.Native, 6).SequenceEqual(new byte[] { 0xFA, 0x0B, 0xC3, 0xC6, 0x1B, 0x47 }) || item.Map is < 27 or > 28)
+                    if (!rom.AsSpan(item.Native, 6).SequenceEqual(new byte[] { 0xFA, 0x0B, 0xC3, 0xC6, 0x1B, 0x47 }) ||
+                        item.Map is < 27 or > 28)
                         throw new InvalidDataException("THPS1 boolean map selector is inconsistent");
                     evidence.Add(Evidence(rom, "C30BPlus27MapSelector", item.Native, 13));
                 }
@@ -99,15 +96,18 @@ public sealed partial class GbcThps1ScreenCatalog
                     evidence.Add(Evidence(rom, "nativeMapSelector", item.Native, 8));
                 }
             }
+
             if (rom[item.Transfer] != 0x0E || rom[item.Palette] != 0x12)
                 throw new InvalidDataException("THPS1 transfer or palette script selector is inconsistent");
             var count = rom[item.Transfer + 1];
             evidence.Add(Evidence(rom, "transferCommand", item.Transfer, count + 2));
             evidence.Add(Evidence(rom, "paletteCommand", item.Palette, 6));
-            yield return new(item.Map, item.MapCommand == 0 ? null : item.MapCommand, item.Transfer, item.Palette,
+            yield return new OwnerBinding(item.Map, item.MapCommand == 0 ? null : item.MapCommand, item.Transfer,
+                item.Palette,
                 item.Transfer + 2, count, item.Palette + 4, false, addend, destination, kind, item.Root, null,
                 item.Native == 0x17934 ? item.Map - 27 : null, Array.AsReadOnly(evidence.ToArray()));
         }
+
         // 5:4478 and44B3 share C337 (outer) and C41F (inner). Pointer tables
         // have 11 entries before their minimum targets; each target has five
         // records. Transfer entries have stride4, maps stride1, palettes stride2.
@@ -123,10 +123,12 @@ public sealed partial class GbcThps1ScreenCatalog
             SourceEvidence[] evidence =
             [
                 Evidence(rom, "transferArrayPointer", transferField, 2), Evidence(rom, "mapArrayPointer", mapField, 2),
-                Evidence(rom, "paletteArrayPointer", paletteField, 2), Evidence(rom, "transferIndices", transferOffset, 4),
+                Evidence(rom, "paletteArrayPointer", paletteField, 2),
+                Evidence(rom, "transferIndices", transferOffset, 4),
                 Evidence(rom, "mapIndex", mapOffset, 1), Evidence(rom, "paletteIndices", paletteOffset, 2)
             ];
-            yield return new(rom[mapOffset], null, null, null, transferOffset, 4, paletteOffset, true, 0, 0,
+            yield return new OwnerBinding(rom[mapOffset], null, null, null, transferOffset, 4, paletteOffset, true, 0,
+                0,
                 "correlatedNativeTables", null, outer, inner, Array.AsReadOnly(evidence));
         }
     }
@@ -146,12 +148,14 @@ public sealed partial class GbcThps1ScreenCatalog
             ownerBytes.AsSpan(target, transfer.Bytes).Fill(transfer.Index);
             rom.AsSpan(transfer.RomOffset, transfer.Bytes).CopyTo(vram.AsSpan(target));
         }
+
         var paletteIndex = rom[binding.PaletteIndexOffset];
         if (paletteIndex >= PaletteCount) throw new InvalidDataException("THPS1 palette selector exceeds its table");
         var pointerOffset = PaletteTable + paletteIndex * 2;
         var paletteAddress = U16(rom, pointerOffset);
         var paletteOffset = RomOffset(4, paletteAddress, 64);
-        var palette = new Palette(paletteIndex, pointerOffset, paletteAddress, paletteOffset, Hash(rom.AsSpan(paletteOffset, 64)));
+        var palette = new Palette(paletteIndex, pointerOffset, paletteAddress, paletteOffset,
+            Hash(rom.AsSpan(paletteOffset, 64)));
         using var content = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         content.AppendData(rom.AsSpan(paletteOffset, 64));
         var used = new SortedSet<int>();
@@ -165,11 +169,31 @@ public sealed partial class GbcThps1ScreenCatalog
             used.Add(owner);
             content.AppendData(vram.AsSpan(address, 16));
         }
-        return new(binding.Kind, binding.Root, binding.Outer, binding.Inner, binding.Evidence,
+
+        return new SelectorContext(binding.Kind, binding.Root, binding.Outer, binding.Inner, binding.Evidence,
             Array.AsReadOnly(transfers.ToArray()), Array.AsReadOnly(used.ToArray()), palette,
             Convert.ToHexStringLower(content.GetHashAndReset()));
     }
 
-    private static SourceEvidence Evidence(byte[] rom, string role, int offset, int bytes) =>
-        new(role, offset, Convert.ToHexStringLower(rom.AsSpan(offset, bytes)));
+    private static SourceEvidence Evidence(byte[] rom, string role, int offset, int bytes)
+    {
+        return new SourceEvidence(role, offset, Convert.ToHexStringLower(rom.AsSpan(offset, bytes)));
+    }
+
+    private sealed record OwnerBinding(
+        int Map,
+        int? MapCommand,
+        int? TransferCommand,
+        int? PaletteCommand,
+        int TransferValuesOffset,
+        int TransferValueCount,
+        int PaletteIndexOffset,
+        bool SkipZeroTransfers,
+        byte Addend,
+        byte Destination,
+        string Kind,
+        int? Root,
+        int? Outer,
+        int? Inner,
+        IReadOnlyList<SourceEvidence> Evidence);
 }

@@ -1,7 +1,6 @@
 using System.CommandLine;
 using System.Diagnostics;
 using System.Numerics;
-using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -15,6 +14,10 @@ namespace NeversoftMultitool.CLI;
 
 public static class SkaCommand
 {
+    private static StringComparison PathComparison => OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase
+        : StringComparison.Ordinal;
+
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -219,8 +222,7 @@ public static class SkaCommand
                     }
                 }
 
-                meshCount = nextGenRoute!.Scene.Sectors.Sum(
-                    static sector => sector.Meshes.Length);
+                meshCount = nextGenRoute!.Scene.Sectors.Sum(static sector => sector.Meshes.Length);
             }
             else
             {
@@ -380,6 +382,7 @@ public static class SkaCommand
                             $"  [grey]{Markup.Escape(Path.GetFileName(file))}: " +
                             "not a valid SKA file[/]");
                     }
+
                     failed++;
                     continue;
                 }
@@ -461,7 +464,7 @@ public static class SkaCommand
                 }
                 else if (skeleton != null &&
                          (qbKeyBoneMap != null || boneCount == skeleton.Bones.Length) && skinPath != null &&
-                          (skinScene != null || isThawXenSkin || isLaterXenSkin || isLaterPs3Skin))
+                         (skinScene != null || isThawXenSkin || isLaterXenSkin || isLaterPs3Skin))
                 {
                     // Combined mesh + animation via the unified pipeline.
                     var meshResult = ExportSkinAnimated(
@@ -567,8 +570,10 @@ public static class SkaCommand
         return GetOutputStem(file) + ".ska.json";
     }
 
-    internal static bool IsUsableDefaultPose(SkaAnimation animation) =>
-        !animation.IsIntermediateFormat;
+    internal static bool IsUsableDefaultPose(SkaAnimation animation)
+    {
+        return !animation.IsIntermediateFormat;
+    }
 
     internal static Ps2Skeleton LoadSkeleton(string path)
     {
@@ -746,10 +751,6 @@ public static class SkaCommand
         return stem;
     }
 
-    private static StringComparison PathComparison => OperatingSystem.IsWindows()
-        ? StringComparison.OrdinalIgnoreCase
-        : StringComparison.Ordinal;
-
     private static string? FindCommonDirectory(string firstPath, string secondPath)
     {
         var secondAncestors = new HashSet<string>(
@@ -909,6 +910,8 @@ public static class SkaCommand
     ///     The core resolver is shared with archive-backed GUI discovery so both
     ///     routes use identical ownership and malformed-table behavior.
     /// </summary>
-    internal static SkaCompressTable? FindCompressTable(string skaFilePath) =>
-        SkaFileSystemCompressionTableResolver.TryResolve(skaFilePath);
+    internal static SkaCompressTable? FindCompressTable(string skaFilePath)
+    {
+        return SkaFileSystemCompressionTableResolver.TryResolve(skaFilePath);
+    }
 }

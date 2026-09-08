@@ -1,11 +1,12 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 
 /// <summary>
 ///     Pins the recovery of every DS model set's authored name.
-///
 ///     The claim is unusually strong for a name recovery, because nothing is being
 ///     searched for: a model set's id IS the CRC-32 of its name, so a string lying in
 ///     the cart's code either re-hashes onto a set or it does not. What the corpus
@@ -60,7 +61,7 @@ public sealed class NdsSetNamesTests(TestPaths paths)
         const uint id = 0x2A2A2A2A;
         var regions = new List<(string, uint, byte[])>
         {
-            ("arm9", 0u, System.Text.Encoding.ASCII.GetBytes("\0alpha\0beta\0"))
+            ("arm9", 0u, Encoding.ASCII.GetBytes("\0alpha\0beta\0"))
         };
 
         var names = NdsSetNames.Harvest(regions, new HashSet<uint> { id });
@@ -74,7 +75,7 @@ public sealed class NdsSetNamesTests(TestPaths paths)
         const uint skateS = 0xD8E3EBB1;
         var regions = new List<(string, uint, byte[])>
         {
-            ("arm9", 0u, System.Text.Encoding.ASCII.GetBytes("\0padding\0skate_s\0more\0"))
+            ("arm9", 0u, Encoding.ASCII.GetBytes("\0padding\0skate_s\0more\0"))
         };
 
         var names = NdsSetNames.Harvest(regions, new HashSet<uint> { skateS });
@@ -150,7 +151,7 @@ public sealed class NdsSetNamesTests(TestPaths paths)
         foreach (var entry in gob!.Entries)
         {
             if (!NdsModelSet.TryParseGeometryName(
-                    NeversoftMultitool.Core.Formats.Gob.GobNames.TryResolve(entry.Crc),
+                    GobNames.TryResolve(entry.Crc),
                     out var idA, out _))
             {
                 continue;

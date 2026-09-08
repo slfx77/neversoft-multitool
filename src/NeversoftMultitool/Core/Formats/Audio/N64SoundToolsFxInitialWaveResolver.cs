@@ -8,6 +8,7 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 public static class N64SoundToolsFxInitialWaveResolver
 {
     public const string LeadingOpcode81Basis = "leadingOpcode81";
+
     public const string LeadingOpcode95OneByteThen81Basis =
         "leadingOpcode95OneByteThen81";
 
@@ -98,11 +99,3 @@ public static class N64SoundToolsFxInitialWaveResolver
         return true;
     }
 }
-
-public sealed record N64SoundToolsFxInitialWaveBinding(
-    int ComponentIndex,
-    string Basis,
-    int PrefixByteLength,
-    int LocalWaveIndex,
-    ushort PointerWaveIndex,
-    N64SoundToolsWaveDescriptor PointerWaveDescriptor);

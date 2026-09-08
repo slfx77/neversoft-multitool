@@ -691,7 +691,11 @@ public static class QbSectionParser
 
     /// <summary>A section/item value tree reader bound to one buffer + encoding.</summary>
     private readonly struct Context(
-        byte[] data, bool bigEndian, bool newEncoding, long pointerBase, long limit)
+        byte[] data,
+        bool bigEndian,
+        bool newEncoding,
+        long pointerBase,
+        long limit)
     {
         public byte[] Data { get; } = data;
         public bool BigEndian { get; } = bigEndian;

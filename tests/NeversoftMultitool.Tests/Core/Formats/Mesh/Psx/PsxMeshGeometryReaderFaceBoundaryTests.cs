@@ -8,7 +8,7 @@ public sealed class PsxMeshGeometryReaderFaceBoundaryTests
     [Fact]
     public void ReadMesh_FaceDeclaredPastPhysicalEnd_ThrowsBeforePayloadRead()
     {
-        using var stream = new MemoryStream(BuildV4Mesh(faceLength: 20, physicalLength: 76));
+        using var stream = new MemoryStream(BuildV4Mesh(20, 76));
         using var reader = new BinaryReader(stream);
 
         var exception = Assert.Throws<EndOfStreamException>(() => ReadMesh(reader));
@@ -22,7 +22,7 @@ public sealed class PsxMeshGeometryReaderFaceBoundaryTests
     [Fact]
     public void ReadMesh_FaceEndingAtPhysicalEnd_IsAccepted()
     {
-        using var stream = new MemoryStream(BuildV4Mesh(faceLength: 16, physicalLength: 76));
+        using var stream = new MemoryStream(BuildV4Mesh(16, 76));
         using var reader = new BinaryReader(stream);
 
         var mesh = ReadMesh(reader);
@@ -38,7 +38,7 @@ public sealed class PsxMeshGeometryReaderFaceBoundaryTests
     [Fact]
     public void ReadMesh_InFileFacePadding_RemainsLegal()
     {
-        using var stream = new MemoryStream(BuildV4Mesh(faceLength: 20, physicalLength: 80));
+        using var stream = new MemoryStream(BuildV4Mesh(20, 80));
         using var reader = new BinaryReader(stream);
 
         var mesh = ReadMesh(reader);
@@ -53,7 +53,7 @@ public sealed class PsxMeshGeometryReaderFaceBoundaryTests
     [Fact]
     public void ReadMesh_PhysicalTrailerPastFace_RemainsUnconsumed()
     {
-        using var stream = new MemoryStream(BuildV4Mesh(faceLength: 16, physicalLength: 80));
+        using var stream = new MemoryStream(BuildV4Mesh(16, 80));
         using var reader = new BinaryReader(stream);
 
         var mesh = ReadMesh(reader);
@@ -66,11 +66,11 @@ public sealed class PsxMeshGeometryReaderFaceBoundaryTests
     {
         return PsxMeshGeometryReader.ReadMesh(
             reader,
-            version: 0x04,
-            scaleDivisor: 4096f,
-            textureHashes: [],
-            attachmentVertices: null,
-            hasMeshLodField: true);
+            0x04,
+            4096f,
+            [],
+            null,
+            true);
     }
 
     private static byte[] BuildV4Mesh(ushort faceLength, int physicalLength)

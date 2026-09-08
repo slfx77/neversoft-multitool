@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -24,7 +23,8 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
         AssertRegion(expected.GetProperty("paletteStream"), catalog.PaletteStreamSource, catalog.ReadPaletteStream());
         Assert.Equal(0x6407F, catalog.RowOffsetTable.RomOffset + catalog.RowOffsetTable.Bytes);
         Assert.Equal(catalog.AttributeSource.RomOffset, catalog.TileMapSource.RomOffset + catalog.TileMapSource.Bytes);
-        Assert.Equal(catalog.PaletteStreamSource.RomOffset, catalog.AttributeSource.RomOffset + catalog.AttributeSource.Bytes);
+        Assert.Equal(catalog.PaletteStreamSource.RomOffset,
+            catalog.AttributeSource.RomOffset + catalog.AttributeSource.Bytes);
         Assert.Equal(0x653CF, catalog.PaletteStreamSource.RomOffset + catalog.PaletteStreamSource.Bytes);
         var rows = catalog.ReadRowOffsets();
         for (var row = 0; row < 18; row++)
@@ -35,14 +35,19 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
         Assert.Equal(360, catalog.Transfers.Sum(transfer => transfer.ReferencedTileCount));
         foreach (var transfer in catalog.Transfers)
         {
-            var source = expected.GetProperty("uploads").EnumerateArray().Single(item => item.GetProperty("index").GetInt32() == transfer.Index);
+            var source = expected.GetProperty("uploads").EnumerateArray()
+                .Single(item => item.GetProperty("index").GetInt32() == transfer.Index);
             AssertTransfer(source, transfer, catalog.ReadTransferSource(transfer.Index));
         }
+
         foreach (var evidence in catalog.Evidence)
-            Assert.Equal(evidence.Hex, Convert.ToHexStringLower(rom.AsSpan(evidence.RomOffset, evidence.Hex.Length / 2)));
+            Assert.Equal(evidence.Hex,
+                Convert.ToHexStringLower(rom.AsSpan(evidence.RomOffset, evidence.Hex.Length / 2)));
         foreach (var excerpt in expected.GetProperty("sourceExcerpts").EnumerateArray())
         {
-            var evidence = Assert.Single(catalog.Evidence.Where(item => item.RomOffset == excerpt.GetProperty("offset").GetInt32()));
+            var evidence =
+                Assert.Single(
+                    catalog.Evidence.Where(item => item.RomOffset == excerpt.GetProperty("offset").GetInt32()));
             Assert.Equal(excerpt.GetProperty("bytes").GetInt32(), evidence.Hex.Length / 2);
             Assert.Equal(excerpt.GetProperty("sha256").GetString(), Hash(Convert.FromHexString(evidence.Hex)));
         }
@@ -65,6 +70,7 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("sha256").GetString(), chunk.Sha256);
             Assert.Equal(chunk.Sha256, Hash(stream.AsSpan(chunk.Index * 32, 32).ToArray()));
         }
+
         Assert.Equal(144, catalog.Scanlines.Count);
         foreach (var line in catalog.Scanlines)
         {
@@ -76,10 +82,12 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
             stream.AsSpan(line.SecondHalfChunk * 32, 32).CopyTo(palette.AsSpan(32));
             Assert.Equal(expected.GetProperty("effectivePaletteSha256").GetString(), Hash(palette));
         }
+
         Assert.Equal((0, 1), (catalog.Scanlines[0].FirstHalfChunk, catalog.Scanlines[0].SecondHalfChunk));
         Assert.Equal((2, 1), (catalog.Scanlines[1].FirstHalfChunk, catalog.Scanlines[1].SecondHalfChunk));
         Assert.Equal((2, 3), (catalog.Scanlines[2].FirstHalfChunk, catalog.Scanlines[2].SecondHalfChunk));
-        Assert.All(catalog.Scanlines.Skip(130), line => Assert.Equal((130, 131), (line.FirstHalfChunk, line.SecondHalfChunk)));
+        Assert.All(catalog.Scanlines.Skip(130),
+            line => Assert.Equal((130, 131), (line.FirstHalfChunk, line.SecondHalfChunk)));
     }
 
     [Fact]
@@ -99,9 +107,11 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
         {
             Assert.Equal(frame.GetProperty("nativeRgbaSha256").GetString(), actualHash);
             Assert.Equal(0, frame.GetProperty("mapAndAttributeDifferences").GetInt32());
-            Assert.All(frame.GetProperty("uploads").EnumerateArray(), upload => Assert.True(upload.GetProperty("exact").GetBoolean()));
+            Assert.All(frame.GetProperty("uploads").EnumerateArray(),
+                upload => Assert.True(upload.GetProperty("exact").GetBoolean()));
             Assert.True(frame.GetProperty("nativeFinalBackgroundPaletteMatchesSource").GetBoolean());
         }
+
         var withPrompt = Assert.Single(golden.RootElement.GetProperty("captureComparisons").EnumerateArray()
             .Where(frame => frame.GetProperty("promptVisible").GetBoolean()));
         Assert.NotEqual(withPrompt.GetProperty("nativeRgbaSha256").GetString(), actualHash);
@@ -147,7 +157,8 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
         rom[0x6434F] ^= 1;
         Assert.False(GbcThps2HighColorCatalog.IsSupported(rom));
         Assert.Throws<InvalidDataException>(() => GbcThps2HighColorCatalog.Load(rom));
-        Assert.Throws<OperationCanceledException>(() => GbcThps2HighColorCatalog.Load(rom, new CancellationToken(true)));
+        Assert.Throws<OperationCanceledException>(() =>
+            GbcThps2HighColorCatalog.Load(rom, new CancellationToken(true)));
         Assert.Throws<OperationCanceledException>(() => catalog.RenderBackground(new CancellationToken(true)));
     }
 
@@ -159,9 +170,12 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
         using var before = catalog.RenderBackground();
         var originalHash = Hash(Pixels(before));
         Array.Fill(rom, (byte)0);
-        byte[][] sources = [catalog.ReadTileIndices(), catalog.ReadAttributes(), catalog.ReadRowOffsets(),
+        byte[][] sources =
+        [
+            catalog.ReadTileIndices(), catalog.ReadAttributes(), catalog.ReadRowOffsets(),
             catalog.ReadPaletteStream(), catalog.ReadTransferSource(90), catalog.ReadPromptObjectTable(),
-            catalog.ReadPromptPalette(), catalog.ReadPromptTransferSource()];
+            catalog.ReadPromptPalette(), catalog.ReadPromptTransferSource()
+        ];
         foreach (var source in sources) Array.Fill(source, (byte)0);
         using var after = catalog.RenderBackground();
         Assert.Equal(originalHash, Hash(Pixels(after)));
@@ -177,6 +191,7 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
         Assert.Equal(actual.Bytes, source.Length);
         Assert.Equal(actual.Sha256, Hash(source));
     }
+
     private static void AssertTransfer(JsonElement expected, GbcThps2HighColorCatalog.Transfer actual, byte[] source)
     {
         Assert.Equal(expected.GetProperty("descriptorOffset").GetInt32(), actual.DescriptorOffset);
@@ -191,22 +206,29 @@ public sealed class GbcThps2HighColorCatalogTests(TestPaths paths)
         Assert.Equal(actual.Bytes, source.Length);
         Assert.Equal(actual.Sha256, Hash(source));
     }
+
     private byte[] LoadRom()
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS2 GBC cartridge not available");
         return File.ReadAllBytes(path!);
     }
+
     private JsonDocument LoadGolden()
     {
         Assert.SkipWhen(paths.GoldenFilesDir == null, "GBC goldens unavailable");
         return JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps2HighColor.json")));
     }
+
     private static byte[] Pixels(Image<Rgba32> image)
     {
         var bytes = new byte[image.Width * image.Height * 4];
         image.CopyPixelDataTo(bytes);
         return bytes;
     }
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    private static string Hash(byte[] data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 }

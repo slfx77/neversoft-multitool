@@ -27,8 +27,6 @@ public sealed class PspGeMeshFile
     private const int HeaderSize = 0x40;
     private const int MinimumFirstDataOffset = 0x60;
 
-    private static ReadOnlySpan<byte> MagicBytes => [0xBE, 0xBA, 0xED, 0xC0];
-
     private readonly Dictionary<uint, PspGeMeshTexture> _textureByChecksum;
 
     private PspGeMeshFile(ParsedXbxScene scene, PspGeMeshSummary summary, IReadOnlyList<PspGeMeshTexture> textures)
@@ -39,6 +37,8 @@ public sealed class PspGeMeshFile
         _textureByChecksum = textures.ToDictionary(static texture => texture.Checksum);
     }
 
+    private static ReadOnlySpan<byte> MagicBytes => [0xBE, 0xBA, 0xED, 0xC0];
+
     /// <summary>The shared scene IR consumed by the existing GLB/Blend path.</summary>
     public ParsedXbxScene Scene { get; }
 
@@ -47,8 +47,12 @@ public sealed class PspGeMeshFile
 
     public IReadOnlyList<PspGeMeshTexture> Textures { get; }
 
-    public byte[]? ResolveTexture(uint checksum) => _textureByChecksum.TryGetValue(checksum, out var texture)
-        ? texture.GetPngBytes() : null;
+    public byte[]? ResolveTexture(uint checksum)
+    {
+        return _textureByChecksum.TryGetValue(checksum, out var texture)
+            ? texture.GetPngBytes()
+            : null;
+    }
 
     /// <summary>
     ///     Cheap family hint used only to decide whether a bounded bare-name probe
@@ -115,7 +119,7 @@ public sealed class PspGeMeshFile
     {
         ArgumentNullException.ThrowIfNull(data);
         var located = LocateUniquePayload(data);
-        var parsed = ParsePayload(data, located.Offset, buildScene: true);
+        var parsed = ParsePayload(data, located.Offset, true);
         return new PspGeMeshFile(parsed.Scene!, parsed.Summary, parsed.Textures!);
     }
 
@@ -143,7 +147,7 @@ public sealed class PspGeMeshFile
             ParsedPayload candidate;
             try
             {
-                candidate = ParsePayload(data, offset, buildScene: false);
+                candidate = ParsePayload(data, offset, false);
             }
             catch (InvalidDataException ex)
             {
@@ -183,8 +187,8 @@ public sealed class PspGeMeshFile
         var displayListSize = ReadU32(payload, 0x30);
 
         if (ReadU32(payload, 0x1C) != 0 || ReadU32(payload, 0x28) != 0
-                                             || ReadU32(payload, 0x34) != 0
-                                             || ReadU32(payload, 0x3C) != 0)
+                                        || ReadU32(payload, 0x34) != 0
+                                        || ReadU32(payload, 0x3C) != 0)
         {
             throw new InvalidDataException("PSP GE mesh reserved header words are not zero");
         }
@@ -201,9 +205,9 @@ public sealed class PspGeMeshFile
             throw new InvalidDataException("PSP GE mesh is already runtime-relocated");
 
         if ((firstDataOffset & 0xF) != 0 || (textureOffset & 0xF) != 0
-                                               || (displayListOffset & 3) != 0
-                                               || (displayListSize & 3) != 0
-                                               || (vertexBufferOffset & 3) != 0)
+                                         || (displayListOffset & 3) != 0
+                                         || (displayListSize & 3) != 0
+                                         || (vertexBufferOffset & 3) != 0)
         {
             throw new InvalidDataException("PSP GE mesh section alignment is invalid");
         }
@@ -239,7 +243,8 @@ public sealed class PspGeMeshFile
 
         var meshes = buildScene ? new List<XbxMesh>() : null;
         var materials = new PspGeMeshMaterials(buildScene, CheckedInt(textureSize, "texture size"));
-        var textureBlob = payload.Slice(CheckedInt(textureOffset, "texture offset"), CheckedInt(textureSize, "texture size"));
+        var textureBlob = payload.Slice(CheckedInt(textureOffset, "texture offset"),
+            CheckedInt(textureSize, "texture size"));
         uint? vertexType = null;
         var uScale = 1f;
         var vScale = 1f;
@@ -395,7 +400,7 @@ public sealed class PspGeMeshFile
                     if (layout.WeightFormat != 0)
                         weightedVertexCount = checked(weightedVertexCount + count);
                     theoreticalTriangleCount = checked(theoreticalTriangleCount +
-                        (primitiveType == 3 ? count / 3 : Math.Max(0, count - 2)));
+                                                       (primitiveType == 3 ? count / 3 : Math.Max(0, count - 2)));
                     break;
                 }
 
@@ -755,7 +760,9 @@ public sealed class PspGeMeshFile
     private readonly record struct LocatedPayload(int Offset, PspGeMeshSummary Summary);
 
     private readonly record struct ParsedPayload(
-        ParsedXbxScene? Scene, PspGeMeshSummary Summary, IReadOnlyList<PspGeMeshTexture>? Textures);
+        ParsedXbxScene? Scene,
+        PspGeMeshSummary Summary,
+        IReadOnlyList<PspGeMeshTexture>? Textures);
 
     private readonly record struct VertexLayout(
         int Stride,
@@ -766,113 +773,4 @@ public sealed class PspGeMeshFile
         int ColorOffset,
         int NormalOffset,
         int PositionOffset);
-}
-
-/// <summary>Structural census for one validated PSP GE mesh payload.</summary>
-/// <param name="PayloadOffset">Byte offset of the unique payload in its containing file.</param>
-/// <param name="PayloadSize">Payload bytes from magic through the end of the vertex buffer.</param>
-/// <param name="PrimitiveCount">Number of PSP GE PRIM commands.</param>
-/// <param name="VertexCount">Total sequential vertex records consumed.</param>
-/// <param name="WeightedVertexCount">Records whose VTYPE carries one or more weight slots.</param>
-/// <param name="TheoreticalTriangleCount">List/strip triangles before geometric degenerates are removed.</param>
-/// <param name="WeightStatistics">Declared-width and positive-weight cardinality histograms.</param>
-public readonly record struct PspGeMeshSummary(
-    int PayloadOffset,
-    int PayloadSize,
-    int PrimitiveCount,
-    int VertexCount,
-    int WeightedVertexCount,
-    int TheoreticalTriangleCount,
-    PspGeWeightStatistics WeightStatistics);
-
-/// <summary>
-///     Per-vertex PSP GE weight census. Declared width and positive cardinality
-///     are intentionally separate: source lanes are sparse and a nonzero weight
-///     can occur after several zero lanes.
-/// </summary>
-public readonly record struct PspGeWeightStatistics
-{
-    public int DeclaredWidth1 { get; init; }
-    public int DeclaredWidth2 { get; init; }
-    public int DeclaredWidth3 { get; init; }
-    public int DeclaredWidth4 { get; init; }
-    public int DeclaredWidth5 { get; init; }
-    public int DeclaredWidth6 { get; init; }
-    public int DeclaredWidth7 { get; init; }
-    public int DeclaredWidth8 { get; init; }
-    public int PositiveCount1 { get; init; }
-    public int PositiveCount2 { get; init; }
-    public int PositiveCount3 { get; init; }
-    public int PositiveCount4 { get; init; }
-    public int PositiveCount5 { get; init; }
-    public int PositiveCount6 { get; init; }
-    public int PositiveCount7 { get; init; }
-    public int PositiveCount8 { get; init; }
-
-    public int WideDeclaredVertexCount => checked(
-        DeclaredWidth5 + DeclaredWidth6 + DeclaredWidth7 + DeclaredWidth8);
-
-    public int MaxPositiveCount => PositiveCount8 > 0 ? 8
-        : PositiveCount7 > 0 ? 7
-        : PositiveCount6 > 0 ? 6
-        : PositiveCount5 > 0 ? 5
-        : PositiveCount4 > 0 ? 4
-        : PositiveCount3 > 0 ? 3
-        : PositiveCount2 > 0 ? 2
-        : PositiveCount1 > 0 ? 1
-        : 0;
-
-    public int GetDeclaredWidthCount(int width) => width switch
-    {
-        1 => DeclaredWidth1,
-        2 => DeclaredWidth2,
-        3 => DeclaredWidth3,
-        4 => DeclaredWidth4,
-        5 => DeclaredWidth5,
-        6 => DeclaredWidth6,
-        7 => DeclaredWidth7,
-        8 => DeclaredWidth8,
-        _ => throw new ArgumentOutOfRangeException(nameof(width))
-    };
-
-    public int GetPositiveCount(int count) => count switch
-    {
-        1 => PositiveCount1,
-        2 => PositiveCount2,
-        3 => PositiveCount3,
-        4 => PositiveCount4,
-        5 => PositiveCount5,
-        6 => PositiveCount6,
-        7 => PositiveCount7,
-        8 => PositiveCount8,
-        _ => throw new ArgumentOutOfRangeException(nameof(count))
-    };
-
-    internal static PspGeWeightStatistics FromHistograms(
-        ReadOnlySpan<int> declaredWidths,
-        ReadOnlySpan<int> positiveCounts)
-    {
-        if (declaredWidths.Length != 8 || positiveCounts.Length != 8)
-            throw new ArgumentException("PSP weight histograms must contain eight buckets");
-
-        return new PspGeWeightStatistics
-        {
-            DeclaredWidth1 = declaredWidths[0],
-            DeclaredWidth2 = declaredWidths[1],
-            DeclaredWidth3 = declaredWidths[2],
-            DeclaredWidth4 = declaredWidths[3],
-            DeclaredWidth5 = declaredWidths[4],
-            DeclaredWidth6 = declaredWidths[5],
-            DeclaredWidth7 = declaredWidths[6],
-            DeclaredWidth8 = declaredWidths[7],
-            PositiveCount1 = positiveCounts[0],
-            PositiveCount2 = positiveCounts[1],
-            PositiveCount3 = positiveCounts[2],
-            PositiveCount4 = positiveCounts[3],
-            PositiveCount5 = positiveCounts[4],
-            PositiveCount6 = positiveCounts[5],
-            PositiveCount7 = positiveCounts[6],
-            PositiveCount8 = positiveCounts[7]
-        };
-    }
 }

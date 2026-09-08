@@ -136,7 +136,7 @@ public static class XdvdfsFileSystem
 
                 var availableSectors = source.SectorCount - baseSector;
                 if (fileSectors > availableSectors ||
-                    (long)startSector > availableSectors - fileSectors)
+                    startSector > availableSectors - fileSectors)
                 {
                     continue;
                 }

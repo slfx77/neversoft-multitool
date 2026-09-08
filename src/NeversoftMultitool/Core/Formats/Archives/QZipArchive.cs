@@ -179,5 +179,7 @@ public static class QZipArchive
     }
 
     internal static string GetContainedExportPath(string extractionRoot, string entryName)
-        => ArchiveExtractionPath.GetContainedPath(extractionRoot, entryName, "Zip entry");
+    {
+        return ArchiveExtractionPath.GetContainedPath(extractionRoot, entryName, "Zip entry");
+    }
 }

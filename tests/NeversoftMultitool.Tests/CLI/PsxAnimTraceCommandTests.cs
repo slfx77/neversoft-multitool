@@ -36,20 +36,20 @@ public sealed class PsxAnimTraceCommandTests
     {
         return PsxAnimTraceCommand.Execute(
             input,
-            animSourcePath: null,
-            animIndex: 0,
-            frame: 0,
-            fps: 30f,
-            bonesSpec: null,
-            glbPath: null,
-            glbAnimIndex: 0,
-            transDivisorScale: 1f,
-            rotComposeText: "yxz",
-            rotScale: 1f,
-            flatSkeleton: false,
-            flatBonesSpec: null,
-            vertexBounds: false,
-            cancellationToken: cancellationToken ?? TestContext.Current.CancellationToken);
+            null,
+            0,
+            0,
+            30f,
+            null,
+            null,
+            0,
+            1f,
+            "yxz",
+            1f,
+            false,
+            null,
+            false,
+            cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
     private sealed class TempDirectory : IDisposable
@@ -66,7 +66,7 @@ public sealed class PsxAnimTraceCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

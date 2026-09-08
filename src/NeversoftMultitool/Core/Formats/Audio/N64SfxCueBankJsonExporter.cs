@@ -34,7 +34,7 @@ internal static class N64SfxCueBankJsonExporter
         ArgumentNullException.ThrowIfNull(banks);
         if (selectionBasis is not (ExplicitFileSelection or StrictRomStructuralScanSelection))
             throw new ArgumentException("Unknown N64 SFX cue selection basis", nameof(selectionBasis));
-        if ((compiledAliasMap is null) != (effectBankBinding is null))
+        if (compiledAliasMap is null != effectBankBinding is null)
         {
             throw new ArgumentException(
                 "A compiled N64 cue alias map and its exact BFX/PTR binding provenance must be supplied together");
@@ -225,8 +225,9 @@ internal static class N64SfxCueBankJsonExporter
 
     private static StateDependentRuleManifest ToManifest(
         N64CompiledSfxAliasMap map,
-        N64CompiledSfxDynamicAliasRule rule) =>
-        new()
+        N64CompiledSfxDynamicAliasRule rule)
+    {
+        return new StateDependentRuleManifest
         {
             Alias = rule.Alias,
             SelectorBasis = rule.SelectorBasis,
@@ -249,21 +250,25 @@ internal static class N64SfxCueBankJsonExporter
                     : null
             }).ToArray()
         };
+    }
 
     private static StateDependentTargetRuleManifest ToManifest(
         N64CompiledSfxAliasMap map,
-        N64CompiledSfxDynamicTargetRule rule) =>
-        new()
+        N64CompiledSfxDynamicTargetRule rule)
+    {
+        return new StateDependentTargetRuleManifest
         {
             CompiledTargetRaw = rule.CompiledTargetRaw,
             SelectorBasis = rule.SelectorBasis,
             Cases = rule.Cases.Select(item => ToManifest(map, item)).ToArray()
         };
+    }
 
     private static StateDependentCaseManifest ToManifest(
         N64CompiledSfxAliasMap map,
-        N64CompiledSfxDynamicAliasCase item) =>
-        new()
+        N64CompiledSfxDynamicAliasCase item)
+    {
+        return new StateDependentCaseManifest
         {
             Condition = item.Condition,
             CompiledTargetRaw = item.CompiledTargetRaw,
@@ -281,6 +286,7 @@ internal static class N64SfxCueBankJsonExporter
                 ? map.DecodeRoutingFlags(routedTarget)
                 : null
         };
+    }
 
     private sealed class Manifest
     {
@@ -446,97 +452,5 @@ internal static class N64SfxCueBankJsonExporter
         public required string Outcome { get; init; }
         public required int? BfxEffectIndex { get; init; }
         public required uint? RoutingFlagsRaw { get; init; }
-    }
-}
-
-internal sealed record N64SfxCueBankSource(string Source, N64SfxCueBank Bank);
-
-internal sealed record N64SfxCueEffectBankBindingProvenance(
-    string BindingBasis,
-    string BfxSource,
-    int BfxSerializedSize,
-    string BfxSha256,
-    string PointerSource,
-    int PointerSerializedSize,
-    string PointerSha256)
-{
-    internal static N64SfxCueEffectBankBindingProvenance Create(
-        string bindingBasis,
-        string bfxSource,
-        ReadOnlySpan<byte> bfxData,
-        string pointerSource,
-        ReadOnlySpan<byte> pointerData)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(bindingBasis);
-        ArgumentException.ThrowIfNullOrWhiteSpace(bfxSource);
-        ArgumentException.ThrowIfNullOrWhiteSpace(pointerSource);
-        if (bfxData.IsEmpty)
-            throw new ArgumentException("N64 cue BFX provenance data is empty", nameof(bfxData));
-        if (pointerData.IsEmpty)
-            throw new ArgumentException("N64 cue PTR provenance data is empty", nameof(pointerData));
-
-        return new(
-            bindingBasis,
-            bfxSource,
-            bfxData.Length,
-            Convert.ToHexString(SHA256.HashData(bfxData)),
-            pointerSource,
-            pointerData.Length,
-            Convert.ToHexString(SHA256.HashData(pointerData)));
-    }
-}
-
-internal sealed record N64SfxCueMappingSummary(
-    string CueMappingStatus,
-    int ResolvedTargetCount,
-    int ExplicitlyUnmappedCount,
-    int DynamicOverrideCount,
-    int StateDependentUnknownCount,
-    int OutsidePinnedTableCount)
-{
-    internal int ExhaustiveStateDependentCount =>
-        DynamicOverrideCount - StateDependentUnknownCount;
-
-    internal static N64SfxCueMappingSummary Create(
-        IReadOnlyList<N64SfxCueBankSource> banks,
-        N64CompiledSfxAliasMap? compiledAliasMap)
-    {
-        ArgumentNullException.ThrowIfNull(banks);
-        if (compiledAliasMap == null)
-            return new("unresolved", 0, 0, 0, 0, 0);
-
-        var resolutions = banks
-            .SelectMany(source => source.Bank.Records.Select(record =>
-                compiledAliasMap.Resolve(
-                    record.AliasRaw,
-                    source.Source,
-                    source.Bank.SerializedSha256)))
-            .ToArray();
-        var resolvedTargetCount = resolutions.Count(static resolution =>
-            resolution.Status == N64CompiledSfxAliasMapResolver.ResolvedStatus);
-        var explicitlyUnmappedCount = resolutions.Count(static resolution =>
-            resolution.Status == N64CompiledSfxAliasMapResolver.ExplicitlyUnmappedStatus);
-        var dynamicOverrideCount = resolutions.Count(static resolution =>
-            resolution.Status == N64CompiledSfxAliasMapResolver.DynamicOverrideStatus);
-        var stateDependentUnknownCount = resolutions.Count(static resolution =>
-            resolution.DynamicRule?.Cases.Any(static item =>
-                item.CompiledTargetRaw == null) == true);
-        var outsidePinnedTableCount = resolutions.Count(static resolution =>
-            resolution.Status == N64CompiledSfxAliasMapResolver.OutsidePinnedTableStatus);
-        var cueMappingStatus = outsidePinnedTableCount != 0
-            ? "partialOutsidePinnedTable"
-            : stateDependentUnknownCount != 0
-                ? "partialStateDependentOutcomeNotEstablished"
-                : dynamicOverrideCount != 0
-                    ? "resolvedIncludingStateDependentChoicesAndExplicitNoTarget"
-                    : "resolvedIncludingExplicitNoTarget";
-
-        return new(
-            cueMappingStatus,
-            resolvedTargetCount,
-            explicitlyUnmappedCount,
-            dynamicOverrideCount,
-            stateDependentUnknownCount,
-            outsidePinnedTableCount);
     }
 }

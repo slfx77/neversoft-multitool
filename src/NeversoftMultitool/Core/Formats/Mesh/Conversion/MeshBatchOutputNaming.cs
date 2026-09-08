@@ -17,11 +17,18 @@ internal static class MeshBatchOutputNaming
         return SafeStem(stem);
     }
 
-    public static string RenderStem(string displayPath) =>
-        SafeStem(MeshTypeDetector.GetStem(NormalizeVirtualPath(displayPath)));
+    public static string RenderStem(string displayPath)
+    {
+        return SafeStem(MeshTypeDetector.GetStem(NormalizeVirtualPath(displayPath)));
+    }
 
-    private static string NormalizeVirtualPath(string displayPath) => displayPath.Replace("::", "/");
+    private static string NormalizeVirtualPath(string displayPath)
+    {
+        return displayPath.Replace("::", "/");
+    }
 
-    private static string SafeStem(string stem) =>
-        string.IsNullOrWhiteSpace(stem) ? "mesh" : stem;
+    private static string SafeStem(string stem)
+    {
+        return string.IsNullOrWhiteSpace(stem) ? "mesh" : stem;
+    }
 }

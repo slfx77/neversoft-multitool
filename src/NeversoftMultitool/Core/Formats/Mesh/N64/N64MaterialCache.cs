@@ -16,10 +16,14 @@ internal sealed class N64MaterialCache(
     ModelDocument document,
     Func<int, N64ModelCompanions.N64ResolvedTexture?> textureProvider)
 {
+    /// <summary>PS1 ABR rate 0 is 0.5·background + 0.5·face.</summary>
+    private const float AverageBlendAlpha = 0.5f;
+
     private readonly Dictionary<
-        (int Slot, ModelAlphaMode Mode, bool DoubleSided, int Rate,
-         bool ForcedBlendSemi, float ForcedBlendAlpha), int>
+            (int Slot, ModelAlphaMode Mode, bool DoubleSided, int Rate,
+            bool ForcedBlendSemi, float ForcedBlendAlpha), int>
         _materials = [];
+
     private readonly Dictionary<int, (int Width, int Height)> _sizes = [];
 
     public int TexturedFaces { get; private set; }
@@ -92,9 +96,6 @@ internal sealed class N64MaterialCache(
         Count(triangle.TextureSlot);
         return (index, size);
     }
-
-    /// <summary>PS1 ABR rate 0 is 0.5·background + 0.5·face.</summary>
-    private const float AverageBlendAlpha = 0.5f;
 
     /// <summary>
     ///     Works out how a face composites. The PS1 semi-transparent bit alone

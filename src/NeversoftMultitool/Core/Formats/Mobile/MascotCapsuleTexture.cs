@@ -8,10 +8,10 @@ public sealed record MascotCapsuleTexture(int Width, int Height, byte[] Indices,
     public static MascotCapsuleTexture Parse(ReadOnlySpan<byte> data)
     {
         if (data.Length is < 54 or > 4 * 1024 * 1024 || !data[..2].SequenceEqual("BM"u8)
-            || BinaryPrimitives.ReadUInt32LittleEndian(data[14..]) != 40
-            || BinaryPrimitives.ReadUInt16LittleEndian(data[26..]) != 1
-            || BinaryPrimitives.ReadUInt16LittleEndian(data[28..]) != 8
-            || BinaryPrimitives.ReadUInt32LittleEndian(data[30..]) != 0)
+                                                     || BinaryPrimitives.ReadUInt32LittleEndian(data[14..]) != 40
+                                                     || BinaryPrimitives.ReadUInt16LittleEndian(data[26..]) != 1
+                                                     || BinaryPrimitives.ReadUInt16LittleEndian(data[28..]) != 8
+                                                     || BinaryPrimitives.ReadUInt32LittleEndian(data[30..]) != 0)
             throw new InvalidDataException("Mascot texture requires an uncompressed 8-bit BMP with a 40-byte DIB");
         var size = BinaryPrimitives.ReadUInt32LittleEndian(data[2..]);
         var pixels = BinaryPrimitives.ReadUInt32LittleEndian(data[10..]);
@@ -24,7 +24,7 @@ public sealed record MascotCapsuleTexture(int Width, int Height, byte[] Indices,
             || pixels < 54 + colors * 4 || pixels >= size || pixels >= data.Length)
             throw new InvalidDataException("Invalid Mascot BMP dimensions, palette or pixel bounds");
         var stride = (width + 3) & ~3;
-        if ((long)pixels + (long)height * stride > size)
+        if (pixels + (long)height * stride > size)
             throw new InvalidDataException("Truncated Mascot BMP pixel rows");
         var palette = new byte[colors * 4];
         for (var i = 0; i < colors; i++)
@@ -34,6 +34,7 @@ public sealed record MascotCapsuleTexture(int Width, int Height, byte[] Indices,
             palette[i * 4 + 2] = data[54 + i * 4];
             palette[i * 4 + 3] = 255;
         }
+
         var indices = new byte[width * height];
         for (var y = 0; y < height; y++)
         {
@@ -42,6 +43,7 @@ public sealed record MascotCapsuleTexture(int Width, int Height, byte[] Indices,
                 throw new InvalidDataException("Mascot BMP references an absent palette colour");
             row.CopyTo(indices.AsSpan(y * width));
         }
+
         return new MascotCapsuleTexture(width, height, indices, palette);
     }
 
@@ -53,6 +55,7 @@ public sealed record MascotCapsuleTexture(int Width, int Height, byte[] Indices,
             PaletteRgba.AsSpan(Indices[i] * 4, 4).CopyTo(pixels.AsSpan(i * 4));
             if (colorKey && Indices[i] == 0) pixels[i * 4 + 3] = 0;
         }
+
         return pixels;
     }
 }

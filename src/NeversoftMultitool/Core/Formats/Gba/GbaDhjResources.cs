@@ -5,22 +5,24 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 
 /// <summary>
 ///     Downhill Jam's resource table — the cartridge's only content directory.
-///
-///     <para>Visual Impact's engine has no filename table; every asset is fetched
-///     by number through the resolver at ROM <c>0x08004244</c>, which indexes a
-///     341-entry table at <see cref="TableAddress" /> of 16-byte records
-///     <c>{u32 kind, u32 size, u32 rel, 0}</c>. <c>rel</c> is relative to the
-///     table itself, biased by four: the data sits at
-///     <c>table + rel - 4</c>. Two kinds ship — <see cref="RawKind" /> stores the
-///     bytes directly and <see cref="CompressedKind" /> stores
-///     <c>{u32 0x01234567, LZSS stream}</c>, the same Okumura codec the PRE
-///     archives use (the cart's own ARM decoder is at <c>0x08000FC0</c>).</para>
-///
-///     <para>Nothing states a compressed resource's expanded size — the fourth
-///     record word is zero in all 341 entries — so a stream is decoded until its
-///     own stored payload is exhausted, and every consumer checks the result
-///     against a shape it can verify. Reading past the payload silently walks
-///     into the neighbouring resource.</para>
+///     <para>
+///         Visual Impact's engine has no filename table; every asset is fetched
+///         by number through the resolver at ROM <c>0x08004244</c>, which indexes a
+///         341-entry table at <see cref="TableAddress" /> of 16-byte records
+///         <c>{u32 kind, u32 size, u32 rel, 0}</c>. <c>rel</c> is relative to the
+///         table itself, biased by four: the data sits at
+///         <c>table + rel - 4</c>. Two kinds ship — <see cref="RawKind" /> stores the
+///         bytes directly and <see cref="CompressedKind" /> stores
+///         <c>{u32 0x01234567, LZSS stream}</c>, the same Okumura codec the PRE
+///         archives use (the cart's own ARM decoder is at <c>0x08000FC0</c>).
+///     </para>
+///     <para>
+///         Nothing states a compressed resource's expanded size — the fourth
+///         record word is zero in all 341 entries — so a stream is decoded until its
+///         own stored payload is exhausted, and every consumer checks the result
+///         against a shape it can verify. Reading past the payload silently walks
+///         into the neighbouring resource.
+///     </para>
 /// </summary>
 public static class GbaDhjResources
 {
@@ -37,12 +39,6 @@ public static class GbaDhjResources
 
     private const uint RomBase = 0x08000000;
     private const int MaxEntries = 1024;
-
-    /// <summary>One table entry, its data already resolved to a ROM offset.</summary>
-    public readonly record struct Resource(int Index, uint Kind, int Size, int DataOffset)
-    {
-        public bool IsCompressed => Kind == CompressedKind;
-    }
 
     /// <summary>
     ///     The table, walked until an entry stops being one: a kind that is
@@ -96,5 +92,11 @@ public static class GbaDhjResources
         }
 
         return LzssDecoder.DecodeToEnd(stored[4..]);
+    }
+
+    /// <summary>One table entry, its data already resolved to a ROM offset.</summary>
+    public readonly record struct Resource(int Index, uint Kind, int Size, int DataOffset)
+    {
+        public bool IsCompressed => Kind == CompressedKind;
     }
 }

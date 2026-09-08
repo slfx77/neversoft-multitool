@@ -7,9 +7,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.N64;
 ///     geometry container of the Edge of Reality ports, RE'd 2026-08-06.
 ///     It is NOT the "bit-packed vertex codec" the docs long assumed: it is a
 ///     <b>packed F3DEX2 display list over a plain vertex array</b>.
-///
-///     <para>Record layout (BE throughout; every table's offsets are relative
-///     to that table's own start):</para>
+///     <para>
+///         Record layout (BE throughout; every table's offsets are relative
+///         to that table's own start):
+///     </para>
 ///     <code>
 ///     record   -> table of MESH NODES
 ///     node     -> 3 children: [0] float bounds, [1] geometry, [2] vertex pool
@@ -17,18 +18,20 @@ namespace NeversoftMultitool.Core.Formats.Mesh.N64;
 ///     geometry -> table of GROUPS
 ///     group    -> 3 children: [0] 12-byte descriptor, [1] blob A, [2] blob B
 ///     </code>
-///
-///     <para>The pool holds stock 16-byte F3DEX2 vertices
-///     (<c>s16 x,y,z; u16 flag; s16 s,t; u8 r,g,b,a</c>) — stored
-///     <b>byte-plane transposed</b> (16 planes of <c>count</c> bytes) in
-///     THPS2/THPS3/Spider-Man but <b>plain</b> in THPS1. The layout correlates
-///     with the bounds size (32 B plain / 56 B transposed) but is decided here
-///     by testing both against the record's own float bounds, which is exact
-///     rather than merely correlated.</para>
-///
-///     <para>Blob A is a two-byte token stream that expands to a display list;
-///     nothing in it carries coordinates. Blob B carries one u32 per triangle
-///     whose low half is the PS1 per-face flag word.</para>
+///     <para>
+///         The pool holds stock 16-byte F3DEX2 vertices
+///         (<c>s16 x,y,z; u16 flag; s16 s,t; u8 r,g,b,a</c>) — stored
+///         <b>byte-plane transposed</b> (16 planes of <c>count</c> bytes) in
+///         THPS2/THPS3/Spider-Man but <b>plain</b> in THPS1. The layout correlates
+///         with the bounds size (32 B plain / 56 B transposed) but is decided here
+///         by testing both against the record's own float bounds, which is exact
+///         rather than merely correlated.
+///     </para>
+///     <para>
+///         Blob A is a two-byte token stream that expands to a display list;
+///         nothing in it carries coordinates. Blob B carries one u32 per triangle
+///         whose low half is the PS1 per-face flag word.
+///     </para>
 /// </summary>
 public static class N64RenderBankFile
 {
@@ -96,62 +99,6 @@ public static class N64RenderBankFile
     /// </summary>
     private const int LightingDisabledBit = 0x0400;
 
-    public readonly record struct N64Vertex(
-        short X, short Y, short Z, short S, short T, byte R, byte G, byte B, byte A);
-
-    public readonly record struct N64Corner(int Vertex, short S, short T, int MatrixIndex);
-
-    /// <summary>
-    ///     One decoded triangle. <c>Flags</c> is blob B's complete raw word.
-    ///     Its low half is the PS1 DISC render-face word (see
-    ///     <see cref="Psx.PsxFaceFlags" />); its high half carries the
-    ///     collision/trigger classification. The high half's function class
-    ///     agrees with the PS1 sibling's independently stored collision word
-    ///     on every one of 7,031 unique 1:1 position-matched, participating
-    ///     School triangles, while non-class bits may differ between the two
-    ///     ports. <c>TextureSlot</c>
-    ///     is the owning group's texture-dictionary slot (0 = untextured).
-    /// </summary>
-    public readonly record struct N64Triangle(
-        N64Corner C0, N64Corner C1, N64Corner C2, uint Flags, int MatrixIndex, int TextureSlot)
-    {
-        /// <summary>The PS1 face flag word carried in the low half of blob B's entry.</summary>
-        public ushort FaceFlags => (ushort)Flags;
-
-        /// <summary>
-        ///     The raw N64 collision/trigger classification carried in the
-        ///     high half. Preserve it verbatim: only the low two function-class
-        ///     bits have a cross-platform runtime interpretation.
-        /// </summary>
-        public ushort CollisionTriggerFlags => (ushort)(Flags >> 16);
-
-        public int V0 => C0.Vertex;
-        public int V1 => C1.Vertex;
-        public int V2 => C2.Vertex;
-    }
-
-    /// <summary>
-    ///     One mesh node. <paramref name="HasNormals" /> reports whether the
-    ///     pool's last four bytes hold a lit surface normal rather than an
-    ///     authored vertex colour — F3DEX2 reuses the field for both and the
-    ///     engine picks with G_LIGHTING, which the group descriptor carries
-    ///     (see <see cref="LightingDisabledBit" />).
-    ///     <para>
-    ///         <paramref name="NodeIndex" /> is the mesh's position in the
-    ///         record's root table, NOT its position in the returned list.
-    ///         Nodes whose pool is empty or malformed are skipped, so the two
-    ///         diverge (a THPS1 level drops 98 of 987) — and the shell pairs
-    ///         placements to nodes POSITIONALLY, so using the list index
-    ///         scatters every chunk after the first gap.
-    ///     </para>
-    /// </summary>
-    public sealed record N64RenderMesh(
-        IReadOnlyList<N64Vertex> Vertices,
-        IReadOnlyList<N64Triangle> Triangles,
-        float[] Bounds,
-        bool HasNormals,
-        int NodeIndex);
-
     /// <summary>
     ///     Parses every mesh node in a record. Returns an empty list when the
     ///     buffer is not a render-bank record (8-byte stub slots, for example).
@@ -209,8 +156,8 @@ public static class N64RenderBankFile
             return null;
 
         var body = data.AsSpan(start + 8, (int)count * VertexStride);
-        var plain = DecodeVertices(body, (int)count, transposed: false);
-        var transposed = DecodeVertices(body, (int)count, transposed: true);
+        var plain = DecodeVertices(body, (int)count, false);
+        var transposed = DecodeVertices(body, (int)count, true);
 
         if (bounds.Length < 6)
             return transposed;
@@ -243,7 +190,10 @@ public static class N64RenderBankFile
         return Sq(minX - bounds[0]) + Sq(minY - bounds[1]) + Sq(minZ - bounds[2])
                + Sq(maxX - bounds[3]) + Sq(maxY - bounds[4]) + Sq(maxZ - bounds[5]);
 
-        static double Sq(double v) => v * v;
+        static double Sq(double v)
+        {
+            return v * v;
+        }
     }
 
     private static List<N64Vertex> DecodeVertices(ReadOnlySpan<byte> body, int count, bool transposed)
@@ -514,4 +464,73 @@ public static class N64RenderBankFile
             children.Add((offset + offsets[i], offset + offsets[i + 1]));
         return children;
     }
+
+    public readonly record struct N64Vertex(
+        short X,
+        short Y,
+        short Z,
+        short S,
+        short T,
+        byte R,
+        byte G,
+        byte B,
+        byte A);
+
+    public readonly record struct N64Corner(int Vertex, short S, short T, int MatrixIndex);
+
+    /// <summary>
+    ///     One decoded triangle. <c>Flags</c> is blob B's complete raw word.
+    ///     Its low half is the PS1 DISC render-face word (see
+    ///     <see cref="Psx.PsxFaceFlags" />); its high half carries the
+    ///     collision/trigger classification. The high half's function class
+    ///     agrees with the PS1 sibling's independently stored collision word
+    ///     on every one of 7,031 unique 1:1 position-matched, participating
+    ///     School triangles, while non-class bits may differ between the two
+    ///     ports. <c>TextureSlot</c>
+    ///     is the owning group's texture-dictionary slot (0 = untextured).
+    /// </summary>
+    public readonly record struct N64Triangle(
+        N64Corner C0,
+        N64Corner C1,
+        N64Corner C2,
+        uint Flags,
+        int MatrixIndex,
+        int TextureSlot)
+    {
+        /// <summary>The PS1 face flag word carried in the low half of blob B's entry.</summary>
+        public ushort FaceFlags => (ushort)Flags;
+
+        /// <summary>
+        ///     The raw N64 collision/trigger classification carried in the
+        ///     high half. Preserve it verbatim: only the low two function-class
+        ///     bits have a cross-platform runtime interpretation.
+        /// </summary>
+        public ushort CollisionTriggerFlags => (ushort)(Flags >> 16);
+
+        public int V0 => C0.Vertex;
+        public int V1 => C1.Vertex;
+        public int V2 => C2.Vertex;
+    }
+
+    /// <summary>
+    ///     One mesh node. <paramref name="HasNormals" /> reports whether the
+    ///     pool's last four bytes hold a lit surface normal rather than an
+    ///     authored vertex colour — F3DEX2 reuses the field for both and the
+    ///     engine picks with G_LIGHTING, which the group descriptor carries
+    ///     (see <see cref="LightingDisabledBit" />).
+    ///     <para>
+    ///         <paramref name="NodeIndex" /> is the mesh's position in the
+    ///         record's root table, NOT its position in the returned list.
+    ///         Nodes whose pool is empty or malformed are skipped, so the two
+    ///         diverge (a THPS1 level drops 98 of 987) — and the shell pairs
+    ///         placements to nodes POSITIONALLY, so using the list index
+    ///         scatters every chunk after the first gap.
+    ///     </para>
+    /// </summary>
+    public sealed record N64RenderMesh(
+        IReadOnlyList<N64Vertex> Vertices,
+        IReadOnlyList<N64Triangle> Triangles,
+        float[] Bounds,
+        bool HasNormals,
+        int NodeIndex);
 }

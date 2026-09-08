@@ -22,9 +22,6 @@ namespace NeversoftMultitool.Core.Formats.Font;
 /// </remarks>
 public static class FntCharacterMap
 {
-    /// <summary>Punctuation following the letters and digits in <see cref="Mode.Standard" />.</summary>
-    private const string StandardPunctuation = "?!:.,-%+'#/$";
-
     /// <summary>A <c>Font::CharMap</c> value.</summary>
     public enum Mode
     {
@@ -43,6 +40,9 @@ public static class FntCharacterMap
         /// </summary>
         LowercaseFirst = 2
     }
+
+    /// <summary>Punctuation following the letters and digits in <see cref="Mode.Standard" />.</summary>
+    private const string StandardPunctuation = "?!:.,-%+'#/$";
 
     /// <summary>Highest glyph index the mode assigns a character to.</summary>
     public static int HighestMappedIndex(Mode mode)

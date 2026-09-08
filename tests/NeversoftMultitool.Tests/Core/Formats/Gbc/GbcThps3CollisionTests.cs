@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 
@@ -29,6 +28,7 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
             Assert.Equal(preserved, inputFlags);
             count++;
         }
+
         Assert.Equal(29, count);
     }
 
@@ -44,7 +44,9 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
             if (sample.GetProperty("kind").GetString() != "span") continue;
             var input = sample.GetProperty("anchorEntry");
             var expected = sample.GetProperty("returned");
-            var actual = GbcThps3Collision.ReconstructAnchor((byte)I(input, "A"), (ushort)I(input, "BC"), (ushort)I(input, "DE"));
+            var actual =
+                GbcThps3Collision.ReconstructAnchor((byte)I(input, "A"), (ushort)I(input, "BC"),
+                    (ushort)I(input, "DE"));
             Assert.Equal(I(expected, "A"), actual.A);
             Assert.Equal(I(expected, "F"), actual.F);
             Assert.Equal(I(expected, "BC"), actual.BC);
@@ -59,6 +61,7 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
             flags.Add(actual.F);
             count++;
         }
+
         Assert.Equal(12, count);
         Assert.Equal(6, families.Count);
         Assert.Equal(new byte[] { 0, 128 }, flags.Order().ToArray());
@@ -74,7 +77,8 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
         foreach (var sample in golden.RootElement.GetProperty("controlled").EnumerateArray())
         {
             var input = sample.GetProperty("input");
-            var actual = collision.Query(I(sample, "level"), (ushort)I(input, "BC"), (ushort)I(input, "DE"), (ushort)I(sample, "heightReductionD812"));
+            var actual = collision.Query(I(sample, "level"), (ushort)I(input, "BC"), (ushort)I(input, "DE"),
+                (ushort)I(sample, "heightReductionD812"));
             var expected = sample.GetProperty("sourceCell");
             Assert.Equal(I(sample, "maximumX"), actual.MaximumLookupX);
             Assert.Equal(I(sample, "maximumY"), actual.MaximumLookupY);
@@ -101,15 +105,18 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
             if (sample.TryGetProperty("rawReturn", out var native)) Assert.Equal(I(native, "HL"), actual.HL);
             count++;
         }
+
         foreach (var sample in golden.RootElement.GetProperty("naturalQueries").EnumerateArray())
         {
-            var actual = collision.Query(I(sample, "level"), (ushort)I(sample, "inputX"), (ushort)I(sample, "inputY"), (ushort)I(sample, "heightReductionD812"));
+            var actual = collision.Query(I(sample, "level"), (ushort)I(sample, "inputX"), (ushort)I(sample, "inputY"),
+                (ushort)I(sample, "heightReductionD812"));
             var expected = sample.GetProperty("returned");
             Assert.Equal(I(expected, "BC"), actual.BC);
             Assert.Equal(I(expected, "DE"), actual.DE);
             Assert.Equal(I(expected, "HL"), actual.HL);
             count++;
         }
+
         Assert.Equal(46, count);
     }
 
@@ -123,13 +130,15 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
         var count = 0;
         foreach (var sample in golden.RootElement.GetProperty("naturalColumns").EnumerateArray())
         {
-            var actual = collision.TestColumn((byte)I(sample, "shape"), (ushort)I(sample, "inputX"), (ushort)I(sample, "inputY"));
+            var actual = collision.TestColumn((byte)I(sample, "shape"), (ushort)I(sample, "inputX"),
+                (ushort)I(sample, "inputY"));
             AssertColumn(sample.GetProperty("returned"), actual);
             Assert.True(actual.Hit);
             Assert.Equal(Hash(rom.AsSpan(actual.MaskSource.RomOffset, 16)), actual.MaskSource.Sha256);
             hitRows.Add(actual.Row);
             count++;
         }
+
         foreach (var sample in golden.RootElement.GetProperty("controlled").EnumerateArray())
         {
             if (sample.GetProperty("kind").GetString() != "mask") continue;
@@ -141,6 +150,7 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
             Assert.Equal(16, actual.MaskSource.Bytes);
             count++;
         }
+
         Assert.Equal(17, count);
         Assert.Equal(Enumerable.Range(0, 8), hitRows.Order());
     }
@@ -159,6 +169,7 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
             var y = unchecked((ushort)((I(sample, "worldY") - 64) & 0xfff8));
             var flags = default(GbcThps3Collision.SearchFlags);
             var steps = 0;
+
             byte Query()
             {
                 Assert.True(++steps <= 64, "Retained native example exceeded its bounded query composition");
@@ -167,15 +178,30 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
                 flags = classified.Flags;
                 return classified.A;
             }
+
             var value = Query();
             flags = flags with { D7CE = flags.D7CD };
             if (value == 1)
             {
-                while (value == 1) { y = unchecked((ushort)(y - 8)); value = Query(); }
-                if (value == 0) { y = unchecked((ushort)(y + 8)); value = 1; }
+                while (value == 1)
+                {
+                    y = unchecked((ushort)(y - 8));
+                    value = Query();
+                }
+
+                if (value == 0)
+                {
+                    y = unchecked((ushort)(y + 8));
+                    value = 1;
+                }
             }
             else if (value == 0)
-                while (value == 0) { y = unchecked((ushort)(y + 8)); value = Query(); }
+                while (value == 0)
+                {
+                    y = unchecked((ushort)(y + 8));
+                    value = Query();
+                }
+
             Assert.InRange(value, (byte)1, (byte)2);
             if (value == 2)
             {
@@ -183,6 +209,7 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
                 Assert.True(column.Hit);
                 y = column.DE;
             }
+
             var restored = unchecked((ushort)(y + 64));
             var expected = sample.GetProperty("returned");
             Assert.Equal(I(expected, "A"), value);
@@ -192,6 +219,7 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
             Assert.Equal(Flags(sample.GetProperty("returnedFlags")), flags);
             count++;
         }
+
         Assert.Equal(5, count);
     }
 
@@ -247,14 +275,32 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
         Assert.Equal(I(expected, "F"), actual.F);
     }
 
-    private JsonDocument Golden() => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3CollisionNative.json")));
+    private JsonDocument Golden()
+    {
+        return JsonDocument.Parse(
+            File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3CollisionNative.json")));
+    }
+
     private byte[] Rom()
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 GBC cartridge not available");
         return File.ReadAllBytes(path!);
     }
-    private static GbcThps3Collision.SearchFlags Flags(JsonElement value) => new((byte)I(value, "D7CC"), (byte)I(value, "D7CD"), (byte)I(value, "D7CE"), (byte)I(value, "D7D1"));
-    private static int I(JsonElement value, string name) => value.GetProperty(name).GetInt32();
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static GbcThps3Collision.SearchFlags Flags(JsonElement value)
+    {
+        return new GbcThps3Collision.SearchFlags((byte)I(value, "D7CC"), (byte)I(value, "D7CD"), (byte)I(value, "D7CE"),
+            (byte)I(value, "D7D1"));
+    }
+
+    private static int I(JsonElement value, string name)
+    {
+        return value.GetProperty(name).GetInt32();
+    }
+
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

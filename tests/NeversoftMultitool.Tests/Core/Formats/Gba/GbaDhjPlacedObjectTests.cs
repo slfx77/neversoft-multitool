@@ -47,8 +47,10 @@ public sealed class GbaDhjPlacedObjectTests(TestPaths paths)
         // sit outside the 0..54 range the sprite jump table covers, so that
         // table is not the whole story and no id is given a meaning here.
         Assert.Equal(
-            [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
-                30, 31, 32, 33, 34, 35, 36, 37, 50, 51, 52, 53, 54, 200, 201, 202],
+            [
+                0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+                30, 31, 32, 33, 34, 35, 36, 37, 50, 51, 52, 53, 54, 200, 201, 202
+            ],
             banks.SelectMany(static bank => bank)
                 .Select(static placed => (int)placed.Type)
                 .Distinct()

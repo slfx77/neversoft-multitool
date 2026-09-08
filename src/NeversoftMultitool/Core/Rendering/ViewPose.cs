@@ -55,6 +55,9 @@ public readonly record struct ViewPose(
 
     private const float PitchLimitDegrees = 89.9f;
 
+    /// <summary>A float option that was never supplied on the command line.</summary>
+    public static float Unsupplied => float.NaN;
+
     /// <summary>
     ///     Render the pose as command-line arguments for <c>glb-render</c> / <c>glb-gif</c>.
     /// </summary>
@@ -263,14 +266,18 @@ public readonly record struct ViewPose(
         return pixelHeight * 0.5f / MathF.Tan(fov * 0.5f);
     }
 
-    /// <summary>A float option that was never supplied on the command line.</summary>
-    public static float Unsupplied => float.NaN;
+    private static bool IsSupplied(float value)
+    {
+        return !float.IsNaN(value);
+    }
 
-    private static bool IsSupplied(float value) => !float.IsNaN(value);
+    private static string Number(float value)
+    {
+        return value.ToString("0.####", CultureInfo.InvariantCulture);
+    }
 
-    private static string Number(float value) =>
-        value.ToString("0.####", CultureInfo.InvariantCulture);
-
-    private static string Angle(float value) =>
-        value.ToString("0.##", CultureInfo.InvariantCulture);
+    private static string Angle(float value)
+    {
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
 }

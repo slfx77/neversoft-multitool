@@ -2,71 +2,34 @@ using System.Buffers.Binary;
 
 namespace NeversoftMultitool.Core.Formats.Gba;
 
-/// <summary>One part of a rider's texture page: where it goes, and what it is.</summary>
-/// <param name="PartId">The part's index, which is also its row in the layout table.</param>
-/// <param name="X">Left edge in the 64x64 page.</param>
-/// <param name="Y">Top edge in the 64x64 page.</param>
-/// <param name="Width">Width in texels.</param>
-/// <param name="Height">Height in texels.</param>
-/// <param name="PaletteBase">The palette index the part's local colour 0 lands on.</param>
-/// <param name="Colours">The part's own palette, as BGR555 words.</param>
-/// <param name="Pixels">The decompressed local indices, row-major at <paramref name="Width" />.</param>
-public readonly record struct GbaRiderPart(
-    int PartId, int X, int Y, int Width, int Height, int PaletteBase,
-    IReadOnlyList<ushort> Colours, byte[] Pixels);
-
-/// <summary>A rebuilt page: 64x64 palette indices plus the 256-entry palette they index.</summary>
-public readonly record struct GbaRiderPage(byte[] Indices, ushort[] Palette, IReadOnlyList<GbaRiderPart> Parts)
-{
-    public const int Size = 64;
-
-    /// <summary>The page as RGBA, palette index 0 transparent the way the console treats it.</summary>
-    public byte[] ToRgba()
-    {
-        var rgba = new byte[Size * Size * 4];
-        for (var i = 0; i < Size * Size; i++)
-        {
-            var index = Indices[i];
-            var colour = Palette[index];
-            // BGR555 -> RGB888, replicating the top bits into the low ones.
-            var r = (colour & 0x1F) << 3;
-            var g = ((colour >> 5) & 0x1F) << 3;
-            var b = ((colour >> 10) & 0x1F) << 3;
-            rgba[i * 4] = (byte)(r | (r >> 5));
-            rgba[i * 4 + 1] = (byte)(g | (g >> 5));
-            rgba[i * 4 + 2] = (byte)(b | (b >> 5));
-            rgba[i * 4 + 3] = index == 0 ? (byte)0 : (byte)255;
-        }
-
-        return rgba;
-    }
-}
-
 /// <summary>
 ///     Rebuilds a THPS3 rider's 64x64 texture page from the ROM — the page the
 ///     game composites into IWRAM at load, which is why it is not stored anywhere
 ///     as a finished image.
-///
-///     <para><b>How the engine builds it,</b> read from its own code rather than
-///     inferred. A blit at IWRAM <c>0x03000710</c> copies one part with
-///     <c>dst[y][x] = paletteBase + src[y][x]</c>; its caller at <c>0x0802D0A4</c>
-///     walks a layout table at <see cref="LayoutTable" />, whose 20-byte records are
-///     <c>{x, y, w, h, paletteIndex}</c> and whose ROW INDEX is the part id. The
-///     base comes from <c>0x0802D012</c>-<c>0x0802D02A</c>: seed 128, then add the
-///     first <c>paletteIndex</c> entries of the size array at
-///     <see cref="PaletteSizeTable" />. Each part's art is an ordinary BIOS LZ77
-///     stream, with its own palette in the bytes immediately before it.</para>
-///
-///     <para><b>Verified against the running game.</b> With a live IWRAM capture of
-///     the page, parts reconstruct from ROM byte for byte as <c>art + base</c>, and
-///     the four blits traced out of the engine agree with the computed bases
-///     exactly (140, 164, 164, 208). A wrong part mapping or a wrong base
-///     reproduces nothing at all, so this is a decode rather than a fit.</para>
-///
-///     <para><b>THPS3 only, and only where the cartridge states it.</b> The tables
-///     are located by their own content and the part list is taken as given; which
-///     list a particular character uses is chosen at runtime and is NOT inferred
-///     here — <see cref="TryBuild" /> builds the page for a list the caller names.</para>
+///     <para>
+///         <b>How the engine builds it,</b> read from its own code rather than
+///         inferred. A blit at IWRAM <c>0x03000710</c> copies one part with
+///         <c>dst[y][x] = paletteBase + src[y][x]</c>; its caller at <c>0x0802D0A4</c>
+///         walks a layout table at <see cref="LayoutTable" />, whose 20-byte records are
+///         <c>{x, y, w, h, paletteIndex}</c> and whose ROW INDEX is the part id. The
+///         base comes from <c>0x0802D012</c>-<c>0x0802D02A</c>: seed 128, then add the
+///         first <c>paletteIndex</c> entries of the size array at
+///         <see cref="PaletteSizeTable" />. Each part's art is an ordinary BIOS LZ77
+///         stream, with its own palette in the bytes immediately before it.
+///     </para>
+///     <para>
+///         <b>Verified against the running game.</b> With a live IWRAM capture of
+///         the page, parts reconstruct from ROM byte for byte as <c>art + base</c>, and
+///         the four blits traced out of the engine agree with the computed bases
+///         exactly (140, 164, 164, 208). A wrong part mapping or a wrong base
+///         reproduces nothing at all, so this is a decode rather than a fit.
+///     </para>
+///     <para>
+///         <b>THPS3 only, and only where the cartridge states it.</b> The tables
+///         are located by their own content and the part list is taken as given; which
+///         list a particular character uses is chosen at runtime and is NOT inferred
+///         here — <see cref="TryBuild" /> builds the page for a list the caller names.
+///     </para>
 /// </summary>
 public static class GbaRiderTexturePage
 {
@@ -215,16 +178,21 @@ public static class GbaRiderTexturePage
 
     /// <summary>
     ///     One part's local palette indices, one byte per texel.
-    ///
-    ///     <para>A part is stored in one of the two forms the cartridge's own
-    ///     decompression dispatcher handles, and its header says which: type
-    ///     <c>0x10</c> is a BIOS LZ77 stream that expands to one byte per texel,
-    ///     and type <c>0x00</c> is the dispatcher's RAW case — a DMA of
-    ///     <c>size - 4</c> bytes carrying <b>two texels per byte, high nibble
-    ///     first</b>. Both readings were checked against a live capture of the
-    ///     assembled page: every row of all five raw parts and all three LZ77 parts
-    ///     of one character reproduce it exactly, and the low-nibble-first order
-    ///     reproduces one row in eleven, i.e. nothing.</para>
+    ///     <para>
+    ///         A part is stored in one of the two forms the cartridge's own
+    ///         decompression dispatcher handles, and its header says which: type
+    ///         <c>0x10</c> is a BIOS LZ77 stream that expands to one byte per texel,
+    ///         and type <c>0x00</c> is the dispatcher's RAW case — a DMA of
+    ///         <c>size - 4</c> bytes carrying
+    ///         <b>
+    ///             two texels per byte, high nibble
+    ///             first
+    ///         </b>
+    ///         . Both readings were checked against a live capture of the
+    ///         assembled page: every row of all five raw parts and all three LZ77 parts
+    ///         of one character reproduce it exactly, and the low-nibble-first order
+    ///         reproduces one row in eleven, i.e. nothing.
+    ///     </para>
     /// </summary>
     private static byte[]? TryReadPartPixels(ReadOnlySpan<byte> rom, uint art)
     {
@@ -271,9 +239,13 @@ public static class GbaRiderTexturePage
         return colours;
     }
 
-    private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint value) =>
-        value >= RomBase && value - RomBase < (uint)rom.Length;
+    private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint value)
+    {
+        return value >= RomBase && value - RomBase < (uint)rom.Length;
+    }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
 }

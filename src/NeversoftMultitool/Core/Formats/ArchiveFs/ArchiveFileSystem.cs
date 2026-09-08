@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
 
@@ -51,7 +52,8 @@ public static class ArchiveFileSystem
                 return new BufferArchiveFileSystem(data, path, path, type.Value, 0,
                     JamdatArchive.GetFileList(data), null, () => JamdatArchive.ReadData(path), null, null);
             }
-            catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or NotSupportedException)
+            catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException
+                                           or NotSupportedException)
             {
                 return null;
             }
@@ -82,7 +84,7 @@ public static class ArchiveFileSystem
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
-                                       or ArgumentException or OverflowException)
+                                           or ArgumentException or OverflowException)
             {
                 return null;
             }
@@ -114,7 +116,7 @@ public static class ArchiveFileSystem
             };
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
-                                   or ArgumentException or OverflowException)
+                                       or ArgumentException or OverflowException)
         {
             return null;
         }
@@ -153,7 +155,8 @@ public static class ArchiveFileSystem
             {
                 return JarArchiveFileSystem.Open(data, displayPath, containerPath, nestingDepth, parent);
             }
-            catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or NotSupportedException)
+            catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException
+                                           or NotSupportedException)
             {
                 return null;
             }
@@ -193,7 +196,7 @@ public static class ArchiveFileSystem
             };
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
-                                   or ArgumentException or OverflowException)
+                                       or ArgumentException or OverflowException)
         {
             return null;
         }
@@ -217,7 +220,7 @@ public static class ArchiveFileSystem
             return GobArchiveFileSystem.Open(path);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
-                                   or ArgumentException or OverflowException)
+                                       or ArgumentException or OverflowException)
         {
             return null;
         }
@@ -280,7 +283,7 @@ public static class ArchiveFileSystem
             return null;
         }
 
-        var assets = Gba.GbaLevelCarver.Carve(rom);
+        var assets = GbaLevelCarver.Carve(rom);
         if (assets.Count == 0)
             return null;
 

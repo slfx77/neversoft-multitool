@@ -15,7 +15,7 @@ public sealed class UnpackCommandTests
         File.WriteAllBytes(Path.Combine(input, "[bad].wad"), []);
         WriteSingleEntryWad(input, "[good]");
 
-        var result = UnpackCommand.Execute(input, verbose: true, CancellationToken.None);
+        var result = UnpackCommand.Execute(input, true, CancellationToken.None);
 
         Assert.Equal(1, result);
         Assert.Equal([0x42], File.ReadAllBytes(Path.Combine(input, "[good]", "ok.bin")));
@@ -26,7 +26,7 @@ public sealed class UnpackCommandTests
         WriteSingleEntryWad(validOnly, "[only]");
 
         Assert.Equal(0, UnpackCommand.Execute(
-            validOnly, verbose: true, CancellationToken.None));
+            validOnly, true, CancellationToken.None));
         Assert.Equal([0x42], File.ReadAllBytes(Path.Combine(validOnly, "[only]", "ok.bin")));
     }
 
@@ -39,9 +39,9 @@ public sealed class UnpackCommandTests
         Directory.CreateDirectory(empty);
 
         Assert.Equal(1, UnpackCommand.Execute(
-            missing, verbose: true, CancellationToken.None));
+            missing, true, CancellationToken.None));
         Assert.Equal(0, UnpackCommand.Execute(
-            empty, verbose: true, CancellationToken.None));
+            empty, true, CancellationToken.None));
         Assert.Empty(Directory.EnumerateFileSystemEntries(empty));
     }
 
@@ -56,7 +56,7 @@ public sealed class UnpackCommandTests
         cancellation.Cancel();
 
         Assert.Throws<OperationCanceledException>(() => UnpackCommand.Execute(
-            input, verbose: true, cancellation.Token));
+            input, true, cancellation.Token));
 
         Assert.Empty(Directory.EnumerateFileSystemEntries(input));
     }
@@ -87,7 +87,7 @@ public sealed class UnpackCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

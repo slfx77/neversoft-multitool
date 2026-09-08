@@ -45,7 +45,7 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
     [Fact]
     public void FindProvenCompactDmaChainBatchRanges_SingleChain_PreservesLegacyFallback()
     {
-        var data = BuildObjectMdl(chainCount: 1);
+        var data = BuildObjectMdl(1);
 
         Assert.Empty(Ps2GeomMdlBatchScanner.FindProvenCompactDmaChainBatchRanges(data, 0x2C));
 
@@ -57,7 +57,7 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
     [Fact]
     public void FindProvenCompactDmaChainBatchRanges_UnprovenTriangleLayout_PreservesLegacyFallback()
     {
-        var data = BuildProvenTableLayout(secondChainSuppressedTriangles: 17);
+        var data = BuildProvenTableLayout(17);
 
         Assert.Empty(Ps2GeomMdlBatchScanner.FindProvenCompactDmaChainBatchRanges(data, 0x2C));
     }
@@ -242,14 +242,14 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
     private static byte[] BuildProvenTableLayout(int secondChainSuppressedTriangles = 16)
     {
         var data = new List<byte>(new byte[0x20]);
-        AddDmaChain(data, z: 0, vertexCount: 4, suppressedTriangles: 0, totalLength: 0x100);
+        AddDmaChain(data, 0, 4, 0, 0x100);
         Assert.Equal(0x120, data.Count);
         AddDmaChain(
             data,
-            z: 16,
-            vertexCount: 36,
-            suppressedTriangles: secondChainSuppressedTriangles,
-            totalLength: 0x440);
+            16,
+            36,
+            secondChainSuppressedTriangles,
+            0x440);
         Assert.Equal(0x560, data.Count);
 
         while (data.Count < 0x6A0)
@@ -268,10 +268,10 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
         for (var i = 0; i < chainCount; i++)
             AddDmaChain(
                 data,
-                z: checked((short)(i * 16)),
-                vertexCount: 4,
-                suppressedTriangles: 0,
-                totalLength: 0x60);
+                checked((short)(i * 16)),
+                4,
+                0,
+                0x60);
 
         while (data.Count < 0x100)
             data.Add(0);
@@ -293,10 +293,10 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
             var (totalLength, triangles) = chains[i];
             AddDmaChain(
                 data,
-                z: checked((short)(i * 16)),
-                vertexCount: triangles + 2,
-                suppressedTriangles: 0,
-                totalLength: totalLength);
+                checked((short)(i * 16)),
+                triangles + 2,
+                0,
+                totalLength);
         }
 
         var geometryEnd = data.Count;
@@ -324,12 +324,12 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
         return Ps2SceneGeometryWriter.AddPs2StripPrimitive(
             mesh,
             "strip",
-            materialIndex: 0,
+            0,
             leaf.Vertices,
-            startsOnOddOutputSlot: false,
-            dedup: null,
-            preserveVertexAlpha: true,
-            bakeVertexColorsToWhite: false)?.TriangleCount ?? 0;
+            false,
+            null,
+            true,
+            false)?.TriangleCount ?? 0;
     }
 
     private static void AddDmaChain(
@@ -357,6 +357,7 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
                 z,
                 suppressesTriangle ? (ushort)0x8000 : (ushort)0);
         }
+
         AddVifCode(payload, 0, 0, 0x05); // STMOD(0).
         AddVifCode(payload, 0, 0, 0x14); // MSCAL.
 

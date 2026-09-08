@@ -109,7 +109,7 @@ public sealed class N64TrgFileReferencesTests
     [Theory]
     [InlineData("l1a1_o", "l1a1")]
     [InlineData("SkVans_O", "SkVans")]
-    [InlineData("skjamo2", "skjam")]      // all three spellings ship
+    [InlineData("skjamo2", "skjam")] // all three spellings ship
     [InlineData("sksf_o2", "sksf")]
     // The late Shaba THPS3 port's spelling. Missing it left the whole name
     // unstripped, collapsing the family to one element that aligned trivially
@@ -146,9 +146,9 @@ public sealed class N64TrgFileReferencesTests
     {
         var set = N64TrgFileReferences.Collect(Build(
             (0x8E, "SkVans_O"),
-            (0x80, "0xED4E56EE"),   // a checksum spelled as text
-            (0xC9, "SkVans_X"),     // GapPolyHit: not a file opcode
-            (0x80, "")));           // empty operand
+            (0x80, "0xED4E56EE"), // a checksum spelled as text
+            (0xC9, "SkVans_X"), // GapPolyHit: not a file opcode
+            (0x80, ""))); // empty operand
 
         Assert.Equal(["SkVans_O"], set.Family);
         Assert.Empty(set.Outsiders);

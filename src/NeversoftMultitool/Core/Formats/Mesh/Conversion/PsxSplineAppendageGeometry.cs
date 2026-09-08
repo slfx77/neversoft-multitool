@@ -88,10 +88,10 @@ internal static class PsxSplineAppendageGeometry
             // character-space parent. Root controls use -1 on PC and are
             // valid; only disagreement within the run is a rejection.
             if (objectIndices
-                .Select(index => psxFile.Objects[index].ParentIndex)
-                .Distinct()
-                .Take(2)
-                .Count() != 1)
+                    .Select(index => psxFile.Objects[index].ParentIndex)
+                    .Distinct()
+                    .Take(2)
+                    .Count() != 1)
             {
                 return [];
             }

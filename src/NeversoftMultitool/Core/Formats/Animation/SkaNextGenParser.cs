@@ -20,8 +20,10 @@ internal static class SkaNextGenParser
     private const uint FlagCompactQKeys = 1u << 15;
     private const uint FlagSingleFrameVectors = 1u << 6;
 
-    internal static bool IsNextGenSka(ReadOnlySpan<byte> data) =>
-        TryReadLayout(data, out _);
+    internal static bool IsNextGenSka(ReadOnlySpan<byte> data)
+    {
+        return TryReadLayout(data, out _);
+    }
 
     internal static bool TryProbe(ReadOnlySpan<byte> data, out SkaProbeResult? probe)
     {
@@ -138,7 +140,7 @@ internal static class SkaNextGenParser
         while (offset < end)
         {
             var recordStart = offset;
-            int timestamp = 0;
+            var timestamp = 0;
             if (hiResTimestamp)
             {
                 EnsureTrackBytes(offset, end, 2, "Q high-resolution timestamp");
@@ -542,7 +544,7 @@ internal static class SkaNextGenParser
 
         if ((layout.Flags & SkaFile.FlagObjectAnimData) != 0)
         {
-            var namesEnd = (long)offset + 4L * layout.NumBones;
+            var namesEnd = offset + 4L * layout.NumBones;
             if (namesEnd > data.Length)
                 throw new InvalidDataException("Next-gen SKA bone-name table overruns file");
 
@@ -735,8 +737,8 @@ internal static class SkaNextGenParser
             return false;
         }
 
-        if ((long)qSizesOffset + 2L * numBones > tSizesOffset ||
-            (long)tSizesOffset + 2L * numBones > data.Length)
+        if (qSizesOffset + 2L * numBones > tSizesOffset ||
+            tSizesOffset + 2L * numBones > data.Length)
         {
             return false;
         }
@@ -830,17 +832,25 @@ internal static class SkaNextGenParser
             throw new InvalidDataException($"Next-gen SKA {context} overruns file");
     }
 
-    private static ushort ReadU16(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+    private static ushort ReadU16(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+    }
 
-    private static short ReadS16(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
+    private static short ReadS16(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadInt16BigEndian(data[offset..]);
+    }
 
-    private static uint ReadU32(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
+    private static uint ReadU32(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
+    }
 
-    private static float ReadF32(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadSingleBigEndian(data[offset..]);
+    private static float ReadF32(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadSingleBigEndian(data[offset..]);
+    }
 
     private readonly record struct Layout(
         int HeaderSize,

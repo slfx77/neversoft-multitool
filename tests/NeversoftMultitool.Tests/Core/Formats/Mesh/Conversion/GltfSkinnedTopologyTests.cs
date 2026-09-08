@@ -75,17 +75,22 @@ public sealed class GltfSkinnedTopologyTests
             if (layout > 0)
             {
                 Assert.Equal(expected.PsxPacketColor!.Value,
-                    primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.ColorAttributeName).AsVector4Array()[index]);
-                var flags = primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.FlagsAttributeName).AsVector4Array()[index];
+                    primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.ColorAttributeName)
+                        .AsVector4Array()[index]);
+                var flags = primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.FlagsAttributeName)
+                    .AsVector4Array()[index];
                 Assert.Equal(expected.ColourPulseChannel, PsxGltfVertexCarriers.DecodeOneBasedPulseChannel(flags.W));
             }
 
             if (layout == 2)
             {
                 Assert.Equal(expected.TextureWibble, PsxGltfVertexCarriers.DecodeTextureWibble(
-                    primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.MotionAttributeName).AsVector2Array()[index],
-                    primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.WaveAttributeName).AsVector2Array()[index],
-                    primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.SizeAttributeName).AsVector2Array()[index]));
+                    primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.MotionAttributeName)
+                        .AsVector2Array()[index],
+                    primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.WaveAttributeName)
+                        .AsVector2Array()[index],
+                    primitive.GetVertexAccessor(PsxAnimatedVertexColor1Texture1.SizeAttributeName)
+                        .AsVector2Array()[index]));
             }
         }
 
@@ -98,7 +103,8 @@ public sealed class GltfSkinnedTopologyTests
             for (var lane = 0; lane < 4; lane++)
             {
                 var (node, inverseBind) = skin.GetJoint((int)joints[index][lane]);
-                posed[corner] += Vector3.Transform(positions[index], inverseBind * node.WorldMatrix) * weights[index][lane];
+                posed[corner] += Vector3.Transform(positions[index], inverseBind * node.WorldMatrix) *
+                                 weights[index][lane];
             }
         }
 
@@ -124,7 +130,8 @@ public sealed class GltfSkinnedTopologyTests
     [Fact]
     public void Adapter_OrdinaryVerticesAndDeduplicationMatchStockTriangleBuilderForAllLayouts()
     {
-        AssertOrdinaryParity(new HighPrecisionVertexColor1Texture1(new Vector4(.2f, .3f, .4f, .7f), new Vector2(.2f, .6f)));
+        AssertOrdinaryParity(
+            new HighPrecisionVertexColor1Texture1(new Vector4(.2f, .3f, .4f, .7f), new Vector2(.2f, .6f)));
         var vertex = CreateDocument(2).Meshes[0].Primitives[0].Vertices[0];
         AssertOrdinaryParity(new PsxOverbrightVertexColor1Texture1(vertex));
         AssertOrdinaryParity(new PsxAnimatedVertexColor1Texture1(vertex));
@@ -237,15 +244,18 @@ public sealed class GltfSkinnedTopologyTests
     }
 
     private static VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4> MakeVertex<TMaterial>(
-        Vector3 position, int joint, TMaterial material) where TMaterial : struct, IVertexMaterial =>
-        new(new VertexPositionNormal(position, Vector3.UnitZ), material, new VertexJoints4((joint, 1f)));
+        Vector3 position, int joint, TMaterial material) where TMaterial : struct, IVertexMaterial
+    {
+        return new VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4>(
+            new VertexPositionNormal(position, Vector3.UnitZ), material, new VertexJoints4((joint, 1f)));
+    }
 
     private static ModelRoot Export(ModelDocument document, int expectedTriangles)
     {
         var (bytes, triangles) = new GltfModelExporter().BuildGlbBytes(document);
         Assert.Equal(expectedTriangles, triangles);
         Assert.NotNull(bytes);
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         return ModelRoot.ReadGLB(stream);
     }
 
@@ -262,7 +272,8 @@ public sealed class GltfSkinnedTopologyTests
             });
         document.Skeletons.Add(skeleton);
         document.Materials.Add(new RenderMaterial { Name = "first_material" });
-        Vector3[] positions = [Vector3.Zero, Vector3.Zero, Vector3.Zero, new(2f, 0f, 0f), new(3f, 0f, 0f), new(2f, 1f, 0f)];
+        Vector3[] positions =
+            [Vector3.Zero, Vector3.Zero, Vector3.Zero, new(2f, 0f, 0f), new(3f, 0f, 0f), new(2f, 1f, 0f)];
         var vertices = positions.Select((position, index) => new ModelVertex(
             position, Vector3.UnitZ, new Vector4((index + 1) / 8f, .25f, .5f, 1f), new Vector2(index / 8f, .25f))
         {

@@ -73,7 +73,7 @@ public sealed class PspLevelFile
     {
         try
         {
-            var parsed = ParseCore(data, buildScene: false);
+            var parsed = ParseCore(data, false);
             summary = parsed.Summary;
             error = null;
             return true;
@@ -105,7 +105,7 @@ public sealed class PspLevelFile
     public static PspLevelFile Parse(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var parsed = ParseCore(data, buildScene: true);
+        var parsed = ParseCore(data, true);
         return new PspLevelFile(parsed.Scene!, parsed.Summary, parsed.Textures!);
     }
 
@@ -227,11 +227,12 @@ public sealed class PspLevelFile
             throw new InvalidDataException(
                 $"PSP level header sentinel is 0x{words[15]:X8}, expected 0x{HeaderSentinel:X8}");
         }
+
         if (words[13] > words[9])
             throw new InvalidDataException("PSP level first primitive-stream boundary exceeds the stream");
         if (words[14] > words[4])
             throw new InvalidDataException("PSP level first vertex-stream boundary exceeds the vertex buffer");
-        if ((words[2] == 0) != (words[5] == 0))
+        if (words[2] == 0 != (words[5] == 0))
         {
             throw new InvalidDataException(
                 "PSP level embedded texture bytes and GE texture commands disagree");
@@ -450,7 +451,7 @@ public sealed class PspLevelFile
                     break;
                 }
                 case 0xC2: // TEXMODE: swizzle + max mip level
-                    if ((argument & 0xFFFF) != 1 || (argument >> 16) > 3)
+                    if ((argument & 0xFFFF) != 1 || argument >> 16 > 3)
                     {
                         throw new InvalidDataException(
                             $"PSP level GE texture mode 0x{argument:X6} is outside the proven swizzled 1-4 mip set");
@@ -481,6 +482,7 @@ public sealed class PspLevelFile
                         throw new InvalidDataException(
                             $"PSP level GE texture wrap 0x{argument:X6} is outside repeat/clamp");
                     }
+
                     state.UClamp = (argument & 1) != 0;
                     state.VClamp = (argument & 0x100) != 0;
                     break;
@@ -490,7 +492,7 @@ public sealed class PspLevelFile
             }
         }
 
-        if ((ReadU32(data, checked(layout.TextureCommands + (commandCount - 1) * 4)) >> 24) != 0x0B)
+        if (ReadU32(data, checked(layout.TextureCommands + (commandCount - 1) * 4)) >> 24 != 0x0B)
             throw new InvalidDataException("PSP level GE texture command section does not end in RET");
 
         return new TextureParseResult(materials, listStarts, startToMaterial, textures);
@@ -504,7 +506,7 @@ public sealed class PspLevelFile
         int listStart)
     {
         if (state.PixelFormat is not 4 and not 5 || state.MipCount is < 1 or > 4
-            || state.PaletteBytes <= 0)
+                                                 || state.PaletteBytes <= 0)
         {
             throw new InvalidDataException(
                 $"PSP level GE list {listStart} starts a texture before format/mips/palette are established");
@@ -546,6 +548,7 @@ public sealed class PspLevelFile
                     $"PSP level GE list {listStart} has implausible mip {level} exponents " +
                     $"{widthExponent},{heightExponent}");
             }
+
             if (level > 0
                 && (widthExponent != Math.Max(0, state.WidthExponents[0] - level)
                     || heightExponent != Math.Max(0, state.HeightExponents[0] - level)))
@@ -585,6 +588,7 @@ public sealed class PspLevelFile
             throw new InvalidDataException(
                 $"PSP level GE list {listStart} palette size {state.PaletteBytes} is invalid");
         }
+
         EnsureBlobRange(
             state.PalettePointer, state.PaletteBytes, textureBlobBytes,
             $"GE list {listStart} palette");
@@ -610,7 +614,7 @@ public sealed class PspLevelFile
         {
             var level = key.Levels[mip];
             var packed = blob.Slice(CheckedInt(level.Pointer, "texture pointer"), level.EncodedBytes);
-            byte[]? rgba = buildPixels
+            var rgba = buildPixels
                 ? new byte[checked(level.Width * level.Height * 4)]
                 : null;
 
@@ -632,6 +636,7 @@ public sealed class PspLevelFile
                 if (rgba != null)
                     palette.Slice(index * 4, 4).CopyTo(rgba.AsSpan((y * level.Width + x) * 4, 4));
             }
+
             mipLevels[mip] = new PspGeMeshTextureMip(level.Width, level.Height, rgba);
         }
 
@@ -757,6 +762,7 @@ public sealed class PspLevelFile
                         throw new InvalidDataException(
                             $"PSP level primitive stream references non-list GE command {special}");
                     }
+
                     references.Add(special);
                 }
                 else if (special == -1)
@@ -802,6 +808,7 @@ public sealed class PspLevelFile
             bounds.Include(vertex.Position);
             vertices[i] = vertex;
         }
+
         return vertices;
     }
 
@@ -979,7 +986,7 @@ public sealed class PspLevelFile
 
     private static ulong Align4(uint value)
     {
-        return checked(((ulong)value + 3UL) & ~3UL);
+        return checked((value + 3UL) & ~3UL);
     }
 
     private static int Align16(int value)
@@ -1031,8 +1038,8 @@ public sealed class PspLevelFile
     {
         private readonly List<ushort> _indices = [];
         private readonly List<XbxVertex> _vertices = [];
-        private uint _materialChecksum;
         private bool _hasMaterial;
+        private uint _materialChecksum;
 
         public void AddStrip(uint materialChecksum, IReadOnlyList<XbxVertex> strip)
         {
@@ -1062,6 +1069,7 @@ public sealed class PspLevelFile
                     _indices.Add(b);
                     _indices.Add(a);
                 }
+
                 _indices.Add(c);
             }
         }
@@ -1102,8 +1110,8 @@ public sealed class PspLevelFile
 
     private sealed class BoundsBuilder
     {
-        private Vector3 _min = new(float.PositiveInfinity);
         private Vector3 _max = new(float.NegativeInfinity);
+        private Vector3 _min = new(float.PositiveInfinity);
 
         public void Include(Vector3 point)
         {
@@ -1225,50 +1233,4 @@ public sealed class PspLevelFile
         ParsedXbxScene? Scene,
         PspLevelSummary Summary,
         IReadOnlyList<PspLevelTexture>? Textures);
-}
-
-public readonly record struct PspLevelSummary(
-    long FileBytes,
-    uint DynamicObjectCount,
-    uint TextureBlobBytes,
-    uint BoxCount,
-    uint StaticVertexBytes,
-    uint TextureCommandCount,
-    uint AuxiliaryCommandCount,
-    uint Auxiliary44RecordCount,
-    uint Auxiliary12RecordCount,
-    uint PrimitiveShortCount,
-    int CommandListCount,
-    int TextureCount,
-    int PrimitiveCount,
-    int VertexCount,
-    int TheoreticalTriangleCount,
-    int FixedVertexBytes,
-    int FloatVertexBytes);
-
-public sealed class PspLevelTexture
-{
-    internal PspLevelTexture(
-        uint checksum,
-        int pixelFormat,
-        PspGeMeshTextureMip[] mipLevels)
-    {
-        if (mipLevels.Length is < 1 or > 4)
-            throw new ArgumentException("A PSP level texture must have one to four authored levels", nameof(mipLevels));
-        Checksum = checksum;
-        PixelFormat = pixelFormat;
-        MipLevels = Array.AsReadOnly((PspGeMeshTextureMip[])mipLevels.Clone());
-    }
-
-    public uint Checksum { get; }
-    public int Width => MipLevels[0].Width;
-    public int Height => MipLevels[0].Height;
-    public int PixelFormat { get; }
-    public int MipCount => MipLevels.Count;
-    public byte[]? Rgba => MipLevels[0].Rgba;
-
-    /// <summary>Source-authored GE slot order, including the unchanged portable base image.</summary>
-    public IReadOnlyList<PspGeMeshTextureMip> MipLevels { get; }
-
-    internal byte[] GetPngBytes() => MipLevels[0].GetPngBytes();
 }

@@ -1,4 +1,3 @@
-using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Tests.Core.Formats.Animation;
@@ -69,7 +68,7 @@ public sealed class N64AnimatedModelGateTests
     [Fact]
     public void Gate_RejectsFlatPlacementWhenGlobalAndRelativeModesBothRemainPossible()
     {
-        var shell = CreateShell(hasHierarchy: false, 99, 0, 1);
+        var shell = CreateShell(false, 99, 0, 1);
         var meshes = new[]
         {
             CreateMesh(0, 0, 0, 0),
@@ -136,7 +135,7 @@ public sealed class N64AnimatedModelGateTests
 
     private static PsxMeshFile CreateShell(params ushort[] meshIndices)
     {
-        return CreateShell(hasHierarchy: true, meshIndices);
+        return CreateShell(true, meshIndices);
     }
 
     private static PsxMeshFile CreateShell(bool hasHierarchy, params ushort[] meshIndices)
@@ -161,8 +160,10 @@ public sealed class N64AnimatedModelGateTests
         int joint1,
         int joint2)
     {
-        N64RenderBankFile.N64Corner Corner(int vertex, int joint) =>
-            new(vertex, 0, 0, joint);
+        N64RenderBankFile.N64Corner Corner(int vertex, int joint)
+        {
+            return new N64RenderBankFile.N64Corner(vertex, 0, 0, joint);
+        }
 
         return new N64RenderBankFile.N64RenderMesh(
             [
@@ -170,11 +171,13 @@ public sealed class N64AnimatedModelGateTests
                 new N64RenderBankFile.N64Vertex(1, 0, 0, 0, 0, 255, 255, 255, 255),
                 new N64RenderBankFile.N64Vertex(0, 1, 0, 0, 0, 255, 255, 255, 255)
             ],
-            [new N64RenderBankFile.N64Triangle(
-                Corner(0, joint0), Corner(1, joint1), Corner(2, joint2),
-                0, joint0, 0)],
+            [
+                new N64RenderBankFile.N64Triangle(
+                    Corner(0, joint0), Corner(1, joint1), Corner(2, joint2),
+                    0, joint0, 0)
+            ],
             [0f, 0f, 0f, 1f, 1f, 0f],
-            HasNormals: false,
+            false,
             nodeIndex);
     }
 }

@@ -35,12 +35,3 @@ public sealed class XbxScene
     public int TotalTriangles => Sectors.Sum(s => s.TotalTriangles);
     public int TotalVertices => Sectors.Sum(s => s.TotalVertices);
 }
-
-public enum XbxNativeSkinProfile
-{
-    None,
-    ThawXen,
-    LaterXen,
-    LaterPs3,
-    Psp
-}

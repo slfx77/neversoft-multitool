@@ -10,6 +10,36 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class PsxCoplanarOverlayDetector
 {
+    /// <summary>
+    ///     Upper bound on the semi-transparent lift's step count. See
+    ///     <see cref="AccumulateOpaqueOverlayClearanceSteps" />.
+    /// </summary>
+    private const int MaxSemiTransparentLiftSteps = 3;
+
+    /// <summary>
+    ///     PS1 AABB-penetration tolerances, in world units. The authoring grid
+    ///     step is 1/2.25 ≈ 0.44, so a tenth of it is "touching" and a quarter of
+    ///     it is real interpenetration. They live here rather than in
+    ///     <see cref="CoplanarOverlayGeometry" /> because they are calibrated
+    ///     against THIS format's grid — an N64 build stores
+    ///     <c>trunc(PS1raw / k)</c> and needs its own.
+    /// </summary>
+    private const float PsxTouchTolerance = 0.1f;
+
+    private const float PsxRealOverlap = 0.25f;
+
+    /// <summary>
+    ///     Raw plane-distance seam admitted in addition to the legacy exact
+    ///     primary bucket. Quantised neighbouring buckets alone span almost
+    ///     0.02 world units at their far edges; the six independent round-3
+    ///     residue pairs instead measure 0..0.0048828125. A 0.005 cap covers
+    ///     that evidence while staying below half of one 1/100 distance bucket
+    ///     and about 1/89 of the PS1 authoring-grid step.
+    /// </summary>
+    private const float PsxAdjacentPlaneDistanceTolerance = 0.005f;
+
+    private static readonly Dictionary<PsxFaceInstanceKey, int> EmptySteps = [];
+
     internal static IReadOnlySet<PsxFaceInstanceKey> Find(PsxMeshFile file)
     {
         return FindGroups(file).Keys.ToHashSet();
@@ -447,12 +477,6 @@ internal static class PsxCoplanarOverlayDetector
     }
 
     /// <summary>
-    ///     Upper bound on the semi-transparent lift's step count. See
-    ///     <see cref="AccumulateOpaqueOverlayClearanceSteps" />.
-    /// </summary>
-    private const int MaxSemiTransparentLiftSteps = 3;
-
-    /// <summary>
     ///     Measurement used by the corpus tests: the highest opaque-overlay
     ///     draw rank any semi-transparent face actually overlaps. The measured
     ///     corpus maximum is <b>2</b> (skware's pool sheet crosses a rank-2
@@ -512,8 +536,6 @@ internal static class PsxCoplanarOverlayDetector
         return firstKey.CompareTo(secondKey) <= 0 ? first : second;
     }
 
-    private static readonly Dictionary<PsxFaceInstanceKey, int> EmptySteps = [];
-
     /// <summary>
     ///     The semi-transparent layer detector deliberately keeps the original
     ///     primary-triangle buckets. Its lift rule was calibrated separately
@@ -523,7 +545,7 @@ internal static class PsxCoplanarOverlayDetector
     private static Dictionary<PlaneKey, List<Candidate>> CollectPlanes(PsxMeshFile file)
     {
         var planes = new Dictionary<PlaneKey, List<Candidate>>();
-        foreach (var candidate in CollectCandidates(file, resolveSpriteVertices: false))
+        foreach (var candidate in CollectCandidates(file, false))
         {
             var plane = candidate.PrimaryPlane.Key;
             if (!planes.TryGetValue(plane, out var candidates))
@@ -591,7 +613,7 @@ internal static class PsxCoplanarOverlayDetector
         // positions, so their head-on billboard corners are resolved here.
         // The separately calibrated semi-transparent lift detector retains
         // its legacy raw candidate path through CollectPlanes.
-        var candidates = CollectCandidates(file, resolveSpriteVertices: true);
+        var candidates = CollectCandidates(file, true);
         var indexedPlanes = new Dictionary<PlaneKey, List<CandidatePlaneInstance>>();
         var pairs = new Dictionary<CandidatePairKey, CandidateComparison>();
 
@@ -737,8 +759,8 @@ internal static class PsxCoplanarOverlayDetector
                 .Order()
                 .Select(index => discovery.Candidates[index])
                 .ToList();
-            var comparablePairs = builder.Pairs.ToDictionary(
-                static pair => CandidatePairKey.Create(pair.First.Key, pair.Second.Key));
+            var comparablePairs =
+                builder.Pairs.ToDictionary(static pair => CandidatePairKey.Create(pair.First.Key, pair.Second.Key));
             yield return new ComparisonComponent(
                 componentCandidates,
                 builder.Pairs,
@@ -806,28 +828,6 @@ internal static class PsxCoplanarOverlayDetector
                && first.U2 == second.U2 && first.V2 == second.V2
                && first.U3 == second.U3 && first.V3 == second.V3;
     }
-
-    /// <summary>
-    ///     PS1 AABB-penetration tolerances, in world units. The authoring grid
-    ///     step is 1/2.25 ≈ 0.44, so a tenth of it is "touching" and a quarter of
-    ///     it is real interpenetration. They live here rather than in
-    ///     <see cref="CoplanarOverlayGeometry" /> because they are calibrated
-    ///     against THIS format's grid — an N64 build stores
-    ///     <c>trunc(PS1raw / k)</c> and needs its own.
-    /// </summary>
-    private const float PsxTouchTolerance = 0.1f;
-
-    private const float PsxRealOverlap = 0.25f;
-
-    /// <summary>
-    ///     Raw plane-distance seam admitted in addition to the legacy exact
-    ///     primary bucket. Quantised neighbouring buckets alone span almost
-    ///     0.02 world units at their far edges; the six independent round-3
-    ///     residue pairs instead measure 0..0.0048828125. A 0.005 cap covers
-    ///     that evidence while staying below half of one 1/100 distance bucket
-    ///     and about 1/89 of the PS1 authoring-grid step.
-    /// </summary>
-    private const float PsxAdjacentPlaneDistanceTolerance = 0.005f;
 
     private static bool BoundsOverlap(
         (Vector3 Min, Vector3 Max) first,
@@ -1139,9 +1139,9 @@ internal static class PsxCoplanarOverlayDetector
             PsxFaceInstanceKey second)
         {
             return (first.ObjectIndex, first.FaceIndex)
-                       .CompareTo((second.ObjectIndex, second.FaceIndex)) <= 0
-                ? new CandidatePairKey(first, second)
-                : new CandidatePairKey(second, first);
+                .CompareTo((second.ObjectIndex, second.FaceIndex)) <= 0
+                    ? new CandidatePairKey(first, second)
+                    : new CandidatePairKey(second, first);
         }
     }
 
@@ -1184,98 +1184,4 @@ internal static class PsxCoplanarOverlayDetector
         Vector3 Max,
         CandidatePlane PrimaryPlane,
         CandidatePlane? SecondaryPlane);
-}
-
-/// <summary>
-///     A detected overlay face's per-plane group id plus its draw rank within
-///     the group (1 = the first-painted overlay layer; a face stacks one rank
-///     above the highest-ranked flagged face it overlaps). The writer emits one
-///     mesh per (group, rank) so mutually overlapping overlays get distinct
-///     DrawIndex values and stacked separation offsets.
-/// </summary>
-internal readonly record struct PsxCoplanarOverlayAssignment(int GroupId, int DrawRank);
-
-/// <summary>
-///     Why a same-plane pair compared by
-///     <see cref="PsxCoplanarOverlayDetector" /> did not produce an overlay.
-///     Successful comparisons use a null reason and name their selected
-///     overlay in <see cref="PsxCoplanarPairDiagnostic.Overlay" />.
-/// </summary>
-internal enum PsxCoplanarPairDeclineReason
-{
-    BackToBackSingleSided,
-    SameTextureExactTwin,
-    SameTextureWithoutBoundsOverlap,
-    SemiTransparentMember,
-    SmallerFaceHasInsufficientSharedArea,
-    NearEqualWithoutBoundsOverlap,
-    NearEqualHasInsufficientSharedArea
-}
-
-/// <summary>
-///     Why a requested source-face pair never reached the production
-///     classifier. These are intentionally separate from
-///     <see cref="PsxCoplanarPairDeclineReason" />: no classification rule
-///     declined the pair because <c>ClassifyPair</c> was never called.
-/// </summary>
-internal enum PsxCoplanarPairNotComparedReason
-{
-    SameFace,
-    FirstFaceHasNoCandidate,
-    SecondFaceHasNoCandidate,
-    BothFacesHaveNoCandidate,
-    DifferentPlaneBuckets
-}
-
-/// <summary>
-///     A detector plane bucket: canonical normal components quantised to
-///     1/1000, followed by signed plane distance quantised to 1/100.
-/// </summary>
-internal readonly record struct PsxCoplanarPlaneKey(int X, int Y, int Z, int Distance);
-
-/// <summary>
-///     The primary candidate triangle's production bucket plus, for a quad,
-///     the second source triangle's independently measured bucket. Both keys
-///     participate in opaque candidate discovery; when a secondary key admits
-///     a warped quad, its own rendered triangle must establish shared area.
-///     Opaque discovery uses writer-equivalent points, including resolved
-///     sprite corners; the separately calibrated transparent-layer collector
-///     continues to use its legacy raw candidates.
-/// </summary>
-internal readonly record struct PsxCoplanarFacePlaneKeys(
-    PsxCoplanarPlaneKey Primary,
-    PsxCoplanarPlaneKey? Secondary);
-
-/// <summary>
-///     The production detector's result for one requested pair. An accepted
-///     comparison populates <paramref name="Overlay" />; a compared decline
-///     populates <paramref name="DeclineReason" />; a pair production did not
-///     compare populates <paramref name="NotComparedReason" />.
-/// </summary>
-internal readonly record struct PsxCoplanarPairDiagnostic(
-    PsxFaceInstanceKey First,
-    PsxFaceInstanceKey Second,
-    PsxFaceInstanceKey? Overlay,
-    PsxCoplanarPairDeclineReason? DeclineReason,
-    PsxCoplanarPairNotComparedReason? NotComparedReason,
-    PsxCoplanarFacePlaneKeys? FirstPlanes,
-    PsxCoplanarFacePlaneKeys? SecondPlanes)
-{
-    /// <summary>
-    ///     Absolute unquantised distance difference between the two triangle
-    ///     planes that admitted this production comparison.
-    /// </summary>
-    internal float? AdmittedPlaneDistanceDelta { get; init; }
-
-    internal bool? FirstAdmissionUsesPrimaryTriangle { get; init; }
-
-    internal bool? SecondAdmissionUsesPrimaryTriangle { get; init; }
-
-    internal float? SharedAreaFraction { get; init; }
-
-    internal float? AdmittedTriangleSharedAreaFraction { get; init; }
-
-    internal float? FirstArea { get; init; }
-
-    internal float? SecondArea { get; init; }
 }

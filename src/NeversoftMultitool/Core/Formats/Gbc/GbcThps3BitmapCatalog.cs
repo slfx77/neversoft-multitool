@@ -18,20 +18,15 @@ public sealed class GbcThps3BitmapCatalog
     public const int BitmapCount = 9;
     public const int WidthTiles = 20;
     public const int HeightTiles = 18;
-    public const string RasterPolicy = "Native 20x18 CGB background; signed tile addressing, two VRAM banks, authored flips and palette selectors; original RGB555 palette scaled to nearest 8-bit values before live fades, overlays or LCD color correction";
+
+    public const string RasterPolicy =
+        "Native 20x18 CGB background; signed tile addressing, two VRAM banks, authored flips and palette selectors; original RGB555 palette scaled to nearest 8-bit values before live fades, overlays or LCD color correction";
+
     private const int RomBytes = 1048576;
     private const int DescriptorBase = 0x500;
     private const int DescriptorBytes = 15;
-    private readonly byte[] _rom;
     private readonly byte[][][] _decoded;
-
-    public sealed record StreamSource(int Slot, int DescriptorOffset, byte Bank, ushort Address,
-        int RomOffset, int StoredBytes, int DecodedBytes, string StoredSha256, string DecodedSha256,
-        int LiteralCount, int ShortCopyCount, int LongCopyCount, int ExtendedCopyCount);
-    public sealed record PaletteSource(int DescriptorOffset, byte Bank, ushort Address,
-        int RomOffset, int Bytes, string Sha256);
-    public sealed record Bitmap(int Index, string Name, int DescriptorOffset, string DescriptorHex,
-        string SelectorEvidence, IReadOnlyList<StreamSource> Streams, PaletteSource Palette);
+    private readonly byte[] _rom;
 
     private GbcThps3BitmapCatalog(byte[] rom, byte[][][] decoded, Bitmap[] bitmaps)
     {
@@ -43,8 +38,10 @@ public sealed class GbcThps3BitmapCatalog
     public string RomSha256 => SupportedSha256;
     public IReadOnlyList<Bitmap> Bitmaps { get; }
 
-    public static bool IsSupported(ReadOnlySpan<byte> rom) =>
-        rom.Length == RomBytes && Hash(rom) == SupportedSha256;
+    public static bool IsSupported(ReadOnlySpan<byte> rom)
+    {
+        return rom.Length == RomBytes && Hash(rom) == SupportedSha256;
+    }
 
     public static GbcThps3BitmapCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
@@ -71,10 +68,11 @@ public sealed class GbcThps3BitmapCatalog
                 if ((slot & 1) != 0 ? size != WidthTiles * HeightTiles : size is < 16 or > 4096 || size % 16 != 0)
                     throw new InvalidDataException("Unexpected THPS3 GBC bitmap stream extent");
                 decoded[index][slot] = result.Data;
-                streams[slot] = new(slot, field, bank, address, offset, result.ConsumedBytes, size,
+                streams[slot] = new StreamSource(slot, field, bank, address, offset, result.ConsumedBytes, size,
                     Hash(snapshot.AsSpan(offset, result.ConsumedBytes)), Hash(result.Data), result.LiteralCount,
                     result.ShortCopyCount, result.LongCopyCount, result.ExtendedCopyCount);
             }
+
             var paletteField = descriptorOffset + 12;
             var (paletteBank, paletteAddress, paletteOffset) = ReadPointer(snapshot, paletteField);
             if (paletteAddress > 0x8000 - 64 || paletteOffset > snapshot.Length - 64)
@@ -91,6 +89,7 @@ public sealed class GbcThps3BitmapCatalog
                 if (decoded[index][1][cell] >= decoded[index][sourceSlot].Length / 16)
                     throw new InvalidDataException("THPS3 GBC bitmap requires uninitialized external tile data");
             }
+
             var evidence = index switch
             {
                 <= 2 => "Startup sequence table at 001:6E93, consumed by 001:6E5D",
@@ -99,11 +98,12 @@ public sealed class GbcThps3BitmapCatalog
                 8 => "Literal selector 8 at 001:718C",
                 _ => "Authored descriptor; runtime selector not yet located"
             };
-            bitmaps[index] = new(index, $"screen_{index:D2}", descriptorOffset,
+            bitmaps[index] = new Bitmap(index, $"screen_{index:D2}", descriptorOffset,
                 Convert.ToHexStringLower(snapshot.AsSpan(descriptorOffset, DescriptorBytes)), evidence,
                 Array.AsReadOnly(streams), palette);
         }
-        return new(snapshot, decoded, bitmaps);
+
+        return new GbcThps3BitmapCatalog(snapshot, decoded, bitmaps);
     }
 
     public Image<Rgba32> Render(int index, CancellationToken token = default)
@@ -120,10 +120,11 @@ public sealed class GbcThps3BitmapCatalog
                 tiles.AsSpan(tile * 16, 16).CopyTo(vram.AsSpan(destination, 16));
             }
         }
+
         token.ThrowIfCancellationRequested();
         return GbcGraphics.RenderTilemap(vram, _decoded[index][1], _decoded[index][3],
             _rom.AsSpan(bitmap.Palette.RomOffset, bitmap.Palette.Bytes), WidthTiles, HeightTiles,
-            unsignedTileAddressing: false);
+            false);
     }
 
     public byte[] ReadDecodedStream(int index, int slot)
@@ -144,13 +145,24 @@ public sealed class GbcThps3BitmapCatalog
         return _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
     }
 
-    public byte[] ReadDescriptor(int index) =>
-        _rom.AsSpan(GetBitmap(index).DescriptorOffset, DescriptorBytes).ToArray();
+    public byte[] ReadDescriptor(int index)
+    {
+        return _rom.AsSpan(GetBitmap(index).DescriptorOffset, DescriptorBytes).ToArray();
+    }
 
-    private Bitmap GetBitmap(int index) => index is >= 0 and < BitmapCount
-        ? Bitmaps[index] : throw new ArgumentOutOfRangeException(nameof(index));
-    private StreamSource GetStream(int index, int slot) => slot is >= 0 and < 4
-        ? GetBitmap(index).Streams[slot] : throw new ArgumentOutOfRangeException(nameof(slot));
+    private Bitmap GetBitmap(int index)
+    {
+        return index is >= 0 and < BitmapCount
+            ? Bitmaps[index]
+            : throw new ArgumentOutOfRangeException(nameof(index));
+    }
+
+    private StreamSource GetStream(int index, int slot)
+    {
+        return slot is >= 0 and < 4
+            ? GetBitmap(index).Streams[slot]
+            : throw new ArgumentOutOfRangeException(nameof(slot));
+    }
 
     private static (byte Bank, ushort Address, int Offset) ReadPointer(byte[] rom, int field)
     {
@@ -161,5 +173,40 @@ public sealed class GbcThps3BitmapCatalog
         return (bank, address, bank * 16384 + address - 0x4000);
     }
 
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
+
+    public sealed record StreamSource(
+        int Slot,
+        int DescriptorOffset,
+        byte Bank,
+        ushort Address,
+        int RomOffset,
+        int StoredBytes,
+        int DecodedBytes,
+        string StoredSha256,
+        string DecodedSha256,
+        int LiteralCount,
+        int ShortCopyCount,
+        int LongCopyCount,
+        int ExtendedCopyCount);
+
+    public sealed record PaletteSource(
+        int DescriptorOffset,
+        byte Bank,
+        ushort Address,
+        int RomOffset,
+        int Bytes,
+        string Sha256);
+
+    public sealed record Bitmap(
+        int Index,
+        string Name,
+        int DescriptorOffset,
+        string DescriptorHex,
+        string SelectorEvidence,
+        IReadOnlyList<StreamSource> Streams,
+        PaletteSource Palette);
 }

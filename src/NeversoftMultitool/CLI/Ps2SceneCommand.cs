@@ -1,11 +1,10 @@
 using System.CommandLine;
 using System.Diagnostics;
-using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
-using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;

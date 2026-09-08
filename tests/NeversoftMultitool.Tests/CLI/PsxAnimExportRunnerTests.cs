@@ -63,16 +63,16 @@ public sealed class PsxAnimExportRunnerTests
         return PsxAnimExportRunner.Run(
             input,
             output,
-            animSourcePath: null,
-            animIndex: -1,
-            animName: null,
-            opts: new PsxAnimationOptions(),
-            format: MeshOutputFormat.Glb,
-            blenderHelper: null,
-            flatSkeleton: false,
-            flatBoneFilter: null,
-            verbose: false,
-            cancellationToken: cancellationToken ?? TestContext.Current.CancellationToken);
+            null,
+            -1,
+            null,
+            new PsxAnimationOptions(),
+            MeshOutputFormat.Glb,
+            null,
+            false,
+            null,
+            false,
+            cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
     private static byte[] BuildMinimalDirectMatrixPsx()
@@ -123,7 +123,7 @@ public sealed class PsxAnimExportRunnerTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

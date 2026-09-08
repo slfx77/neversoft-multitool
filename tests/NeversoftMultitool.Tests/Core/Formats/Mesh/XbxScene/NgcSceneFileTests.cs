@@ -159,7 +159,8 @@ public sealed class NgcSceneFileTests(TestPaths paths)
 
         var error = Assert.Throws<InvalidDataException>(() => NgcSceneFile.Parse(data));
 
-        Assert.StartsWith("NGC scene object 0 single-skin list 0 vertices overruns its containing region", error.Message);
+        Assert.StartsWith("NGC scene object 0 single-skin list 0 vertices overruns its containing region",
+            error.Message);
     }
 
     [Fact]
@@ -224,7 +225,8 @@ public sealed class NgcSceneFileTests(TestPaths paths)
 
         var error = Assert.Throws<InvalidDataException>(() => NgcSceneFile.Parse(data));
 
-        Assert.StartsWith("NGC scene object 0 mesh 0 display list CP command overruns its containing region", error.Message);
+        Assert.StartsWith("NGC scene object 0 mesh 0 display list CP command overruns its containing region",
+            error.Message);
     }
 
     [Theory]
@@ -247,7 +249,7 @@ public sealed class NgcSceneFileTests(TestPaths paths)
     [Fact]
     public void Parse_WrappedNormalCount_UsesThePhysicallyPresentU16Domain()
     {
-        var data = CreateSceneWithAttributeIndex("normal", 255, wrappedNormalPool: true);
+        var data = CreateSceneWithAttributeIndex("normal", 255, true);
 
         Assert.True(NgcSceneFile.TryParse(data, out _));
     }
@@ -337,7 +339,7 @@ public sealed class NgcSceneFileTests(TestPaths paths)
         var meshStart = objectStart + 64;
         var displayListStart = meshStart + 64;
 
-        uint vcdLo = 2u << 9; // Position, index8 — required for every draw.
+        var vcdLo = 2u << 9; // Position, index8 — required for every draw.
         uint vcdHi = 0;
         var tuple = new List<byte> { attribute == "position" ? attributeIndex : (byte)0 };
 

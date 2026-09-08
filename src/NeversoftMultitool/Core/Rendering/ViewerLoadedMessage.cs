@@ -52,6 +52,8 @@ public readonly record struct ViewerLoadedMessage(
             ReadBool(root, "hasTextureWibbles"));
     }
 
-    private static bool ReadBool(JsonElement root, string name) =>
-        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+    private static bool ReadBool(JsonElement root, string name)
+    {
+        return root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+    }
 }

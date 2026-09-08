@@ -45,7 +45,7 @@ public static class GcmFileSystem
         if (fstOffset == 0 ||
             fstSize < FstEntrySize ||
             fstSize > int.MaxValue ||
-            (long)fstOffset + fstSize > stream.Length)
+            fstOffset + fstSize > stream.Length)
             throw new InvalidDataException("GCM FST offset/size invalid.");
 
         var fst = new byte[(int)fstSize];

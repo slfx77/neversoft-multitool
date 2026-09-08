@@ -72,14 +72,12 @@ public sealed class Vid1VideoRebuilderTests
             [
                 new Vid1SyntheticVideoFrameSpec(
                     0x2107,
-                    0,
                     Quantizer: 7,
                     CurrentFrameStateWord: 0x11223344,
                     HasSpecialCallerGate: true,
                     CodedPayload: payload),
                 new Vid1SyntheticVideoFrameSpec(
                     0x2107,
-                    0,
                     Quantizer: 7,
                     CurrentFrameStateWord: 0x11223344,
                     HasSpecialCallerGate: true,
@@ -114,7 +112,6 @@ public sealed class Vid1VideoRebuilderTests
             [
                 new Vid1SyntheticVideoFrameSpec(
                     0x2107,
-                    0,
                     Quantizer: 7,
                     CurrentFrameStateWord: 0x11223344,
                     HasSpecialCallerGate: true,

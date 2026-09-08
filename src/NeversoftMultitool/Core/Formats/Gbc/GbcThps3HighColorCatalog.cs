@@ -10,35 +10,37 @@ public sealed class GbcThps3HighColorCatalog
 {
     public const int Width = 160;
     public const int Height = 144;
-    public const string RasterPolicy = "Three authored THPS3 high-color backgrounds with native signed tiles, two VRAM banks and scanline palette halves; title footer uses the source white palette, with its blinked background-map prompt retained separately; live entry/exit and other overlays excluded";
-    private static readonly int[] DecodedExtents = [2048, 3712, 360, 360, 4608];
-    private readonly byte[] _rom;
-    private readonly byte[][][] _decoded;
-    private readonly byte[][] _vram;
-    private readonly byte[] _promptTiles;
 
-    public sealed record CompressedResource(byte Bank, ushort Address, int RomOffset, int StoredBytes,
-        int DecodedBytes, string StoredSha256, string DecodedSha256);
-    public sealed record Scanline(int Y, int FirstHalfChunk, int SecondHalfChunk, bool Palette0White);
-    public sealed record Picture(int Index, string Name, int DescriptorOffset, string DescriptorHex,
-        string SelectorEvidence, int ConsumedPaletteChunks, IReadOnlyList<CompressedResource> Streams,
-        IReadOnlyList<Scanline> Scanlines);
-    public sealed record PromptSource(CompressedResource Tiles, int PaletteRomOffset, int PaletteBytes,
-        string PaletteSha256, int NativeLoaderOffset, int NativeUpdaterOffset, string Status);
-    public sealed record SourceEvidence(string Role, int RomOffset, string Hex);
+    public const string RasterPolicy =
+        "Three authored THPS3 high-color backgrounds with native signed tiles, two VRAM banks and scanline palette halves; title footer uses the source white palette, with its blinked background-map prompt retained separately; live entry/exit and other overlays excluded";
+
+    private static readonly int[] DecodedExtents = [2048, 3712, 360, 360, 4608];
+    private readonly byte[][][] _decoded;
+    private readonly byte[] _promptTiles;
+    private readonly byte[] _rom;
+    private readonly byte[][] _vram;
 
     private GbcThps3HighColorCatalog(byte[] rom, byte[][][] decoded, byte[][] vram, Picture[] pictures,
         byte[] promptTiles, PromptSource prompt, SourceEvidence[] evidence)
     {
-        _rom = rom; _decoded = decoded; _vram = vram; _promptTiles = promptTiles;
-        Pictures = Array.AsReadOnly(pictures); Prompt = prompt; Evidence = Array.AsReadOnly(evidence);
+        _rom = rom;
+        _decoded = decoded;
+        _vram = vram;
+        _promptTiles = promptTiles;
+        Pictures = Array.AsReadOnly(pictures);
+        Prompt = prompt;
+        Evidence = Array.AsReadOnly(evidence);
     }
 
     public string RomSha256 => GbcThps3BitmapCatalog.SupportedSha256;
     public IReadOnlyList<Picture> Pictures { get; }
     public PromptSource Prompt { get; }
     public IReadOnlyList<SourceEvidence> Evidence { get; }
-    public static bool IsSupported(ReadOnlySpan<byte> rom) => GbcThps3BitmapCatalog.IsSupported(rom);
+
+    public static bool IsSupported(ReadOnlySpan<byte> rom)
+    {
+        return GbcThps3BitmapCatalog.IsSupported(rom);
+    }
 
     public static GbcThps3HighColorCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
@@ -63,6 +65,7 @@ public sealed class GbcThps3HighColorCatalog
                 (streams[slot], decoded[index][slot]) = Decompress(snapshot, snapshot[field], U16(snapshot, field + 1),
                     DecodedExtents[slot], token);
             }
+
             vram[index] = new byte[16384];
             decoded[index][0].CopyTo(vram[index], 0x800);
             decoded[index][1].AsSpan(0, 2048).CopyTo(vram[index].AsSpan(0x1000));
@@ -73,6 +76,7 @@ public sealed class GbcThps3HighColorCatalog
                 if (!(address is >= 0x800 and < 0x1800 || address is >= 0x2800 and < 0x2E80))
                     throw new InvalidDataException("High-color tile lacks an upload owner");
             }
+
             // Native pre-write PPU states prove that chunks0/1 begin on physical
             // VBlank line153 (LY already0), then one half changes per HBlank.
             // Selector0 stops after chunk128; other pictures consume all144.
@@ -86,10 +90,11 @@ public sealed class GbcThps3HighColorCatalog
                 1 => "Literal A=1 at 1:4DF2 through 1:4E13; controlled native rendering verified",
                 _ => "Authored table record with controlled native rendering; natural selector caller not yet located"
             };
-            pictures[index] = new(index, $"highcolor_{index:D2}", offset,
+            pictures[index] = new Picture(index, $"highcolor_{index:D2}", offset,
                 Convert.ToHexStringLower(snapshot.AsSpan(offset, 16)), evidence, index == 0 ? 129 : 144,
                 Array.AsReadOnly(streams), Array.AsReadOnly(scanlines));
         }
+
         var (promptSource, promptTiles) = Decompress(snapshot, 0x2D, 0x60EE, 320, token);
         var prompt = new PromptSource(promptSource, 0x2100, 16, Hash(snapshot.AsSpan(0x2100, 16)), 0x2046, 0x2093,
             "Separate source metadata: twenty sequential bank1 tiles at map9E00, attributes08; FFA6 bit4 enables rows129..135 using palette2100, then palette2108 restores white; no OAM sprites or general animation claim");
@@ -101,7 +106,7 @@ public sealed class GbcThps3HighColorCatalog
         var sourceEvidence = ranges.Select(range => new SourceEvidence(range.Role, range.Offset,
             Convert.ToHexStringLower(snapshot.AsSpan(range.Offset, range.Bytes)))).ToArray();
         token.ThrowIfCancellationRequested();
-        return new(snapshot, decoded, vram, pictures, promptTiles, prompt, sourceEvidence);
+        return new GbcThps3HighColorCatalog(snapshot, decoded, vram, pictures, promptTiles, prompt, sourceEvidence);
     }
 
     public Image<Rgba32> RenderBackground(int index, CancellationToken token = default)
@@ -129,31 +134,72 @@ public sealed class GbcThps3HighColorCatalog
                     var sy = (attr & 64) != 0 ? 7 - y % 8 : y % 8;
                     var color = tiles[cell * 64 + sy * 8 + sx];
                     var chunk = palette < 4 ? line.FirstHalfChunk : line.SecondHalfChunk;
-                    var raw = line.Palette0White && palette == 0 ? (ushort)0x7FFF
+                    var raw = line.Palette0White && palette == 0
+                        ? (ushort)0x7FFF
                         : U16(streams[4], chunk * 32 + (palette & 3) * 8 + color * 2);
                     image[x, y] = GbcGraphics.DecodeColor(raw);
                 }
             }
+
             return image;
         }
-        catch { image.Dispose(); throw; }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
-    public byte[] ReadDescriptor(int index) => _rom.AsSpan(GetPicture(index).DescriptorOffset, 16).ToArray();
+    public byte[] ReadDescriptor(int index)
+    {
+        return _rom.AsSpan(GetPicture(index).DescriptorOffset, 16).ToArray();
+    }
+
     public byte[] ReadDecodedStream(int index, int slot)
     {
         GetStream(index, slot);
         return (byte[])_decoded[index][slot].Clone();
     }
-    public byte[] ReadStoredStream(int index, int slot) => ReadStored(GetStream(index, slot));
-    public byte[] ReadPromptStored() => ReadStored(Prompt.Tiles);
-    public byte[] ReadPromptTiles() => (byte[])_promptTiles.Clone();
-    public byte[] ReadPromptPalettes() => _rom.AsSpan(Prompt.PaletteRomOffset, Prompt.PaletteBytes).ToArray();
-    private byte[] ReadStored(CompressedResource resource) => _rom.AsSpan(resource.RomOffset, resource.StoredBytes).ToArray();
-    private Picture GetPicture(int index) => (uint)index < (uint)Pictures.Count ? Pictures[index]
-        : throw new ArgumentOutOfRangeException(nameof(index));
-    private CompressedResource GetStream(int index, int slot) => (uint)slot < 5 ? GetPicture(index).Streams[slot]
-        : throw new ArgumentOutOfRangeException(nameof(slot));
+
+    public byte[] ReadStoredStream(int index, int slot)
+    {
+        return ReadStored(GetStream(index, slot));
+    }
+
+    public byte[] ReadPromptStored()
+    {
+        return ReadStored(Prompt.Tiles);
+    }
+
+    public byte[] ReadPromptTiles()
+    {
+        return (byte[])_promptTiles.Clone();
+    }
+
+    public byte[] ReadPromptPalettes()
+    {
+        return _rom.AsSpan(Prompt.PaletteRomOffset, Prompt.PaletteBytes).ToArray();
+    }
+
+    private byte[] ReadStored(CompressedResource resource)
+    {
+        return _rom.AsSpan(resource.RomOffset, resource.StoredBytes).ToArray();
+    }
+
+    private Picture GetPicture(int index)
+    {
+        return (uint)index < (uint)Pictures.Count
+            ? Pictures[index]
+            : throw new ArgumentOutOfRangeException(nameof(index));
+    }
+
+    private CompressedResource GetStream(int index, int slot)
+    {
+        return (uint)slot < 5
+            ? GetPicture(index).Streams[slot]
+            : throw new ArgumentOutOfRangeException(nameof(slot));
+    }
+
     private static (CompressedResource Source, byte[] Data) Decompress(byte[] rom, byte bank, ushort address,
         int size, CancellationToken token)
     {
@@ -162,10 +208,54 @@ public sealed class GbcThps3HighColorCatalog
         var offset = bank * 16384 + address - 0x4000;
         var result = GbcThps3Compression.Decompress(rom.AsSpan(offset, 0x8000 - address), size, token);
         if (result.Data.Length != size) throw new InvalidDataException("Unexpected high-color decoded extent");
-        return (new(bank, address, offset, result.ConsumedBytes, size,
+        return (new CompressedResource(bank, address, offset, result.ConsumedBytes, size,
             Hash(rom.AsSpan(offset, result.ConsumedBytes)), Hash(result.Data)), result.Data);
     }
-    private static int TileOffset(byte tile, byte attr) => ((attr >> 3) & 1) * 8192 + 4096 + unchecked((sbyte)tile) * 16;
-    private static ushort U16(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(bytes.Slice(offset, 2));
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static int TileOffset(byte tile, byte attr)
+    {
+        return ((attr >> 3) & 1) * 8192 + 4096 + unchecked((sbyte)tile) * 16;
+    }
+
+    private static ushort U16(ReadOnlySpan<byte> bytes, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(bytes.Slice(offset, 2));
+    }
+
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
+
+    public sealed record CompressedResource(
+        byte Bank,
+        ushort Address,
+        int RomOffset,
+        int StoredBytes,
+        int DecodedBytes,
+        string StoredSha256,
+        string DecodedSha256);
+
+    public sealed record Scanline(int Y, int FirstHalfChunk, int SecondHalfChunk, bool Palette0White);
+
+    public sealed record Picture(
+        int Index,
+        string Name,
+        int DescriptorOffset,
+        string DescriptorHex,
+        string SelectorEvidence,
+        int ConsumedPaletteChunks,
+        IReadOnlyList<CompressedResource> Streams,
+        IReadOnlyList<Scanline> Scanlines);
+
+    public sealed record PromptSource(
+        CompressedResource Tiles,
+        int PaletteRomOffset,
+        int PaletteBytes,
+        string PaletteSha256,
+        int NativeLoaderOffset,
+        int NativeUpdaterOffset,
+        string Status);
+
+    public sealed record SourceEvidence(string Role, int RomOffset, string Hex);
 }

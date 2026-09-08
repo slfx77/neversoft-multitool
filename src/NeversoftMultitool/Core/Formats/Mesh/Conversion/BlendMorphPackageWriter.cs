@@ -6,13 +6,14 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     Writes the blend package's morph-target geometry and morph-weight tracks.
 ///     Split from <see cref="BlendPackageWriter" /> so the base package writer
 ///     stays one screen of mesh/animation plumbing.
-///
-///     <para>Everything here fails closed: a mesh whose primitives disagree on
-///     target count, a target whose delta array does not parallel its vertex
-///     buffer, or a channel that does not address a real target set is omitted
-///     rather than emitted in a shape the importer would have to guess at. The
-///     manifest ignores nulls, so a document without morph data produces a
-///     byte-identical package to before.</para>
+///     <para>
+///         Everything here fails closed: a mesh whose primitives disagree on
+///         target count, a target whose delta array does not parallel its vertex
+///         buffer, or a channel that does not address a real target set is omitted
+///         rather than emitted in a shape the importer would have to guess at. The
+///         manifest ignores nulls, so a document without morph data produces a
+///         byte-identical package to before.
+///     </para>
 /// </summary>
 internal static class BlendMorphPackageWriter
 {

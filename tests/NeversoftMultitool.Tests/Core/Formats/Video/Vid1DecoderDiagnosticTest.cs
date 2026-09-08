@@ -15,6 +15,7 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
 {
     private const string ThawGcFinalBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const long IntroVidSize = 18_840_160;
     private const long CreditsVidSize = 133_728_256;
     private const int VidWidth = 512;
@@ -25,11 +26,15 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
     private static readonly string IntroVidRelativePath = Path.Combine("movies", "vid", "intro.vid");
     private static readonly string CreditsVidRelativePath = Path.Combine("movies", "vid", "credits.vid");
 
-    private (string Path, Vid1VideoFile File) RequireIntroVid() =>
-        RequireCanonicalVid(IntroVidRelativePath, IntroVidSize, IntroFrameCount);
+    private (string Path, Vid1VideoFile File) RequireIntroVid()
+    {
+        return RequireCanonicalVid(IntroVidRelativePath, IntroVidSize, IntroFrameCount);
+    }
 
-    private (string Path, Vid1VideoFile File) RequireCreditsVid() =>
-        RequireCanonicalVid(CreditsVidRelativePath, CreditsVidSize, CreditsFrameCount);
+    private (string Path, Vid1VideoFile File) RequireCreditsVid()
+    {
+        return RequireCanonicalVid(CreditsVidRelativePath, CreditsVidSize, CreditsFrameCount);
+    }
 
     private (string Path, Vid1VideoFile File) RequireCanonicalVid(
         string relativePath,

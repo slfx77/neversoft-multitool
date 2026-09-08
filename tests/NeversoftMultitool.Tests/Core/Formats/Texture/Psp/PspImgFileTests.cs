@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using NeversoftMultitool.Core.Formats.Texture;
+using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.Psp;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
@@ -186,7 +186,7 @@ public class PspImgFileTests(TestPaths paths)
             "PSP_GAME", "USRDIR", "datap", "fonts", "small.img.psp");
         Assert.SkipWhen(!File.Exists(path), "fonts/small.img.psp not present");
 
-        var viaDispatch = NeversoftMultitool.Core.Formats.Texture.Ps2.Ps2TexFile.Parse(path);
+        var viaDispatch = Ps2TexFile.Parse(path);
         var direct = PspImgFile.Parse(File.ReadAllBytes(path));
 
         Assert.True(viaDispatch.Success, viaDispatch.ErrorMessage);
@@ -250,7 +250,7 @@ public class PspImgFileTests(TestPaths paths)
         Assert.SkipWhen(!File.Exists(path), "Project 8 PSP videophone fixture not present");
 
         var direct = PspImgFile.Parse(File.ReadAllBytes(path));
-        var viaDispatch = NeversoftMultitool.Core.Formats.Texture.Ps2.Ps2TexFile.Parse(path);
+        var viaDispatch = Ps2TexFile.Parse(path);
 
         Assert.True(direct.Success, direct.ErrorMessage);
         Assert.True(viaDispatch.Success, viaDispatch.ErrorMessage);

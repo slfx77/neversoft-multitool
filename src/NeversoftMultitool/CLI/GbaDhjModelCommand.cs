@@ -204,10 +204,12 @@ public static class GbaDhjModelCommand
         GbaDhjModel.PoseFrame pose,
         int clipIndex,
         bool animate,
-        string name) =>
-        animate
+        string name)
+    {
+        return animate
             ? GbaDhjAnimatedModelWriter.TryBuild(rom, model, poseLibrary, clipIndex, name)
             : GbaDhjModelGeometryWriter.Build(rom, model, pose, name);
+    }
 
     private static void ReportModel(
         GbaDhjModel.ModelInfo model,

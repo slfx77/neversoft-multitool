@@ -33,9 +33,12 @@ public sealed class ThawAnimationFileTests
     public void NonLoopingStep_HoldsEndpointValues(int time, int value, int key)
     {
         var sample = Parse([2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7]).Sample(0, time);
-        Assert.Equal(time, sample.RequestedMilliseconds); Assert.Equal(time, sample.PeriodMillisecondsPosition);
-        Assert.Equal(key, sample.KeyIndex); Assert.Equal(key, sample.NextKeyIndex);
-        Assert.Equal(value, Assert.Single(sample.Values)); Assert.Equal(value << 16, Assert.Single(sample.FixedPointValues));
+        Assert.Equal(time, sample.RequestedMilliseconds);
+        Assert.Equal(time, sample.PeriodMillisecondsPosition);
+        Assert.Equal(key, sample.KeyIndex);
+        Assert.Equal(key, sample.NextKeyIndex);
+        Assert.Equal(value, Assert.Single(sample.Values));
+        Assert.Equal(value << 16, Assert.Single(sample.FixedPointValues));
     }
 
     [Theory]
@@ -45,7 +48,8 @@ public sealed class ThawAnimationFileTests
     public void LoopingStep_NormalizesSignedMilliseconds(int time, int position, int value)
     {
         var sample = Parse([2, 1, 1, 2, 0, 0, 10, 0, 5, 3, 7]).Sample(0, time);
-        Assert.Equal(position, sample.PeriodMillisecondsPosition); Assert.Equal(value, Assert.Single(sample.Values));
+        Assert.Equal(position, sample.PeriodMillisecondsPosition);
+        Assert.Equal(value, Assert.Single(sample.Values));
     }
 
     [Theory]
@@ -55,7 +59,9 @@ public sealed class ThawAnimationFileTests
     public void LinearLoop_InterpolatesAcrossThePeriodBeforeFirstAuthoredKey(int time)
     {
         var sample = Parse([2, 1, 1, 2, 0, 1, 100, 20, 80, 10, 50]).Sample(0, time);
-        Assert.Equal(0, sample.PeriodMillisecondsPosition); Assert.Equal(1, sample.KeyIndex); Assert.Equal(0, sample.NextKeyIndex);
+        Assert.Equal(0, sample.PeriodMillisecondsPosition);
+        Assert.Equal(1, sample.KeyIndex);
+        Assert.Equal(0, sample.NextKeyIndex);
         Assert.Equal(30, Assert.Single(sample.Values));
     }
 
@@ -65,7 +71,9 @@ public sealed class ThawAnimationFileTests
     public void LinearComponents_UseNativeSignedRounding(int time, int first, int second)
     {
         var sample = Parse([2, 1, 2, 2, 0, 1, 0, 0, 10, -3, 2, 2, -3]).Sample(0, time);
-        Assert.Equal(new[] { first, second }, sample.Values); Assert.Equal(0, sample.KeyIndex); Assert.Equal(1, sample.NextKeyIndex);
+        Assert.Equal(new[] { first, second }, sample.Values);
+        Assert.Equal(0, sample.KeyIndex);
+        Assert.Equal(1, sample.NextKeyIndex);
     }
 
     [Fact]
@@ -87,7 +95,8 @@ public sealed class ThawAnimationFileTests
     [InlineData(9, 32768)]
     public void InvalidHeaderTimesOrStorage_AreRejected(int index, int value)
     {
-        int[] source = [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7]; source[index] = value;
+        int[] source = [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7];
+        source[index] = value;
         Assert.Throws<InvalidDataException>(() => Parse(source));
     }
 
@@ -106,7 +115,10 @@ public sealed class ThawAnimationFileTests
     [InlineData(0, 2)]
     [InlineData(2, 0)]
     public void RemainingAggregateBudgets_AreCheckedBeforeChannelAllocation(int keys, int values)
-        => Assert.Throws<InvalidDataException>(() => ThawAnimationTable.Parse(Binding, [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7], keys, values));
+    {
+        Assert.Throws<InvalidDataException>(() =>
+            ThawAnimationTable.Parse(Binding, [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7], keys, values));
+    }
 
     [Fact]
     public void BudgetsOnlyLowerAndLargeDimensionsDoNotAllocate()
@@ -114,18 +126,23 @@ public sealed class ThawAnimationFileTests
         Assert.Throws<ArgumentOutOfRangeException>(() => ThawAnimationTable.Parse(Binding, [], 40_001));
         Assert.Throws<ArgumentOutOfRangeException>(() => ThawAnimationTable.Parse(Binding, [], maximumValues: 100_001));
         Assert.Throws<InvalidDataException>(() => Parse([32767, 32767, 4, 2, 0, 0, 0]));
-        Assert.Equal(2, ThawAnimationTable.Parse(Binding, [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7], 2, 2).KeyMilliseconds.Count);
+        Assert.Equal(2,
+            ThawAnimationTable.Parse(Binding, [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7], 2, 2).KeyMilliseconds.Count);
     }
 
     [Fact]
     public void CancellationAndInvalidTrack_AreNotSuccessfulSamples()
     {
-        Assert.Throws<OperationCanceledException>(() => ThawAnimationTable.Parse(Binding, [], token: new(true)));
+        Assert.Throws<OperationCanceledException>(() =>
+            ThawAnimationTable.Parse(Binding, [], token: new CancellationToken(true)));
         var table = Parse([1, 1, 1, 2, 0, 0, 0, 0, 4]);
-        Assert.Throws<OperationCanceledException>(() => table.Sample(0, 0, new(true)));
+        Assert.Throws<OperationCanceledException>(() => table.Sample(0, 0, new CancellationToken(true)));
         Assert.Throws<ArgumentOutOfRangeException>(() => table.Sample(-1, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => table.Sample(1, 0));
     }
 
-    private static ThawAnimationTable Parse(int[] source) => ThawAnimationTable.Parse(Binding, source);
+    private static ThawAnimationTable Parse(int[] source)
+    {
+        return ThawAnimationTable.Parse(Binding, source);
+    }
 }

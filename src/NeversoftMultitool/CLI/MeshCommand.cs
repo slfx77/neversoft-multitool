@@ -97,12 +97,12 @@ public static class MeshCommand
         var pspCutAnimationsOption = new Option<bool>("--psp-cut-animations")
         {
             Description = "For a physical Remix .cut.psp, embed every authored skin's exact camera-segment clips. "
-                + "Each segment is rebased to a local timeline; this does not stitch a cinematic. Off by default."
+                          + "Each segment is rebased to a local timeline; this does not stitch a cinematic. Off by default."
         };
         var pspCutAnimationOption = new Option<int[]>("--psp-cut-animation")
         {
             Description = "For a physical Remix .cut.psp, embed selected numeric camera segments for their exact "
-                + "skin/rig owners. Missing object slots remain absent. Repeat to select several segments.",
+                          + "skin/rig owners. Missing object slots remain absent. Repeat to select several segments.",
             Arity = ArgumentArity.OneOrMore,
             AllowMultipleArgumentsPerToken = true
         };
@@ -195,7 +195,8 @@ public static class MeshCommand
             {
                 IncludeAllPspCutAnimations = parseResult.GetValue(pspCutAnimationsOption),
                 PspCutAnimationIndices = parseResult.GetValue(pspCutAnimationOption) is { Length: > 0 } pspSelected
-                    ? pspSelected : null
+                    ? pspSelected
+                    : null
             };
             if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
                 return Task.FromResult(1);
@@ -242,8 +243,8 @@ public static class MeshCommand
                 blenderHelperPath,
                 animationOptions,
                 cancellationToken,
-                worldzoneDebugDirectory: parseResult.GetValue(worldzoneDebugDirOption),
-                includeCollisionOverlay: parseResult.GetValue(collisionOverlayOption)));
+                parseResult.GetValue(worldzoneDebugDirOption),
+                parseResult.GetValue(collisionOverlayOption)));
         });
 
         return command;
@@ -379,7 +380,7 @@ public static class MeshCommand
                     exportStem,
                     animationOptions,
                     worldzoneDebugDirectory,
-                    includeCollisionOverlay: includeCollisionOverlay);
+                    includeCollisionOverlay);
 
                 if (result.OutputPaths.Count == 0)
                     throw new InvalidDataException("Mesh export produced no output.");
@@ -437,9 +438,11 @@ public static class MeshCommand
         if (!isCut && (animationOptions.IncludeAllPspCutAnimations
                        || animationOptions.PspCutAnimationIndices is { Count: > 0 }))
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] PSP animation attachment is currently proven only for Remix CUT owners.");
+            AnsiConsole.MarkupLine(
+                "[red]Error:[/] PSP animation attachment is currently proven only for Remix CUT owners.");
             return 1;
         }
+
         if (!string.IsNullOrWhiteSpace(skeletonPath))
         {
             AnsiConsole.MarkupLine(
@@ -605,7 +608,7 @@ public static class MeshCommand
             var plan = MeshOutputPathPlanner.Plan(
                 [.. candidates.Select(static candidate => candidate.VirtualPath)],
                 file => byFile[file].OutputStem,
-                inputRoot: null);
+                null);
             var relocated = plan.Count(static planned => planned.Subdirectory.Length > 0);
             if (relocated > 0)
             {
@@ -677,12 +680,12 @@ public static class MeshCommand
             return failed > 0 ? 1 : 0;
         }
         catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or InvalidDataException
-                                   or ArgumentException
-                                   or OverflowException
-                                   or ObjectDisposedException
-                                   or NotSupportedException)
+                                       or UnauthorizedAccessException
+                                       or InvalidDataException
+                                       or ArgumentException
+                                       or OverflowException
+                                       or ObjectDisposedException
+                                       or NotSupportedException)
         {
             AnsiConsole.MarkupLine(
                 $"[red]Error:[/] Unable to read {Markup.Escape(Path.GetFileName(input))}: " +

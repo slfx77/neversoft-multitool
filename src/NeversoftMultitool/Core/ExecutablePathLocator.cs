@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Security;
 
 namespace NeversoftMultitool.Core;
 
@@ -9,9 +10,19 @@ namespace NeversoftMultitool.Core;
 /// </summary>
 internal static class ExecutablePathLocator
 {
-    internal static string? Find(string name, CancellationToken cancellationToken = default) =>
-        Find(name, Environment.GetEnvironmentVariable("PATH"), Environment.GetEnvironmentVariable("PATHEXT"),
+    // POSIX access(X_OK) asks the OS to evaluate owner/group precedence and
+    // additional access controls using the caller's real credentials, as a
+    // which-style lookup does. An arbitrary set execute bit is insufficient.
+    // This is discovery, not an authorization or hostile path-race guarantee;
+    // processes running with different real/effective IDs are not modeled here.
+    // GNU libc and Darwin both expose access through libc, with X_OK = 1.
+    private const int ExecuteAccess = 1;
+
+    internal static string? Find(string name, CancellationToken cancellationToken = default)
+    {
+        return Find(name, Environment.GetEnvironmentVariable("PATH"), Environment.GetEnvironmentVariable("PATHEXT"),
             Directory.GetCurrentDirectory(), cancellationToken);
+    }
 
     internal static string? Find(
         string name, string? searchPath, string? pathExtensions, string currentDirectory,
@@ -20,20 +31,21 @@ internal static class ExecutablePathLocator
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (name is "." or ".." || name.IndexOfAny(['/', '\\']) >= 0
-            || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                                || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new ArgumentException("Executable name must be a filename without a path.", nameof(name));
 
         var windows = OperatingSystem.IsWindows();
         var extensions = windows && !Path.HasExtension(name)
             ? new[] { "" }.Concat((string.IsNullOrWhiteSpace(pathExtensions) ? ".COM;.EXE;.BAT;.CMD" : pathExtensions)
-                .Split(';', StringSplitOptions.RemoveEmptyEntries)
-                .Select(extension => extension.Trim())
-                .Where(extension => extension.StartsWith('.') && extension.Length > 1
-                    && extension.IndexOfAny(Path.GetInvalidFileNameChars()) < 0))
+                    .Split(';', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(extension => extension.Trim())
+                    .Where(extension => extension.StartsWith('.') && extension.Length > 1
+                                                                  && extension.IndexOfAny(
+                                                                      Path.GetInvalidFileNameChars()) < 0))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
             : [""];
         var pathDirectories = (searchPath ?? "").Split(Path.PathSeparator);
-        IEnumerable<string> directories = windows ? new[] { currentDirectory }.Concat(pathDirectories) : pathDirectories;
+        var directories = windows ? new[] { currentDirectory }.Concat(pathDirectories) : pathDirectories;
         foreach (var entry in directories)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -52,23 +64,16 @@ internal static class ExecutablePathLocator
                     return candidate;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                    or ArgumentException or NotSupportedException or System.Security.SecurityException)
+                                               or ArgumentException or NotSupportedException or SecurityException)
                 {
                     // Invalid/inaccessible PATH elements must not hide a later valid tool.
                 }
             }
         }
+
         cancellationToken.ThrowIfCancellationRequested();
         return null;
     }
-
-    // POSIX access(X_OK) asks the OS to evaluate owner/group precedence and
-    // additional access controls using the caller's real credentials, as a
-    // which-style lookup does. An arbitrary set execute bit is insufficient.
-    // This is discovery, not an authorization or hostile path-race guarantee;
-    // processes running with different real/effective IDs are not modeled here.
-    // GNU libc and Darwin both expose access through libc, with X_OK = 1.
-    private const int ExecuteAccess = 1;
 
     [DllImport("libc", EntryPoint = "access", ExactSpelling = true)]
     private static extern int UnixAccess([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int mode);

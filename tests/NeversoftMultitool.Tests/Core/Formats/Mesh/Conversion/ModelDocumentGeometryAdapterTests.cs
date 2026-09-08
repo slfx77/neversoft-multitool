@@ -112,8 +112,10 @@ public sealed class ModelDocumentGeometryAdapterTests
         Assert.Equal(32, dimensions.Value.Height);
     }
 
-    private static ModelVertex Vertex(Vector3 position) =>
-        new(position, Vector3.UnitZ, Vector4.One, Vector2.Zero);
+    private static ModelVertex Vertex(Vector3 position)
+    {
+        return new ModelVertex(position, Vector3.UnitZ, Vector4.One, Vector2.Zero);
+    }
 
     private static byte[] FramedPngHeader(int trailingByteCount = 0)
     {

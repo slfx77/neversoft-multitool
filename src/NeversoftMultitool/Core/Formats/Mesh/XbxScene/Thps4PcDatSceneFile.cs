@@ -64,7 +64,7 @@ public static class Thps4PcDatSceneFile
         }
 
         var materialCount = reader.ReadNonZeroCount(
-            "material count", minimumRecordBytes: 112, reserveBytes: 8);
+            "material count", 112, 8);
         var materials = new XbxMaterial[materialCount];
         var materialChecksums = new HashSet<uint>();
         for (var i = 0; i < materials.Length; i++)
@@ -78,7 +78,7 @@ public static class Thps4PcDatSceneFile
         }
 
         var sectorCount = reader.ReadNonZeroCount(
-            "sector count", minimumRecordBytes: 64, reserveBytes: 4);
+            "sector count", 64, 4);
         var sectors = new XbxSector[sectorCount];
         var sectorChecksums = new HashSet<uint>();
         var sectorsByBone = new Dictionary<int, uint>();
@@ -215,13 +215,13 @@ public static class Thps4PcDatSceneFile
         if (passIndex == 0 && (flags & XbxMaterialFlags.VcWibble) != 0)
         {
             var sequenceCount = reader.ReadCount(
-                $"{label} VC-wibble sequence count", minimumRecordBytes: 8);
+                $"{label} VC-wibble sequence count", 8);
             for (var sequence = 0; sequence < sequenceCount; sequence++)
             {
                 var keyCount = reader.ReadCount(
                     $"{label} VC-wibble sequence {sequence} key count",
-                    minimumRecordBytes: 8,
-                    reserveBytes: 4);
+                    8,
+                    4);
                 reader.ReadInt32($"{label} VC-wibble sequence {sequence} phase");
                 reader.Skip((long)keyCount * 8, $"{label} VC-wibble sequence {sequence} keys");
             }
@@ -230,7 +230,7 @@ public static class Thps4PcDatSceneFile
         if ((flags & XbxMaterialFlags.PassTextureAnimates) != 0)
         {
             var keyCount = reader.ReadCount(
-                $"{label} animated-texture key count", minimumRecordBytes: 8, reserveBytes: 12);
+                $"{label} animated-texture key count", 8, 12);
             reader.ReadInt32($"{label} animated-texture period");
             reader.ReadInt32($"{label} animated-texture iterations");
             reader.ReadInt32($"{label} animated-texture phase");
@@ -272,7 +272,7 @@ public static class Thps4PcDatSceneFile
 
         var flags = reader.ReadUInt32($"{label} flags");
         var meshCount = reader.ReadNonZeroCount(
-            $"{label} mesh count", minimumRecordBytes: 12, reserveBytes: 48);
+            $"{label} mesh count", 12, 48);
         var bboxMin = reader.ReadVector3($"{label} bounding-box minimum");
         var bboxMax = reader.ReadVector3($"{label} bounding-box maximum");
         var sphereCenter = reader.ReadVector3($"{label} bounding-sphere center");
@@ -298,7 +298,7 @@ public static class Thps4PcDatSceneFile
         }
 
         var vertexCount = reader.ReadNonZeroCount(
-            $"{label} vertex count", minimumRecordBytes: 12, reserveBytes: (long)meshCount * 12 + 4);
+            $"{label} vertex count", 12, (long)meshCount * 12 + 4);
         var serializedStride = reader.ReadUInt32($"{label} vertex stride");
         if (serializedStride == 0 || serializedStride > 1024 || (serializedStride & 3) != 0)
         {
@@ -353,7 +353,7 @@ public static class Thps4PcDatSceneFile
         if ((flags & SectorHasTexCoords) != 0)
         {
             uvSetCount = reader.ReadNonZeroCount(
-                $"{label} UV-set count", minimumRecordBytes: (long)vertexCount * 8);
+                $"{label} UV-set count", (long)vertexCount * 8);
             if (uvSetCount > MaxPasses)
             {
                 throw new InvalidDataException(
@@ -408,7 +408,7 @@ public static class Thps4PcDatSceneFile
             }
 
             var indexCount = reader.ReadNonZeroCount(
-                $"{label} mesh {meshIndex} index count", minimumRecordBytes: 2);
+                $"{label} mesh {meshIndex} index count", 2);
             var sourceIndices = new ushort[indexCount];
             for (var index = 0; index < sourceIndices.Length; index++)
             {
@@ -667,7 +667,7 @@ public static class Thps4PcDatSceneFile
             long reserveBytes = 0)
         {
             var raw = ReadUInt32(field);
-            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes, requireNonZero: false);
+            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes, false);
         }
 
         public int ReadNonZeroCount(
@@ -676,7 +676,7 @@ public static class Thps4PcDatSceneFile
             long reserveBytes = 0)
         {
             var raw = ReadUInt32(field);
-            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes, requireNonZero: true);
+            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes, true);
         }
 
         public void Skip(long count, string field)
@@ -709,7 +709,7 @@ public static class Thps4PcDatSceneFile
                 throw new ArgumentOutOfRangeException(nameof(minimumRecordBytes));
 
             var available = Remaining - reserveBytes;
-            if (available < 0 || (long)raw * minimumRecordBytes > available)
+            if (available < 0 || raw * minimumRecordBytes > available)
             {
                 throw new InvalidDataException(
                     $"THPS4 PC scene {field} {raw} exceeds the remaining payload");

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -40,10 +39,16 @@ public sealed class ZodiacNativeCommandTests
             Assert.False(Directory.Exists(output));
             Assert.Equal(bytes, File.ReadAllBytes(input));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
-    public void Execute_PreCancelledDoesNotReadOrWrite() => Assert.Throws<OperationCanceledException>(() =>
-        ZodiacNativeCommand.Execute("missing", null, new CancellationToken(true)));
+    public void Execute_PreCancelledDoesNotReadOrWrite()
+    {
+        Assert.Throws<OperationCanceledException>(() =>
+            ZodiacNativeCommand.Execute("missing", null, new CancellationToken(true)));
+    }
 }

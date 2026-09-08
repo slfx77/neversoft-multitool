@@ -10,6 +10,7 @@ public static class N64SoundToolsEffectPlaybackResolver
 {
     public const string ResolutionBasis =
         "soundTools314InitialNotePtrDetuneAndAlAdpcmLoop";
+
     public const string NoStoredLoopMode = "none";
     public const string InfiniteStoredLoopMode = "infiniteUntilVoiceStop";
     public const string FiniteStoredLoopMode = "finiteRepeatCount";
@@ -122,20 +123,20 @@ public static class N64SoundToolsEffectPlaybackResolver
         sbyte basePitchOffsetSemitones,
         sbyte fineTuneCents)
     {
-        var fineSemitones = (float)((double)(float)fineTuneCents / 100.0d);
-        var detune = (float)(fineSemitones + (float)basePitchOffsetSemitones);
-        return (float)((float)noteValueRaw + detune);
+        var fineSemitones = (float)((float)fineTuneCents / 100.0d);
+        var detune = fineSemitones + basePitchOffsetSemitones;
+        return noteValueRaw + detune;
     }
 
     /// <summary>
     ///     Mirrors Sound Tools 3.14 <c>__MusIntPowerOf2</c>, including its
     ///     float monomial intermediates, double constants/summation, and final
-    ///     float conversion. This is intentionally not <see cref="Math.Pow(double,double)"/>.
+    ///     float conversion. This is intentionally not <see cref="Math.Pow(double,double)" />.
     /// </summary>
 #pragma warning disable S1244 // Exact zero is the branch used by the pinned source implementation.
     public static float CalculatePitchRatio(float semitones)
     {
-        var x = (float)((double)semitones * (1.0d / 12.0d));
+        var x = (float)(semitones * (1.0d / 12.0d));
         if (x == 0.0f)
             return 1.0f;
 
@@ -143,44 +144,21 @@ public static class N64SoundToolsEffectPlaybackResolver
         if (negative)
             x = -x;
 
-        var x2 = (float)(x * x);
-        var x3 = (float)(x2 * x);
-        var x4 = (float)(x2 * x2);
-        var x5 = (float)(x4 * x);
-        var x6 = (float)(x4 * x2);
+        var x2 = x * x;
+        var x3 = x2 * x;
+        var x4 = x2 * x2;
+        var x5 = x4 * x;
+        var x6 = x4 * x2;
         var approximation =
             1.0d +
-            (double)x * 0.693147180559945d +
-            (double)x2 * 0.240226506959101d +
-            (double)x3 * 5.55041086648216E-02d +
-            (double)x4 * 9.61812910762848E-03d +
-            (double)x5 * 1.33335581464284E-03d +
-            (double)x6 * 1.54035303933816E-04d;
+            x * 0.693147180559945d +
+            x2 * 0.240226506959101d +
+            x3 * 5.55041086648216E-02d +
+            x4 * 9.61812910762848E-03d +
+            x5 * 1.33335581464284E-03d +
+            x6 * 1.54035303933816E-04d;
         return (float)(negative ? 1.0d / approximation : approximation);
     }
 #pragma warning restore S1244
 #pragma warning restore S1905
 }
-
-public sealed record N64SoundToolsEffectPlayback(
-    int EffectIndex,
-    int ComponentIndex,
-    string Basis,
-    uint MixerOutputRateHz,
-    int LocalWaveIndex,
-    ushort PointerWaveIndex,
-    N64SoundToolsWaveDescriptor PointerWave,
-    N64SoundToolsFxInitialEvent InitialEvent,
-    N64SoundToolsFxContinuation Continuation,
-    byte PointerBaseNoteRaw,
-    sbyte PointerBasePitchOffsetSemitones,
-    sbyte PointerFineTuneCents,
-    float StaticPitchSemitones,
-    float CalculatedPitchRatio,
-    float RuntimePitchRatio,
-    bool VelocitySilencedByPitchLimit,
-    double EffectiveStoredPcmRateHz,
-    int NearestWavRateHz,
-    double WavRateRepresentationErrorHz,
-    string StoredLoopMode,
-    N64SoundToolsEffectControlTimeline ControlTimeline);

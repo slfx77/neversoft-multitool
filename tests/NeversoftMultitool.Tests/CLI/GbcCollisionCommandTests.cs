@@ -11,14 +11,18 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
     {
         WithSource((root, input, original) =>
         {
-            using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3CollisionNative.json")));
+            using var golden =
+                JsonDocument.Parse(
+                    File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3CollisionNative.json")));
             foreach (var id in new[] { "plane-3-mismatch", "marker-3d", "anchor-48-1-2d" })
             {
-                var sample = golden.RootElement.GetProperty("controlled").EnumerateArray().Single(value => value.GetProperty("id").GetString() == id);
+                var sample = golden.RootElement.GetProperty("controlled").EnumerateArray()
+                    .Single(value => value.GetProperty("id").GetString() == id);
                 var before = sample.GetProperty("input");
                 var flags = sample.GetProperty("inputFlags");
                 var options = new GbcCollisionCommand.Options(I(sample, "level"), I(before, "BC"), I(before, "DE"),
-                    I(sample, "heightReductionD812"), I(sample, "activePlane"), I(flags, "D7CC"), I(flags, "D7CD"), I(flags, "D7CE"), I(flags, "D7D1"));
+                    I(sample, "heightReductionD812"), I(sample, "activePlane"), I(flags, "D7CC"), I(flags, "D7CD"),
+                    I(flags, "D7CE"), I(flags, "D7D1"));
                 var output = Path.Combine(root, "export", id + ".json");
                 Assert.Equal(0, GbcCollisionCommand.Execute(input, options, output));
                 using var json = JsonDocument.Parse(File.ReadAllBytes(output));
@@ -39,7 +43,8 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
                 Assert.Equal(I(expected, "A"), I(classified, "a"));
                 Assert.Equal(I(expected, "F"), I(classified, "f"));
                 foreach (var field in new[] { "D7CC", "D7CD", "D7CE", "D7D1" })
-                    Assert.Equal(I(sample.GetProperty("classifiedFlags"), field), I(classified.GetProperty("flags"), "d" + field[1..]));
+                    Assert.Equal(I(sample.GetProperty("classifiedFlags"), field),
+                        I(classified.GetProperty("flags"), "d" + field[1..]));
                 if (sample.GetProperty("kind").GetString() == "span")
                 {
                     var anchor = actual.GetProperty("anchor");
@@ -48,10 +53,12 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
                     Assert.Equal(I(native, "DE"), I(anchor, "de"));
                     Assert.Equal(I(native, "A"), I(anchor, "a"));
                     Assert.Equal(I(native, "F"), I(anchor, "f"));
-                    Assert.Equal(sample.GetProperty("nativeAnchorBytesHex").GetString(), anchor.GetProperty("nativeAnchorBytesHex").GetString());
+                    Assert.Equal(sample.GetProperty("nativeAnchorBytesHex").GetString(),
+                        anchor.GetProperty("nativeAnchorBytesHex").GetString());
                 }
                 else Assert.Equal(JsonValueKind.Null, actual.GetProperty("anchor").ValueKind);
             }
+
             Assert.Equal(original, File.ReadAllBytes(input));
         });
     }
@@ -62,7 +69,7 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
         WithSource((root, input, original) =>
         {
             var output = Path.Combine(root, "export", "query.json");
-            Assert.Equal(0, GbcCollisionCommand.Execute(input, new(1, 2064, 664), output));
+            Assert.Equal(0, GbcCollisionCommand.Execute(input, new GbcCollisionCommand.Options(1, 2064, 664), output));
             using var json = JsonDocument.Parse(File.ReadAllBytes(output));
             var result = json.RootElement;
             var options = result.GetProperty("inputs");
@@ -81,10 +88,11 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
     {
         WithSource((root, input, original) =>
         {
-            Assert.Equal(1, GbcCollisionCommand.Execute(input, new(1, 2064, 664), input));
+            Assert.Equal(1, GbcCollisionCommand.Execute(input, new GbcCollisionCommand.Options(1, 2064, 664), input));
             var adjacent = Path.Combine(root, "notes.json");
             File.WriteAllBytes(adjacent, [2, 7, 1, 8]);
-            Assert.Equal(1, GbcCollisionCommand.Execute(input, new(1, 2064, 664), adjacent));
+            Assert.Equal(1,
+                GbcCollisionCommand.Execute(input, new GbcCollisionCommand.Options(1, 2064, 664), adjacent));
             Assert.Equal(new byte[] { 2, 7, 1, 8 }, File.ReadAllBytes(adjacent));
             Assert.Equal(original, File.ReadAllBytes(input));
             Assert.Equal(2, Directory.GetFiles(root, "*", SearchOption.AllDirectories).Length);
@@ -98,12 +106,17 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
         {
             var output = Path.Combine(root, "export", "query.json");
             Directory.CreateDirectory(output);
-            Assert.Equal(1, GbcCollisionCommand.Execute(input, new(1, 2064, 664), output));
+            Assert.Equal(1, GbcCollisionCommand.Execute(input, new GbcCollisionCommand.Options(1, 2064, 664), output));
             var invalidOutput = Path.Combine(root, "invalid", "query.json");
-            Assert.Equal(1, GbcCollisionCommand.Execute(input, new(1, 2064, 664, HeightReduction: 800), invalidOutput));
-            Assert.Equal(1, GbcCollisionCommand.Execute(input, new(1, 2064, 664, ActivePlane: 256), invalidOutput));
-            Assert.Equal(1, GbcCollisionCommand.Execute(input, new(9, 0, 0), invalidOutput));
-            Assert.Equal(1, GbcCollisionCommand.Execute(input, new(1, -1, 0), invalidOutput));
+            Assert.Equal(1,
+                GbcCollisionCommand.Execute(input, new GbcCollisionCommand.Options(1, 2064, 664, 800), invalidOutput));
+            Assert.Equal(1,
+                GbcCollisionCommand.Execute(input, new GbcCollisionCommand.Options(1, 2064, 664, ActivePlane: 256),
+                    invalidOutput));
+            Assert.Equal(1,
+                GbcCollisionCommand.Execute(input, new GbcCollisionCommand.Options(9, 0, 0), invalidOutput));
+            Assert.Equal(1,
+                GbcCollisionCommand.Execute(input, new GbcCollisionCommand.Options(1, -1, 0), invalidOutput));
             Assert.False(Directory.Exists(Path.Combine(root, "invalid")));
             Assert.Empty(Directory.GetFiles(Path.Combine(root, "export"), "*", SearchOption.AllDirectories));
             Assert.Equal(original, File.ReadAllBytes(input));
@@ -118,13 +131,14 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
             original[^1] ^= 1;
             File.WriteAllBytes(input, original);
             var output = Path.Combine(root, "export", "query.json");
-            Assert.Equal(1, GbcCollisionCommand.Execute(input, new(1, 2064, 664), output));
+            Assert.Equal(1, GbcCollisionCommand.Execute(input, new GbcCollisionCommand.Options(1, 2064, 664), output));
             Assert.False(Directory.Exists(Path.Combine(root, "export")));
             Assert.Equal(original, File.ReadAllBytes(input));
         });
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
-        Assert.Throws<OperationCanceledException>(() => GbcCollisionCommand.Execute("absent.gbc", new(1, 0, 0), null, cancelled.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            GbcCollisionCommand.Execute("absent.gbc", new GbcCollisionCommand.Options(1, 0, 0), null, cancelled.Token));
     }
 
     [Fact]
@@ -134,8 +148,10 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
         Assert.Equal("gbc-collision", command.Name);
         Assert.NotEmpty(command.Parse(["source.gbc"]).Errors);
         Assert.Empty(command.Parse(["source.gbc", "--level", "1", "--x", "2064", "--y", "664"]).Errors);
-        Assert.Empty(command.Parse(["source.gbc", "--level", "1", "--x", "2064", "--y", "664", "--height-reduction", "32",
-            "--active-plane", "160", "--flag-cc", "65", "--flag-cd", "82", "--flag-ce", "99", "--flag-d1", "116"]).Errors);
+        Assert.Empty(command.Parse([
+            "source.gbc", "--level", "1", "--x", "2064", "--y", "664", "--height-reduction", "32",
+            "--active-plane", "160", "--flag-cc", "65", "--flag-cd", "82", "--flag-ce", "99", "--flag-d1", "116"
+        ]).Errors);
     }
 
     private void WithSource(Action<string, string, byte[]> action)
@@ -165,5 +181,8 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
         }
     }
 
-    private static int I(JsonElement value, string name) => value.GetProperty(name).GetInt32();
+    private static int I(JsonElement value, string name)
+    {
+        return value.GetProperty(name).GetInt32();
+    }
 }

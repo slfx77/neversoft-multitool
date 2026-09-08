@@ -46,7 +46,9 @@ internal static class NextGenLaterRevision
     ///     position/weight chain and topology before the scene is published.
     /// </summary>
     public static XbxScene ParseExactXenSkin(byte[] data, int scene)
-        => ParseExactSkin(data, scene, vram: null, XbxNativeSkinProfile.LaterXen);
+    {
+        return ParseExactSkin(data, scene, null, XbxNativeSkinProfile.LaterXen);
+    }
 
     /// <summary>
     ///     Strict descriptor-bearing Project 8 PlayStation 3 skin profile. Its
@@ -166,7 +168,7 @@ internal static class NextGenLaterRevision
             if (pointer == uint.MaxValue)
                 continue;
 
-            var descriptor = scene + (long)pointer;
+            var descriptor = scene + pointer;
             if (descriptor + LongBufferDescriptorSize > data.Length)
                 continue;
 
@@ -242,7 +244,7 @@ internal static class NextGenLaterRevision
         if (pointer is 0 or uint.MaxValue)
             throw new InvalidDataException("Later native skin mesh has no native vertex descriptor");
 
-        var descriptorOffset = scene + (long)pointer;
+        var descriptorOffset = scene + pointer;
         if (descriptorOffset > int.MaxValue || !descriptors.Contains((int)descriptorOffset))
             throw new InvalidDataException("Later native skin vertex descriptor does not resolve exactly");
 

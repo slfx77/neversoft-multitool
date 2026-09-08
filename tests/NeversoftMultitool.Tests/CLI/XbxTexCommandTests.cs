@@ -22,7 +22,7 @@ public sealed class XbxTexCommandTests
         File.WriteAllBytes(Path.Combine(input, "[good].img.xbx"), valid);
         File.WriteAllBytes(Path.Combine(input, "[bad].img.xbx"), valid[..^1]);
 
-        var result = XbxTexCommand.Execute(input, output, verbose: true, CancellationToken.None);
+        var result = XbxTexCommand.Execute(input, output, true, CancellationToken.None);
 
         Assert.Equal(1, result);
         var pngPath = Path.Combine(output, "[good].png");
@@ -34,7 +34,7 @@ public sealed class XbxTexCommandTests
         Assert.Equal(0, XbxTexCommand.Execute(
             Path.Combine(input, "[good].img.xbx"),
             validOnlyOutput,
-            verbose: true,
+            true,
             CancellationToken.None));
         Assert.True(File.Exists(Path.Combine(validOnlyOutput, "[good].png")));
     }
@@ -53,7 +53,7 @@ public sealed class XbxTexCommandTests
         File.WriteAllBytes(input, data);
 
         var result = XbxTexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None);
+            input, output, true, CancellationToken.None);
 
         Assert.Equal(1, result);
         Assert.Empty(Directory.EnumerateFiles(
@@ -71,7 +71,7 @@ public sealed class XbxTexCommandTests
         File.WriteAllBytes(input, data);
 
         var result = XbxTexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None);
+            input, output, true, CancellationToken.None);
 
         Assert.Equal(1, result);
         Assert.Empty(Directory.EnumerateFiles(
@@ -94,7 +94,7 @@ public sealed class XbxTexCommandTests
         File.WriteAllBytes(input, data);
 
         var result = XbxTexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None);
+            input, output, true, CancellationToken.None);
 
         Assert.Equal(0, result);
         Assert.Empty(Directory.EnumerateFiles(
@@ -119,7 +119,7 @@ public sealed class XbxTexCommandTests
 
         var relativeInput = Path.GetRelativePath(Directory.GetCurrentDirectory(), input);
         Assert.Equal(0, XbxTexCommand.Execute(
-            relativeInput, output, verbose: true, CancellationToken.None));
+            relativeInput, output, true, CancellationToken.None));
 
         var expected = new[]
         {
@@ -147,9 +147,9 @@ public sealed class XbxTexCommandTests
         Directory.CreateDirectory(empty);
 
         Assert.Equal(1, XbxTexCommand.Execute(
-            missing, missingOutput, verbose: true, CancellationToken.None));
+            missing, missingOutput, true, CancellationToken.None));
         Assert.Equal(0, XbxTexCommand.Execute(
-            empty, emptyOutput, verbose: true, CancellationToken.None));
+            empty, emptyOutput, true, CancellationToken.None));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
     }
@@ -166,7 +166,7 @@ public sealed class XbxTexCommandTests
         cancellationSource.Cancel();
 
         Assert.Throws<OperationCanceledException>(() => XbxTexCommand.Execute(
-            input, output, verbose: true, cancellationSource.Token));
+            input, output, true, cancellationSource.Token));
         Assert.Empty(Directory.EnumerateFiles(output, "*.png"));
     }
 
@@ -234,7 +234,7 @@ public sealed class XbxTexCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

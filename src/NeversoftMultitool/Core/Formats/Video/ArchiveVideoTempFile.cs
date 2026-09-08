@@ -17,6 +17,13 @@ internal sealed class ArchiveVideoTempFile : IDisposable
 
     public string Path { get; }
 
+    public void Dispose()
+    {
+        var directory = Interlocked.Exchange(ref _directory, null);
+        if (directory != null)
+            TryDeleteDirectory(directory);
+    }
+
     public static ArchiveVideoTempFile Write(string scope, string entryFileName, byte[] data)
     {
         if (string.IsNullOrWhiteSpace(scope) ||
@@ -59,19 +66,12 @@ internal sealed class ArchiveVideoTempFile : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        var directory = Interlocked.Exchange(ref _directory, null);
-        if (directory != null)
-            TryDeleteDirectory(directory);
-    }
-
     private static void TryDeleteDirectory(string directory)
     {
         try
         {
             if (Directory.Exists(directory))
-                Directory.Delete(directory, recursive: true);
+                Directory.Delete(directory, true);
         }
         catch
         {
@@ -97,6 +97,6 @@ internal sealed class ArchiveVideoTempFile : IDisposable
         return stem.Length == 4 &&
                (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
                 stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
-               (stem[3] is >= '1' and <= '9' or '¹' or '²' or '³');
+               stem[3] is >= '1' and <= '9' or '¹' or '²' or '³';
     }
 }

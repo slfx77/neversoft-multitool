@@ -15,14 +15,6 @@ public static class NgcTexFile
     private const int HeaderSize = 8;
     private const int EntrySize = 32;
 
-    private enum PixelLayout
-    {
-        Cmpr,
-        CmprPadded,
-        C8,
-        Rgba8
-    }
-
     public static Ps2TexResult Parse(string filePath)
     {
         try
@@ -42,7 +34,7 @@ public static class NgcTexFile
         {
             if (!TryReadEntryAt(data, 0, 0, out var bareEntry, out var bareError))
                 return Ps2TexResult.Fail(bareError);
-            return DecodeEntries(data, [bareEntry], usePaddingDimensions: true);
+            return DecodeEntries(data, [bareEntry], true);
         }
 
         if (!TryReadHeader(data, out var header, out var error))
@@ -61,7 +53,7 @@ public static class NgcTexFile
             entries.Add(entry);
         }
 
-        return DecodeEntries(data, entries, usePaddingDimensions: false);
+        return DecodeEntries(data, entries, false);
     }
 
     /// <summary>Returns true for a bare .img.ngc record (no dictionary header).</summary>
@@ -453,7 +445,7 @@ public static class NgcTexFile
             return false;
         }
 
-        var requiredMetadataSize = (long)metadataOffset + (long)textureCount * EntrySize;
+        var requiredMetadataSize = metadataOffset + (long)textureCount * EntrySize;
         if (requiredMetadataSize > data.Length)
         {
             error = "NGC TEX metadata table is truncated.";
@@ -480,7 +472,7 @@ public static class NgcTexFile
             return false;
         }
 
-        var offsetLong = (long)header.MetadataOffset + (long)index * EntrySize;
+        var offsetLong = header.MetadataOffset + (long)index * EntrySize;
         if (offsetLong > data.Length - EntrySize)
         {
             error = $"NGC TEX entry {index} is truncated.";
@@ -621,5 +613,13 @@ public static class NgcTexFile
         // (CMPR,4) or (RGBA8/C8,4). Rejecting other pairs prevents a familiar
         // GX format byte inside an unrelated 32-byte record from probing true.
         return (formatA, formatB) is (GxTfCmpr, 12) or (GxTfCmpr, 4) or (GxTfRgba8, 4);
+    }
+
+    private enum PixelLayout
+    {
+        Cmpr,
+        CmprPadded,
+        C8,
+        Rgba8
     }
 }

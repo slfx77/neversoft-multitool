@@ -69,7 +69,7 @@ public sealed class Thps4PcDatSceneFileTests(TestPaths paths)
     [Fact]
     public void Parse_CompactsOnlyVerticesReferencedByEachMesh()
     {
-        var scene = Thps4PcDatSceneFile.Parse(BuildScene(indices: [2, 0, 2]));
+        var scene = Thps4PcDatSceneFile.Parse(BuildScene([2, 0, 2]));
 
         var mesh = Assert.Single(Assert.Single(scene.Sectors).Meshes);
         Assert.Equal(2, mesh.Vertices.Length);
@@ -103,7 +103,7 @@ public sealed class Thps4PcDatSceneFileTests(TestPaths paths)
                 $"truncated prefix of {length} bytes was accepted");
         }
 
-        var invalidIndex = BuildScene(indices: [0, 1, 3]);
+        var invalidIndex = BuildScene([0, 1, 3]);
         Assert.False(Thps4PcDatSceneFile.TryParse(invalidIndex, out _, out var indexError));
         Assert.Contains("only 3 vertices", indexError, StringComparison.OrdinalIgnoreCase);
     }
@@ -436,12 +436,28 @@ public sealed class Thps4PcDatSceneFileTests(TestPaths paths)
     {
         public override string DisplayName => entryName;
         public override string EntryName => entryName;
-        public override byte[] ReadBytes() => data;
-        public override bool CompanionExists(string nameWithExtension) => false;
-        public override byte[]? TryReadCompanion(string nameWithExtension) => null;
+
+        public override byte[] ReadBytes()
+        {
+            return data;
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return false;
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return null;
+        }
+
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) => null;
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return null;
+        }
     }
 }

@@ -10,6 +10,7 @@ public sealed class ArchiveSourceRigCatalogTests(TestPaths paths)
 {
     private const string ThawGcBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const string Thug2Ps2Build =
         "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
 

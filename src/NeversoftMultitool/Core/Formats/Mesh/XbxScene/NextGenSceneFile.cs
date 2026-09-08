@@ -69,6 +69,11 @@ public static class NextGenSceneFile
     public static readonly string[] SupportedExtensions =
         [".skin.xen", ".mdl.xen", ".scn.xen", ".skin.ps3", ".mdl.ps3", ".scn.ps3"];
 
+    private static readonly (string Scene, string Vram)[] Ps3VramKinds =
+    [
+        (".skin.ps3", ".skiv.ps3"), (".mdl.ps3", ".mdv.ps3"), (".scn.ps3", ".scv.ps3")
+    ];
+
     /// <summary>
     ///     The repeating sentinel in the reserved header words, plus a big-endian
     ///     read of the header it introduces.
@@ -146,35 +151,36 @@ public static class NextGenSceneFile
         return null;
     }
 
-    private static readonly (string Scene, string Vram)[] Ps3VramKinds =
-    [
-        (".skin.ps3", ".skiv.ps3"), (".mdl.ps3", ".mdv.ps3"), (".scn.ps3", ".scv.ps3")
-    ];
-
     /// <summary>
     ///     True only for THAW's Xbox 360 skin filename. Content is still checked
     ///     independently before this name is allowed to authorize a Xen skeleton.
     /// </summary>
-    public static bool IsThawXenSkinFileName(string fileName) =>
-        fileName.EndsWith(".skin.xen", StringComparison.OrdinalIgnoreCase);
+    public static bool IsThawXenSkinFileName(string fileName)
+    {
+        return fileName.EndsWith(".skin.xen", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     ///     True only for a PlayStation 3 native-skin filename. Content and the
     ///     required VRAM companion are checked independently before this name may
     ///     authorize a PS3 skeleton.
     /// </summary>
-    public static bool IsLaterPs3SkinFileName(string fileName) =>
-        fileName.EndsWith(".skin.ps3", StringComparison.OrdinalIgnoreCase);
+    public static bool IsLaterPs3SkinFileName(string fileName)
+    {
+        return fileName.EndsWith(".skin.ps3", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     ///     The exact THAW CScene table layout, independently of a skin suffix or
     ///     the deeper per-mesh skin proof. This lets callers route a claimed THAW
     ///     skin into the strict parser without misclassifying later Xen revisions.
     /// </summary>
-    public static bool UsesThawSceneLayout(byte[] data) =>
-        IsNextGenScene(data)
-        && TryFindSceneOffset(data, out var scene)
-        && SceneLayout.TryResolve(data, scene, out _);
+    public static bool UsesThawSceneLayout(byte[] data)
+    {
+        return IsNextGenScene(data)
+               && TryFindSceneOffset(data, out var scene)
+               && SceneLayout.TryResolve(data, scene, out _);
+    }
 
     /// <summary>
     ///     Exact, fail-closed THAW Xbox 360 skin classifier. The suffix establishes
@@ -224,7 +230,7 @@ public static class NextGenSceneFile
             return true;
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException
-                                   or OverflowException or IndexOutOfRangeException)
+                                       or OverflowException or IndexOutOfRangeException)
         {
             return false;
         }
@@ -247,7 +253,7 @@ public static class NextGenSceneFile
             return true;
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException
-                                   or OverflowException or IndexOutOfRangeException)
+                                       or OverflowException or IndexOutOfRangeException)
         {
             return false;
         }
@@ -276,8 +282,8 @@ public static class NextGenSceneFile
                 data,
                 scene,
                 layout,
-                requireThawSkin: true,
-                exactMaterials: materials);
+                true,
+                materials);
         }
         catch (OverflowException ex)
         {
@@ -328,7 +334,8 @@ public static class NextGenSceneFile
 
             var scene = FindSceneOffset(data);
             if (SceneLayout.TryResolve(data, scene, out _))
-                throw new InvalidDataException("The file uses THAW's Xbox 360 scene layout, not the later PS3 skin layout");
+                throw new InvalidDataException(
+                    "The file uses THAW's Xbox 360 scene layout, not the later PS3 skin layout");
 
             return NextGenLaterRevision.ParseExactPs3Skin(data, scene, vram);
         }
@@ -354,8 +361,8 @@ public static class NextGenSceneFile
             data,
             scene,
             layout,
-            requireThawSkin: HasSkinnedSector(data, layout),
-            exactMaterials: null);
+            HasSkinnedSector(data, layout),
+            null);
     }
 
     private static bool HasSkinnedSector(byte[] data, SceneLayout layout)
@@ -385,6 +392,7 @@ public static class NextGenSceneFile
             foreach (var material in exactMaterials)
                 materials.Add(material.Checksum, material);
         }
+
         long meshIndex = 0;
         long parsedMeshCount = 0;
 
@@ -406,7 +414,7 @@ public static class NextGenSceneFile
             var meshes = new XbxMesh[meshCount];
             for (var m = 0; m < meshCount; m++)
             {
-                var meshRecord = (long)layout.MeshTable
+                var meshRecord = layout.MeshTable
                                  + SMeshRecordSize * (meshIndex + m);
                 RequireRange(data.Length, meshRecord, SMeshRecordSize, "next-gen sMesh");
                 meshes[m] = ReadMesh(
@@ -476,7 +484,7 @@ public static class NextGenSceneFile
 
         var listSize = ReadUInt32(data, listOffset + 4);
         var expectedListSize = checked(
-            (long)ThawV3MaterialHeaderSize + (long)materialCount * ThawV3MaterialRecordSize);
+            ThawV3MaterialHeaderSize + (long)materialCount * ThawV3MaterialRecordSize);
         if (listSize != expectedListSize)
         {
             throw new InvalidDataException(
@@ -1063,6 +1071,66 @@ public static class NextGenSceneFile
         return v.LengthSquared() > 0 ? Vector3.Normalize(v) : Vector3.UnitY;
     }
 
+    // ── Big-endian primitives ───────────────────────────────────────────────
+
+    private static void RequireRange(int length, long offset, long size, string what)
+    {
+        if (offset < 0 || size < 0 || offset > length || size > length - offset)
+            throw new InvalidDataException($"{what} lies outside the file");
+    }
+
+    private static int ResolvePointer(
+        int length,
+        int scene,
+        uint pointer,
+        int prefix,
+        long size,
+        string what)
+    {
+        if (pointer is 0 or uint.MaxValue)
+            throw new InvalidDataException($"{what} pointer is missing");
+
+        var offset = scene + pointer + prefix;
+        RequireRange(length, offset, size, what);
+        return checked((int)offset);
+    }
+
+    private static bool IsFinite(Vector3 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    }
+
+    private static bool IsFinite(Vector4 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y)
+                                       && float.IsFinite(value.Z) && float.IsFinite(value.W);
+    }
+
+    private static uint ReadUInt32(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadUInt32BigEndian(d.AsSpan(o));
+    }
+
+    private static int ReadInt32(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadInt32BigEndian(d.AsSpan(o));
+    }
+
+    private static ushort ReadUInt16(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadUInt16BigEndian(d.AsSpan(o));
+    }
+
+    private static float ReadSingle(byte[] d, int o)
+    {
+        return BinaryPrimitives.ReadSingleBigEndian(d.AsSpan(o));
+    }
+
+    private static Vector3 ReadVec3(byte[] d, int o)
+    {
+        return new Vector3(ReadSingle(d, o), ReadSingle(d, o + 4), ReadSingle(d, o + 8));
+    }
+
     /// <summary>
     ///     The four bytes at sMesh+0x18 state where the non-position components
     ///     live inside the vertex, so the layout is read from the file rather than
@@ -1120,61 +1188,5 @@ public static class NextGenSceneFile
                 checked((int)meshTable));
             return true;
         }
-    }
-
-    // ── Big-endian primitives ───────────────────────────────────────────────
-
-    private static void RequireRange(int length, long offset, long size, string what)
-    {
-        if (offset < 0 || size < 0 || offset > length || size > length - offset)
-            throw new InvalidDataException($"{what} lies outside the file");
-    }
-
-    private static int ResolvePointer(
-        int length,
-        int scene,
-        uint pointer,
-        int prefix,
-        long size,
-        string what)
-    {
-        if (pointer is 0 or uint.MaxValue)
-            throw new InvalidDataException($"{what} pointer is missing");
-
-        var offset = (long)scene + pointer + prefix;
-        RequireRange(length, offset, size, what);
-        return checked((int)offset);
-    }
-
-    private static bool IsFinite(Vector3 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
-
-    private static bool IsFinite(Vector4 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y)
-        && float.IsFinite(value.Z) && float.IsFinite(value.W);
-
-    private static uint ReadUInt32(byte[] d, int o)
-    {
-        return BinaryPrimitives.ReadUInt32BigEndian(d.AsSpan(o));
-    }
-
-    private static int ReadInt32(byte[] d, int o)
-    {
-        return BinaryPrimitives.ReadInt32BigEndian(d.AsSpan(o));
-    }
-
-    private static ushort ReadUInt16(byte[] d, int o)
-    {
-        return BinaryPrimitives.ReadUInt16BigEndian(d.AsSpan(o));
-    }
-
-    private static float ReadSingle(byte[] d, int o)
-    {
-        return BinaryPrimitives.ReadSingleBigEndian(d.AsSpan(o));
-    }
-
-    private static Vector3 ReadVec3(byte[] d, int o)
-    {
-        return new Vector3(ReadSingle(d, o), ReadSingle(d, o + 4), ReadSingle(d, o + 8));
     }
 }

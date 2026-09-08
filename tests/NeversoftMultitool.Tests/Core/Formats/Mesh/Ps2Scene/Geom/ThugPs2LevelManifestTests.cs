@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Qb;
@@ -13,6 +12,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 {
     private const string Build = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
     private const string SceneSuffix = ".geom.ps2";
+
     private static readonly string[] ExpectedArchiveOwners =
     [
         "NJ", "NY", "FL", "SD", "HI", "VC", "SJ", "RU", "SE",
@@ -149,14 +149,14 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 var actual = ThugPs2LevelManifest.ReadRawPackagedTexture(
                     composition,
                     "NJ",
-                    isNetworkAsset: false,
+                    false,
                     out var selectedName,
                     TestContext.Current.CancellationToken);
                 Assert.Equal(expected, actual);
                 Assert.Equal(
                     "pre/NJscn.pre::levels/NJ/NJ.tex.ps2",
                     NormalizeArchivePath(selectedName!),
-                    ignoreCase: true);
+                    true);
             });
 
         WithSyntheticArchive(
@@ -169,7 +169,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 ThugPs2LevelManifest.ReadRawPackagedTexture(
                     composition,
                     "NJ",
-                    isNetworkAsset: false,
+                    false,
                     out _,
                     TestContext.Current.CancellationToken)));
 
@@ -182,7 +182,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 ThugPs2LevelManifest.ReadRawPackagedTexture(
                     composition,
                     "NJ",
-                    isNetworkAsset: false,
+                    false,
                     out _,
                     TestContext.Current.CancellationToken)));
 
@@ -196,7 +196,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 Assert.Null(ThugPs2LevelManifest.ReadRawPackagedTexture(
                     composition,
                     "NJ",
-                    isNetworkAsset: false,
+                    false,
                     out var selectedName,
                     TestContext.Current.CancellationToken));
                 Assert.Null(selectedName);
@@ -326,6 +326,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             if (candidate.Ownership!.SkyScenePath != null)
                 composedTriangles += CountStandaloneTriangles(candidate.Ownership.SkyScenePath);
         }
+
         Assert.Equal(1_481_704, composedTriangles);
     }
 
@@ -420,7 +421,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 
             if (level.Equals("TestLevel", StringComparison.OrdinalIgnoreCase))
             {
-                Assert.Equal("Green_Sky", ownership.ManifestEntry.SkyName, ignoreCase: true);
+                Assert.Equal("Green_Sky", ownership.ManifestEntry.SkyName, true);
                 Assert.Null(ownership.SkyTexturePath);
                 return;
             }
@@ -453,11 +454,11 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             Assert.Equal(
                 "TestLevel",
                 candidate.Ownership!.ManifestEntry.LevelName,
-                ignoreCase: true);
+                true);
             Assert.Equal(
                 "Green_Sky",
                 candidate.Ownership.ManifestEntry.SkyName,
-                ignoreCase: true);
+                true);
         });
 
         using var cancelled = new CancellationTokenSource();
@@ -522,6 +523,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 relevantPaths.Add($"pre/{owner}scn{net}.pre");
                 relevantPaths.Add($"pre/{owner}col{net}.pre");
             }
+
             Assert.Equal(131, relevantPaths.Count);
 
             var skate5Root = Directory.GetParent(levelsRoot)!.FullName;
@@ -542,6 +544,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 Assert.Equal(File.ReadAllBytes(loosePath!), archiveBytes);
                 relevantBytes += archiveBytes.Length;
             }
+
             Assert.Equal(148_108_989, relevantBytes);
 
             var dictionaries = 0;
@@ -717,8 +720,10 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
         return Path.Combine(skate5Root.FullName, "Levels");
     }
 
-    private static string GetBuildRoot(string manifest) =>
-        Directory.GetParent(manifest)!.Parent!.Parent!.Parent!.FullName;
+    private static string GetBuildRoot(string manifest)
+    {
+        return Directory.GetParent(manifest)!.Parent!.Parent!.Parent!.FullName;
+    }
 
     private static bool IsDirectLevelScene(string value)
     {
@@ -729,17 +734,23 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                && parts[2].EndsWith(SceneSuffix, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string NormalizeArchivePath(string value) =>
-        value.Replace('\\', '/').Trim('/');
+    private static string NormalizeArchivePath(string value)
+    {
+        return value.Replace('\\', '/').Trim('/');
+    }
 
-    private static string[] FindScenes(string levelsRoot) =>
-        Directory.EnumerateFiles(levelsRoot, "*", SearchOption.AllDirectories)
+    private static string[] FindScenes(string levelsRoot)
+    {
+        return Directory.EnumerateFiles(levelsRoot, "*", SearchOption.AllDirectories)
             .Where(static path => path.EndsWith(SceneSuffix, StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
 
-    private static int CountStandaloneTriangles(string path) =>
-        BuildStandaloneDocument(path).TriangleCount;
+    private static int CountStandaloneTriangles(string path)
+    {
+        return BuildStandaloneDocument(path).TriangleCount;
+    }
 
     private static ModelDocument BuildStandaloneDocument(string path)
     {
@@ -776,31 +787,39 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static string StripNetworkSuffix(string stem) =>
-        stem.EndsWith("_net", StringComparison.OrdinalIgnoreCase)
+    private static string StripNetworkSuffix(string stem)
+    {
+        return stem.EndsWith("_net", StringComparison.OrdinalIgnoreCase)
             ? stem[..^4]
             : stem;
+    }
 
     private static string PackagedTexture(
         string owner,
         bool networkPackage,
         string asset,
-        bool networkTexture) =>
-        ($"Pre/{owner}scn{(networkPackage ? "_NET" : string.Empty)}"
-         + $"/Levels/{asset}/{asset}{(networkTexture ? "_net" : string.Empty)}.tex.ps2")
+        bool networkTexture)
+    {
+        return ($"Pre/{owner}scn{(networkPackage ? "_NET" : string.Empty)}"
+                + $"/Levels/{asset}/{asset}{(networkTexture ? "_net" : string.Empty)}.tex.ps2")
             .ToLowerInvariant();
+    }
 
-    private static string RelativeTexturePath(string skate5Root, string texturePath) =>
-        Path.GetRelativePath(skate5Root, texturePath)
+    private static string RelativeTexturePath(string skate5Root, string texturePath)
+    {
+        return Path.GetRelativePath(skate5Root, texturePath)
             .Replace('\\', '/')
             .ToLowerInvariant();
+    }
 
     private static string Map(
         string structure,
         string level,
         string? sky,
-        string? shell) =>
-        $"{structure}|{level}|{sky ?? "-"}|{shell ?? "-"}";
+        string? shell)
+    {
+        return $"{structure}|{level}|{sky ?? "-"}|{shell ?? "-"}";
+    }
 
     private static void WithSyntheticArchive(
         IReadOnlyList<(string Name, byte[] Data)> entries,
@@ -814,7 +833,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             var wadPath = Path.Combine(tempDirectory, "SKATE5.WAD");
             using (var wad = new MemoryStream())
             using (var hed = new MemoryStream())
-            using (var writer = new BinaryWriter(hed, Encoding.ASCII, leaveOpen: true))
+            using (var writer = new BinaryWriter(hed, Encoding.ASCII, true))
             {
                 foreach (var (name, data) in entries)
                 {
@@ -847,26 +866,26 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 mainSource,
                 TestContext.Current.CancellationToken));
             var manifestEntry = new ThugPs2LevelManifest.Entry(
-                StructureChecksum: 1,
-                StructureName: "Level_NJ",
-                LoadScriptChecksum: 2,
-                LoadScriptName: "Load_NJ",
-                LevelName: "NJ",
-                SkyName: null,
-                OuterShellName: null);
+                1,
+                "Level_NJ",
+                2,
+                "Load_NJ",
+                "NJ",
+                null,
+                null);
             assertion(new ThugPs2LevelManifest.Resolved(
                 manifestEntry,
-                ManifestPath: "scripts/game/levels.qb",
-                LevelScenePath: "levels/NJ/NJ.geom.ps2",
-                SkyScenePath: null,
-                OuterShellScenePath: null,
-                LevelTexturePath: null,
-                SkyTexturePath: null,
-                OuterShellTexturePath: null,
-                IsNetworkVariant: false,
-                LevelSource: mainSource,
-                SkySource: null,
-                OuterShellSource: null));
+                "scripts/game/levels.qb",
+                "levels/NJ/NJ.geom.ps2",
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                mainSource,
+                null,
+                null));
         }
         finally
         {
@@ -874,7 +893,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(tempDirectory))
-                    Directory.Delete(tempDirectory, recursive: true);
+                    Directory.Delete(tempDirectory, true);
             }
             catch
             {
@@ -886,7 +905,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
     private static byte[] BuildPlainPre(params (string Name, byte[] Data)[] entries)
     {
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
         writer.Write(checked((uint)entries.Length));
         foreach (var (name, data) in entries)
         {
@@ -918,13 +937,19 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             return checksum;
         }
 
-        QbToken Name(string name) => new()
+        QbToken Name(string name)
         {
-            Type = QbTokenType.Name,
-            NameChecksum = Key(name)
-        };
+            return new QbToken
+            {
+                Type = QbTokenType.Name,
+                NameChecksum = Key(name)
+            };
+        }
 
-        static QbToken Token(QbTokenType type) => new() { Type = type };
+        static QbToken Token(QbTokenType type)
+        {
+            return new QbToken { Type = type };
+        }
 
         void AddLine(params QbToken[] line)
         {
@@ -962,15 +987,19 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             });
         }
 
-        void AddNameField(string field, string value) =>
+        void AddNameField(string field, string value)
+        {
             AddLine(Name(field), Token(QbTokenType.Equals), Name(value));
+        }
 
-        void AddStringField(string field, string value) =>
+        void AddStringField(string field, string value)
+        {
             AddLine(Name(field), Token(QbTokenType.Equals), new QbToken
             {
                 Type = QbTokenType.String,
                 StringValue = value
             });
+        }
 
         AddScript("load_level", () =>
         {

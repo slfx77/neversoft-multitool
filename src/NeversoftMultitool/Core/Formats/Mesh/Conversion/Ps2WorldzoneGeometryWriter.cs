@@ -63,8 +63,10 @@ internal static class Ps2WorldzoneGeometryWriter
                         .ToList()));
             }
 
-            Ps2WorldzoneNodeGates? GateFor(Ps2GeomLeaf leaf) =>
-                leaf.Checksum != 0 && nodeGates.TryGetValue(leaf.Checksum, out var gate) ? gate : null;
+            Ps2WorldzoneNodeGates? GateFor(Ps2GeomLeaf leaf)
+            {
+                return leaf.Checksum != 0 && nodeGates.TryGetValue(leaf.Checksum, out var gate) ? gate : null;
+            }
 
             // The engine's load-state rule (cfuncs.cpp:6276-6281): a sector
             // without CreatedAtStart is inactive until a script activates it.
@@ -86,6 +88,7 @@ internal static class Ps2WorldzoneGeometryWriter
                     ? null
                     : "time_of_day_night_overlay";
             }
+
             var mdlEntries = typedEntries
                 .Where(static entry => entry.TypeHash is
                     Ps2WorldzoneDetection.WorldzoneMdlTypeHash or
@@ -484,7 +487,8 @@ internal static class Ps2WorldzoneGeometryWriter
                 if (debugCollector != null && ownsLeaf(leaf))
                 {
                     var (skipMin, skipMax) = ComputeBbox(leaf.Vertices);
-                    var reason = leaf.Vertices.Length < 3 ? "too_few_vertices"
+                    var reason = leaf.Vertices.Length < 3
+                        ? "too_few_vertices"
                         : exclusionReason ?? "geometric_quarantine";
                     debugCollector.AddRejection(new Ps2GeomLeafRejection(
                         mdlName, "writer", reason, leafIndex,

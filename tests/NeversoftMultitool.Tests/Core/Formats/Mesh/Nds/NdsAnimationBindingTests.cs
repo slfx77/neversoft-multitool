@@ -8,12 +8,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 
 /// <summary>
 ///     Pins how Downhill Jam and Proving Ground bind a model to its clip.
-///
 ///     Those two carts give a model ONE clip under a single opaque id, and that id
 ///     is recoverable no other way: it hashes onto no authored name and coincides
 ///     with no geometry id. The code that asks for the file holds it inside the
 ///     record that also carries the geometry pair, three and two words ahead.
-///
 ///     What makes that a measurement rather than a pattern-match is the shape of the
 ///     result — a bijection, every id used, every id landing on a pair the container
 ///     really holds — against a control of values drawn from the same word pool,

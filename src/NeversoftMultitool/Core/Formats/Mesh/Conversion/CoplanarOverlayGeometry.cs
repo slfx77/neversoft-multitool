@@ -50,7 +50,6 @@ internal static class CoplanarOverlayGeometry
     /// <summary>
     ///     Exact shared area of two coplanar faces, as a fraction of the smaller
     ///     one (0 when they only touch along an edge or a corner).
-    ///
     ///     Both faces decompose into the SAME two triangles the renderer draws
     ///     — (0,2,1) and (1,2,3) in PSX strip order — and the shared area is the
     ///     sum over triangle pairs. Clipping the quad as one polygon is invalid:
@@ -61,7 +60,6 @@ internal static class CoplanarOverlayGeometry
     ///     implementation asserted convexity without establishing it).
     ///     Triangles are convex and planar by construction, so the precondition
     ///     now holds for every face the format can express.
-    ///
     ///     A three-point face (every N64 face, and PSX triangles) takes the
     ///     first branch of <see cref="ProjectRenderedTriangles" /> alone, and
     ///     <see cref="EnsureCounterClockwise" /> normalises orientation before
@@ -283,7 +281,7 @@ internal static class CoplanarOverlayGeometry
         {
             0 => new Vector2(point.Y, point.Z),
             1 => new Vector2(point.X, point.Z),
-            _ => new Vector2(point.X, point.Y),
+            _ => new Vector2(point.X, point.Y)
         };
     }
 }

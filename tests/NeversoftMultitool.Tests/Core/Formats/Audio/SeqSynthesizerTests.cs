@@ -62,7 +62,7 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         // slots in ascending order — Apocalypse's music banks use slots
         // 60..75, so slot-indexed tone reads (valid for SFX banks whose used
         // slots are 0..N-1) find nothing.
-        var vab = VabProgramSet.Parse(BuildVab(programSlot: 60));
+        var vab = VabProgramSet.Parse(BuildVab(60));
 
         Assert.NotNull(vab);
         Assert.Equal(1, vab!.ProgramCount);
@@ -85,7 +85,7 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
     [Fact]
     public void Render_OneNote_ProducesAudioAtTheCommandedPitch()
     {
-        var vab = VabProgramSet.Parse(BuildVab(programSlot: 60))!;
+        var vab = VabProgramSet.Parse(BuildVab(60))!;
         // One note a full octave above the tone centre, held one beat.
         var seq = SeqFile.Parse(BuildSeq(
         [
@@ -111,11 +111,11 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         var end = (int)(0.4 * SeqSynthesizer.OutputSampleRate) * 2;
         for (var i = start + 2; i < end; i += 2)
         {
-            if (pcm[i] != 0 && pcm[i - 2] != 0 && (pcm[i] > 0) != (pcm[i - 2] > 0))
+            if (pcm[i] != 0 && pcm[i - 2] != 0 && pcm[i] > 0 != pcm[i - 2] > 0)
                 flips++;
         }
 
-        var measuredPeriod = (0.3 * SeqSynthesizer.OutputSampleRate) / (flips / 2.0);
+        var measuredPeriod = 0.3 * SeqSynthesizer.OutputSampleRate / (flips / 2.0);
         Assert.InRange(measuredPeriod, 26.5, 29.5);
 
         // And it must actually be audible.
@@ -129,7 +129,7 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
     [Fact]
     public void Render_NoteOutsideEveryToneRange_IsSilentButStillRenders()
     {
-        var vab = VabProgramSet.Parse(BuildVab(programSlot: 60, minNote: 70, maxNote: 80))!;
+        var vab = VabProgramSet.Parse(BuildVab(60, 70, 80))!;
         var seq = SeqFile.Parse(BuildSeq(
         [
             0x00, 0xC0, 60,
@@ -225,24 +225,6 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         Assert.Equal(22, other);
     }
 
-    private sealed class TempDirectory : IDisposable
-    {
-        public TempDirectory()
-        {
-            Path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(), $"nmt-seq-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
-        }
-
-        public string Path { get; }
-
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
-        }
-    }
-
     // ------------------------------------------------------------ fixtures
 
     private static byte[] BuildSeq(byte[] events)
@@ -313,5 +295,23 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         for (var i = 18; i < 32; i++)
             data[i] = 0x99; // -7 nibbles
         return data;
+    }
+
+    private sealed class TempDirectory : IDisposable
+    {
+        public TempDirectory()
+        {
+            Path = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(), $"nmt-seq-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(Path);
+        }
+
+        public string Path { get; }
+
+        public void Dispose()
+        {
+            if (Directory.Exists(Path))
+                Directory.Delete(Path, true);
+        }
     }
 }

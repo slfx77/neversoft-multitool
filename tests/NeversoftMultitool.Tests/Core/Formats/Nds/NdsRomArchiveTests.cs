@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using System.Text;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
-using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Nds;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Nds;
@@ -22,6 +21,11 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
     private const string DhjRom = "Tony Hawk's Downhill Jam (USA).nds";
     private const string PgBuild = "Tony Hawk's Proving Ground (2007-10-15, DS - Final)";
     private const string PgRom = "Tony Hawk's Proving Ground (USA).nds";
+
+    // ---- synthetic minimal NDS ROM -----------------------------------------
+
+    private static readonly byte[] RootTextBytes = Encoding.ASCII.GetBytes("root file contents");
+    private static readonly byte[] ChildBinBytes = [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03, 0x04];
 
     [Fact]
     public void GetFileList_SyntheticRom_ResolvesNitroTreeAndSystemFiles()
@@ -133,7 +137,10 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
         Assert.Equal(gfcSha, Sha(fs.ReadEntry(gfc)));
     }
 
-    private static string Sha(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+    private static string Sha(byte[] data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 
     private static string WriteTemp(byte[] rom, out string path)
     {
@@ -141,11 +148,6 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
         File.WriteAllBytes(path, rom);
         return path;
     }
-
-    // ---- synthetic minimal NDS ROM -----------------------------------------
-
-    private static readonly byte[] RootTextBytes = Encoding.ASCII.GetBytes("root file contents");
-    private static readonly byte[] ChildBinBytes = [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03, 0x04];
 
     private static byte[] BuildSyntheticRom()
     {
@@ -173,7 +175,7 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
         // no overlays
 
         // FAT: file 0 = root.txt, file 1 = child.bin
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fatOff), (uint)rootDataOff);
+        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fatOff), rootDataOff);
         BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fatOff + 4), (uint)(rootDataOff + RootTextBytes.Length));
         BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fatOff + 8), (uint)childDataOff);
         BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fatOff + 12), (uint)(childDataOff + ChildBinBytes.Length));
@@ -208,8 +210,11 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
         return rom;
     }
 
-    private static int RootSubTableLength() =>
-        1 + "root.txt".Length + 1 + "sub".Length + 2 + 1; // file, dir(+childId), terminator
+    private static int RootSubTableLength()
+    {
+        return 1 + "root.txt".Length + 1 + "sub".Length + 2 + 1;
+        // file, dir(+childId), terminator
+    }
 
     private static void WriteFileEntry(byte[] rom, ref int p, string name)
     {
@@ -229,8 +234,8 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
 
     private static void WriteBlock(byte[] rom, int fieldOffset, uint romOff, uint size)
     {
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fieldOffset), romOff);      // rom offset
-        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fieldOffset + 0xC), size);  // size
+        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fieldOffset), romOff); // rom offset
+        BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(fieldOffset + 0xC), size); // size
     }
 
     private static void FixHeaderCrc(byte[] rom)

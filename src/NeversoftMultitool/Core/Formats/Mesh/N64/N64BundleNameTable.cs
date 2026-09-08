@@ -52,8 +52,6 @@ internal static class N64BundleNameTable
 
     private const string NameSuffix = ".psx";
 
-    internal readonly record struct Entry(string Name, int Slot);
-
     /// <summary>
     ///     Reads the array, returning slot → name for slots the array names
     ///     UNIQUELY. Empty when the boot image carries no single unambiguous
@@ -145,4 +143,6 @@ internal static class N64BundleNameTable
 
         return entries;
     }
+
+    internal readonly record struct Entry(string Name, int Slot);
 }

@@ -20,13 +20,12 @@ public sealed class PsxLibraryLookupPayloadValidationTests
     {
         var data = BuildSingleTextureLibrary(
             paletteSize,
-            payloadLength: expectedPayloadLength - 1,
+            expectedPayloadLength - 1,
             width,
             height,
             declaredSize: (uint)expectedPayloadLength);
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => PsxLibrary.EnumerateTextures(data));
+        var exception = Assert.Throws<InvalidDataException>(() => PsxLibrary.EnumerateTextures(data));
 
         Assert.Equal(
             $"PSX texture payload is truncated: expected {expectedPayloadLength} bytes, " +
@@ -65,7 +64,7 @@ public sealed class PsxLibraryLookupPayloadValidationTests
     public void EnumerateTextures_UnknownPaletteSize_RemainsListed()
     {
         const uint unknownPaletteSize = 12345;
-        var data = BuildSingleTextureLibrary(unknownPaletteSize, payloadLength: 0);
+        var data = BuildSingleTextureLibrary(unknownPaletteSize, 0);
 
         var texture = Assert.Single(PsxLibrary.EnumerateTextures(data));
 
@@ -78,11 +77,11 @@ public sealed class PsxLibraryLookupPayloadValidationTests
     {
         var data = BuildSingleTextureLibrary(
             65536,
-            payloadLength: 8,
-            width: 2,
-            height: 2,
-            pixelFormat: UnsupportedPixelFormat,
-            declaredSize: 8);
+            8,
+            2,
+            2,
+            UnsupportedPixelFormat,
+            8);
 
         var texture = Assert.Single(PsxLibrary.EnumerateTextures(data));
 
@@ -108,7 +107,7 @@ public sealed class PsxLibraryLookupPayloadValidationTests
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
 
-        WriteLibraryPrefix(writer, textureNameCount: 1);
+        WriteLibraryPrefix(writer, 1);
         writer.Write(NameHash);
         writer.Write(0u); // 4-bit palette count
         writer.Write(0u); // 8-bit palette count
@@ -138,7 +137,7 @@ public sealed class PsxLibraryLookupPayloadValidationTests
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
 
-        WriteLibraryPrefix(writer, textureNameCount: 0);
+        WriteLibraryPrefix(writer, 0);
         writer.Write(0u); // 4-bit palette count
         writer.Write(0u); // 8-bit palette count
         writer.Write(0u); // physical texture count

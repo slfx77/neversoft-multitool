@@ -103,10 +103,9 @@ public static class Program
         NdsMeshCommand.Create
     ];
 
-    private static readonly Lazy<HashSet<string>> CliCommandNames = new(
-        static () => CliCommandFactories
-            .Select(static factory => factory().Name)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase));
+    private static readonly Lazy<HashSet<string>> CliCommandNames = new(static () => CliCommandFactories
+        .Select(static factory => factory().Name)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase));
 
     [STAThread]
     public static int Main(string[] args)

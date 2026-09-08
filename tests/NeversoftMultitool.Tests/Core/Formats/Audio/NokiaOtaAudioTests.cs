@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
@@ -73,7 +74,8 @@ public sealed class NokiaOtaAudioTests
         var first = pcm.AsSpan(0, 10584);
         var positiveCrossings = 0;
         for (var i = 1; i < first.Length; i++)
-            if (first[i - 1] <= 0 && first[i] > 0) positiveCrossings++;
+            if (first[i - 1] <= 0 && first[i] > 0)
+                positiveCrossings++;
         Assert.InRange(positiveCrossings, 211, 212); // 440 Hz for 0.48 seconds
         Assert.InRange(first.ToArray().Max(), (short)11990, (short)12000);
         Assert.Equal(5292, timeline.Notes[3].AudibleFrames);
@@ -103,6 +105,7 @@ public sealed class NokiaOtaAudioTests
             Assert.Null(NokiaOtaAudio.Probe(data));
             Assert.False(NokiaOtaAudio.ConvertToWav(data, "bad", temp.Path).Success);
         }
+
         Assert.Empty(Directory.GetFiles(temp.Path));
     }
 
@@ -188,17 +191,19 @@ public sealed class NokiaOtaAudioTests
     {
         using var temp = new MobileAudioTempDirectory();
         var source = Path.Combine(temp.Path, "source.jar");
-        using (var archive = System.IO.Compression.ZipFile.Open(source, System.IO.Compression.ZipArchiveMode.Create))
+        using (var archive = ZipFile.Open(source, ZipArchiveMode.Create))
         {
             using (var manifest = new StreamWriter(archive.CreateEntry("META-INF/MANIFEST.MF").Open()))
                 manifest.Write("Manifest-Version: 1.0\r\nMIDlet-Name: Tone\r\n\r\n");
             using var stream = archive.CreateEntry("tone.ott").Open();
             stream.Write(Tone(Note(10, 2)));
         }
+
         var backend = Assert.IsType<ArchiveAssetBackend>(ArchiveAssetBackend.TryOpen(source));
         using (backend.FileSystem)
         {
-            var entry = new ArchiveAssetSource(backend, Assert.Single(backend.Entries.Where(item => item.Name == "tone.ott")));
+            var entry = new ArchiveAssetSource(backend,
+                Assert.Single(backend.Entries.Where(item => item.Name == "tone.ott")));
             var destination = Path.Combine(temp.Path, "out", "tone.wav");
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(source, destination);
@@ -223,11 +228,26 @@ public sealed class NokiaOtaAudioTests
         Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(output, "bad.wav")));
     }
 
-    private static string Value(int op, int value, int width) => B(op, 3) + B(value, width);
-    private static string Note(int note, int duration, int modifier = 0) =>
-        B(1, 3) + B(note, 4) + B(duration, 3) + B(modifier, 2);
-    private static string B(int value, int width) => Convert.ToString(value, 2).PadLeft(width, '0');
-    private static byte[] Tone(params string[] instructions) => Patterns((0, 0, instructions));
+    private static string Value(int op, int value, int width)
+    {
+        return B(op, 3) + B(value, width);
+    }
+
+    private static string Note(int note, int duration, int modifier = 0)
+    {
+        return B(1, 3) + B(note, 4) + B(duration, 3) + B(modifier, 2);
+    }
+
+    private static string B(int value, int width)
+    {
+        return Convert.ToString(value, 2).PadLeft(width, '0');
+    }
+
+    private static byte[] Tone(params string[] instructions)
+    {
+        return Patterns((0, 0, instructions));
+    }
+
     private static byte[] Patterns(params (int Id, int Repeats, string[] Instructions)[] patterns)
     {
         var bits = B(2, 8) + B(0x25, 7) + "0" + B(0x1d, 7) + B(1, 3) + B(0, 4) + B(patterns.Length, 8);

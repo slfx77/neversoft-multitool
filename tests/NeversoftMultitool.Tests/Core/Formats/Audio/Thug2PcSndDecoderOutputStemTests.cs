@@ -1,3 +1,4 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats.Audio;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
@@ -38,7 +39,7 @@ public sealed class Thug2PcSndDecoderOutputStemTests
         finally
         {
             if (Directory.Exists(tempRoot))
-                Directory.Delete(tempRoot, recursive: true);
+                Directory.Delete(tempRoot, true);
         }
     }
 
@@ -67,7 +68,7 @@ public sealed class Thug2PcSndDecoderOutputStemTests
         finally
         {
             if (Directory.Exists(tempRoot))
-                Directory.Delete(tempRoot, recursive: true);
+                Directory.Delete(tempRoot, true);
         }
     }
 
@@ -92,7 +93,7 @@ public sealed class Thug2PcSndDecoderOutputStemTests
         finally
         {
             if (Directory.Exists(outputDirectory))
-                Directory.Delete(outputDirectory, recursive: true);
+                Directory.Delete(outputDirectory, true);
         }
     }
 
@@ -102,7 +103,7 @@ public sealed class Thug2PcSndDecoderOutputStemTests
         const int decodedBytes = 4;
 
         using var body = new MemoryStream();
-        using (var writer = new BinaryWriter(body, System.Text.Encoding.UTF8, leaveOpen: true))
+        using (var writer = new BinaryWriter(body, Encoding.UTF8, true))
         {
             writer.Write("fmt "u8);
             writer.Write(16);
@@ -119,7 +120,7 @@ public sealed class Thug2PcSndDecoderOutputStemTests
         }
 
         using var file = new MemoryStream();
-        using (var writer = new BinaryWriter(file, System.Text.Encoding.UTF8, leaveOpen: true))
+        using (var writer = new BinaryWriter(file, Encoding.UTF8, true))
         {
             writer.Write("RIFF"u8);
             writer.Write(decodedBytes + 36);

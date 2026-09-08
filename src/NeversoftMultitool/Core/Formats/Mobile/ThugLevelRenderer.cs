@@ -1,9 +1,9 @@
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>
-/// Authored Screen scene preview. Tile/parallax drawing and sprite projection
-/// follow the Java renderer; gameplay, collision-selected split sprites and
-/// generated shadows are not simulated. Tick means an isolated h(int) call.
+///     Authored Screen scene preview. Tile/parallax drawing and sprite projection
+///     follow the Java renderer; gameplay, collision-selected split sprites and
+///     generated shadows are not simulated. Tick means an isolated h(int) call.
 /// </summary>
 public static class ThugLevelRenderer
 {
@@ -24,6 +24,7 @@ public static class ThugLevelRenderer
                 sheet.Pixels.AsSpan(source, 32).CopyTo(output.AsSpan((y * level.PixelWidth + x) * 4, 32));
             }
         }
+
         return output;
     }
 
@@ -53,6 +54,7 @@ public static class ThugLevelRenderer
                 image.Pixels.AsSpan((sourceY * image.Width + sourceX) * 4, 4).CopyTo(output.AsSpan(destination, 4));
             }
         }
+
         return output;
     }
 
@@ -67,9 +69,11 @@ public static class ThugLevelRenderer
             var key = (item.AnimationIndex, initialSprite, item.SpawnFlags);
             if (!programs.TryGetValue(key, out var animation))
             {
-                animation = file.Sprites.TraceAnimation(item.AnimationIndex, initialSprite: initialSprite, initialFlags: item.SpawnFlags);
+                animation = file.Sprites.TraceAnimation(item.AnimationIndex, initialSprite: initialSprite,
+                    initialFlags: item.SpawnFlags);
                 programs.Add(key, animation);
             }
+
             var frameIndex = tick;
             var cycles = 0;
             if (frameIndex >= animation.Frames.Count && animation.CycleStartFrame is { } start)
@@ -78,6 +82,7 @@ public static class ThugLevelRenderer
                 cycles = (frameIndex - start) / length;
                 frameIndex = start + (frameIndex - start) % length;
             }
+
             var frame = frameIndex < animation.Frames.Count ? animation.Frames[frameIndex] : null;
             var x = checked(item.X + (frame?.X ?? 0) + cycles * animation.CycleDeltaX);
             var y = checked(item.AdjustedY + (frame?.Y ?? 0) + cycles * animation.CycleDeltaY);
@@ -86,11 +91,13 @@ public static class ThugLevelRenderer
                 x - item.Depth, y + item.Depth + level.PixelHeight + file.ObjectTypes[item.Type].Fields[1],
                 flags, frame?.EventFlags ?? 0, frame == null, frame != null && (flags & 3) == 0));
         }
+
         return poses;
     }
 
     /// <summary>Native non-player depth/X sort and type-dependent player insertion.</summary>
-    public static IReadOnlyList<ThugObjectPose> GetDrawOrder(ThugLevelFile file, ThugLevel level, IReadOnlyList<ThugObjectPose> poses)
+    public static IReadOnlyList<ThugObjectPose> GetDrawOrder(ThugLevelFile file, ThugLevel level,
+        IReadOnlyList<ThugObjectPose> poses)
     {
         var player = poses.LastOrDefault(pose => level.Objects[pose.ObjectIndex].Type == 0);
         var sorted = poses.Where(pose => pose != player && !pose.Deleted)
@@ -115,6 +122,7 @@ public static class ThugLevelRenderer
             if (player.Depth >= threshold) break;
             insert--;
         }
+
         sorted.Insert(insert, player);
         return sorted;
     }
@@ -137,6 +145,7 @@ public static class ThugLevelRenderer
                     output.AsSpan(((top + y) * view.Width + left + x) * 4, 4));
             }
         }
+
         return output;
     }
 
@@ -154,6 +163,7 @@ public static class ThugLevelRenderer
             fullTiles.AsSpan(((int)sourceY * level.PixelWidth + view.CameraX + left) * 4, (right - left) * 4)
                 .CopyTo(tiles.AsSpan((y * view.Width + left) * 4, (right - left) * 4));
         }
+
         var backdrop = RenderBackdrop(level, view);
         var poses = ResolveObjects(file, level, tick);
         var order = GetDrawOrder(file, level, poses);
@@ -164,7 +174,9 @@ public static class ThugLevelRenderer
             Blend(tiles.AsSpan(offset, 4), composite.AsSpan(offset, 4));
             Blend(objects.AsSpan(offset, 4), composite.AsSpan(offset, 4));
         }
-        return new ThugSceneLayers(tiles, backdrop, objects, composite, poses, order.Select(pose => pose.ObjectIndex).ToArray());
+
+        return new ThugSceneLayers(tiles, backdrop, objects, composite, poses,
+            order.Select(pose => pose.ObjectIndex).ToArray());
     }
 
     private static byte[] Allocate(int width, int height)
@@ -178,16 +190,17 @@ public static class ThugLevelRenderer
     {
         var alpha = source[3];
         if (alpha == 0) return;
-        if (alpha == 255 || destination[3] == 0) { source.CopyTo(destination); return; }
+        if (alpha == 255 || destination[3] == 0)
+        {
+            source.CopyTo(destination);
+            return;
+        }
+
         var combined = alpha * 255 + destination[3] * (255 - alpha);
         for (var channel = 0; channel < 3; channel++)
-            destination[channel] = (byte)((source[channel] * alpha * 255 + destination[channel] * destination[3] * (255 - alpha) + combined / 2) / combined);
+            destination[channel] = (byte)((source[channel] * alpha * 255 +
+                                           destination[channel] * destination[3] * (255 - alpha) + combined / 2) /
+                                          combined);
         destination[3] = (byte)((combined + 127) / 255);
     }
 }
-
-public sealed record ThugSceneView(int CameraX, int CameraY, int Width, int Height);
-public sealed record ThugObjectPose(int ObjectIndex, int? SpriteIndex, int X, int Y, int Depth,
-    int ScreenX, int ScreenY, byte Flags, byte EventFlags, bool Deleted, bool Visible);
-public sealed record ThugSceneLayers(byte[] Tiles, byte[] Backdrop, byte[] Objects, byte[] Composite,
-    IReadOnlyList<ThugObjectPose> Poses, IReadOnlyList<int> DrawOrder);

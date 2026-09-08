@@ -12,8 +12,7 @@ public sealed class SkaThps3ParserValidationTests
     {
         var data = BuildHeader(qKeys, tKeys);
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => SkaThps3Parser.ParseThps3(data, 1, 0x80000000, 1f));
+        var exception = Assert.Throws<InvalidDataException>(() => SkaThps3Parser.ParseThps3(data, 1, 0x80000000, 1f));
 
         Assert.Equal($"THPS3 SKA key counts are too large: Q={qKeys}, T={tKeys}.", exception.Message);
     }
@@ -33,8 +32,7 @@ public sealed class SkaThps3ParserValidationTests
     {
         var data = BuildHeader(int.MaxValue, 0);
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => SkaThps3Parser.ParseThps3(data, 1, 0x80000000, 1f));
+        var exception = Assert.Throws<InvalidDataException>(() => SkaThps3Parser.ParseThps3(data, 1, 0x80000000, 1f));
 
         Assert.Contains("Q table needs", exception.Message);
     }

@@ -112,6 +112,7 @@ public static class Ps2SkeletonFile
                     throw new InvalidDataException(
                         $"Bone {i} parent neutral transform is singular or non-finite");
                 }
+
                 neutralPoseMatrix *= parentForward;
 
                 // Clear W column (homogeneous cleanup)
@@ -131,6 +132,7 @@ public static class Ps2SkeletonFile
                 throw new InvalidDataException(
                     $"Bone {i} neutral transform is singular or non-finite");
             }
+
             inverseBindMatrices[i] = inverseBind;
 
             bones[i] = new Ps2Bone
@@ -153,15 +155,17 @@ public static class Ps2SkeletonFile
         };
     }
 
-    private static bool IsFinite(Matrix4x4 value) =>
-        float.IsFinite(value.M11) && float.IsFinite(value.M12)
-        && float.IsFinite(value.M13) && float.IsFinite(value.M14)
-        && float.IsFinite(value.M21) && float.IsFinite(value.M22)
-        && float.IsFinite(value.M23) && float.IsFinite(value.M24)
-        && float.IsFinite(value.M31) && float.IsFinite(value.M32)
-        && float.IsFinite(value.M33) && float.IsFinite(value.M34)
-        && float.IsFinite(value.M41) && float.IsFinite(value.M42)
-        && float.IsFinite(value.M43) && float.IsFinite(value.M44);
+    private static bool IsFinite(Matrix4x4 value)
+    {
+        return float.IsFinite(value.M11) && float.IsFinite(value.M12)
+                                         && float.IsFinite(value.M13) && float.IsFinite(value.M14)
+                                         && float.IsFinite(value.M21) && float.IsFinite(value.M22)
+                                         && float.IsFinite(value.M23) && float.IsFinite(value.M24)
+                                         && float.IsFinite(value.M31) && float.IsFinite(value.M32)
+                                         && float.IsFinite(value.M33) && float.IsFinite(value.M34)
+                                         && float.IsFinite(value.M41) && float.IsFinite(value.M42)
+                                         && float.IsFinite(value.M43) && float.IsFinite(value.M44);
+    }
 
     /// <summary>
     ///     Check if data looks like a valid PS2 skeleton file.

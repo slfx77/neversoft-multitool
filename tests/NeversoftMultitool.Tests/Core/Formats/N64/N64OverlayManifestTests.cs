@@ -146,9 +146,9 @@ public sealed class N64OverlayManifestTests(TestPaths paths)
             {
                 var word = BinaryPrimitives.ReadUInt32BigEndian(overlay.Data.AsSpan(offset));
                 if (word == 0x03E0_0008)
-                    returns++;                                   // jr ra
+                    returns++; // jr ra
                 else if (word >> 16 == 0x27BD && (word & 0x8000) != 0)
-                    prologues++;                                 // addiu sp, sp, -N
+                    prologues++; // addiu sp, sp, -N
             }
 
             // Every overlay must contain at least one of the two idioms. Not

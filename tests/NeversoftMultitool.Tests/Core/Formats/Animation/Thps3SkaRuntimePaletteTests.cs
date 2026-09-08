@@ -45,21 +45,23 @@ public sealed class Thps3SkaRuntimePaletteTests(TestPaths paths)
         SkaAnimationWriter.PopulateSkaAnimations(
             document,
             0,
-            [("idle", new SkaAnimation
-            {
-                Version = 0,
-                Flags = 0,
-                Duration = 1f,
-                BoneTracks =
-                [
-                    new SkaBoneTrack
-                    {
-                        BoneIndex = 0,
-                        RotationKeys = [new SkaRotationKey(0.25f, sourceRotation)],
-                        TranslationKeys = [new SkaTranslationKey(0.25f, sourceTranslation)]
-                    }
-                ]
-            })],
+            [
+                ("idle", new SkaAnimation
+                {
+                    Version = 0,
+                    Flags = 0,
+                    Duration = 1f,
+                    BoneTracks =
+                    [
+                        new SkaBoneTrack
+                        {
+                            BoneIndex = 0,
+                            RotationKeys = [new SkaRotationKey(0.25f, sourceRotation)],
+                            TranslationKeys = [new SkaTranslationKey(0.25f, sourceTranslation)]
+                        }
+                    ]
+                })
+            ],
             SkaCompositionMode.Thps3Runtime);
 
         var animation = Assert.Single(document.Animations);
@@ -208,8 +210,13 @@ public sealed class Thps3SkaRuntimePaletteTests(TestPaths paths)
         for (var bone = 0; bone < result.Length; bone++)
         {
             var offset = bone * 12 * sizeof(float);
-            float Read(int index) => BinaryPrimitives.ReadSingleLittleEndian(
-                payload.AsSpan(offset + index * sizeof(float), sizeof(float)));
+
+            float Read(int index)
+            {
+                return BinaryPrimitives.ReadSingleLittleEndian(
+                    payload.AsSpan(offset + index * sizeof(float), sizeof(float)));
+            }
+
             result[bone] = new Matrix4x4(
                 Read(0), Read(1), Read(2), 0f,
                 Read(3), Read(4), Read(5), 0f,
@@ -250,5 +257,8 @@ public sealed class Thps3SkaRuntimePaletteTests(TestPaths paths)
         }
     }
 
-    private static string Sha256(byte[] data) => Convert.ToHexString(SHA256.HashData(data));
+    private static string Sha256(byte[] data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data));
+    }
 }

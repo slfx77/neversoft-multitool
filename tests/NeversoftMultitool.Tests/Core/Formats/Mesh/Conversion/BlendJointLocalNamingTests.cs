@@ -8,10 +8,74 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// <summary>Joint indices remain authoritative when Blender changes or escapes bone names.</summary>
 public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelper testOutput)
 {
+    private const string Inspection = """
+                                      import bpy, json, math, os, sys
+                                      output = sys.argv[sys.argv.index('--') + 1]
+                                      with open(os.path.join(output, 'expected.json'), encoding='utf-8') as f:
+                                          expected = json.load(f)
+                                      checks, maximum = 0, 0.0
+                                      actual_names = []
+
+                                      def inspect_pose(positions):
+                                          global checks, maximum
+                                          graph = bpy.context.evaluated_depsgraph_get()
+                                          obj = next(obj for obj in bpy.context.scene.objects if obj.type == 'MESH')
+                                          evaluated = obj.evaluated_get(graph)
+                                          mesh = evaluated.to_mesh()
+                                          try:
+                                              assert len(mesh.vertices) == len(positions)
+                                              for index, (vertex, target) in enumerate(zip(mesh.vertices, positions)):
+                                                  point = evaluated.matrix_world @ vertex.co
+                                                  error = math.dist(tuple(point), target)
+                                                  maximum = max(maximum, error)
+                                                  assert error <= 5e-5, (index // 3, index % 3, tuple(point), target, error)
+                                          finally:
+                                              evaluated.to_mesh_clear()
+                                          checks += 1
+
+                                      for mode in ('default', 'animated'):
+                                          bpy.ops.wm.open_mainfile(filepath=os.path.join(output, mode + '.blend'))
+                                          for reopened in (False, True):
+                                              if reopened:
+                                                  path = os.path.join(output, mode + '-reopened.blend')
+                                                  bpy.ops.wm.save_as_mainfile(filepath=path)
+                                                  bpy.ops.wm.open_mainfile(filepath=path)
+                                              armature = next(obj for obj in bpy.context.scene.objects if obj.type == 'ARMATURE')
+                                              names = [bone.name for bone in armature.data.bones]
+                                              assert len(names) == expected['BoneCount'] and len(set(names)) == len(names)
+                                              # Both explicit suffix collisions and UTF-8 truncation are exercised.
+                                              long_ascii = [name for name in names if name.startswith('x' * 20)]
+                                              long_unicode = [name for name in names if name.startswith('é' * 10)]
+                                              assert len(long_ascii) == 2 and all(len(name.encode('utf-8')) < 90 for name in long_ascii)
+                                              assert len(long_unicode) == 1 and len(long_unicode[0].encode('utf-8')) < 90
+                                              actual_names.append(names)
+                                              if mode == 'default':
+                                                  assert armature.animation_data is None or armature.animation_data.action is None
+                                                  inspect_pose(expected['Default'])
+                                              else:
+                                                  action = armature.animation_data.action
+                                                  if hasattr(action, 'slots'):
+                                                      curves = [curve for layer in action.layers for strip in layer.strips
+                                                                for bag in strip.channelbags for curve in bag.fcurves]
+                                                  else:
+                                                      curves = list(action.fcurves)
+                                                  assert len(curves) == expected['BoneCount'] * 10
+                                                  assert len({(curve.data_path, curve.array_index) for curve in curves}) == len(curves)
+                                                  for curve in curves:
+                                                      armature.path_resolve(curve.data_path)
+                                                      assert len(curve.keyframe_points) == 3
+                                                  for frame, positions in enumerate(expected['Frames']):
+                                                      key_frame = frame * .5 * bpy.context.scene.render.fps
+                                                      bpy.context.scene.frame_set(math.floor(key_frame), subframe=key_frame % 1)
+                                                      inspect_pose(positions)
+                                      with open(os.path.join(output, 'report.json'), 'w', encoding='utf-8') as f:
+                                          json.dump({'poseChecks': checks, 'maxPositionError': maximum, 'actualNames': actual_names}, f, indent=2)
+                                      """;
+
     private static readonly string[] SourceNames =
     [
         "joint", "joint_0002", "joint", "quoted\"joint", "slash\\joint",
-        new string('x', 90) + "_a", new string('x', 90) + "_b", new string('é', 45)
+        new string('x', 90) + "_a", new string('x', 90) + "_b", new('é', 45)
     ];
 
     private static readonly Vector3[] LocalTriangle =
@@ -57,7 +121,9 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
             RedirectStandardOutput = true, RedirectStandardError = true
         };
         foreach (var argument in new[]
-                 { "--background", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", output })
+                 {
+                     "--background", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", output
+                 })
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
         var stdout = process.StandardOutput.ReadToEndAsync();
@@ -70,7 +136,7 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
         catch (OperationCanceledException)
         {
             if (!process.HasExited)
-                process.Kill(entireProcessTree: true);
+                process.Kill(true);
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }
@@ -144,91 +210,31 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
         return document;
     }
 
-    private static (Vector3 Translation, Quaternion Rotation, Vector3 Scale) Components(int joint, int frame) =>
-        frame < 0
-            ? (new(3 * joint, joint, 2 + .2f * joint),
+    private static (Vector3 Translation, Quaternion Rotation, Vector3 Scale) Components(int joint, int frame)
+    {
+        return frame < 0
+            ? (new Vector3(3 * joint, joint, 2 + .2f * joint),
                 Quaternion.CreateFromYawPitchRoll(.05f * joint, -.03f * joint, .02f * joint),
-                new(1 + .1f * joint, 2, 0))
-            : (new(3 * joint + frame, joint - .5f * frame, 2 + .2f * joint),
+                new Vector3(1 + .1f * joint, 2, 0))
+            : (new Vector3(3 * joint + frame, joint - .5f * frame, 2 + .2f * joint),
                 Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (frame + 1) * .2f + joint * .01f),
-                new(1 + .1f * joint, 1 + frame * .2f, 0));
+                new Vector3(1 + .1f * joint, 1 + frame * .2f, 0));
+    }
 
     private static Matrix4x4 Pose(int joint, int frame)
     {
         var (translation, rotation, scale) = Components(joint, frame);
         return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation)
-               * Matrix4x4.CreateTranslation(translation);
+                                            * Matrix4x4.CreateTranslation(translation);
     }
 
-    private static float[][] ExpectedPositions(int frame) =>
-        Enumerable.Range(0, SourceNames.Length).SelectMany(joint => LocalTriangle.Select(local =>
+    private static float[][] ExpectedPositions(int frame)
+    {
+        return Enumerable.Range(0, SourceNames.Length).SelectMany(joint => LocalTriangle.Select(local =>
         {
             var source = Vector3.Transform(local, Pose(joint, frame));
             // Independent explicit source Y-up -> Blender Z-up conversion.
             return new[] { source.X, -source.Z, source.Y };
         })).ToArray();
-
-    private const string Inspection = """
-        import bpy, json, math, os, sys
-        output = sys.argv[sys.argv.index('--') + 1]
-        with open(os.path.join(output, 'expected.json'), encoding='utf-8') as f:
-            expected = json.load(f)
-        checks, maximum = 0, 0.0
-        actual_names = []
-
-        def inspect_pose(positions):
-            global checks, maximum
-            graph = bpy.context.evaluated_depsgraph_get()
-            obj = next(obj for obj in bpy.context.scene.objects if obj.type == 'MESH')
-            evaluated = obj.evaluated_get(graph)
-            mesh = evaluated.to_mesh()
-            try:
-                assert len(mesh.vertices) == len(positions)
-                for index, (vertex, target) in enumerate(zip(mesh.vertices, positions)):
-                    point = evaluated.matrix_world @ vertex.co
-                    error = math.dist(tuple(point), target)
-                    maximum = max(maximum, error)
-                    assert error <= 5e-5, (index // 3, index % 3, tuple(point), target, error)
-            finally:
-                evaluated.to_mesh_clear()
-            checks += 1
-
-        for mode in ('default', 'animated'):
-            bpy.ops.wm.open_mainfile(filepath=os.path.join(output, mode + '.blend'))
-            for reopened in (False, True):
-                if reopened:
-                    path = os.path.join(output, mode + '-reopened.blend')
-                    bpy.ops.wm.save_as_mainfile(filepath=path)
-                    bpy.ops.wm.open_mainfile(filepath=path)
-                armature = next(obj for obj in bpy.context.scene.objects if obj.type == 'ARMATURE')
-                names = [bone.name for bone in armature.data.bones]
-                assert len(names) == expected['BoneCount'] and len(set(names)) == len(names)
-                # Both explicit suffix collisions and UTF-8 truncation are exercised.
-                long_ascii = [name for name in names if name.startswith('x' * 20)]
-                long_unicode = [name for name in names if name.startswith('é' * 10)]
-                assert len(long_ascii) == 2 and all(len(name.encode('utf-8')) < 90 for name in long_ascii)
-                assert len(long_unicode) == 1 and len(long_unicode[0].encode('utf-8')) < 90
-                actual_names.append(names)
-                if mode == 'default':
-                    assert armature.animation_data is None or armature.animation_data.action is None
-                    inspect_pose(expected['Default'])
-                else:
-                    action = armature.animation_data.action
-                    if hasattr(action, 'slots'):
-                        curves = [curve for layer in action.layers for strip in layer.strips
-                                  for bag in strip.channelbags for curve in bag.fcurves]
-                    else:
-                        curves = list(action.fcurves)
-                    assert len(curves) == expected['BoneCount'] * 10
-                    assert len({(curve.data_path, curve.array_index) for curve in curves}) == len(curves)
-                    for curve in curves:
-                        armature.path_resolve(curve.data_path)
-                        assert len(curve.keyframe_points) == 3
-                    for frame, positions in enumerate(expected['Frames']):
-                        key_frame = frame * .5 * bpy.context.scene.render.fps
-                        bpy.context.scene.frame_set(math.floor(key_frame), subframe=key_frame % 1)
-                        inspect_pose(positions)
-        with open(os.path.join(output, 'report.json'), 'w', encoding='utf-8') as f:
-            json.dump({'poseChecks': checks, 'maxPositionError': maximum, 'actualNames': actual_names}, f, indent=2)
-        """;
+    }
 }

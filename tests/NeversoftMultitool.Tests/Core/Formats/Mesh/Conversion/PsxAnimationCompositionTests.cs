@@ -180,7 +180,7 @@ public sealed class PsxAnimationCompositionTests
         PsxAnimationChannelWriter.PopulatePsxAnimations(
             document, BuildPsxFile(), 0,
             [("with_trans", animation)],
-            new PsxAnimationOptions(true, false));
+            new PsxAnimationOptions(true));
 
         Assert.Empty(document.Animations);
     }
@@ -203,7 +203,6 @@ public sealed class PsxAnimationCompositionTests
             [("board_only", animation)],
             new PsxAnimationOptions(
                 true,
-                false,
                 TranslationBoneFilter: new HashSet<int> { 1 }));
 
         var channel = Assert.Single(document.Animations[0].Channels);
@@ -228,7 +227,7 @@ public sealed class PsxAnimationCompositionTests
             document, BuildPsxFile(36f, 2.25f),
             0,
             [("with_trans", animation)],
-            new PsxAnimationOptions(true, false));
+            new PsxAnimationOptions(true));
 
         var channel = Assert.Single(
             document.Animations[0].Channels,
@@ -256,7 +255,6 @@ public sealed class PsxAnimationCompositionTests
             [("with_trans", animation)],
             new PsxAnimationOptions(
                 true,
-                false,
                 TranslationDivisorScale: 16f,
                 AbsoluteTranslation: false));
 
@@ -283,7 +281,7 @@ public sealed class PsxAnimationCompositionTests
             document, BuildPsxFile(36f, 2.25f),
             0,
             [("absolute_trans", animation)],
-            new PsxAnimationOptions(true, false));
+            new PsxAnimationOptions(true));
 
         var channel = Assert.Single(
             document.Animations[0].Channels,
@@ -450,7 +448,7 @@ public sealed class PsxAnimationCompositionTests
         PsxAnimationChannelWriter.PopulatePsxAnimations(
             document, psxFile, 0,
             [("flat", animation)],
-            new PsxAnimationOptions(true, false));
+            new PsxAnimationOptions(true));
 
         var slot1 = Assert.Single(
             document.Animations[0].Channels,

@@ -14,10 +14,10 @@ public class QZipArchiveTests(TestPaths paths)
     public void GetFileList_ExactBoundaryLocalRecord_ReturnsDeclaredEntry()
     {
         var data = BuildLocalRecord(
-            declaredNameLength: 5,
-            declaredExtraLength: 2,
-            variableFields: [.. "a.txt"u8, 0xAA, 0xBB],
-            payload: "x"u8.ToArray());
+            5,
+            2,
+            [.. "a.txt"u8, 0xAA, 0xBB],
+            "x"u8.ToArray());
 
         var entry = Assert.Single(QZipArchive.GetFileList(data));
 
@@ -33,10 +33,10 @@ public class QZipArchiveTests(TestPaths paths)
     public void GetFileList_TruncatedDeclaredName_ThrowsInvalidData()
     {
         var data = BuildLocalRecord(
-            declaredNameLength: 2,
-            declaredExtraLength: 0,
-            variableFields: "a"u8.ToArray(),
-            payload: []);
+            2,
+            0,
+            "a"u8.ToArray(),
+            []);
 
         Assert.Throws<InvalidDataException>(() => QZipArchive.GetFileList(data));
     }
@@ -128,7 +128,7 @@ public class QZipArchiveTests(TestPaths paths)
                     zipPath,
                     outputDir,
                     (_, _) => callbackCount++,
-                    token: TestContext.Current.CancellationToken));
+                    TestContext.Current.CancellationToken));
 
             Assert.Equal(0, callbackCount);
             Assert.False(Directory.Exists(outputDir));
@@ -139,7 +139,7 @@ public class QZipArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempRoot))
-                Directory.Delete(tempRoot, recursive: true);
+                Directory.Delete(tempRoot, true);
         }
     }
 
@@ -198,7 +198,7 @@ public class QZipArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempRoot))
-                Directory.Delete(tempRoot, recursive: true);
+                Directory.Delete(tempRoot, true);
         }
     }
 

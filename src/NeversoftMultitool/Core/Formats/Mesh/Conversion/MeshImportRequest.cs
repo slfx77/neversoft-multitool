@@ -35,11 +35,13 @@ public sealed class MeshImportRequest
     ///     choice and never inferred.
     /// </summary>
     public string? PsxLightPreset { get; init; }
+
     /// <summary>
-    /// Explicit N-Gage startup bank selection, gated by the exact original TRG
-    /// revision. Null preserves ordinary filename-based companion behavior.
+    ///     Explicit N-Gage startup bank selection, gated by the exact original TRG
+    ///     revision. Null preserves ordinary filename-based companion behavior.
     /// </summary>
     public NgageStartupSelection? NgageStartupSelection { get; init; }
+
     public IReadOnlySet<int>? PsxFlatBoneIndices { get; init; }
 
     /// <summary>
@@ -179,6 +181,7 @@ public sealed class MeshImportRequest
     ///     the Project 8 v0x28 animation route.
     /// </summary>
     public string? SkaSourceSkeletonSourceName { get; init; }
+
     public bool SkaSourceSkeletonIsExactLaterXen { get; init; }
     public bool SkaSourceSkeletonIsExactLaterPs3 { get; init; }
 
@@ -198,6 +201,7 @@ public sealed class MeshImportRequest
     ///     the legacy Xbox/PC/GC rule.
     /// </summary>
     public string? PreparedSkeletonSourceName { get; init; }
+
     public bool PreparedSkeletonIsExactThawXen { get; init; }
     public bool PreparedSkeletonIsExactLaterXen { get; init; }
     public bool PreparedSkeletonIsExactLaterPs3 { get; init; }

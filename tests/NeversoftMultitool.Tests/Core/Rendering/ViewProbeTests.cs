@@ -48,7 +48,7 @@ public sealed class ViewProbeTests
         // Standing inside a room, the walls that matter face away. Culling them
         // would suppress exactly the surfaces being asked about.
         var scene = new RenderScene();
-        scene.Submeshes.Add(Quad("inside_wall", -10f, reversed: true));
+        scene.Submeshes.Add(Quad("inside_wall", -10f, true));
 
         var hit = Assert.Single(ViewProbe.Cast(scene, Vector3.Zero, new Vector3(0f, 0f, -1f)));
 

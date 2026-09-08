@@ -63,10 +63,12 @@ public sealed class MeshCommandNgcCollisionTests(TestPaths paths)
             });
     }
 
-    private static int TriangleCount(ModelRoot model) =>
-        model.LogicalMeshes
+    private static int TriangleCount(ModelRoot model)
+    {
+        return model.LogicalMeshes
             .SelectMany(static mesh => mesh.Primitives)
             .Sum(static primitive => primitive.GetTriangleIndices().Count());
+    }
 
     private static ModelRoot ReadOnlyGlb(string outputDirectory)
     {
@@ -91,7 +93,7 @@ public sealed class MeshCommandNgcCollisionTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

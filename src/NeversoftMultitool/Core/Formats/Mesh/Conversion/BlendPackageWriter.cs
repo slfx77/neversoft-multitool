@@ -145,14 +145,16 @@ internal static class BlendPackageWriter
                 for (var level = 0; level < levels.Count; level++)
                 {
                     var mip = levels[level];
-                    var mipPath = level == 0 ? rgbaPath! :
-                        $"textures/{i:D4}_{SanitizeFileName(texture.Name)}.mip{level}.rgba";
+                    var mipPath = level == 0
+                        ? rgbaPath!
+                        : $"textures/{i:D4}_{SanitizeFileName(texture.Name)}.mip{level}.rgba";
                     if (level != 0)
                     {
                         var entry = archive.CreateEntry(mipPath, CompressionLevel.Fastest);
                         using var stream = entry.Open();
                         stream.Write(mip.Rgba!);
                     }
+
                     nativeMips.Add(new BlendTextureMipManifest
                     {
                         Level = level, Width = mip.Width, Height = mip.Height, RgbaPath = mipPath
@@ -343,10 +345,12 @@ internal static class BlendPackageWriter
         return hasPulse ? result : null;
     }
 
-    private static bool IsFinite(Vector4 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) &&
-        float.IsFinite(value.Z) && float.IsFinite(value.W) &&
-        value.X >= 0f && value.Y >= 0f && value.Z >= 0f && value.W >= 0f;
+    private static bool IsFinite(Vector4 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) &&
+               float.IsFinite(value.Z) && float.IsFinite(value.W) &&
+               value.X >= 0f && value.Y >= 0f && value.Z >= 0f && value.W >= 0f;
+    }
 
     private static void WriteByteBuffer(ZipArchive archive, string path, ReadOnlySpan<byte> values)
     {

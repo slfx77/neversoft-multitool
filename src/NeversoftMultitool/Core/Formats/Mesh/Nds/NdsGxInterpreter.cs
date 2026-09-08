@@ -1,73 +1,12 @@
 using System.Numerics;
-using NeversoftMultitool.Core.Formats.Texture.Nds;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 
 /// <summary>
-///     A vertex produced by running a DS display list. <see cref="Matrix" /> is the
-///     provenance of the matrix that transformed it — the display-list offset of
-///     the last matrix command that produced the value (-1 = the initial identity).
-///     The DS has no per-vertex bone indices; a vertex belongs to whatever matrix
-///     was current when it was drawn, so provenance IS its joint identity, stable
-///     across frames because the runtime animates by rewriting matrix operands in
-///     place rather than by restructuring the list.
-/// </summary>
-public readonly record struct NdsVertex(
-    Vector3 Position, Vector4 Color, Vector2 TexCoord, int Matrix = -1)
-{
-    /// <summary>
-    ///     Original vertex coordinates before the position matrix. A singular
-    ///     matrix cannot be inverted to recover these from <see cref="Position" />.
-    ///     Manually supplied vertices default to the same coordinates as Position.
-    /// </summary>
-    public Vector3 LocalPosition { get; init; } = Position;
-}
-
-/// <summary>
-///     The render state a run of triangles was drawn under. The low 16 bits of
-///     <see cref="TexImageParam" /> are a VRAM address the runtime patches in, so
-///     they are zero on disk and carry no meaning here; the format, size and wrap
-///     bits above them do.
-/// </summary>
-public readonly record struct NdsMaterialKey(
-    uint TexImageParam, uint PaletteBase, uint PolygonAttr, int TextureIndex)
-{
-    public int TextureWidth => 8 << (int)((TexImageParam >> 20) & 7);
-    public int TextureHeight => 8 << (int)((TexImageParam >> 23) & 7);
-
-    /// <summary>
-    ///     The same GX field the texture banks encode, so it reuses their enum
-    ///     rather than declaring a parallel one that could drift.
-    /// </summary>
-    public NdsTextureFormat TextureFormat => (NdsTextureFormat)((TexImageParam >> 26) & 7);
-
-    public bool HasTexture => TextureFormat != NdsTextureFormat.None;
-
-    /// <summary>TEXIMAGE_PARAM bit 16/17 repeat, 18/19 flip (mirror when repeating).</summary>
-    public bool RepeatS => (TexImageParam & (1u << 16)) != 0;
-    public bool RepeatT => (TexImageParam & (1u << 17)) != 0;
-    public bool MirrorS => (TexImageParam & (1u << 18)) != 0;
-    public bool MirrorT => (TexImageParam & (1u << 19)) != 0;
-
-    /// <summary>Polygon alpha, 0 (wireframe) to 31 (opaque).</summary>
-    public int Alpha => (int)((PolygonAttr >> 16) & 0x1F);
-}
-
-/// <summary>A run of triangles sharing one render state.</summary>
-public sealed class NdsGeometryGroup
-{
-    public NdsMaterialKey Material { get; init; }
-    public List<NdsVertex> Vertices { get; } = [];
-    public List<int> Indices { get; } = [];
-}
-
-/// <summary>
 ///     Runs the DS geometry engine over a display list and returns triangles.
-///
 ///     Fixed-point conventions are the hardware's: matrices and translations 20.12,
 ///     vertex coordinates 4.12, VTX_10's three 10-bit fields scaled to 4.12 by a
 ///     left shift of 6, texcoords 12.4 texels, COLOR is BGR555.
-///
 ///     Two details are easy to get wrong and both were measured rather than assumed.
 ///     VTX_DIFF's 10-bit deltas are added to the 4.12 coordinate with NO further
 ///     scaling; the widely copied "sign extend then divide by 8" reading inflates
@@ -79,10 +18,12 @@ public sealed class NdsGeometryGroup
 public sealed class NdsGxInterpreter
 {
     private const int MatrixSlots = 32;
+    private readonly Dictionary<NdsMaterialKey, NdsGeometryGroup> _byMaterial = [];
+    private readonly List<NdsGeometryGroup> _groups = [];
 
     private readonly Matrix4x4[] _matrices = new Matrix4x4[4];
-    private readonly List<Matrix4x4>[] _stacks =
-        [[], [], [], []];
+    private readonly Dictionary<int, int> _siteTextures = [];
+    private readonly int[] _slotProvenance = new int[MatrixSlots];
 
     /// <summary>
     ///     The position-matrix stack and the MTX_STORE/MTX_RESTORE slots are THE SAME
@@ -96,24 +37,24 @@ public sealed class NdsGxInterpreter
     ///     through, and the provenance tracking below depends on the pointer.
     /// </summary>
     private readonly Matrix4x4[] _slots = new Matrix4x4[MatrixSlots];
-    private readonly int[] _slotProvenance = new int[MatrixSlots];
-    private readonly Dictionary<int, Matrix4x4> _usedMatrices = [];
 
-    private int _positionStackPointer;
-    private int _provenance = -1;
-    private readonly List<NdsGeometryGroup> _groups = [];
-    private readonly Dictionary<NdsMaterialKey, NdsGeometryGroup> _byMaterial = [];
+    private readonly List<Matrix4x4>[] _stacks =
+        [[], [], [], []];
+
     private readonly List<int> _strip = [];
-    private readonly Dictionary<int, int> _siteTextures = [];
+    private readonly Dictionary<int, Matrix4x4> _usedMatrices = [];
+    private Vector4 _color = Vector4.One;
+    private NdsGeometryGroup? _group;
+    private NdsMaterialKey _material = new(0, 0, 0, -1);
 
     private int _mode;
-    private int _vx, _vy, _vz;
-    private Vector4 _color = Vector4.One;
-    private Vector2 _texCoord = Vector2.Zero;
+
+    private int _positionStackPointer;
     private int _primitive = -1;
-    private NdsMaterialKey _material = new(0, 0, 0, -1);
-    private NdsGeometryGroup? _group;
+    private int _provenance = -1;
     private NdsGeometryGroup? _stripGroup;
+    private Vector2 _texCoord = Vector2.Zero;
+    private int _vx, _vy, _vz;
 
     public NdsGxInterpreter()
     {
@@ -135,6 +76,11 @@ public sealed class NdsGxInterpreter
     /// </summary>
     public IReadOnlyDictionary<int, Matrix4x4> UsedMatrices => _usedMatrices;
 
+    /// <summary>Modes 1 (position) and 2 (position+vector) share the position matrix.</summary>
+    private int Slot => _mode == 2 ? 1 : _mode;
+
+    private ref Matrix4x4 Current => ref _matrices[Slot];
+
     public static IReadOnlyList<NdsGeometryGroup> Run(ReadOnlySpan<byte> data, NdsGeometryFile file)
     {
         return RunInterpreter(data, file).Groups;
@@ -151,11 +97,6 @@ public sealed class NdsGxInterpreter
         NdsDisplayList.Walk(data, file.DisplayListStart, file.DisplayListEnd, interpreter.Execute);
         return interpreter;
     }
-
-    /// <summary>Modes 1 (position) and 2 (position+vector) share the position matrix.</summary>
-    private int Slot => _mode == 2 ? 1 : _mode;
-
-    private ref Matrix4x4 Current => ref _matrices[Slot];
 
     public void Execute(byte opcode, ReadOnlySpan<uint> p)
     {

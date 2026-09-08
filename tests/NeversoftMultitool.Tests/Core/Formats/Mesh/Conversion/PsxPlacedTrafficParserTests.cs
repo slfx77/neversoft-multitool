@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Trg;
+using NeversoftMultitool.Core.QbKey;
 using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
@@ -40,7 +41,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
     public void SourceTransaction_EmptyGeometryRollsBackEveryAppend()
     {
         var document = CreateSeedDocument();
-        var source = CreateSyntheticSource("empty.psx", withTriangle: false);
+        var source = CreateSyntheticSource("empty.psx", false);
         var placement = CreateSyntheticPlacement(source, 10, Matrix4x4.Identity);
 
         var emitted = MeshModelParser.TryPopulatePsxPlacedTrafficSource(
@@ -54,7 +55,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
     public void SourceTransaction_SecondInstanceFailureRollsBackThenOtherSourceEmits()
     {
         var document = CreateSeedDocument();
-        var rejectedSource = CreateSyntheticSource("rejected.psx", withTriangle: true);
+        var rejectedSource = CreateSyntheticSource("rejected.psx", true);
         var invalidRoot = Matrix4x4.Identity;
         invalidRoot.M41 = float.NaN;
 
@@ -71,14 +72,16 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         Assert.False(rejected);
         AssertSeedDocumentUnchanged(document);
 
-        var validSource = CreateSyntheticSource("valid.psx", withTriangle: true);
+        var validSource = CreateSyntheticSource("valid.psx", true);
         var valid = MeshModelParser.TryPopulatePsxPlacedTrafficSource(
             document,
             NullAssetSource.Instance,
             null,
             validSource,
-            [CreateSyntheticPlacement(
-                validSource, 30, Matrix4x4.CreateTranslation(4f, 5f, 6f))]);
+            [
+                CreateSyntheticPlacement(
+                    validSource, 30, Matrix4x4.CreateTranslation(4f, 5f, 6f))
+            ]);
 
         Assert.True(valid);
         Assert.Equal(2, document.Skeletons.Count);
@@ -114,7 +117,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         AssertNoTrafficContent(document);
 
         var withoutLevelObjects = ParseLevel(
-            Thps1FinalBuild, "skdown.psx", includeLevelObjects: false);
+            Thps1FinalBuild, "skdown.psx", false);
         Assert.DoesNotContain(withoutLevelObjects.VisibilityGroups,
             static candidate => candidate.Id.StartsWith(
                 "psx.scripted_traffic.", StringComparison.Ordinal));
@@ -234,8 +237,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         Assert.Equal(defaultDocument.TriangleCount + 318, document.TriangleCount);
         Assert.Single(trafficMeshes,
             static mesh => mesh.Name.Contains("c_van", StringComparison.Ordinal));
-        Assert.Equal(2, trafficMeshes.Count(
-            static mesh => mesh.Name.Contains("c_cable", StringComparison.Ordinal)));
+        Assert.Equal(2, trafficMeshes.Count(static mesh => mesh.Name.Contains("c_cable", StringComparison.Ordinal)));
         Assert.Equal(3, document.Skeletons.Count(static skeleton =>
             skeleton.Name.StartsWith("traffic_", StringComparison.Ordinal)));
         Assert.Equal(3, trafficMeshes
@@ -289,7 +291,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
 
     private static string ScriptedTrafficId(string levelStem)
     {
-        var hash = NeversoftMultitool.Core.QbKey.QbKey.Hash(levelStem.ToUpperInvariant());
+        var hash = QbKey.Hash(levelStem.ToUpperInvariant());
         return $"psx.scripted_traffic.{hash:X8}";
     }
 
@@ -482,13 +484,16 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
             Assert.Equal(expectedValues[i], actualValues[i], 4);
     }
 
-    private static float[] MatrixValues(Matrix4x4 matrix) =>
-    [
-        matrix.M11, matrix.M12, matrix.M13, matrix.M14,
-        matrix.M21, matrix.M22, matrix.M23, matrix.M24,
-        matrix.M31, matrix.M32, matrix.M33, matrix.M34,
-        matrix.M41, matrix.M42, matrix.M43, matrix.M44
-    ];
+    private static float[] MatrixValues(Matrix4x4 matrix)
+    {
+        return
+        [
+            matrix.M11, matrix.M12, matrix.M13, matrix.M14,
+            matrix.M21, matrix.M22, matrix.M23, matrix.M24,
+            matrix.M31, matrix.M32, matrix.M33, matrix.M34,
+            matrix.M41, matrix.M42, matrix.M43, matrix.M44
+        ];
+    }
 
     private static ModelDocument CreateSeedDocument()
     {
@@ -611,13 +616,28 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
 
         public override string DisplayName => "synthetic.psx";
         public override string EntryName => "synthetic.psx";
-        public override byte[] ReadBytes() => [];
-        public override bool CompanionExists(string nameWithExtension) => false;
-        public override byte[]? TryReadCompanion(string nameWithExtension) => null;
+
+        public override byte[] ReadBytes()
+        {
+            return [];
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return false;
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return null;
+        }
 
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) => null;
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return null;
+        }
     }
 }

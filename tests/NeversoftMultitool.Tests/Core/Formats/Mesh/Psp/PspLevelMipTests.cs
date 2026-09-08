@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -39,6 +40,7 @@ public sealed class PspLevelMipTests(TestPaths paths)
             Assert.Equal(expected.Pixels, actual.Rgba);
             AssertPng(expected, actual.GetPngBytes());
         }
+
         Assert.Equal(texture.MipLevels[0].GetPngBytes(), parsed.ResolveTexture(texture.Checksum));
         AssertPng(fixture.Expected[0][0], parsed.ResolveTexture(texture.Checksum)!);
         Assert.True(PspLevelFile.TryInspect(fixture.Bytes, out var summary, out var error), error);
@@ -99,6 +101,7 @@ public sealed class PspLevelMipTests(TestPaths paths)
             case "range": SetCommand(fixture, 0, 0xA2, 0xA2, (uint)fixture.BlobBytes - 8); break;
             case "extraSlot": SetCommand(fixture, 0, 0xC2, 0xC2, 0x10001); break;
         }
+
         AssertRejected(fixture.Bytes, expected);
     }
 
@@ -116,7 +119,7 @@ public sealed class PspLevelMipTests(TestPaths paths)
     [Fact]
     public void SameBaseDifferentLowerImages_RemainDistinctThroughStandaloneGlbAndBlendPackage()
     {
-        var fixture = Create(5, 3, 64, 16, resourceCount: 2);
+        var fixture = Create(5, 3, 64, 16, 2);
         var parsed = PspLevelFile.Parse(fixture.Bytes);
         Assert.Equal(2, parsed.Textures.Count);
         Assert.Equal(parsed.Textures[0].Rgba, parsed.Textures[1].Rgba);
@@ -169,6 +172,7 @@ public sealed class PspLevelMipTests(TestPaths paths)
                 var expected = isSky ? sky.Expected[0] : main.Expected[0];
                 AssertTextureChain(texture, expected);
             }
+
             // Both source containers use the same generated local checksum and
             // byte-identical base PNG. Only exact source ownership distinguishes
             // their independently authored lower images.
@@ -224,7 +228,9 @@ public sealed class PspLevelMipTests(TestPaths paths)
                 Assert.Equal(item.Shapes[level], (mip.Width, mip.Height));
                 Assert.Equal(item.Hashes[level], Convert.ToHexString(SHA256.HashData(mip.Rgba!)));
             }
-            AssertPng(new(texture.Width, texture.Height, texture.Rgba!), parsed.ResolveTexture(texture.Checksum)!);
+
+            AssertPng(new ExpectedMip(texture.Width, texture.Height, texture.Rgba!),
+                parsed.ResolveTexture(texture.Checksum)!);
             Assert.Equal(item.SourceSha, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
         }
     }
@@ -247,21 +253,28 @@ public sealed class PspLevelMipTests(TestPaths paths)
                 Hash: "053BEC92115B9EE09503A74016610746EB9AAD48AACC84E419DF04A7DB84B56E")
         };
         using var aggregate = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var fileCount = 0; var resources = 0; var mips = 0;
+        var fileCount = 0;
+        var resources = 0;
+        var mips = 0;
         long sourceBytes = 0, pixels = 0;
         foreach (var build in builds)
         {
             var root = Path.Combine(paths.SampleBuildsDir!, build.Name);
             Assert.True(Directory.Exists(root), build.Name);
             var files = Directory.EnumerateFiles(root, "*.psp_level", SearchOption.AllDirectories)
-                .Select(file => (Path: file, Relative: "Sample/Builds/" + Path.GetRelativePath(paths.SampleBuildsDir!, file).Replace('\\', '/')))
+                .Select(file => (Path: file,
+                    Relative: "Sample/Builds/" + Path.GetRelativePath(paths.SampleBuildsDir!, file).Replace('\\', '/')))
                 .OrderBy(file => file.Relative, StringComparer.Ordinal).ToArray();
             Assert.Equal(build.Count, files.Length);
             using var buildHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
             void Append(string text)
             {
-                var encoded = Encoding.UTF8.GetBytes(text); aggregate.AppendData(encoded); buildHash.AppendData(encoded);
+                var encoded = Encoding.UTF8.GetBytes(text);
+                aggregate.AppendData(encoded);
+                buildHash.AppendData(encoded);
             }
+
             foreach (var file in files)
             {
                 TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
@@ -269,7 +282,9 @@ public sealed class PspLevelMipTests(TestPaths paths)
                 var sha = Convert.ToHexString(SHA256.HashData(bytes));
                 Append(FormattableString.Invariant($"F\t{file.Relative}\t{bytes.Length}\t{sha}\n"));
                 var parsed = PspLevelFile.Parse(bytes);
-                fileCount++; sourceBytes += bytes.Length; resources += parsed.Textures.Count;
+                fileCount++;
+                sourceBytes += bytes.Length;
+                resources += parsed.Textures.Count;
                 for (var resource = 0; resource < parsed.Textures.Count; resource++)
                 {
                     var texture = parsed.Textures[resource];
@@ -281,13 +296,17 @@ public sealed class PspLevelMipTests(TestPaths paths)
                         Assert.Equal(mip.Width * mip.Height * 4, mip.Rgba.Length);
                         var rgbaSha = Convert.ToHexString(SHA256.HashData(mip.Rgba));
                         Append(FormattableString.Invariant($"M\t{level}\t{mip.Width}\t{mip.Height}\t{rgbaSha}\n"));
-                        mips++; pixels += (long)mip.Width * mip.Height;
+                        mips++;
+                        pixels += (long)mip.Width * mip.Height;
                     }
                 }
+
                 Assert.Equal(sha, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file.Path))));
             }
+
             Assert.Equal(build.Hash, Convert.ToHexString(buildHash.GetHashAndReset()));
         }
+
         Assert.Equal((668, 42_376, 168_489), (fileCount, resources, mips));
         Assert.Equal(203_305_594L, sourceBytes);
         Assert.Equal(128_669_682L, pixels);
@@ -340,10 +359,13 @@ public sealed class PspLevelMipTests(TestPaths paths)
             var levels = chain.GetProperty("levels");
             Assert.Equal(expected.Count, levels.GetArrayLength());
             for (var level = 0; level < expected.Count; level++)
-                Assert.Equal(expected[level].GetPngBytes(), Convert.FromBase64String(levels[level].GetProperty("png").GetString()!));
+                Assert.Equal(expected[level].GetPngBytes(),
+                    Convert.FromBase64String(levels[level].GetProperty("png").GetString()!));
         }
+
         Assert.Equal(Enumerable.Range(0, document.Textures.Count), root.GetProperty("materials").EnumerateArray()
-            .Select(material => material.GetProperty("extras").GetProperty(PspGeMipChainExport.MaterialKey).GetInt32()).Order());
+            .Select(material => material.GetProperty("extras").GetProperty(PspGeMipChainExport.MaterialKey).GetInt32())
+            .Order());
         using var stream = new MemoryStream();
         BlendPackageWriter.Write(document, stream, "mips.blend");
         stream.Position = 0;
@@ -356,7 +378,8 @@ public sealed class PspLevelMipTests(TestPaths paths)
             var expected = document.Textures[i].NativePspMipLevels!;
             var levels = textures[i].GetProperty("NativePspMipLevels");
             Assert.Equal(expected.Count, levels.GetArrayLength());
-            Assert.Equal(textures[i].GetProperty("RgbaPath").GetString(), levels[0].GetProperty("RgbaPath").GetString());
+            Assert.Equal(textures[i].GetProperty("RgbaPath").GetString(),
+                levels[0].GetProperty("RgbaPath").GetString());
             for (var level = 0; level < expected.Count; level++)
             {
                 Assert.Equal(level, levels[level].GetProperty("Level").GetInt32());
@@ -382,22 +405,22 @@ public sealed class PspLevelMipTests(TestPaths paths)
         Assert.Equal(expected.Pixels, pixels);
     }
 
-    private static ModelDocument ParseDocument(string path) => new MeshModelParser().Parse(new MeshImportRequest
+    private static ModelDocument ParseDocument(string path)
     {
-        Source = new FileSystemAssetSource(path), FileName = Path.GetFileName(path),
-        OutputStem = Path.GetFileNameWithoutExtension(path), SourceKind = ModelSourceKind.XbxScene
-    });
-
-    private sealed record ExpectedMip(int Width, int Height, byte[] Pixels);
-    private sealed record Fixture(byte[] Bytes, int BlobBytes, int CommandsOffset,
-        IReadOnlyList<Dictionary<byte, int>> Commands, IReadOnlyList<int[]> Pointers, IReadOnlyList<ExpectedMip[]> Expected);
+        return new MeshModelParser().Parse(new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource(path), FileName = Path.GetFileName(path),
+            OutputStem = Path.GetFileNameWithoutExtension(path), SourceKind = ModelSourceKind.XbxScene
+        });
+    }
 
     private static Fixture Create(int format, int count, int width, int height, int resourceCount = 1,
         int seed = 0, int? paletteEntries = null)
     {
         var colors = paletteEntries ?? (format == 4 ? 16 : 256);
         var blob = new List<byte>();
-        for (var i = 0; i < colors; i++) blob.AddRange([(byte)i, (byte)(i * 3), (byte)(255 - i), (byte)(i == 1 ? 128 : 255)]);
+        for (var i = 0; i < colors; i++)
+            blob.AddRange([(byte)i, (byte)(i * 3), (byte)(255 - i), (byte)(i == 1 ? 128 : 255)]);
         var pointers = new List<int[]>();
         var expected = new List<ExpectedMip[]>();
         for (var resource = 0; resource < resourceCount; resource++)
@@ -408,10 +431,14 @@ public sealed class PspLevelMipTests(TestPaths paths)
             {
                 if (resource > 0 && level == 0)
                 {
-                    chainPointers[level] = pointers[0][0]; chain[level] = expected[0][0]; continue;
+                    chainPointers[level] = pointers[0][0];
+                    chain[level] = expected[0][0];
+                    continue;
                 }
-                var w = Math.Max(1, width >> level); var h = Math.Max(1, height >> level);
-                var rowBytes = (((w * (format == 4 ? 4 : 8) + 7) / 8) + 15) & ~15;
+
+                var w = Math.Max(1, width >> level);
+                var h = Math.Max(1, height >> level);
+                var rowBytes = ((w * (format == 4 ? 4 : 8) + 7) / 8 + 15) & ~15;
                 // Independent fixed-tile source layout: not the production
                 // decoder, and not a compacted final partial tile.
                 var length = FixedTileOffset(rowBytes - 1, h - 1, rowBytes) + 1;
@@ -422,43 +449,71 @@ public sealed class PspLevelMipTests(TestPaths paths)
                 {
                     var index = (x * 3 + y * 5 + level * 7 + (level == 0 ? 0 : (seed + resource) * 11)) % colors;
                     var at = FixedTileOffset(format == 4 ? x / 2 : x, y, rowBytes);
-                    if (format == 4) packed[at] |= (byte)(index << ((x & 1) * 4)); else packed[at] = (byte)index;
-                    for (var channel = 0; channel < 4; channel++) pixels[(y * w + x) * 4 + channel] = blob[index * 4 + channel];
+                    if (format == 4) packed[at] |= (byte)(index << ((x & 1) * 4));
+                    else packed[at] = (byte)index;
+                    for (var channel = 0; channel < 4; channel++)
+                        pixels[(y * w + x) * 4 + channel] = blob[index * 4 + channel];
                 }
-                chainPointers[level] = blob.Count; blob.AddRange(packed);
-                chain[level] = new(w, h, pixels);
+
+                chainPointers[level] = blob.Count;
+                blob.AddRange(packed);
+                chain[level] = new ExpectedMip(w, h, pixels);
             }
-            pointers.Add(chainPointers); expected.Add(chain);
+
+            pointers.Add(chainPointers);
+            expected.Add(chain);
         }
+
         var commands = new List<uint>();
         var locations = new List<Dictionary<byte, int>>();
         var starts = new List<int>();
         for (var resource = 0; resource < resourceCount; resource++)
         {
             starts.Add(commands.Count);
-            var map = new Dictionary<byte, int>(); locations.Add(map);
-            void Command(byte op, uint value) { map[op] = commands.Count; commands.Add((uint)op << 24 | value); }
-            Command(0xB0, 0); Command(0xC4, (uint)(colors * 4 / 32));
+            var map = new Dictionary<byte, int>();
+            locations.Add(map);
+
+            void Command(byte op, uint value)
+            {
+                map[op] = commands.Count;
+                commands.Add(((uint)op << 24) | value);
+            }
+
+            Command(0xB0, 0);
+            Command(0xC4, (uint)(colors * 4 / 32));
             for (var level = 0; level < count; level++)
             {
                 Command((byte)(0xA0 + level), (uint)pointers[resource][level]);
                 Command((byte)(0xA8 + level), (uint)Math.Max(1, width >> level));
-                Command((byte)(0xB8 + level), (uint)(System.Numerics.BitOperations.Log2((uint)Math.Max(1, width >> level))
-                    | System.Numerics.BitOperations.Log2((uint)Math.Max(1, height >> level)) << 8));
+                Command((byte)(0xB8 + level), (uint)(BitOperations.Log2((uint)Math.Max(1, width >> level))
+                                                     | (BitOperations.Log2((uint)Math.Max(1, height >> level)) << 8)));
             }
-            Command(0xC2, (uint)((count - 1) << 16 | 1)); Command(0xC3, (uint)format);
-            Command(0x1D, 0); Command(0xC7, 0); Command(0xC6, 0x107); Command(0xDB, 0xFF0007);
-            Command(0x21, 0); Command(0xCB, 0); Command(0x0B, 0);
+
+            Command(0xC2, (uint)(((count - 1) << 16) | 1));
+            Command(0xC3, (uint)format);
+            Command(0x1D, 0);
+            Command(0xC7, 0);
+            Command(0xC6, 0x107);
+            Command(0xDB, 0xFF0007);
+            Command(0x21, 0);
+            Command(0xCB, 0);
+            Command(0x0B, 0);
         }
+
         var primitiveShorts = resourceCount + (resourceCount - 1) * 2 + 2;
         var vertices = 0x40 + blob.Count + 16;
         var commandOffset = vertices + resourceCount * 36 + 4;
         var primitiveOffset = commandOffset + commands.Count * 4 + 8;
         var bytes = new byte[primitiveOffset + primitiveShorts * 2];
-        Write(bytes, 0, PspLevelFile.Version); Write(bytes, 8, (uint)blob.Count); Write(bytes, 12, 1);
-        Write(bytes, 16, (uint)(resourceCount * 36)); Write(bytes, 20, (uint)commands.Count);
-        Write(bytes, 36, (uint)primitiveShorts); Write(bytes, 52, (uint)primitiveShorts);
-        Write(bytes, 56, (uint)(resourceCount * 36)); Write(bytes, 60, PspLevelFile.HeaderSentinel);
+        Write(bytes, 0, PspLevelFile.Version);
+        Write(bytes, 8, (uint)blob.Count);
+        Write(bytes, 12, 1);
+        Write(bytes, 16, (uint)(resourceCount * 36));
+        Write(bytes, 20, (uint)commands.Count);
+        Write(bytes, 36, (uint)primitiveShorts);
+        Write(bytes, 52, (uint)primitiveShorts);
+        Write(bytes, 56, (uint)(resourceCount * 36));
+        Write(bytes, 60, PspLevelFile.HeaderSentinel);
         blob.CopyTo(bytes, 0x40);
         for (var resource = 0; resource < resourceCount; resource++)
         for (var vertex = 0; vertex < 3; vertex++)
@@ -467,9 +522,11 @@ public sealed class PspLevelMipTests(TestPaths paths)
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(at), (ushort)(vertex == 1 ? 32768 : 0));
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(at + 2), (ushort)(vertex == 2 ? 32768 : 0));
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(at + 4), 0xFFFF);
-            BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(at + 6), (short)(resource * 8 + (vertex == 1 ? 4 : 0)));
+            BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(at + 6),
+                (short)(resource * 8 + (vertex == 1 ? 4 : 0)));
             BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(at + 10), (short)(vertex == 2 ? 4 : 0));
         }
+
         Write(bytes, commandOffset - 4, 0x0B000000);
         for (var i = 0; i < commands.Count; i++) Write(bytes, commandOffset + i * 4, commands[i]);
         var shortOffset = primitiveOffset;
@@ -478,38 +535,70 @@ public sealed class PspLevelMipTests(TestPaths paths)
             if (resource > 0)
             {
                 shortOffset += 2;
-                BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(shortOffset), checked((ushort)starts[resource])); shortOffset += 2;
+                BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(shortOffset), checked((ushort)starts[resource]));
+                shortOffset += 2;
             }
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(shortOffset), (3 << 11) | 2); shortOffset += 2;
+
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(shortOffset), (3 << 11) | 2);
+            shortOffset += 2;
         }
-        return new(bytes, blob.Count, commandOffset, locations, pointers, expected);
+
+        return new Fixture(bytes, blob.Count, commandOffset, locations, pointers, expected);
     }
 
-    private static int FixedTileOffset(int xByte, int y, int rowBytes) =>
-        ((y / 8) * (rowBytes / 16) + xByte / 16) * 128 + (y % 8) * 16 + xByte % 16;
-    private static void Write(byte[] bytes, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
-    private static void SetCommand(Fixture fixture, int resource, byte oldOp, byte newOp, uint value) =>
+    private static int FixedTileOffset(int xByte, int y, int rowBytes)
+    {
+        return ((y / 8) * (rowBytes / 16) + xByte / 16) * 128 + (y % 8) * 16 + xByte % 16;
+    }
+
+    private static void Write(byte[] bytes, int offset, uint value)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
+    }
+
+    private static void SetCommand(Fixture fixture, int resource, byte oldOp, byte newOp, uint value)
+    {
         Write(fixture.Bytes, fixture.CommandsOffset + fixture.Commands[resource][oldOp] * 4, (uint)newOp << 24 | value);
+    }
 
     private string FindOutputRoot()
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory != null;
+             directory = directory.Parent)
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
                 return Path.Combine(directory.FullName, "TestOutput");
         return paths.TestOutputDir ?? Path.Combine(AppContext.BaseDirectory, "TestOutput");
     }
 
+    private sealed record ExpectedMip(int Width, int Height, byte[] Pixels);
+
+    private sealed record Fixture(
+        byte[] Bytes,
+        int BlobBytes,
+        int CommandsOffset,
+        IReadOnlyList<Dictionary<byte, int>> Commands,
+        IReadOnlyList<int[]> Pointers,
+        IReadOnlyList<ExpectedMip[]> Expected);
+
     private sealed class Scratch(string outputRoot) : IDisposable
     {
-        private readonly string _path = Path.GetFullPath(Path.Combine(outputRoot, "psp-lvl-mip-" + Guid.NewGuid().ToString("N")[..12]));
+        private readonly string _path =
+            Path.GetFullPath(Path.Combine(outputRoot, "psp-lvl-mip-" + Guid.NewGuid().ToString("N")[..12]));
+
+        // Retain synthetic carriers and copied ownership manifests as evidence.
+        public void Dispose()
+        {
+        }
+
         public string Write(string relative, byte[] bytes)
         {
             var file = Path.GetFullPath(Path.Combine(_path, relative));
             if (!file.StartsWith(_path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Synthetic output must stay inside its unique scratch directory");
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllBytes(file, bytes); return file;
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, bytes);
+            return file;
         }
-        // Retain synthetic carriers and copied ownership manifests as evidence.
-        public void Dispose() { }
     }
 }

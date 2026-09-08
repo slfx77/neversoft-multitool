@@ -13,7 +13,7 @@ public class PkrArchiveTests(TestPaths paths)
     public void GetFileList_ValidPayloadBeforeDirectoryTable_PreservesHeaderCountTolerance()
     {
         var data = BuildSingleDirectoryPkr(
-            payload: [0x11, 0x22, 0x33, 0x44],
+            [0x11, 0x22, 0x33, 0x44],
             headerFileCount: 99);
 
         var entry = Assert.Single(PkrArchive.GetFileList(data));
@@ -35,7 +35,7 @@ public class PkrArchiveTests(TestPaths paths)
     public void GetFileList_TruncatedDirectoryTableThrowsInvalidData()
     {
         var data = BuildSingleDirectoryPkr(
-            payload: [],
+            [],
             writeDirectoryEntry: false,
             writeFileEntry: false);
 
@@ -46,8 +46,8 @@ public class PkrArchiveTests(TestPaths paths)
     public void GetFileList_HugeDirectoryCountThrowsBeforeAllocation()
     {
         var data = BuildSingleDirectoryPkr(
-            payload: [],
-            directoryCount: 0x40000000,
+            [],
+            0x40000000,
             writeDirectoryEntry: false,
             writeFileEntry: false);
 
@@ -58,7 +58,7 @@ public class PkrArchiveTests(TestPaths paths)
     public void GetFileList_TruncatedFileTableThrowsInvalidData()
     {
         var data = BuildSingleDirectoryPkr(
-            payload: [],
+            [],
             writeFileEntry: false);
 
         Assert.Throws<InvalidDataException>(() => PkrArchive.GetFileList(data));
@@ -68,7 +68,7 @@ public class PkrArchiveTests(TestPaths paths)
     public void GetFileList_PayloadOffsetPastEndThrowsInvalidDataEvenWhenEmpty()
     {
         var data = BuildSingleDirectoryPkr(
-            payload: [],
+            [],
             fileOffset: uint.MaxValue,
             storedSize: 0);
 
@@ -79,7 +79,7 @@ public class PkrArchiveTests(TestPaths paths)
     public void GetFileList_PayloadExtentPastEndThrowsInvalidData()
     {
         var data = BuildSingleDirectoryPkr(
-            payload: [],
+            [],
             fileOffset: 112,
             storedSize: 1);
 
@@ -91,7 +91,7 @@ public class PkrArchiveTests(TestPaths paths)
     public void GetFileList_PayloadExtentCannotWrapUInt32()
     {
         var data = BuildSingleDirectoryPkr(
-            payload: [],
+            [],
             fileOffset: 100,
             storedSize: uint.MaxValue);
 
@@ -103,7 +103,7 @@ public class PkrArchiveTests(TestPaths paths)
     public void GetFileList_CompressedEntryBoundsStoredSizeRatherThanExpandedSize()
     {
         var data = BuildSingleDirectoryPkr(
-            payload: [0x78, 0x9C],
+            [0x78, 0x9C],
             storedSize: uint.MaxValue,
             compressionFlags: 0x00000002,
             compressedSize: 2);
@@ -120,7 +120,7 @@ public class PkrArchiveTests(TestPaths paths)
     public void GetFileList_CompressedEntryRejectsStoredExtentPastEnd()
     {
         var data = BuildSingleDirectoryPkr(
-            payload: [],
+            [],
             fileOffset: 111,
             storedSize: 1,
             compressionFlags: 0x00000002,

@@ -90,8 +90,8 @@ public sealed class ThawSkeletonFileValidationTests
     [Fact]
     public void ExactXenGate_RejectsRenamedLittleEndianThawSkeleton()
     {
-        var ps2 = BuildExactSkeleton(bigEndian: false);
-        var xen = BuildExactSkeleton(bigEndian: true);
+        var ps2 = BuildExactSkeleton(false);
+        var xen = BuildExactSkeleton(true);
 
         Assert.True(ThawSkeletonFile.IsThawSkeleton(ps2));
         Assert.False(ThawSkeletonFile.IsExactBigEndianThawSkeleton(ps2));
@@ -199,7 +199,7 @@ public sealed class ThawSkeletonFileValidationTests
 
         // One identity inverse-bind matrix at matrixOffset.
         for (var i = 0; i < 4; i++)
-            WriteU32(data, 0x40 + (i * 5) * 4, BitConverter.SingleToUInt32Bits(1f), bigEndian);
+            WriteU32(data, 0x40 + i * 5 * 4, BitConverter.SingleToUInt32Bits(1f), bigEndian);
 
         return data;
     }
@@ -270,8 +270,10 @@ public sealed class ThawSkeletonFileValidationTests
             WriteF32(data, offset + index * 4, values[index], bigEndian);
     }
 
-    private static void WriteF32(byte[] data, int offset, float value, bool bigEndian) =>
+    private static void WriteF32(byte[] data, int offset, float value, bool bigEndian)
+    {
         WriteU32(data, offset, BitConverter.SingleToUInt32Bits(value), bigEndian);
+    }
 
     private static void WriteU16(byte[] data, int offset, ushort value, bool bigEndian)
     {

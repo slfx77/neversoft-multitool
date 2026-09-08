@@ -69,5 +69,8 @@ public class DdmCompanionIdentityTests
         Assert.Empty(companions);
     }
 
-    private static string Full(params string[] parts) => Path.GetFullPath(Path.Combine(parts));
+    private static string Full(params string[] parts)
+    {
+        return Path.GetFullPath(Path.Combine(parts));
+    }
 }

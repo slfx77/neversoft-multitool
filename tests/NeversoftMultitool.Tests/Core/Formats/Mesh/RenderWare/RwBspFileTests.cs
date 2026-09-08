@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Texture.RenderWare;
 
@@ -88,7 +89,7 @@ public sealed class RwBspFileTests(TestPaths paths)
     [Fact]
     public void Parse_AtomicChunkCannotEscapeItsWorldExtent()
     {
-        var world = RwBspFile.Parse(BuildSingleAtomicWorld(worldSize: 132));
+        var world = RwBspFile.Parse(BuildSingleAtomicWorld(132));
 
         Assert.Empty(world.Sections);
     }
@@ -99,10 +100,10 @@ public sealed class RwBspFileTests(TestPaths paths)
         var world = RwBspFile.Parse(BuildSingleAtomicWorld());
 
         var section = Assert.Single(world.Sections);
-        Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), Assert.Single(section.Vertices));
+        Assert.Equal(new Vector3(1f, 2f, 3f), Assert.Single(section.Vertices));
         var triangle = Assert.Single(section.Triangles);
         Assert.Equal((0, 0, 0, 0),
-            ((int)triangle.V0, (int)triangle.V1, (int)triangle.V2, (int)triangle.MaterialIndex));
+            (triangle.V0, triangle.V1, triangle.V2, triangle.MaterialIndex));
         Assert.Empty(section.TriangleCollisionFlags);
     }
 
@@ -129,7 +130,7 @@ public sealed class RwBspFileTests(TestPaths paths)
     [Fact]
     public void Parse_AtomicNeversoftExtension_OpaquePluginTailIsAllowed()
     {
-        var data = BuildSingleAtomicWorldWithCollisionFlags(0x04C0, opaqueTailBytes: 7);
+        var data = BuildSingleAtomicWorldWithCollisionFlags(0x04C0, 7);
 
         var section = Assert.Single(RwBspFile.Parse(data).Sections);
 
@@ -460,6 +461,7 @@ public sealed class RwBspFileTests(TestPaths paths)
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(pluginOffset + 16, 2), flags);
             data.AsSpan(pluginOffset + 18, opaqueTailBytes).Fill(0xA5);
         }
+
         return data;
     }
 }

@@ -3,29 +3,29 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 /// <summary>Original37A9/37BE/384B/388E/38E3 object state, without inferred controller or clock.</summary>
 public sealed class GbcThps3SpriteTimeline
 {
+    public enum AccumulatorDisposition
+    {
+        Reset,
+        Retained
+    }
+
+    public enum OperationKind
+    {
+        InitializeClip,
+        SelectOrientation,
+        SelectSlope,
+        SelectSpeedFrame,
+        AdvanceFrame
+    }
+
     public const int NativeObjectBytes = 27;
     public const int MaximumBatchCommands = 4096;
-    public enum OperationKind { InitializeClip, SelectOrientation, SelectSlope, SelectSpeedFrame, AdvanceFrame }
-    public enum AccumulatorDisposition { Reset, Retained }
-    public sealed record ExecutionBounds(int MaxCommands = MaximumBatchCommands, int MaxSourceReads = 65536);
-    public sealed record Snapshot(string RomSha256, IReadOnlyList<byte> NativeBytes, ushort SlopeRootShadow,
-        ulong CommandOrdinal);
-    public sealed record SelectionResult(Snapshot State, OperationKind Operation, ushort InstructionAddress,
-        ushort ClipAddress, AccumulatorDisposition Accumulator, int SourceReads);
-    public sealed record FrameStep(Snapshot State, ushort ClipAddress, int PreviousFrameIndex,
-        int SourceFrameIndex, byte Orientation, ushort PreviousAccumulator, ushort Accumulator,
-        bool CounterWrapped, bool Carry, bool Looped, bool Clamped)
-    {
-        public int SourceBank => GbcThps3SpriteClipCatalog.ClipBank;
-        public ushort InstructionAddress => 0x37BE;
-    }
-    public sealed record AdvanceResult(Snapshot State, IReadOnlyList<FrameStep> Steps, int SourceReads);
     private readonly GbcThps3SpriteClipCatalog _catalog;
     private readonly byte[] _state;
-    private ushort _rootShadow;
+    private ExecutionBounds _bounds = new();
     private ulong _ordinal;
     private int _reads;
-    private ExecutionBounds _bounds = new();
+    private ushort _rootShadow;
     private CancellationToken _token;
 
     private GbcThps3SpriteTimeline(GbcThps3SpriteClipCatalog catalog, byte[] state, ushort rootShadow, ulong ordinal)
@@ -43,8 +43,9 @@ public sealed class GbcThps3SpriteTimeline
         ArgumentNullException.ThrowIfNull(catalog);
         if (nativeState.Length != NativeObjectBytes)
             throw new ArgumentException("Expected all27 native object bytes", nameof(nativeState));
-        return new(catalog, nativeState.ToArray(), slopeRootShadow, commandOrdinal);
+        return new GbcThps3SpriteTimeline(catalog, nativeState.ToArray(), slopeRootShadow, commandOrdinal);
     }
+
     public static GbcThps3SpriteTimeline Restore(GbcThps3SpriteClipCatalog catalog, Snapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(catalog);
@@ -53,7 +54,11 @@ public sealed class GbcThps3SpriteTimeline
             throw new InvalidDataException("Incompatible THPS3 sprite timeline snapshot");
         return Restore(catalog, snapshot.NativeBytes.ToArray(), snapshot.SlopeRootShadow, snapshot.CommandOrdinal);
     }
-    public Snapshot CaptureState() => new(_catalog.RomSha256, Array.AsReadOnly((byte[])_state.Clone()), _rootShadow, _ordinal);
+
+    public Snapshot CaptureState()
+    {
+        return new Snapshot(_catalog.RomSha256, Array.AsReadOnly((byte[])_state.Clone()), _rootShadow, _ordinal);
+    }
 
     /// <summary>Original37A9: pointer/rate installation and accumulator zero; group and root shadow are retained.</summary>
     public SelectionResult InitializeClip(ushort clipAddress, ushort rate, ExecutionBounds? bounds = null,
@@ -116,7 +121,9 @@ public sealed class GbcThps3SpriteTimeline
     }
 
     public AdvanceResult AdvanceFrame(ExecutionBounds? bounds = null, CancellationToken token = default)
-        => AdvanceFrames(1, bounds, token);
+    {
+        return AdvanceFrames(1, bounds, token);
+    }
 
     /// <summary>Atomic bounded original37BE calls. Each call selects the old frame before advancing the counter.</summary>
     public AdvanceResult AdvanceFrames(int commands, ExecutionBounds? bounds = null, CancellationToken token = default)
@@ -153,18 +160,20 @@ public sealed class GbcThps3SpriteTimeline
                         ? (ushort)((((accumulator >> 8) % count) << 8) | (accumulator & 255))
                         : (ushort)((count - 1) << 8);
                 }
+
                 PutWord(21, accumulator);
                 _ordinal = checked(_ordinal + 1);
-                steps.Add(new(CaptureState(), address, previousIndex, selected & 0xFFF, orientation,
+                steps.Add(new FrameStep(CaptureState(), address, previousIndex, selected & 0xFFF, orientation,
                     previous, accumulator, sum > ushort.MaxValue, boundary, looped, boundary && !looped));
             }
+
             return new AdvanceResult(CaptureState(), steps.AsReadOnly(), _reads);
         });
     }
 
     private T Execute<T>(int commands, ExecutionBounds? bounds, CancellationToken token, Func<T> operation)
     {
-        bounds ??= new();
+        bounds ??= new ExecutionBounds();
         if (bounds.MaxCommands is < 1 or > MaximumBatchCommands || bounds.MaxSourceReads is < 1 or > 1000000)
             throw new ArgumentOutOfRangeException(nameof(bounds));
         token.ThrowIfCancellationRequested();
@@ -172,7 +181,9 @@ public sealed class GbcThps3SpriteTimeline
         var checkpoint = (byte[])_state.Clone();
         var root = _rootShadow;
         var ordinal = _ordinal;
-        _bounds = bounds; _token = token; _reads = 0;
+        _bounds = bounds;
+        _token = token;
+        _reads = 0;
         try
         {
             var result = operation();
@@ -187,17 +198,21 @@ public sealed class GbcThps3SpriteTimeline
             throw;
         }
     }
-    private SelectionResult Selection(OperationKind operation, ushort instruction, ushort clip, AccumulatorDisposition accumulator)
+
+    private SelectionResult Selection(OperationKind operation, ushort instruction, ushort clip,
+        AccumulatorDisposition accumulator)
     {
         _ordinal = checked(_ordinal + 1);
-        return new(CaptureState(), operation, instruction, clip, accumulator, _reads);
+        return new SelectionResult(CaptureState(), operation, instruction, clip, accumulator, _reads);
     }
+
     private void Initialize(ushort clip, ushort rate)
     {
         PutWord(17, clip);
         PutWord(19, rate);
         PutWord(21, 0);
     }
+
     private void Select(ushort clip, ushort rate, bool retained)
     {
         _catalog.GetClip(clip);
@@ -205,6 +220,7 @@ public sealed class GbcThps3SpriteTimeline
         if (!retained) PutWord(21, 0);
         PutWord(17, clip);
     }
+
     private bool ContainsPreviousClip(ushort table)
     {
         // Native38AE skips the high-byte read when the low byte differs.
@@ -213,13 +229,16 @@ public sealed class GbcThps3SpriteTimeline
             var at = table + index * 2;
             if (Read(at) == _state[17] && Read(at + 1) == _state[18]) return true;
         }
+
         return false;
     }
+
     private void RequireTable(ushort address, GbcThps3SpriteClipCatalog.SelectorKind kind)
     {
         if (_catalog.GetSelectorTable(address).Kind != kind)
             throw new ArgumentException("Incorrect THPS3 sprite selector table kind", nameof(address));
     }
+
     private byte Read(int address)
     {
         _token.ThrowIfCancellationRequested();
@@ -227,11 +246,55 @@ public sealed class GbcThps3SpriteTimeline
         _reads++;
         return _catalog.ReadBank5Byte(address);
     }
-    private ushort ReadWord(int address) => (ushort)(Read(address) | Read(address + 1) << 8);
-    private ushort Word(int offset) => (ushort)(_state[offset] | _state[offset + 1] << 8);
+
+    private ushort ReadWord(int address)
+    {
+        return (ushort)(Read(address) | Read(address + 1) << 8);
+    }
+
+    private ushort Word(int offset)
+    {
+        return (ushort)(_state[offset] | _state[offset + 1] << 8);
+    }
+
     private void PutWord(int offset, int value)
     {
         _state[offset] = unchecked((byte)value);
         _state[offset + 1] = unchecked((byte)(value >> 8));
     }
+
+    public sealed record ExecutionBounds(int MaxCommands = MaximumBatchCommands, int MaxSourceReads = 65536);
+
+    public sealed record Snapshot(
+        string RomSha256,
+        IReadOnlyList<byte> NativeBytes,
+        ushort SlopeRootShadow,
+        ulong CommandOrdinal);
+
+    public sealed record SelectionResult(
+        Snapshot State,
+        OperationKind Operation,
+        ushort InstructionAddress,
+        ushort ClipAddress,
+        AccumulatorDisposition Accumulator,
+        int SourceReads);
+
+    public sealed record FrameStep(
+        Snapshot State,
+        ushort ClipAddress,
+        int PreviousFrameIndex,
+        int SourceFrameIndex,
+        byte Orientation,
+        ushort PreviousAccumulator,
+        ushort Accumulator,
+        bool CounterWrapped,
+        bool Carry,
+        bool Looped,
+        bool Clamped)
+    {
+        public int SourceBank => GbcThps3SpriteClipCatalog.ClipBank;
+        public ushort InstructionAddress => 0x37BE;
+    }
+
+    public sealed record AdvanceResult(Snapshot State, IReadOnlyList<FrameStep> Steps, int SourceReads);
 }

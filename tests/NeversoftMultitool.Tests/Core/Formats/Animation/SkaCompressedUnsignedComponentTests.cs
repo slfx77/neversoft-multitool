@@ -248,7 +248,7 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
                     foreach (var key in compiled.BoneTracks[bone].RotationKeys)
                     {
                         retainedKeys++;
-                        var frame = checked((uint)Math.Round((double)key.Time * 60d));
+                        var frame = checked((uint)Math.Round(key.Time * 60d));
                         Assert.True(rawByFrame.TryGetValue(frame, out var raw),
                             $"compiled frame {frame} missing from bare track {bone}");
 
@@ -425,5 +425,6 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
     }
 
     private readonly record struct BareRotations(uint Flags, BareRotationKey[][] Tracks);
+
     private readonly record struct BareRotationKey(uint Frame, Vector3 Rotation);
 }

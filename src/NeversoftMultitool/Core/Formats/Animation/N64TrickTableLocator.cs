@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
@@ -25,17 +24,6 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 internal static class N64TrickTableLocator
 {
     /// <summary>
-    ///     Directories the table provably is not in — the three bulk roles the
-    ///     carver classifies by signature. Skipping them turns a ~4,000-asset
-    ///     sweep into a few hundred, and drops the one known false positive (a
-    ///     430 KB <c>group2</c> render bank). Deliberately a SKIP list rather
-    ///     than an allow list: an unrecognised role directory is still scanned,
-    ///     because the table is emitted as an unclassified payload and the
-    ///     directory it lands in is role-derived, not fixed.
-    /// </summary>
-    private static readonly string[] SkippedRoles = ["group2", "textures", "models"];
-
-    /// <summary>
     ///     Size band a trick table can fall in. The shipped tables are 13 KB
     ///     (prototype) to 34 KB; the bound is loose because its only job is to
     ///     skip the render banks and audio blobs that dominate a carve.
@@ -50,6 +38,17 @@ internal static class N64TrickTableLocator
     ///     can never reject something the parser would have accepted.
     /// </summary>
     private const int MinimumNameRecords = 32;
+
+    /// <summary>
+    ///     Directories the table provably is not in — the three bulk roles the
+    ///     carver classifies by signature. Skipping them turns a ~4,000-asset
+    ///     sweep into a few hundred, and drops the one known false positive (a
+    ///     430 KB <c>group2</c> render bank). Deliberately a SKIP list rather
+    ///     than an allow list: an unrecognised role directory is still scanned,
+    ///     because the table is emitted as an unclassified payload and the
+    ///     directory it lands in is role-derived, not fixed.
+    /// </summary>
+    private static readonly string[] SkippedRoles = ["group2", "textures", "models"];
 
     private static readonly ConcurrentDictionary<string, TricksFile?> Cache = new(
         StringComparer.OrdinalIgnoreCase);

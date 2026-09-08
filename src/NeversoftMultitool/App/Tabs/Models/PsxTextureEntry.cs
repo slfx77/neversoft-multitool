@@ -25,7 +25,8 @@ public sealed class PsxTextureEntry : IListEntry
     public string? CoordinatePolicy { get; init; }
 
     public string? AnchorDisplay => ObjectAnchorX is { } x && ObjectAnchorY is { } y
-        ? $"Object anchor: ({x}, {y}) · canvas origin: ({PixelOriginOffsetX}, {PixelOriginOffsetY})" : null;
+        ? $"Object anchor: ({x}, {y}) · canvas origin: ({PixelOriginOffsetX}, {PixelOriginOffsetY})"
+        : null;
 
     public string ParentFileName => Parent.FileName;
 

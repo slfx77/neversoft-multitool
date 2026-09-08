@@ -27,8 +27,8 @@ public sealed class N64TextureOutputTests
 
         File.WriteAllBytes(
             firstInput,
-            N64TexTestBuilder.CreateIntensityRecord(8, renderFlags: 1));
-        var secondRecord = N64TexTestBuilder.CreateIntensityRecord(8, renderFlags: 1);
+            N64TexTestBuilder.CreateIntensityRecord(8, 1));
+        var secondRecord = N64TexTestBuilder.CreateIntensityRecord(8, 1);
         secondRecord[0x40] = 0xFF;
         File.WriteAllBytes(secondInput, secondRecord);
         Assert.False(Directory.Exists(outputDirectory));
@@ -115,7 +115,7 @@ public sealed class N64TextureOutputTests
 
         public void Dispose()
         {
-            Directory.Delete(Path, recursive: true);
+            Directory.Delete(Path, true);
         }
     }
 }

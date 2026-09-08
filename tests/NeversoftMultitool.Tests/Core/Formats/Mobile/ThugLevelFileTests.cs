@@ -35,7 +35,8 @@ public sealed class ThugLevelFileTests
         Assert.Equal(new[] { 0, 1, 37, 1 }, level.Objects.Select(item => item.AnimationIndex));
         Assert.Equal(new byte[] { 128, 4, 16, 2 }, level.Objects.Select(item => item.SpawnFlags));
         Assert.Equal((-17, -16, -2), (level.Objects[1].AdjustedY, level.Objects[1].ScreenX, level.Objects[1].ScreenY));
-        Assert.Equal((-128, -1, 127), ((int)level.Objects[1].ParameterA, level.Objects[1].ParameterB, level.Objects[1].ParameterC));
+        Assert.Equal((-128, -1, 127),
+            (level.Objects[1].ParameterA, level.Objects[1].ParameterB, level.Objects[1].ParameterC));
         var poses = ThugLevelRenderer.ResolveObjects(file, level);
         Assert.Equal(new int?[] { 0, 3, 0, 33 }, poses.Select(pose => pose.SpriteIndex));
         Assert.True(poses[0].Visible);
@@ -55,7 +56,8 @@ public sealed class ThugLevelFileTests
         Assert.Equal(new byte[] { 175, 191, 207, 255 }, Pixel(pixels, 3, 0, 3)); // bottom fill
         var packLevel = Assert.Single(fixture.Parse(true).Levels);
         Assert.Null(packLevel.Backdrop);
-        Assert.All(ThugLevelRenderer.RenderBackdrop(packLevel, new ThugSceneView(0, 0, 3, 4)), value => Assert.Equal(0, value));
+        Assert.All(ThugLevelRenderer.RenderBackdrop(packLevel, new ThugSceneView(0, 0, 3, 4)),
+            value => Assert.Equal(0, value));
     }
 
     [Fact]
@@ -122,6 +124,7 @@ public sealed class ThugLevelFileTests
             case "nativeCapacity": fixture.Objects = [103, .. new byte[103 * 11]]; break;
             case "typesLength": fixture.Types[0]--; break;
         }
+
         Assert.Throws<InvalidDataException>(() => fixture.Parse());
     }
 
@@ -130,10 +133,14 @@ public sealed class ThugLevelFileTests
     {
         var fixture = Create();
         Assert.Throws<InvalidDataException>(() => ThugLevelFile.ParseTileSet("test", [1, 4, 2, 8], fixture.Png));
-        Assert.Throws<InvalidDataException>(() => ThugLevelFile.ParseTileSet("test", [1, 4, 2, 8, 2, 0, 0, 0, 0, 0, 0, 0], fixture.Png));
+        Assert.Throws<InvalidDataException>(() =>
+            ThugLevelFile.ParseTileSet("test", [1, 4, 2, 8, 2, 0, 0, 0, 0, 0, 0, 0], fixture.Png));
     }
 
-    private static byte[] Pixel(byte[] pixels, int width, int x, int y) => pixels.AsSpan((y * width + x) * 4, 4).ToArray();
+    private static byte[] Pixel(byte[] pixels, int width, int x, int y)
+    {
+        return pixels.AsSpan((y * width + x) * 4, 4).ToArray();
+    }
 
     private static Fixture Create(bool moving = false)
     {
@@ -146,7 +153,11 @@ public sealed class ThugLevelFileTests
         for (var index = 0; index < count; index++)
             new byte[] { 0, 0, 2, 1, 1, 1, 128 }.CopyTo(anm, 8 + index * 7);
         for (var index = 0; index < 42; index++) Write16(anm, 8 + count * 7 + index * 2, commandStart);
-        new byte[] { moving ? (byte)0 : (byte)0xFC, moving ? (byte)2 : (byte)0, 0, 0, 0xFF, (byte)(commandStart & 255), (byte)(commandStart >> 8), 0 }.CopyTo(anm, 8 + commandStart);
+        new byte[]
+        {
+            moving ? (byte)0 : (byte)0xFC, moving ? (byte)2 : (byte)0, 0, 0, 0xFF, commandStart & 255,
+            commandStart >> 8, 0
+        }.CopyTo(anm, 8 + commandStart);
         var spr = new byte[2 + count * 2];
         Write16(spr, 0, count * 2);
         for (var index = 0; index < count; index++) spr[3 + index * 2] = 1;
@@ -160,10 +171,12 @@ public sealed class ThugLevelFileTests
             (x < 8 ? new byte[] { 31, 47, 63, 255 } : [255, 0, 255, 255]).CopyTo(pngPixels, (y * 16 + x) * 4);
         var png = ImageWriter.WritePngToMemory(16, 8, pngPixels);
         var sprites = ThugSpriteFile.Parse(anm, spr, pal, png);
-        var set = ThugLevelFile.ParseTileSet("test", [2, 4, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 8, 1, 0, 1, 0, 0, 1, 0, 1], png);
+        var set = ThugLevelFile.ParseTileSet("test",
+            [2, 4, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 8, 1, 0, 1, 0, 0, 1, 0, 1], png);
         var types = new byte[290];
         Write16(types, 0, 288);
-        var backdrop = new ThugImage("bg", 2, 2, [17, 34, 51, 255, 68, 85, 102, 255, 119, 136, 153, 255, 170, 187, 204, 255]);
+        var backdrop = new ThugImage("bg", 2, 2,
+            [17, 34, 51, 255, 68, 85, 102, 255, 119, 136, 153, 255, 170, 187, 204, 255]);
         return new Fixture(sprites, set, backdrop, types, png);
     }
 
@@ -176,8 +189,15 @@ public sealed class ThugLevelFileTests
         return record;
     }
 
-    private static byte[] Objects(params byte[][] records) => [(byte)records.Length, .. records.SelectMany(record => record)];
-    private static void Write16(byte[] data, int offset, int value) => BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset, 2), checked((ushort)value));
+    private static byte[] Objects(params byte[][] records)
+    {
+        return [(byte)records.Length, .. records.SelectMany(record => record)];
+    }
+
+    private static void Write16(byte[] data, int offset, int value)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset, 2), checked((ushort)value));
+    }
 
     private sealed class Fixture(ThugSpriteFile sprites, ThugTileSet set, ThugImage backdrop, byte[] types, byte[] png)
     {
@@ -185,6 +205,10 @@ public sealed class ThugLevelFileTests
         public byte[] Objects { get; set; } = [0];
         public byte[] Types { get; } = types;
         public byte[] Png { get; } = png;
-        public ThugLevelFile Parse(bool levelPack = false) => ThugLevelFile.Parse(Maps, Objects, Types, sprites, [set, set], [backdrop, backdrop], levelPack);
+
+        public ThugLevelFile Parse(bool levelPack = false)
+        {
+            return ThugLevelFile.Parse(Maps, Objects, Types, sprites, [set, set], [backdrop, backdrop], levelPack);
+        }
     }
 }

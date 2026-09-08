@@ -87,7 +87,7 @@ public sealed class GbaGaxCatalogTests(TestPaths paths)
             rom!, header,
             new GaxRenderer.Options { RequestedRateHz = GaxRenderer.TitleRateHz, MaxSeconds = 2 },
             out var expectedRate);
-        var pcm = GbaGaxCatalog.Render(rom!, entry, out var rate, maxSeconds: 2);
+        var pcm = GbaGaxCatalog.Render(rom!, entry, out var rate, 2);
 
         Assert.Equal(expectedRate, rate);
         Assert.Equal(expectedRate, entry.SampleRate);
@@ -102,7 +102,8 @@ public sealed class GbaGaxCatalogTests(TestPaths paths)
         Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
 
         var missingSong = new GbaGaxEntry(GbaGaxEntryKind.Song, 0, 999, -1, -1, "song_999", "?", 0, 0, null);
-        var missingSample = new GbaGaxEntry(GbaGaxEntryKind.Sample, 0, -1, 99, 1, "bank_99_sample_001", "?", 0, 0, null);
+        var missingSample =
+            new GbaGaxEntry(GbaGaxEntryKind.Sample, 0, -1, 99, 1, "bank_99_sample_001", "?", 0, 0, null);
 
         Assert.Empty(GbaGaxCatalog.Render(rom!, missingSong, out _));
         Assert.Empty(GbaGaxCatalog.Render(rom!, missingSample, out _));

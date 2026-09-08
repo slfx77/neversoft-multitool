@@ -36,7 +36,7 @@ public sealed class N64BoundsFileTests
         Assert.Equal(2, records.Count);
 
         Assert.Equal(8u, records[0].Kind);
-        Assert.Equal(178f, records[0].Radius);   // 729088 / 4096, the c_kart value
+        Assert.Equal(178f, records[0].Radius); // 729088 / 4096, the c_kart value
         Assert.Equal(-72, records[0].MinX);
         Assert.Equal(73, records[0].MaxX);
         Assert.Equal(-78, records[0].MinY);
@@ -70,7 +70,7 @@ public sealed class N64BoundsFileTests
             0x00, 0x01, 0x00, 0x00, // minX = 1, maxX = 0
             0xFF, 0xFE, 0x00, 0x02, // minY = -2, maxY = 2
             0xFF, 0xFD, 0x00, 0x03, // minZ = -3, maxZ = 3
-            0x00, 0x00, 0x00, 0x00  // renderer fields
+            0x00, 0x00, 0x00, 0x00 // renderer fields
         ];
 
         Assert.Equal(28, data.Length);
@@ -89,7 +89,7 @@ public sealed class N64BoundsFileTests
             0x00, 0x01, 0x00, 0x01, // minX = maxX = 1
             0xFF, 0xFE, 0x00, 0x02, // minY = -2, maxY = 2
             0xFF, 0xFD, 0x00, 0x03, // minZ = -3, maxZ = 3
-            0x00, 0x00, 0x00, 0x00  // renderer fields
+            0x00, 0x00, 0x00, 0x00 // renderer fields
         ];
 
         Assert.Equal(28, data.Length);
@@ -128,7 +128,7 @@ public sealed class N64BoundsFileTests
     {
         Assert.Empty(N64BoundsFile.Parse([]));
         Assert.Empty(N64BoundsFile.Parse([0, 0, 0, 0]));
-        Assert.Empty(N64BoundsFile.Parse([0, 0, 0, 1]));            // claims 1, carries none
+        Assert.Empty(N64BoundsFile.Parse([0, 0, 0, 1])); // claims 1, carries none
         Assert.Equal(0f, N64BoundsFile.MaxRadius([0, 0, 0, 0]));
 
         // A count far beyond the buffer must be rejected, not trusted.

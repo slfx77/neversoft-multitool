@@ -9,7 +9,6 @@ namespace NeversoftMultitool.Core.Formats.N64;
 ///     Carves a .z64 ROM into individual typed assets by walking the ROM's own
 ///     master asset directory (RE'd 2026-08-05 across all four Edge of Reality
 ///     ports; container story in <see cref="N64RomArchive" />).
-///
 ///     A reassembled stream group opens with the standard sub-file table
 ///     (payload tables tolerate <c>offs[0] == headerSize + 4</c>: an align-8
 ///     pad or one trailing zero u32). Entries are classified structurally —
@@ -24,7 +23,6 @@ namespace NeversoftMultitool.Core.Formats.N64;
 ///     be established — for a bundle from its content
 ///     (<see cref="Mesh.N64.N64BundleNames" />), for a texture from the record's
 ///     own embedded string.
-///
 ///     Stream roles observed (order varies per game; detection is
 ///     content-driven, not positional): model bank (4-slot bundles: PSX object
 ///     table / bounds / u32-byteswapped texture-stripped PSX v4 container /
@@ -37,23 +35,25 @@ namespace NeversoftMultitool.Core.Formats.N64;
 /// </summary>
 public static class N64AssetCarver
 {
-    public readonly record struct CarvedAsset(string Path, byte[] Data);
+    /// <summary>Role name of the texture-dictionary stream; its files are slot-prefixed.</summary>
+    private const string TextureRole = "textures";
 
-    private enum Kind
-    {
-        Unknown,
-        Bundle,
-        Psx,
-        Trg,
-        Texture,
-        Image,
-        Sfx,
-        Rec,
-        Psh,
-        PtrTable
-    }
+    /// <summary>Role names the bundle-naming post-pass addresses assets by.</summary>
+    private const string ModelRole = "models";
 
-    private readonly record struct Classification(Kind Kind, string Extension, string? Name, int[]? TableOffsets);
+    private const string TriggerRole = "triggers";
+
+    /// <summary>Role for the hardcoded-DMA overlay roster.</summary>
+    private const string OverlayRole = "overlays";
+
+    /// <summary>
+    ///     The boot package's own asset path. The naming post-pass reads it for
+    ///     the model-slot name table it carries.
+    /// </summary>
+    internal const string BootAssetPath = "boot.bin";
+
+    private const string PsxExtension = ".psx.n64";
+    private const string TrgExtension = ".trg.n64";
 
     /// <summary>
     ///     Carves the whole ROM via the master directory. False when the ROM
@@ -294,26 +294,6 @@ public static class N64AssetCarver
         return output.ToArray();
     }
 
-    /// <summary>Role name of the texture-dictionary stream; its files are slot-prefixed.</summary>
-    private const string TextureRole = "textures";
-
-    /// <summary>Role names the bundle-naming post-pass addresses assets by.</summary>
-    private const string ModelRole = "models";
-
-    private const string TriggerRole = "triggers";
-
-    /// <summary>Role for the hardcoded-DMA overlay roster.</summary>
-    private const string OverlayRole = "overlays";
-
-    /// <summary>
-    ///     The boot package's own asset path. The naming post-pass reads it for
-    ///     the model-slot name table it carries.
-    /// </summary>
-    internal const string BootAssetPath = "boot.bin";
-
-    private const string PsxExtension = ".psx.n64";
-    private const string TrgExtension = ".trg.n64";
-
     internal static void CarveStream(
         byte[] stream,
         int groupIndex,
@@ -508,7 +488,10 @@ public static class N64AssetCarver
 
     private static string? DetermineRole(List<(int Slot, byte[] Data, Classification Cls)> entries)
     {
-        int CountOf(Kind kind) => entries.Count(entry => entry.Cls.Kind == kind);
+        int CountOf(Kind kind)
+        {
+            return entries.Count(entry => entry.Cls.Kind == kind);
+        }
 
         if (CountOf(Kind.Bundle) > 0)
             return ModelRole;
@@ -640,4 +623,22 @@ public static class N64AssetCarver
     {
         return Math.Max(3, Math.Max(slotCount - 1, 0).ToString().Length);
     }
+
+    public readonly record struct CarvedAsset(string Path, byte[] Data);
+
+    private enum Kind
+    {
+        Unknown,
+        Bundle,
+        Psx,
+        Trg,
+        Texture,
+        Image,
+        Sfx,
+        Rec,
+        Psh,
+        PtrTable
+    }
+
+    private readonly record struct Classification(Kind Kind, string Extension, string? Name, int[]? TableOffsets);
 }

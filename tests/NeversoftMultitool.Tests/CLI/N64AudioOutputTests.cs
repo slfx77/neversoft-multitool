@@ -10,8 +10,8 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class N64AudioOutputTests
 {
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly byte[] Sentinel = [0x51, 0x52, 0x53, 0x54];
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
     public void WriteRender_PublishesExactWavAndPreservesProtectedInput()
@@ -66,7 +66,8 @@ public sealed class N64AudioOutputTests
             Assert.Equal(Sentinel, File.ReadAllBytes(output));
             cancellation.Cancel();
         });
-        Assert.ThrowsAny<OperationCanceledException>(() => N64AudioOutput.WriteRender(rendered, output, sources, cancellation.Token));
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            N64AudioOutput.WriteRender(rendered, output, sources, cancellation.Token));
         Assert.Equal(2, sourceReads);
         Assert.Equal(Sentinel, File.ReadAllBytes(output));
         Assert.Equal("protected ROM input", File.ReadAllText(source));
@@ -84,7 +85,8 @@ public sealed class N64AudioOutputTests
         File.WriteAllBytes(output, Sentinel);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        Assert.ThrowsAny<OperationCanceledException>(() => N64AudioOutput.WriteRender(rendered, output, [source], cancellation.Token));
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            N64AudioOutput.WriteRender(rendered, output, [source], cancellation.Token));
         Assert.Equal(Sentinel, File.ReadAllBytes(output));
         Assert.Throws<InvalidDataException>(() => N64AudioOutput.WriteRender(rendered,
             Path.Combine(scratch.Path, ".", "source.z64"), [source], Token));
@@ -110,6 +112,7 @@ public sealed class N64AudioOutputTests
             var destination = N64AudioOutput.ResolveOutputPath(output, entry.OutputRelativePath);
             Assert.Equal(entry.IsPlayable, File.Exists(destination));
         }
+
         Assert.Equal(4, Directory.GetFiles(output, "*.wav", SearchOption.AllDirectories).Length);
         using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "catalog.json")));
         var root = document.RootElement;
@@ -126,9 +129,11 @@ public sealed class N64AudioOutputTests
         Assert.Equal(1, rows.Count(row => row.GetProperty("status").GetString() == "pitchLimitSilenced"));
         Assert.Equal(2, rows.Count(row => row.GetProperty("status").GetString() == "unsupportedPlayback"));
         Assert.Contains(rows, row => row.GetProperty("id").GetProperty("cueSource").ValueKind == JsonValueKind.String
-                                    && row.GetProperty("id").GetProperty("cueSource").GetString() == "sfx/a/common.sfx.n64");
+                                     && row.GetProperty("id").GetProperty("cueSource").GetString() ==
+                                     "sfx/a/common.sfx.n64");
         Assert.Contains(rows, row => row.GetProperty("id").GetProperty("cueSource").ValueKind == JsonValueKind.String
-                                    && row.GetProperty("id").GetProperty("cueSource").GetString() == "sfx/b/common.sfx.n64");
+                                     && row.GetProperty("id").GetProperty("cueSource").GetString() ==
+                                     "sfx/b/common.sfx.n64");
         AssertNoTemporaryFiles(scratch.Path);
     }
 
@@ -150,12 +155,14 @@ public sealed class N64AudioOutputTests
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.WriteAllBytes(destination, Sentinel);
         }
+
         var result = N64AudioOutput.ExportAll(session, output, [source], Token);
         Assert.False(result.Success);
         Assert.Equal(1, result.SamplesWritten);
         Assert.Contains("3", result.ErrorMessage!, StringComparison.Ordinal);
         foreach (var entry in failedRows)
-            Assert.Equal(Sentinel, File.ReadAllBytes(N64AudioOutput.ResolveOutputPath(output, entry.OutputRelativePath)));
+            Assert.Equal(Sentinel,
+                File.ReadAllBytes(N64AudioOutput.ResolveOutputPath(output, entry.OutputRelativePath)));
         using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "catalog.json")));
         var root = document.RootElement;
         Assert.Equal("completedWithFailures", root.GetProperty("completionState").GetString());
@@ -204,8 +211,13 @@ public sealed class N64AudioOutputTests
         File.WriteAllBytes(report, Sentinel);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var reads = 0;
-        var sources = new ObservedSourceList(source, () => { reads++; cancellation.Cancel(); });
-        Assert.ThrowsAny<OperationCanceledException>(() => N64AudioOutput.ExportAll(session, output, sources, cancellation.Token));
+        var sources = new ObservedSourceList(source, () =>
+        {
+            reads++;
+            cancellation.Cancel();
+        });
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            N64AudioOutput.ExportAll(session, output, sources, cancellation.Token));
         Assert.Equal(1, reads);
         Assert.Equal(Sentinel, File.ReadAllBytes(report));
         Assert.Empty(Directory.GetFiles(output, "*.wav", SearchOption.AllDirectories));
@@ -221,7 +233,8 @@ public sealed class N64AudioOutputTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         var output = Path.Combine(scratch.Path, "not-created");
-        Assert.ThrowsAny<OperationCanceledException>(() => N64AudioOutput.ExportAll(session, output, [], cancellation.Token));
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            N64AudioOutput.ExportAll(session, output, [], cancellation.Token));
         Assert.False(Directory.Exists(output));
     }
 
@@ -259,8 +272,14 @@ public sealed class N64AudioOutputTests
         Assert.Equal(22047u, runtime.GetProperty("mixerProfile").GetProperty("aiFrequencyReturnHz").GetUInt32());
     }
 
-    private static N64RomAudioSession CreateSession(string source, N64RomAudioCatalog catalog) =>
-        new(new FileSystemAssetSource(source), (_, token) => { token.ThrowIfCancellationRequested(); return catalog; });
+    private static N64RomAudioSession CreateSession(string source, N64RomAudioCatalog catalog)
+    {
+        return new N64RomAudioSession(new FileSystemAssetSource(source), (_, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            return catalog;
+        });
+    }
 
     private static string WriteSource(string directory)
     {
@@ -269,12 +288,15 @@ public sealed class N64AudioOutputTests
         return source;
     }
 
-    private static void AssertNoTemporaryFiles(string directory) =>
+    private static void AssertNoTemporaryFiles(string directory)
+    {
         Assert.Empty(Directory.GetFiles(directory, ".*.tmp", SearchOption.AllDirectories));
+    }
 
     private sealed class ObservedSourceList(string source, Action onRead) : IReadOnlyList<string?>
     {
         public int Count => 1;
+
         public string? this[int index]
         {
             get
@@ -284,10 +306,15 @@ public sealed class N64AudioOutputTests
                 return source;
             }
         }
+
         public IEnumerator<string?> GetEnumerator()
         {
             yield return this[0];
         }
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
     }
 }

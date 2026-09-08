@@ -182,8 +182,10 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
         // copies in the physical population rather than silently deduplicating.
         Assert.Equal(43, files.Length);
         Assert.Equal(41, Directory.GetFiles(Path.Combine(dataDirectory, "cutscenes"), "*.cut.ps2").Length);
-        Assert.Contains(Path.Combine(dataDirectory, "pre", "bo_scripts", "cutscenes", "BO_SmallEvent_Scaffold.cut.ps2"), files);
-        Assert.Contains(Path.Combine(dataDirectory, "pre", "bo_scripts", "cutscenes", "BO_SmallEvent_Ship.cut.ps2"), files);
+        Assert.Contains(Path.Combine(dataDirectory, "pre", "bo_scripts", "cutscenes", "BO_SmallEvent_Scaffold.cut.ps2"),
+            files);
+        Assert.Contains(Path.Combine(dataDirectory, "pre", "bo_scripts", "cutscenes", "BO_SmallEvent_Ship.cut.ps2"),
+            files);
 
         var expectedTable = ReadPinnedTables(build);
         var families = new Dictionary<uint, int>();
@@ -211,6 +213,7 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
                     Assert.Equal(expectedTable.Q48, table.Q48);
                     Assert.Equal(expectedTable.T48, table.T48);
                 }
+
                 Assert.Same(firstTable, table);
                 var data = source.ReadBytes();
                 var flags = ReadUInt32(data, 4);
@@ -262,6 +265,7 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
                 otherEnvelopes++;
                 continue;
             }
+
             if ((flags & (1u << 19)) != 0)
                 partial++;
 
@@ -337,8 +341,9 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
             qSum += ReadUInt16(data, 36 + 2 * bone);
             tSum += ReadUInt16(data, 36 + 2 * bones + 2 * bone);
         }
-        Assert.Equal((long)ReadUInt32(data, 28), qSum);
-        Assert.Equal((long)ReadUInt32(data, 32), tSum);
+
+        Assert.Equal(ReadUInt32(data, 28), qSum);
+        Assert.Equal(ReadUInt32(data, 32), tSum);
         if ((ReadUInt32(data, 4) & (1u << 19)) != 0)
         {
             // All 87 retained partial files carry full 50-bone indexing.
@@ -355,8 +360,10 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
                 Assert.Equal(0, ReadUInt16(data, 36 + 2 * bone));
                 Assert.Equal(0, ReadUInt16(data, 36 + 2 * bones + 2 * bone));
             }
+
             tableEnd += 12;
         }
+
         var end = checked((int)(tableEnd + qSum + tSum));
         Assert.InRange(data.Length - end, 0, 3);
         Assert.All(data[end..], static value => Assert.Equal(0, value));
@@ -370,7 +377,8 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
         Assert.Equal(Enumerable.Range(0, animation.BoneTracks.Length),
             animation.BoneTracks.Select(static track => track.BoneIndex));
         Assert.Equal(ReadUInt32(data, 16), (uint)animation.BoneTracks.Sum(static track => track.RotationKeys.Length));
-        Assert.Equal(ReadUInt32(data, 20), (uint)animation.BoneTracks.Sum(static track => track.TranslationKeys.Length));
+        Assert.Equal(ReadUInt32(data, 20),
+            (uint)animation.BoneTracks.Sum(static track => track.TranslationKeys.Length));
         Assert.Empty(animation.CustomKeys);
         Assert.True(float.IsFinite(animation.Duration) && animation.Duration >= 0);
         foreach (var track in animation.BoneTracks)
@@ -384,36 +392,51 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
                     Assert.Empty(track.TranslationKeys);
                 }
             }
+
             var lastTime = 0f;
             foreach (var key in track.RotationKeys)
             {
-                Assert.True(float.IsFinite(key.Time) && key.Time >= lastTime && key.Time <= animation.Duration + 0.0001f,
+                Assert.True(
+                    float.IsFinite(key.Time) && key.Time >= lastTime && key.Time <= animation.Duration + 0.0001f,
                     $"{context}, bone {track.BoneIndex}: invalid Q timestamp {key.Time}");
                 Assert.True(float.IsFinite(key.Rotation.X) && float.IsFinite(key.Rotation.Y)
-                            && float.IsFinite(key.Rotation.Z) && float.IsFinite(key.Rotation.W));
+                                                           && float.IsFinite(key.Rotation.Z) &&
+                                                           float.IsFinite(key.Rotation.W));
                 lastTime = key.Time;
             }
+
             lastTime = 0f;
             foreach (var key in track.TranslationKeys)
             {
-                Assert.True(float.IsFinite(key.Time) && key.Time >= lastTime && key.Time <= animation.Duration + 0.0001f,
+                Assert.True(
+                    float.IsFinite(key.Time) && key.Time >= lastTime && key.Time <= animation.Duration + 0.0001f,
                     $"{context}, bone {track.BoneIndex}: invalid T timestamp {key.Time}");
                 Assert.True(float.IsFinite(key.Translation.X) && float.IsFinite(key.Translation.Y)
-                            && float.IsFinite(key.Translation.Z));
+                                                              && float.IsFinite(key.Translation.Z));
                 lastTime = key.Time;
             }
         }
     }
 
-    private static uint ReadUInt32(byte[] data, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    private static uint ReadUInt32(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    }
 
-    private static ushort ReadUInt16(byte[] data, int offset) =>
-        BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+    private static ushort ReadUInt16(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+    }
 
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexString(SHA256.HashData(data));
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data));
+    }
 
-    private static int ToFileOffset(int address) => TextFileOffset + address - TextAddress;
+    private static int ToFileOffset(int address)
+    {
+        return TextFileOffset + address - TextAddress;
+    }
 
     private static void AssertInstructions(byte[] data, params (int Address, uint Instruction)[] instructions)
     {

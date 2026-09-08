@@ -344,7 +344,7 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
         // TimeScale is 8.8 fixed point, so its neutral value is 256. Solving
         // for the Total that produces it gives the engine's nominal cadence.
         const int neutralTimeScale = 256;
-        var totalAtNeutral = neutralTimeScale * (2 * 3) / 256;
+        var totalAtNeutral = neutralTimeScale * 2 * 3 / 256;
         Assert.Equal(6, totalAtNeutral);
 
         const float vblankHz = 60f;
@@ -386,7 +386,7 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
         var source = new InMemoryAssetSource("tweened_bank.psx", bytes);
 
         var cycle = PsxAnimationBank.DecodeSlot(source, 1, 0);
-        var oneShot = PsxAnimationBank.DecodeSlot(source, 1, 0, boneRemap: null, oneShot: true);
+        var oneShot = PsxAnimationBank.DecodeSlot(source, 1, 0, null, true);
 
         Assert.Equal(100, cycle.Channels[0, 3, 2]);
         Assert.Equal(100, oneShot.Channels[0, 3, 2]);
@@ -401,10 +401,10 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
         // character-anim mode, and every previously exported GLB used it.
         var source = new InMemoryAssetSource(
             "tweened_bank.psx", BuildTweenedDirectMatrixPsx());
-        var slot = new PsxAnimationSource(source, animIndex: 0, frameCount: 4, targetBoneCount: 1);
+        var slot = new PsxAnimationSource(source, 0, 4, 1);
 
         Assert.Equal(50, slot.Decode().Channels[0, 3, 3]);
-        Assert.Equal(150, slot.Decode(oneShot: true).Channels[0, 3, 3]);
+        Assert.Equal(150, slot.Decode(true).Channels[0, 3, 3]);
     }
 
     /// <summary>
@@ -425,11 +425,11 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
 
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x38), PsxMeshFile.HierChunkV1Tag);
         BinaryPrimitives.WriteUInt32LittleEndian(
-            data.AsSpan(0x3C), (uint)(0x0C + 2 * stride));
+            data.AsSpan(0x3C), 0x0C + 2 * stride);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x40), 1);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x44), 0x0C);
-        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x48), 4);  // frames
-        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x4A), 1);  // tween: interval 2
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x48), 4); // frames
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x4A), 1); // tween: interval 2
 
         short[] keyTx = [0, 100];
         for (var record = 0; record < 2; record++)

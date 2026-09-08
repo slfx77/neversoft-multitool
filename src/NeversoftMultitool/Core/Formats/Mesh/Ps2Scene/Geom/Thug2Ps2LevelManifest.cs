@@ -1,4 +1,3 @@
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Qb;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
@@ -22,6 +21,7 @@ internal static class Thug2Ps2LevelManifest
 
     private static readonly uint LevelSelectMenuKey =
         QbChecksum.HashLower("level_select_menu_level_info");
+
     private static readonly uint LevelKey = QbChecksum.HashLower("level");
     private static readonly uint DevkitOnlyKey = QbChecksum.HashLower("DEVKIT_ONLY");
     private static readonly uint ScenePreKey = QbChecksum.HashLower("scnpre");
@@ -30,37 +30,10 @@ internal static class Thug2Ps2LevelManifest
     private static readonly IReadOnlyDictionary<uint, (string Name, MenuEntryKind Kind, string? Level)>
         ExpectedMenuEntries = BuildExpectedMenuEntries();
 
-    internal enum MenuEntryKind
-    {
-        Shipping,
-        DeveloperOnly,
-        Dynamic
-    }
-
-    internal sealed record MenuEntry(
-        uint LoadScriptChecksum,
-        string LoadScriptName,
-        MenuEntryKind Kind);
-
-    internal sealed record Entry(
-        uint StructureChecksum,
-        string StructureName,
-        uint LoadScriptChecksum,
-        string LoadScriptName,
-        string LevelName,
-        string SkyName,
-        string ScenePreName,
-        string CollisionPreName);
-
-    internal sealed record Resolved(
-        Entry ManifestEntry,
-        string LevelsManifestPath,
-        string MenuManifestPath,
-        string LevelScenePath,
-        string SkyScenePath,
-        bool IsNetworkVariant,
-        AssetSource LevelSource,
-        AssetSource SkySource);
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
 
     /// <summary>
     ///     Classifies the immediate <c>DATAP/levels/owner</c> GEOM tree without
@@ -84,7 +57,7 @@ internal static class Thug2Ps2LevelManifest
                 out _);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -163,7 +136,7 @@ internal static class Thug2Ps2LevelManifest
             throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -285,9 +258,9 @@ internal static class Thug2Ps2LevelManifest
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or InvalidDataException or ArgumentException
-                                   or NotSupportedException or OverflowException
-                                   or IndexOutOfRangeException)
+                                       or InvalidDataException or ArgumentException
+                                       or NotSupportedException or OverflowException
+                                       or IndexOutOfRangeException)
         {
             return false;
         }
@@ -354,7 +327,7 @@ internal static class Thug2Ps2LevelManifest
             if (expectedMain == null || !ReferenceEquals(expectedMain, source.Entry))
                 return false;
 
-            var skyPath = ArchiveScenePath(selected.SkyName, isNetworkVariant: false);
+            var skyPath = ArchiveScenePath(selected.SkyName, false);
             var sky = FindUniqueArchiveEntry(
                 backend.Entries, skyPath, cancellationToken);
             if (sky == null)
@@ -376,9 +349,9 @@ internal static class Thug2Ps2LevelManifest
             throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or InvalidDataException or ArgumentException
-                                   or NotSupportedException or OverflowException
-                                   or KeyNotFoundException or IndexOutOfRangeException)
+                                       or InvalidDataException or ArgumentException
+                                       or NotSupportedException or OverflowException
+                                       or KeyNotFoundException or IndexOutOfRangeException)
         {
             return false;
         }
@@ -438,9 +411,9 @@ internal static class Thug2Ps2LevelManifest
         var tokens = qb.Tokens;
         var start = item.StartTokenIndex;
         if (start < 0 || start + 2 >= tokens.Count
-            || tokens[start].Type != QbTokenType.Name
-            || tokens[start].NameChecksum != LevelSelectMenuKey
-            || tokens[start + 1].Type != QbTokenType.Equals)
+                      || tokens[start].Type != QbTokenType.Name
+                      || tokens[start].NameChecksum != LevelSelectMenuKey
+                      || tokens[start + 1].Type != QbTokenType.Equals)
         {
             return false;
         }
@@ -638,8 +611,8 @@ internal static class Thug2Ps2LevelManifest
         }
 
         if (depth != 1 || loadScript == null
-            || !ExpectedMenuEntries.TryGetValue(loadScript.Value, out var expected)
-            || (expected.Kind == MenuEntryKind.DeveloperOnly) != sawDevkitOnly)
+                       || !ExpectedMenuEntries.TryGetValue(loadScript.Value, out var expected)
+                       || expected.Kind == MenuEntryKind.DeveloperOnly != sawDevkitOnly)
         {
             return false;
         }
@@ -670,8 +643,8 @@ internal static class Thug2Ps2LevelManifest
 
         var start = structures[0].StartTokenIndex;
         if (start < 0 || start + 2 >= qb.Tokens.Count
-            || qb.Tokens[start].Type != QbTokenType.Name
-            || qb.Tokens[start + 1].Type != QbTokenType.Equals)
+                      || qb.Tokens[start].Type != QbTokenType.Name
+                      || qb.Tokens[start + 1].Type != QbTokenType.Equals)
         {
             return false;
         }
@@ -704,8 +677,8 @@ internal static class Thug2Ps2LevelManifest
             }
 
             if (depth != 1 || token.Type != QbTokenType.Name
-                || (token.NameChecksum != ScenePreKey
-                    && token.NameChecksum != CollisionPreKey))
+                           || (token.NameChecksum != ScenePreKey
+                               && token.NameChecksum != CollisionPreKey))
             {
                 continue;
             }
@@ -762,9 +735,11 @@ internal static class Thug2Ps2LevelManifest
                && parts[1].Equals(levelStem, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string ArchiveScenePath(string assetName, bool isNetworkVariant) =>
-        $"levels/{assetName}/{assetName}" +
-        (isNetworkVariant ? "_net" : string.Empty) + SceneSuffix;
+    private static string ArchiveScenePath(string assetName, bool isNetworkVariant)
+    {
+        return $"levels/{assetName}/{assetName}" +
+               (isNetworkVariant ? "_net" : string.Empty) + SceneSuffix;
+    }
 
     private static ArchiveEntry? FindUniqueArchiveEntry(
         IEnumerable<ArchiveEntry> entries,
@@ -790,8 +765,10 @@ internal static class Thug2Ps2LevelManifest
         return match;
     }
 
-    private static string NormalizeArchivePath(string value) =>
-        value.Replace('\\', '/').Trim('/');
+    private static string NormalizeArchivePath(string value)
+    {
+        return value.Replace('\\', '/').Trim('/');
+    }
 
     private static bool TryDescribeCanonicalScenePath(
         string fullScenePath,
@@ -833,30 +810,40 @@ internal static class Thug2Ps2LevelManifest
         return true;
     }
 
-    private static bool HasExactRawEnvelope(byte[] bytes, int expectedLength) =>
-        bytes.Length == expectedLength
-        && !QbSectionParser.IsSectionedQb(bytes)
-        && bytes[^1] == (byte)QbTokenType.EndOfFile;
+    private static bool HasExactRawEnvelope(byte[] bytes, int expectedLength)
+    {
+        return bytes.Length == expectedLength
+               && !QbSectionParser.IsSectionedQb(bytes)
+               && bytes[^1] == (byte)QbTokenType.EndOfFile;
+    }
 
-    private static bool HasExactLevelsEnvelope(QbFile qb, int byteLength) =>
-        qb.ScriptCount == 33
-        && qb.GlobalCount == 97
-        && HasExactParsedEnvelope(qb, byteLength);
+    private static bool HasExactLevelsEnvelope(QbFile qb, int byteLength)
+    {
+        return qb.ScriptCount == 33
+               && qb.GlobalCount == 97
+               && HasExactParsedEnvelope(qb, byteLength);
+    }
 
-    private static bool HasExactMenuEnvelope(QbFile qb, int byteLength) =>
-        qb.ScriptCount == 64
-        && qb.GlobalCount == 27
-        && HasExactParsedEnvelope(qb, byteLength);
+    private static bool HasExactMenuEnvelope(QbFile qb, int byteLength)
+    {
+        return qb.ScriptCount == 64
+               && qb.GlobalCount == 27
+               && HasExactParsedEnvelope(qb, byteLength);
+    }
 
-    private static bool HasExactParsedEnvelope(QbFile qb, int byteLength) =>
-        HasSingleTerminalEof(qb)
-        && qb.Tokens[^1].Offset == byteLength - 1;
+    private static bool HasExactParsedEnvelope(QbFile qb, int byteLength)
+    {
+        return HasSingleTerminalEof(qb)
+               && qb.Tokens[^1].Offset == byteLength - 1;
+    }
 
-    private static bool HasSingleTerminalEof(QbFile qb) =>
-        qb.Tokens.Count > 0
-        && qb.Tokens[^1].Type == QbTokenType.EndOfFile
-        && qb.Tokens.Take(qb.Tokens.Count - 1)
-            .All(static token => token.Type != QbTokenType.EndOfFile);
+    private static bool HasSingleTerminalEof(QbFile qb)
+    {
+        return qb.Tokens.Count > 0
+               && qb.Tokens[^1].Type == QbTokenType.EndOfFile
+               && qb.Tokens.Take(qb.Tokens.Count - 1)
+                   .All(static token => token.Type != QbTokenType.EndOfFile);
+    }
 
     private static string? FindUniqueScene(
         string levelsDirectory,
@@ -877,16 +864,20 @@ internal static class Thug2Ps2LevelManifest
     private static string? FindUniqueChildDirectory(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPath(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPath(
             Directory.EnumerateDirectories(directory), name, cancellationToken);
+    }
 
     private static string? FindUniqueChildFile(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPath(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPath(
             Directory.EnumerateFiles(directory), name, cancellationToken);
+    }
 
     private static bool HasChildFileNamed(
         string directory,
@@ -929,7 +920,7 @@ internal static class Thug2Ps2LevelManifest
     {
         end = -1;
         if (start < 0 || start >= tokens.Count
-            || tokens[start].Type is not (QbTokenType.StartStruct or QbTokenType.StartArray))
+                      || tokens[start].Type is not (QbTokenType.StartStruct or QbTokenType.StartArray))
         {
             return false;
         }
@@ -974,8 +965,10 @@ internal static class Thug2Ps2LevelManifest
         return index;
     }
 
-    private static bool IsLineTerminator(QbTokenType type) =>
-        type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber;
+    private static bool IsLineTerminator(QbTokenType type)
+    {
+        return type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber;
+    }
 
     private static bool TryStripSceneSuffix(
         string fileName,
@@ -1001,19 +994,18 @@ internal static class Thug2Ps2LevelManifest
         return IsIdentifier(levelStem);
     }
 
-    private static bool IsIdentifier(string value) =>
-        !string.IsNullOrWhiteSpace(value)
-        && value.Length <= 128
-        && value.All(static character =>
-            char.IsAsciiLetterOrDigit(character) || character == '_');
+    private static bool IsIdentifier(string value)
+    {
+        return !string.IsNullOrWhiteSpace(value)
+               && value.Length <= 128
+               && value.All(static character =>
+                   char.IsAsciiLetterOrDigit(character) || character == '_');
+    }
 
-    private static bool PathsEqual(string left, string right) =>
-        string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), PathComparison);
-
-    private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
+    private static bool PathsEqual(string left, string right)
+    {
+        return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), PathComparison);
+    }
 
     private static IReadOnlyDictionary<uint, (string Name, MenuEntryKind Kind, string? Level)>
         BuildExpectedMenuEntries()
@@ -1039,4 +1031,36 @@ internal static class Thug2Ps2LevelManifest
                 throw new InvalidOperationException($"Duplicate THUG2 menu checksum for {name}");
         }
     }
+
+    internal enum MenuEntryKind
+    {
+        Shipping,
+        DeveloperOnly,
+        Dynamic
+    }
+
+    internal sealed record MenuEntry(
+        uint LoadScriptChecksum,
+        string LoadScriptName,
+        MenuEntryKind Kind);
+
+    internal sealed record Entry(
+        uint StructureChecksum,
+        string StructureName,
+        uint LoadScriptChecksum,
+        string LoadScriptName,
+        string LevelName,
+        string SkyName,
+        string ScenePreName,
+        string CollisionPreName);
+
+    internal sealed record Resolved(
+        Entry ManifestEntry,
+        string LevelsManifestPath,
+        string MenuManifestPath,
+        string LevelScenePath,
+        string SkyScenePath,
+        bool IsNetworkVariant,
+        AssetSource LevelSource,
+        AssetSource SkySource);
 }

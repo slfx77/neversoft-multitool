@@ -8,25 +8,27 @@ namespace NeversoftMultitool.Core.Formats.Audio.Gba;
 ///     0x080364CC, instrument set 0x08036508, perf list 0x08036550, per-tick slides
 ///     0x080366F0, envelope 0x08036A7C, vibrato 0x08036B44, window slide 0x08036B84,
 ///     voice render 0x08036790 and its ARM mixer stubs, output stage 0x08036FC4).
-///
-///     <para>This is a <b>frame machine at 59.7275 fps</b>, not a row-event renderer:
-///     every frame runs sequencer → per-channel row/perf/envelope/slides → voice mix
-///     → output, exactly as the hardware driver does. The reference reimplementation
-///     it mirrors was validated dynamically — 3,871 live mixer voice-frame events
-///     (two songs, both mix rates) matched exactly on wave address, resample step,
-///     position, envelope, and volumes, and its audio scores 0.927 log-spectrogram
-///     correlation against the emulator's real output — and this port reproduces
-///     that reference's PCM byte-for-byte. GAX 2/3 retain the same sequencer and
-///     mixer model but use generation-specific headers, instrument records, sample
-///     signedness and static-table locations.</para>
-///
-///     <para>Engine tables are discovered from the ROM: GAX 1/2 carry the rate
-///     config near the banner followed by the pitch table; GAX 3 carries its pitch
-///     table at banner+0x50 and uses the driver's fixed rate/period pairs. Waves
-///     are 1-based records in the song's <c>sampleAddr</c> table and are indexed
-///     directly, preserving sparse table slots. Note the order-list transpose byte <b>is</b>
-///     applied — at mix time, per the current order position (an earlier static
-///     reading claimed otherwise; the live captures settled it).</para>
+///     <para>
+///         This is a <b>frame machine at 59.7275 fps</b>, not a row-event renderer:
+///         every frame runs sequencer → per-channel row/perf/envelope/slides → voice mix
+///         → output, exactly as the hardware driver does. The reference reimplementation
+///         it mirrors was validated dynamically — 3,871 live mixer voice-frame events
+///         (two songs, both mix rates) matched exactly on wave address, resample step,
+///         position, envelope, and volumes, and its audio scores 0.927 log-spectrogram
+///         correlation against the emulator's real output — and this port reproduces
+///         that reference's PCM byte-for-byte. GAX 2/3 retain the same sequencer and
+///         mixer model but use generation-specific headers, instrument records, sample
+///         signedness and static-table locations.
+///     </para>
+///     <para>
+///         Engine tables are discovered from the ROM: GAX 1/2 carry the rate
+///         config near the banner followed by the pitch table; GAX 3 carries its pitch
+///         table at banner+0x50 and uses the driver's fixed rate/period pairs. Waves
+///         are 1-based records in the song's <c>sampleAddr</c> table and are indexed
+///         directly, preserving sparse table slots. Note the order-list transpose byte <b>is</b>
+///         applied — at mix time, per the current order position (an earlier static
+///         reading claimed otherwise; the live captures settled it).
+///     </para>
 /// </summary>
 internal sealed class GaxSynth
 {
@@ -41,22 +43,22 @@ internal sealed class GaxSynth
         (31537, 532), (36316, 462), (40138, 418), (42049, 399)
     ];
 
-    private readonly byte[] _rom;
-    private readonly uint[] _pitchTable;
-    private readonly sbyte[] _sineTable;
-    private readonly int _mixRate;
-    private readonly int _timerPeriod;
-    private readonly int _samplesPerFrame;
-    private readonly ulong _stepFactor;
-    private readonly GbaGaxMusic.GaxSongHeader _header;
-    private readonly int _waveBaseOffset;
-    private readonly int _masterVolume;
-    private readonly bool _unsignedSamples;
     private readonly Channel[] _channels;
-    private readonly Sequencer _seq = new();
+    private readonly GbaGaxMusic.GaxSongHeader _header;
 
-    /// <summary>The true hardware playback rate for the WAV (16777216 / timerPeriod).</summary>
-    public int OutputRateHz => (int)Math.Round(16777216.0 / _timerPeriod);
+    private readonly Dictionary<int, InstrumentRef?> _instrumentCache = [];
+    private readonly int _masterVolume;
+    private readonly int _mixRate;
+    private readonly uint[] _pitchTable;
+
+    private readonly byte[] _rom;
+    private readonly int _samplesPerFrame;
+    private readonly Sequencer _seq = new();
+    private readonly sbyte[] _sineTable;
+    private readonly ulong _stepFactor;
+    private readonly int _timerPeriod;
+    private readonly bool _unsignedSamples;
+    private readonly int _waveBaseOffset;
 
     public GaxSynth(byte[] rom, GbaGaxMusic.GaxSongHeader header, int requestedRateHz)
     {
@@ -107,7 +109,7 @@ internal sealed class GaxSynth
             // are fixed driver constants (GAX 3 adds the 9079 Hz entry).
             (_mixRate, _timerPeriod) = SelectMixRate(
                 requestedRateHz,
-                includeGax3Rate: header.Layout == GbaGaxMusic.GaxSongLayout.Version3);
+                header.Layout == GbaGaxMusic.GaxSongLayout.Version3);
             for (var i = 0; i < PitchTableLength; i++)
             {
                 // p=0 is C5: three semitones (96 pitch units) above A4=440 Hz.
@@ -134,6 +136,9 @@ internal sealed class GaxSynth
             ? channelMaster
             : channelMaster * header.MasterVolume / 0x100;
     }
+
+    /// <summary>The true hardware playback rate for the WAV (16777216 / timerPeriod).</summary>
+    public int OutputRateHz => (int)Math.Round(16777216.0 / _timerPeriod);
 
     /// <summary>
     ///     Renders the song once through its order (plus a ~1 s ring-out) to mono
@@ -219,8 +224,10 @@ internal sealed class GaxSynth
     }
 
     // Discovery normalizes all three storage layouts to explicit order addresses.
-    private int OrderEntryOffset(Channel ch, int orderPos) =>
-        (int)(_header.ChannelOrderAddresses[ch.Index] - RomBase) + orderPos * 4;
+    private int OrderEntryOffset(Channel ch, int orderPos)
+    {
+        return (int)(_header.ChannelOrderAddresses[ch.Index] - RomBase) + orderPos * 4;
+    }
 
     // ---- channel frame update (0x0803622C) ----
     private void ChannelFrame(Channel ch, int[] buffer)
@@ -231,11 +238,11 @@ internal sealed class GaxSynth
             {
                 ch.Delay--;
                 if (ch.Delay == 0)
-                    ProcessRow(ch, delayed: true);
+                    ProcessRow(ch, true);
             }
 
             if (_seq.Speed != 0 && _seq.NewRow != 0)
-                ProcessRow(ch, delayed: false);
+                ProcessRow(ch, false);
         }
 
         if (ch.Instrument != null && ch.PerfWait == 0)
@@ -322,7 +329,7 @@ internal sealed class GaxSynth
                 ch.PatternPtr += 4;
             }
 
-            if (effect == 0x0E && (param >> 4) == 0x0D)
+            if (effect == 0x0E && param >> 4 == 0x0D)
             {
                 ch.Delay = (ushort)(param & 0x0F);
                 ch.StoredNote = (byte)note;
@@ -532,9 +539,20 @@ internal sealed class GaxSynth
         var loopStart = _rom[env + 2];
         var loopEnd = _rom[env + 3];
 
-        int PointTime(int i) => BinaryPrimitives.ReadUInt16LittleEndian(_rom.AsSpan(env + 4 + i * 8, 2));
-        int PointSlope(int i) => BinaryPrimitives.ReadInt16LittleEndian(_rom.AsSpan(env + 6 + i * 8, 2));
-        int PointValue(int i) => _rom[env + 8 + i * 8];
+        int PointTime(int i)
+        {
+            return BinaryPrimitives.ReadUInt16LittleEndian(_rom.AsSpan(env + 4 + i * 8, 2));
+        }
+
+        int PointSlope(int i)
+        {
+            return BinaryPrimitives.ReadInt16LittleEndian(_rom.AsSpan(env + 6 + i * 8, 2));
+        }
+
+        int PointValue(int i)
+        {
+            return _rom[env + 8 + i * 8];
+        }
 
         var pos = ch.EnvPos;
         ch.EnvPos = pos + 1;
@@ -562,7 +580,7 @@ internal sealed class GaxSynth
         if (PointTime(i) == pos)
             return PointValue(i);
         var prevTime = PointTime(i - 1);
-        return (PointValue(i - 1) + ((pos - prevTime) * PointSlope(i) >> 8)) & 0xFF;
+        return (PointValue(i - 1) + (((pos - prevTime) * PointSlope(i)) >> 8)) & 0xFF;
     }
 
     // ---- vibrato (0x08036B44) ----
@@ -579,7 +597,7 @@ internal sealed class GaxSynth
             ch.VibPhase = (byte)((ch.VibPhase + instr.VibratoSpeed) & 0x3F);
         else
             ch.VibDelayCount--;
-        ch.VibValue = (short)(_sineTable[ch.VibPhase] * instr.VibratoDepth >> 8);
+        ch.VibValue = (short)((_sineTable[ch.VibPhase] * instr.VibratoDepth) >> 8);
     }
 
     // ---- window slide (0x08036B84) ----
@@ -631,9 +649,9 @@ internal sealed class GaxSynth
         ch.PerfPitch = (ushort)(ch.PerfPitch + ch.PerfSlide);
         if (ch.PortaStep != 0)
         {
-            var before = (ch.PortaTarget - ch.NotePitch) < 0;
+            var before = ch.PortaTarget - ch.NotePitch < 0;
             ch.NotePitch = (short)(ch.NotePitch + ch.PortaStep);
-            var after = (ch.PortaTarget - ch.NotePitch) < 0;
+            var after = ch.PortaTarget - ch.NotePitch < 0;
             if (before != after)
             {
                 ch.PortaStep = 0;
@@ -674,19 +692,19 @@ internal sealed class GaxSynth
         pitch += rec.Finetune;
         if ((uint)pitch > 0xEF3) // unsigned clamp: negatives also land on 0xEF3
             pitch = 0xEF3;
-        var step = (long)(_pitchTable[pitch] * _stepFactor >> 32);
+        var step = (long)((_pitchTable[pitch] * _stepFactor) >> 32);
 
         var volume = 0x100;
         if (ch.EnvValue != 0xFF)
             volume = ch.EnvValue;
         if (ch.PerfVolume != 0xFF)
-            volume = volume * ch.PerfVolume >> 8;
+            volume = (volume * ch.PerfVolume) >> 8;
         if (ch.Volume != 0xFF)
-            volume = volume * ch.Volume >> 8;
+            volume = (volume * ch.Volume) >> 8;
         if (ch.ApiVolume != 0xFF)
-            volume = volume * ch.ApiVolume >> 8;
+            volume = (volume * ch.ApiVolume) >> 8;
         if (_seq.SongVolume != 0xFF)
-            volume = volume * _seq.SongVolume >> 8;
+            volume = (volume * _seq.SongVolume) >> 8;
 
         var hasForwardLoop = rec.Slide == 0 && rec.LoopStart < rec.LoopEnd;
         var waveOffset = (int)(waveAddress - RomBase);
@@ -709,7 +727,7 @@ internal sealed class GaxSynth
                     {
                         var raw = _rom[waveOffset + (int)(pos >> 11)];
                         var source = _unsignedSamples ? raw - 128 : (sbyte)raw;
-                        buffer[written] += source * volume >> 8;
+                        buffer[written] += (source * volume) >> 8;
                         pos += step;
                         written++;
                     }
@@ -749,7 +767,7 @@ internal sealed class GaxSynth
                     {
                         var raw = _rom[waveOffset + (int)(pos >> 11)];
                         var source = _unsignedSamples ? raw - 128 : (sbyte)raw;
-                        buffer[written] += source * volume >> 8;
+                        buffer[written] += (source * volume) >> 8;
                         pos -= step;
                         written++;
                     }
@@ -792,12 +810,14 @@ internal sealed class GaxSynth
             if (entry.Rate >= requestedRateHz)
                 return entry;
         }
+
         return SupportedMixRates[^1];
     }
 
-    private uint ReadU32(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(_rom.AsSpan(offset, 4));
-
-    private readonly Dictionary<int, InstrumentRef?> _instrumentCache = [];
+    private uint ReadU32(int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(_rom.AsSpan(offset, 4));
+    }
 
     private InstrumentRef? GetInstrument(int index)
     {
@@ -806,7 +826,7 @@ internal sealed class GaxSynth
         var pointer = ReadU32((int)(_header.InstrumentAddress - RomBase) + index * 4);
         InstrumentRef? instr = null;
         if (pointer >= RomBase
-            && (ulong)pointer < (ulong)RomBase + (uint)_rom.Length
+            && pointer < (ulong)RomBase + (uint)_rom.Length
             && _rom[(int)(pointer - RomBase)] == 0)
             instr = new InstrumentRef(_rom, (int)(pointer - RomBase), _header.Layout);
         _instrumentCache[index] = instr;
@@ -816,9 +836,9 @@ internal sealed class GaxSynth
     /// <summary>An instrument, read in place from the ROM (offsets per the port spec).</summary>
     private sealed class InstrumentRef
     {
-        private readonly byte[] _rom;
-        private readonly int _offset;
         private readonly bool _compactVersion3;
+        private readonly int _offset;
+        private readonly byte[] _rom;
 
         public InstrumentRef(byte[] rom, int offset, GbaGaxMusic.GaxSongLayout layout)
         {
@@ -841,7 +861,10 @@ internal sealed class GaxSynth
         public byte PerfLength => _rom[_offset + (_compactVersion3 ? 0x11 : 0x85)];
         public int PerfList => (int)(ReadU32(_offset + (_compactVersion3 ? 0x14 : 0x88)) - RomBase);
 
-        public int SampleIndex(int slot) => _rom[_offset + 1 + slot];
+        public int SampleIndex(int slot)
+        {
+            return _rom[_offset + 1 + slot];
+        }
 
         public WaveRecord Wave(int slot)
         {
@@ -873,73 +896,84 @@ internal sealed class GaxSynth
                 BinaryPrimitives.ReadInt16LittleEndian(_rom.AsSpan(legacyAt + 26, 2)));
         }
 
-        private uint ReadU32(int offset) =>
-            BinaryPrimitives.ReadUInt32LittleEndian(_rom.AsSpan(offset, 4));
+        private uint ReadU32(int offset)
+        {
+            return BinaryPrimitives.ReadUInt32LittleEndian(_rom.AsSpan(offset, 4));
+        }
 
-        private bool IsRomPointer(uint address) =>
-            address >= RomBase && (ulong)address < (ulong)RomBase + (uint)_rom.Length;
+        private bool IsRomPointer(uint address)
+        {
+            return address >= RomBase && address < (ulong)RomBase + (uint)_rom.Length;
+        }
     }
 
     private readonly record struct WaveRecord(
-        byte Slide, byte PingPong, uint Start, uint LoopStart, uint LoopEnd,
-        uint Length, uint SlideStep, ushort SlidePeriod, short Finetune);
+        byte Slide,
+        byte PingPong,
+        uint Start,
+        uint LoopStart,
+        uint LoopEnd,
+        uint Length,
+        uint SlideStep,
+        ushort SlidePeriod,
+        short Finetune);
 
     private sealed class Sequencer
     {
+        public readonly int Playing = 1;
+        public readonly byte SongVolume = 0xFF;
+        public int BreakFlag;
+        public int Ended;
+        public int NewPattern;
+        public int NewRow;
         public int OrderPos = -1;
         public int Row = 20000;
-        public int Playing = 1;
         public int Speed = 6;
         public int SpeedModHigh;
         public int SpeedModLow;
         public int SpeedModPhase;
         public int Tick;
-        public int NewRow;
-        public int NewPattern;
-        public byte SongVolume = 0xFF;
-        public int Ended;
-        public int BreakFlag;
     }
 
     private sealed class Channel(int index)
     {
+        public readonly byte ApiVolume = 0xFF; // the game's music-volume API; full here
         public readonly int Index = index;
-
-        public byte Silent;
-        public byte Rest;
-        public int WaveIndex;
-        public int Direction = 1;      // ping-pong: >0 forward
-        public byte WindowMode;
-        public int WindowDirection = 1;
-        public byte WindowCount;
-        public byte Volume = 0xFF;
+        public ushort Delay;
+        public int Direction = 1; // ping-pong: >0 forward
+        public int EnvPos;
         public byte EnvValue = 0xFF;
-        public byte PerfVolume = 0xFF;
-        public byte ApiVolume = 0xFF;  // the game's music-volume API; full here
-        public byte VolSlide;
-        public byte PerfVolSlide;
-        public byte PerfSpeed;
-        public byte PerfWait;
-        public byte PerfLoop;
-        public byte PerfFixed;
-        public byte Released;
-        public byte VibDelayCount;
+        public InstrumentRef? Instrument;
         public short NotePitch;
         public short PatSlide;
-        public ushort PerfPitch = 0xFFFF; // 0xFFFF = voice dead
-        public short PerfSlide;
-        public short VibValue;
-        public short PortaTarget;
-        public short PortaStep;
-        public ushort Delay;
-        public int PerfPos;
-        public int EnvPos;
-        public byte VibPhase;
-        public InstrumentRef? Instrument;
         public int PatternPtr;
-        public long Position;          // 21.11 fixed
-        public uint WindowStart;
-        public byte StoredNote;
+        public byte PerfFixed;
+        public byte PerfLoop;
+        public ushort PerfPitch = 0xFFFF; // 0xFFFF = voice dead
+        public int PerfPos;
+        public short PerfSlide;
+        public byte PerfSpeed;
+        public byte PerfVolSlide;
+        public byte PerfVolume = 0xFF;
+        public byte PerfWait;
+        public short PortaStep;
+        public short PortaTarget;
+        public long Position; // 21.11 fixed
+        public byte Released;
+        public byte Rest;
+
+        public byte Silent;
         public byte StoredInstrument;
+        public byte StoredNote;
+        public byte VibDelayCount;
+        public byte VibPhase;
+        public short VibValue;
+        public byte VolSlide;
+        public byte Volume = 0xFF;
+        public int WaveIndex;
+        public byte WindowCount;
+        public int WindowDirection = 1;
+        public byte WindowMode;
+        public uint WindowStart;
     }
 }

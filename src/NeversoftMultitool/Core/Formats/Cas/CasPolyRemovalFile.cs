@@ -35,7 +35,7 @@ public static class CasPolyRemovalFile
             _ => throw new ArgumentOutOfRangeException(nameof(platform), platform, "Unsupported CAS platform")
         };
 
-        var expectedSize = checked((long)HeaderSize + checked((long)count * recordSize));
+        var expectedSize = checked(HeaderSize + checked((long)count * recordSize));
         if (data.Length != expectedSize)
         {
             throw new InvalidDataException(

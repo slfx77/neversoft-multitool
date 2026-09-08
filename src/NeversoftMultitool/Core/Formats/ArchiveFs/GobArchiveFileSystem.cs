@@ -11,7 +11,6 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 ///     or deflated, so neither <see cref="FileArchiveFileSystem" />'s single-range
 ///     read nor <see cref="ArchiveEntryDecoder" />'s single-codec decode applies.
 ///     <see cref="ArchiveEntry.Offset" /> indexes the index's file table instead.
-///
 ///     The data lives either on disk (a <c>.gob</c> beside its <c>.gfc</c>, read
 ///     through <see cref="RandomAccess" /> with nothing buffered) or in memory (the
 ///     pair opened in place inside a <c>.nds</c>, where the parent hands over the

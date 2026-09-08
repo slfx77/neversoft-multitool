@@ -49,7 +49,7 @@ public sealed class DdmCommandTests
         File.WriteAllBytes(Path.Combine(input, "[good].ddm"), CreateOneTriangleDdm());
         File.WriteAllBytes(Path.Combine(input, "[bad].ddm"), "NOPE"u8.ToArray());
 
-        var result = Execute(input, output, textures, verbose: true, ddxPath: ddx);
+        var result = Execute(input, output, textures, true, ddx);
 
         Assert.Equal(1, result);
         var goodOutput = Path.Combine(output, "[good].glb");
@@ -195,8 +195,8 @@ public sealed class DdmCommandTests
             ddxPath,
             psxPath,
             MeshOutputFormat.Glb,
-            blenderHelperPath: null,
-            cancellationToken: cancellationToken ?? TestContext.Current.CancellationToken);
+            null,
+            cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
     private static int ExecuteAll(
@@ -216,8 +216,8 @@ public sealed class DdmCommandTests
             ddxPath,
             psxPath,
             MeshOutputFormat.Glb,
-            blenderHelperPath: null,
-            cancellationToken: cancellationToken ?? TestContext.Current.CancellationToken);
+            null,
+            cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
     private static byte[] CreateEmptyDdm()
@@ -230,7 +230,7 @@ public sealed class DdmCommandTests
     private static byte[] CreateOneTriangleDdm()
     {
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
 
         writer.Write(1u);
         writer.Write(416u);
@@ -331,7 +331,7 @@ public sealed class DdmCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

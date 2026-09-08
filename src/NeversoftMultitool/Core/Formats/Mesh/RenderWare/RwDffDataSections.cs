@@ -12,8 +12,8 @@ internal static class RwDffDataSections
             return [];
 
         if (structSize < sizeof(int)
-            || (long)structSize > (long)endOffset - offset
-            || (long)structSize > (long)data.Length - offset)
+            || structSize > (long)endOffset - offset
+            || structSize > (long)data.Length - offset)
         {
             return [];
         }

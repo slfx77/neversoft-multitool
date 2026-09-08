@@ -21,7 +21,10 @@ public enum MeshFileKind
     /// <summary>Pre-compiled PS2 CGeomNode tree (<c>.geom.ps2</c>).</summary>
     Ps2Geom,
 
-    /// <summary>THAW PS2 worldzone PAK. Kept OUT of the generic candidate gate — see <see cref="MeshTypeDetector.IsWorldzoneCandidate" />.</summary>
+    /// <summary>
+    ///     THAW PS2 worldzone PAK. Kept OUT of the generic candidate gate — see
+    ///     <see cref="MeshTypeDetector.IsWorldzoneCandidate" />.
+    /// </summary>
     Ps2Worldzone,
 
     /// <summary>Xbox/PC/GameCube scene (<c>.skin</c>/<c>.mdl</c>/<c>.scn</c> x <c>.xbx</c>/<c>.wpc</c>/<c>.ngc</c>).</summary>

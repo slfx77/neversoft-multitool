@@ -10,16 +10,19 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     palette ramp — the runtime lights across the ramp; the mid shade is the
 ///     authored colour (verified: it dresses the skater anatomically — skin,
 ///     shirt with logo, pants, shoes, deck). Unlit, like the console's output.
-///
-///     <para>Without morph targets this writes the plain static export: the
-///     pool's frame 0, a neutral standing pose. With them, the same base mesh
-///     carries one clip's distinct frames as glTF morph targets — see
-///     <see cref="GbaAnimatedModelWriter" />.</para>
+///     <para>
+///         Without morph targets this writes the plain static export: the
+///         pool's frame 0, a neutral standing pose. With them, the same base mesh
+///         carries one clip's distinct frames as glTF morph targets — see
+///         <see cref="GbaAnimatedModelWriter" />.
+///     </para>
 /// </summary>
 internal static class GbaModelGeometryWriter
 {
-    /// <summary>Model-unit → GLB scale (the skater is ~77 s8 units tall; ×2 keeps
-    ///     character models in the viewer's usual size range).</summary>
+    /// <summary>
+    ///     Model-unit → GLB scale (the skater is ~77 s8 units tall; ×2 keeps
+    ///     character models in the viewer's usual size range).
+    /// </summary>
     public const float Scale = 2f;
 
     private const int StaticFrame = 0;
@@ -36,7 +39,7 @@ internal static class GbaModelGeometryWriter
         // not pick) are switched off by the roster record's part mask.
         var partMask = GbaSkaterModel.GetPartMask(rom, model, native.CharacterIndex);
         var faces = GbaSkaterModel.ReadFaces(rom, model)
-            .Where(face => (partMask >> face.SubObject & 1) != 0)
+            .Where(face => ((partMask >> face.SubObject) & 1) != 0)
             .ToList();
         var verts = GbaSkaterModel.ReadFrameVertices(rom, model, StaticFrame);
         var colors = GbaSkaterModel.TryGetMaterialColors(rom, model, native.CharacterIndex, native.Outfit)
@@ -96,7 +99,10 @@ internal static class GbaModelGeometryWriter
 
     // Model space is z-up; GLB is y-up right-handed: (x, z, -y) preserves chirality.
     // Shared with GbaAnimatedModelWriter so base mesh and targets agree exactly.
-    internal static Vector3 ToGlb(sbyte[] v) => new(v[0] * Scale, v[2] * Scale, -v[1] * Scale);
+    internal static Vector3 ToGlb(sbyte[] v)
+    {
+        return new Vector3(v[0] * Scale, v[2] * Scale, -v[1] * Scale);
+    }
 
     private static void AppendFace(
         List<ModelVertex> vertices, List<int> indices, List<int>? sources,

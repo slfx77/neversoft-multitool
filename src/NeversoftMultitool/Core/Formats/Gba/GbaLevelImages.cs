@@ -7,28 +7,30 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     Hawk engine draws — the "render a level" deliverable, in 2D, since the engine
 ///     has no polygon meshes (levels are composited from tile bitmaps by a software
 ///     rasterizer). Everything derives from the ROM; no emulator capture is needed.
-///
-///     <para><b>Level table.</b> A table of records (stride 0x15C) holds, per level,
-///     <c>{ shared@+0, objectListPtr@+4, elementLibraryPtr@+8, meta@+0xC }</c>. The
-///     table is located by content — a run of records whose object-list and
-///     element-library fields are both in-ROM and whose element library begins with
-///     a BIOS-LZ77 header (0x10) that decompresses to a whole number of 96-byte
-///     elements. Several records can share a level's assets (THPS2's Hangar has five
-///     mode variants), so <see cref="FindLevels" /> returns the distinct
-///     object-list/element-library pairs.</para>
-///
-///     <para><b>Elements.</b> The element library is a BIOS-LZ77 stream
-///     (<see cref="GbaBiosLz77" />) decompressing to N × 96 bytes; each 96-byte
-///     element is a 24×24 1-bit bitmap (one u32 per row, pixel column c = bit c,
-///     LSB first — established by simulating the blitter at ROM 0x087FE068). Element
-///     0 is the empty tile.</para>
-///
-///     <para><b>Objects.</b> The object list is 96-byte records
-///     <c>{ s32 bbox[minX,minY,maxX,maxY]@0, u32 gridPtr@0x10, u32 gridWidth@0x14 }</c>
-///     ending at a zero record. Each object owns a <c>gridWidth × ceil(height/24)</c>
-///     grid of s16 tile indices; a cell's value V (≠0) blits element V at pixel
-///     <c>(minX + col*24, minY + row*24)</c>, painter's order.</para>
-///
+///     <para>
+///         <b>Level table.</b> A table of records (stride 0x15C) holds, per level,
+///         <c>{ shared@+0, objectListPtr@+4, elementLibraryPtr@+8, meta@+0xC }</c>. The
+///         table is located by content — a run of records whose object-list and
+///         element-library fields are both in-ROM and whose element library begins with
+///         a BIOS-LZ77 header (0x10) that decompresses to a whole number of 96-byte
+///         elements. Several records can share a level's assets (THPS2's Hangar has five
+///         mode variants), so <see cref="FindLevels" /> returns the distinct
+///         object-list/element-library pairs.
+///     </para>
+///     <para>
+///         <b>Elements.</b> The element library is a BIOS-LZ77 stream
+///         (<see cref="GbaBiosLz77" />) decompressing to N × 96 bytes; each 96-byte
+///         element is a 24×24 1-bit bitmap (one u32 per row, pixel column c = bit c,
+///         LSB first — established by simulating the blitter at ROM 0x087FE068). Element
+///         0 is the empty tile.
+///     </para>
+///     <para>
+///         <b>Objects.</b> The object list is 96-byte records
+///         <c>{ s32 bbox[minX,minY,maxX,maxY]@0, u32 gridPtr@0x10, u32 gridWidth@0x14 }</c>
+///         ending at a zero record. Each object owns a <c>gridWidth × ceil(height/24)</c>
+///         grid of s16 tile indices; a cell's value V (≠0) blits element V at pixel
+///         <c>(minX + col*24, minY + row*24)</c>, painter's order.
+///     </para>
 ///     The blitter writes a single ink value where a bit is set, so the output is
 ///     2-tone (dither tiles read as shades). Colour is a separate, not-yet-RE'd fill
 ///     pass, so images are rendered as ink coverage. Verified against THPS2 (GBA):
@@ -39,7 +41,7 @@ public static class GbaLevelImages
     private const uint RomBase = 0x08000000;
     private const uint RomEnd = 0x0A000000;
     private const int TileSize = 24;
-    private const int ElementBytes = 96;        // 24 rows × u32
+    private const int ElementBytes = 96; // 24 rows × u32
     private const int LevelRecordStride = 0x15C;
     private const int ObjectStride = 0x60;
     private const int MaxImageDimension = 8192; // guards a pathological bbox
@@ -66,16 +68,7 @@ public static class GbaLevelImages
     private const int Plane1PtrDelta = -0x10C;
     private const int PaletteColors = 256;
     private const int TileBytes = 64; // 8×8 8bpp
-    private const int MetaBytes = 8;  // 2×2 tile indices, u16 each
-
-    public readonly record struct GbaLevel(
-        uint RecordAddress, uint ObjectListAddress, uint ElementLibraryAddress, int ElementCount);
-
-    /// <summary>A rendered level: <paramref name="Coverage" /> is one byte per pixel, 0 or 1.</summary>
-    public readonly record struct GbaLevelBitmap(int Width, int Height, byte[] Coverage);
-
-    /// <summary>An RGBA render of a level (row-major, 4 bytes/pixel).</summary>
-    public readonly record struct GbaLevelRender(int Width, int Height, byte[] Rgba);
+    private const int MetaBytes = 8; // 2×2 tile indices, u16 each
 
     // The 3D collision surface (the record's +0x13C/+0x140/+0x144 fields) is read by
     // GbaCollisionSurface and rendered with real per-cell shapes by GbaCollisionRenderer.
@@ -161,22 +154,24 @@ public static class GbaLevelImages
     ///     whose art is pre-baked isometric 8-bit tile graphics in ROM (there is no
     ///     software rasterizer and no CPU framebuffer write — the tiles are DMA'd and
     ///     hardware-affine-transformed), so the art composites directly from media.
-    ///
-    ///     <para>The layout is <b>metatiled</b>, which is the piece that makes it work:
-    ///     the two maps (<c>+0x34</c> floor/walls, <c>+0x38</c> ramps/objects over it)
-    ///     do <b>not</b> hold tile indices — they hold <b>metatile</b> indices into the
-    ///     table at <c>+0x30</c> (LZ77, <c>nMeta × 4</c> u16), and each metatile names a
-    ///     2×2 block of 8×8 tiles in row-major order (top-left, top-right, bottom-left,
-    ///     bottom-right). Those resolve into the raw 8bpp pool at <c>+0x2C</c>
-    ///     (64-byte tiles) and colour through the palette at <c>+0x3C</c> (index 0
-    ///     transparent). Reading the maps as direct tile indices renders recognisable
-    ///     fragments inside a repeating mush — the failure this indirection explains.</para>
-    ///
-    ///     <para><c>+0x24/+0x26</c> are the level size in 8×8 <b>tiles</b>, so the image is
-    ///     <c>w8×8</c> by <c>h8×8</c> pixels and each map is <c>(w8/2)×(h8/2)</c> metatiles.
-    ///     Counts at <c>+0x28</c>/<c>+0x2A</c> (tiles/metatiles) bound both tables exactly
-    ///     on all 9 levels. No flip bits, palette banks, or index bias are in play — every
-    ///     map entry is &lt; nMeta and every metatile entry &lt; nTiles corpus-wide.</para>
+    ///     <para>
+    ///         The layout is <b>metatiled</b>, which is the piece that makes it work:
+    ///         the two maps (<c>+0x34</c> floor/walls, <c>+0x38</c> ramps/objects over it)
+    ///         do <b>not</b> hold tile indices — they hold <b>metatile</b> indices into the
+    ///         table at <c>+0x30</c> (LZ77, <c>nMeta × 4</c> u16), and each metatile names a
+    ///         2×2 block of 8×8 tiles in row-major order (top-left, top-right, bottom-left,
+    ///         bottom-right). Those resolve into the raw 8bpp pool at <c>+0x2C</c>
+    ///         (64-byte tiles) and colour through the palette at <c>+0x3C</c> (index 0
+    ///         transparent). Reading the maps as direct tile indices renders recognisable
+    ///         fragments inside a repeating mush — the failure this indirection explains.
+    ///     </para>
+    ///     <para>
+    ///         <c>+0x24/+0x26</c> are the level size in 8×8 <b>tiles</b>, so the image is
+    ///         <c>w8×8</c> by <c>h8×8</c> pixels and each map is <c>(w8/2)×(h8/2)</c> metatiles.
+    ///         Counts at <c>+0x28</c>/<c>+0x2A</c> (tiles/metatiles) bound both tables exactly
+    ///         on all 9 levels. No flip bits, palette banks, or index bias are in play — every
+    ///         map entry is &lt; nMeta and every metatile entry &lt; nTiles corpus-wide.
+    ///     </para>
     /// </summary>
     public static GbaLevelRender? RenderColourSurface(ReadOnlySpan<byte> rom, GbaLevel level)
     {
@@ -241,8 +236,8 @@ public static class GbaLevelImages
                 int metaIndex = BinaryPrimitives.ReadUInt16LittleEndian(map.AsSpan(cell * 2, 2));
                 if (metaIndex >= metaCount)
                     continue;
-                var px = (cell % mapWide) * 16;
-                var py = (cell / mapWide) * 16;
+                var px = cell % mapWide * 16;
+                var py = cell / mapWide * 16;
                 // Four 8×8 tiles per metatile, row-major within the 2×2 block.
                 for (var quad = 0; quad < 4; quad++)
                 {
@@ -252,7 +247,7 @@ public static class GbaLevelImages
                         continue;
                     BlitTile(
                         rgba, imageW, rom, poolOffset + tileIndex * TileBytes, palette,
-                        px + (quad % 2) * 8, py + (quad / 2) * 8);
+                        px + quad % 2 * 8, py + quad / 2 * 8);
                 }
             }
         }
@@ -330,8 +325,6 @@ public static class GbaLevelImages
         return rgba;
     }
 
-    private readonly record struct GbaObject(int MinX, int MinY, int MaxX, int MaxY, uint GridPtr, int GridWidth);
-
     private static List<GbaObject> ReadObjects(ReadOnlySpan<byte> rom, uint objectListAddress)
     {
         var objects = new List<GbaObject>();
@@ -406,7 +399,7 @@ public static class GbaLevelImages
         var elementLib = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(rec + 8, 4));
         var elemOffset = (int)(elementLib - RomBase);
         if (!IsRomPointer(objectList) || !IsRomPointer(elementLib)
-            || elemOffset >= rom.Length || rom[elemOffset] != 0x10)
+                                      || elemOffset >= rom.Length || rom[elemOffset] != 0x10)
             return false;
 
         // The object list must open on a real object (valid bbox + in-ROM grid).
@@ -437,7 +430,27 @@ public static class GbaLevelImages
         return true;
     }
 
-    private static bool IsRomPointer(uint address) => address is >= RomBase and < RomEnd;
+    private static bool IsRomPointer(uint address)
+    {
+        return address is >= RomBase and < RomEnd;
+    }
 
-    private static byte Expand5(int v) => (byte)((v << 3) | (v >> 2));
+    private static byte Expand5(int v)
+    {
+        return (byte)((v << 3) | (v >> 2));
+    }
+
+    public readonly record struct GbaLevel(
+        uint RecordAddress,
+        uint ObjectListAddress,
+        uint ElementLibraryAddress,
+        int ElementCount);
+
+    /// <summary>A rendered level: <paramref name="Coverage" /> is one byte per pixel, 0 or 1.</summary>
+    public readonly record struct GbaLevelBitmap(int Width, int Height, byte[] Coverage);
+
+    /// <summary>An RGBA render of a level (row-major, 4 bytes/pixel).</summary>
+    public readonly record struct GbaLevelRender(int Width, int Height, byte[] Rgba);
+
+    private readonly record struct GbaObject(int MinX, int MinY, int MaxX, int MaxY, uint GridPtr, int GridWidth);
 }

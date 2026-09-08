@@ -31,6 +31,16 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
     public int Count => _sourceToTarget.Length;
     public int this[int index] => _sourceToTarget[index];
 
+    public IEnumerator<int> GetEnumerator()
+    {
+        return ((IEnumerable<int>)_sourceToTarget).GetEnumerator();
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return _sourceToTarget.GetEnumerator();
+    }
+
     /// <summary>
     ///     Returns true only when this map's target bone ordering and immediate
     ///     parent edges match the supplied skeleton. A map is an index binding,
@@ -138,11 +148,6 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
         return new SkaQbKeyBoneMap(map, target);
     }
 
-    public IEnumerator<int> GetEnumerator() =>
-        ((IEnumerable<int>)_sourceToTarget).GetEnumerator();
-
-    IEnumerator IEnumerable.GetEnumerator() => _sourceToTarget.GetEnumerator();
-
     private static Dictionary<uint, int> BuildUniqueNameIndex(Ps2Skeleton skeleton, string label)
     {
         if (skeleton.Bones.Length == 0)
@@ -204,6 +209,8 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
         }
     }
 
-    private static string Capitalize(string value) =>
-        char.ToUpperInvariant(value[0]) + value[1..];
+    private static string Capitalize(string value)
+    {
+        return char.ToUpperInvariant(value[0]) + value[1..];
+    }
 }

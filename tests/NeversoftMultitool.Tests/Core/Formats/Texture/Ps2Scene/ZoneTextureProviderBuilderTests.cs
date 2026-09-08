@@ -109,8 +109,8 @@ public sealed class ZoneTextureProviderBuilderTests
     [Fact]
     public void ResolveTex0_WhenCrossSourceTbpCbpIsAmbiguousReturnsUnresolved()
     {
-        var first = MakeTex0(0x100, 4, cbp: 0x200, csa: 1);
-        var second = MakeTex0(0x100, 4, cbp: 0x200, csa: 2);
+        var first = MakeTex0(0x100, cbp: 0x200, csa: 1);
+        var second = MakeTex0(0x100, cbp: 0x200, csa: 2);
         var request = MakeTex0(0x100, 5, cbp: 0x200, csa: 3);
         var catalog = ZoneTextureCatalog.CreateForTests("z_bh.pak.ps2",
         [

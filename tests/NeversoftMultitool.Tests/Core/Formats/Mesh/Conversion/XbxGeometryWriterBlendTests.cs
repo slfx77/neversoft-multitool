@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -31,13 +32,13 @@ public sealed class XbxGeometryWriterBlendTests
         // 4×u8 read shifted them all by 4 (rainbow vertex colours, cardinal
         // normals, smeared UVs on every weight-flagged THUG2/THAW PC skin).
         using var ms = new MemoryStream();
-        using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
+        using (var w = new BinaryWriter(ms, Encoding.UTF8, true))
         {
-            w.Write(0x7FFu);            // packed weights: weight0 = 1.0
-            w.Write((ushort)(5 * 3));   // bone 5
-            w.Write((ushort)(9 * 3));   // bone 9
-            w.Write((ushort)(12 * 3));  // bone 12
-            w.Write((ushort)(40 * 3));  // bone 40
+            w.Write(0x7FFu); // packed weights: weight0 = 1.0
+            w.Write((ushort)(5 * 3)); // bone 5
+            w.Write((ushort)(9 * 3)); // bone 9
+            w.Write((ushort)(12 * 3)); // bone 12
+            w.Write((ushort)(40 * 3)); // bone 40
         }
 
         ms.Position = 0;
@@ -434,6 +435,7 @@ public sealed class XbxGeometryWriterBlendTests
         // The same material baked into two separate documents must land on the
         // same synthetic checksum (deterministic FNV recipe, not a counter).
         var raw = CreatePngBytes(new Rgba32(64, 32, 16, 255));
+
         uint ChecksumOfConversion()
         {
             var document = Convert(
@@ -466,7 +468,7 @@ public sealed class XbxGeometryWriterBlendTests
     {
         // THAW PC serializes the engine's m_color[pass] with W = fixed_alpha/128
         // (material.cpp:671): ColorW = 0.5 must decode to FixedAlpha 64.
-        using var stream = new MemoryStream(CreateThawMaterialRecord(colorW: 0.5f, blendMode: 2));
+        using var stream = new MemoryStream(CreateThawMaterialRecord(0.5f, 2));
         using var reader = new BinaryReader(stream);
 
         var material = ThawSceneMeshSupport.ReadMaterial(reader);

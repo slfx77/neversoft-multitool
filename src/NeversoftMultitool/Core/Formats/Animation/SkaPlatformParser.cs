@@ -36,7 +36,7 @@ internal static class SkaPlatformParser
         uint[]? boneNames = null;
         if ((flags & SkaFile.FlagObjectAnimData) != 0)
         {
-            var boneNamesEnd = (long)off + 4L * numBones;
+            var boneNamesEnd = off + 4L * numBones;
             if (boneNamesEnd > data.Length)
                 throw new InvalidDataException("SKA platform: OBJECTANIMDATA bone-name table overruns file");
 
@@ -59,14 +59,14 @@ internal static class SkaPlatformParser
 
             off += 4;
             var numMasks = ((long)originalBones + 31) / 32;
-            var masksEnd = (long)off + numMasks * 4;
+            var masksEnd = off + numMasks * 4;
             if (masksEnd > data.Length)
                 throw new InvalidDataException("SKA platform: PARTIALANIM mask overruns file");
             off = (int)masksEnd;
         }
 
         var countBytesPerBone = hasWideFramePointers ? 4 : 2;
-        var countTableEnd = (long)off + (long)numBones * countBytesPerBone;
+        var countTableEnd = off + (long)numBones * countBytesPerBone;
         if (countTableEnd > data.Length)
             throw new InvalidDataException("SKA platform: per-bone Q/T count table overruns file");
 
@@ -99,14 +99,14 @@ internal static class SkaPlatformParser
             }
         }
 
-        if (qCountTotal > numQKeys || requireExactContainer && qCountTotal != numQKeys)
+        if (qCountTotal > numQKeys || (requireExactContainer && qCountTotal != numQKeys))
         {
             throw new InvalidDataException(
                 $"SKA platform: per-bone Q key counts total {qCountTotal}, " +
                 $"not compatible with declared total {numQKeys}");
         }
 
-        if (tCountTotal > numTKeys || requireExactContainer && tCountTotal != numTKeys)
+        if (tCountTotal > numTKeys || (requireExactContainer && tCountTotal != numTKeys))
         {
             throw new InvalidDataException(
                 $"SKA platform: per-bone T key counts total {tCountTotal}, " +
@@ -177,9 +177,9 @@ internal static class SkaPlatformParser
         bool requireExactContainer)
     {
         var keySize = hasHiResKeys ? 16 : 8;
-        var qBytes = (long)numQKeys * keySize;
-        var tBytes = (long)numTKeys * keySize;
-        var streamsEnd = (long)keyDataStart + qBytes + tBytes;
+        var qBytes = numQKeys * keySize;
+        var tBytes = numTKeys * keySize;
+        var streamsEnd = keyDataStart + qBytes + tBytes;
         if (keyDataStart < 0 || streamsEnd > data.Length)
         {
             throw new InvalidDataException(
@@ -236,6 +236,7 @@ internal static class SkaPlatformParser
                     sourceQWNegative![k] = signBit;
                     sourceQComponents![k] = new Vector3(qx, qy, qz);
                 }
+
                 qOff += keySize;
             }
 
@@ -310,7 +311,7 @@ internal static class SkaPlatformParser
         {
             return SkaCustomKeyParser.ParseLittleEndianExact(
                 data, streamEnd, numCustomKeys, "SKA platform",
-                allowTerminalAlignmentPadding: !requireExactContainer);
+                !requireExactContainer);
         }
         catch (InvalidDataException rawError)
         {
@@ -327,7 +328,7 @@ internal static class SkaPlatformParser
             {
                 return SkaCustomKeyParser.ParseLittleEndianExact(
                     data, aligned, numCustomKeys, "SKA platform",
-                    allowTerminalAlignmentPadding: !requireExactContainer);
+                    !requireExactContainer);
             }
             catch (InvalidDataException)
             {
@@ -346,5 +347,8 @@ internal static class SkaPlatformParser
         }
     }
 
-    private static int Align4(int value) => checked((value + 3) & ~3);
+    private static int Align4(int value)
+    {
+        return checked((value + 3) & ~3);
+    }
 }

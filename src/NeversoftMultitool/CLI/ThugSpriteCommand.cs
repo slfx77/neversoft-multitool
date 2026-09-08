@@ -1,6 +1,5 @@
 using System.CommandLine;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mobile;
@@ -42,9 +41,11 @@ public static class ThugSpriteCommand
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (sprite.Width == 0 || sprite.Height == 0) continue;
-                ImageWriter.WritePng(Path.Combine(output, "sprites", $"sprite_{sprite.Index:D3}.png"), sprite.Width, sprite.Height, sprite.Pixels);
+                ImageWriter.WritePng(Path.Combine(output, "sprites", $"sprite_{sprite.Index:D3}.png"), sprite.Width,
+                    sprite.Height, sprite.Pixels);
                 spriteCount++;
             }
+
             var tickCount = 0;
             foreach (var animation in animations)
             {
@@ -55,43 +56,35 @@ public static class ThugSpriteCommand
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var pixels = ThugSpriteRenderer.RenderFrame(file, frame, canvas);
-                    ImageWriter.WritePng(Path.Combine(directory, $"tick_{frame.Tick:D4}.png"), canvas.Width, canvas.Height, pixels);
+                    ImageWriter.WritePng(Path.Combine(directory, $"tick_{frame.Tick:D4}.png"), canvas.Width,
+                        canvas.Height, pixels);
                     tickCount++;
                 }
+
                 var manifest = new ThugAnimationManifest(
                     "One frame per Screen.h(int) update; native playback rate is not encoded here.",
                     null, 0, canvas, animation);
                 File.WriteAllText(Path.Combine(directory, "animation.json"),
                     JsonSerializer.Serialize(manifest, ThugSpriteJsonContext.Default.ThugAnimationManifest));
             }
+
             var spritesManifest = new ThugSpriteManifest(Path.GetFullPath(path), file.Sprites, file.AnimationOffsets,
                 "Zero-size sprites are retained in this manifest. FC may preserve an unknown caller sprite; those preview ticks are transparent. Gameplay events and camera/depth are not simulated.");
             File.WriteAllText(Path.Combine(output, "sprites.json"),
                 JsonSerializer.Serialize(spritesManifest, ThugSpriteJsonContext.Default.ThugSpriteManifest));
-            AnsiConsole.MarkupLine($"Exported [green]{spriteCount}[/] sprite PNGs and [green]{animations.Length}[/] animation programs ({tickCount} tick PNGs).");
+            AnsiConsole.MarkupLine(
+                $"Exported [green]{spriteCount}[/] sprite PNGs and [green]{animations.Length}[/] animation programs ({tickCount} tick PNGs).");
             return 0;
         }
         catch (OperationCanceledException)
         {
             return 1;
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException or ArgumentException or OverflowException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException
+                                       or ArgumentException or OverflowException)
         {
             AnsiConsole.MarkupLine($"[red]THUG sprite export failed:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
     }
-}
-
-internal sealed record ThugAnimationManifest(string Timing, int? InitialSprite, byte InitialFlags,
-    ThugAnimationCanvas Canvas, ThugAnimation Animation);
-
-internal sealed record ThugSpriteManifest(string Source, IReadOnlyList<ThugSprite> Sprites,
-    IReadOnlyList<int> AnimationOffsets, string Notes);
-
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(ThugAnimationManifest))]
-[JsonSerializable(typeof(ThugSpriteManifest))]
-internal sealed partial class ThugSpriteJsonContext : JsonSerializerContext
-{
 }

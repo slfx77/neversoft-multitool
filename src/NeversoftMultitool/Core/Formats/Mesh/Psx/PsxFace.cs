@@ -42,7 +42,7 @@ public sealed class PsxFace
 
     /// <summary>
     ///     Raw per-face collision/surface flags stored immediately after the
-    ///     face normal index. This is distinct from <see cref="Flags"/>, which
+    ///     face normal index. This is distinct from <see cref="Flags" />, which
     ///     controls the PSX render primitive. The same collision word is carried
     ///     in THPS3's RenderWare BSP per-triangle side table.
     /// </summary>

@@ -23,7 +23,7 @@ public sealed class WiiDspCliConversionTests
         var destination = Path.Combine(output, "transition.wav");
         File.WriteAllBytes(destination, WiiDspStreamingFixture.ExpectedWave(new short[] { 123, -456 }, 8000));
 
-        var result = AudioCommand.Execute(input, output, verbose: true, sampleRate: 11025,
+        var result = AudioCommand.Execute(input, output, true, 11025,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
@@ -48,7 +48,7 @@ public sealed class WiiDspCliConversionTests
         File.WriteAllBytes(dspPath, encoded);
         File.WriteAllBytes(wavePath, originalWave);
 
-        var result = AudioCommand.Execute(input, input, verbose: true, sampleRate: 11025,
+        var result = AudioCommand.Execute(input, input, true, 11025,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
@@ -85,7 +85,7 @@ public sealed class WiiDspCliConversionTests
         cancellation.Cancel();
 
         var failure = Assert.ThrowsAny<OperationCanceledException>(() => AudioCommand.Execute(
-            input, output, verbose: true, sampleRate: 11025, cancellation.Token));
+            input, output, true, 11025, cancellation.Token));
 
         Assert.Equal(cancellation.Token, failure.CancellationToken);
         Assert.Equal(encoded, File.ReadAllBytes(source));

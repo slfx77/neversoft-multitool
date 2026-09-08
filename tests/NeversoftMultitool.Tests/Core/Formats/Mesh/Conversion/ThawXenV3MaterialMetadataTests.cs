@@ -45,7 +45,7 @@ public sealed class ThawXenV3MaterialMetadataTests
         Assert.Equal(0x00000010u, passes[0]["rawFlags"]);
         Assert.Equal(0xDEADBEEFu, passes[0]["textureChecksum"]);
         Assert.Equal(
-            new uint[] { 0x3F000000u, 0x3E800000u, 0x3E000000u, 0x00000000u },
+            new[] { 0x3F000000u, 0x3E800000u, 0x3E000000u, 0x00000000u },
             Assert.IsType<uint[]>(passes[0]["colorRawBits"]));
         Assert.Equal(0x00040001u, passes[0]["rawBlendWord"]);
         Assert.Equal(0x00010000u, passes[0]["rawAddressingWord"]);
@@ -81,16 +81,16 @@ public sealed class ThawXenV3MaterialMetadataTests
             AlphaMode = ModelAlphaMode.Blend
         };
         material.NativeMetadata.Add(new Ps2GsRenderMetadata(
-            Alpha: 0x48,
-            Test: null,
-            Tex0: null,
-            Tex1: null,
-            Texa: null,
-            Clamp: null,
-            TextureChecksum: null,
-            GroupChecksum: null,
-            AlphaRef: null,
-            Source: "merge-sentinel"));
+            0x48,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "merge-sentinel"));
         material.NativeMetadata.Add(CreateMetadata());
         document.Materials.Add(material);
         AddTriangle(document);
@@ -117,34 +117,33 @@ public sealed class ThawXenV3MaterialMetadataTests
     private static ThawXenV3MaterialRenderMetadata CreateMetadata()
     {
         var source = new ThawXenV3MaterialInfo(
-            Version: 3,
-            HeaderSize: 0x10,
-            RawNameLikeWord: 0x11223344,
-            RawHeaderWord: 0x000100AA,
-            RawAlphaWord: 0x80000055,
-            RawWord2C: 0x3F800000,
-            SourcePasses:
+            3,
+            0x10,
+            0x11223344,
+            0x000100AA,
+            0x80000055,
+            0x3F800000,
             [
                 new ThawXenV3PassInfo(
-                    SourceIndex: 0,
-                    RawFlags: 0x00000010,
-                    TextureChecksum: 0xDEADBEEF,
-                    ColorXBits: 0x3F000000,
-                    ColorYBits: 0x3E800000,
-                    ColorZBits: 0x3E000000,
-                    ColorWBits: 0x00000000,
-                    RawBlendWord: 0x00040001,
-                    RawAddressingWord: 0x00010000),
+                    0,
+                    0x00000010,
+                    0xDEADBEEF,
+                    0x3F000000,
+                    0x3E800000,
+                    0x3E000000,
+                    0x00000000,
+                    0x00040001,
+                    0x00010000),
                 new ThawXenV3PassInfo(
-                    SourceIndex: 1,
-                    RawFlags: 0x00000020,
-                    TextureChecksum: 0xCAFEBABE,
-                    ColorXBits: 0x3F800000,
-                    ColorYBits: 0x3F400000,
-                    ColorZBits: 0x3F000000,
-                    ColorWBits: 0x3E800000,
-                    RawBlendWord: 0xFFFF0006,
-                    RawAddressingWord: 0x00000001)
+                    1,
+                    0x00000020,
+                    0xCAFEBABE,
+                    0x3F800000,
+                    0x3F400000,
+                    0x3F000000,
+                    0x3E800000,
+                    0xFFFF0006,
+                    0x00000001)
             ]);
 
         return ThawXenV3MaterialRenderMetadata.From(0x89ABCDEF, source);

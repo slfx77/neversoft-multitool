@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Audio;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
@@ -46,15 +45,18 @@ public sealed class ZodiacSoundBankTests(TestPaths paths)
         var data = Bank();
         if (compressed)
         {
-            var encoded = new List<byte> { 0x70, (byte)data.Length, (byte)(data.Length >> 8), (byte)(data.Length >> 16) };
+            var encoded = new List<byte>
+                { 0x70, (byte)data.Length, (byte)(data.Length >> 8), (byte)(data.Length >> 16) };
             for (var i = 0; i < data.Length; i += 127)
             {
                 var count = Math.Min(127, data.Length - i);
                 encoded.Add((byte)count);
                 encoded.AddRange(data.AsSpan(i, count).ToArray());
             }
+
             data = encoded.ToArray();
         }
+
         Assert.Equal(53, ZodiacSoundBank.Parse(data).Entries.Count);
     }
 
@@ -73,6 +75,7 @@ public sealed class ZodiacSoundBankTests(TestPaths paths)
             case 2: BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(216), uint.MaxValue); break;
             case 3: data[224] = 2; break;
         }
+
         Assert.Null(ZodiacSoundBank.Probe(data));
         using var temp = new MobileAudioTempDirectory();
         File.WriteAllBytes(Path.Combine(temp.Path, "effects_000.wav"), [1, 2, 3]);
@@ -105,7 +108,8 @@ public sealed class ZodiacSoundBankTests(TestPaths paths)
         var data = ZodiacCorpus.ReadMember(paths, "sndefx.lvc");
         var bank = ZodiacSoundBank.Parse(data);
         Assert.NotNull(paths.GoldenFilesDir);
-        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "ZodiacSoundBank.json")));
+        using var golden =
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "ZodiacSoundBank.json")));
         Assert.Equal(golden.RootElement.GetProperty("decodedSha256").GetString(), Hash(data));
         Assert.Equal(53, bank.Entries.Count);
         Assert.Equal(52, bank.DistinctStreamCount);
@@ -128,12 +132,15 @@ public sealed class ZodiacSoundBankTests(TestPaths paths)
         var payload = new byte[17];
         new byte[] { 0x12, 0x34, 0x56 }.CopyTo(payload, 0);
         payload.AsSpan(3).Fill(0x77);
-        var carrier = MobileAudioTests.Kvag(payload, channels: 2);
+        var carrier = MobileAudioTests.Kvag(payload, 2);
         var data = new byte[212 + carrier.Length];
         for (var i = 0; i < 53; i++) BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(i * 4), 212);
         carrier.CopyTo(data, 212);
         return data;
     }
 
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 }

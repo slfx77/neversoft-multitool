@@ -4,7 +4,6 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 ///     One clip of a Vicarious Visions DS model's animation, carried so a GUI
 ///     selection can route the exact clip index back through
 ///     <c>MeshImportRequest.NdsAnimationIndices</c>.
-///
 ///     DS clips are anonymous — the container names them only by their ordinal
 ///     within their model's library — so the label is synthetic, exactly as the N64
 ///     and GBA routes label theirs where no trick table names a slot.

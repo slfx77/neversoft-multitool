@@ -241,14 +241,16 @@ internal static class CharacterAnimationConverter
             // A probe from another object/archive cannot borrow a matching rig
             // size or reuse an index from this object's owned sequence.
             if (probe.PspCutSegmentIndex is not { } index || index < 0
-                || probe.Source is not ArchiveAssetSource clipSource
-                || !ReferenceEquals(clipSource.Backend, characterSource.Backend)
-                || !owned.Any(clip => clip.Segment.Index == index
-                                      && ReferenceEquals(clip.Entry, clipSource.Entry)))
+                                                          || probe.Source is not ArchiveAssetSource clipSource
+                                                          || !ReferenceEquals(clipSource.Backend,
+                                                              characterSource.Backend)
+                                                          || !owned.Any(clip => clip.Segment.Index == index
+                                                              && ReferenceEquals(clip.Entry, clipSource.Entry)))
             {
                 return new DocumentResult(null,
                     "A selected PSP animation segment does not belong to this CUT object.");
             }
+
             if (!indices.Contains(index))
                 indices.Add(index);
         }

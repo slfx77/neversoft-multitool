@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -27,12 +28,12 @@ public sealed class XenColFileTests(TestPaths paths)
 
         var fixedObject = scene.Objects[0];
         Assert.Equal(0x9B2C8826u, fixedObject.Checksum);
-        Assert.Equal(new System.Numerics.Vector3(101, 202, 303), fixedObject.Vertices[0]);
+        Assert.Equal(new Vector3(101, 202, 303), fixedObject.Vertices[0]);
         Assert.Equal([11, 22, 33], fixedObject.Intensities);
         Assert.Equal(new ColFace(0x1234, 0x5678, 2, 0, 1), fixedObject.Faces[0]);
 
         var floatObject = scene.Objects[1];
-        Assert.Equal(new System.Numerics.Vector3(10, 11, 12), floatObject.Vertices[1]);
+        Assert.Equal(new Vector3(10, 11, 12), floatObject.Vertices[1]);
         Assert.Equal([44, 55, 66], floatObject.Intensities);
         Assert.Equal(new ColFace(0x4321, 0x8765, 0, 1, 2), floatObject.Faces[0]);
     }
@@ -183,9 +184,9 @@ public sealed class XenColFileTests(TestPaths paths)
         // 48-byte supersector header at 32 remains zero, including finite bbox values.
 
         WriteObjectHeader(data, objectBase, 0x9B2C8826, 3, 1, true, true, 36, 0, 0,
-            new System.Numerics.Vector3(100, 200, 300));
+            new Vector3(100, 200, 300));
         WriteObjectHeader(data, objectBase + 64, 0x11223344, 3, 1, false, false, 0, 8, 3,
-            new System.Numerics.Vector3(-100));
+            new Vector3(-100));
 
         for (var i = 0; i < 3; i++)
         {
@@ -235,7 +236,7 @@ public sealed class XenColFileTests(TestPaths paths)
         uint firstVertex,
         uint firstFace,
         uint intensity,
-        System.Numerics.Vector3 bboxMin)
+        Vector3 bboxMin)
     {
         BinaryPrimitives.WriteUInt32BigEndian(data[offset..], checksum);
         BinaryPrimitives.WriteUInt16BigEndian(data[(offset + 6)..], vertices);

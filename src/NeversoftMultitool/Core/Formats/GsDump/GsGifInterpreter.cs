@@ -101,13 +101,6 @@ internal sealed partial class GsGifInterpreter
     private readonly HashSet<string> dumpedTextureKeys = [];
     private readonly GsGifAudit gifAudit = new();
     private readonly Dictionary<string, GsMaterialAccumulator> materialDraws = [];
-
-    /// <summary>
-    ///     Monotonic per-draw counter (increments once per rasterized
-    ///     primitive draw) giving material state buckets their frame-global
-    ///     First/LastDrawIndex ordering facts for the oracle export.
-    /// </summary>
-    private long drawSequence;
     private readonly Dictionary<string, MissingTextureDrawAccumulator> missingTextureDraws = [];
 
     private readonly GsGifInterpretOptions options;
@@ -128,6 +121,13 @@ internal sealed partial class GsGifInterpreter
     private GsImageTransfer? activeImageTransfer;
     private int currentVsync;
     private byte[]? directPixels;
+
+    /// <summary>
+    ///     Monotonic per-draw counter (increments once per rasterized
+    ///     primitive draw) giving material state buckets their frame-global
+    ///     First/LastDrawIndex ordering facts for the oracle export.
+    /// </summary>
+    private long drawSequence;
 
     private GsGifInterpreter(GsGifInterpretOptions options)
     {

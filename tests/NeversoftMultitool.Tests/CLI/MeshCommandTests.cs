@@ -76,18 +76,18 @@ public sealed class MeshCommandTests
         return MeshCommand.Execute(
             input,
             output,
-            texturePath: null,
-            skeletonPath: null,
-            ddxPath: null,
-            psxPath: null,
-            ddmTexturePath: null,
-            coordinateScale: 1f,
-            worldzoneTimeOfDay: WorldzoneTimeOfDay.All,
-            psxLightPreset: null,
-            verbose: true,
-            format: MeshOutputFormat.Glb,
-            blenderHelperPath: null,
-            animationOptions: MeshAnimationExportOptions.None,
+            null,
+            null,
+            null,
+            null,
+            null,
+            1f,
+            WorldzoneTimeOfDay.All,
+            null,
+            true,
+            MeshOutputFormat.Glb,
+            null,
+            MeshAnimationExportOptions.None,
             cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
@@ -105,7 +105,7 @@ public sealed class MeshCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

@@ -121,7 +121,7 @@ public static class FntAtlasBuilder
             return;
         }
 
-        ColorHelpers.Ps1To32Bpp(entry, rgba, treatMagentaAsTransparent: false);
+        ColorHelpers.Ps1To32Bpp(entry, rgba, false);
     }
 
     private static void Blit(

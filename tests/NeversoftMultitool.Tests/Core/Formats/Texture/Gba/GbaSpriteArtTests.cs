@@ -17,7 +17,10 @@ public sealed class GbaSpriteArtTests(TestPaths paths)
         return path == null ? null : File.ReadAllBytes(path);
     }
 
-    private static string Sha(byte[] rgba) => Convert.ToHexStringLower(SHA256.HashData(rgba));
+    private static string Sha(byte[] rgba)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(rgba));
+    }
 
     [CorpusFact]
     public void ExtractsTheProvenSpriteArtFamilies()

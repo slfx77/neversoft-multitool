@@ -72,7 +72,7 @@ public sealed class SkaThawParserQTrackValidationTests
         int componentOffset,
         uint componentBits)
     {
-        var data = BuildHighResolutionTrack(bigEndian, isQuaternion: true);
+        var data = BuildHighResolutionTrack(bigEndian, true);
         WriteUInt32(data, 0x2C + componentOffset, componentBits, bigEndian);
 
         var exception = Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
@@ -92,7 +92,7 @@ public sealed class SkaThawParserQTrackValidationTests
         int componentOffset,
         uint componentBits)
     {
-        var data = BuildHighResolutionTrack(bigEndian, isQuaternion: false);
+        var data = BuildHighResolutionTrack(bigEndian, false);
         WriteUInt32(data, 0x2C + componentOffset, componentBits, bigEndian);
 
         var exception = Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));

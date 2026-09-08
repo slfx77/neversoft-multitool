@@ -1,42 +1,10 @@
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
-using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
-
-/// <summary>
-///     The scan-time facts a level verdict is drawn from, projected out of the
-///     GUI's row model so the rule itself can live in Core.
-/// </summary>
-/// <remarks>
-///     <c>App/**</c> is excluded from the cross-platform target and the test project
-///     builds <c>net10.0</c> only, so a predicate that stays in App cannot be tested
-///     at all. This mirrors <see cref="XbxSkeletonEligibility" /> and
-///     <c>MeshGuiFileFilterPolicy</c>.
-/// </remarks>
-public readonly record struct MeshLevelFacts(
-    string FileName,
-    string FilePath,
-    string RelativePath,
-    bool IsPsx,
-    bool IsN64Model,
-    bool IsPs2Geom,
-    bool PsxIsSuperModel,
-    PsxMeshFormatRevision PsxFormatRevision,
-    Ps2SceneSubFormat Ps2SubFormat,
-    bool HasPlacedPsxCompanion,
-    bool HasSupportedLevelObjectCompanion,
-    float N64MaxBoundsRadius,
-    int ObjectCount,
-    bool IsNdsLevel = false,
-    bool IsGbcLevel = false)
-{
-    /// <summary>THAW <c>.pak.ps2</c> worldzones are levels by sub-format.</summary>
-    public bool IsPakWorldzone => Ps2SubFormat == Ps2SceneSubFormat.PakWorldzone;
-}
 
 /// <summary>
 ///     Decides which converted content is level-scale, and how tall the viewer's

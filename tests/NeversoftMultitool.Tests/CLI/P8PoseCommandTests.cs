@@ -25,7 +25,8 @@ public sealed class P8PoseCommandTests(TestPaths paths)
             Assert.Equal(11, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
             foreach (var resource in P8PoseFile.Read(input).Data.Resources)
                 Assert.Equal(resources[resource.Id], File.ReadAllBytes(Path.Combine(output, resource.FileName)));
-            Assert.Equal(0, P8PoseCommand.Execute(input, output)); Assert.Equal(source, File.ReadAllBytes(input));
+            Assert.Equal(0, P8PoseCommand.Execute(input, output));
+            Assert.Equal(source, File.ReadAllBytes(input));
         });
     }
 
@@ -35,12 +36,15 @@ public sealed class P8PoseCommandTests(TestPaths paths)
         WithJar((input, output, _, _) =>
         {
             Assert.Equal(0, P8PoseCommand.Execute(input, output + "-control"));
-            Directory.CreateDirectory(output); var destination = Path.Combine(output, "poses.json");
+            Directory.CreateDirectory(output);
+            var destination = Path.Combine(output, "poses.json");
             // The existing shared helper conservatively rejects equal source bytes.
-            File.Copy(input, destination); var source = File.ReadAllBytes(input);
+            File.Copy(input, destination);
+            var source = File.ReadAllBytes(input);
             Assert.Equal(1, P8PoseCommand.Execute(input, output));
             Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
-            Assert.Equal(source, File.ReadAllBytes(input)); Assert.Equal(source, File.ReadAllBytes(destination));
+            Assert.Equal(source, File.ReadAllBytes(input));
+            Assert.Equal(source, File.ReadAllBytes(destination));
         });
     }
 
@@ -76,13 +80,16 @@ public sealed class P8PoseCommandTests(TestPaths paths)
             var malformed = Path.Combine(Path.GetDirectoryName(input)!, "malformed.jar");
             P8SceneFileTests.WriteJar(malformed, resources, canvasBytes: canvas);
             Assert.Throws<InvalidDataException>(() => P8PoseFile.Read(malformed));
-            Assert.Equal(1, P8PoseCommand.Execute(malformed, output)); Assert.False(Directory.Exists(output));
+            Assert.Equal(1, P8PoseCommand.Execute(malformed, output));
+            Assert.False(Directory.Exists(output));
             var unknown = Path.Combine(Path.GetDirectoryName(input)!, "unknown.jar");
             P8SceneFileTests.WriteJar(unknown, P8PoseFileTests.Fixture());
             var error = Assert.Throws<InvalidDataException>(() => P8PoseFile.Read(unknown));
             Assert.Contains("source profile", error.Message);
-            Assert.Equal(1, P8PoseCommand.Execute(unknown, output)); Assert.False(Directory.Exists(output));
-            Assert.Equal(1, P8PoseCommand.Execute(input, output, new(true))); Assert.False(Directory.Exists(output));
+            Assert.Equal(1, P8PoseCommand.Execute(unknown, output));
+            Assert.False(Directory.Exists(output));
+            Assert.Equal(1, P8PoseCommand.Execute(input, output, new CancellationToken(true)));
+            Assert.False(Directory.Exists(output));
         });
     }
 
@@ -91,17 +98,24 @@ public sealed class P8PoseCommandTests(TestPaths paths)
         var reference = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (J2ME - Variants)", "Variants",
             "04668905f46a41212fba074ed081d9d1dd28cab71873ca7046ed155d13095e6a", "original.jar");
         Assert.SkipWhen(!File.Exists(reference), "Mobile corpus unavailable.");
-        using var jar = ZipFile.OpenRead(reference); using var stream = jar.GetEntry("a.class")!.Open();
-        using var buffer = new MemoryStream(); stream.CopyTo(buffer); var canvas = buffer.ToArray();
+        using var jar = ZipFile.OpenRead(reference);
+        using var stream = jar.GetEntry("a.class")!.Open();
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        var canvas = buffer.ToArray();
         var directory = Path.Combine(Path.GetTempPath(), "p8-pose-command-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
-            var input = Path.Combine(directory, "original.jar"); var resources = P8PoseFileTests.Fixture();
+            var input = Path.Combine(directory, "original.jar");
+            var resources = P8PoseFileTests.Fixture();
             P8SceneFileTests.WriteJar(input, resources, canvasBytes: canvas);
             Assert.Equal(2, P8PoseFile.Read(input).Data.Poses.Count);
             action(input, Path.Combine(directory, "output"), resources, canvas);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

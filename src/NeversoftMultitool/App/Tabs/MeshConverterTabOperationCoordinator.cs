@@ -108,8 +108,7 @@ internal sealed class MeshConverterTabOperationCoordinator(
         ///     coordinator mutation, closing the final check-to-publish race.
         /// </summary>
         public bool TrySetSuccessStatus(string status)
-            => Lease.TryApplyUnlessCancellationRequested(
-                () => MainWindow.Instance?.SetStatus(status));
+            => Lease.TryApplyUnlessCancellationRequested(() => MainWindow.Instance?.SetStatus(status));
 
         public void Complete()
         {

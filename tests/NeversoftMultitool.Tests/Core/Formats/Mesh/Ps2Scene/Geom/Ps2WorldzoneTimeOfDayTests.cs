@@ -1,7 +1,7 @@
-using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.QbKey;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Geom;
 
@@ -60,7 +60,7 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
         var gates = new Ps2WorldzoneNodeGates(
             false,
             0,
-            NeversoftMultitool.Core.QbKey.QbKey.HashLower(todGroup),
+            QbKey.HashLower(todGroup),
             false);
         Assert.Equal(expected, Ps2GeomRenderSemantics.ClassifyWorldzoneRenderLayer(leaf, gates));
     }
@@ -132,8 +132,8 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_bh.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_bh.pak.ps2 sample not available");
 
-        var preBallBase = NeversoftMultitool.Core.QbKey.QbKey.HashLower("Z_BH_g_cityhall_pre_ball_base");
-        var postBallBase = NeversoftMultitool.Core.QbKey.QbKey.HashLower("Z_BH_g_cityhall_post_ball_base");
+        var preBallBase = QbKey.HashLower("Z_BH_g_cityhall_pre_ball_base");
+        var postBallBase = QbKey.HashLower("Z_BH_g_cityhall_post_ball_base");
 
         var pakBytes = File.ReadAllBytes(pakPath!);
         var (_, defaultGroups, defaultLeaves) = ConvertDocument(pakBytes, "z_bh.pak.ps2",

@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 
@@ -14,24 +13,31 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
     {
         var rom = LoadRom(sequel);
         var catalog = GbcThps12AudioCatalog.Load(rom);
-        using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps12Audio.json")));
+        using var golden =
+            JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps12Audio.json")));
         var expected = golden.RootElement.GetProperty("titles")[sequel ? 1 : 0];
         Assert.Equal(expected.GetProperty("profile").GetProperty("sha256").GetString(), catalog.RomSha256);
-        Assert.Equal(expected.GetProperty("musicBankBytes").GetString(), Convert.ToHexStringLower(catalog.ReadBankSelectionTable()));
-        Assert.Equal(expected.GetProperty("trailingBytesBeforeNextHelper").GetString(), Convert.ToHexStringLower(catalog.ReadUninterpretedBankSelectionTail()));
-        Assert.Equal(expected.GetProperty("effectPriorityHex").GetString(), Convert.ToHexStringLower(catalog.ReadEffectPriorityTable()));
+        Assert.Equal(expected.GetProperty("musicBankBytes").GetString(),
+            Convert.ToHexStringLower(catalog.ReadBankSelectionTable()));
+        Assert.Equal(expected.GetProperty("trailingBytesBeforeNextHelper").GetString(),
+            Convert.ToHexStringLower(catalog.ReadUninterpretedBankSelectionTail()));
+        Assert.Equal(expected.GetProperty("effectPriorityHex").GetString(),
+            Convert.ToHexStringLower(catalog.ReadEffectPriorityTable()));
         Assert.Equal(2, catalog.Banks.Count);
         var descriptors = 0;
         var channels = 0;
         foreach (var bank in catalog.Banks)
         {
-            var bankExpected = expected.GetProperty("banks").EnumerateArray().Single(row => row.GetProperty("bank").GetInt32() == bank.Bank);
+            var bankExpected = expected.GetProperty("banks").EnumerateArray()
+                .Single(row => row.GetProperty("bank").GetInt32() == bank.Bank);
             Assert.Equal(bankExpected.GetProperty("bankSha256").GetString(), bank.Source.Sha256);
             Assert.Equal(bank.Source.Sha256, Hash(catalog.ReadAudioBank(bank.Bank)));
-            Assert.Equal(bankExpected.GetProperty("musicTableHex").GetString(), Convert.ToHexStringLower(catalog.ReadMusicPointerTable(bank.Bank)));
+            Assert.Equal(bankExpected.GetProperty("musicTableHex").GetString(),
+                Convert.ToHexStringLower(catalog.ReadMusicPointerTable(bank.Bank)));
             Assert.Equal(expected.GetProperty("sharedEffectsSha256").GetString(), bank.SharedEffectRegion.Sha256);
             Assert.Equal(expected.GetProperty("sharedEffectsBytes").GetInt32(), bank.SharedEffectRegion.Bytes);
-            Assert.Equal(expected.GetProperty("sharedDriverAndLookupPrefixBytes").GetInt32(), bank.DriverAndLookupPrefix.Bytes);
+            Assert.Equal(expected.GetProperty("sharedDriverAndLookupPrefixBytes").GetInt32(),
+                bank.DriverAndLookupPrefix.Bytes);
             foreach (var effect in new[] { false, true })
             {
                 var rows = effect ? bank.Effects : bank.Music;
@@ -43,7 +49,9 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
                     Assert.Equal(reference.GetProperty("sourceOffset").GetInt32(), row.Source.RomOffset);
                     Assert.Equal(reference.GetProperty("address").GetInt32(), row.Source.Address);
                     Assert.Equal(reference.GetProperty("sha256").GetString(), row.Source.Sha256);
-                    var raw = effect ? catalog.ReadEffectDescriptor(bank.Bank, row.Index) : catalog.ReadMusicDescriptor(bank.Bank, row.Index);
+                    var raw = effect
+                        ? catalog.ReadEffectDescriptor(bank.Bank, row.Index)
+                        : catalog.ReadMusicDescriptor(bank.Bank, row.Index);
                     Assert.Equal(reference.GetProperty("sourceHex").GetString(), Convert.ToHexStringLower(raw));
                     Assert.Equal(reference.GetProperty("rateByte").GetByte(), row.RateByte);
                     Assert.Equal(9, row.Source.Bytes);
@@ -62,21 +70,25 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
                         };
                         Assert.Equal(operation, channel.Operation);
                         var sequence = channelExpected.GetProperty("sourceOffset");
-                        Assert.Equal(sequence.ValueKind == JsonValueKind.Null ? (int?)null : sequence.GetInt32(), channel.SequenceRomOffset);
+                        Assert.Equal(sequence.ValueKind == JsonValueKind.Null ? null : sequence.GetInt32(),
+                            channel.SequenceRomOffset);
                         Assert.Equal(bank.Bank, channel.Bank);
                         Assert.Equal(row.Source.RomOffset + 1 + channel.Index * 2, channel.PointerSource.RomOffset);
                         if (operation == GbcThps12AudioCatalog.ChannelOperation.StartSequence)
                         {
-                            Assert.Equal((int)channel.RawWord, channel.SequenceAddress);
+                            Assert.Equal(channel.RawWord, channel.SequenceAddress);
                             Assert.Equal(GbcThps12AudioCatalog.SequenceExtentStatus, channel.ExtentStatus);
                         }
                         else Assert.Null(channel.SequenceAddress);
+
                         channels++;
                     }
+
                     descriptors++;
                 }
             }
         }
+
         Assert.Equal(sequel ? 94 : 88, descriptors);
         Assert.Equal(descriptors * 4, channels);
         Assert.Equal(15, catalog.MusicSelections.Count);
@@ -88,6 +100,7 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
             Assert.Equal(logical.GetProperty("sourceOffset").GetInt32(), row.Source.RomOffset);
             Assert.Equal(sequel && selection.Index == 0, selection.PreserveCurrentBank);
         }
+
         Assert.Equal(sequel ? 0xCEF8 : 0xDEF8, catalog.EffectChannelStateAddress);
         Assert.Equal(sequel ? 0xCF7C : 0xDF7C, catalog.MusicChannelStateAddress);
         Assert.Equal(0x21, catalog.ChannelStateStride);
@@ -103,7 +116,8 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
         Assert.Equal(1, second.ResolveMusic(0, 1).Source.Bank);
         Assert.Equal(2, second.ResolveMusic(0, 2).Source.Bank);
         Assert.Equal(second.ResolveMusic(0, 1).Source.Sha256, second.ResolveMusic(0, 2).Source.Sha256);
-        Assert.All(second.ResolveMusic(0, 2).Channels, channel => Assert.Equal(GbcThps12AudioCatalog.ChannelOperation.Stop, channel.Operation));
+        Assert.All(second.ResolveMusic(0, 2).Channels,
+            channel => Assert.Equal(GbcThps12AudioCatalog.ChannelOperation.Stop, channel.Operation));
         Assert.Equal(8, first.ResolveMusic(1).Source.Bank);
         Assert.Equal(1, first.ResolveMusic(14).Source.Bank);
         Assert.Equal(1, second.ResolveMusic(7).Source.Bank);
@@ -130,7 +144,8 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
         Assert.Equal(catalog.SelectorRoutineSource.Sha256, Hash(catalog.ReadSelectorRoutine()));
         Assert.Equal(catalog.EffectRequestRoutineSource.Sha256, Hash(catalog.ReadEffectRequestRoutine()));
         Assert.Throws<NotSupportedException>(() => ((IList<GbcThps12AudioCatalog.AudioBank>)catalog.Banks).Clear());
-        Assert.Throws<NotSupportedException>(() => ((IList<GbcThps12AudioCatalog.Channel>)catalog.ResolveMusic(1).Channels).Clear());
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<GbcThps12AudioCatalog.Channel>)catalog.ResolveMusic(1).Channels).Clear());
     }
 
     [Fact]
@@ -157,9 +172,15 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
 
     private byte[] LoadRom(bool sequel)
     {
-        var path = paths.FindSampleFile(sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
+        var path = paths.FindSampleFile(
+            sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)",
+            "game.gbc");
         Assert.SkipWhen(path == null, "THPS1/2 GBC cartridge not available");
         return File.ReadAllBytes(path!);
     }
-    private static string Hash(byte[] value) => Convert.ToHexStringLower(SHA256.HashData(value));
+
+    private static string Hash(byte[] value)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(value));
+    }
 }

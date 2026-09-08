@@ -13,11 +13,13 @@ public static class ZodiacLvcCommand
     public static Command Create()
     {
         var input = new Argument<string>("input") { Description = "A Zodiac .lvc file or THSL.dat container" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory for decoded .bin files and manifest" };
+        var output = new Option<string?>("-o", "--output")
+            { Description = "Output directory for decoded .bin files and manifest" };
         var command = new Command("zodiac-lvc", "Decompress Zodiac THPS4 LVC resources to binary files");
         command.Arguments.Add(input);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output), token)));
+        command.SetAction((result, token) =>
+            Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output), token)));
         return command;
     }
 
@@ -44,7 +46,8 @@ public static class ZodiacLvcCommand
                 var encoded = source.AsSpan((int)entry.Offset, (int)entry.Size);
                 var decoded = ZodiacLvc.Decompress(encoded, token);
                 var outputName = Path.ChangeExtension(entry.FullName, ".bin");
-                var outputPath = ArchiveExtractionPath.GetContainedPath(outputRoot, outputName, "Zodiac decoded resource");
+                var outputPath =
+                    ArchiveExtractionPath.GetContainedPath(outputRoot, outputName, "Zodiac decoded resource");
                 if (!paths.Add(outputPath))
                     throw new InvalidDataException("LVC members resolve to the same output filename");
                 SourceSafeOutputFile.RejectSourceAliases(outputPath, input);
@@ -52,6 +55,7 @@ public static class ZodiacLvcCommand
                     Convert.ToHexStringLower(SHA256.HashData(encoded)), outputName, decoded.Length,
                     Convert.ToHexStringLower(SHA256.HashData(decoded)))));
             }
+
             var manifestPath = Path.Combine(outputRoot, "lvc-manifest.json");
             SourceSafeOutputFile.RejectSourceAliases(manifestPath, input);
             var manifest = BuildManifest(input, source, outputs.Select(output => output.Manifest));
@@ -63,6 +67,7 @@ public static class ZodiacLvcCommand
                 SourceSafeOutputFile.WriteTransactionally(output.Path, [input],
                     temporary => File.WriteAllBytes(temporary, output.Data), token);
             }
+
             SourceSafeOutputFile.WriteTransactionally(manifestPath, [input],
                 temporary => File.WriteAllBytes(temporary, manifest), token);
             AnsiConsole.MarkupLine($"Decoded [green]{outputs.Count}[/] Zodiac LVC resources " +
@@ -71,15 +76,12 @@ public static class ZodiacLvcCommand
             return 0;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
-                                      or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
     }
-
-    private sealed record ManifestEntry(string SourceName, long SourceOffset, long CompressedBytes,
-        string CompressedSha256, string OutputName, int DecodedBytes, string DecodedSha256);
 
     private static byte[] BuildManifest(string input, byte[] source, IEnumerable<ManifestEntry> entries)
     {
@@ -104,9 +106,20 @@ public static class ZodiacLvcCommand
                 writer.WriteString("decodedSha256", entry.DecodedSha256);
                 writer.WriteEndObject();
             }
+
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
+
         return stream.ToArray();
     }
+
+    private sealed record ManifestEntry(
+        string SourceName,
+        long SourceOffset,
+        long CompressedBytes,
+        string CompressedSha256,
+        string OutputName,
+        int DecodedBytes,
+        string DecodedSha256);
 }

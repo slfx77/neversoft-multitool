@@ -48,8 +48,8 @@ public sealed class ArchiveAnimationCatalogLeaseTests
     [Fact]
     public void MultipleLeases_KeepEveryProbeReadableUntilFinalLeaseEnds()
     {
-        var firstBytes = BuildUncompressedPlatformClip(duration: 1f);
-        var secondBytes = BuildUncompressedPlatformClip(duration: 2f);
+        var firstBytes = BuildUncompressedPlatformClip(1f);
+        var secondBytes = BuildUncompressedPlatformClip(2f);
         using var fixture = WriteArchive(
             ("anims/first.ska.ps2", firstBytes),
             ("anims/second.ska.ps2", secondBytes));
@@ -96,20 +96,24 @@ public sealed class ArchiveAnimationCatalogLeaseTests
         AssertUnreadable(probe);
     }
 
-    private static ArchiveAnimationCatalog OpenCatalog(string path) =>
-        ArchiveAnimationCatalog.Open(
+    private static ArchiveAnimationCatalog OpenCatalog(string path)
+    {
+        return ArchiveAnimationCatalog.Open(
             path,
-            skeletonBoneCount: 1,
+            1,
             cancellationToken: TestContext.Current.CancellationToken);
+    }
 
-    private static void AssertUnreadable(AnimationProbe probe) =>
+    private static void AssertUnreadable(AnimationProbe probe)
+    {
         Assert.ThrowsAny<Exception>(() => probe.Source.ReadBytes());
+    }
 
     private static void CollectWeakArchiveBuffers()
     {
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
         GC.WaitForPendingFinalizers();
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
     }
 
     private static byte[] BuildUncompressedPlatformClip(float duration = 1f)
@@ -152,8 +156,8 @@ public sealed class ArchiveAnimationCatalogLeaseTests
 
     private static ArchiveFixture WriteArchive(params (string Name, byte[] Data)[] files)
     {
-        var path = System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(),
+        var path = Path.Combine(
+            Path.GetTempPath(),
             $"NsMultitool_AnimationCatalogLease_{Guid.NewGuid():N}.prx");
         File.WriteAllBytes(path, BuildCompressedPreV3(files));
         return new ArchiveFixture(path);

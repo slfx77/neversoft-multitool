@@ -40,7 +40,7 @@ public sealed class GlbGifCommandTests
         File.WriteAllBytes(Path.Combine(right, "shared.glb"), BuildAnimatedEmptySceneGlb());
 
         var relativeInput = Path.GetRelativePath(Directory.GetCurrentDirectory(), input);
-        Assert.Equal(0, Execute(relativeInput, output, animIndex: 0));
+        Assert.Equal(0, Execute(relativeInput, output, 0));
 
         AssertGifSet(
             output,
@@ -65,7 +65,7 @@ public sealed class GlbGifCommandTests
 
         var direct = Path.Combine(temp.Path, "[direct].bin");
         File.WriteAllBytes(direct, BuildAnimatedEmptySceneGlb());
-        Assert.Equal(0, Execute(direct, output: null));
+        Assert.Equal(0, Execute(direct, null));
         AssertGif(Path.Combine(temp.Path, "[direct].gif"));
     }
 
@@ -118,8 +118,8 @@ public sealed class GlbGifCommandTests
         Assert.Throws<OperationCanceledException>(() => Execute(
             input,
             output,
-            animIndex: null,
-            cancellationToken: new CancellationToken(canceled: true)));
+            null,
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -135,7 +135,7 @@ public sealed class GlbGifCommandTests
         File.WriteAllBytes(input, BuildAnimatedEmptySceneGlb());
 
         var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            GlbGifRenderer.RenderToFile(input, output, longEdge: 8, fps: fps));
+            GlbGifRenderer.RenderToFile(input, output, 8, fps));
 
         Assert.Equal("fps", exception.ParamName);
         Assert.False(Directory.Exists(outputDirectory));
@@ -163,13 +163,13 @@ public sealed class GlbGifCommandTests
         return GlbGifCommand.Execute(
             input,
             output,
-            longEdge: 8,
-            fps: 2,
-            animIndex: animIndex,
-            azimuth: -90f,
-            elevation: 10f,
-            verbose: true,
-            cancellationToken: cancellationToken);
+            8,
+            2,
+            animIndex,
+            -90f,
+            10f,
+            true,
+            cancellationToken);
     }
 
     private static byte[] BuildAnimatedEmptySceneGlb()
@@ -259,7 +259,7 @@ public sealed class GlbGifCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

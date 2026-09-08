@@ -36,9 +36,11 @@ internal static class SkaAnimationWriter
             }
 
             if (animation.NativePspPose is { } native && (composition != SkaCompositionMode.Raw
-                || boneIndexMap != null || !preserveConstantChannels || !resetScaleToIdentity
-                || native.BoneCount != skeleton.Bones.Count
-                || skeleton.Bones.Where((bone, index) => bone.ParentIndex != native.Parents[index]).Any()))
+                                                          || boneIndexMap != null || !preserveConstantChannels ||
+                                                          !resetScaleToIdentity
+                                                          || native.BoneCount != skeleton.Bones.Count
+                                                          || skeleton.Bones.Where((bone, index) =>
+                                                              bone.ParentIndex != native.Parents[index]).Any()))
                 throw new InvalidDataException("Native PSP pose data cannot be retargeted or partially bound.");
             var modelAnimation = new ModelAnimation
             {
@@ -92,7 +94,7 @@ internal static class SkaAnimationWriter
         SkaCompositionMode composition,
         bool preserveConstantChannels)
     {
-        if (keys.Length == 0 || !preserveConstantChannels && IsRotationPlaceholder(keys))
+        if (keys.Length == 0 || (!preserveConstantChannels && IsRotationPlaceholder(keys)))
             return;
 
         var bindRotation = ExtractBindRotation(bone);
@@ -143,7 +145,7 @@ internal static class SkaAnimationWriter
         bool additive = false,
         bool preserveConstantChannels = false)
     {
-        if (keys.Length == 0 || !preserveConstantChannels && IsTranslationPlaceholder(keys))
+        if (keys.Length == 0 || (!preserveConstantChannels && IsTranslationPlaceholder(keys)))
             return;
 
         var bindTranslation = ExtractBindTranslation(bone);

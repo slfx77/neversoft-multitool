@@ -155,16 +155,28 @@ internal static class PerspectiveProjector
         switch (corner)
         {
             case 0:
-                vertex.R = tri.R0; vertex.G = tri.G0; vertex.B = tri.B0; vertex.A = tri.A0;
-                vertex.U = tri.U0; vertex.V = tri.V0;
+                vertex.R = tri.R0;
+                vertex.G = tri.G0;
+                vertex.B = tri.B0;
+                vertex.A = tri.A0;
+                vertex.U = tri.U0;
+                vertex.V = tri.V0;
                 break;
             case 1:
-                vertex.R = tri.R1; vertex.G = tri.G1; vertex.B = tri.B1; vertex.A = tri.A1;
-                vertex.U = tri.U1; vertex.V = tri.V1;
+                vertex.R = tri.R1;
+                vertex.G = tri.G1;
+                vertex.B = tri.B1;
+                vertex.A = tri.A1;
+                vertex.U = tri.U1;
+                vertex.V = tri.V1;
                 break;
             default:
-                vertex.R = tri.R2; vertex.G = tri.G2; vertex.B = tri.B2; vertex.A = tri.A2;
-                vertex.U = tri.U2; vertex.V = tri.V2;
+                vertex.R = tri.R2;
+                vertex.G = tri.G2;
+                vertex.B = tri.B2;
+                vertex.A = tri.A2;
+                vertex.U = tri.U2;
+                vertex.V = tri.V2;
                 break;
         }
 

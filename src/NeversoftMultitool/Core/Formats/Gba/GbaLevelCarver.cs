@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Gba;
 
@@ -11,11 +12,12 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     carried as a companion because the record's pointers, tile pools, and the
 ///     collision height functions (<see cref="GbaThumbCpu" /> executes them out of
 ///     ROM code) all dereference into it.
-///
-///     <para>THPS2 levels are named from the ROM: record <c>+0x00</c> points at the
-///     level's name string and <c>+0x04</c> at its location ("Warehouse" / "Troy,
-///     NY"). The later record families do not expose an equivalent decoded name
-///     field, so their carved entries use stable table indices.</para>
+///     <para>
+///         THPS2 levels are named from the ROM: record <c>+0x00</c> points at the
+///         level's name string and <c>+0x04</c> at its location ("Warehouse" / "Troy,
+///         NY"). The later record families do not expose an equivalent decoded name
+///         field, so their carved entries use stable table indices.
+///     </para>
 /// </summary>
 public static class GbaLevelCarver
 {
@@ -24,18 +26,20 @@ public static class GbaLevelCarver
     /// <summary>The ROM companion's file name; every carved level resolves against it.</summary>
     public const string RomEntryName = "rom.gbarom";
 
-    /// <summary>The companion's carved path — inside <c>levels/</c> so a loose
-    ///     extraction keeps it a same-directory sibling of the level records.</summary>
+    /// <summary>
+    ///     The companion's carved path — inside <c>levels/</c> so a loose
+    ///     extraction keeps it a same-directory sibling of the level records.
+    /// </summary>
     public const string RomEntryPath = "levels/" + RomEntryName;
 
     /// <summary>Carved level records carry this suffix (routes to the mesh pipeline).</summary>
     public const string LevelSuffix = ".lvl.gba";
 
-    /// <summary>THPS2's level-table record stride and carved-record length.
-    ///     THPS3 and the later games expose their own native stride constants.</summary>
+    /// <summary>
+    ///     THPS2's level-table record stride and carved-record length.
+    ///     THPS3 and the later games expose their own native stride constants.
+    /// </summary>
     public const int LevelRecordSize = 0x15C;
-
-    public readonly record struct CarvedLevel(int Index, string Name, string Location, string EntryName);
 
     /// <summary>
     ///     True when this is a GBA ROM whose Vicarious Visions level table is present
@@ -68,19 +72,21 @@ public static class GbaLevelCarver
     }
 
     /// <summary>Archive classification label, or null when not a supported level ROM.</summary>
-    public static string? ClassifyRom(string path) =>
-        IsVvLevelRom(path) ? "GBA ROM (Vicarious Visions)" : null;
+    public static string? ClassifyRom(string path)
+    {
+        return IsVvLevelRom(path) ? "GBA ROM (Vicarious Visions)" : null;
+    }
 
     /// <summary>Entry listing for the CLI/tab routes (mirrors N64RomArchive.GetFileList).</summary>
-    public static List<Archives.ArchiveEntry> GetFileList(string path)
+    public static List<ArchiveEntry> GetFileList(string path)
     {
         var assets = Carve(File.ReadAllBytes(path));
-        var entries = new List<Archives.ArchiveEntry>(assets.Count);
+        var entries = new List<ArchiveEntry>(assets.Count);
         for (var i = 0; i < assets.Count; i++)
         {
             var (assetPath, data) = assets[i];
             var slash = assetPath.LastIndexOf('/');
-            entries.Add(new Archives.ArchiveEntry
+            entries.Add(new ArchiveEntry
             {
                 Directory = slash > 0 ? assetPath[..slash] : "",
                 Name = slash > 0 ? assetPath[(slash + 1)..] : assetPath,
@@ -337,4 +343,6 @@ public static class GbaLevelCarver
             sb.Append(char.IsAsciiLetterOrDigit(c) ? c : '_');
         return sb.ToString();
     }
+
+    public readonly record struct CarvedLevel(int Index, string Name, string Location, string EntryName);
 }

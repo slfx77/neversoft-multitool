@@ -84,6 +84,7 @@ public sealed class SfdConverterMultiAudioTests(TestPaths paths)
                 Assert.True(long.Parse(outputAudio[index].GetProperty("nb_frames").GetString()!,
                     CultureInfo.InvariantCulture) > 0);
             }
+
             var video = Assert.Single(outputProbe.RootElement.GetProperty("streams").EnumerateArray(),
                 stream => stream.GetProperty("codec_type").GetString() == "video");
             Assert.Equal("h264", video.GetProperty("codec_name").GetString());
@@ -91,13 +92,15 @@ public sealed class SfdConverterMultiAudioTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(outputDirectory, recursive: true);
+            Directory.Delete(outputDirectory, true);
         }
     }
 
-    private static JsonElement[] AudioStreams(JsonDocument probe) =>
-        probe.RootElement.GetProperty("streams").EnumerateArray()
+    private static JsonElement[] AudioStreams(JsonDocument probe)
+    {
+        return probe.RootElement.GetProperty("streams").EnumerateArray()
             .Where(stream => stream.GetProperty("codec_type").GetString() == "audio").ToArray();
+    }
 
     private static async Task<JsonDocument> ProbeStreams(string ffprobe, string path)
     {
@@ -130,9 +133,10 @@ public sealed class SfdConverterMultiAudioTests(TestPaths paths)
         {
             if (!process.HasExited)
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill(true);
                 await process.WaitForExitAsync(CancellationToken.None);
             }
+
             throw;
         }
     }

@@ -1,3 +1,4 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using Spectre.Console;
@@ -75,7 +76,7 @@ internal static class PsxAnimDumpWalker
             printable = span[i] == 0;
 
         return printable
-            ? System.Text.Encoding.ASCII.GetString(span[..length])
+            ? Encoding.ASCII.GetString(span[..length])
             : $"0x{BitConverter.ToUInt32(data, offset):X8} 0x{BitConverter.ToUInt32(data, offset + 4):X8}";
     }
 

@@ -219,7 +219,7 @@ public static class BonArchive
     private static void EnsurePayloadFits(Stream stream, uint payloadSize, string payloadKind, int entryIndex)
     {
         var payloadOffset = stream.Position;
-        if (payloadOffset > stream.Length || (long)payloadSize > stream.Length - payloadOffset)
+        if (payloadOffset > stream.Length || payloadSize > stream.Length - payloadOffset)
             throw new InvalidDataException(
                 $"Invalid BON file: {payloadKind} payload for entry {entryIndex} extends past end of file");
     }

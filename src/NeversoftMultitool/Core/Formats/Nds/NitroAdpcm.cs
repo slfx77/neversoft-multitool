@@ -3,13 +3,11 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 /// <summary>
 ///     Nintendo DS IMA-ADPCM, the wave type 2 used by <see cref="SwavFile" /> and
 ///     <see cref="StrmFile" />.
-///
 ///     Transcribed from GBATEK's description of the ARM7 sound hardware, whose
 ///     integer truncation is load-bearing: the step is divided by 8, 4, 2 and 1
 ///     SEPARATELY and each quotient truncates on its own, so the common
 ///     "((n &amp; 7) * 2 + 1) * step / 8" one-liner is NOT equivalent and drifts.
 ///     Saturation is to ±0x7FFF, not the full s16 range.
-///
 ///     Each block is self-contained: a 4-byte header carrying the initial
 ///     predictor and step index, then 4-bit nibbles low-nibble-first. The header
 ///     sample is state, not output, so a block of N bytes yields (N-4)*2 samples —

@@ -50,7 +50,8 @@ public sealed class ExecutablePathLocatorTests
     {
         using var scratch = new ScratchDirectory();
         var expected = scratch.CreateTool(scratch.Path, "locator-tool.exe");
-        Assert.Equal(expected, Find("locator-tool.exe", JoinPath("", Path.Combine(scratch.Path, "missing")), scratch.Path));
+        Assert.Equal(expected,
+            Find("locator-tool.exe", JoinPath("", Path.Combine(scratch.Path, "missing")), scratch.Path));
         Assert.Equal(expected, Find("locator-tool.exe", null, scratch.Path));
     }
 
@@ -143,6 +144,7 @@ public sealed class ExecutablePathLocatorTests
             Assert.Skip("Unix executable-bit and PATH semantics");
             return;
         }
+
         using var scratch = new ScratchDirectory();
         var first = scratch.CreateDirectory("first");
         var second = scratch.CreateDirectory("second");
@@ -164,13 +166,14 @@ public sealed class ExecutablePathLocatorTests
             Assert.Skip("Unix caller-credential permission semantics");
             return;
         }
+
         Assert.SkipWhen(GetRealUserId() == 0, "Root can execute when any execute bit is present");
         using var scratch = new ScratchDirectory();
         var first = scratch.CreateDirectory("owner cannot execute");
         var second = scratch.CreateDirectory("owner can execute");
         var denied = scratch.CreateTool(first, "locator-tool");
         File.SetUnixFileMode(denied, UnixFileMode.UserRead | UnixFileMode.UserWrite
-                                     | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+                                                           | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
         var expected = scratch.CreateTool(second, "locator-tool");
 
         Assert.Equal(expected, Find("locator-tool", JoinPath(first, second), scratch.Path));
@@ -216,10 +219,15 @@ public sealed class ExecutablePathLocatorTests
         Assert.ThrowsAny<OperationCanceledException>(() => SfdConverter.FindFfprobe(cancellation.Token));
     }
 
-    private static string? Find(string name, string? searchPath, string currentDirectory) =>
-        ExecutablePathLocator.Find(name, searchPath, ".EXE;.CMD", currentDirectory);
+    private static string? Find(string name, string? searchPath, string currentDirectory)
+    {
+        return ExecutablePathLocator.Find(name, searchPath, ".EXE;.CMD", currentDirectory);
+    }
 
-    private static string JoinPath(params string[] directories) => string.Join(Path.PathSeparator, directories);
+    private static string JoinPath(params string[] directories)
+    {
+        return string.Join(Path.PathSeparator, directories);
+    }
 
     [DllImport("libc", EntryPoint = "getuid")]
     private static extern uint GetRealUserId();
@@ -227,11 +235,12 @@ public sealed class ExecutablePathLocatorTests
     private sealed class ScratchDirectory : IDisposable
     {
         private readonly string _outputRoot;
-        public string Path { get; }
 
         public ScratchDirectory()
         {
-            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory);
+                 directory != null;
+                 directory = directory.Parent)
             {
                 if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
@@ -239,7 +248,18 @@ public sealed class ExecutablePathLocatorTests
                 Directory.CreateDirectory(Path);
                 return;
             }
+
             throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
+        }
+
+        public string Path { get; }
+
+        public void Dispose()
+        {
+            var target = System.IO.Path.GetFullPath(Path);
+            Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
+            Assert.StartsWith("executable-locator-", System.IO.Path.GetFileName(target));
+            if (Directory.Exists(target)) Directory.Delete(target, true);
         }
 
         public string CreateDirectory(string relative)
@@ -259,14 +279,6 @@ public sealed class ExecutablePathLocatorTests
             if (!OperatingSystem.IsWindows())
                 File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             return file;
-        }
-
-        public void Dispose()
-        {
-            var target = System.IO.Path.GetFullPath(Path);
-            Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
-            Assert.StartsWith("executable-locator-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
         }
     }
 }

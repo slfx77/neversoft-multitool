@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using NeversoftMultitool.Core.Rendering;
@@ -210,7 +212,7 @@ public sealed class ViewerPoseContractTests
 
         try
         {
-            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            using var process = Process.Start(new ProcessStartInfo
             {
                 FileName = node!,
                 ArgumentList = { "--check", path },
@@ -245,7 +247,7 @@ public sealed class ViewerPoseContractTests
     {
         var name = OperatingSystem.IsWindows() ? "node.exe" : "node";
         foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-                     .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+                 .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
             try
             {
@@ -269,7 +271,7 @@ public sealed class ViewerPoseContractTests
         Assert.True(start >= 0, $"{name} is not declared in mesh-viewer.html");
         start += marker.Length;
         var end = source.IndexOfAny([';', ' '], start);
-        return float.Parse(source[start..end], System.Globalization.CultureInfo.InvariantCulture);
+        return float.Parse(source[start..end], CultureInfo.InvariantCulture);
     }
 
     private static string ExtractFunction(string source, string signature)

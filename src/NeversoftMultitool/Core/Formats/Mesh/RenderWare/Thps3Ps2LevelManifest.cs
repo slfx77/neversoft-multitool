@@ -28,38 +28,8 @@ internal static class Thps3Ps2LevelManifest
     private static readonly uint GreenKey = QbChecksum.HashLower("g");
     private static readonly uint BlueKey = QbChecksum.HashLower("b");
 
-    internal sealed record Entry(
-        string DisplayName,
-        string LoadScriptName,
-        string LevelAssetPath,
-        string? SkyAssetPath,
-        string? PreSet,
-        uint? BackgroundColor);
-
-    internal sealed record Resolved(
-        Entry ManifestEntry,
-        string ManifestPath,
-        string LevelBspPath,
-        string? SkyBspPath);
-
-    private sealed record MasterEntry(
-        string DisplayName,
-        uint LoadScriptChecksum,
-        string LoadScriptName);
-
-    private sealed record BranchArm(int Frame, int Arm, bool IsNonSinglePlayerCondition);
-
-    private sealed record GeometryCall(
-        int TokenIndex,
-        string LevelAssetPath,
-        string? SkyAssetPath,
-        string? PreSet,
-        IReadOnlyList<BranchArm> BranchPath);
-
-    private sealed record BackgroundCall(
-        int TokenIndex,
-        uint Color,
-        IReadOnlyList<BranchArm> BranchPath);
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     /// <summary>
     ///     Resolves only packaged runtime BSPs beneath one build's
@@ -86,7 +56,7 @@ internal static class Thps3Ps2LevelManifest
             qb = QbFile.Parse(manifestPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or InvalidDataException or ArgumentException or OverflowException)
+                                       or InvalidDataException or ArgumentException or OverflowException)
         {
             return false;
         }
@@ -467,8 +437,8 @@ internal static class Thps3Ps2LevelManifest
             || !second.IsNonSinglePlayerCondition
             || first.Frame != second.Frame
             || first.Arm == second.Arm
-            || (first.Arm is not 0 and not 1)
-            || (second.Arm is not 0 and not 1))
+            || first.Arm is not 0 and not 1
+            || second.Arm is not 0 and not 1)
         {
             return false;
         }
@@ -510,12 +480,12 @@ internal static class Thps3Ps2LevelManifest
             var value = qb.Tokens[i + 2];
             if (token.NameChecksum == LevelKey)
             {
-                if (level != null || !TryReadPathString(value, allowEmpty: false, out level))
+                if (level != null || !TryReadPathString(value, false, out level))
                     return false;
             }
             else if (token.NameChecksum == SkyKey)
             {
-                if (sawSky || !TryReadPathString(value, allowEmpty: true, out var parsedSky))
+                if (sawSky || !TryReadPathString(value, true, out var parsedSky))
                     return false;
                 sawSky = true;
                 sky = parsedSky.Length == 0 ? null : parsedSky;
@@ -574,11 +544,13 @@ internal static class Thps3Ps2LevelManifest
                 depth++;
                 continue;
             }
+
             if (token.Type is QbTokenType.EndStruct or QbTokenType.EndArray)
             {
                 depth--;
                 continue;
             }
+
             if (depth != 1 || token.Type != QbTokenType.Name || i + 2 >= structEnd
                 || qb.Tokens[i + 1].Type != QbTokenType.Equals
                 || qb.Tokens[i + 2].Type != QbTokenType.Integer)
@@ -620,6 +592,7 @@ internal static class Thps3Ps2LevelManifest
             if (tokens[i].Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
                 return i;
         }
+
         return limit;
     }
 
@@ -632,6 +605,7 @@ internal static class Thps3Ps2LevelManifest
             if (candidate[i] != selected[i])
                 return false;
         }
+
         return true;
     }
 
@@ -651,18 +625,20 @@ internal static class Thps3Ps2LevelManifest
         normalized = string.Empty;
         if (value.Length > 260 || Path.IsPathRooted(value))
             return false;
-        var parts = value.Replace('\\', '/').Split('/', StringSplitOptions.None);
+        var parts = value.Replace('\\', '/').Split('/');
         if (parts.Length != 3
             || !parts[0].Equals("Levels", StringComparison.OrdinalIgnoreCase)
             || parts.Any(static part => !IsIdentifier(Path.GetFileNameWithoutExtension(part))))
         {
             return false;
         }
+
         if (!Path.GetExtension(parts[2]).Equals(".bsp", StringComparison.OrdinalIgnoreCase)
             || !Path.GetFileNameWithoutExtension(parts[2]).Equals(parts[1], StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
+
         normalized = string.Join('/', parts);
         return true;
     }
@@ -674,10 +650,11 @@ internal static class Thps3Ps2LevelManifest
     {
         end = -1;
         if (start < 0 || start >= tokens.Count
-            || tokens[start].Type is not (QbTokenType.StartStruct or QbTokenType.StartArray))
+                      || tokens[start].Type is not (QbTokenType.StartStruct or QbTokenType.StartArray))
         {
             return false;
         }
+
         var depth = 0;
         for (var i = start; i < tokens.Count; i++)
         {
@@ -691,12 +668,14 @@ internal static class Thps3Ps2LevelManifest
                     end = i;
                     return true;
                 }
+
                 if (depth < 0)
                     return false;
             }
             else if (tokens[i].Type == QbTokenType.EndOfFile)
                 return false;
         }
+
         return false;
     }
 
@@ -725,8 +704,10 @@ internal static class Thps3Ps2LevelManifest
                     return true;
                 }
             }
+
             directory = Path.GetDirectoryName(directory);
         }
+
         return false;
     }
 
@@ -787,8 +768,10 @@ internal static class Thps3Ps2LevelManifest
                && !relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal);
     }
 
-    private static bool PathsEqual(string left, string right) =>
-        string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), PathComparison);
+    private static bool PathsEqual(string left, string right)
+    {
+        return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), PathComparison);
+    }
 
     private static bool IsIdentifier(string value)
     {
@@ -797,6 +780,36 @@ internal static class Thps3Ps2LevelManifest
         return value.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
     }
 
-    private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    internal sealed record Entry(
+        string DisplayName,
+        string LoadScriptName,
+        string LevelAssetPath,
+        string? SkyAssetPath,
+        string? PreSet,
+        uint? BackgroundColor);
+
+    internal sealed record Resolved(
+        Entry ManifestEntry,
+        string ManifestPath,
+        string LevelBspPath,
+        string? SkyBspPath);
+
+    private sealed record MasterEntry(
+        string DisplayName,
+        uint LoadScriptChecksum,
+        string LoadScriptName);
+
+    private sealed record BranchArm(int Frame, int Arm, bool IsNonSinglePlayerCondition);
+
+    private sealed record GeometryCall(
+        int TokenIndex,
+        string LevelAssetPath,
+        string? SkyAssetPath,
+        string? PreSet,
+        IReadOnlyList<BranchArm> BranchPath);
+
+    private sealed record BackgroundCall(
+        int TokenIndex,
+        uint Color,
+        IReadOnlyList<BranchArm> BranchPath);
 }

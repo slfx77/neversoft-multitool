@@ -12,7 +12,9 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
 {
     private const string BuildName =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const uint Checksum = 0x12345678;
+
     private static readonly Vector3[] Triangle =
     [
         new(0, 0, 0),
@@ -78,7 +80,7 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
         Assert.False(NgcCollisionBindingResolver.TryBind(
             collision, CreateScene(Triangle[..2], []), out _));
         Assert.False(NgcCollisionBindingResolver.TryBind(
-            collision, CreateScene(Triangle, [], checksum: Checksum + 1), out _));
+            collision, CreateScene(Triangle, [], Checksum + 1), out _));
         Assert.False(NgcCollisionBindingResolver.TryBind(
             collision, CreateScene(Triangle, [], hasRenderChecksum: false), out _));
         Assert.False(NgcCollisionBindingResolver.TryBind(
@@ -246,8 +248,8 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
         Assert.Equal("glTF", Encoding.ASCII.GetString(collisionGlb, 0, 4));
 
         var source = new FileSystemAssetSource(scenePath);
-        var baseline = parser.Parse(CreateSceneRequest(source, includeCollisionOverlay: false));
-        var overlaid = parser.Parse(CreateSceneRequest(source, includeCollisionOverlay: true));
+        var baseline = parser.Parse(CreateSceneRequest(source, false));
+        var overlaid = parser.Parse(CreateSceneRequest(source, true));
         var overlay = Assert.Single(
             overlaid.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         Assert.Equal("anl_pigeon.col.ngc", overlay.CompanionName);
@@ -299,7 +301,7 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
             Assert.False(NgcCollisionBindingResolver.TryResolveForCollision(
                 source, "bound.col.ngc", collision, out _, out _, out _));
 
-            File.Copy(scenePath, skinCopy, overwrite: true);
+            File.Copy(scenePath, skinCopy, true);
             File.Copy(scenePath, Path.Combine(owner, "bound.mdl.ngc"));
             Assert.False(NgcCollisionBindingResolver.TryResolveForCollision(
                 source, "bound.col.ngc", collision, out _, out _, out _));
@@ -320,7 +322,7 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(temp))
-                Directory.Delete(temp, recursive: true);
+                Directory.Delete(temp, true);
         }
     }
 
@@ -344,12 +346,12 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
 
             var source = new FileSystemAssetSource(sceneCopy);
             var parser = new MeshModelParser();
-            var baseline = parser.Parse(CreateSceneRequest(source, includeCollisionOverlay: false));
+            var baseline = parser.Parse(CreateSceneRequest(source, false));
             var (baselineGlb, baselineTriangles) = ModelExportService.BuildGlbBytes(baseline);
             Assert.NotNull(baselineGlb);
 
             File.WriteAllBytes(collisionCopy, [1, 2, 3, 4]);
-            var fallback = parser.Parse(CreateSceneRequest(source, includeCollisionOverlay: true));
+            var fallback = parser.Parse(CreateSceneRequest(source, true));
             var (fallbackGlb, fallbackTriangles) = ModelExportService.BuildGlbBytes(fallback);
 
             Assert.NotNull(fallbackGlb);
@@ -360,7 +362,7 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(temp))
-                Directory.Delete(temp, recursive: true);
+                Directory.Delete(temp, true);
         }
     }
 
@@ -417,8 +419,9 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
 
     private static MeshImportRequest CreateSceneRequest(
         FileSystemAssetSource source,
-        bool includeCollisionOverlay) =>
-        new()
+        bool includeCollisionOverlay)
+    {
+        return new MeshImportRequest
         {
             Source = source,
             FileName = source.EntryName,
@@ -426,6 +429,7 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
             SourceKind = ModelSourceKind.XbxScene,
             IncludeCollisionOverlay = includeCollisionOverlay
         };
+    }
 
     private string? FindCanonicalFile(string fileName)
     {
@@ -453,8 +457,9 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
         Vector3[] skinPositions,
         uint checksum = Checksum,
         bool hasRenderChecksum = true,
-        bool renderChecksumIsUniform = true) =>
-        new()
+        bool renderChecksumIsUniform = true)
+    {
+        return new ParsedXbxScene
         {
             Materials = [],
             Sectors = [],
@@ -475,9 +480,11 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
                 ]
             }
         };
+    }
 
-    private static ParsedXbxScene CreateEmptyScene() =>
-        new()
+    private static ParsedXbxScene CreateEmptyScene()
+    {
+        return new ParsedXbxScene
         {
             Materials = [],
             Sectors = [],
@@ -488,9 +495,11 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
                 Objects = []
             }
         };
+    }
 
-    private static NgcColScene CreateCollision(NgcColFace? face = null) =>
-        new()
+    private static NgcColScene CreateCollision(NgcColFace? face = null)
+    {
+        return new NgcColScene
         {
             SerializedSize = 0,
             SerializedSha256 = string.Empty,
@@ -535,9 +544,11 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
             CornerIntensitiesSha256 = string.Empty,
             FaceIndicesWithinCumulativeDeclaredVertexRanges = true
         };
+    }
 
-    private static NgcColScene CreateEmptyCollision() =>
-        new()
+    private static NgcColScene CreateEmptyCollision()
+    {
+        return new NgcColScene
         {
             SerializedSize = 60,
             SerializedSha256 = string.Empty,
@@ -558,20 +569,34 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
             CornerIntensitiesSha256 = string.Empty,
             FaceIndicesWithinCumulativeDeclaredVertexRanges = true
         };
+    }
 
     private sealed class OpaqueForwardingSource(AssetSource inner) : AssetSource
     {
         public override string DisplayName => inner.DisplayName;
         public override string EntryName => inner.EntryName;
-        public override byte[] ReadBytes() => inner.ReadBytes();
-        public override bool CompanionExists(string nameWithExtension) =>
-            inner.CompanionExists(nameWithExtension);
-        public override byte[]? TryReadCompanion(string nameWithExtension) =>
-            inner.TryReadCompanion(nameWithExtension);
+
+        public override byte[] ReadBytes()
+        {
+            return inner.ReadBytes();
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return inner.CompanionExists(nameWithExtension);
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return inner.TryReadCompanion(nameWithExtension);
+        }
+
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) =>
-            inner.TryReadCompanion(stem, extensions, subdirs);
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return inner.TryReadCompanion(stem, extensions, subdirs);
+        }
     }
 }

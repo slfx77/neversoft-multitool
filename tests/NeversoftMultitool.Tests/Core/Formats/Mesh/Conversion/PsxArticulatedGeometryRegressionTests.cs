@@ -219,7 +219,7 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
     public void PrototypeLizardSplineCandidate_HasNoAnimationPairedEndpoint()
     {
         using var fixture = OpenArchiveEntry(
-            "lizard.psx", PrototypeBuildName, "CD.WAD");
+            "lizard.psx", PrototypeBuildName);
         if (fixture == null)
             return;
 

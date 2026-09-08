@@ -1,4 +1,3 @@
-
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
@@ -276,7 +275,7 @@ internal static class MeshContentProbe
                 };
             }
             catch (Exception ex) when (ex is InvalidDataException or ArgumentException or
-                                       IndexOutOfRangeException or OverflowException)
+                                           IndexOutOfRangeException or OverflowException)
             {
                 return MeshFileRoute.Rejected(
                     route.Suffix,
@@ -321,7 +320,7 @@ internal static class MeshContentProbe
                         $"Generic *col.dat routing requires THPS4 PC collision version 8, got {scene.Version}");
             }
             catch (Exception ex) when (ex is InvalidDataException or ArgumentException or
-                                       IndexOutOfRangeException or OverflowException)
+                                           IndexOutOfRangeException or OverflowException)
             {
                 return MeshFileRoute.Rejected(
                     route.Suffix,

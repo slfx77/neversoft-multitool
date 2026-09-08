@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Numerics;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -63,8 +64,7 @@ public sealed class GltfModelExporterTests
             };
         }
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => new GltfModelExporter().BuildGlbBytes(document));
+        var exception = Assert.Throws<InvalidDataException>(() => new GltfModelExporter().BuildGlbBytes(document));
 
         Assert.Equal(IncompleteTriangleMessage, exception.Message);
     }
@@ -100,7 +100,7 @@ public sealed class GltfModelExporterTests
         finally
         {
             if (Directory.Exists(tempRoot))
-                Directory.Delete(tempRoot, recursive: true);
+                Directory.Delete(tempRoot, true);
         }
     }
 
@@ -178,7 +178,7 @@ public sealed class GltfModelExporterTests
         // re-zero-to-authored contract.
         var document = CreateTriangleDocument();
         document.Meshes[0].Primitives[0].NativeMetadata.Add(
-            new MeshDrawOrderMetadata(1, 1, 0, 0f, 0.25f, 0f));
+            new MeshDrawOrderMetadata(1, 1, 0, 0f, 0.25f));
 
         var (glbBytes, _) = new GltfModelExporter().BuildGlbBytes(document);
         Assert.NotNull(glbBytes);
@@ -191,8 +191,8 @@ public sealed class GltfModelExporterTests
         using var payload = new MemoryStream();
         BlendPackageWriter.Write(document, payload, "triangle.blend");
         payload.Position = 0;
-        using var archive = new System.IO.Compression.ZipArchive(
-            payload, System.IO.Compression.ZipArchiveMode.Read);
+        using var archive = new ZipArchive(
+            payload, ZipArchiveMode.Read);
         using var manifestStream = archive.GetEntry("manifest.json")!.Open();
         using var manifest = JsonDocument.Parse(manifestStream);
         var node = Assert.Single(manifest.RootElement.GetProperty("Nodes").EnumerateArray());

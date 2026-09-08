@@ -40,8 +40,10 @@ public sealed class ThugGameMidletEmbeddedAudioCorpusTests(TestPaths paths)
                 Assert.Equal(new[] { 56254, 56346, 56438 }[index], tone.ClassFileOffset);
                 Assert.Equal(new[] { 696, 697, 695 }[index], tone.FieldReference);
                 Assert.Equal(new int[][] { [2, 6], [7], [0, 3, 5] }[index], tone.CueIds);
-                Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Convert.FromHexString(Payloads[index]))), tone.Sha256);
+                Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Convert.FromHexString(Payloads[index]))),
+                    tone.Sha256);
             }
+
             Assert.Equal(before, SHA256.HashData(bytes));
             bytes[^1] ^= 1;
             Assert.Throws<NotSupportedException>(() => ThugGameMidletEmbeddedAudio.Parse(bytes));
@@ -63,26 +65,35 @@ public sealed class ThugGameMidletEmbeddedAudioCorpusTests(TestPaths paths)
                 var before = SHA256.HashData(File.ReadAllBytes(source));
                 Assert.Equal(0, ThugGameMidletCommand.Execute(directories[release], folder, embeddedAudio: true));
                 Assert.Equal(before, SHA256.HashData(File.ReadAllBytes(source)));
-                using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "audio", "embedded_tones.json")));
+                using var json =
+                    JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "audio", "embedded_tones.json")));
                 Assert.Equal(Path.GetFullPath(source), json.RootElement.GetProperty("source").GetString());
                 var tones = json.RootElement.GetProperty("audio").GetProperty("tones").EnumerateArray().ToArray();
                 Assert.Equal(release == 0 ? 0 : 3, tones.Length);
                 for (var index = 0; index < tones.Length; index++)
                 {
                     Assert.False(tones[index].TryGetProperty("bytes", out _));
-                    Assert.Equal(Convert.FromHexString(Payloads[index]), File.ReadAllBytes(Path.Combine(folder, "audio", tones[index].GetProperty("fileName").GetString()!)));
+                    Assert.Equal(Convert.FromHexString(Payloads[index]),
+                        File.ReadAllBytes(Path.Combine(folder, "audio",
+                            tones[index].GetProperty("fileName").GetString()!)));
                 }
             }
         }
-        finally { Directory.Delete(output, true); }
+        finally
+        {
+            Directory.Delete(output, true);
+        }
     }
 
     private string[] Directories()
     {
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null, "Imported GameMIDlet corpus unavailable.");
-        var pathsToCheck = Releases.Select(release => Path.Combine(root!, "Tony Hawk's Underground (J2ME - Variants)", "Variants", release, "Contents")).ToArray();
-        Assert.SkipWhen(pathsToCheck.Any(directory => !File.Exists(Path.Combine(directory, "h.class"))), "Imported GameMIDlet corpus unavailable.");
+        var pathsToCheck = Releases.Select(release =>
+                Path.Combine(root!, "Tony Hawk's Underground (J2ME - Variants)", "Variants", release, "Contents"))
+            .ToArray();
+        Assert.SkipWhen(pathsToCheck.Any(directory => !File.Exists(Path.Combine(directory, "h.class"))),
+            "Imported GameMIDlet corpus unavailable.");
         return pathsToCheck;
     }
 }

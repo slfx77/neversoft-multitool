@@ -25,12 +25,16 @@ public sealed class ThugGameMidletSceneCommandTests
             var parsed = ThugGameMidletSceneFile.Parse(fixture.Resource);
             Assert.Equal(parsed.ResourceFile.Metadata, File.ReadAllBytes(Path.Combine(level, "level_metadata.bin")));
             Assert.Equal(parsed.AdjacencyBytes, File.ReadAllBytes(Path.Combine(level, "draw_adjacency.bin")));
-            Assert.Equal(parsed.ResourceFile.Resources[1].Png, File.ReadAllBytes(Path.Combine(level, "images", "image_001_s1moto.png")));
+            Assert.Equal(parsed.ResourceFile.Resources[1].Png,
+                File.ReadAllBytes(Path.Combine(level, "images", "image_001_s1moto.png")));
             using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(level, "scene.json")));
-            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(fixture.Resource)), manifest.RootElement.GetProperty("sourceSha256").GetString());
+            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(fixture.Resource)),
+                manifest.RootElement.GetProperty("sourceSha256").GetString());
             var scene = manifest.RootElement.GetProperty("scene");
             Assert.Equal(-12, scene.GetProperty("instances")[0].GetProperty("elevation").GetInt32());
-            Assert.Equal(new[] { 1, 0 }, scene.GetProperty("adjacency")[0].GetProperty("instanceIds").EnumerateArray().Select(item => item.GetInt32()));
+            Assert.Equal(new[] { 1, 0 },
+                scene.GetProperty("adjacency")[0].GetProperty("instanceIds").EnumerateArray()
+                    .Select(item => item.GetInt32()));
             Assert.Equal(19, scene.GetProperty("segments")[1].GetProperty("cumulativeEndXExclusive").GetInt32());
             Assert.False(scene.GetProperty("resourceFile").TryGetProperty("metadata", out _));
             Assert.Contains("no rendered scene", manifest.RootElement.GetProperty("limitations").GetString());
@@ -101,7 +105,13 @@ public sealed class ThugGameMidletSceneCommandTests
     {
         var directory = Path.Combine(Path.GetTempPath(), "nmt-gamemidlet-scene-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        try { action(directory); }
-        finally { Directory.Delete(directory, true); }
+        try
+        {
+            action(directory);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

@@ -10,15 +10,6 @@ public static class Vid1VideoConverter
     private const string MissingMp4Error =
         "VID1 native decode completed successfully but did not produce a non-empty regular MP4 file.";
 
-    internal delegate bool NativeDecodePipelineRunner(
-        string ffmpegPath,
-        Vid1VideoFile file,
-        List<string> audioPaths,
-        string outputPath,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken,
-        out string error);
-
     public static Vid1VideoProbeResult? Probe(string inputPath)
     {
         return TryProbe(inputPath, out var probe, out _)
@@ -38,8 +29,8 @@ public static class Vid1VideoConverter
             SfdConverter.FindFfmpeg,
             RunNativeDecodePipeline,
             progress,
-            outputStem: null,
-            cancellationToken: cancellationToken);
+            null,
+            cancellationToken);
     }
 
     internal static SfdConvertResult ConvertToMp4WithStem(
@@ -129,7 +120,7 @@ public static class Vid1VideoConverter
             if (cancellationToken.IsCancellationRequested)
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
 
-            File.Move(stagedOutputPath, outputPath, overwrite: true);
+            File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
         }
         catch (Exception ex)
@@ -637,13 +628,13 @@ public static class Vid1VideoConverter
             if ((attributes & FileAttributes.ReparsePoint) != 0)
             {
                 if ((attributes & FileAttributes.Directory) != 0)
-                    Directory.Delete(path, recursive: false);
+                    Directory.Delete(path, false);
                 else
                     File.Delete(path);
             }
             else if ((attributes & FileAttributes.Directory) != 0)
             {
-                Directory.Delete(path, recursive: true);
+                Directory.Delete(path, true);
             }
             else
             {
@@ -682,4 +673,13 @@ public static class Vid1VideoConverter
             // Best-effort cleanup only.
         }
     }
+
+    internal delegate bool NativeDecodePipelineRunner(
+        string ffmpegPath,
+        Vid1VideoFile file,
+        List<string> audioPaths,
+        string outputPath,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken,
+        out string error);
 }

@@ -158,12 +158,18 @@ public sealed class NextGenSkeletonFileTests
         WriteF32(data, offset + 60, value.M44);
     }
 
-    private static void WriteU16(byte[] data, int offset, ushort value) =>
+    private static void WriteU16(byte[] data, int offset, ushort value)
+    {
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteU32(byte[] data, int offset, uint value) =>
+    private static void WriteU32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteF32(byte[] data, int offset, float value) =>
+    private static void WriteF32(byte[] data, int offset, float value)
+    {
         BinaryPrimitives.WriteSingleBigEndian(data.AsSpan(offset), value);
+    }
 }

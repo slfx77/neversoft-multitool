@@ -136,20 +136,28 @@ public class SkaNextGenParserTests(TestPaths paths)
     }
 
     [CorpusFact]
-    public void Parse_AllP8X360NextGenSka_FullCorpusSweep() =>
+    public void Parse_AllP8X360NextGenSka_FullCorpusSweep()
+    {
         SweepBuild(P8X360, "*.ska.xen", 9467, 0x28);
+    }
 
     [CorpusFact]
-    public void Parse_AllP8Ps3NextGenSka_FullCorpusSweep() =>
+    public void Parse_AllP8Ps3NextGenSka_FullCorpusSweep()
+    {
         SweepBuild(P8Ps3, "*.ska.ps3", 9467, 0x28);
+    }
 
     [CorpusFact]
-    public void Parse_AllPgX360NextGenSka_FullCorpusSweep() =>
+    public void Parse_AllPgX360NextGenSka_FullCorpusSweep()
+    {
         SweepBuild(PgX360, "*.ska.xen", 8641, 0x48);
+    }
 
     [CorpusFact]
-    public void Parse_AllPgPs3NextGenSka_FullCorpusSweep() =>
+    public void Parse_AllPgPs3NextGenSka_FullCorpusSweep()
+    {
         SweepBuild(PgPs3, "*.ska.ps3", 17074, 0x48);
+    }
 
     [CorpusFact]
     public void Parse_PinnedCrossPlatformPairs_AreByteAndDecodeIdentical()
@@ -277,7 +285,8 @@ public class SkaNextGenParserTests(TestPaths paths)
             }
             catch (Exception ex)
             {
-                failures.Add($"{Path.GetRelativePath(Path.Combine(paths.SampleBuildsDir!, build), file)}: {ex.Message}");
+                failures.Add(
+                    $"{Path.GetRelativePath(Path.Combine(paths.SampleBuildsDir!, build), file)}: {ex.Message}");
             }
         }
 
@@ -316,12 +325,16 @@ public class SkaNextGenParserTests(TestPaths paths)
         }
     }
 
-    private static bool IsFinite(Quaternion value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) &&
-        float.IsFinite(value.Z) && float.IsFinite(value.W);
+    private static bool IsFinite(Quaternion value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) &&
+               float.IsFinite(value.Z) && float.IsFinite(value.W);
+    }
 
-    private static bool IsFinite(Vector3 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    private static bool IsFinite(Vector3 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    }
 
     private void AssertCrossPlatformPair(
         string firstBuild,
@@ -528,15 +541,23 @@ public class SkaNextGenParserTests(TestPaths paths)
         return data;
     }
 
-    private static void WriteU16(byte[] data, int offset, ushort value) =>
+    private static void WriteU16(byte[] data, int offset, ushort value)
+    {
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteS16(byte[] data, int offset, short value) =>
+    private static void WriteS16(byte[] data, int offset, short value)
+    {
         BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteU32(byte[] data, int offset, uint value) =>
+    private static void WriteU32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteF32(byte[] data, int offset, float value) =>
+    private static void WriteF32(byte[] data, int offset, float value)
+    {
         BinaryPrimitives.WriteSingleBigEndian(data.AsSpan(offset), value);
+    }
 }

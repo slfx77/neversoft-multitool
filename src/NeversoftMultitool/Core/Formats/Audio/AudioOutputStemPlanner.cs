@@ -3,9 +3,6 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Identifies one audio input for deterministic batch-output naming.</summary>
-public readonly record struct AudioOutputStemInput(string FileName, string RelativePath);
-
 /// <summary>
 ///     Plans flat, traversal-safe output stems for an audio batch. Unique source
 ///     stems remain unchanged; every member of a duplicate group receives a stable
@@ -101,7 +98,7 @@ public static class AudioOutputStemPlanner
         {
             var proposed = suffix == 1 ? candidate : $"{candidate}_{suffix}";
             if (used.Contains(proposed)
-                || isVid && used.Any(stem => IsVidTrackStem(stem, proposed))
+                || (isVid && used.Any(stem => IsVidTrackStem(stem, proposed)))
                 || usedVidStems.Any(vidStem => IsVidTrackStem(proposed, vidStem)))
                 continue;
 
@@ -152,8 +149,8 @@ public static class AudioOutputStemPlanner
             : Path.GetFileNameWithoutExtension(leaf);
         var invalid = Path.GetInvalidFileNameChars();
         var cleaned = new string(stem
-            .Select(character => character < ' ' || invalid.Contains(character) ? '_' : character)
-            .ToArray())
+                .Select(character => character < ' ' || invalid.Contains(character) ? '_' : character)
+                .ToArray())
             .TrimEnd(' ', '.')
             .Normalize(NormalizationForm.FormC);
 

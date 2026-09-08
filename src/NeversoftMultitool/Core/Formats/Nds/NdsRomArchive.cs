@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Nds;
@@ -9,7 +10,6 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 ///     contiguous byte ranges — the disk-backed
 ///     <see cref="ArchiveFs.FileArchiveFileSystem" /> serves them directly with
 ///     no carve/decompress step.
-///
 ///     Header layout (little-endian, GBATEK): title[12]@0x00, gameCode[4]@0x0C,
 ///     ARM9 <c>{romOff, entry, ram, size}</c>@0x20 and ARM7@0x30, then
 ///     <c>{fntOff, fntSize, fatOff, fatSize}</c>@0x40 and the overlay tables
@@ -18,14 +18,12 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 ///     records <c>{subTableOffset, firstFileId, parentId|dirCount}</c> followed
 ///     by name sub-tables (1-byte length+flag, bit7 = directory, then the name,
 ///     then a u16 child-dir id for directories).
-///
 ///     Alongside the Nitro tree the listing exposes the loader components under
 ///     <c>_system/</c> — header, ARM9/ARM7 binaries, the banner, and the ARM9
 ///     overlays — because the Vicarious Visions GOB container loader lives in
 ///     ARM9/overlay code and reverse-engineering the GOB format needs it. Those
 ///     names cannot collide: these carts' Nitro roots hold a handful of files
 ///     under real directories (<c>vvobj/</c>, <c>gob/</c>, <c>bink/</c>, …).
-///
 ///     Detection gates on the fixed Nintendo-logo CRC16 (<c>0xCF56</c> for every
 ///     commercial cart) plus the header CRC16 and in-bounds FNT/FAT fields, so a
 ///     truncated or non-DS file is rejected rather than mis-parsed.
@@ -221,7 +219,7 @@ public static class NdsRomArchive
                 var nameLen = length & 0x7F;
                 if (pos + nameLen > rom.Length)
                     break;
-                var name = System.Text.Encoding.ASCII.GetString(rom, pos, nameLen);
+                var name = Encoding.ASCII.GetString(rom, pos, nameLen);
                 pos += nameLen;
                 if (isDir)
                 {

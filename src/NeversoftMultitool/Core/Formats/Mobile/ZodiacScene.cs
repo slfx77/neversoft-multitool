@@ -13,20 +13,6 @@ public static class ZodiacScene
     private const int MaxDimension = 8192;
     private const int MaxPixels = 32 * 1024 * 1024;
 
-    public sealed record Plane(int Index, int Offset, int StoredSize, int Width, int Height, ushort[] Metatiles);
-
-    public sealed record Scene(byte[] Data, int TileSize, int TilesWide, int TilesHigh,
-        int FourBppTileCount, int TileCount, int PaletteIdsOffset, int PaletteRemapsOffset,
-        int PaletteOffset, int MetatileOffset, uint[] TileReferences, IReadOnlyList<Plane> Planes)
-    {
-        public int Width => TilesWide * TileSize;
-        public int Height => TilesHigh * TileSize;
-        public int MetatileCount => TileReferences.Length / 4;
-        public int PaletteRemapCount => (MetatileOffset - PaletteRemapsOffset) / 16;
-    }
-
-    public sealed record RenderedImage(int Width, int Height, byte[] Rgba);
-
     /// <summary>
     ///     Validates all sections and selects the unique 8x8 or 16x16 tile layout
     ///     whose pixel pool, palette-id array and referenced remap tables close exactly.
@@ -46,6 +32,7 @@ public static class ZodiacScene
             offsets[i] = (int)value;
             if (value != 0) previous = (int)value;
         }
+
         if (offsets[0] != HeaderSize || offsets[1] <= HeaderSize || offsets[2] <= offsets[1]
             || offsets[6] != source.Length - 512)
             throw new InvalidDataException("Zodiac scene sections do not close at the palette");
@@ -54,7 +41,7 @@ public static class ZodiacScene
         var fourBpp = U32(source, 36);
         var total = U32(source, 40);
         if (tilesWide is 0 or > 1024 || tilesHigh is 0 or > 1024
-            || total is 0 or > 131072 || fourBpp == 0 || fourBpp > total)
+                                     || total is 0 or > 131072 || fourBpp == 0 || fourBpp > total)
             throw new InvalidDataException("Invalid Zodiac scene dimensions or tile counts");
 
         var tileSize = 0;
@@ -62,8 +49,8 @@ public static class ZodiacScene
         var remaps = 0;
         foreach (var candidate in (ReadOnlySpan<int>)[8, 16])
         {
-            var pixelBytes = (long)fourBpp * candidate * candidate / 2
-                + (long)(total - fourBpp) * candidate * candidate;
+            var pixelBytes = fourBpp * candidate * candidate / 2
+                             + (total - fourBpp) * candidate * candidate;
             var ids = HeaderSize + pixelBytes;
             var palettes = (ids + fourBpp * 2L + 3) & ~3L;
             if (palettes >= offsets[1]) continue;
@@ -77,6 +64,7 @@ public static class ZodiacScene
             paletteIds = (int)ids;
             remaps = (int)palettes;
         }
+
         if (tileSize == 0 || tilesWide * tileSize > MaxDimension || tilesHigh * tileSize > MaxDimension
             || (long)tilesWide * tilesHigh * tileSize * tileSize > MaxPixels)
             throw new InvalidDataException("Zodiac tile pool does not close or canvas exceeds limits");
@@ -91,6 +79,7 @@ public static class ZodiacScene
             if ((refs[i] & 0x3FFFFFFF) >= total)
                 throw new InvalidDataException("Zodiac metatile references an absent tile");
         }
+
         var planes = new List<Plane>();
         for (var i = 2; i <= 5; i++)
         {
@@ -100,6 +89,7 @@ public static class ZodiacScene
             planes.Add(ReadPlane(source.Slice(offsets[i], end - offsets[i]), i - 2, offsets[i],
                 ((int)tilesWide + 1) / 2, ((int)tilesHigh + 1) / 2, refs.Length / 4, token));
         }
+
         return new Scene(source.ToArray(), tileSize, (int)tilesWide, (int)tilesHigh,
             (int)fourBpp, (int)total, paletteIds, remaps, offsets[6], offsets[1], refs, planes);
     }
@@ -146,6 +136,7 @@ public static class ZodiacScene
                 }
             }
         }
+
         var rgba = new byte[indices.Length * 4];
         for (var i = 0; i < indices.Length; i++)
         {
@@ -154,11 +145,13 @@ public static class ZodiacScene
             var colour = U16(scene.Data, scene.PaletteOffset + index * 2);
             for (var channel = 0; channel < 3; channel++)
             {
-                var value = colour >> (channel * 5) & 31;
+                var value = (colour >> (channel * 5)) & 31;
                 rgba[i * 4 + channel] = (byte)((value << 3) | (value >> 2));
             }
+
             rgba[i * 4 + 3] = 255;
         }
+
         return new RenderedImage(scene.Width, scene.Height, rgba);
     }
 
@@ -170,24 +163,27 @@ public static class ZodiacScene
         {
             if ((tile & 255) == 0) token.ThrowIfCancellationRequested();
             var fourBpp = tile < scene.FourBppTileCount;
-            var source = HeaderSize + (fourBpp ? tile * size * size / 2
+            var source = HeaderSize + (fourBpp
+                ? tile * size * size / 2
                 : scene.FourBppTileCount * size * size / 2 + (tile - scene.FourBppTileCount) * size * size);
             if (!fourBpp)
             {
                 scene.Data.AsSpan(source, size * size).CopyTo(pixels.AsSpan(tile * size * size));
                 continue;
             }
+
             var remap = scene.PaletteRemapsOffset + U16(scene.Data, scene.PaletteIdsOffset + tile * 2) * 16;
             for (var y = 0; y < size; y++)
-                for (var x = 0; x < size; x++)
-                {
-                    // Each little-endian 32-bit word contributes eight pixels,
-                    // most significant nibble first, including 16-wide menu tiles.
-                    var packed = scene.Data[source + y * size / 2 + x / 8 * 4 + 3 - x % 8 / 2];
-                    var local = x % 2 == 0 ? packed >> 4 : packed & 15;
-                    pixels[tile * size * size + y * size + x] = scene.Data[remap + local];
-                }
+            for (var x = 0; x < size; x++)
+            {
+                // Each little-endian 32-bit word contributes eight pixels,
+                // most significant nibble first, including 16-wide menu tiles.
+                var packed = scene.Data[source + y * size / 2 + x / 8 * 4 + 3 - x % 8 / 2];
+                var local = x % 2 == 0 ? packed >> 4 : packed & 15;
+                pixels[tile * size * size + y * size + x] = scene.Data[remap + local];
+            }
         }
+
         return pixels;
     }
 
@@ -231,15 +227,49 @@ public static class ZodiacScene
                         throw new InvalidDataException("Zodiac plane references an absent metatile");
                     cells[y * width + x++] = value;
                 }
+
                 cursor += needed;
             }
+
             furthest = Math.Max(furthest, cursor);
         }
+
         if (((furthest + 3) & ~3) != data.Length)
             throw new InvalidDataException("Zodiac plane has unclaimed trailing data");
         return new Plane(index, offset, data.Length, width, height, cells);
     }
 
-    private static uint U32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
-    private static ushort U16(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
+    private static uint U32(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+    }
+
+    private static ushort U16(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
+    }
+
+    public sealed record Plane(int Index, int Offset, int StoredSize, int Width, int Height, ushort[] Metatiles);
+
+    public sealed record Scene(
+        byte[] Data,
+        int TileSize,
+        int TilesWide,
+        int TilesHigh,
+        int FourBppTileCount,
+        int TileCount,
+        int PaletteIdsOffset,
+        int PaletteRemapsOffset,
+        int PaletteOffset,
+        int MetatileOffset,
+        uint[] TileReferences,
+        IReadOnlyList<Plane> Planes)
+    {
+        public int Width => TilesWide * TileSize;
+        public int Height => TilesHigh * TileSize;
+        public int MetatileCount => TileReferences.Length / 4;
+        public int PaletteRemapCount => (MetatileOffset - PaletteRemapsOffset) / 16;
+    }
+
+    public sealed record RenderedImage(int Width, int Height, byte[] Rgba);
 }

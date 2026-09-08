@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Text;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
@@ -138,7 +139,7 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
     [InlineData(0x17511100u)]
     public void EmptyObjectTracks_RetainEmptyMetadataButDoNotPromiseRuntimeEmptyChannelSemantics(uint flags)
     {
-        var track = Assert.Single(SkaFile.ParseLegacyExact(BuildObjectClip(flags, empty: true)).BoneTracks);
+        var track = Assert.Single(SkaFile.ParseLegacyExact(BuildObjectClip(flags, true)).BoneTracks);
         Assert.Empty(Assert.IsType<int[]>(track.SourceRotationTicks));
         Assert.Empty(Assert.IsType<int[]>(track.SourceTranslationTicks));
         Assert.Empty(Assert.IsType<bool[]>(track.SourceRotationWNegative));
@@ -172,6 +173,7 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
             Assert.Equal(tick, (int)MathF.Round(seconds * 60f));
             if (seconds * 60f != tick) changed++;
         }
+
         Assert.True(changed > 0);
     }
 
@@ -220,23 +222,27 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                         var rotation = track.RotationKeys[index].Rotation;
                         Assert.Equal(xyz[index], new Vector3(-rotation.X, -rotation.Y, -rotation.Z));
                     }
+
                     for (var index = 0; index < t.Length; index++)
                     {
                         Assert.InRange(t[index], 0, 32767);
                         Assert.Equal(t[index] / 60f, track.TranslationKeys[index].Time);
                     }
+
                     if (q.Length == 0) emptyQTracks++;
                     clipQ += q.Length;
                     clipT += t.Length;
                     tracks++;
                 }
-                Assert.Equal((long)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(16)), clipQ);
-                Assert.Equal((long)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(20)), clipT);
+
+                Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(16)), clipQ);
+                Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(20)), clipT);
                 qTicks += clipQ;
                 tTicks += clipT;
                 clips++;
             }
         }
+
         output.WriteLine($"{clips} clips, {tracks} tracks, {qTicks} Q / {tTicks} T source ticks, " +
                          $"{emptyQTracks} authored empty Q tracks");
         Assert.Equal(4629, clips);
@@ -290,19 +296,23 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                         Assert.InRange(q[index], 0, 16383);
                         Assert.Equal(q[index] / 60f, track.RotationKeys[index].Time);
                     }
+
                     for (var index = 0; index < t.Length; index++, tOffset += 16)
                     {
-                        Assert.Equal((int)BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(tOffset)), t[index]);
+                        Assert.Equal(BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(tOffset)), t[index]);
                         Assert.Equal(t[index] / 60f, track.TranslationKeys[index].Time);
                     }
+
                     qTicks += q.Length;
                     tTicks += t.Length;
                 }
+
                 Assert.Equal(qEnd, qOffset);
                 Assert.Equal(bytes.Length, tOffset);
                 objects++;
             }
         }
+
         output.WriteLine($"{objects} OBA streams, {qTicks} raw Q / {tTicks} raw T timestamps");
         Assert.Equal(689, objects);
         Assert.True(qTicks > 0 && tTicks > 0);
@@ -311,7 +321,7 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
     private static byte[] BuildClip(uint flags, int[] qTicks, int[] tTicks)
     {
         using var qBuffer = new MemoryStream();
-        using (var writer = new BinaryWriter(qBuffer, System.Text.Encoding.UTF8, leaveOpen: true))
+        using (var writer = new BinaryWriter(qBuffer, Encoding.UTF8, true))
         {
             foreach (var tick in qTicks)
             {
@@ -331,8 +341,9 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                 }
             }
         }
+
         using var tBuffer = new MemoryStream();
-        using (var writer = new BinaryWriter(tBuffer, System.Text.Encoding.UTF8, leaveOpen: true))
+        using (var writer = new BinaryWriter(tBuffer, Encoding.UTF8, true))
         {
             foreach (var tick in tTicks)
             {
@@ -343,8 +354,9 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                 writer.Write((short)96);
             }
         }
+
         using var buffer = new MemoryStream();
-        using (var writer = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true))
+        using (var writer = new BinaryWriter(buffer, Encoding.UTF8, true))
         {
             writer.Write(1u);
             writer.Write(flags);
@@ -360,6 +372,7 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
             writer.Write(qBuffer.ToArray());
             writer.Write(tBuffer.ToArray());
         }
+
         return buffer.ToArray();
     }
 
@@ -368,7 +381,7 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
         int[] ticks = empty ? [] : [0, 63, 127];
         Vector3[] xyz = [Vector3.Zero, new(1e-6f, -2e-6f, 3e-6f), Vector3.UnitX];
         using var buffer = new MemoryStream();
-        using (var writer = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true))
+        using (var writer = new BinaryWriter(buffer, Encoding.UTF8, true))
         {
             writer.Write(1u);
             writer.Write(flags);
@@ -388,6 +401,7 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                 writer.Write((byte)ticks.Length);
                 writer.Write((byte)ticks.Length);
             }
+
             while ((buffer.Position & 3) != 0) writer.Write((byte)0);
             for (var index = 0; index < ticks.Length; index++)
             {
@@ -397,6 +411,7 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                 writer.Write(xyz[index].Y);
                 writer.Write(xyz[index].Z);
             }
+
             foreach (var tick in ticks)
             {
                 writer.Write((ushort)tick);
@@ -406,6 +421,7 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                 writer.Write(3.75f);
             }
         }
+
         return buffer.ToArray();
     }
 }

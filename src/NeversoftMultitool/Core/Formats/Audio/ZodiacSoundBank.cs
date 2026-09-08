@@ -9,27 +9,21 @@ public sealed class ZodiacSoundBank
     public const int SlotCount = 53;
     private readonly byte[] _data;
 
-    public sealed record Entry(int Index, int Offset, int DeclaredSize, int SampleRate, int Channels)
-    {
-        // ARM 0x72244/0x7225C subtracts the header from this field even though
-        // a generic KVAG carrier treats that field as the encoded payload size.
-        public int EncodedBytes => DeclaredSize - 14;
-        public long SampleFrames => EncodedBytes * 2L / Channels;
-        public double DurationSeconds => SampleFrames / (double)SampleRate;
-    }
-
-    public IReadOnlyList<Entry> Entries { get; }
-    public int DistinctStreamCount => Entries.Select(entry => entry.Offset).Distinct().Count();
-    public int UnplayedTailBytes => _data.Length - Entries[^1].Offset - Entries[^1].DeclaredSize;
-
     private ZodiacSoundBank(byte[] data, IReadOnlyList<Entry> entries)
     {
         _data = data;
         Entries = entries;
     }
 
-    public static bool HasSupportedFileName(string path) => Path.GetFileName(path).ToLowerInvariant()
-        is "sndefx.lvc" or "sndefx.bin";
+    public IReadOnlyList<Entry> Entries { get; }
+    public int DistinctStreamCount => Entries.Select(entry => entry.Offset).Distinct().Count();
+    public int UnplayedTailBytes => _data.Length - Entries[^1].Offset - Entries[^1].DeclaredSize;
+
+    public static bool HasSupportedFileName(string path)
+    {
+        return Path.GetFileName(path).ToLowerInvariant()
+            is "sndefx.lvc" or "sndefx.bin";
+    }
 
     public static ZodiacSoundBank Parse(ReadOnlySpan<byte> source)
     {
@@ -43,10 +37,11 @@ public sealed class ZodiacSoundBank
         {
             var value = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(i * 4));
             if (value < SlotCount * 4 || value >= data.Length || value % 4 != 0
-                || i > 0 && value < offsets[i - 1])
+                || (i > 0 && value < offsets[i - 1]))
                 throw new InvalidDataException("Invalid Zodiac sound offset order or bounds.");
             offsets[i] = (int)value;
         }
+
         var ends = offsets.Distinct().Append(data.Length).ToArray();
         var entries = new Entry[SlotCount];
         for (var i = 0; i < entries.Length; i++)
@@ -64,13 +59,20 @@ public sealed class ZodiacSoundBank
                 throw new InvalidDataException($"Invalid KVAG fields in Zodiac sound slot {i}.");
             entries[i] = new Entry(i, offset, (int)declared, rate, stereo + 1);
         }
+
         return new ZodiacSoundBank(data, entries);
     }
 
     public static ZodiacSoundBank? Probe(ReadOnlySpan<byte> source)
     {
-        try { return Parse(source); }
-        catch (Exception ex) when (ex is InvalidDataException or OverflowException) { return null; }
+        try
+        {
+            return Parse(source);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or OverflowException)
+        {
+            return null;
+        }
     }
 
     public static ZodiacSoundBank? Probe(string path)
@@ -78,9 +80,13 @@ public sealed class ZodiacSoundBank
         try
         {
             return File.Exists(path) && new FileInfo(path).Length <= 16 * 1024 * 1024
-                ? Probe(File.ReadAllBytes(path)) : null;
+                ? Probe(File.ReadAllBytes(path))
+                : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Reframes the exact runtime window in memory for the shared SSI decoder.</summary>
@@ -102,14 +108,22 @@ public sealed class ZodiacSoundBank
             var count = 0;
             foreach (var entry in bank.Entries)
             {
-                var result = KvagAudio.ConvertToWav(bank.ReadPlaybackCarrier(entry.Index), $"{stem}_{entry.Index:D3}", directory);
-                if (!result.Success) return new AudioConvertResult { SamplesWritten = count, ErrorMessage = result.ErrorMessage };
+                var result = KvagAudio.ConvertToWav(bank.ReadPlaybackCarrier(entry.Index), $"{stem}_{entry.Index:D3}",
+                    directory);
+                if (!result.Success)
+                    return new AudioConvertResult { SamplesWritten = count, ErrorMessage = result.ErrorMessage };
                 count++;
             }
-            return new AudioConvertResult { Success = true, SamplesWritten = count,
-                Notice = $"Zodiac playback windows: {count} slots, {bank.DistinctStreamCount} distinct streams; aliases preserved." };
+
+            return new AudioConvertResult
+            {
+                Success = true, SamplesWritten = count,
+                Notice =
+                    $"Zodiac playback windows: {count} slots, {bank.DistinctStreamCount} distinct streams; aliases preserved."
+            };
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                       or ArgumentException)
         {
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
@@ -121,5 +135,14 @@ public sealed class ZodiacSoundBank
         var name = $"{stem}_{index:D3}";
         var result = KvagAudio.ConvertToWav(bank.ReadPlaybackCarrier(index), name, directory);
         return result.Success ? Path.Combine(directory, name + ".wav") : null;
+    }
+
+    public sealed record Entry(int Index, int Offset, int DeclaredSize, int SampleRate, int Channels)
+    {
+        // ARM 0x72244/0x7225C subtracts the header from this field even though
+        // a generic KVAG carrier treats that field as the encoded payload size.
+        public int EncodedBytes => DeclaredSize - 14;
+        public long SampleFrames => EncodedBytes * 2L / Channels;
+        public double DurationSeconds => SampleFrames / (double)SampleRate;
     }
 }

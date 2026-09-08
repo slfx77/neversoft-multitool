@@ -12,6 +12,7 @@ public sealed class ThawXenV3MaterialRosettaTests(TestPaths paths)
 {
     private const string ThawX360 =
         "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
+
     private const string ThawPc =
         "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
 
@@ -26,8 +27,10 @@ public sealed class ThawXenV3MaterialRosettaTests(TestPaths paths)
         Assert.SkipWhen(!Directory.Exists(xenRoot) || !Directory.Exists(pcRoot),
             "THAW X360/Windows loose material twins are unavailable");
 
-        static string RelativeKey(string root, string path) =>
-            Path.GetRelativePath(root, path).Replace('\\', '/');
+        static string RelativeKey(string root, string path)
+        {
+            return Path.GetRelativePath(root, path).Replace('\\', '/');
+        }
 
         var pcFiles = Directory.EnumerateFiles(
                 pcRoot, "*.skin.wpc", SearchOption.AllDirectories)
@@ -100,5 +103,4 @@ public sealed class ThawXenV3MaterialRosettaTests(TestPaths paths)
         Assert.Equal(334, pairedFiles);
         Assert.Equal(1_114, comparedMaterials);
     }
-
 }

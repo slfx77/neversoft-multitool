@@ -1,5 +1,5 @@
-using NeversoftMultitool.Core.BinaryIO;
 using System.Text;
+using NeversoftMultitool.Core.BinaryIO;
 using static NeversoftMultitool.Core.Formats.Trg.TrgNodeMetadata;
 
 namespace NeversoftMultitool.Core.Formats.Trg;
@@ -52,6 +52,7 @@ public sealed class TrgNode
     ///     flag bit 2). Null for non-POWERUP nodes.
     /// </summary>
     public ushort? GroundedCheck { get; set; }
+
     public int? TerrainType { get; set; }
     public string? TerrainTypeName { get; set; }
     public TrgLightParams? LightParams { get; set; }
@@ -295,6 +296,7 @@ public sealed class TrgNode
                 if (remaining == 0) return;
                 if (remaining == 2 && reader.ReadUInt16() == ushort.MaxValue) return;
             }
+
             if (remaining < 8)
                 throw new InvalidDataException("TRG rail trailer is incomplete within the node boundary.");
             reader.ReadBytes(6);

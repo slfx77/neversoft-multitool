@@ -128,10 +128,10 @@ public sealed class N64SfxCueReferencePlaybackResolverTests
             BuildBank(0),
             0,
             BuildMap(
-                firstTargetRaw: rawTarget,
-                routingFlagsMask: 0x7C00,
-                stateDependentTargetFlagsMask: 0x8000,
-                dynamicTargetRules: new Dictionary<uint, N64CompiledSfxDynamicTargetRule>
+                rawTarget,
+                0x7C00,
+                0x8000,
+                new Dictionary<uint, N64CompiledSfxDynamicTargetRule>
                 {
                     [rawTarget] = targetRule
                 }));
@@ -225,8 +225,10 @@ public sealed class N64SfxCueReferencePlaybackResolverTests
         Assert.Equal("compiledAliasMap", mapException.ParamName);
     }
 
-    private static N64SfxCueBank BuildBank(params uint[] aliases) =>
-        BuildBankWithVolume(0xBCDE, aliases);
+    private static N64SfxCueBank BuildBank(params uint[] aliases)
+    {
+        return BuildBankWithVolume(0xBCDE, aliases);
+    }
 
     private static N64SfxCueBank BuildBankWithVolume(
         ushort volumeRaw,
@@ -293,7 +295,7 @@ public sealed class N64SfxCueReferencePlaybackResolverTests
                 [2] = dynamicRule
             },
             dynamicTargetRules ??
-                new Dictionary<uint, N64CompiledSfxDynamicTargetRule>(),
+            new Dictionary<uint, N64CompiledSfxDynamicTargetRule>(),
             [firstTargetRaw, ushort.MaxValue, 0]);
     }
 }

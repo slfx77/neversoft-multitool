@@ -45,9 +45,9 @@ public sealed class PsxAnimDumpCommandTests
 
         var result = PsxAnimDumpWalker.TryWalkHierarchy(
             data,
-            startOffset: 0,
+            0,
             psh,
-            verbose: true);
+            true);
 
         Assert.NotNull(result);
         Assert.Equal(1, result.NumStreams);
@@ -71,12 +71,12 @@ public sealed class PsxAnimDumpCommandTests
     {
         return PsxAnimDumpCommand.Execute(
             input,
-            hexBytes: 256,
+            256,
             animIndex,
-            boneIndex: 0,
-            rankBoneIndex: null,
-            rankTop: 12,
-            verbose: true,
+            0,
+            null,
+            12,
+            true,
             cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
@@ -175,18 +175,18 @@ public sealed class PsxAnimDumpCommandTests
         // bits.psx: header, metaTop, one 0x45 chunk of two named groups.
         var stream = new MemoryStream();
         var writer = new BinaryWriter(stream);
-        writer.Write((ushort)4);       // version
-        writer.Write((ushort)2);       // magic
-        writer.Write(16);              // metaTop
-        writer.Write(new byte[8]);     // padding to 0x10
+        writer.Write((ushort)4); // version
+        writer.Write((ushort)2); // magic
+        writer.Write(16); // metaTop
+        writer.Write(new byte[8]); // padding to 0x10
         writer.Write(PsxMeshFile.SpriteAnimChunkTag);
         writer.Write(4 + 12 + 8 + 12); // chunk size
-        writer.Write(2);               // groupCount
+        writer.Write(2); // groupCount
         writer.Write(Encoding.ASCII.GetBytes("SHADOW\0\0"));
-        writer.Write(1);               // animCount
-        writer.Write(0L);              // one 8-byte anim entry
+        writer.Write(1); // animCount
+        writer.Write(0L); // one 8-byte anim entry
         writer.Write(Encoding.ASCII.GetBytes("SMOKE\0\0\0"));
-        writer.Write(0);               // animCount
+        writer.Write(0); // animCount
         writer.Flush();
         var data = stream.ToArray();
 
@@ -254,7 +254,7 @@ public sealed class PsxAnimDumpCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

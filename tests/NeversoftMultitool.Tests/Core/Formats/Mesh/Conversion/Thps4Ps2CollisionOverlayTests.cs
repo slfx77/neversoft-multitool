@@ -11,14 +11,16 @@ using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// Public resolver/parser contracts for manifest-owned collision PREs. Editor
-/// dictionaries remain dictionaries: these tests do not infer placed park objects.
-/// Real Blender/browser execution belongs to the separate end-to-end smoke gate.
+///     Public resolver/parser contracts for manifest-owned collision PREs. Editor
+///     dictionaries remain dictionaries: these tests do not infer placed park objects.
+///     Real Blender/browser execution belongs to the separate end-to-end smoke gate.
 /// </summary>
 public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
 {
     private const string Build = "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
     private const string SceneSuffix = ".geom.ps2";
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [CorpusFact]
     public void Corpus_AllThirteenMainsResolveExactlyFifteenOwnedComponents()
@@ -53,17 +55,18 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             Assert.NotNull(resolved);
             Assert.NotNull(components);
             var composition = resolved!.Composition;
-            Assert.Equal(path, composition.LevelScenePath, ignoreCase: true);
+            Assert.Equal(path, composition.LevelScenePath, true);
             Assert.Equal(composition.OuterShellScenePath == null ? 1 : 2, components!.Count);
             AssertComponent(components[0], composition.ManifestEntry.LevelName, resolved.MainPackagePath,
-                isDictionary: composition.OuterShellScenePath != null);
+                composition.OuterShellScenePath != null);
             if (components.Count == 2)
             {
                 Assert.NotNull(composition.ManifestEntry.OuterShellName);
                 Assert.NotNull(resolved.OuterShellPackagePath);
                 AssertComponent(components[1], composition.ManifestEntry.OuterShellName!,
-                    resolved.OuterShellPackagePath!, isDictionary: false);
+                    resolved.OuterShellPackagePath!, false);
             }
+
             foreach (var component in components)
             {
                 Assert.True(owners.Add(component.OwnerName), component.OwnerName);
@@ -191,7 +194,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         var document = Parse(new MeshModelParser(), path!);
         var identity = Assert.Single(document.NativeMetadata.OfType<Thps4Ps2LevelCompositionMetadata>());
         var originalMetadata = document.NativeMetadata.ToArray();
-        var replacements = new Thps4Ps2LevelCompositionMetadata?[]
+        var replacements = new[]
         {
             null,
             identity with { StructureName = "Level_NotMotox" },
@@ -206,6 +209,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             if (replacement != null) document.NativeMetadata.Add(replacement);
             AssertRejectedWithoutMutation(document, path!);
         }
+
         RestoreMetadata();
         document.NativeMetadata.Add(identity with { });
         AssertRejectedWithoutMutation(document, path!);
@@ -371,6 +375,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 WriteFile(packagePath, original);
             }
         }
+
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
             source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
 
@@ -532,21 +537,19 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         Assert.Equal(original, Thps4Ps2CollisionPackage.Read(BuildLiteralPre((entry, original)), entry, Token));
     }
 
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     private static void AssertComponent(Thps4Ps2CollisionComponent component, string owner,
         string package, bool isDictionary)
     {
-        Assert.Equal(owner, component.OwnerName, ignoreCase: true);
+        Assert.Equal(owner, component.OwnerName, true);
         Assert.Equal($"{Path.GetFileName(package)}::Levels/{owner}/{owner}.col.ps2", component.CompanionName,
-            ignoreCase: true);
+            true);
         Assert.Equal(isDictionary, component.IsDictionary);
     }
 
     private static ModelDocument CollisionDocument(ColScene scene)
     {
         var document = new ModelDocument { Name = "collision-reference", SourceKind = ModelSourceKind.Collision };
-        CollisionGeometryWriter.PopulateCollision(document, scene, asOverlay: true, cancellationToken: Token);
+        CollisionGeometryWriter.PopulateCollision(document, scene, true, cancellationToken: Token);
         return document;
     }
 
@@ -597,10 +600,11 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     private string? FindSkate4Root()
     {
         var manifests = paths.FindSampleFiles(Build, "Levels.qb").Where(static path =>
-            path.Replace('\\', '/').EndsWith("/SKATE4/Scripts/Levels.qb", StringComparison.OrdinalIgnoreCase))
+                path.Replace('\\', '/').EndsWith("/SKATE4/Scripts/Levels.qb", StringComparison.OrdinalIgnoreCase))
             .Take(2).ToArray();
         return manifests.Length == 1
-            ? Directory.GetParent(Path.GetDirectoryName(manifests[0])!)!.FullName : null;
+            ? Directory.GetParent(Path.GetDirectoryName(manifests[0])!)!.FullName
+            : null;
     }
 
     private string? FindLevelScene(string owner)
@@ -623,7 +627,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     private static byte[] BuildLiteralPre(params (string Name, byte[] Data)[] entries)
     {
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
         writer.Write(0);
         writer.Write(0xABCD0002u);
         writer.Write(entries.Length);
@@ -636,6 +640,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 compressed.WriteByte((byte)((1 << count) - 1));
                 compressed.Write(data, offset, count);
             }
+
             var payload = compressed.ToArray();
             var nameBytes = Encoding.ASCII.GetBytes(name + "\0");
             var nameSize = (nameBytes.Length + 3) & ~3;
@@ -648,6 +653,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             writer.Write(payload);
             writer.Write(new byte[((payload.Length + 3) & ~3) - payload.Length]);
         }
+
         writer.Flush();
         var result = stream.ToArray();
         BinaryPrimitives.WriteInt32LittleEndian(result, result.Length);
@@ -668,6 +674,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             writer.Write(offset);
             writer.Write(checked((uint)data.Length));
         }
+
         writer.Write((byte)0xFF);
         var path = Path.Combine(directory, name + ".WAD");
         File.WriteAllBytes(path, wad.ToArray());
@@ -697,6 +704,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(objectOffset + 16 + axis * 4), -1f);
             BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(objectOffset + 32 + axis * 4), 1f);
         }
+
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(vertexOffset + 16), 1f);
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(vertexOffset + 32 + 4), 1f);
         for (var index = 0; index < 3; index++) data.AsSpan(vertexOffset + index * 16 + 12, 4).Fill(255);
@@ -721,13 +729,14 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         Assert.Equal(items.Count, items.Select(candidate => candidate.NameChecksum).Distinct().Count());
         var checksum = QbChecksum.HashLower(owner ? "Level_Motox" : "load_level");
         var item = Assert.Single(items, candidate => candidate.Kind == (owner ? QbItemKind.Global : QbItemKind.Script)
-            && candidate.NameChecksum == checksum);
+                                                     && candidate.NameChecksum == checksum);
         var start = checked((int)qb.Tokens[item.StartTokenIndex].Offset);
         var end = checked((int)qb.Tokens[item.EndTokenIndex].Offset);
         if (defect == "modified-loader")
         {
             var call = qb.Tokens.Skip(item.StartTokenIndex).Take(item.EndTokenIndex - item.StartTokenIndex)
-                .First(token => token.Type == QbTokenType.Name && token.NameChecksum == QbChecksum.HashLower("LoadPipPre"));
+                .First(token =>
+                    token.Type == QbTokenType.Name && token.NameChecksum == QbChecksum.HashLower("LoadPipPre"));
             var changed = (byte[])data.Clone();
             BinaryPrimitives.WriteUInt32LittleEndian(changed.AsSpan(checked((int)call.Offset) + 1),
                 QbChecksum.HashLower("NotLoadPipPre"));
@@ -735,24 +744,27 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             var changedLoader = Assert.Single(RawManifestItems(parsed), candidate => candidate.Kind == QbItemKind.Script
                 && candidate.NameChecksum == checksum);
             var originalCalls = qb.Tokens.Skip(item.StartTokenIndex).Take(item.EndTokenIndex - item.StartTokenIndex)
-                .Count(token => token.Type == QbTokenType.Name && token.NameChecksum == QbChecksum.HashLower("LoadPipPre"));
+                .Count(token =>
+                    token.Type == QbTokenType.Name && token.NameChecksum == QbChecksum.HashLower("LoadPipPre"));
             var changedTokens = parsed.Tokens.Skip(changedLoader.StartTokenIndex)
                 .Take(changedLoader.EndTokenIndex - changedLoader.StartTokenIndex).ToArray();
             Assert.Equal(originalCalls - 1, changedTokens.Count(token => token.Type == QbTokenType.Name
-                && token.NameChecksum == QbChecksum.HashLower("LoadPipPre")));
+                                                                         && token.NameChecksum ==
+                                                                         QbChecksum.HashLower("LoadPipPre")));
             Assert.Single(changedTokens, token => token.Type == QbTokenType.Name
-                && token.NameChecksum == QbChecksum.HashLower("NotLoadPipPre"));
+                                                  && token.NameChecksum == QbChecksum.HashLower("NotLoadPipPre"));
             Assert.Equal(data.Length, changed.Length);
             return changed;
         }
 
         var duplicate = defect != "missing-loader";
-        byte[] mutated = duplicate ? [.. data[..end], .. data[start..end], .. data[end..]]
+        byte[] mutated = duplicate
+            ? [.. data[..end], .. data[start..end], .. data[end..]]
             : [.. data[..start], .. data[end..]];
         var expectedCount = duplicate ? 2 : 0;
         var mutatedItems = RawManifestItems(ParseCompleteManifest(mutated));
         Assert.Equal(expectedCount, mutatedItems.Count(candidate => candidate.Kind == item.Kind
-            && candidate.NameChecksum == checksum));
+                                                                    && candidate.NameChecksum == checksum));
         Assert.Equal(items.Count + (duplicate ? 1 : -1), mutatedItems.Count);
         Assert.Equal(items.Where(candidate => candidate.NameChecksum != checksum)
                 .Select(candidate => (candidate.Kind, candidate.NameChecksum)),
@@ -767,27 +779,35 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         var items = RawManifestItems(qb);
         Assert.Equal(items.Count, items.Select(item => item.NameChecksum).Distinct().Count());
         var owner = Assert.Single(items, item => item.Kind == QbItemKind.Global
-            && item.NameChecksum == QbChecksum.HashLower("Level_Motox"));
+                                                 && item.NameChecksum == QbChecksum.HashLower("Level_Motox"));
         if (defect is "owner-scalar-eol-alias" or "owner-scalar-numbered-eol-alias")
         {
             var lineType = defect == "owner-scalar-eol-alias"
-                ? QbTokenType.EndOfLine : QbTokenType.EndOfLineNumber;
+                ? QbTokenType.EndOfLine
+                : QbTokenType.EndOfLineNumber;
             byte[] line = lineType == QbTokenType.EndOfLine
-                ? [(byte)lineType] : [(byte)lineType, 1, 0, 0, 0];
+                ? [(byte)lineType]
+                : [(byte)lineType, 1, 0, 0, 0];
             // Preserve all thirteen original owners and every loader verbatim.
             // Runtime Name/EOL/Equals syntax still replaces the owner with 1.
             var duplicateScalar = Insert(data, data.Length - 1,
-                [.. NameToken(owner.NameChecksum), .. line, (byte)QbTokenType.Equals,
-                    (byte)QbTokenType.Integer, 1, 0, 0, 0, (byte)QbTokenType.EndOfLine]);
+            [
+                .. NameToken(owner.NameChecksum), .. line, (byte)QbTokenType.Equals,
+                (byte)QbTokenType.Integer, 1, 0, 0, 0, (byte)QbTokenType.EndOfLine
+            ]);
             Assert.Equal(data[..^1], duplicateScalar[..(data.Length - 1)]);
             var parsedDuplicate = ParseCompleteManifest(duplicateScalar);
             var suffix = parsedDuplicate.Tokens.Skip(qb.Tokens.Count - 1).ToArray();
-            Assert.Equal(new[] { QbTokenType.Name, lineType, QbTokenType.Equals,
-                QbTokenType.Integer, QbTokenType.EndOfLine, QbTokenType.EndOfFile },
+            Assert.Equal(new[]
+                {
+                    QbTokenType.Name, lineType, QbTokenType.Equals,
+                    QbTokenType.Integer, QbTokenType.EndOfLine, QbTokenType.EndOfFile
+                },
                 suffix.Select(static token => token.Type));
             Assert.Equal(owner.NameChecksum, suffix[0].NameChecksum);
             return duplicateScalar;
         }
+
         var ownerTokens = qb.Tokens.Skip(owner.StartTokenIndex)
             .Take(owner.EndTokenIndex - owner.StartTokenIndex).ToArray();
         var open = ownerTokens.First(static token => token.Type == QbTokenType.StartStruct);
@@ -808,34 +828,40 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                     BinaryPrimitives.WriteUInt32LittleEndian(changed.AsSpan(checked((int)token.Offset) + 1),
                         QbChecksum.HashLower("removed_" + field));
                 }
+
                 mutated = changed;
                 break;
             case "owner-unnamed-nested":
                 // A balanced unnamed structure can inject components at runtime;
                 // being parseable and containing familiar field names is not proof.
-                var nested = new byte[] { (byte)QbTokenType.StartStruct }
+                var nested = new[] { (byte)QbTokenType.StartStruct }
                     .Concat(FieldBytes("level")).Concat(FieldBytes("colpre"))
                     .Append((byte)QbTokenType.EndStruct).ToArray();
                 mutated = Insert(data, checked((int)close.Offset), nested);
                 break;
             case "owner-scalar-alias":
                 mutated = Insert(data, checked((int)qb.Tokens[owner.EndTokenIndex].Offset),
-                    [.. NameToken(owner.NameChecksum), (byte)QbTokenType.Equals,
-                        .. NameToken(QbChecksum.HashLower("Level_Alc")), (byte)QbTokenType.EndOfLine]);
+                [
+                    .. NameToken(owner.NameChecksum), (byte)QbTokenType.Equals,
+                    .. NameToken(QbChecksum.HashLower("Level_Alc")), (byte)QbTokenType.EndOfLine
+                ]);
                 break;
             case "owner-script-alias":
                 mutated = Insert(data, checked((int)qb.Tokens[owner.EndTokenIndex].Offset),
-                    [(byte)QbTokenType.KeywordScript, .. NameToken(owner.NameChecksum),
-                        (byte)QbTokenType.EndOfLine, (byte)QbTokenType.KeywordEndScript,
-                        (byte)QbTokenType.EndOfLine]);
+                [
+                    (byte)QbTokenType.KeywordScript, .. NameToken(owner.NameChecksum),
+                    (byte)QbTokenType.EndOfLine, (byte)QbTokenType.KeywordEndScript,
+                    (byte)QbTokenType.EndOfLine
+                ]);
                 break;
             case "split-ordinary-loader":
                 var loadFieldIndex = Array.IndexOf(ownerTokens, Field("load_script"));
                 var loadChecksum = ownerTokens[loadFieldIndex + 2].NameChecksum;
                 var loader = Assert.Single(items, item => item.Kind == QbItemKind.Script
-                    && item.NameChecksum == loadChecksum);
+                                                          && item.NameChecksum == loadChecksum);
                 var call = qb.Tokens.Skip(loader.StartTokenIndex).Take(loader.EndTokenIndex - loader.StartTokenIndex)
-                    .Single(token => token.Type == QbTokenType.Name && token.NameChecksum == QbChecksum.HashLower("load_level"));
+                    .Single(token =>
+                        token.Type == QbTokenType.Name && token.NameChecksum == QbChecksum.HashLower("load_level"));
                 var callIndex = qb.Tokens.IndexOf(call);
                 Assert.Equal(QbTokenType.Name, qb.Tokens[callIndex + 1].Type);
                 Assert.Equal(owner.NameChecksum, qb.Tokens[callIndex + 1].NameChecksum);
@@ -844,56 +870,67 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             default:
                 throw new ArgumentOutOfRangeException(nameof(defect));
         }
+
         // These are valid token-stream mutations, not generic damaged-file cases.
         var parsed = ParseCompleteManifest(mutated);
         var changedItems = RawManifestItems(parsed);
         var changedOwner = Assert.Single(changedItems, item => item.Kind == QbItemKind.Global
-            && item.NameChecksum == owner.NameChecksum
-            && parsed.Tokens[item.StartTokenIndex + 2].Type is QbTokenType.StartStruct or QbTokenType.StartArray);
+                                                               && item.NameChecksum == owner.NameChecksum
+                                                               && parsed.Tokens[item.StartTokenIndex + 2].Type is
+                                                                   QbTokenType.StartStruct or QbTokenType.StartArray);
         var changedOwnerTokens = parsed.Tokens.Skip(changedOwner.StartTokenIndex)
             .Take(changedOwner.EndTokenIndex - changedOwner.StartTokenIndex).ToArray();
-        Assert.Equal(items.Count + (defect is "owner-scalar-alias" or "owner-script-alias" ? 1 : 0), changedItems.Count);
+        Assert.Equal(items.Count + (defect is "owner-scalar-alias" or "owner-script-alias" ? 1 : 0),
+            changedItems.Count);
         switch (defect)
         {
             case "owner-to-array":
                 Assert.Equal(QbTokenType.StartArray, changedOwnerTokens[2].Type);
                 Assert.Single(changedOwnerTokens, token => token.Type == QbTokenType.EndArray);
-                Assert.DoesNotContain(changedOwnerTokens, token => token.Type is QbTokenType.StartStruct or QbTokenType.EndStruct);
+                Assert.DoesNotContain(changedOwnerTokens,
+                    token => token.Type is QbTokenType.StartStruct or QbTokenType.EndStruct);
                 break;
             case "owner-removed-level-colpre":
                 foreach (var field in new[] { "level", "colpre" })
                 {
                     Assert.DoesNotContain(changedOwnerTokens, token => token.Type == QbTokenType.Name
-                        && token.NameChecksum == QbChecksum.HashLower(field));
+                                                                       && token.NameChecksum ==
+                                                                       QbChecksum.HashLower(field));
                     Assert.Single(changedOwnerTokens, token => token.Type == QbTokenType.Name
-                        && token.NameChecksum == QbChecksum.HashLower("removed_" + field));
+                                                               && token.NameChecksum ==
+                                                               QbChecksum.HashLower("removed_" + field));
                 }
+
                 break;
             case "owner-unnamed-nested":
                 Assert.Equal(2, changedOwnerTokens.Count(token => token.Type == QbTokenType.StartStruct));
                 Assert.Equal(2, changedOwnerTokens.Count(token => token.Type == QbTokenType.EndStruct));
-                var nestedIndex = Array.FindLastIndex(changedOwnerTokens, token => token.Type == QbTokenType.StartStruct);
+                var nestedIndex =
+                    Array.FindLastIndex(changedOwnerTokens, token => token.Type == QbTokenType.StartStruct);
                 Assert.Equal(QbChecksum.HashLower("level"), changedOwnerTokens[nestedIndex + 1].NameChecksum);
                 Assert.Equal(QbChecksum.HashLower("colpre"), changedOwnerTokens[nestedIndex + 4].NameChecksum);
                 Assert.Equal(QbTokenType.EndStruct, changedOwnerTokens[nestedIndex + 7].Type);
                 break;
             case "owner-scalar-alias":
                 var alias = Assert.Single(changedItems, item => item.Kind == QbItemKind.Global
-                    && item.NameChecksum == owner.NameChecksum
-                    && parsed.Tokens[item.StartTokenIndex + 2].Type == QbTokenType.Name);
+                                                                && item.NameChecksum == owner.NameChecksum
+                                                                && parsed.Tokens[item.StartTokenIndex + 2].Type ==
+                                                                QbTokenType.Name);
                 Assert.Equal(QbChecksum.HashLower("Level_Alc"), parsed.Tokens[alias.StartTokenIndex + 2].NameChecksum);
                 break;
             case "owner-script-alias":
                 var aliasScript = Assert.Single(changedItems, item => item.Kind == QbItemKind.Script
-                    && item.NameChecksum == owner.NameChecksum);
+                                                                      && item.NameChecksum == owner.NameChecksum);
                 Assert.Equal(QbTokenType.KeywordEndScript, parsed.Tokens[aliasScript.StartTokenIndex + 3].Type);
                 break;
             case "split-ordinary-loader":
                 var fieldIndex = Array.IndexOf(ownerTokens, Field("load_script"));
                 var splitLoader = Assert.Single(changedItems, item => item.Kind == QbItemKind.Script
-                    && item.NameChecksum == ownerTokens[fieldIndex + 2].NameChecksum);
+                                                                      && item.NameChecksum ==
+                                                                      ownerTokens[fieldIndex + 2].NameChecksum);
                 var changedCall = Assert.Single(parsed.Tokens.Skip(splitLoader.StartTokenIndex)
-                    .Take(splitLoader.EndTokenIndex - splitLoader.StartTokenIndex), token => token.Type == QbTokenType.Name
+                    .Take(splitLoader.EndTokenIndex - splitLoader.StartTokenIndex), token =>
+                    token.Type == QbTokenType.Name
                     && token.NameChecksum == QbChecksum.HashLower("load_level"));
                 var changedCallIndex = parsed.Tokens.IndexOf(changedCall);
                 Assert.Equal(QbTokenType.EndOfLine, parsed.Tokens[changedCallIndex + 1].Type);
@@ -901,10 +938,14 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 Assert.Equal(owner.NameChecksum, parsed.Tokens[changedCallIndex + 2].NameChecksum);
                 break;
         }
+
         return mutated;
 
-        QbToken Field(string name) => Assert.Single(ownerTokens, token => token.Type == QbTokenType.Name
-            && token.NameChecksum == QbChecksum.HashLower(name));
+        QbToken Field(string name)
+        {
+            return Assert.Single(ownerTokens, token => token.Type == QbTokenType.Name
+                                                       && token.NameChecksum == QbChecksum.HashLower(name));
+        }
 
         byte[] FieldBytes(string name)
         {
@@ -923,8 +964,10 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             return bytes;
         }
 
-        static byte[] Insert(byte[] original, int offset, byte[] extra) =>
-            [.. original[..offset], .. extra, .. original[offset..]];
+        static byte[] Insert(byte[] original, int offset, byte[] extra)
+        {
+            return [.. original[..offset], .. extra, .. original[offset..]];
+        }
     }
 
     private static QbFile ParseCompleteManifest(byte[] data)
@@ -956,13 +999,14 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                     Assert.False(tokens[index].Type is QbTokenType.KeywordScript or QbTokenType.EndOfFile);
                     Balance(tokens[index++].Type, stack);
                 }
+
                 Assert.True(index < tokens.Count, "Unterminated fixture script");
                 Assert.Empty(stack);
                 index = SkipLineEnd(index + 1);
                 items.Add(new RawManifestItem(QbItemKind.Script, checksum, start, index));
             }
             else if (tokens[index].Type == QbTokenType.Name && index + 2 < tokens.Count
-                     && tokens[index + 1].Type == QbTokenType.Equals)
+                                                            && tokens[index + 1].Type == QbTokenType.Equals)
             {
                 var checksum = tokens[index].NameChecksum;
                 index += 2;
@@ -980,13 +1024,15 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 else
                 {
                     while (index < tokens.Count && tokens[index].Type is not
-                           (QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber or QbTokenType.EndOfFile))
+                               (QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber or QbTokenType.EndOfFile))
                     {
                         Assert.False(tokens[index].Type is QbTokenType.KeywordScript or QbTokenType.KeywordEndScript);
                         Balance(tokens[index++].Type, stack);
                     }
+
                     Assert.Empty(stack);
                 }
+
                 index = SkipLineEnd(index);
                 items.Add(new RawManifestItem(QbItemKind.Global, checksum, start, index));
             }
@@ -997,6 +1043,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 index++;
             }
         }
+
         return items;
 
         int SkipLineEnd(int index)
@@ -1018,8 +1065,6 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         }
     }
 
-    private sealed record RawManifestItem(QbItemKind Kind, uint NameChecksum, int StartTokenIndex, int EndTokenIndex);
-
     private static void AssertGlbProvenance(byte[] glb, IReadOnlyList<Thps4Ps2CollisionOverlayMetadata> expected)
     {
         var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(12));
@@ -1030,9 +1075,10 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         if (expected.Count == 0)
         {
             Assert.False(scene.TryGetProperty("extras", out var extras)
-                && extras.TryGetProperty("neversoftThps4Ps2Collision", out _));
+                         && extras.TryGetProperty("neversoftThps4Ps2Collision", out _));
             return;
         }
+
         var records = scene.GetProperty("extras").GetProperty("neversoftThps4Ps2Collision");
         Assert.Equal(expected.Count, records.GetArrayLength());
         for (var index = 0; index < expected.Count; index++)
@@ -1042,14 +1088,15 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             Assert.Equal(expected[index].OwnerName, records[index].GetProperty("ownerName").GetString());
             Assert.Equal(expected[index].CompanionName, records[index].GetProperty("companionName").GetString());
             Assert.Equal(expected[index].IsDictionary, records[index].GetProperty("isDictionary").GetBoolean());
-            Assert.Equal(expected[index].MatchedRenderObjects, records[index].GetProperty("matchedRenderObjects").GetInt32());
+            Assert.Equal(expected[index].MatchedRenderObjects,
+                records[index].GetProperty("matchedRenderObjects").GetInt32());
         }
     }
 
     private static void CopyFile(string source, string destination)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.Copy(source, destination, overwrite: true);
+        File.Copy(source, destination, true);
     }
 
     private static void WriteFile(string path, byte[] data)
@@ -1058,15 +1105,27 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         File.WriteAllBytes(path, data);
     }
 
-    private sealed record DocumentState(ModelMesh[] Meshes, ModelNode[] Nodes, ModelScene[] Scenes,
-        RenderMaterial[] Materials, ModelTexture[] Textures, NativeRenderMetadata[] Metadata, int Triangles,
-        int[][] SceneRoots, int[][] NodeChildren)
+    private sealed record RawManifestItem(QbItemKind Kind, uint NameChecksum, int StartTokenIndex, int EndTokenIndex);
+
+    private sealed record DocumentState(
+        ModelMesh[] Meshes,
+        ModelNode[] Nodes,
+        ModelScene[] Scenes,
+        RenderMaterial[] Materials,
+        ModelTexture[] Textures,
+        NativeRenderMetadata[] Metadata,
+        int Triangles,
+        int[][] SceneRoots,
+        int[][] NodeChildren)
     {
-        internal static DocumentState Capture(ModelDocument document) => new(document.Meshes.ToArray(),
-            document.Nodes.ToArray(), document.Scenes.ToArray(), document.Materials.ToArray(),
-            document.Textures.ToArray(), document.NativeMetadata.ToArray(), document.TriangleCount,
-            document.Scenes.Select(static scene => scene.RootNodeIndices.ToArray()).ToArray(),
-            document.Nodes.Select(static node => node.ChildNodeIndices.ToArray()).ToArray());
+        internal static DocumentState Capture(ModelDocument document)
+        {
+            return new DocumentState(document.Meshes.ToArray(),
+                document.Nodes.ToArray(), document.Scenes.ToArray(), document.Materials.ToArray(),
+                document.Textures.ToArray(), document.NativeMetadata.ToArray(), document.TriangleCount,
+                document.Scenes.Select(static scene => scene.RootNodeIndices.ToArray()).ToArray(),
+                document.Nodes.Select(static node => node.ChildNodeIndices.ToArray()).ToArray());
+        }
 
         internal void AssertUnchanged(ModelDocument document)
         {
@@ -1093,11 +1152,6 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     private sealed class CopiedFixture : IDisposable
     {
         private readonly TempDirectory _directory = new();
-        internal string MainPath { get; }
-        internal string ManifestPath { get; }
-        internal string MainPackagePath { get; }
-        internal string? ShellPackagePath { get; }
-        internal string? SkyPath { get; }
 
         internal CopiedFixture(Thps4Ps2LevelManifest.CollisionResolved resolved)
         {
@@ -1128,13 +1182,21 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             }
         }
 
-        public void Dispose() => _directory.Dispose();
+        internal string MainPath { get; }
+        internal string ManifestPath { get; }
+        internal string MainPackagePath { get; }
+        internal string? ShellPackagePath { get; }
+        internal string? SkyPath { get; }
+
+        public void Dispose()
+        {
+            _directory.Dispose();
+        }
     }
 
     private sealed class TempDirectory : IDisposable
     {
         private readonly string _outputRoot = FindOutputRoot();
-        internal string Path { get; }
 
         internal TempDirectory()
         {
@@ -1143,21 +1205,27 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             Directory.CreateDirectory(Path);
         }
 
+        internal string Path { get; }
+
         public void Dispose()
         {
             var target = System.IO.Path.GetFullPath(Path);
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
-            Directory.Delete(target, recursive: true);
+            Directory.Delete(target, true);
         }
 
         private static string FindOutputRoot()
         {
-            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory);
+                 directory != null;
+                 directory = directory.Parent)
             {
                 if (Directory.Exists(System.IO.Path.Combine(directory.FullName, "src", "NeversoftMultitool"))
-                    && Directory.Exists(System.IO.Path.Combine(directory.FullName, "tests", "NeversoftMultitool.Tests")))
+                    && Directory.Exists(System.IO.Path.Combine(directory.FullName, "tests",
+                        "NeversoftMultitool.Tests")))
                     return System.IO.Path.Combine(directory.FullName, "TestOutput");
             }
+
             throw new DirectoryNotFoundException("Could not locate the repository TestOutput directory.");
         }
     }

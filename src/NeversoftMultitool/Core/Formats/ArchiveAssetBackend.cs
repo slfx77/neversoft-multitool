@@ -49,7 +49,7 @@ public sealed class ArchiveAssetBackend
     /// </summary>
     public static ArchiveAssetBackend? TryOpen(string path)
     {
-        return TryOpenCore(path, includeCut: false);
+        return TryOpenCore(path, false);
     }
 
     /// <summary>
@@ -60,7 +60,7 @@ public sealed class ArchiveAssetBackend
     /// </summary>
     public static ArchiveAssetBackend? TryOpenIncludingCut(string path)
     {
-        return TryOpenCore(path, includeCut: true);
+        return TryOpenCore(path, true);
     }
 
     private static ArchiveAssetBackend? TryOpenCore(string path, bool includeCut)

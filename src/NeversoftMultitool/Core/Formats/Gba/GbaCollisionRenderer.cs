@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Gba;
@@ -10,53 +9,46 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     <see cref="GbaLaterCollisionSurface" />) rather than a flat-topped box.
 ///     That distinction is the whole point: a quarter-pipe cell whose height function is
 ///     sampled at one point collapses into a wall, and a ramp becomes a staircase.
-///
-///     <para>Each cell is sub-sampled into a <see cref="SubDivisions" />×<see cref="SubDivisions" />
-///     patch of quads, projected on the same isometric basis as the rest of this file
-///     (horizontal term <c>gy - gx</c>), and rasterised through a depth buffer — the
-///     surfaces genuinely overlap in an isometric view, so painter's ordering is not
-///     enough. Faces are shaded by their true geometric normal, so slope reads as slope.</para>
-///
-///     <para>Vertical skirts are drawn between neighbouring cells down to the neighbour's
-///     surface, which is what makes ledges and wall faces solid rather than floating.</para>
-///
-///     <para>THPS3 cells whose cartridge functions consult unavailable live scene
-///     state use the format decoder's documented deterministic empty-scene
-///     contribution; the other authored height-function inputs come from the ROM.</para>
-///
-///     <para>Every level is enclosed by an out-of-bounds kill wall standing far above
-///     the playfield. The 30-unit split is exact in the later corpus: its highest live
-///     sample is 29.9998 and its lowest wall sample is 30.4998. Drawing that wall would
-///     hide the interior, so it is omitted and counted.</para>
+///     <para>
+///         Each cell is sub-sampled into a <see cref="SubDivisions" />×<see cref="SubDivisions" />
+///         patch of quads, projected on the same isometric basis as the rest of this file
+///         (horizontal term <c>gy - gx</c>), and rasterised through a depth buffer — the
+///         surfaces genuinely overlap in an isometric view, so painter's ordering is not
+///         enough. Faces are shaded by their true geometric normal, so slope reads as slope.
+///     </para>
+///     <para>
+///         Vertical skirts are drawn between neighbouring cells down to the neighbour's
+///         surface, which is what makes ledges and wall faces solid rather than floating.
+///     </para>
+///     <para>
+///         THPS3 cells whose cartridge functions consult unavailable live scene
+///         state use the format decoder's documented deterministic empty-scene
+///         contribution; the other authored height-function inputs come from the ROM.
+///     </para>
+///     <para>
+///         Every level is enclosed by an out-of-bounds kill wall standing far above
+///         the playfield. The 30-unit split is exact in the later corpus: its highest live
+///         sample is 29.9998 and its lowest wall sample is 30.4998. Drawing that wall would
+///         hide the interior, so it is omitted and counted.
+///     </para>
 /// </summary>
 public static class GbaCollisionRenderer
 {
+    /// <summary>How to colour the surface.</summary>
+    public enum TintMode
+    {
+        /// <summary>A distinct hue per collision material.</summary>
+        Material,
+
+        /// <summary>Highlight cells whose surface is genuinely not flat.</summary>
+        Slope
+    }
+
     /// <summary>Sub-quads per cell edge. Four preserves thin or curved collision features without over-sampling.</summary>
     public const int SubDivisions = 4;
 
     /// <summary>Cells whose surface stands above this are the out-of-bounds kill wall.</summary>
     public const double OutOfBoundsHeight = 30.0;
-
-    /// <summary>
-    ///     True when a cell is out-of-bounds kill wall rather than playfield.
-    ///
-    ///     <para>The test is the cell's <b>sampled surface</b> — what the material's
-    ///     own height function returns — never the raw base-height word. For most
-    ///     THPS2 materials the two agree, but material 30 stores something else in that
-    ///     word: its cells read as absurd heights (98304.75, 65536, 86017) while
-    ///     their real surface sits on the playfield. Trusting the raw word dropped
-    ///     62 cells across four levels, and they were real objects — a descending
-    ///     staircase in School II sampling 8.50 down to 0.50, and its park
-    ///     benches — which is what left holes in the collision surface.</para>
-    /// </summary>
-    public static bool IsOutOfBounds(ReadOnlySpan<byte> rom, IGbaCollisionGrid grid, int x, int y)
-    {
-        var samples = grid.SampleCell(rom, x, y, 3);
-        var max = int.MinValue;
-        foreach (var v in samples)
-            max = Math.Max(max, v);
-        return max / Fixed > OutOfBoundsHeight;
-    }
 
     // Iso basis, zoomed. Note Project() halves the horizontal/depth terms (TW/2, TH/2)
     // but not the height term, so matching the ENGINE's proportions (its art transform
@@ -71,17 +63,35 @@ public static class GbaCollisionRenderer
 
     private static readonly Vector3 Light = Vector3.Normalize(new Vector3(0.40f, -0.30f, 0.87f));
 
-    /// <summary>A rendered collision surface, plus how many kill-wall cells were omitted.</summary>
-    public readonly record struct GbaCollisionRender(int Width, int Height, byte[] Rgba, int OmittedCells);
+    private static readonly int[] MaterialPalette =
+    [
+        0xA8AAB0, 0xCE986C, 0x76BE84, 0xC07676, 0x8A96CA, 0xD4BE76, 0x94CACA, 0xCA8ABE,
+        0x80AC76, 0xB6B680, 0x9E80C0, 0xDEAC8A, 0x769EB6, 0xCACA9E, 0xAC8A80, 0x8AC0AC,
+        0xE87662, 0x969696, 0xBED494, 0x6C8CA2, 0xD49ECA, 0x9ECA76, 0xB6809E, 0x80C0CA,
+        0xCAB6B6, 0xACCA8A, 0x90A6C4, 0xCE907C, 0x7CC486, 0xC47C7C, 0xBABA86, 0x9A86C4,
+        0x86A6BA, 0xCECEA6, 0xB09086, 0x90C4B0, 0xEC7C68
+    ];
 
-    /// <summary>How to colour the surface.</summary>
-    public enum TintMode
+    /// <summary>
+    ///     True when a cell is out-of-bounds kill wall rather than playfield.
+    ///     <para>
+    ///         The test is the cell's <b>sampled surface</b> — what the material's
+    ///         own height function returns — never the raw base-height word. For most
+    ///         THPS2 materials the two agree, but material 30 stores something else in that
+    ///         word: its cells read as absurd heights (98304.75, 65536, 86017) while
+    ///         their real surface sits on the playfield. Trusting the raw word dropped
+    ///         62 cells across four levels, and they were real objects — a descending
+    ///         staircase in School II sampling 8.50 down to 0.50, and its park
+    ///         benches — which is what left holes in the collision surface.
+    ///     </para>
+    /// </summary>
+    public static bool IsOutOfBounds(ReadOnlySpan<byte> rom, IGbaCollisionGrid grid, int x, int y)
     {
-        /// <summary>A distinct hue per collision material.</summary>
-        Material,
-
-        /// <summary>Highlight cells whose surface is genuinely not flat.</summary>
-        Slope
+        var samples = grid.SampleCell(rom, x, y, 3);
+        var max = int.MinValue;
+        foreach (var v in samples)
+            max = Math.Max(max, v);
+        return max / Fixed > OutOfBoundsHeight;
     }
 
     /// <summary>
@@ -118,7 +128,6 @@ public static class GbaCollisionRenderer
     private static GbaCollisionRender? RenderGrid(
         ReadOnlySpan<byte> rom, IGbaCollisionGrid grid, TintMode tint)
     {
-
         var w = grid.Width;
         var h = grid.Height;
         const int n = SubDivisions;
@@ -209,7 +218,9 @@ public static class GbaCollisionRenderer
 
             var baseColor = tint == TintMode.Material
                 ? MaterialColor(materials[index])
-                : sloped[index] ? new Vector3(214, 128, 60) : new Vector3(150, 152, 158);
+                : sloped[index]
+                    ? new Vector3(214, 128, 60)
+                    : new Vector3(150, 152, 158);
             DrawCellTop(raster, gx, gy, heights[index], step, baseColor);
             DrawCellSkirts(raster, gx, gy, w, h, live, heights, step, baseColor);
         }
@@ -270,10 +281,26 @@ public static class GbaCollisionRenderer
             for (var t = 0; t < n; t++)
             {
                 (int I, int J) ea, eb;
-                if (dx == 1) { ea = (n, t); eb = (n, t + 1); }
-                else if (dx == -1) { ea = (0, t); eb = (0, t + 1); }
-                else if (dy == 1) { ea = (t, n); eb = (t + 1, n); }
-                else { ea = (t, 0); eb = (t + 1, 0); }
+                if (dx == 1)
+                {
+                    ea = (n, t);
+                    eb = (n, t + 1);
+                }
+                else if (dx == -1)
+                {
+                    ea = (0, t);
+                    eb = (0, t + 1);
+                }
+                else if (dy == 1)
+                {
+                    ea = (t, n);
+                    eb = (t + 1, n);
+                }
+                else
+                {
+                    ea = (t, 0);
+                    eb = (t + 1, 0);
+                }
 
                 var hi1 = values[ea.J * step + ea.I];
                 var hi2 = values[eb.J * step + eb.I];
@@ -404,7 +431,7 @@ public static class GbaCollisionRenderer
             {
                 var a = pts[e];
                 var b = pts[(e + 1) % pts.Length];
-                if (a.Y <= scanY && b.Y > scanY || b.Y <= scanY && a.Y > scanY)
+                if ((a.Y <= scanY && b.Y > scanY) || (b.Y <= scanY && a.Y > scanY))
                     xs[count++] = a.X + (scanY - a.Y) / (b.Y - a.Y) * (b.X - a.X);
             }
 
@@ -464,28 +491,24 @@ public static class GbaCollisionRenderer
 
     private static Vector3 MaterialColor(int material)
     {
-        var m = ((material % MaterialPalette.Length) + MaterialPalette.Length) % MaterialPalette.Length;
+        var m = (material % MaterialPalette.Length + MaterialPalette.Length) % MaterialPalette.Length;
         var packed = MaterialPalette[m];
         return new Vector3((packed >> 16) & 0xFF, (packed >> 8) & 0xFF, packed & 0xFF);
     }
 
-    private static readonly int[] MaterialPalette =
-    [
-        0xA8AAB0, 0xCE986C, 0x76BE84, 0xC07676, 0x8A96CA, 0xD4BE76, 0x94CACA, 0xCA8ABE,
-        0x80AC76, 0xB6B680, 0x9E80C0, 0xDEAC8A, 0x769EB6, 0xCACA9E, 0xAC8A80, 0x8AC0AC,
-        0xE87662, 0x969696, 0xBED494, 0x6C8CA2, 0xD49ECA, 0x9ECA76, 0xB6809E, 0x80C0CA,
-        0xCAB6B6, 0xACCA8A, 0x90A6C4, 0xCE907C, 0x7CC486, 0xC47C7C, 0xBABA86, 0x9A86C4,
-        0x86A6BA, 0xCECEA6, 0xB09086, 0x90C4B0, 0xEC7C68
-    ];
+    /// <summary>A rendered collision surface, plus how many kill-wall cells were omitted.</summary>
+    public readonly record struct GbaCollisionRender(int Width, int Height, byte[] Rgba, int OmittedCells);
 
     /// <summary>A tiny depth-buffered triangle rasterizer, enough for this surface render.</summary>
     private sealed class Raster(int width, int height, double originX, double originY)
     {
-        private readonly float[] _depth = CreateDepth(width * height);
         private readonly Vector3[] _color = new Vector3[width * height];
+        private readonly float[] _depth = CreateDepth(width * height);
 
-        public (double X, double Y, double D) Place((double X, double Y, double D) p) =>
-            (p.X + originX, p.Y + originY, p.D);
+        public (double X, double Y, double D) Place((double X, double Y, double D) p)
+        {
+            return (p.X + originX, p.Y + originY, p.D);
+        }
 
         public void Triangle(
             (double X, double Y, double D) p0, (double X, double Y, double D) p1,

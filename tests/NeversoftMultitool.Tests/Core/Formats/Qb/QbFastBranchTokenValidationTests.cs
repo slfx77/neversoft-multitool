@@ -19,7 +19,7 @@ public sealed class QbFastBranchTokenValidationTests
         body[0] = (byte)QbTokenType.EndOfLine;
         body[1] = opcode;
 
-        var tokens = QbFile.TokenizeScriptBody(body, structsBigEndian: false, newEncoding: false);
+        var tokens = QbFile.TokenizeScriptBody(body, false, false);
 
         Assert.Collection(tokens, token => Assert.Equal(QbTokenType.EndOfLine, token.Type));
     }
@@ -35,7 +35,7 @@ public sealed class QbFastBranchTokenValidationTests
             (byte)QbTokenType.EndOfFile
         ];
 
-        var tokens = QbFile.TokenizeScriptBody(body, structsBigEndian: false, newEncoding: false);
+        var tokens = QbFile.TokenizeScriptBody(body, false, false);
 
         Assert.Equal(
             [QbTokenType.KeywordIf, QbTokenType.KeywordElse, QbTokenType.EndOfFile],

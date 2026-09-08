@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
@@ -21,6 +22,7 @@ public sealed class MeshCommandPspCutTests
     private static readonly uint FieldObjectName = QbChecksum.HashLower("ObjectName");
     private static readonly uint FieldType = QbChecksum.HashLower("Type");
     private static readonly uint FieldSkeletonName = QbChecksum.HashLower("SkeletonName");
+
     private static readonly uint TypeInternalSkinnedModel =
         QbChecksum.HashLower("InternalSkinnedModel");
 
@@ -129,7 +131,7 @@ public sealed class MeshCommandPspCutTests
         var output = Path.Combine(temp.Path, "output");
         File.WriteAllBytes(externalSkeleton, BuildOneBoneCutSkeleton());
 
-        Assert.Equal(1, Execute(cut, output, skeletonPath: externalSkeleton));
+        Assert.Equal(1, Execute(cut, output, externalSkeleton));
         Assert.False(Directory.Exists(output));
     }
 
@@ -171,19 +173,19 @@ public sealed class MeshCommandPspCutTests
         return MeshCommand.Execute(
             input,
             output,
-            texturePath: null,
-            skeletonPath: skeletonPath,
-            ddxPath: null,
-            psxPath: null,
-            ddmTexturePath: null,
-            coordinateScale: coordinateScale,
-            worldzoneTimeOfDay: WorldzoneTimeOfDay.All,
-            psxLightPreset: null,
-            verbose: true,
-            format: MeshOutputFormat.Glb,
-            blenderHelperPath: null,
-            animationOptions: MeshAnimationExportOptions.None,
-            cancellationToken: cancellationToken ?? TestContext.Current.CancellationToken);
+            null,
+            skeletonPath,
+            null,
+            null,
+            null,
+            coordinateScale,
+            WorldzoneTimeOfDay.All,
+            null,
+            true,
+            MeshOutputFormat.Glb,
+            null,
+            MeshAnimationExportOptions.None,
+            cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
     private static string WriteAuthoredCut(string directory, string suffix)
@@ -238,13 +240,13 @@ public sealed class MeshCommandPspCutTests
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x14), 0x60);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x18), 0);
         BinaryPrimitives.WriteUInt32LittleEndian(
-            data.AsSpan(0x20), checked((uint)vertexBufferOffset));
+            data.AsSpan(0x20), checked(vertexBufferOffset));
         BinaryPrimitives.WriteUInt32LittleEndian(
-            data.AsSpan(0x24), checked((uint)vertexBufferSize));
+            data.AsSpan(0x24), checked(vertexBufferSize));
         BinaryPrimitives.WriteUInt32LittleEndian(
-            data.AsSpan(0x2C), checked((uint)displayListOffset));
+            data.AsSpan(0x2C), checked(displayListOffset));
         BinaryPrimitives.WriteUInt32LittleEndian(
-            data.AsSpan(0x30), checked((uint)displayListSize));
+            data.AsSpan(0x30), checked(displayListSize));
 
         WriteCommand(data, displayListOffset, 0x2A, 0); // BONEMATRIXNUMBER 0
         WriteCommand(data, displayListOffset + 4, 0x0A, 0); // CALL bone zero
@@ -307,7 +309,7 @@ public sealed class MeshCommandPspCutTests
         var path = Path.Combine(directory, "fixture" + suffix);
         var dataOffset = checked(8 + members.Length * 16);
         using var stream = new MemoryStream();
-        using (var writer = new BinaryWriter(stream, System.Text.Encoding.ASCII, true))
+        using (var writer = new BinaryWriter(stream, Encoding.ASCII, true))
         {
             writer.Write(1u);
             writer.Write(members.Length);
@@ -349,7 +351,7 @@ public sealed class MeshCommandPspCutTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

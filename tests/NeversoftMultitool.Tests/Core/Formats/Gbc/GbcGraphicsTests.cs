@@ -47,7 +47,8 @@ public sealed class GbcGraphicsTests
         vram[4096] = 0x80;
         vram[2048 + 1] = 0x80;
         palette[2] = 31;
-        palette[4] = 0xE0; palette[5] = 3;
+        palette[4] = 0xE0;
+        palette[5] = 3;
         using var image = GbcGraphics.RenderTilemap(vram, [0, 128], [0, 0], palette, 2, 1, false);
         Assert.Equal(new Rgba32(255, 0, 0, 255), image[0, 0]);
         Assert.Equal(new Rgba32(0, 255, 0, 255), image[8, 0]);
@@ -61,11 +62,12 @@ public sealed class GbcGraphicsTests
         vram[8192 + 2 * 16] = 0x80;
         vram[8192 + 3 * 16 + 1] = 0x80;
         palette[2] = 31;
-        palette[4] = 0xE0; palette[5] = 3;
+        palette[4] = 0xE0;
+        palette[5] = 3;
         using var sprite = GbcGraphics.RenderSprite(vram, palette, 3, 0x68, true);
         Assert.Equal(new Rgba32(255, 0, 0, 255), sprite[7, 15]);
         Assert.Equal(new Rgba32(0, 255, 0, 255), sprite[7, 7]);
-        Assert.Equal(default(Rgba32), sprite[0, 0]);
+        Assert.Equal(default, sprite[0, 0]);
     }
 
     [Fact]
@@ -92,7 +94,9 @@ public sealed class GbcGraphicsTests
     {
         Assert.Throws<ArgumentException>(() => GbcGraphics.DecodeTile(new byte[15], new byte[64]));
         Assert.Throws<InvalidDataException>(() => GbcGraphics.RenderSprite(new byte[8192], new byte[64], 0, 0, false));
-        Assert.Throws<InvalidDataException>(() => GbcGraphics.RenderTilemap(new byte[16384], [0], [], new byte[64], 1, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => GbcGraphics.RenderTilemap(new byte[16384], [], [], new byte[64], 1024, 1024));
+        Assert.Throws<InvalidDataException>(() =>
+            GbcGraphics.RenderTilemap(new byte[16384], [0], [], new byte[64], 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            GbcGraphics.RenderTilemap(new byte[16384], [], [], new byte[64], 1024, 1024));
     }
 }

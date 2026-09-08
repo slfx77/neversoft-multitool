@@ -7,65 +7,76 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     Sk8land — the last generation of the same morph-target family as THPS3's
 ///     rider (<see cref="GbaThps3RiderModel" />) and THPS4's (<see cref="GbaThps4RiderModel" />),
 ///     generalised to up to seven rigid parts of which at most one is animated.
-///
-///     <para><b>Located by closure, not by the tag.</b> A record is accepted only
-///     when every identity below holds, and that ladder alone identifies the
-///     format: with the tag test removed and the header size left free, a
-///     4-byte-aligned scan of THUG, THUG2, Sk8land, THPS3 and Downhill Jam —
-///     48 MiB, ~94,000 candidates surviving the pre-gate — accepts exactly the 17
-///     tagged records and nothing else, in both directions. The rung that does the
-///     discriminating is the per-part index closure: before it the ladder stands at
-///     111 accepts / 94 false positives, after it 17 / 0.</para>
-///
-///     <para><b>Header</b>, 37 u32 = <c>0x94</c> bytes, the size stated in
-///     <c>w[3]</c>, every offset record-relative: <c>{tag, frameStride, frameCount,
-///     headerSize, staticEnd, faceCount[7], 0, vertexCount[7], 0,
-///     staticVertexOffset[7], 0, frameOffset[7], 0}</c>. A part's
-///     <c>staticVertexOffset</c> of zero means it is the animated one. The part
-///     count is the leading non-zero run of the face counts; slot 8 is zero in
-///     every record, so the arrays are read defensively and capped.</para>
-///
-///     <para><b>Faces</b> are the family's 12-byte record with the material moved:
-///     <c>{v0, v1, v2, material, u0,v0,u1,v1,u2,v2, group, 0}</c>, where THPS3 and
-///     THPS4 keep the material at byte 10 and a flag at 11. Indices are
-///     <b>part-local</b> — each part's faces span exactly <c>[0, vertexCount-1]</c>,
-///     29 parts of 29 — and the texels are the same 6.2 fixed point into a 64×64
-///     page. Byte 11 is zero on all 3,964 corpus faces; byte 10 is a small group
-///     field (13 values over 0..19) and is not decoded.</para>
-///
-///     <para><b>Geometry.</b> Static vertex blocks chain from the face bank's end,
-///     each <c>3·ceil4(vertexCount)</c> bytes, landing exactly on <c>staticEnd</c>.
-///     The pose stream is <c>frameCount × frameStride</c> bytes from there — exact
-///     on all 17 records — and one frame is a 4-byte header then, per part in
-///     order, either the animated part's <c>3·ceil4(v)</c> bytes or an 8-byte
-///     record whose first three bytes are a translation ADDED to the stored
-///     vertices. That translation is the same field THPS3's live capture proved,
-///     and it is 9-14× smoother frame to frame than a shuffled control.</para>
-///
-///     <para><b>Clips</b> are <c>{u16 frameStart, u16 frameCount}</c> and, unlike
-///     the earlier carts, index frames directly — there is no tick→frame remap.
-///     They form an exact contiguous partition of the pool, so the table
-///     self-terminates when the running position reaches <c>frameCount</c>.</para>
-///
-///     <para><b>A rider record can carry a prop, and every part is exported.</b>
-///     THUG's and Sk8land's part 3 (49 vertices, 34 faces, the only user of
-///     colours 142 and 143) is a <i>shopping cart</i> — a fan-triangulated basket
-///     on a frame with four diamond wheels and a handle rail — and THUG2 ships one
-///     too across its parts 5 and 6. It is parked: its translation is the same
-///     <c>(-1,-3,0)</c> on 5,683 of 5,816 frames and moves only over the last five
-///     clips (197-201, frames 5711-5815), where the skater is posed riding it.
-///     <b>Nothing in the file says when to draw it</b> — the frame header's fourth
-///     byte is zero on every frame, and the rigid record's byte 7 is 15 inside the
-///     cart's own clips exactly as it is outside them, so neither is a visibility
-///     gate. Per-part visibility is runtime state here as it is on PS1, so the
-///     export keeps the geometry and the cart overlaps the skater in the clips
-///     that leave it parked.</para>
-///
-///     <para><b>Rotation is not applied.</b> The five bytes after each translation
-///     carry 36 used bits (byte 7 is ≤ 15 on all 64,704 records) that read best as
-///     three 12-bit fields, but that is the best of six candidate packings, not a
-///     decode, so <see cref="RigidPose.RawRotation" /> is exposed and nothing
-///     consumes it — the same position the two earlier carts' readers take.</para>
+///     <para>
+///         <b>Located by closure, not by the tag.</b> A record is accepted only
+///         when every identity below holds, and that ladder alone identifies the
+///         format: with the tag test removed and the header size left free, a
+///         4-byte-aligned scan of THUG, THUG2, Sk8land, THPS3 and Downhill Jam —
+///         48 MiB, ~94,000 candidates surviving the pre-gate — accepts exactly the 17
+///         tagged records and nothing else, in both directions. The rung that does the
+///         discriminating is the per-part index closure: before it the ladder stands at
+///         111 accepts / 94 false positives, after it 17 / 0.
+///     </para>
+///     <para>
+///         <b>Header</b>, 37 u32 = <c>0x94</c> bytes, the size stated in
+///         <c>w[3]</c>, every offset record-relative:
+///         <c>
+///             {tag, frameStride, frameCount,
+///             headerSize, staticEnd, faceCount[7], 0, vertexCount[7], 0,
+///             staticVertexOffset[7], 0, frameOffset[7], 0}
+///         </c>
+///         . A part's
+///         <c>staticVertexOffset</c> of zero means it is the animated one. The part
+///         count is the leading non-zero run of the face counts; slot 8 is zero in
+///         every record, so the arrays are read defensively and capped.
+///     </para>
+///     <para>
+///         <b>Faces</b> are the family's 12-byte record with the material moved:
+///         <c>{v0, v1, v2, material, u0,v0,u1,v1,u2,v2, group, 0}</c>, where THPS3 and
+///         THPS4 keep the material at byte 10 and a flag at 11. Indices are
+///         <b>part-local</b> — each part's faces span exactly <c>[0, vertexCount-1]</c>,
+///         29 parts of 29 — and the texels are the same 6.2 fixed point into a 64×64
+///         page. Byte 11 is zero on all 3,964 corpus faces; byte 10 is a small group
+///         field (13 values over 0..19) and is not decoded.
+///     </para>
+///     <para>
+///         <b>Geometry.</b> Static vertex blocks chain from the face bank's end,
+///         each <c>3·ceil4(vertexCount)</c> bytes, landing exactly on <c>staticEnd</c>.
+///         The pose stream is <c>frameCount × frameStride</c> bytes from there — exact
+///         on all 17 records — and one frame is a 4-byte header then, per part in
+///         order, either the animated part's <c>3·ceil4(v)</c> bytes or an 8-byte
+///         record whose first three bytes are a translation ADDED to the stored
+///         vertices. That translation is the same field THPS3's live capture proved,
+///         and it is 9-14× smoother frame to frame than a shuffled control.
+///     </para>
+///     <para>
+///         <b>Clips</b> are <c>{u16 frameStart, u16 frameCount}</c> and, unlike
+///         the earlier carts, index frames directly — there is no tick→frame remap.
+///         They form an exact contiguous partition of the pool, so the table
+///         self-terminates when the running position reaches <c>frameCount</c>.
+///     </para>
+///     <para>
+///         <b>A rider record can carry a prop, and every part is exported.</b>
+///         THUG's and Sk8land's part 3 (49 vertices, 34 faces, the only user of
+///         colours 142 and 143) is a <i>shopping cart</i> — a fan-triangulated basket
+///         on a frame with four diamond wheels and a handle rail — and THUG2 ships one
+///         too across its parts 5 and 6. It is parked: its translation is the same
+///         <c>(-1,-3,0)</c> on 5,683 of 5,816 frames and moves only over the last five
+///         clips (197-201, frames 5711-5815), where the skater is posed riding it.
+///         <b>Nothing in the file says when to draw it</b> — the frame header's fourth
+///         byte is zero on every frame, and the rigid record's byte 7 is 15 inside the
+///         cart's own clips exactly as it is outside them, so neither is a visibility
+///         gate. Per-part visibility is runtime state here as it is on PS1, so the
+///         export keeps the geometry and the cart overlaps the skater in the clips
+///         that leave it parked.
+///     </para>
+///     <para>
+///         <b>Rotation is not applied.</b> The five bytes after each translation
+///         carry 36 used bits (byte 7 is ≤ 15 on all 64,704 records) that read best as
+///         three 12-bit fields, but that is the best of six candidate packings, not a
+///         decode, so <see cref="RigidPose.RawRotation" /> is exposed and nothing
+///         consumes it — the same position the two earlier carts' readers take.
+///     </para>
 /// </summary>
 public static class GbaS3dModel
 {
@@ -77,12 +88,16 @@ public static class GbaS3dModel
     public const int FaceRecordSize = 12;
     public const int FrameHeaderSize = 4;
 
-    /// <summary>A static part's per-frame record: a translation triple then five
-    ///     undecoded bytes.</summary>
+    /// <summary>
+    ///     A static part's per-frame record: a translation triple then five
+    ///     undecoded bytes.
+    /// </summary>
     public const int RigidRecordSize = 8;
 
-    /// <summary>The header's per-part array width. Slot 8 is zero in every record,
-    ///     so seven is the most that is ever used.</summary>
+    /// <summary>
+    ///     The header's per-part array width. Slot 8 is zero in every record,
+    ///     so seven is the most that is ever used.
+    /// </summary>
     public const int MaxParts = 7;
 
     /// <summary>The textured rasterizer's page, as on the earlier carts.</summary>
@@ -92,44 +107,6 @@ public static class GbaS3dModel
     private const int VertexCountWord = 13;
     private const int StaticOffsetWord = 21;
     private const int FrameOffsetWord = 29;
-
-    public readonly record struct Part(
-        int Index, int VertexCount, int FaceCount, int StaticOffset, int FrameOffset)
-    {
-        /// <summary>False for the one part whose vertices are stored per frame.</summary>
-        public bool IsStatic => StaticOffset != 0;
-    }
-
-    public readonly record struct TexCoord(byte U, byte V);
-
-    public readonly record struct Face(
-        int Part, int V0, int V1, int V2, TexCoord T0, TexCoord T1, TexCoord T2, byte Material, byte Group);
-
-    /// <summary>A clip, indexing FRAMES directly — this generation has no remap.</summary>
-    public readonly record struct Clip(int Index, int FrameStart, int FrameCount);
-
-    /// <summary>A static part's per-frame pose: the proven translation, and the
-    ///     rotation bytes exactly as stored. Nothing applies the rotation.</summary>
-    public readonly record struct RigidPose(sbyte X, sbyte Y, sbyte Z, byte[] RawRotation);
-
-    public sealed record ModelInfo(
-        int Offset,
-        byte[] Rom,
-        int FrameStride,
-        int FrameCount,
-        int StaticEndOffset,
-        int FaceBankOffset,
-        int PoseOffset,
-        int ClipTableOffset,
-        int ClipCount,
-        IReadOnlyList<Part> Parts)
-    {
-        public int VertexCount => Parts.Sum(p => p.VertexCount);
-        public int FaceCount => Parts.Sum(p => p.FaceCount);
-
-        /// <summary>The record's whole extent, header through clip table.</summary>
-        public int TotalBytes => StaticEndOffset + FrameStride * FrameCount + ClipCount * 4;
-    }
 
     /// <summary>
     ///     Every model in the ROM, in address order, or an empty list when the cart
@@ -141,7 +118,7 @@ public static class GbaS3dModel
         for (var offset = 0; offset + HeaderSize <= rom.Length; offset += 4)
         {
             if (rom[offset] != (byte)'S' || rom[offset + 1] != (byte)'3'
-                || rom[offset + 2] != (byte)'D' || rom[offset + 3] != 0x0B)
+                                         || rom[offset + 2] != (byte)'D' || rom[offset + 3] != 0x0B)
             {
                 continue;
             }
@@ -175,8 +152,10 @@ public static class GbaS3dModel
         return faces;
     }
 
-    /// <summary>One part's vertices for a frame, in model space (s8, z-up): from
-    ///     the frame for the animated part, from the static block otherwise.</summary>
+    /// <summary>
+    ///     One part's vertices for a frame, in model space (s8, z-up): from
+    ///     the frame for the animated part, from the static block otherwise.
+    /// </summary>
     public static sbyte[][] ReadPartVertices(ModelInfo model, int part, int frame)
     {
         var info = model.Parts[part];
@@ -194,8 +173,10 @@ public static class GbaS3dModel
         return result;
     }
 
-    /// <summary>A static part's per-frame pose, or null for the animated part
-    ///     (which moves by its own vertices).</summary>
+    /// <summary>
+    ///     A static part's per-frame pose, or null for the animated part
+    ///     (which moves by its own vertices).
+    /// </summary>
     public static RigidPose? ReadRigidPose(ModelInfo model, int part, int frame)
     {
         var info = model.Parts[part];
@@ -226,8 +207,10 @@ public static class GbaS3dModel
     }
 
     /// <summary>One clip's frames, in playback order. These index the pool directly.</summary>
-    public static int[] ClipFrames(Clip clip) =>
-        [.. Enumerable.Range(clip.FrameStart, clip.FrameCount)];
+    public static int[] ClipFrames(Clip clip)
+    {
+        return [.. Enumerable.Range(clip.FrameStart, clip.FrameCount)];
+    }
 
     private static ModelInfo? TryClose(byte[] rom, int offset)
     {
@@ -274,7 +257,7 @@ public static class GbaS3dModel
         var at = faceBank;
         foreach (var part in parts)
         {
-            if ((long)at + (long)part.FaceCount * FaceRecordSize > rom.Length)
+            if (at + (long)part.FaceCount * FaceRecordSize > rom.Length)
                 return null;
             // Every index is inside the part AND the top one is touched. The
             // second half is what makes this the discriminating rung: a random
@@ -327,7 +310,7 @@ public static class GbaS3dModel
             return null;
 
         var pose = offset + staticEnd;
-        if ((long)pose + (long)stride * frameCount > rom.Length)
+        if (pose + (long)stride * frameCount > rom.Length)
             return null;
 
         // The clip table partitions the pool exactly and so terminates itself.
@@ -351,8 +334,65 @@ public static class GbaS3dModel
             offset, rom, stride, frameCount, staticEnd, faceBank, pose, clipTable, clipCount, parts);
     }
 
-    private static int Ceil4(int value) => (value + 3) / 4 * 4;
+    private static int Ceil4(int value)
+    {
+        return (value + 3) / 4 * 4;
+    }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
+
+    public readonly record struct Part(
+        int Index,
+        int VertexCount,
+        int FaceCount,
+        int StaticOffset,
+        int FrameOffset)
+    {
+        /// <summary>False for the one part whose vertices are stored per frame.</summary>
+        public bool IsStatic => StaticOffset != 0;
+    }
+
+    public readonly record struct TexCoord(byte U, byte V);
+
+    public readonly record struct Face(
+        int Part,
+        int V0,
+        int V1,
+        int V2,
+        TexCoord T0,
+        TexCoord T1,
+        TexCoord T2,
+        byte Material,
+        byte Group);
+
+    /// <summary>A clip, indexing FRAMES directly — this generation has no remap.</summary>
+    public readonly record struct Clip(int Index, int FrameStart, int FrameCount);
+
+    /// <summary>
+    ///     A static part's per-frame pose: the proven translation, and the
+    ///     rotation bytes exactly as stored. Nothing applies the rotation.
+    /// </summary>
+    public readonly record struct RigidPose(sbyte X, sbyte Y, sbyte Z, byte[] RawRotation);
+
+    public sealed record ModelInfo(
+        int Offset,
+        byte[] Rom,
+        int FrameStride,
+        int FrameCount,
+        int StaticEndOffset,
+        int FaceBankOffset,
+        int PoseOffset,
+        int ClipTableOffset,
+        int ClipCount,
+        IReadOnlyList<Part> Parts)
+    {
+        public int VertexCount => Parts.Sum(p => p.VertexCount);
+        public int FaceCount => Parts.Sum(p => p.FaceCount);
+
+        /// <summary>The record's whole extent, header through clip table.</summary>
+        public int TotalBytes => StaticEndOffset + FrameStride * FrameCount + ClipCount * 4;
+    }
 }

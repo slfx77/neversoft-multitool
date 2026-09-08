@@ -19,12 +19,6 @@ public static class GbcThps2Compression
     public const int MaximumSourceBytes = 16384;
     public const int MaximumRequestedBytes = 0xFF0;
 
-    public sealed record Result(byte[] Data, int ConsumedBytes, ushort HeaderValue,
-        int RequestedBytes, int LiteralCount, int CopyCount)
-    {
-        public int FinalTokenExtraBytes => Data.Length - RequestedBytes;
-    }
-
     public static Result Decompress(ReadOnlySpan<byte> source, int requestedBytes,
         CancellationToken token = default)
     {
@@ -75,6 +69,7 @@ public static class GbcThps2Compression
                     history[historyCursor] = value;
                     historyCursor = (historyCursor + 1) & 0x7FF;
                 }
+
                 copies++;
             }
 
@@ -83,7 +78,7 @@ public static class GbcThps2Compression
         }
 
         Array.Resize(ref output, written);
-        return new(output, at, header, requestedBytes, literals, copies);
+        return new Result(output, at, header, requestedBytes, literals, copies);
     }
 
     private static byte ReadByte(ReadOnlySpan<byte> source, ref int at)
@@ -91,5 +86,16 @@ public static class GbcThps2Compression
         if ((uint)at >= (uint)source.Length)
             throw new InvalidDataException("Truncated THPS2 GBC compressed token stream");
         return source[at++];
+    }
+
+    public sealed record Result(
+        byte[] Data,
+        int ConsumedBytes,
+        ushort HeaderValue,
+        int RequestedBytes,
+        int LiteralCount,
+        int CopyCount)
+    {
+        public int FinalTokenExtraBytes => Data.Length - RequestedBytes;
     }
 }

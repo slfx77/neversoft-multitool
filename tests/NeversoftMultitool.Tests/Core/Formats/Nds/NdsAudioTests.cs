@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
-using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Nds;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Nds;
@@ -9,7 +8,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Nds;
 ///     Pins the two Nintendo Nitro wave formats the DS carts use: <c>SWAV</c>
 ///     effects inside the GOB container and <c>STRM</c> music inside the cart's
 ///     <c>SDAT</c> sound archive.
-///
 ///     The corpus checks lean on an identity the format itself asserts — a STRM's
 ///     block table has to reproduce its declared sample count, and a decode has to
 ///     produce exactly that many frames — so a mis-read field cannot pass.
@@ -59,7 +57,7 @@ public sealed class NdsAudioTests(TestPaths paths)
     [Fact]
     public void SwavFile_RejectsAPayloadTheLoopWordsDoNotDescribe()
     {
-        var swav = BuildSwav(payloadBytes: 32);
+        var swav = BuildSwav(32);
         // loopLength is in 32-bit words; claim one word too many.
         BinaryPrimitives.WriteUInt32LittleEndian(swav.AsSpan(16 + 8 + 8), 9);
         var ex = Assert.Throws<InvalidDataException>(() => SwavFile.Parse(swav));
@@ -69,7 +67,7 @@ public sealed class NdsAudioTests(TestPaths paths)
     [Fact]
     public void SwavFile_ParsesAndDecodesASyntheticWave()
     {
-        var swav = SwavFile.Parse(BuildSwav(payloadBytes: 32));
+        var swav = SwavFile.Parse(BuildSwav(32));
         Assert.Equal(NitroWaveType.Adpcm, swav.WaveType);
         Assert.Equal(22050, swav.SampleRate);
         Assert.Equal(32, swav.Payload.Length);

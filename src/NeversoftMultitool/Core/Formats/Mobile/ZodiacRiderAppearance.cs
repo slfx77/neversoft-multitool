@@ -13,15 +13,6 @@ public sealed partial class ZodiacRiderAppearance
     public const string TextureBankSha256 = "fdba40745546448147b562d5d944658421f7f3adc0467bd603aee0e7fa80a391";
     private const string RiderSha256 = "cb6f692b6515643585f983ff3ae8f178a42b8a5eb1963c6ced31e0f1589cf82b";
 
-    public sealed record PartBinding(int Part, string Name, int RecordOffset,
-        int ArtDescriptorOffset, int ArtLabelIndex, int StoredArtOffset,
-        int PaletteDescriptorOffset, int PaletteLabelIndex, int StoredPaletteOffset);
-    public sealed record Outfit(int Index, int RecordOffset, byte FaceMask, int? AlternatePart,
-        uint[] RawWords, PartBinding[] Parts);
-    public sealed record Board(int Index, int OwnerIndex, int LocalIndex, PartBinding Part);
-    public sealed record SelectedFace(int Part, int PartFaceIndex, int SourceOffset, bool Alternate,
-        GbaThps4RiderModel.Face Face);
-
     private ZodiacRiderAppearance(Outfit outfit, Board board)
     {
         SelectedOutfit = outfit with { RawWords = outfit.RawWords.ToArray(), Parts = outfit.Parts.ToArray() };
@@ -52,9 +43,12 @@ public sealed partial class ZodiacRiderAppearance
         {
             var index = part.PaletteLabelIndex / 2;
             if ((part.PaletteLabelIndex & 1) != 0 || part.ArtLabelIndex != part.PaletteLabelIndex + 1
-                || index >= entries.Count || entries[index].Name != part.Name || !entries[index].IsGbaPage)
-                throw new InvalidDataException("Native Zodiac outfit label does not resolve to its expected indexed page");
+                                                  || index >= entries.Count || entries[index].Name != part.Name ||
+                                                  !entries[index].IsGbaPage)
+                throw new InvalidDataException(
+                    "Native Zodiac outfit label does not resolve to its expected indexed page");
         }
+
         return ZodiacTextureBank.BuildPage(entries, parts.Select(part => (part.Part, part.Name)));
     }
 
@@ -77,8 +71,10 @@ public sealed partial class ZodiacRiderAppearance
                 if ((SelectedOutfit.FaceMask & (1 << face.Flag)) != 0)
                     faces.Add(new SelectedFace(part.Index, i, offset, alternate, face));
             }
+
             cursor += part.FaceCount;
         }
+
         return faces.ToArray();
     }
 
@@ -88,6 +84,36 @@ public sealed partial class ZodiacRiderAppearance
         if (record[0] >= 20 || record[1] >= 20 || record[2] >= 20)
             throw new InvalidDataException("Zodiac alternate face exceeds its 20 authored vertices");
         return new GbaThps4RiderModel.Face(part, record[0], record[1], record[2],
-            new(record[4], record[5]), new(record[6], record[7]), new(record[8], record[9]), record[10], record[11]);
+            new GbaThps4RiderModel.TexCoord(record[4], record[5]),
+            new GbaThps4RiderModel.TexCoord(record[6], record[7]),
+            new GbaThps4RiderModel.TexCoord(record[8], record[9]), record[10], record[11]);
     }
+
+    public sealed record PartBinding(
+        int Part,
+        string Name,
+        int RecordOffset,
+        int ArtDescriptorOffset,
+        int ArtLabelIndex,
+        int StoredArtOffset,
+        int PaletteDescriptorOffset,
+        int PaletteLabelIndex,
+        int StoredPaletteOffset);
+
+    public sealed record Outfit(
+        int Index,
+        int RecordOffset,
+        byte FaceMask,
+        int? AlternatePart,
+        uint[] RawWords,
+        PartBinding[] Parts);
+
+    public sealed record Board(int Index, int OwnerIndex, int LocalIndex, PartBinding Part);
+
+    public sealed record SelectedFace(
+        int Part,
+        int PartFaceIndex,
+        int SourceOffset,
+        bool Alternate,
+        GbaThps4RiderModel.Face Face);
 }

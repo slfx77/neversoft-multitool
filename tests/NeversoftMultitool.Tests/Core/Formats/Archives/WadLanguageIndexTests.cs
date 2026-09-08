@@ -10,6 +10,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper output)
 {
     private const string PgBuild = "Tony Hawk's Proving Ground (2007-10-16, Wii - Final)";
+
     private static readonly (string Name, int Count, string Hash)[] PgIndexes =
     [
         ("streamsne.hed", 1365, "D15723F254DD7637EE0E89E805890F395A240632F67EEBF9AC7C31F6DF6E4472"),
@@ -69,8 +70,8 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         Assert.Equal(5, entries.Count);
         Assert.Equal(10, entries.Sum(static entry => entry.WadIndexNames.Count));
         var byName = entries.ToDictionary(static entry => entry.FullName, StringComparer.Ordinal);
-        Assert.Equal(expectedIndexes.Select(System.IO.Path.GetFileName), byName["streams/fx/common"].WadIndexNames);
-        Assert.Equal(new[] { System.IO.Path.GetFileName(english), System.IO.Path.GetFileName(italian) },
+        Assert.Equal(expectedIndexes.Select(Path.GetFileName), byName["streams/fx/common"].WadIndexNames);
+        Assert.Equal(new[] { Path.GetFileName(english), Path.GetFileName(italian) },
             byName["streams/vo/en/hello"].WadIndexNames);
         Assert.Equal(2048, byName["streams/vo/en/hello"].Offset);
         Assert.Equal(4096, byName["streams/vo/fr/hello"].Offset);
@@ -131,14 +132,14 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
     {
         using var scratch = new WadLanguageIndexTestDirectory();
         var parentIndex = scratch.Write("streamsne.hed", WadLanguageIndexFixture.BuildIndex(("streams/sound", 0, 104)));
-        var child = System.IO.Path.Combine(scratch.Path, "child");
+        var child = Path.Combine(scratch.Path, "child");
         Directory.CreateDirectory(child);
-        var wad = System.IO.Path.Combine(child, "streamsn.wad");
+        var wad = Path.Combine(child, "streamsn.wad");
         File.WriteAllBytes(wad, new byte[8192]);
-        File.WriteAllBytes(System.IO.Path.Combine(child, "streamsnz.hed"), File.ReadAllBytes(parentIndex));
-        var grandchild = System.IO.Path.Combine(child, "remote");
+        File.WriteAllBytes(Path.Combine(child, "streamsnz.hed"), File.ReadAllBytes(parentIndex));
+        var grandchild = Path.Combine(child, "remote");
         Directory.CreateDirectory(grandchild);
-        File.WriteAllBytes(System.IO.Path.Combine(grandchild, "streamsnf.hed"), File.ReadAllBytes(parentIndex));
+        File.WriteAllBytes(Path.Combine(grandchild, "streamsnf.hed"), File.ReadAllBytes(parentIndex));
 
         Assert.False(WadArchive.HasCompanionIndex(wad));
         Assert.Throws<FileNotFoundException>(() => WadArchive.GetFileList(wad));
@@ -158,7 +159,7 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         scratch.Write(lowerName.ToUpperInvariant(), bytes);
         if (sameStem) scratch.Write("streamsnf.hed", bytes);
         Assert.SkipWhen(Directory.GetFiles(scratch.Path).Count(path =>
-            System.IO.Path.GetFileName(path).Equals(lowerName, StringComparison.OrdinalIgnoreCase)) != 2,
+                Path.GetFileName(path).Equals(lowerName, StringComparison.OrdinalIgnoreCase)) != 2,
             "The current test directory has case-insensitive filename identity.");
 
         Assert.Throws<InvalidDataException>(() => WadArchive.GetHedPaths(wad));
@@ -220,7 +221,8 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         var entries = WadArchive.GetFileList(wad);
 
         Assert.Equal(3, entries.Count);
-        Assert.Contains(entries, static entry => entry.FullName == "streams/final" && entry.Offset + entry.Size == 8193);
+        Assert.Contains(entries,
+            static entry => entry.FullName == "streams/final" && entry.Offset + entry.Size == 8193);
     }
 
     [Theory]
@@ -259,12 +261,13 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         using var scratch = new WadLanguageIndexTestDirectory();
         var wad = scratch.CreateWad();
         var complete = WadLanguageIndexFixture.BuildIndex(("streams/one", 0, 104), ("streams/two", 1, 120));
-        var index = System.IO.Path.Combine(scratch.Path, "streamsne.hed");
+        var index = Path.Combine(scratch.Path, "streamsne.hed");
         for (var length = 0; length < complete.Length; length++)
         {
             File.WriteAllBytes(index, complete[..length]);
             AssertRejected(Record.Exception(() => WadArchive.GetFileList(wad)));
         }
+
         File.WriteAllBytes(index, [.. complete, 0]);
         Assert.Throws<InvalidDataException>(() => WadArchive.GetFileList(wad));
         File.WriteAllBytes(index, complete);
@@ -296,6 +299,7 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
             case 6: index.AsSpan(8).Fill((byte)'a'); break;
             default: index = [0xFF, 0xFF, 0xFF, 0xFF]; break;
         }
+
         scratch.Write("streamsne.hed", index);
 
         Assert.Throws<InvalidDataException>(() => WadArchive.GetFileList(wad));
@@ -319,12 +323,12 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         var error = Assert.ThrowsAny<OperationCanceledException>(() =>
-            WadArchive.GetFileList(System.IO.Path.Combine(scratch.Path, "missing.wad"), cancellation.Token));
+            WadArchive.GetFileList(Path.Combine(scratch.Path, "missing.wad"), cancellation.Token));
         Assert.Equal(cancellation.Token, error.CancellationToken);
         Assert.ThrowsAny<OperationCanceledException>(() => WadArchive.GetFileList(null!, cancellation.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => WadArchive.GetHedPaths(null!, cancellation.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => WadArchive.GetHedPaths(
-            System.IO.Path.Combine(scratch.Path, "missing.wad"), cancellation.Token));
+            Path.Combine(scratch.Path, "missing.wad"), cancellation.Token));
         Assert.Empty(Directory.GetFileSystemEntries(scratch.Path));
     }
 
@@ -351,6 +355,7 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         else
             index = WadLanguageIndexFixture.BuildIndex(("ordinary/one.bin", 0x01000001, 2048),
                 ("ordinary/two.bin", 0x01000002, 2048));
+
         scratch.Write("LEGACY.hed", index);
 
         var entries = WadArchive.GetFileList(wad);
@@ -367,8 +372,8 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
     public void ProvingGround_AllFiveExactIndexesMergeTo4706IndependentlyMatchedNamesAndRanges()
     {
         var wad = RealWadPath();
-        var directory = System.IO.Path.GetDirectoryName(wad)!;
-        var expectedPaths = PgIndexes.Select(index => System.IO.Path.Combine(directory, index.Name)).ToArray();
+        var directory = Path.GetDirectoryName(wad)!;
+        var expectedPaths = PgIndexes.Select(index => Path.Combine(directory, index.Name)).ToArray();
         Assert.Equal(151_207_936, new FileInfo(wad).Length);
         var expected = new Dictionary<string, ReferenceEntry>(StringComparer.Ordinal);
         var referenceLines = new List<string>();
@@ -376,7 +381,7 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         foreach (var index in PgIndexes)
         {
             TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
-            var bytes = File.ReadAllBytes(System.IO.Path.Combine(directory, index.Name));
+            var bytes = File.ReadAllBytes(Path.Combine(directory, index.Name));
             Assert.Equal(index.Hash, Hash(bytes));
             var rows = ReadReference(bytes, new FileInfo(wad).Length);
             Assert.Equal(index.Count, rows.Count);
@@ -385,7 +390,8 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
             rawCount += rows.Count;
             foreach (var row in rows)
             {
-                referenceLines.Add(FormattableString.Invariant($"{index.Name}\t{row.Name}\t{row.Offset}\t{row.Length}"));
+                referenceLines.Add(
+                    FormattableString.Invariant($"{index.Name}\t{row.Name}\t{row.Offset}\t{row.Length}"));
                 if (expected.TryGetValue(row.Name, out var prior))
                 {
                     Assert.Equal((prior.Offset, prior.Length), (row.Offset, row.Length));
@@ -394,6 +400,7 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
                 else expected.Add(row.Name, new ReferenceEntry(row.Name, row.Offset, row.Length, [index.Name]));
             }
         }
+
         Assert.Equal(6791, rawCount);
         Assert.Equal(4706, expected.Count);
         Assert.Equal(4706, expected.Values.Select(static entry => (entry.Offset, entry.Length)).Distinct().Count());
@@ -415,7 +422,8 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         Assert.Equal(6791, actual.Sum(static entry => entry.WadIndexNames.Count));
         // The GUI's shared batch planner consumes the full native path, not just
         // the 1,365 repeated basenames. Prove no localized WAV target is lost.
-        Assert.Equal(1365, actual.Select(static entry => entry.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(1365,
+            actual.Select(static entry => entry.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         var stems = AudioOutputStemPlanner.Plan(actual.Select(static entry =>
             new AudioOutputStemInput(entry.Name, entry.FullName)).ToArray());
         Assert.Equal(4706, stems.Count);
@@ -423,13 +431,15 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         var remaining = new Dictionary<string, ReferenceEntry>(expected, StringComparer.Ordinal);
         foreach (var entry in actual)
         {
-            Assert.True(remaining.Remove(entry.FullName, out var reference), "Unknown or duplicate native name: " + entry.FullName);
+            Assert.True(remaining.Remove(entry.FullName, out var reference),
+                "Unknown or duplicate native name: " + entry.FullName);
             Assert.NotNull(reference);
             Assert.Equal(reference.Offset, entry.Offset);
             Assert.Equal(reference.Length, entry.Size);
             Assert.Equal(reference.Indexes, entry.WadIndexNames);
             Assert.False(entry.IsCompressed);
         }
+
         Assert.Empty(remaining);
         var actualUnionBytes = Encoding.UTF8.GetBytes(string.Join('\n', actual
             .OrderBy(static entry => entry.FullName, StringComparer.Ordinal)
@@ -442,7 +452,7 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
             .Order(StringComparer.Ordinal)));
         Assert.Equal(referenceBytes, actualReferenceBytes);
         output.WriteLine("PG index discovery:5 exact HEDs,6791 authored rows,4706 normalized names/physical ranges," +
-            "146342208 payload bytes; all name/range/provenance fields independently matched. No full PCM decode in this gate.");
+                         "146342208 payload bytes; all name/range/provenance fields independently matched. No full PCM decode in this gate.");
     }
 
     [Theory]
@@ -481,9 +491,9 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
     private string RealWadPath()
     {
         Assert.SkipWhen(paths.SampleBuildsDir == null, "Sample builds not available");
-        var build = System.IO.Path.Combine(paths.SampleBuildsDir!, PgBuild);
+        var build = Path.Combine(paths.SampleBuildsDir!, PgBuild);
         Assert.SkipWhen(!Directory.Exists(build), "Fixed Proving Ground Wii build not available");
-        var wad = System.IO.Path.Combine(build, "streams", "streamsn.wad");
+        var wad = Path.Combine(build, "streams", "streamsn.wad");
         Assert.True(File.Exists(wad), "Missing exact Proving Ground Wii streamsn.wad");
         return wad;
     }
@@ -500,7 +510,12 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
             TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
             var sector = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(position));
             position += 4;
-            if (sector == uint.MaxValue) { ended = true; break; }
+            if (sector == uint.MaxValue)
+            {
+                ended = true;
+                break;
+            }
+
             Assert.Equal(0u, sector & 0xFF000000);
             Assert.True(position + 4 <= bytes.Length);
             var size = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(position));
@@ -512,12 +527,13 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
                 Assert.InRange(bytes[position], (byte)0x20, (byte)0x7E);
                 position++;
             }
+
             Assert.True(position < bytes.Length && position > start);
             var rawName = Encoding.ASCII.GetString(bytes, start, position - start);
             var name = rawName.Replace('\\', '/').TrimStart('/');
             Assert.StartsWith("streams/", name, StringComparison.Ordinal);
             Assert.Equal(name.ToLowerInvariant(), name);
-            Assert.Equal("", System.IO.Path.GetExtension(name));
+            Assert.Equal("", Path.GetExtension(name));
             Assert.DoesNotContain(name.Split('/'), static component => component is "" or "." or "..");
             position++;
             while ((position & 3) != 0)
@@ -525,10 +541,12 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
                 Assert.True(position < bytes.Length);
                 Assert.Equal((byte)0, bytes[position++]);
             }
+
             var offset = sector * 2048L;
             Assert.InRange(offset, 0, wadLength - size);
             result.Add((name, offset, checked((int)size)));
         }
+
         Assert.True(ended);
         Assert.Equal(bytes.Length, position);
         return result;
@@ -537,7 +555,7 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
     private static byte[] BuildPs1Index(string name, uint offset, uint length)
     {
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
         writer.Write(Encoding.ASCII.GetBytes(name));
         writer.Write((byte)0);
         while ((stream.Position & 3) != 0) writer.Write((byte)0);
@@ -553,7 +571,11 @@ public sealed class WadLanguageIndexTests(TestPaths paths, ITestOutputHelper out
         Assert.True(error is InvalidDataException or EndOfStreamException or FileNotFoundException, error.ToString());
     }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
+
     private sealed record ReferenceEntry(string Name, long Offset, int Length, List<string> Indexes);
 }
 
@@ -564,17 +586,19 @@ internal static class WadLanguageIndexFixture
     internal static byte[] BuildIndex(params (string Name, uint Sector, uint Length)[] entries)
     {
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
         foreach (var entry in entries)
         {
             writer.Write(entry.Sector);
             writer.Write(entry.Length);
             var authoredName = entry.Name.StartsWith('/') || entry.Name.StartsWith('\\')
-                ? entry.Name : "\\" + entry.Name;
+                ? entry.Name
+                : "\\" + entry.Name;
             writer.Write(Encoding.ASCII.GetBytes(authoredName));
             writer.Write((byte)0);
             while ((stream.Position & 3) != 0) writer.Write((byte)0);
         }
+
         writer.Write(uint.MaxValue);
         return stream.ToArray();
     }
@@ -584,7 +608,6 @@ internal sealed class WadLanguageIndexTestDirectory : IDisposable
 {
     private const string Prefix = "wad-language-index-";
     private readonly string _outputRoot;
-    public string Path { get; }
 
     public WadLanguageIndexTestDirectory()
     {
@@ -596,7 +619,18 @@ internal sealed class WadLanguageIndexTestDirectory : IDisposable
             Directory.CreateDirectory(Path);
             return;
         }
+
         throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
+    }
+
+    public string Path { get; }
+
+    public void Dispose()
+    {
+        var target = System.IO.Path.GetFullPath(Path);
+        Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
+        Assert.StartsWith(Prefix, System.IO.Path.GetFileName(target));
+        if (Directory.Exists(target)) Directory.Delete(target, true);
     }
 
     public string Write(string name, byte[] bytes)
@@ -607,13 +641,8 @@ internal sealed class WadLanguageIndexTestDirectory : IDisposable
         return destination;
     }
 
-    public string CreateWad(string name = "streamsn.wad", int length = 16384) => Write(name, new byte[length]);
-
-    public void Dispose()
+    public string CreateWad(string name = "streamsn.wad", int length = 16384)
     {
-        var target = System.IO.Path.GetFullPath(Path);
-        Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
-        Assert.StartsWith(Prefix, System.IO.Path.GetFileName(target));
-        if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+        return Write(name, new byte[length]);
     }
 }

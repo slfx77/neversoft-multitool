@@ -80,7 +80,7 @@ public static class PsxColourPulseEvaluator
         if (cycle <= 0)
             return false;
 
-        time = ((time % cycle) + cycle) % cycle;
+        time = (time % cycle + cycle) % cycle;
         return true;
     }
 

@@ -1,21 +1,15 @@
 using System.CommandLine;
-using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using System.Globalization;
-using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
-using NeversoftMultitool.Core.Formats.Texture.Nds;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
 /// <summary>
 ///     Converts the Vicarious Visions DS carts' models to glTF.
-///
 ///     A DS geometry file is a packed Nintendo GX display list behind an 84-byte
 ///     header, and the container names it <c>.\%08x.%08x.geometry.bin</c> from two
 ///     ids the ARM9 holds. So the command works over the container (a <c>.gob</c>
@@ -137,6 +131,7 @@ public static class NdsMeshCommand
                 animated++;
                 clipCount += model.Animations.Count;
             }
+
             if (model.TriangleCount == 0)
             {
                 empty++;
@@ -204,7 +199,7 @@ public static class NdsMeshCommand
                 : $"{(isLevel ? "level" : "set")}_{idA:x8}";
 
             var composed = NdsLevelComposer.Compose(
-                container, idA, name, catalog, naming, placeEntities: isLevel, cancellationToken);
+                container, idA, name, catalog, naming, isLevel, cancellationToken);
             if (composed == null)
                 continue;
 
@@ -341,293 +336,5 @@ public static class NdsMeshCommand
             + $"{source.Groups.Count} groups, joints {source.File.JointCount}, "
             + $"{model.Textures.Count} textures[/]"
             + (exported ? "" : " [red]export failed[/]"));
-    }
-}
-
-/// <summary>
-///     Composites multi-piece model sets into levels.
-///
-///     A DS level IS a model set: its overlay's manifest lists one idA with a run
-///     of geometry idBs (Sk8land's downtown set carries 135 pieces), and the
-///     pieces are authored in WORLD space — their header bounding boxes tile the
-///     level's whole footprint rather than centring on the origin (measured:
-///     2 of 135 pieces near origin, combined extent ~1,140x1,136 units). So a
-///     level assembles by simply merging every geometry file that shares an idA,
-///     the same way THAW worldzone sectors do; the pieces even share the set's
-///     one texture bank by construction.
-/// </summary>
-internal static class NdsLevelCompositor
-{
-    /// <summary>Groups the container's named geometry entries by model-set idA.</summary>
-    public static Dictionary<uint, List<(uint IdB, ArchiveEntry Entry)>> GroupSets(
-        IArchiveFileSystem container)
-    {
-        var sets = new Dictionary<uint, List<(uint, ArchiveEntry)>>();
-        foreach (var entry in container.Entries)
-        {
-            if (!NdsModelSet.TryParseGeometryName(
-                    GobNames.TryResolve(entry.Crc), out var idA, out var idB))
-            {
-                continue;
-            }
-
-            if (!sets.TryGetValue(idA, out var list))
-                sets[idA] = list = [];
-            list.Add((idB, entry));
-        }
-
-        return sets;
-    }
-}
-
-/// <summary>
-///     Finds a model's animation clips by the loader's own naming: model
-///     <c>.\&lt;idA&gt;.&lt;idB&gt;.geometry.bin</c> owns clips
-///     <c>.\&lt;idA&gt;.&lt;idB&gt;.&lt;n&gt;.animation.bin</c>, contiguous from 0.
-///     Only models whose name was recovered can reach their clips — the ids are
-///     unrecoverable from content alone.
-/// </summary>
-internal sealed class NdsClipSource
-{
-    private readonly IArchiveFileSystem _container;
-    private readonly Dictionary<uint, ArchiveEntry> _byKey;
-
-    private NdsClipSource(IArchiveFileSystem container, Dictionary<uint, ArchiveEntry> byKey)
-    {
-        _container = container;
-        _byKey = byKey;
-    }
-
-    public static NdsClipSource Build(IArchiveFileSystem container)
-    {
-        var byKey = new Dictionary<uint, ArchiveEntry>(container.Entries.Count);
-        foreach (var entry in container.Entries)
-            byKey[entry.Crc] = entry;
-        return new NdsClipSource(container, byKey);
-    }
-
-    public List<(string Name, NdsAnimationFile Clip)> ClipsFor(ArchiveEntry geometryEntry)
-    {
-        var clips = new List<(string, NdsAnimationFile)>();
-        if (!NdsModelSet.TryParseGeometryName(
-                GobNames.TryResolve(geometryEntry.Crc), out var idA, out var idB))
-        {
-            return clips;
-        }
-
-        for (var n = 0; ; n++)
-        {
-            if (!_byKey.TryGetValue(NdsModelSet.ClipKey(idA, idB, n), out var entry))
-                break;
-
-            byte[] data;
-            try
-            {
-                data = _container.ReadEntry(entry);
-            }
-            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
-            {
-                continue;
-            }
-
-            if (NdsAnimationFile.TryParse(data, out var clip))
-                clips.Add(($"anim_{n}", clip));
-        }
-
-        if (clips.Count > 0)
-            return clips;
-
-        // Downhill Jam and Proving Ground give a model ONE clip under a single
-        // opaque id that nothing in the model itself carries — those ids hash onto
-        // no authored name and coincide with no geometry id. The cart's manifest
-        // record states the link beside the geometry pair.
-        var animationId = NdsModelNaming.For(_container).AnimationIdFor(idA, idB);
-        if (animationId == 0)
-            return clips;
-        var stated = _container.FindByPath($"{animationId:x8}.animation.bin");
-        if (stated == null)
-            return clips;
-
-        try
-        {
-            if (NdsAnimationFile.TryParse(_container.ReadEntry(stated), out var single))
-                clips.Add(("anim_0", single));
-        }
-        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
-        {
-            // A clip that will not read leaves the model static.
-        }
-
-        return clips;
-    }
-}
-
-/// <summary>
-///     Opens the GOB container a DS command needs, whether it was handed the GOB
-///     itself or the cart around it. Shared by the texture and mesh commands
-///     because both need BOTH halves of a split asset in hand at once.
-/// </summary>
-internal static class NdsContainer
-{
-    public static IArchiveFileSystem? Open(string input)
-    {
-        var direct = ArchiveFileSystem.TryOpen(input);
-        if (direct == null)
-            return null;
-        if (direct.Type == ArchiveAssetType.Gob)
-            return direct;
-
-        foreach (var entry in direct.Entries)
-        {
-            if (!entry.Name.EndsWith(".gob", StringComparison.OrdinalIgnoreCase))
-                continue;
-            var nested = direct.TryOpenNested(entry);
-            if (nested != null)
-                return new OwnedArchive(nested, direct);
-        }
-
-        direct.Dispose();
-        return null;
-    }
-
-    /// <summary>Keeps the parent cart alive for as long as the nested GOB is in use.</summary>
-    private sealed class OwnedArchive(IArchiveFileSystem inner, IArchiveFileSystem owner)
-        : IArchiveFileSystem
-    {
-        public string DisplayPath => inner.DisplayPath;
-        public string ContainerPath => inner.ContainerPath;
-        public ArchiveAssetType Type => inner.Type;
-        public int NestingDepth => inner.NestingDepth;
-        public IArchiveFileSystem? Parent => inner.Parent;
-        public IReadOnlyList<ArchiveEntry> Entries => inner.Entries;
-
-        public byte[] ReadEntry(ArchiveEntry entry) => inner.ReadEntry(entry);
-        public ArchiveEntry? FindByPath(string relativePath) => inner.FindByPath(relativePath);
-        public ArchiveEntry? FindByName(string basename) => inner.FindByName(basename);
-
-        public IReadOnlyList<ArchiveEntry> FindAllByName(string basename)
-            => inner.FindAllByName(basename);
-
-        public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry) => inner.TryOpenNested(entry);
-
-        public void Dispose()
-        {
-            inner.Dispose();
-            owner.Dispose();
-        }
-    }
-}
-
-
-/// <summary>
-///     Places a level's gameplay entities — the S-K-A-T-E letters, the trick orbs,
-///     the pedestrians and props — into its composited document.
-///
-///     A level's <c>.prp</c> names each entity by its model set's authored name and
-///     gives it a world position; the set is a one-piece model whose two ids are
-///     equal, so drawing it is one more geometry file transformed into place. The
-///     rotation the record also carries is NOT applied — it is degrees, but the axis
-///     is unestablished, and a wrong axis reads worse than none.
-/// </summary>
-internal static class NdsEntityPlacer
-{
-    public static int Place(
-        ModelDocument document,
-        IArchiveFileSystem container,
-        NdsTextureLookup catalog,
-        string levelSetName,
-        NdsModelNames naming)
-    {
-        var dataName = NdsLevelEntities.DataFileFor(levelSetName);
-        if (dataName == null)
-            return 0;
-        var dataEntry = container.FindByPath(dataName);
-        if (dataEntry == null)
-            return 0;
-
-        byte[] data;
-        try
-        {
-            data = container.ReadEntry(dataEntry);
-        }
-        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
-        {
-            return 0;
-        }
-
-        var placements = NdsLevelEntities.Parse(data, NdsModelSetIds(container));
-        if (placements.Count == 0)
-            return 0;
-
-        var placed = 0;
-        var cache = new Dictionary<string, (ArchiveEntry Entry, byte[] Data, NdsGeometryFile File)?>();
-        foreach (var placement in placements)
-        {
-            if (!cache.TryGetValue(placement.ModelName, out var model))
-                cache[placement.ModelName] = model = LoadEntity(container, placement.SetId);
-            if (model == null)
-                continue;
-
-            var (entry, bytes, geometry) = model.Value;
-            var groups = NdsGxInterpreter.Run(bytes, geometry);
-            var before = document.Meshes.Count;
-            NdsGeometryWriter.PopulateNdsGeometry(
-                document, geometry, groups, catalog.For(entry, groups),
-                namePrefix: $"entity_{placement.ModelName}_{placed:D3}_");
-
-            // The writer emits in the file's own space; the placement moves it,
-            // through the same Z-up to Y-up basis the writer uses for positions.
-            var offset = new Vector3(placement.Position.X, placement.Position.Z, -placement.Position.Y);
-            for (var m = before; m < document.Meshes.Count; m++)
-            foreach (var primitive in document.Meshes[m].Primitives)
-            {
-                for (var v = 0; v < primitive.Vertices.Length; v++)
-                {
-                    primitive.Vertices[v] = primitive.Vertices[v] with
-                    {
-                        Position = primitive.Vertices[v].Position + offset
-                    };
-                }
-            }
-
-            placed++;
-        }
-
-        return placed;
-    }
-
-    /// <summary>Every model-set id the container holds.</summary>
-    private static HashSet<uint> NdsModelSetIds(IArchiveFileSystem container)
-    {
-        var ids = new HashSet<uint>();
-        foreach (var entry in container.Entries)
-        {
-            if (NdsModelSet.TryParseGeometryName(GobNames.TryResolve(entry.Crc), out var idA, out _))
-                ids.Add(idA);
-        }
-
-        return ids;
-    }
-
-    private static (ArchiveEntry, byte[], NdsGeometryFile)? LoadEntity(
-        IArchiveFileSystem container, uint idA)
-    {
-        // A gameplay entity is its own one-piece set, keyed by the same id twice.
-        var entry = container.FindByPath(
-            NdsModelSet.GeometryName(idA, idA)[2..]);
-        if (entry == null)
-            return null;
-
-        try
-        {
-            var bytes = container.ReadEntry(entry);
-            return NdsGeometryFile.TryParseValidated(bytes, out var geometry)
-                ? (entry, bytes, geometry)
-                : null;
-        }
-        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
-        {
-            return null;
-        }
     }
 }

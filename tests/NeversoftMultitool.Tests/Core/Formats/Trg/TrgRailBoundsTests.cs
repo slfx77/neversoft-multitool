@@ -18,7 +18,7 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
         {
             using var stream = new MemoryStream(data.Concat(guard).ToArray());
             using var reader = new EndianBinaryReader(stream, bigEndian);
-            var node = TrgNode.Parse(reader, 0, 0, data.Length, isSpiderMan: false);
+            var node = TrgNode.Parse(reader, 0, 0, data.Length, false);
             Assert.Null(node.RawHex);
             Assert.Equal(data.Length, stream.Position);
             Assert.Equal(new[] { 77 }, node.Links);
@@ -110,14 +110,16 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
     [CorpusTheory]
     [InlineData("Tony Hawk's Pro Skater (1999-9-29, PSX - Final)", 2301, 0)]
     [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", 9055, 6677)]
-    public void Ps1FinalCorporaMatchIndependentNodeExtentsAndCommonFields(string build, int expectedRails, int expectedShort)
+    public void Ps1FinalCorporaMatchIndependentNodeExtentsAndCommonFields(string build, int expectedRails,
+        int expectedShort)
     {
         Assert.SkipWhen(paths.SampleBuildsDir == null, "Sample builds unavailable.");
         // The THPS2 build also carries BMX/BMXCD/bkfact_t.trg (95 rails).
         // This reference is explicitly the main game's original CD root.
         var directory = Path.Combine(paths.SampleBuildsDir!, build, "CD");
         var files = Directory.Exists(directory)
-            ? Directory.GetFiles(directory, "*.trg", SearchOption.TopDirectoryOnly) : [];
+            ? Directory.GetFiles(directory, "*.trg", SearchOption.TopDirectoryOnly)
+            : [];
         Assert.SkipWhen(files.Length == 0, $"{build} TRGs unavailable.");
         var rails = 0;
         var shortRecords = 0;
@@ -129,7 +131,9 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
             {
                 rails++;
                 var start = checked((int)node.Offset);
-                var end = node.Index + 1 < file.Nodes.Count ? checked((int)file.Nodes[node.Index + 1].Offset) : data.Length;
+                var end = node.Index + 1 < file.Nodes.Count
+                    ? checked((int)file.Nodes[node.Index + 1].Offset)
+                    : data.Length;
                 var count = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(start + 2));
                 var position = (start + 4 + count * 2 + 3) & ~3;
                 var tail = end - position - 14;
@@ -138,13 +142,15 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
                 Assert.Null(node.RawHex);
                 Assert.Equal(count, node.Links!.Count);
                 for (var i = 0; i < count; i++)
-                    Assert.Equal(BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(start + 4 + i * 2)), node.Links[i]);
+                    Assert.Equal(BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(start + 4 + i * 2)),
+                        node.Links[i]);
                 Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(position)), node.Position!.RawX);
                 Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(position + 4)), node.Position.RawY);
                 Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(position + 8)), node.Position.RawZ);
                 Assert.Equal(BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(position + 12)), node.TerrainType);
             }
         }
+
         Assert.Equal(expectedRails, rails);
         Assert.Equal(expectedShort, shortRecords);
     }
@@ -152,7 +158,7 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
     private static TrgNode ParseWithGuard(byte[] data, bool v21 = false)
     {
         using var stream = new MemoryStream(data.Concat(Enumerable.Repeat((byte)0xA5, 32)).ToArray());
-        using var reader = new EndianBinaryReader(stream, bigEndian: false);
+        using var reader = new EndianBinaryReader(stream, false);
         var node = TrgNode.Parse(reader, 0, 0, data.Length, v21);
         Assert.InRange(stream.Position, 0, data.Length);
         return node;
@@ -161,8 +167,13 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
     private static byte[] Rail(int kind, byte[] tail, bool bigEndian = false)
     {
         var data = new byte[22 + tail.Length];
-        U16(0, (ushort)kind); U16(2, 1); U16(4, 77); // +6 alignment padding.
-        I32(8, -123); I32(12, 456); I32(16, -789); U16(20, 3072);
+        U16(0, (ushort)kind);
+        U16(2, 1);
+        U16(4, 77); // +6 alignment padding.
+        I32(8, -123);
+        I32(12, 456);
+        I32(16, -789);
+        U16(20, 3072);
         tail.CopyTo(data, 22);
         return data;
 
@@ -171,6 +182,7 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
             if (bigEndian) BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(at), value);
             else BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(at), value);
         }
+
         void I32(int at, int value)
         {
             if (bigEndian) BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(at), value);

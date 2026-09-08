@@ -22,15 +22,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 public static class MeshOutputPathPlanner
 {
-    /// <summary>One input file's collision-safe output location.</summary>
-    /// <param name="File">The input file (or <c>archive::entry</c> virtual path).</param>
-    /// <param name="Subdirectory">
-    ///     Relative directory under the output root, or an empty string for the
-    ///     flat layout.
-    /// </param>
-    /// <param name="Stem">The output name, without extension.</param>
-    public readonly record struct PlannedOutput(string File, string Subdirectory, string Stem);
-
     /// <summary>
     ///     Plans one output location per file. Guarantees a bijection: two inputs
     ///     never share a (subdirectory, stem) pair. Ownership is deterministic,
@@ -253,18 +244,6 @@ public static class MeshOutputPathPlanner
         return [.. outputStems.Select(outputStem => Path.Combine(subdirectory, outputStem))];
     }
 
-    private readonly record struct PlanningCandidate(
-        int OriginalIndex,
-        string File,
-        string PreferredStem);
-
-    private readonly record struct NaturalPlan(
-        int OriginalIndex,
-        string File,
-        string PreferredStem,
-        string Subdirectory,
-        IReadOnlyList<string> OutputStems);
-
     /// <summary>
     ///     The source directory of <paramref name="file" /> relative to
     ///     <paramref name="inputRoot" />, sanitized into a safe relative path.
@@ -319,4 +298,25 @@ public static class MeshOutputPathPlanner
 
         return parts.Count == 0 ? "" : Path.Combine([.. parts]);
     }
+
+    /// <summary>One input file's collision-safe output location.</summary>
+    /// <param name="File">The input file (or <c>archive::entry</c> virtual path).</param>
+    /// <param name="Subdirectory">
+    ///     Relative directory under the output root, or an empty string for the
+    ///     flat layout.
+    /// </param>
+    /// <param name="Stem">The output name, without extension.</param>
+    public readonly record struct PlannedOutput(string File, string Subdirectory, string Stem);
+
+    private readonly record struct PlanningCandidate(
+        int OriginalIndex,
+        string File,
+        string PreferredStem);
+
+    private readonly record struct NaturalPlan(
+        int OriginalIndex,
+        string File,
+        string PreferredStem,
+        string Subdirectory,
+        IReadOnlyList<string> OutputStems);
 }

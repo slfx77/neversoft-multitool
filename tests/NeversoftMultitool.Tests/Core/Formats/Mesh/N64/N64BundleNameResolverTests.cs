@@ -1,5 +1,5 @@
-using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
+using NeversoftMultitool.Core.Formats.N64;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.N64;
 
@@ -15,17 +15,20 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.N64;
 /// </summary>
 public sealed class N64BundleNameResolverTests(TestPaths paths)
 {
-    public static TheoryData<string, string, int, int> Coverage() => new()
+    public static TheoryData<string, string, int, int> Coverage()
     {
-        // build, rom, minimum named, total model slots.
-        // Measured 2026-08-08. Content identity alone reached 329 of 594
-        // overall and could never reach a stub; family alignment plus the two
-        // uniquely disambiguated outsider literals bring the total to 418.
-        { "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)", "Tony Hawk's Pro Skater (USA).z64", 73, 80 },
-        { "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)", "Tony Hawk's Pro Skater 2 (USA).z64", 98, 141 },
-        { "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)", "Tony Hawk's Pro Skater 3 (USA).z64", 66, 112 },
-        { "Spider-Man (2000-11-21, N64 - Final)", "Spider-Man (USA).z64", 178, 261 }
-    };
+        return new TheoryData<string, string, int, int>
+        {
+            // build, rom, minimum named, total model slots.
+            // Measured 2026-08-08. Content identity alone reached 329 of 594
+            // overall and could never reach a stub; family alignment plus the two
+            // uniquely disambiguated outsider literals bring the total to 418.
+            { "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)", "Tony Hawk's Pro Skater (USA).z64", 73, 80 },
+            { "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)", "Tony Hawk's Pro Skater 2 (USA).z64", 98, 141 },
+            { "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)", "Tony Hawk's Pro Skater 3 (USA).z64", 66, 112 },
+            { "Spider-Man (2000-11-21, N64 - Final)", "Spider-Man (USA).z64", 178, 261 }
+        };
+    }
 
     [Fact]
     public void OutsiderLiteralDisambiguation_RequiresAOneToOneRemainingAssignment()
@@ -82,13 +85,13 @@ public sealed class N64BundleNameResolverTests(TestPaths paths)
 
         var expected = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["002"] = "SkVans_L",   // stub
+            ["002"] = "SkVans_L", // stub
             ["004"] = "SkDown",
             ["005"] = "SkDown_2",
             ["006"] = "SkDown_H",
-            ["007"] = "SkDown_L",   // stub
+            ["007"] = "SkDown_L", // stub
             ["008"] = "SkDown_O",
-            ["009"] = "SkDownL2"    // stub; sorts AFTER SkDown_O, not before
+            ["009"] = "SkDownL2" // stub; sorts AFTER SkDown_O, not before
         };
 
         foreach (var (slot, name) in expected)

@@ -53,6 +53,13 @@ public sealed class PspGeTextureRuntimeTests(TestPaths paths)
         Assert.Equal(0x304207FFu, Word(boot, textOffset + 0x7A498)); // preserve only width low11
     }
 
-    private static uint Word(byte[] bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private static uint Word(byte[] bytes, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
+    }
+
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
 }

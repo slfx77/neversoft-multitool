@@ -69,14 +69,19 @@ internal static class TextureTabFileScanner
             var probe = FormatProbe.ProbeTexture(archivePath);
             progress?.Report(1);
             return probe.Support == FormatProbe.FormatSupport.Unsupported
-                ? new ScanResult([], [new ScanSummaryDialog.UnsupportedFile(Path.GetFileName(archivePath),
-                    probe.UnsupportedReason ?? "Unsupported GBC image source")])
-                : new ScanResult([new PsxFileEntry
-                {
-                    FileName = Path.GetFileName(archivePath), RelativePath = Path.GetFileName(archivePath),
-                    Source = new FileSystemAssetSource(archivePath), Format = TextureFileFormat.GbcImages
-                }], []);
+                ? new ScanResult([], [
+                    new ScanSummaryDialog.UnsupportedFile(Path.GetFileName(archivePath),
+                        probe.UnsupportedReason ?? "Unsupported GBC image source")
+                ])
+                : new ScanResult([
+                    new PsxFileEntry
+                    {
+                        FileName = Path.GetFileName(archivePath), RelativePath = Path.GetFileName(archivePath),
+                        Source = new FileSystemAssetSource(archivePath), Format = TextureFileFormat.GbcImages
+                    }
+                ], []);
         }
+
         var backend = ArchiveAssetBackend.TryOpen(archivePath);
         if (backend == null)
             return new ScanResult([], []);
@@ -102,12 +107,14 @@ internal static class TextureTabFileScanner
                 {
                     var source = new ArchiveAssetSource(current, archiveEntry);
                     if (OrdinalFileName.HasSuffix(archiveEntry.Name, ".gbc") &&
-                        (archiveEntry.Size is not (1048576 or 2097152) || !GbcTextureCatalog.IsSupported(source.ReadBytes())))
+                        (archiveEntry.Size is not (1048576 or 2097152) ||
+                         !GbcTextureCatalog.IsSupported(source.ReadBytes())))
                     {
                         unsupported.Add(new ScanSummaryDialog.UnsupportedFile(archiveEntry.Name,
                             "No source-proven image catalog for this GBC cartridge"));
                         continue;
                     }
+
                     if (InfospaceImageBank.IsCandidateFileName(archiveEntry.Name) &&
                         !InfospaceImageBank.Parse(source.ReadBytes()).Success)
                         continue; // Other J2ME binary resources are not image candidates.
@@ -121,6 +128,7 @@ internal static class TextureTabFileScanner
                             continue;
                         }
                     }
+
                     // Generic DAT names are safe only after the complete Aspyr
                     // dictionary has been consumed. Loose scans get this same
                     // gate from FormatProbeTexture; archive entries need it here.
@@ -132,7 +140,7 @@ internal static class TextureTabFileScanner
                             parsed = Thps4PcDatTextureFile.Parse(source.ReadBytes());
                         }
                         catch (Exception ex) when (ex is IOException or InvalidDataException or
-                                                   UnauthorizedAccessException)
+                                                       UnauthorizedAccessException)
                         {
                             unsupported.Add(new ScanSummaryDialog.UnsupportedFile(
                                 archiveEntry.Name,
@@ -158,7 +166,7 @@ internal static class TextureTabFileScanner
                             parsed = Thps4PcDatImageFile.Parse(source.ReadBytes());
                         }
                         catch (Exception ex) when (ex is IOException or InvalidDataException or
-                                                   UnauthorizedAccessException)
+                                                       UnauthorizedAccessException)
                         {
                             unsupported.Add(new ScanSummaryDialog.UnsupportedFile(
                                 archiveEntry.Name,

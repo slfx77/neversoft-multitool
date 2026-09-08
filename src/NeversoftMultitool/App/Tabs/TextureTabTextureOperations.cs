@@ -20,6 +20,12 @@ namespace NeversoftMultitool;
 
 internal static class TextureTabTextureOperations
 {
+    // A DS texture bank is named by the loader's own template. Keying on the whole
+    // suffix rather than the bare .bin every DS asset carries costs nothing: every
+    // content-valid bank in all three carts has this name — 94/94, 46/46 and 77/77 —
+    // so admitting bare .bin would add ~13,000 rejected rows per cart for no gain.
+    private const string NdsTextureBankSuffix = ".textureinfo.bin";
+
     private static readonly string[] CompoundTextureExtensions =
     [
         ".tex.xbx", ".img.xbx", ".tex.wpc", ".img.wpc",
@@ -35,18 +41,15 @@ internal static class TextureTabTextureOperations
     // ParseXbxTextures dispatches by content, mirroring the CLI xbxtex/ps2tex routing.
     private static readonly string[] XboxTexExtensions =
         [".tex.xbx", ".tex.wpc", ".stex", Thps4PcDatTextureFile.Suffix];
+
     private static readonly string[] XboxImgExtensions = [".img.xbx", ".img.wpc", ".img.xen"];
+
     private static readonly string[] Ps3ImgExtensions = [".img.ps3"];
+
     // .tex.psp/.img.psp ride the PS2 route: PSP TEX is the PS2 v5 format
     // verbatim; Remix/P8 PSP IMG is content-discriminated to PspImgFile.
     private static readonly string[] Ps2TexExtensions =
         [".tex.ps2", ".img.ps2", ".tex.psp", ".img.psp", ".tex", ".img"];
-
-    // A DS texture bank is named by the loader's own template. Keying on the whole
-    // suffix rather than the bare .bin every DS asset carries costs nothing: every
-    // content-valid bank in all three carts has this name — 94/94, 46/46 and 77/77 —
-    // so admitting bare .bin would add ~13,000 rejected rows per cart for no gain.
-    private const string NdsTextureBankSuffix = ".textureinfo.bin";
 
     public static bool IsTextureFile(string path)
     {
@@ -138,7 +141,8 @@ internal static class TextureTabTextureOperations
     public static List<PsxTextureEntry> EnumerateChildren(PsxFileEntry parent)
     {
         var source = parent.Source;
-        if (parent.Format == TextureFileFormat.GbcImages) return BuildGbcImageEntries(GbcTextureSourceCache.Get(source),parent);
+        if (parent.Format == TextureFileFormat.GbcImages)
+            return BuildGbcImageEntries(GbcTextureSourceCache.Get(source), parent);
         var data = source.ReadBytes();
         return parent.Format switch
         {
@@ -169,7 +173,8 @@ internal static class TextureTabTextureOperations
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (entry.Format == TextureFileFormat.GbcImages)
-            return ExtractGbcImages(entry,GbcTextureSourceCache.Get(entry.Source,cancellationToken),outputDir,createSubDirs,cancellationToken);
+            return ExtractGbcImages(entry, GbcTextureSourceCache.Get(entry.Source, cancellationToken), outputDir,
+                createSubDirs, cancellationToken);
         var stem = StripCompoundExtension(entry.FileName);
         var data = entry.Source.ReadBytes();
 
@@ -208,7 +213,7 @@ internal static class TextureTabTextureOperations
         AssetSource source,
         int textureIndex,
         TextureFileFormat format)
-        => GetPreviewRgba(source,textureIndex,format,CancellationToken.None);
+        => GetPreviewRgba(source, textureIndex, format, CancellationToken.None);
 
     public static (byte[] rgba, int width, int height)? GetPreviewRgba(
         AssetSource source,
@@ -219,12 +224,14 @@ internal static class TextureTabTextureOperations
         token.ThrowIfCancellationRequested();
         if (format == TextureFileFormat.GbcImages)
         {
-            var catalog = GbcTextureSourceCache.Get(source,token);
+            var catalog = GbcTextureSourceCache.Get(source, token);
             if ((uint)textureIndex >= catalog.Entries.Count) return null;
-            using var image = catalog.Render(textureIndex,token);
-            var pixels = new byte[image.Width * image.Height * 4];image.CopyPixelDataTo(pixels);
-            return (pixels,image.Width,image.Height);
+            using var image = catalog.Render(textureIndex, token);
+            var pixels = new byte[image.Width * image.Height * 4];
+            image.CopyPixelDataTo(pixels);
+            return (pixels, image.Width, image.Height);
         }
+
         var data = source.ReadBytes();
         switch (format)
         {
@@ -313,6 +320,7 @@ internal static class TextureTabTextureOperations
                 ImageWriter.WritePng(temporary, record.Width, record.Height, record.Pixels));
             written++;
         }
+
         var manifestPath = Path.Combine(directory, "images.json");
         if (!File.Exists(manifestPath))
             CLI.SourceSafeOutputFile.WriteAllTextTransactionally(manifestPath,
@@ -325,11 +333,14 @@ internal static class TextureTabTextureOperations
         var result = StandardImageFile.Parse(data);
         if (!result.Success) return [];
         var texture = result.Textures[0];
-        return [new PsxTextureEntry
-        {
-            Parent = parent, Index = 0, NameHash = 0, Width = texture.Width, Height = texture.Height,
-            PaletteType = texture.Name ?? "RGBA", ResolvedName = parent.FileName
-        }];
+        return
+        [
+            new PsxTextureEntry
+            {
+                Parent = parent, Index = 0, NameHash = 0, Width = texture.Width, Height = texture.Height,
+                PaletteType = texture.Name ?? "RGBA", ResolvedName = parent.FileName
+            }
+        ];
     }
 
     private static (int, int, bool, bool) ExtractStandardImage(
@@ -603,16 +614,20 @@ internal static class TextureTabTextureOperations
     {
         return catalog.Entries.Select(image => new PsxTextureEntry
         {
-            Parent = parent,NameHash = 0,Width = image.Width,Height = image.Height,Index = image.Index,
+            Parent = parent, NameHash = 0, Width = image.Width, Height = image.Height, Index = image.Index,
             PaletteType = catalog.TitleLabel + (image.Kind == "sprite"
-                ? image.ClothingIndex is { } clothing ? $" GBC sprite · appearance {clothing} · RGB555" : " GBC sprite · source group palette · RGB555"
-                : image.Kind == "font" ? $" GBC font · sheet {image.FontSheetIndex} · style {image.PaletteStyleIndex} · RGB555"
-                : " GBC background · RGB555"),
-            ResolvedName = image.Name,ImageKind = image.Kind,SourceContextIndex = image.ContextIndex,
-            SourceFrameIndex = image.SourceFrameIndex,SourceClothingIndex = image.ClothingIndex,
-            FontSheetIndex = image.FontSheetIndex,PaletteStyleIndex = image.PaletteStyleIndex,
-            PixelOriginOffsetX = image.PixelOriginOffsetX,PixelOriginOffsetY = image.PixelOriginOffsetY,
-            ObjectAnchorX = image.ObjectAnchorX,ObjectAnchorY = image.ObjectAnchorY,CoordinatePolicy = image.CoordinatePolicy
+                ? image.ClothingIndex is { } clothing
+                    ? $" GBC sprite · appearance {clothing} · RGB555"
+                    : " GBC sprite · source group palette · RGB555"
+                : image.Kind == "font"
+                    ? $" GBC font · sheet {image.FontSheetIndex} · style {image.PaletteStyleIndex} · RGB555"
+                    : " GBC background · RGB555"),
+            ResolvedName = image.Name, ImageKind = image.Kind, SourceContextIndex = image.ContextIndex,
+            SourceFrameIndex = image.SourceFrameIndex, SourceClothingIndex = image.ClothingIndex,
+            FontSheetIndex = image.FontSheetIndex, PaletteStyleIndex = image.PaletteStyleIndex,
+            PixelOriginOffsetX = image.PixelOriginOffsetX, PixelOriginOffsetY = image.PixelOriginOffsetY,
+            ObjectAnchorX = image.ObjectAnchorX, ObjectAnchorY = image.ObjectAnchorY,
+            CoordinatePolicy = image.CoordinatePolicy
         }).ToList();
     }
 
@@ -622,9 +637,12 @@ internal static class TextureTabTextureOperations
         var relative = string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath;
         var directory = GbcTextureOutput.GetOutputDirectory(outputDir, relative, createSubDirs, catalog);
         var sourcePath = entry.Source.FileSystemPath ?? (entry.Source as ArchiveAssetSource)?.Backend.ArchivePath;
-        using var heldSource = sourcePath == null ? null : new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var heldSource = sourcePath == null
+            ? null
+            : new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (entry.Source.FileSystemPath != null && heldSource != null &&
-            (heldSource.Length is not (1048576 or 2097152) || Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(heldSource)) != catalog.RomSha256))
+            (heldSource.Length is not (1048576 or 2097152) ||
+             Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(heldSource)) != catalog.RomSha256))
             throw new InvalidDataException("GBC cartridge changed after the texture source was read");
         if (entry.Source is ArchiveAssetSource)
         {
@@ -632,6 +650,7 @@ internal static class TextureTabTextureOperations
             if (Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(current)) != catalog.RomSha256)
                 throw new InvalidDataException("Archived GBC cartridge changed after the texture source was read");
         }
+
         var sources = new List<string?> { sourcePath };
         if (sourcePath != null)
         {
@@ -645,6 +664,7 @@ internal static class TextureTabTextureOperations
                 sources.Add(adjacent);
             }
         }
+
         var written = GbcTextureOutput.WritePngs(catalog, directory, sources, token);
         return (catalog.Entries.Count, written, false, true);
     }

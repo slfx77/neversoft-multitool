@@ -8,6 +8,7 @@ public class Vid1DecoderTests(TestPaths paths)
 {
     private const string ThawGcFinalBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const long IntroVidSize = 18_840_160;
     private const long AtviVidSize = 1_821_888;
     private const long CreditsVidSize = 133_728_256;
@@ -21,20 +22,35 @@ public class Vid1DecoderTests(TestPaths paths)
     private static readonly string AtviVidRelativePath = Path.Combine("movies", "vid", "atvi.vid");
     private static readonly string CreditsVidRelativePath = Path.Combine("movies", "vid", "credits.vid");
 
-    private string? FindIntroVid() => FindCanonicalVid(IntroVidRelativePath);
+    private string? FindIntroVid()
+    {
+        return FindCanonicalVid(IntroVidRelativePath);
+    }
 
-    private string? FindAtviVid() => FindCanonicalVid(AtviVidRelativePath);
+    private string? FindAtviVid()
+    {
+        return FindCanonicalVid(AtviVidRelativePath);
+    }
 
-    private string? FindCreditsVid() => FindCanonicalVid(CreditsVidRelativePath);
+    private string? FindCreditsVid()
+    {
+        return FindCanonicalVid(CreditsVidRelativePath);
+    }
 
-    private Vid1VideoFile ParseIntroVid() =>
-        ParseCanonicalVid(FindIntroVid(), IntroVidRelativePath, IntroVidSize, IntroFrameCount);
+    private Vid1VideoFile ParseIntroVid()
+    {
+        return ParseCanonicalVid(FindIntroVid(), IntroVidRelativePath, IntroVidSize, IntroFrameCount);
+    }
 
-    private Vid1VideoFile ParseAtviVid() =>
-        ParseCanonicalVid(FindAtviVid(), AtviVidRelativePath, AtviVidSize, AtviFrameCount);
+    private Vid1VideoFile ParseAtviVid()
+    {
+        return ParseCanonicalVid(FindAtviVid(), AtviVidRelativePath, AtviVidSize, AtviFrameCount);
+    }
 
-    private Vid1VideoFile ParseCreditsVid() =>
-        ParseCanonicalVid(FindCreditsVid(), CreditsVidRelativePath, CreditsVidSize, CreditsFrameCount);
+    private Vid1VideoFile ParseCreditsVid()
+    {
+        return ParseCanonicalVid(FindCreditsVid(), CreditsVidRelativePath, CreditsVidSize, CreditsFrameCount);
+    }
 
     private string? FindCanonicalVid(string relativePath)
     {

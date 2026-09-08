@@ -79,7 +79,7 @@ public sealed class PsxMeshDumpCommandTests
         Assert.Throws<OperationCanceledException>(() => PsxMeshDumpCommand.Execute(
             input,
             output,
-            new CancellationToken(canceled: true)));
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
     }
 
@@ -137,7 +137,7 @@ public sealed class PsxMeshDumpCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

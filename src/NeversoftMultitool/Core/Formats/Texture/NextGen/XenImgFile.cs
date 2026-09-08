@@ -268,7 +268,7 @@ public static class XenImgFile
 
         try
         {
-            using var input = new MemoryStream(data, writable: false);
+            using var input = new MemoryStream(data, false);
             using var deflate = new DeflateStream(input, CompressionMode.Decompress);
             using var output = new MemoryStream();
             var buffer = new byte[64 * 1024];
@@ -385,7 +385,7 @@ public static class XenImgFile
 
     private static int Log2BytesPerUnit(int bytesPerUnit)
     {
-        return (bytesPerUnit >> 2) + ((bytesPerUnit >> 1) >> (bytesPerUnit >> 2));
+        return (bytesPerUnit >> 2) + (bytesPerUnit >> 1 >> (bytesPerUnit >> 2));
     }
 
     private static int Align(int value, int alignment)

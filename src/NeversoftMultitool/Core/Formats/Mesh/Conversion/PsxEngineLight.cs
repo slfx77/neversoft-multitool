@@ -5,14 +5,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>
 ///     A PS1-era <c>M3dLight</c>: the descriptor the engine feeds to the GTE
 ///     when it shades a dynamically-lit model.
-///
 ///     RE 2026-08-02 against the matched THPS2 decomp (<c>src/M3D.cpp</c>,
 ///     <c>M3D_owner_layout.h</c>) and confirmed by signature match in the
 ///     shipped binaries. <c>M3d_Render</c> takes the dynamic path when
 ///     <c>(pModel-&gt;Flags &amp; 4) || (pItem-&gt;Flags &amp; 0x80)</c>, loads
 ///     the light from <c>pItem-&gt;mpLight</c>, and calls
 ///     <c>M3dAsm_GetDynamicLighting</c> over the model's NORMALS.
-///
 ///     That routine is the important part. It writes <c>0x00FFFFFF</c> — WHITE
 ///     — into the GTE RGB register ONCE, outside its loop, then runs
 ///     <c>NCCS</c> per normal. NCCS multiplies the light result by that
@@ -30,18 +28,12 @@ internal sealed record PsxEngineLight(
 {
     private const float FixedOne = 4096f;
 
-    private static Vector3 Fixed(int x, int y, int z)
-    {
-        return new Vector3(x / FixedOne, y / FixedOne, z / FixedOne);
-    }
-
     /// <summary>
     ///     <c>M3d_DefaultLight</c> — what an item gets when nothing supplies an
     ///     owner-specific descriptor (<c>OB.cpp:233</c>), and therefore the right
     ///     default for a file converted out of context. Byte-identical in THPS2
     ///     (named by the decomp) and in Spider-Man final at 0x800A6214, which is
     ///     how it was identified there without symbols.
-    ///
     ///     It is a hemisphere rig: light 1 points +Y and light 2 −Y, and PS1
     ///     space is Y-DOWN, so the cool row lights upward-facing surfaces and the
     ///     warm row lights downward-facing ones.
@@ -108,7 +100,6 @@ internal sealed record PsxEngineLight(
     ///     THPS2's CBruce taking <see cref="Skater" />, so this is the player's
     ///     rig; the entity identification is by analogy, the ADDRESS and the
     ///     assignment are measured.
-    ///
     ///     A three-point setup, unlike the hemisphere default.
     /// </summary>
     internal static readonly PsxEngineLight SpiderManPlayer = new(
@@ -126,14 +117,12 @@ internal sealed record PsxEngineLight(
 
     /// <summary>
     ///     The rigs this tool can name with provenance, keyed by CLI/UI name.
-    ///
     ///     Only rigs whose SELECTOR is known. Two further Spider-Man candidates
     ///     (0x80098E00 and 0x80098E40) share this rig's direction set and look
     ///     like brightness variants, but a cross-reference scan finds them
     ///     referenced by nothing at all — no lui/lo pair, no pointer word — so
     ///     they are dead data or artefacts of the structural scan, and exposing
     ///     them would be inventing a choice the engine never makes.
-    ///
     ///     Nothing here is applied automatically: the file records WHICH faces
     ///     the engine lights, never WHICH light, so choosing a rig is the
     ///     caller's decision (see <see cref="Evaluate" /> for why the authored
@@ -147,6 +136,11 @@ internal sealed record PsxEngineLight(
             ["skater-mars"] = SkaterMars,
             ["spiderman-player"] = SpiderManPlayer
         };
+
+    private static Vector3 Fixed(int x, int y, int z)
+    {
+        return new Vector3(x / FixedOne, y / FixedOne, z / FixedOne);
+    }
 
     /// <summary>Resolves a preset name; null (and any unknown name) means "no bake".</summary>
     internal static PsxEngineLight? FromName(string? name)

@@ -20,14 +20,14 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
     [Fact]
     public void ExactRecoveredSkyComposesBeforeMainAndTagsEverySkyPrimitive()
     {
-        using var container = CreateContainer(includeSky: true, malformedSkyIndex: null);
+        using var container = CreateContainer(true, null);
         var result = NdsLevelComposer.Compose(
             container,
             MainId,
             "Level_Rio",
             NdsTextureLookup.Build(container),
-            Names(includeSky: true),
-            placeEntities: false);
+            Names(true),
+            false);
 
         Assert.NotNull(result);
         Assert.Equal(2, result!.Pieces);
@@ -63,7 +63,7 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
     [Fact]
     public void TextureCatalogAndCompositionHonorCancellation()
     {
-        using var container = CreateContainer(includeSky: true, malformedSkyIndex: null);
+        using var container = CreateContainer(true, null);
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
 
@@ -76,9 +76,9 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
             MainId,
             "cancelled",
             textures,
-            Names(includeSky: true),
-            placeEntities: false,
-            cancellationToken: cancelled.Token));
+            Names(true),
+            false,
+            cancelled.Token));
     }
 
     [Fact]
@@ -99,46 +99,46 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
     {
         var results = new List<NdsCompositeResult>();
 
-        using (var missingSet = CreateContainer(includeSky: false, malformedSkyIndex: null))
+        using (var missingSet = CreateContainer(false, null))
         {
             results.Add(NdsLevelComposer.Compose(
                 missingSet, MainId, "missing-set", NdsTextureLookup.Build(missingSet),
-                Names(includeSky: true), placeEntities: false)!);
+                Names(true), false)!);
         }
 
-        using (var missingName = CreateContainer(includeSky: true, malformedSkyIndex: null))
+        using (var missingName = CreateContainer(true, null))
         {
             results.Add(NdsLevelComposer.Compose(
                 missingName, MainId, "missing-name", NdsTextureLookup.Build(missingName),
-                Names(includeSky: false), placeEntities: false)!);
+                Names(false), false)!);
         }
 
-        using (var ambiguousName = CreateContainer(includeSky: true, malformedSkyIndex: null))
+        using (var ambiguousName = CreateContainer(true, null))
         {
             results.Add(NdsLevelComposer.Compose(
                 ambiguousName, MainId, "ambiguous-name", NdsTextureLookup.Build(ambiguousName),
-                Names(includeSky: true, ambiguousSkyName: true), placeEntities: false)!);
+                Names(true, true), false)!);
         }
 
         // The first sky piece validates, the second is malformed, and the third is
         // valid. The optional set must be all-or-nothing rather than partly drawn.
-        using (var malformed = CreateContainer(includeSky: true, malformedSkyIndex: 1))
+        using (var malformed = CreateContainer(true, 1))
         {
             results.Add(NdsLevelComposer.Compose(
                 malformed, MainId, "malformed", NdsTextureLookup.Build(malformed),
-                Names(includeSky: true), placeEntities: false)!);
+                Names(true), false)!);
         }
 
         // This one passes the strict file/display-list parse. Its middle piece is
         // geometrically empty, so the writer notices only after the first piece
         // has mutated a document; fallback must discard that partial sky too.
         using (var nonRenderable = CreateContainer(
-                   includeSky: true, malformedSkyIndex: null, nonRenderableSkyIndex: 1))
+                   true, null, 1))
         {
             results.Add(NdsLevelComposer.Compose(
                 nonRenderable, MainId, "non-renderable",
                 NdsTextureLookup.Build(nonRenderable),
-                Names(includeSky: true), placeEntities: false)!);
+                Names(true), false)!);
         }
 
         Assert.All(results, static result =>
@@ -205,7 +205,7 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
         {
             var composed = NdsLevelComposer.Compose(
                 container!, levelId, NdsSetNames.DisplayName(levelName),
-                textures, naming, placeEntities: false);
+                textures, naming, false);
             Assert.NotNull(composed);
 
             var skyId = NdsLevelComposer.ResolveSkySetId(levelId, naming.Sets, sets.Keys);
@@ -299,7 +299,7 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
     {
         var container = new MemoryArchiveFileSystem();
         var geometry = BuildTriangleGeometry();
-        var nonRenderableGeometry = BuildTriangleGeometry(degenerate: true);
+        var nonRenderableGeometry = BuildTriangleGeometry(true);
         foreach (var idB in MainPieceIds)
             container.AddGeometry(MainId, idB, geometry);
         if (includeSky)
@@ -322,8 +322,10 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
 
     private static byte[] BuildTriangleGeometry(bool degenerate = false)
     {
-        uint Pack(byte a, byte b, byte c, byte d) =>
-            a | ((uint)b << 8) | ((uint)c << 16) | ((uint)d << 24);
+        uint Pack(byte a, byte b, byte c, byte d)
+        {
+            return a | ((uint)b << 8) | ((uint)c << 16) | ((uint)d << 24);
+        }
 
         uint[] displayList =
         [
@@ -340,9 +342,9 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
         BinaryPrimitives.WriteUInt32LittleEndian(file, 4);
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(60), 84);
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(64), 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(68), (uint)start);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(68), start);
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(72), (uint)end);
-        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(76), (uint)(start - 76));
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(76), start - 76);
         for (var index = 0; index < displayList.Length; index++)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(
@@ -364,6 +366,39 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
         public IArchiveFileSystem? Parent => null;
         public IReadOnlyList<ArchiveEntry> Entries => _entries;
 
+        public byte[] ReadEntry(ArchiveEntry entry)
+        {
+            return _bytes[entry];
+        }
+
+        public ArchiveEntry? FindByPath(string relativePath)
+        {
+            return _entries.FirstOrDefault(entry => string.Equals(
+                entry.FullName, relativePath.Replace('\\', '/').TrimStart('/'),
+                StringComparison.OrdinalIgnoreCase));
+        }
+
+        public ArchiveEntry? FindByName(string basename)
+        {
+            return FindAllByName(basename).FirstOrDefault();
+        }
+
+        public IReadOnlyList<ArchiveEntry> FindAllByName(string basename)
+        {
+            return _entries.Where(entry => string.Equals(
+                    Path.GetFileName(entry.Name), basename, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        }
+
+        public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry)
+        {
+            return null;
+        }
+
+        public void Dispose()
+        {
+        }
+
         public void AddGeometry(uint idA, uint idB, byte[] data)
         {
             var fullName = NdsModelSet.GeometryName(idA, idB);
@@ -375,27 +410,6 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
             };
             _entries.Add(entry);
             _bytes.Add(entry, data);
-        }
-
-        public byte[] ReadEntry(ArchiveEntry entry) => _bytes[entry];
-
-        public ArchiveEntry? FindByPath(string relativePath) =>
-            _entries.FirstOrDefault(entry => string.Equals(
-                entry.FullName, relativePath.Replace('\\', '/').TrimStart('/'),
-                StringComparison.OrdinalIgnoreCase));
-
-        public ArchiveEntry? FindByName(string basename) =>
-            FindAllByName(basename).FirstOrDefault();
-
-        public IReadOnlyList<ArchiveEntry> FindAllByName(string basename) =>
-            _entries.Where(entry => string.Equals(
-                    Path.GetFileName(entry.Name), basename, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-
-        public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry) => null;
-
-        public void Dispose()
-        {
         }
     }
 }

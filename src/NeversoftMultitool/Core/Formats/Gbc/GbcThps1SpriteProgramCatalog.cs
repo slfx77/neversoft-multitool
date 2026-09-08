@@ -10,20 +10,9 @@ public sealed class GbcThps1SpriteProgramCatalog
     public const int SelectorCount = 88;
     public const int CommandCount = 872;
     public const int ProgramRegionBytes = 1709;
-    public const string Scope = "All source-owned general object programs. Structural control paths assume external consumers are ready; actor selection, applied artwork, physics, sound and call timing are separate boundaries";
-    private readonly Dictionary<Source, byte[]> _sources = [];
-    private readonly Dictionary<ushort, Command> _commands;
 
-    public sealed record Source(byte Bank, ushort Address, int RomOffset, int Bytes, string Sha256);
-    public sealed record Handler(byte Opcode, string Name, int OperandBytes, ushort Address, bool Used);
-    public sealed record Command(ushort Address, byte Opcode, string Name, Source Source);
-    public sealed record Edge(ushort Source, ushort Target);
-    public sealed record LoopEdge(ushort Source, ushort Target, byte Remaining);
-    public sealed record Program(int Index, Source Pointer, ushort Address, string ControlOutcome,
-        IReadOnlyList<ushort> ControlCommands, IReadOnlyList<LoopEdge> DynamicEdges)
-    {
-        public bool IsNull => Address == 0;
-    }
+    public const string Scope =
+        "All source-owned general object programs. Structural control paths assume external consumers are ready; actor selection, applied artwork, physics, sound and call timing are separate boundaries";
 
     private static readonly (string Name, int Operands)[] CommandTypes =
     [
@@ -40,6 +29,7 @@ public sealed class GbcThps1SpriteProgramCatalog
         ("setPaletteAddend", 1), ("setArtModeWhenIdle", 1),
         ("flashObjectPalette", 0), ("restoreObjectPalette", 0)
     ];
+
     private static readonly ushort[] HandlerAddresses =
     [
         0x2CBF, 0x2CC8, 0x2CDE, 0x2CEF, 0x2CFA, 0x2D01, 0x2D0F, 0x2D1F,
@@ -48,6 +38,9 @@ public sealed class GbcThps1SpriteProgramCatalog
         0x2E1C, 0x2E27, 0x2E32, 0x2E3B, 0x2E45, 0x2E4D, 0x2E55, 0x2E68,
         0x2EC4, 0x2ECF, 0x2EE2, 0x2F1B
     ];
+
+    private readonly Dictionary<ushort, Command> _commands;
+    private readonly Dictionary<Source, byte[]> _sources = [];
 
     private GbcThps1SpriteProgramCatalog(byte[] rom, CancellationToken token)
     {
@@ -68,7 +61,8 @@ public sealed class GbcThps1SpriteProgramCatalog
         {
             token.ThrowIfCancellationRequested();
             if (_commands.ContainsKey(pc)) continue;
-            if (pc is < 0x5529 or >= 0x5BD6) throw new InvalidDataException("THPS1 program target is outside source ownership");
+            if (pc is < 0x5529 or >= 0x5BD6)
+                throw new InvalidDataException("THPS1 program target is outside source ownership");
             var opcode = rom[0x4000 + pc];
             if ((opcode & 1) != 0 || opcode >= 72) throw new InvalidDataException("Invalid THPS1 program opcode");
             var (name, operands) = CommandTypes[opcode / 2];
@@ -79,11 +73,18 @@ public sealed class GbcThps1SpriteProgramCatalog
                 if (owned[at - 0x5529]) throw new InvalidDataException("THPS1 source commands overlap");
                 owned[at - 0x5529] = true;
             }
-            _commands.Add(pc, new(pc, opcode, name, Register(2, pc, operands + 1)));
+
+            _commands.Add(pc, new Command(pc, opcode, name, Register(2, pc, operands + 1)));
             if (opcode is 4 or 8) AddEdge(Word(rom, 0x4001 + pc));
             if (opcode is not (0 or 6 or 8 or 14)) AddEdge((ushort)end);
-            void AddEdge(ushort target) { edges.Add(new(pc, target)); pending.Push(target); }
+
+            void AddEdge(ushort target)
+            {
+                edges.Add(new Edge(pc, target));
+                pending.Push(target);
+            }
         }
+
         if (_commands.Count != CommandCount || owned.Any(value => !value))
             throw new InvalidDataException("THPS1 program union does not exactly cover its source region");
         Commands = Array.AsReadOnly(_commands.Values.OrderBy(command => command.Address).ToArray());
@@ -92,12 +93,14 @@ public sealed class GbcThps1SpriteProgramCatalog
         {
             if (Word(rom, DispatchTable.RomOffset + i * 2) != HandlerAddresses[i])
                 throw new InvalidDataException("THPS1 dispatch handler differs");
-            return new Handler((byte)(i * 2), type.Name, type.Operands, HandlerAddresses[i], Commands.Any(c => c.Opcode == i * 2));
+            return new Handler((byte)(i * 2), type.Name, type.Operands, HandlerAddresses[i],
+                Commands.Any(c => c.Opcode == i * 2));
         }).ToArray());
         Programs = Array.AsReadOnly(roots.Select((address, index) =>
         {
             var pointer = Register(2, 0x5479 + index * 2, 2);
-            if (address == 0) return new Program(index, pointer, address, "null", Array.Empty<ushort>(), Array.Empty<LoopEdge>());
+            if (address == 0)
+                return new Program(index, pointer, address, "null", Array.Empty<ushort>(), Array.Empty<LoopEdge>());
             var pc = address;
             ushort? loopStart = null, returnPointer = null;
             byte? loopCount = null;
@@ -107,7 +110,8 @@ public sealed class GbcThps1SpriteProgramCatalog
             while (true)
             {
                 token.ThrowIfCancellationRequested();
-                if (seen.Count >= 100000) throw new InvalidDataException("THPS1 structural control walk exceeds its bound");
+                if (seen.Count >= 100000)
+                    throw new InvalidDataException("THPS1 structural control walk exceeds its bound");
                 if (!seen.Add((pc, loopStart, loopCount, returnPointer))) return Finish("repeatedControlState");
                 var command = GetCommand(pc);
                 var raw = ReadSource(command.Source);
@@ -117,29 +121,44 @@ public sealed class GbcThps1SpriteProgramCatalog
                 {
                     case 0: return Finish("stop");
                     case 14: return Finish("clearObject");
-                    case 4: returnPointer = next; next = Word(raw, 1); break;
+                    case 4:
+                        returnPointer = next;
+                        next = Word(raw, 1);
+                        break;
                     case 6:
                         if (returnPointer is null) return Finish("unknownReturnPointer");
-                        next = returnPointer.Value; break;
+                        next = returnPointer.Value;
+                        break;
                     case 8: next = Word(raw, 1); break;
-                    case 10: loopCount = raw[1]; loopStart = next; break;
+                    case 10:
+                        loopCount = raw[1];
+                        loopStart = next;
+                        break;
                     case 12:
                         if (loopStart is null || loopCount is null) return Finish("unknownLoopPointer");
                         loopCount = unchecked((byte)(loopCount.Value - 1));
                         if (loopCount != 0) next = loopStart.Value;
-                        dynamicEdges.Add(new(pc, next, loopCount.Value)); break;
+                        dynamicEdges.Add(new LoopEdge(pc, next, loopCount.Value));
+                        break;
                 }
+
                 pc = next;
             }
-            Program Finish(string outcome) => new(index, pointer, address, outcome, visits.AsReadOnly(), dynamicEdges.AsReadOnly());
+
+            Program Finish(string outcome)
+            {
+                return new Program(index, pointer, address, outcome, visits.AsReadOnly(), dynamicEdges.AsReadOnly());
+            }
         }).ToArray());
-        Sources = Array.AsReadOnly(_sources.Keys.OrderBy(source => source.RomOffset).ThenBy(source => source.Bytes).ToArray());
+        Sources = Array.AsReadOnly(_sources.Keys.OrderBy(source => source.RomOffset).ThenBy(source => source.Bytes)
+            .ToArray());
 
         Source Register(byte bank, int address, int length)
         {
             var offset = bank * 16384 + address - (bank == 0 ? 0 : 0x4000);
             var bytes = rom.AsSpan(offset, length).ToArray();
-            var source = new Source(bank, (ushort)address, offset, length, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+            var source = new Source(bank, (ushort)address, offset, length,
+                Convert.ToHexStringLower(SHA256.HashData(bytes)));
             _sources.TryAdd(source, bytes);
             return source;
         }
@@ -163,16 +182,49 @@ public sealed class GbcThps1SpriteProgramCatalog
         token.ThrowIfCancellationRequested();
         if (rom.Length != 1048576) throw new InvalidDataException("Unsupported THPS1 cartridge size");
         var copy = rom.ToArray();
-        if (!GbcThps1SpriteCatalog.IsSupported(copy)) throw new InvalidDataException("Unverified THPS1 cartridge identity");
-        return new(copy, token);
+        if (!GbcThps1SpriteCatalog.IsSupported(copy))
+            throw new InvalidDataException("Unverified THPS1 cartridge identity");
+        return new GbcThps1SpriteProgramCatalog(copy, token);
     }
-    public Command GetCommand(ushort address) => _commands.TryGetValue(address, out var command) ? command
-        : throw new InvalidDataException("THPS1 program address is not a source command boundary");
+
+    public Command GetCommand(ushort address)
+    {
+        return _commands.TryGetValue(address, out var command)
+            ? command
+            : throw new InvalidDataException("THPS1 program address is not a source command boundary");
+    }
+
     public byte[] ReadSource(Source source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return _sources.TryGetValue(source, out var bytes) ? (byte[])bytes.Clone()
+        return _sources.TryGetValue(source, out var bytes)
+            ? (byte[])bytes.Clone()
             : throw new ArgumentException("Source does not belong to the THPS1 program catalog", nameof(source));
     }
-    private static ushort Word(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(bytes[offset..]);
+
+    private static ushort Word(ReadOnlySpan<byte> bytes, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(bytes[offset..]);
+    }
+
+    public sealed record Source(byte Bank, ushort Address, int RomOffset, int Bytes, string Sha256);
+
+    public sealed record Handler(byte Opcode, string Name, int OperandBytes, ushort Address, bool Used);
+
+    public sealed record Command(ushort Address, byte Opcode, string Name, Source Source);
+
+    public sealed record Edge(ushort Source, ushort Target);
+
+    public sealed record LoopEdge(ushort Source, ushort Target, byte Remaining);
+
+    public sealed record Program(
+        int Index,
+        Source Pointer,
+        ushort Address,
+        string ControlOutcome,
+        IReadOnlyList<ushort> ControlCommands,
+        IReadOnlyList<LoopEdge> DynamicEdges)
+    {
+        public bool IsNull => Address == 0;
+    }
 }

@@ -86,10 +86,10 @@ public static class N64AudioInspectCommand
             return 0;
         }
         catch (Exception ex) when (ex is InvalidDataException
-                                      or IOException
-                                      or UnauthorizedAccessException
-                                      or ArgumentException
-                                      or NotSupportedException)
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -97,10 +97,13 @@ public static class N64AudioInspectCommand
     }
 
     internal static N64SoundToolsInputSources ResolveSources(string input, string? wavePath)
-        => N64SoundToolsInputResolver.Resolve(input, wavePath);
+    {
+        return N64SoundToolsInputResolver.Resolve(input, wavePath);
+    }
 
     internal static N64SoundToolsInputSources SelectCarvedPair(
         IReadOnlyList<N64AssetCarver.CarvedAsset> assets)
-        => N64SoundToolsInputResolver.SelectCarvedPair(assets);
-
+    {
+        return N64SoundToolsInputResolver.SelectCarvedPair(assets);
+    }
 }

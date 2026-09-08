@@ -92,10 +92,12 @@ public readonly record struct CapturedView(
         return true;
     }
 
-    private static string? ReadString(JsonElement pose, string name) =>
-        pose.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+    private static string? ReadString(JsonElement pose, string name)
+    {
+        return pose.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
+    }
 
     private static bool TryReadFloat(JsonElement pose, string name, out float result)
     {

@@ -1,6 +1,5 @@
-using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
-using NeversoftMultitool.Tests.Helpers;
+using NeversoftMultitool.Core.Formats.Qb;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.RenderWare;
@@ -64,12 +63,14 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
     {
         var qb = BuildManifest(
             [Master("Level", "Load_Level")],
-            [Script("Load_Level",
-                If("InNetGame"),
-                Geometry("One", "Multiplayer_Sky"),
-                Else(),
-                Geometry("One", ""),
-                EndIf())]);
+            [
+                Script("Load_Level",
+                    If("InNetGame"),
+                    Geometry("One", "Multiplayer_Sky"),
+                    Else(),
+                    Geometry("One", ""),
+                    EndIf())
+            ]);
 
         Assert.True(Thps3Ps2LevelManifest.TryParse(qb, out var entries));
         Assert.Null(Assert.Single(entries).SkyAssetPath);
@@ -80,12 +81,14 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
     {
         var qb = BuildManifest(
             [Master("Level", "Load_Level")],
-            [Script("Load_Level",
-                If("IsCareerMode"),
-                Geometry("One", "Sky_A"),
-                Else(),
-                Geometry("One", "Sky_B"),
-                EndIf())]);
+            [
+                Script("Load_Level",
+                    If("IsCareerMode"),
+                    Geometry("One", "Sky_A"),
+                    Else(),
+                    Geometry("One", "Sky_B"),
+                    EndIf())
+            ]);
 
         Assert.False(Thps3Ps2LevelManifest.TryParse(qb, out _));
     }
@@ -95,12 +98,14 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
     {
         var qb = BuildManifest(
             [Master("Level", "Load_Level")],
-            [Script("Load_Level",
-                If(),
-                Geometry("One", "Multiplayer_Sky"),
-                ElseIf("IsCareerMode"),
-                Geometry("One", "Career_Sky"),
-                EndIf())]);
+            [
+                Script("Load_Level",
+                    If(),
+                    Geometry("One", "Multiplayer_Sky"),
+                    ElseIf("IsCareerMode"),
+                    Geometry("One", "Career_Sky"),
+                    EndIf())
+            ]);
 
         Assert.False(Thps3Ps2LevelManifest.TryParse(qb, out _));
     }
@@ -116,30 +121,30 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
 
         var expected = new Dictionary<string, (string Main, string? Sky, uint? Background)>
             (StringComparer.OrdinalIgnoreCase)
-        {
-            ["Foundry"] = ("Foun", null, 0x000000),
-            ["Canada"] = ("Can", "Can_Sky", 0xA7AFC5),
-            ["Rio"] = ("Rio", "Rio_Sky", 0x646EC8),
-            ["Suburbia"] = ("Sub", "Sub_Sky", 0x505050),
-            ["Airport"] = ("Ap", "Ap_Sky", null),
-            ["Skater Island"] = ("SI", "SI_Sky", 0x3787C8),
-            ["Los Angeles"] = ("La", "La_Sky", 0x000000),
-            ["Tokyo"] = ("Tok", "Tok_Sky", 0x000000),
-            ["Cruise Ship"] = ("Shp", "Shp_Sky", 0x0064FF),
-            ["Warehouse"] = ("Ware", null, null),
-            ["Burnside"] = ("Burn", "Burn_Sky", 0x808080),
-            ["Roswell"] = ("Ros", "Ros_Sky", 0x000000),
-            ["Tutorials"] = ("Tut", "Sk3Ed_Bch_Sky", 0x808080)
-        };
+            {
+                ["Foundry"] = ("Foun", null, 0x000000),
+                ["Canada"] = ("Can", "Can_Sky", 0xA7AFC5),
+                ["Rio"] = ("Rio", "Rio_Sky", 0x646EC8),
+                ["Suburbia"] = ("Sub", "Sub_Sky", 0x505050),
+                ["Airport"] = ("Ap", "Ap_Sky", null),
+                ["Skater Island"] = ("SI", "SI_Sky", 0x3787C8),
+                ["Los Angeles"] = ("La", "La_Sky", 0x000000),
+                ["Tokyo"] = ("Tok", "Tok_Sky", 0x000000),
+                ["Cruise Ship"] = ("Shp", "Shp_Sky", 0x0064FF),
+                ["Warehouse"] = ("Ware", null, null),
+                ["Burnside"] = ("Burn", "Burn_Sky", 0x808080),
+                ["Roswell"] = ("Ros", "Ros_Sky", 0x000000),
+                ["Tutorials"] = ("Tut", "Sk3Ed_Bch_Sky", 0x808080)
+            };
 
         Assert.Equal(expected.Keys.Order(StringComparer.OrdinalIgnoreCase),
             entries.Select(static entry => entry.DisplayName).Order(StringComparer.OrdinalIgnoreCase));
         foreach (var entry in entries)
         {
             var value = expected[entry.DisplayName];
-            Assert.Equal($"Levels/{value.Main}/{value.Main}.bsp", entry.LevelAssetPath, ignoreCase: true);
+            Assert.Equal($"Levels/{value.Main}/{value.Main}.bsp", entry.LevelAssetPath, true);
             Assert.Equal(value.Sky == null ? null : $"Levels/{value.Sky}/{value.Sky}.bsp",
-                entry.SkyAssetPath, ignoreCase: true);
+                entry.SkyAssetPath, true);
             Assert.Equal(value.Background, entry.BackgroundColor);
         }
 
@@ -168,7 +173,7 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
         Assert.All(resolved, static item =>
         {
             Assert.NotNull(item.Value);
-            Assert.Equal(Path.GetFullPath(item.Path), Path.GetFullPath(item.Value!.LevelBspPath), ignoreCase: true);
+            Assert.Equal(Path.GetFullPath(item.Path), Path.GetFullPath(item.Value!.LevelBspPath), true);
             if (item.Value.SkyBspPath != null)
                 Assert.True(File.Exists(item.Value.SkyBspPath));
         });
@@ -217,38 +222,17 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
         return candidates.Length == 1 ? candidates[0] : null;
     }
 
-    private static string FindExactRuntimeAsset(string preRoot, string directory, string fileName) =>
-        Directory.EnumerateFiles(preRoot, fileName, SearchOption.AllDirectories)
+    private static string FindExactRuntimeAsset(string preRoot, string directory, string fileName)
+    {
+        return Directory.EnumerateFiles(preRoot, fileName, SearchOption.AllDirectories)
             .Single(path => path.Replace('\\', '/').EndsWith(
                 $"/Levels/{directory}/{fileName}", StringComparison.OrdinalIgnoreCase));
+    }
 
     private static void CopyFile(string source, string destination)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         File.Copy(source, destination);
-    }
-
-    private sealed class TempDirectory : IDisposable
-    {
-        internal TempDirectory()
-        {
-            Path = Directory.CreateTempSubdirectory("nmt-thps3-manifest-").FullName;
-        }
-
-        internal string Path { get; }
-
-        public void Dispose()
-        {
-            try
-            {
-                if (Directory.Exists(Path))
-                    Directory.Delete(Path, recursive: true);
-            }
-            catch
-            {
-                // Test cleanup is best-effort.
-            }
-        }
     }
 
     private static QbFile BuildManifest(
@@ -298,38 +282,99 @@ public sealed class Thps3Ps2LevelManifestTests(TestPaths paths)
             tokens.AddRange(statement);
             tokens.Add(Line());
         }
+
         tokens.Add(Token(QbTokenType.KeywordEndScript));
         return tokens;
     }
 
-    private static IReadOnlyList<QbToken> Geometry(string main, string sky) =>
-    [
-        Name("loadlevelgeometry"),
-        Name("level"), Token(QbTokenType.Equals), String($"Levels\\{main}\\{main}.bsp"),
-        Name("Sky"), Token(QbTokenType.Equals), String(sky.Length == 0 ? "" : $"Levels\\{sky}\\{sky}.bsp"),
-        Name("Pre_set"), Token(QbTokenType.Equals), String(main)
-    ];
+    private static IReadOnlyList<QbToken> Geometry(string main, string sky)
+    {
+        return
+        [
+            Name("loadlevelgeometry"),
+            Name("level"), Token(QbTokenType.Equals), String($"Levels\\{main}\\{main}.bsp"),
+            Name("Sky"), Token(QbTokenType.Equals), String(sky.Length == 0 ? "" : $"Levels\\{sky}\\{sky}.bsp"),
+            Name("Pre_set"), Token(QbTokenType.Equals), String(main)
+        ];
+    }
 
-    private static IReadOnlyList<QbToken> Background(int r, int g, int b) =>
-    [
-        Name("SetBackgroundColor"), Token(QbTokenType.StartStruct),
-        Name("r"), Token(QbTokenType.Equals), Integer(r),
-        Name("g"), Token(QbTokenType.Equals), Integer(g),
-        Name("b"), Token(QbTokenType.Equals), Integer(b),
-        Token(QbTokenType.EndStruct)
-    ];
+    private static IReadOnlyList<QbToken> Background(int r, int g, int b)
+    {
+        return
+        [
+            Name("SetBackgroundColor"), Token(QbTokenType.StartStruct),
+            Name("r"), Token(QbTokenType.Equals), Integer(r),
+            Name("g"), Token(QbTokenType.Equals), Integer(g),
+            Name("b"), Token(QbTokenType.Equals), Integer(b),
+            Token(QbTokenType.EndStruct)
+        ];
+    }
 
-    private static IReadOnlyList<QbToken> If(string predicate = "InMultiPlayerGame") =>
-        [Token(QbTokenType.KeywordIf), Name(predicate)];
+    private static IReadOnlyList<QbToken> If(string predicate = "InMultiPlayerGame")
+    {
+        return [Token(QbTokenType.KeywordIf), Name(predicate)];
+    }
 
-    private static IReadOnlyList<QbToken> Else() => [Token(QbTokenType.KeywordElse)];
-    private static IReadOnlyList<QbToken> ElseIf(string predicate) =>
-        [Token(QbTokenType.KeywordElseIf), Name(predicate)];
-    private static IReadOnlyList<QbToken> EndIf() => [Token(QbTokenType.KeywordEndIf)];
-    private static QbToken Name(string value) =>
-        new() { Type = QbTokenType.Name, NameChecksum = QbChecksum.HashLower(value) };
-    private static QbToken String(string value) => new() { Type = QbTokenType.String, StringValue = value };
-    private static QbToken Integer(int value) => new() { Type = QbTokenType.Integer, IntValue = value };
-    private static QbToken Line() => new() { Type = QbTokenType.EndOfLineNumber, IntValue = 1 };
-    private static QbToken Token(QbTokenType type) => new() { Type = type };
+    private static IReadOnlyList<QbToken> Else()
+    {
+        return [Token(QbTokenType.KeywordElse)];
+    }
+
+    private static IReadOnlyList<QbToken> ElseIf(string predicate)
+    {
+        return [Token(QbTokenType.KeywordElseIf), Name(predicate)];
+    }
+
+    private static IReadOnlyList<QbToken> EndIf()
+    {
+        return [Token(QbTokenType.KeywordEndIf)];
+    }
+
+    private static QbToken Name(string value)
+    {
+        return new QbToken { Type = QbTokenType.Name, NameChecksum = QbChecksum.HashLower(value) };
+    }
+
+    private static QbToken String(string value)
+    {
+        return new QbToken { Type = QbTokenType.String, StringValue = value };
+    }
+
+    private static QbToken Integer(int value)
+    {
+        return new QbToken { Type = QbTokenType.Integer, IntValue = value };
+    }
+
+    private static QbToken Line()
+    {
+        return new QbToken { Type = QbTokenType.EndOfLineNumber, IntValue = 1 };
+    }
+
+    private static QbToken Token(QbTokenType type)
+    {
+        return new QbToken { Type = type };
+    }
+
+    private sealed class TempDirectory : IDisposable
+    {
+        internal TempDirectory()
+        {
+            Path = Directory.CreateTempSubdirectory("nmt-thps3-manifest-").FullName;
+        }
+
+        internal string Path { get; }
+
+        public void Dispose()
+        {
+            try
+            {
+                if (Directory.Exists(Path))
+                    Directory.Delete(Path, true);
+            }
+            catch
+            {
+                // Test cleanup is best-effort.
+            }
+        }
+    }
 }

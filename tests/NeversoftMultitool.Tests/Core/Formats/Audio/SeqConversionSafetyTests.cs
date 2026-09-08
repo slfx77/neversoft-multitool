@@ -84,6 +84,7 @@ public sealed class SeqConversionSafetyTests
             AssertFailure(result);
             Assert.Equal("Malformed PSY-Q SEQ (pQES) event stream", result.ErrorMessage);
         }
+
         Assert.Equal(0, source.CompanionReads);
         Assert.Equal(0, source.CompanionResolutions);
         Assert.Equal(0, source.SourceReads);
@@ -150,7 +151,8 @@ public sealed class SeqConversionSafetyTests
         var result = SeqExtractor.ConvertToWav(seq, vab, "protected", scratch.Path);
 
         AssertFailure(result);
-        Assert.Contains(oversize ? "RIFF size limit" : "Malformed PSY-Q SEQ", result.ErrorMessage!, StringComparison.Ordinal);
+        Assert.Contains(oversize ? "RIFF size limit" : "Malformed PSY-Q SEQ", result.ErrorMessage!,
+            StringComparison.Ordinal);
         Assert.Equal(originalWave, File.ReadAllBytes(output));
         Assert.Equal(output, Assert.Single(Directory.GetFiles(scratch.Path)));
         Assert.Equal(originalSeq, seq);
@@ -323,8 +325,10 @@ public sealed class SeqConversionSafetyTests
         Assert.False(string.IsNullOrWhiteSpace(result.ErrorMessage));
     }
 
-    private static void AssertNoTemporaryFiles(string directory) =>
+    private static void AssertNoTemporaryFiles(string directory)
+    {
         Assert.Empty(Directory.GetFiles(directory, "*.tmp", SearchOption.AllDirectories));
+    }
 
     private static string WriteExistingWave(string directory)
     {
@@ -333,23 +337,32 @@ public sealed class SeqConversionSafetyTests
         return path;
     }
 
-    private static byte[] BuildSong() => WithEvents(
-        [0, 0x90, 60, 127, 48, 0x80, 60, 0, 0, 0xFF, 0x2F, 0]);
-
-    private static byte[] MalformedSong(int variant) => WithEvents(variant switch
+    private static byte[] BuildSong()
     {
-        0 => [0, 0x90, 60, 127], // Missing EOT despite valid recognition header.
-        1 => [0, 0x90, 60, 128, 0, 0xFF, 0x2F, 0],
-        2 => [0, 0xFF, 0x51, 3, 0, 0, 0, 0, 0xFF, 0x2F, 0],
-        _ => [0, 0xFF, 0x2F, 1, 0]
-    });
+        return WithEvents(
+            [0, 0x90, 60, 127, 48, 0x80, 60, 0, 0, 0xFF, 0x2F, 0]);
+    }
 
-    private static byte[] WithEvents(byte[] events) =>
-    [
-        (byte)'p', (byte)'Q', (byte)'E', (byte)'S', 0, 0, 0, 1,
-        0x01, 0xE0, 0x07, 0xA1, 0x20, 4, 2,
-        .. events
-    ];
+    private static byte[] MalformedSong(int variant)
+    {
+        return WithEvents(variant switch
+        {
+            0 => [0, 0x90, 60, 127], // Missing EOT despite valid recognition header.
+            1 => [0, 0x90, 60, 128, 0, 0xFF, 0x2F, 0],
+            2 => [0, 0xFF, 0x51, 3, 0, 0, 0, 0, 0xFF, 0x2F, 0],
+            _ => [0, 0xFF, 0x2F, 1, 0]
+        });
+    }
+
+    private static byte[] WithEvents(byte[] events)
+    {
+        return
+        [
+            (byte)'p', (byte)'Q', (byte)'E', (byte)'S', 0, 0, 0, 1,
+            0x01, 0xE0, 0x07, 0xA1, 0x20, 4, 2,
+            .. events
+        ];
+    }
 
     private static byte[] BuildBank()
     {
@@ -386,11 +399,13 @@ public sealed class SeqConversionSafetyTests
         public int CompanionResolutions { get; private set; }
         public override string DisplayName => "synthetic.jar::audio/Song.SEQ";
         public override string EntryName => "Song.SEQ";
+
         public override byte[] ReadBytes()
         {
             SourceReads++;
             throw new InvalidOperationException("Converter must use the supplied SEQ bytes");
         }
+
         public override string? TryResolveCompanionPath(string nameWithExtension)
         {
             CompanionResolutions++;
@@ -398,6 +413,7 @@ public sealed class SeqConversionSafetyTests
             Assert.Equal("Song.vab", nameWithExtension);
             return null;
         }
+
         public override byte[]? TryReadCompanion(string nameWithExtension)
         {
             CompanionReads++;
@@ -406,21 +422,28 @@ public sealed class SeqConversionSafetyTests
             afterRead?.Invoke();
             return bank;
         }
-        public override bool CompanionExists(string nameWithExtension) =>
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
             throw new InvalidOperationException("Unexpected separate companion existence probe");
+        }
+
         public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) =>
+            IReadOnlyList<string>? subdirs = null)
+        {
             throw new InvalidOperationException("Unexpected broader companion lookup");
+        }
     }
 
     private sealed class ScratchDirectory : IDisposable
     {
         private readonly string _outputRoot;
-        public string Path { get; }
 
         public ScratchDirectory()
         {
-            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory);
+                 directory != null;
+                 directory = directory.Parent)
             {
                 if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
@@ -428,7 +451,18 @@ public sealed class SeqConversionSafetyTests
                 Directory.CreateDirectory(Path);
                 return;
             }
+
             throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
+        }
+
+        public string Path { get; }
+
+        public void Dispose()
+        {
+            var target = System.IO.Path.GetFullPath(Path);
+            Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
+            Assert.StartsWith("seq-conversion-safety-", System.IO.Path.GetFileName(target));
+            if (Directory.Exists(target)) Directory.Delete(target, true);
         }
 
         public string Write(string name, byte[] bytes)
@@ -436,14 +470,6 @@ public sealed class SeqConversionSafetyTests
             var path = System.IO.Path.Combine(Path, name);
             File.WriteAllBytes(path, bytes);
             return path;
-        }
-
-        public void Dispose()
-        {
-            var target = System.IO.Path.GetFullPath(Path);
-            Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
-            Assert.StartsWith("seq-conversion-safety-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
         }
     }
 }

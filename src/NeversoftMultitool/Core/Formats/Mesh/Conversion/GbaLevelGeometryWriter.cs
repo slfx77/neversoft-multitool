@@ -1,7 +1,6 @@
 ﻿using System.Numerics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
-using NeversoftMultitool.Core.Formats.Texture.Gba;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -12,30 +11,34 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     pre-baked isometric art applied as the texture. THPS3 functions that depend
 ///     on unavailable live scene state are evaluated with the documented
 ///     deterministic empty-scene contribution.
-///
-///     <para>For THPS2, the texture mapping is the engine's own art transform: each surface
-///     point <c>(wx, wy, z)</c> samples the art pixel the game draws it with —
-///     <c>artX = X0 + 16(wy − wx)</c>, <c>artY = Y0 + 8(wx + wy) − 16z</c>, the
-///     per-level origin being the ROM field at the record's <c>+0x64/+0x68</c>. The
-///     projection is the iso view direction, so front-facing surfaces are textured
-///     exactly; surfaces the iso view grazes (steep walls parallel to the view)
-///     stretch their art strip, which is the honest limit of a single pre-rendered
-///     view. THPS3 and THPS4 store their origins too — in a table after THPS3's
-///     level records and in THPS4's per-slot records (see
-///     <see cref="GbaLevelArtProjection" />) — so they register exactly as well;
-///     THUG, THUG2 and Sk8land keep no such field in their THUMB code, so their
-///     projected collision bounds are centred on the art canvas. Vertical skirts
-///     between cells make ledges and walls solid.</para>
-///
-///     <para>The one-cell out-of-bounds kill-wall ring (base height above
-///     <see cref="GbaCollisionRenderer.OutOfBoundsHeight" />) is omitted, exactly as
-///     in the 2D renders — drawing a 34-unit wall around the playfield would
-///     entomb it. Materials are unlit: the art carries the game's baked shading.</para>
+///     <para>
+///         For THPS2, the texture mapping is the engine's own art transform: each surface
+///         point <c>(wx, wy, z)</c> samples the art pixel the game draws it with —
+///         <c>artX = X0 + 16(wy − wx)</c>, <c>artY = Y0 + 8(wx + wy) − 16z</c>, the
+///         per-level origin being the ROM field at the record's <c>+0x64/+0x68</c>. The
+///         projection is the iso view direction, so front-facing surfaces are textured
+///         exactly; surfaces the iso view grazes (steep walls parallel to the view)
+///         stretch their art strip, which is the honest limit of a single pre-rendered
+///         view. THPS3 and THPS4 store their origins too — in a table after THPS3's
+///         level records and in THPS4's per-slot records (see
+///         <see cref="GbaLevelArtProjection" />) — so they register exactly as well;
+///         THUG, THUG2 and Sk8land keep no such field in their THUMB code, so their
+///         projected collision bounds are centred on the art canvas. Vertical skirts
+///         between cells make ledges and walls solid.
+///     </para>
+///     <para>
+///         The one-cell out-of-bounds kill-wall ring (base height above
+///         <see cref="GbaCollisionRenderer.OutOfBoundsHeight" />) is omitted, exactly as
+///         in the 2D renders — drawing a 34-unit wall around the playfield would
+///         entomb it. Materials are unlit: the art carries the game's baked shading.
+///     </para>
 /// </summary>
 internal static class GbaLevelGeometryWriter
 {
-    /// <summary>World-unit → GLB-unit scale (16 GLB units per world unit puts the
-    ///     texture at roughly one texel per GLB unit and levels at PSX-like extents).</summary>
+    /// <summary>
+    ///     World-unit → GLB-unit scale (16 GLB units per world unit puts the
+    ///     texture at roughly one texel per GLB unit and levels at PSX-like extents).
+    /// </summary>
     public const float Scale = 16f;
 
     /// <summary>
@@ -55,6 +58,7 @@ internal static class GbaLevelGeometryWriter
 
     /// <summary>Visibility-group id for the out-of-bounds ring.</summary>
     public const string BoundaryGroupId = "gba-level-boundary";
+
     private const double Fixed = 4096.0;
 
     public static void Populate(
@@ -227,10 +231,26 @@ internal static class GbaLevelGeometryWriter
                 for (var t = 0; t < Sub; t++)
                 {
                     (int I, int J) ea, eb;
-                    if (dx == 1) { ea = (Sub, t); eb = (Sub, t + 1); }
-                    else if (dx == -1) { ea = (0, t + 1); eb = (0, t); }
-                    else if (dy == 1) { ea = (t + 1, Sub); eb = (t, Sub); }
-                    else { ea = (t, 0); eb = (t + 1, 0); }
+                    if (dx == 1)
+                    {
+                        ea = (Sub, t);
+                        eb = (Sub, t + 1);
+                    }
+                    else if (dx == -1)
+                    {
+                        ea = (0, t + 1);
+                        eb = (0, t);
+                    }
+                    else if (dy == 1)
+                    {
+                        ea = (t + 1, Sub);
+                        eb = (t, Sub);
+                    }
+                    else
+                    {
+                        ea = (t, 0);
+                        eb = (t + 1, 0);
+                    }
 
                     var hi1 = values[ea.J * step + ea.I];
                     var hi2 = values[eb.J * step + eb.I];
@@ -277,7 +297,8 @@ internal static class GbaLevelGeometryWriter
                         || !visibilityOverrides.TryGetValue(GbaRailGeometryWriter.GroupId, out var railsOn)
                         || railsOn;
         var showConditionalRails = visibilityOverrides != null
-                                   && visibilityOverrides.TryGetValue(GbaLaterRailGeometryWriter.ConditionalGroupId, out var conditionalOn)
+                                   && visibilityOverrides.TryGetValue(GbaLaterRailGeometryWriter.ConditionalGroupId,
+                                       out var conditionalOn)
                                    && conditionalOn;
 
         // The entity table is THPS2's, and so is the concrete grid that can answer a
@@ -403,7 +424,11 @@ internal static class GbaLevelGeometryWriter
         if (normal.Y < 0)
             normal = -normal;
 
-        ModelVertex With(ModelVertex vtx) => vtx with { Normal = normal };
+        ModelVertex With(ModelVertex vtx)
+        {
+            return vtx with { Normal = normal };
+        }
+
         ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, With(a), With(b), With(c));
         ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, With(a), With(c), With(d));
     }

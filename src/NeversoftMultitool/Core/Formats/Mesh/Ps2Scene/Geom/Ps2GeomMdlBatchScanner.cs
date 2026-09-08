@@ -51,7 +51,6 @@ internal static class Ps2GeomMdlBatchScanner
     ///     Find the audited compact THAW prop layouts whose VIF data is split across
     ///     contiguous DMA source chains. A whole-file VIF walk cannot safely cross the DMA
     ///     tags between those chains.
-    ///
     ///     The ordinary ID=6 / OFFSET / STCYCL chain grammar is widespread (including
     ///     cutscene frames and mission MDLs), so it is not sufficient to opt a file into
     ///     this path. Keep this deliberately limited to the proven prop layouts:

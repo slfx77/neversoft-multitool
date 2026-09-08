@@ -24,8 +24,10 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
         return (rom, GbaDhjModel.FindModels(rom));
     }
 
-    private static string Sha(ReadOnlySpan<byte> bytes) =>
-        Convert.ToHexStringLower(SHA256.HashData(bytes));
+    private static string Sha(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 
     [Fact]
     public void EverySkinClosesOnOnePaletteAndOnePageAndAShuffledPayloadClosesOnNone()
@@ -163,7 +165,7 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
             var before = unbound;
             foreach (var face in GbaDhjModel.ReadFaces(rom, model))
             {
-                var (kind, value) = GbaDhjModelGeometryWriter.MaterialKeyOf(face, hasSkin: true);
+                var (kind, value) = GbaDhjModelGeometryWriter.MaterialKeyOf(face, true);
                 switch (kind)
                 {
                     case 1:
@@ -193,7 +195,7 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
         // Without a skin every face keeps its authored group, which is what the
         // export falls back to when the pairing does not close.
         Assert.All(GbaDhjModel.ReadFaces(rom, models[0]), face =>
-            Assert.Equal((0, face.Group), GbaDhjModelGeometryWriter.MaterialKeyOf(face, hasSkin: false)));
+            Assert.Equal((0, face.Group), GbaDhjModelGeometryWriter.MaterialKeyOf(face, false)));
     }
 
     /// <summary>

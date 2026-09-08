@@ -19,29 +19,32 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
     private const string SpiderManN64Rom = "Spider-Man (USA).z64";
 
     public static TheoryData<string, string, int, int, int, int, int, int, int, int, string>
-        CueCorpusExpectations() => new()
+        CueCorpusExpectations()
     {
+        return new TheoryData<string, string, int, int, int, int, int, int, int, int, string>
         {
-            Thps1N64Build, Thps1N64Rom,
-            2_176, 0, 0, 0, 0, 0, 0, 0,
-            "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
-        },
-        {
-            Thps2N64Build, Thps2N64Rom,
-            3_995, 14, 671, 10_792, 32, 65, 497, 174,
-            "BDCE333142A7AEB912444F74802F3A475BBE8CEE943F54683DF4DDCC00BE96EF"
-        },
-        {
-            Thps3N64Build, Thps3N64Rom,
-            3_346, 14, 572, 9_208, 32, 54, 372, 200,
-            "0E934D22BA9FF7D7F569E016DE7CCF033D35C333116893F240EA1094B66B0A0C"
-        },
-        {
-            SpiderManN64Build, SpiderManN64Rom,
-            4_347, 55, 1_929, 31_084, 7, 53, 1_765, 164,
-            "8030C60E9EDB23D4AC411EEEEEAC7EE882C0A4ED401BD8D8F9EB5F8FF6F6FEEA"
-        }
-    };
+            {
+                Thps1N64Build, Thps1N64Rom,
+                2_176, 0, 0, 0, 0, 0, 0, 0,
+                "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+            },
+            {
+                Thps2N64Build, Thps2N64Rom,
+                3_995, 14, 671, 10_792, 32, 65, 497, 174,
+                "BDCE333142A7AEB912444F74802F3A475BBE8CEE943F54683DF4DDCC00BE96EF"
+            },
+            {
+                Thps3N64Build, Thps3N64Rom,
+                3_346, 14, 572, 9_208, 32, 54, 372, 200,
+                "0E934D22BA9FF7D7F569E016DE7CCF033D35C333116893F240EA1094B66B0A0C"
+            },
+            {
+                SpiderManN64Build, SpiderManN64Rom,
+                4_347, 55, 1_929, 31_084, 7, 53, 1_765, 164,
+                "8030C60E9EDB23D4AC411EEEEEAC7EE882C0A4ED401BD8D8F9EB5F8FF6F6FEEA"
+            }
+        };
+    }
 
     [Fact]
     public void Parse_ExactBigEndianRecordsAndTerminator_PreservesEveryRawByte()
@@ -226,8 +229,9 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
 
         N64CompiledSfxAliasMap BuildMap(
             IReadOnlyDictionary<N64CompiledSfxCueContextKey, N64CompiledSfxCueContextResolution>
-                contexts) =>
-            new(
+                contexts)
+        {
+            return new N64CompiledSfxAliasMap(
                 "synthetic build",
                 new string('A', 64),
                 0,
@@ -250,6 +254,7 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
                 dynamicRules,
                 new Dictionary<uint, N64CompiledSfxDynamicTargetRule>(),
                 [0, ushort.MaxValue]);
+        }
 
         var globalMap = BuildMap(new Dictionary<
             N64CompiledSfxCueContextKey,
@@ -263,8 +268,8 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
             "game.z64",
             N64SfxCueBankJsonExporter.StrictRomStructuralScanSelection,
             sources,
-            compiledAliasMap: null,
-            effectBankBinding: effectBankBinding));
+            null,
+            effectBankBinding));
 
         using (var global = JsonDocument.Parse(N64SfxCueBankJsonExporter.Serialize(
                    "game.z64",

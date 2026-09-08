@@ -11,7 +11,8 @@ internal static class N64SoundToolsInputResolver
         if (classification == "N64 ROM")
         {
             if (!string.IsNullOrWhiteSpace(wavePath))
-                throw new InvalidDataException("--wave is not accepted for a ROM input; the unique carved PTR/WBK pair is used");
+                throw new InvalidDataException(
+                    "--wave is not accepted for a ROM input; the unique carved PTR/WBK pair is used");
 
             var rom = File.ReadAllBytes(input);
             if (!N64AssetCarver.TryCarve(rom, out var assets))
@@ -41,9 +42,3 @@ internal static class N64SoundToolsInputResolver
             sources.PointerData, sources.WaveData, sources.PointerSource, sources.WaveSource);
     }
 }
-
-internal sealed record N64SoundToolsInputSources(
-    byte[] PointerData,
-    byte[] WaveData,
-    string PointerSource,
-    string WaveSource);

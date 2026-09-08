@@ -6,8 +6,21 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Skeleton;
 
 public sealed class LegacySkeletonBindValidationTests
 {
-    public enum ParserRoute { StandaloneThug, CutsceneThug, Ps2 }
-    public enum InvalidTransform { SingularQuaternion, QuaternionOverflow, HierarchyOverflow, ForwardParent, SelfParent }
+    public enum InvalidTransform
+    {
+        SingularQuaternion,
+        QuaternionOverflow,
+        HierarchyOverflow,
+        ForwardParent,
+        SelfParent
+    }
+
+    public enum ParserRoute
+    {
+        StandaloneThug,
+        CutsceneThug,
+        Ps2
+    }
 
     public static IEnumerable<object[]> InvalidCases()
     {
@@ -101,6 +114,7 @@ public sealed class LegacySkeletonBindValidationTests
             Assert.True(SkeletonFile.TryParseCutsceneThugFormat(data, out var skeleton));
             return skeleton;
         }
+
         return SkeletonFile.Parse(data);
     }
 
@@ -115,6 +129,7 @@ public sealed class LegacySkeletonBindValidationTests
             BinaryPrimitives.WriteUInt32LittleEndian(data, 0x222756D5u);
             offset = 4;
         }
+
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), 2);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(offset + 8), count);
         for (var index = 0; index < count; index++)
@@ -134,6 +149,7 @@ public sealed class LegacySkeletonBindValidationTests
             BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(pose + 24), t.Z);
             BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(pose + 28), 1);
         }
+
         return data;
     }
 }

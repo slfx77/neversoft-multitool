@@ -1,15 +1,16 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>
-/// Reconstructs audited constant byte-array initializers without executing
-/// Java. Complete class SHA gates keep absolute Code offsets unambiguous;
-/// unknown builds are explicitly unsupported, never heuristically scanned.
+///     Reconstructs audited constant byte-array initializers without executing
+///     Java. Complete class SHA gates keep absolute Code offsets unambiguous;
+///     unknown builds are explicitly unsupported, never heuristically scanned.
 /// </summary>
-public sealed record ThugGameMidletEmbeddedAudio(string SourceSha256, string Profile,
+public sealed record ThugGameMidletEmbeddedAudio(
+    string SourceSha256,
+    string Profile,
     IReadOnlyList<ThugGameMidletEmbeddedTone> Tones)
 {
     public const string NokiaClassSha256 = "c79f5e88c6dd6e0da3b7a6193eda852b04bab8fb65d4ba9742398b33f89de5c7";
@@ -23,9 +24,11 @@ public sealed record ThugGameMidletEmbeddedAudio(string SourceSha256, string Pro
             throw new InvalidDataException("GameMIDlet embedded-audio class exceeds one MiB.");
         var hash = Convert.ToHexStringLower(SHA256.HashData(classBytes));
         if (hash == MidiClassSha256)
-            return new ThugGameMidletEmbeddedAudio(hash, "GameMIDlet 1.53: loose MIDI resources; no embedded Nokia tones", []);
+            return new ThugGameMidletEmbeddedAudio(hash,
+                "GameMIDlet 1.53: loose MIDI resources; no embedded Nokia tones", []);
         if (hash != NokiaClassSha256)
-            throw new NotSupportedException("Embedded GameMIDlet audio requires an audited 1.53 or 1.68.0 h.class SHA-256.");
+            throw new NotSupportedException(
+                "Embedded GameMIDlet audio requires an audited 1.53 or 1.68.0 h.class SHA-256.");
         var entries = new (string Field, int Start, int End, int Reference, int[] Cues)[]
         {
             ("db", 335, 427, 696, [2, 6]),
@@ -40,6 +43,7 @@ public sealed record ThugGameMidletEmbeddedAudio(string SourceSha256, string Pro
             tones.Add(new ThugGameMidletEmbeddedTone(entry.Field, entry.Start, entry.End, offset,
                 entry.Reference, entry.Cues, Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes));
         }
+
         return new ThugGameMidletEmbeddedAudio(hash, "GameMIDlet 1.68.0: Nokia FORMAT_TONE constant arrays", tones);
     }
 
@@ -57,18 +61,28 @@ public sealed record ThugGameMidletEmbeddedAudio(string SourceSha256, string Pro
             if (value is < -128 or > 127 || reader.Byte() != 84) throw Invalid(); // bastore
             bytes[index] = unchecked((byte)value);
         }
+
         if (reader.Byte() != 179 || reader.U16() != fieldReference || !reader.IsEnd) throw Invalid();
         return bytes;
     }
 
-    private static InvalidDataException Invalid() => new("GameMIDlet tone initializer is not an exact bounded constant byte-array assignment.");
+    private static InvalidDataException Invalid()
+    {
+        return new InvalidDataException(
+            "GameMIDlet tone initializer is not an exact bounded constant byte-array assignment.");
+    }
 
     private ref struct ConstantReader(ReadOnlySpan<byte> bytes)
     {
         private readonly ReadOnlySpan<byte> _bytes = bytes;
         private int _position;
         public bool IsEnd => _position == _bytes.Length;
-        public byte Byte() => _position < _bytes.Length ? _bytes[_position++] : throw Invalid();
+
+        public byte Byte()
+        {
+            return _position < _bytes.Length ? _bytes[_position++] : throw Invalid();
+        }
+
         public ushort U16()
         {
             if (_bytes.Length - _position < 2) throw Invalid();
@@ -76,6 +90,7 @@ public sealed record ThugGameMidletEmbeddedAudio(string SourceSha256, string Pro
             _position += 2;
             return value;
         }
+
         public int Integer()
         {
             var opcode = Byte();
@@ -88,14 +103,4 @@ public sealed record ThugGameMidletEmbeddedAudio(string SourceSha256, string Pro
             };
         }
     }
-}
-
-public sealed record ThugGameMidletEmbeddedTone(string Field, int BytecodeOffset, int BytecodeEndExclusive,
-    int ClassFileOffset, int FieldReference, IReadOnlyList<int> CueIds, string Sha256,
-    [property: JsonIgnore] byte[] Bytes)
-{
-    public string FileName => $"embedded_{Field}.ott";
-    public int Length => Bytes.Length;
-    public string Method => "<clinit>()V";
-    public int MethodCodeFileOffset => ThugGameMidletEmbeddedAudio.MethodCodeFileOffset;
 }

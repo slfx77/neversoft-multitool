@@ -30,15 +30,15 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         long Bytes,
         int Bones,
         int Unique)[] LaterBuilds =
-    [
-        (P8X360Build, "*.ske.xen", 429, 3_606_768, 31_726, 142),
-        ("Tony Hawk's Proving Ground (2007-8-30, X360 - Final)",
-            "*.ske.xen", 143, 1_598_452, 14_082, 138),
-        ("Tony Hawk's Project 8 (2006-10-5, PS3 - Final)",
-            "*.ske.ps3", 161, 1_185_840, 10_422, 142),
-        ("Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)",
-            "*.ske.ps3", 2, 2_136, 18, 1)
-    ];
+        [
+            (P8X360Build, "*.ske.xen", 429, 3_606_768, 31_726, 142),
+            ("Tony Hawk's Proving Ground (2007-8-30, X360 - Final)",
+                "*.ske.xen", 143, 1_598_452, 14_082, 138),
+            ("Tony Hawk's Project 8 (2006-10-5, PS3 - Final)",
+                "*.ske.ps3", 161, 1_185_840, 10_422, 142),
+            ("Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)",
+                "*.ske.ps3", 2, 2_136, 18, 1)
+        ];
 
     [CorpusFact]
     public void Corpus_All348ThawXenSkeletonsRouteThroughExactParser()
@@ -189,12 +189,12 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
             var exitCode = SkaCommand.Execute(
                 clipPath,
                 output,
-                verbose: false,
-                skePath: skeletonPath,
-                skinPath: null,
-                texPath: null,
-                sknPath: null,
-                animationSkePath: skeletonPath,
+                false,
+                skeletonPath,
+                null,
+                null,
+                null,
+                skeletonPath,
                 cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(0, exitCode);
 
@@ -208,7 +208,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
-                Directory.Delete(output, recursive: true);
+                Directory.Delete(output, true);
         }
     }
 
@@ -407,20 +407,23 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
 
         MeshImportRequest Request(
             SkaAnimation animation,
-            SkaQbKeyBoneMap map) => new()
+            SkaQbKeyBoneMap map)
         {
-            Source = new FileSystemAssetSource(skinPath),
-            FileName = Path.GetFileName(skinPath),
-            OutputStem = "pro_hawk",
-            SourceKind = ModelSourceKind.XbxScene,
-            PreparedSkeleton = target,
-            PreparedSkeletonSourceName = Path.GetFileName(targetPath),
-            PreparedSkeletonIsExactLaterXen = true,
-            SkaSourceSkeletonSourceName = Path.GetFileName(sourcePath),
-            SkaSourceSkeletonIsExactLaterXen = true,
-            SkaAnimations = [("negative", animation)],
-            SkaQbKeyBoneMap = map
-        };
+            return new MeshImportRequest
+            {
+                Source = new FileSystemAssetSource(skinPath),
+                FileName = Path.GetFileName(skinPath),
+                OutputStem = "pro_hawk",
+                SourceKind = ModelSourceKind.XbxScene,
+                PreparedSkeleton = target,
+                PreparedSkeletonSourceName = Path.GetFileName(targetPath),
+                PreparedSkeletonIsExactLaterXen = true,
+                SkaSourceSkeletonSourceName = Path.GetFileName(sourcePath),
+                SkaSourceSkeletonIsExactLaterXen = true,
+                SkaAnimations = [("negative", animation)],
+                SkaQbKeyBoneMap = map
+            };
+        }
 
         var partialError = Assert.Throws<InvalidDataException>(() =>
             new MeshModelParser().Parse(Request(p8Animation, partialMap)));
@@ -466,12 +469,12 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
             var exitCode = SkaCommand.Execute(
                 clipPath,
                 output,
-                verbose: false,
-                skePath: skeletonPath,
-                skinPath: null,
-                texPath: null,
-                sknPath: null,
-                animationSkePath: skeletonPath,
+                false,
+                skeletonPath,
+                null,
+                null,
+                null,
+                skeletonPath,
                 cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(0, exitCode);
 
@@ -487,7 +490,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
-                Directory.Delete(output, recursive: true);
+                Directory.Delete(output, true);
         }
     }
 
@@ -506,7 +509,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
             "Compressed", "Worlds", "worldZones", "Z_BH", "z_bhped.pak", "models",
             "peds", "ped_mindy", "ped_mindy.skin.skin.xen");
         Assert.SkipWhen(!File.Exists(skeletonPath) || !File.Exists(clipPath)
-                        || !File.Exists(skinPath),
+                                                   || !File.Exists(skinPath),
             "THAW Xbox 360 female skeleton/skin/animation fixtures are not available");
 
         var output = Path.Combine(
@@ -516,12 +519,12 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
             var exitCode = SkaCommand.Execute(
                 clipPath,
                 output,
-                verbose: false,
-                skePath: skeletonPath,
-                skinPath: skinPath,
-                texPath: null,
-                sknPath: null,
-                animationSkePath: skeletonPath,
+                false,
+                skeletonPath,
+                skinPath,
+                null,
+                null,
+                skeletonPath,
                 cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(0, exitCode);
 
@@ -542,7 +545,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
-                Directory.Delete(output, recursive: true);
+                Directory.Delete(output, true);
         }
     }
 
@@ -561,7 +564,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
             paths.FindSampleFile(P8Ps3Build, "human.ske.ps3")
         };
         Assert.SkipWhen(!File.Exists(clipPath) || skinPath == null
-                        || targetSkeletonPaths.Any(static path => path == null),
+                                               || targetSkeletonPaths.Any(static path => path == null),
             "THAW Xen clip, later Xen/PS3 rigs, and THPS4 PS2 skin fixtures are not available");
 
         foreach (var targetSkeletonPath in targetSkeletonPaths)
@@ -573,12 +576,12 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
                 var exitCode = SkaCommand.Execute(
                     clipPath,
                     output,
-                    verbose: false,
-                    skePath: targetSkeletonPath,
-                    skinPath: skinPath,
-                    texPath: null,
-                    sknPath: null,
-                    animationSkePath: null,
+                    false,
+                    targetSkeletonPath,
+                    skinPath,
+                    null,
+                    null,
+                    null,
                     cancellationToken: TestContext.Current.CancellationToken);
                 Assert.Equal(1, exitCode);
                 Assert.False(Directory.Exists(output));
@@ -586,7 +589,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
             finally
             {
                 if (Directory.Exists(output))
-                    Directory.Delete(output, recursive: true);
+                    Directory.Delete(output, true);
             }
         }
     }
@@ -614,11 +617,15 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         Assert.Equal(52, sourceRig.Skeleton.Bones.Length);
     }
 
-    private string CorpusPath(params string[] parts) =>
-        Path.Combine([paths.SampleBuildsDir!, ThawX360Build, .. parts]);
+    private string CorpusPath(params string[] parts)
+    {
+        return Path.Combine([paths.SampleBuildsDir!, ThawX360Build, .. parts]);
+    }
 
-    private string BuildCorpusPath(string build, params string[] parts) =>
-        Path.Combine([paths.SampleBuildsDir!, build, .. parts]);
+    private string BuildCorpusPath(string build, params string[] parts)
+    {
+        return Path.Combine([paths.SampleBuildsDir!, build, .. parts]);
+    }
 
     private void AssertP8NativeAnimatedSkin(
         string build,
@@ -633,7 +640,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         var clipPath = BuildCorpusPath(build, clipParts);
         Assert.SkipWhen(
             !File.Exists(skinPath) || !File.Exists(targetRigPath)
-            || !File.Exists(sourceRigPath) || !File.Exists(clipPath),
+                                   || !File.Exists(sourceRigPath) || !File.Exists(clipPath),
             $"P8 native animated Pro Hawk fixtures are unavailable for {build}");
 
         var output = Path.Combine(
@@ -643,12 +650,12 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
             var exitCode = SkaCommand.Execute(
                 clipPath,
                 output,
-                verbose: false,
-                skePath: targetRigPath,
-                skinPath: skinPath,
-                texPath: null,
-                sknPath: null,
-                animationSkePath: sourceRigPath,
+                false,
+                targetRigPath,
+                skinPath,
+                null,
+                null,
+                sourceRigPath,
                 cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(0, exitCode);
 
@@ -669,7 +676,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
-                Directory.Delete(output, recursive: true);
+                Directory.Delete(output, true);
         }
     }
 

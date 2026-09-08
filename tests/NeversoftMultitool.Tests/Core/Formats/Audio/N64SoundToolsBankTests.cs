@@ -12,7 +12,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
     [Fact]
     public void Parse_ExactGraphAndWaveRanges_PreservesRawInspectionFields()
     {
-        var (pointerData, waveData) = BuildPair(pointerTail: 6, waveTail: 1);
+        var (pointerData, waveData) = BuildPair(6, 1);
 
         var bank = N64SoundToolsBank.Parse(pointerData, waveData);
 
@@ -55,7 +55,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
     [Fact]
     public void Parse_AnyTruncationBeforeLogicalEnds_IsRejected()
     {
-        var (pointerData, waveData) = BuildPair(pointerTail: 0, waveTail: 0);
+        var (pointerData, waveData) = BuildPair(0, 0);
 
         for (var length = 0; length < pointerData.Length; length++)
         {
@@ -107,14 +107,14 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
 
         foreach (var (name, mutate) in mutations)
         {
-            var (pointerData, waveData) = BuildPair(pointerTail: 6, waveTail: 1);
+            var (pointerData, waveData) = BuildPair(6, 1);
             mutate(pointerData);
             var exception = Record.Exception(() => N64SoundToolsBank.Parse(pointerData, waveData));
             Assert.IsType<InvalidDataException>(exception);
             Assert.False(string.IsNullOrWhiteSpace(exception!.Message), name);
         }
 
-        var (validPointer, validWave) = BuildPair(pointerTail: 6, waveTail: 1);
+        var (validPointer, validWave) = BuildPair(6, 1);
         Array.Resize(ref validPointer, validPointer.Length + 3);
         Assert.Throws<InvalidDataException>(() => N64SoundToolsBank.Parse(validPointer, validWave));
     }
@@ -133,14 +133,14 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
 
         foreach (var (name, mutate) in mutations)
         {
-            var (pointerData, waveData) = BuildPair(pointerTail: 6, waveTail: 1);
+            var (pointerData, waveData) = BuildPair(6, 1);
             mutate(pointerData, waveData);
             var exception = Record.Exception(() => N64SoundToolsBank.Parse(pointerData, waveData));
             Assert.IsType<InvalidDataException>(exception);
             Assert.False(string.IsNullOrWhiteSpace(exception!.Message), name);
         }
 
-        var (validPointer, validWave) = BuildPair(pointerTail: 6, waveTail: 1);
+        var (validPointer, validWave) = BuildPair(6, 1);
         Array.Resize(ref validWave, validWave.Length + 15);
         Assert.Throws<InvalidDataException>(() => N64SoundToolsBank.Parse(validPointer, validWave));
     }
@@ -148,7 +148,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
     [Fact]
     public void Json_IsDeterministicNumericAndExplicitlyLeavesSampleRateUnknown()
     {
-        var (pointerData, waveData) = BuildPair(pointerTail: 6, waveTail: 1);
+        var (pointerData, waveData) = BuildPair(6, 1);
         var bank = N64SoundToolsBank.Parse(pointerData, waveData);
 
         var first = N64SoundToolsBankJsonExporter.Serialize("bank.ptr.n64", "waves.wbk", bank);
@@ -180,7 +180,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         Assert.Equal(0x80, root.GetProperty("waves")[1].GetProperty("detuneCellRaw")[0].GetInt32());
         Assert.Equal(-49.28,
             root.GetProperty("waves")[1].GetProperty("runtimePitchOffsetSemitones").GetDouble(),
-            precision: 12);
+            12);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         Directory.CreateDirectory(tempRoot);
         try
         {
-            var (pointerData, waveData) = BuildPair(pointerTail: 6, waveTail: 1);
+            var (pointerData, waveData) = BuildPair(6, 1);
             var pointerPath = Path.Combine(tempRoot, "bank.ptr.n64");
             var wavePath = Path.Combine(tempRoot, "waves.wbk");
             var jsonPath = Path.Combine(tempRoot, "inspection.json");
@@ -221,14 +221,14 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
     [Fact]
     public void RomPairSelection_RequiresExactlyOneCandidateOfEachMagic()
     {
-        var (pointerData, waveData) = BuildPair(pointerTail: 6, waveTail: 1);
+        var (pointerData, waveData) = BuildPair(6, 1);
         var pointer = new N64AssetCarver.CarvedAsset("a/shared.ptr.n64", pointerData);
         var wave = new N64AssetCarver.CarvedAsset("audio/000.bin", waveData);
 
@@ -265,7 +265,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
     [Fact]
     public void RomPairSelection_MalformedMagicDecoysDoNotHideValidPair()
     {
-        var (pointerData, waveData) = BuildPair(pointerTail: 6, waveTail: 1);
+        var (pointerData, waveData) = BuildPair(6, 1);
         var pointer = new N64AssetCarver.CarvedAsset("a/shared.ptr.n64", pointerData);
         var wave = new N64AssetCarver.CarvedAsset("audio/000.bin", waveData);
         var malformedPointer = new N64AssetCarver.CarvedAsset(
@@ -285,7 +285,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
     [Fact]
     public void RomPairSelection_AcceptsExactValidPairBoundary()
     {
-        var (pointerData, waveData) = BuildPair(pointerTail: 0, waveTail: 0);
+        var (pointerData, waveData) = BuildPair(0, 0);
         var pointer = new N64AssetCarver.CarvedAsset("bank.ptr.n64", pointerData);
         var wave = new N64AssetCarver.CarvedAsset("waves.wbk.n64", waveData);
 
@@ -300,7 +300,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
     [Fact]
     public void RomPairSelection_TwoStructurallyValidPointersRemainAmbiguous()
     {
-        var (pointerData, waveData) = BuildPair(pointerTail: 6, waveTail: 1);
+        var (pointerData, waveData) = BuildPair(6, 1);
         var incompatiblePointerData = pointerData.ToArray();
         WriteU32(incompatiblePointerData, 0x1A0 + 4, 27);
         var pointer = new N64AssetCarver.CarvedAsset("a/shared.ptr.n64", pointerData);
@@ -350,7 +350,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
 
             // This is the production ROM route: carving must find exactly one
             // PTR magic and one WBK magic, with no path-name pairing fallback.
-            var sources = N64AudioInspectCommand.ResolveSources(romPath!, wavePath: null);
+            var sources = N64AudioInspectCommand.ResolveSources(romPath!, null);
             Assert.Equal(expected.PointerLeaf, sources.PointerSource);
             Assert.Equal("000.wbk.n64", sources.WaveSource);
             Assert.Equal(expected.PointerSha256, Convert.ToHexString(SHA256.HashData(sources.PointerData)));
@@ -421,7 +421,8 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         // The ROM and explicit standalone command routes produce byte-identical
         // schemas when fed the exact same carved leaves; provenance is normalized
         // to leaf names rather than route-specific ROM::path strings.
-        var tempRoot = Path.Combine(Path.GetTempPath(), "NsMultitool_N64SoundToolsCorpus_" + Guid.NewGuid().ToString("N"));
+        var tempRoot = Path.Combine(Path.GetTempPath(),
+            "NsMultitool_N64SoundToolsCorpus_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempRoot);
         try
         {
@@ -439,7 +440,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -460,11 +461,11 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         WriteU32(pointer, 0x24, baseNoteTable);
         WriteU32(pointer, 0x28, fineTuneWorkspace);
         WriteU32(pointer, 0x2C, pointerTable);
-        WriteDescriptor(pointer, firstDescriptor, 0x10, 18, loop: null, coefficientSeed: 0);
+        WriteDescriptor(pointer, firstDescriptor, 0x10, 18, null, 0);
         WriteDescriptor(pointer, secondDescriptor, 0x30, 9,
-            new SyntheticLoop(0, 16, uint.MaxValue), coefficientSeed: 100);
+            new SyntheticLoop(0, 16, uint.MaxValue), 100);
         WriteDescriptor(pointer, thirdDescriptor, 0x40, 18,
-            new SyntheticLoop(4, 32, 2), coefficientSeed: 200);
+            new SyntheticLoop(4, 32, 2), 200);
         WriteU32(pointer, pointerTable, firstDescriptor);
         WriteU32(pointer, pointerTable + 4, secondDescriptor);
         WriteU32(pointer, pointerTable + 8, thirdDescriptor);
@@ -507,20 +508,26 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         WriteU32(data, offset + 0xA4, value.End);
         WriteU32(data, offset + 0xA8, value.Count);
         for (var i = 0; i < 16; i++)
-            BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(offset + 0xAC + i * 2), (short)(-i));
+            BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(offset + 0xAC + i * 2), (short)-i);
     }
 
-    private static uint ReadU32(byte[] data, int offset) =>
-        BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset));
+    private static uint ReadU32(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset));
+    }
 
-    private static void WriteU32(byte[] data, int offset, uint value) =>
+    private static void WriteU32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static string ByteHistogram(IEnumerable<byte> values) =>
-        string.Join(",", values
+    private static string ByteHistogram(IEnumerable<byte> values)
+    {
+        return string.Join(",", values
             .GroupBy(static value => value)
             .OrderBy(static group => group.Key)
             .Select(static group => $"{group.Key:X2}:{group.Count()}"));
+    }
 
     private readonly record struct SyntheticLoop(uint Start, uint End, uint Count);
 

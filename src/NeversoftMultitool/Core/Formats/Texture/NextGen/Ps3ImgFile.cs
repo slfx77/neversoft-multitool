@@ -47,8 +47,8 @@ public static class Ps3ImgFile
             return Decode(info, resolution.Bytes!);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or InvalidDataException
-                                   or OverflowException)
+                                       or ArgumentException or InvalidDataException
+                                       or OverflowException)
         {
             return Ps2TexResult.Fail(ex.Message);
         }
@@ -250,7 +250,7 @@ public static class Ps3ImgFile
             ]);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidDataException
-                                   or OverflowException)
+                                       or OverflowException)
         {
             return Ps2TexResult.Fail(ex.Message);
         }

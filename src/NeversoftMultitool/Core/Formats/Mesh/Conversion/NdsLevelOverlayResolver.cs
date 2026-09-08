@@ -4,14 +4,12 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
 ///     Resolves cross-piece coplanar decals in a composited DS level.
-///
 ///     Levels ship posters, signs and shadows as separate world-space pieces lying
 ///     EXACTLY on another piece's wall or floor plane — one Sk8land level carries 83
 ///     such piece-pair conflicts across 56 shared planes — and the hardware resolves
 ///     them purely by draw order: the display lists are DMA'd in manifest order and
 ///     equal depths keep the earlier pixel. A glTF viewer has no such order, so the
 ///     shared plane z-fights.
-///
 ///     The resolution is the N64 port's proven size branch: for each same-facing
 ///     coplanar overlapping face pair from two different pieces, the SMALLER face is
 ///     the decal, and its vertices lift a fraction of a unit along the face normal.
@@ -26,12 +24,6 @@ internal static class NdsLevelOverlayResolver
 
     /// <summary>Smaller must be under this fraction of larger to count as the decal.</summary>
     private const float SizeBranch = 0.9f;
-
-    private readonly record struct PlaneKey(int Nx, int Ny, int Nz, int D);
-
-    private sealed record Face(
-        ModelPrimitive Primitive, int PieceTag, int I0, int I1, int I2,
-        Vector3 Normal, float Area, Vector3 Min, Vector3 Max);
 
     /// <summary>Lifts decal faces in place. Returns the number of faces lifted.</summary>
     public static int Apply(
@@ -133,7 +125,20 @@ internal static class NdsLevelOverlayResolver
     private static bool Overlaps(Face a, Face b)
     {
         return a.Min.X <= b.Max.X && b.Min.X <= a.Max.X
-            && a.Min.Y <= b.Max.Y && b.Min.Y <= a.Max.Y
-            && a.Min.Z <= b.Max.Z && b.Min.Z <= a.Max.Z;
+                                  && a.Min.Y <= b.Max.Y && b.Min.Y <= a.Max.Y
+                                  && a.Min.Z <= b.Max.Z && b.Min.Z <= a.Max.Z;
     }
+
+    private readonly record struct PlaneKey(int Nx, int Ny, int Nz, int D);
+
+    private sealed record Face(
+        ModelPrimitive Primitive,
+        int PieceTag,
+        int I0,
+        int I1,
+        int I2,
+        Vector3 Normal,
+        float Area,
+        Vector3 Min,
+        Vector3 Max);
 }

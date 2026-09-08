@@ -56,7 +56,7 @@ public static class CutsceneWeightMapJsonExporter
         for (var i = 0; i < vertices.Length; i++)
         {
             var vertex = document.Vertices[i]
-                ?? throw new InvalidDataException($"WGT document contains a null vertex at index {i}");
+                         ?? throw new InvalidDataException($"WGT document contains a null vertex at index {i}");
             if (!float.IsFinite(vertex.Weight0)
                 || !float.IsFinite(vertex.Weight1)
                 || !float.IsFinite(vertex.Weight2))

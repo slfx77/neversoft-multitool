@@ -38,6 +38,7 @@ public static class SkaModelDocumentBuilder
             var (animationName, animation) = animations[0];
             TryAddThawPerspectiveCamera(document, skeletonIndex, animationName, animation);
         }
+
         return document;
     }
 
@@ -97,6 +98,8 @@ public static class SkaModelDocumentBuilder
         return true;
     }
 
-    internal static float HorizontalToVerticalFov(float horizontalFovRadians, float aspectRatio) =>
-        2f * MathF.Atan(MathF.Tan(horizontalFovRadians / 2f) / aspectRatio);
+    internal static float HorizontalToVerticalFov(float horizontalFovRadians, float aspectRatio)
+    {
+        return 2f * MathF.Atan(MathF.Tan(horizontalFovRadians / 2f) / aspectRatio);
+    }
 }

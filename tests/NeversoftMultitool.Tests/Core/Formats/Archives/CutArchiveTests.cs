@@ -1,6 +1,5 @@
-using System.Buffers.Binary;
 using System.Globalization;
-using System.Security.Cryptography;
+using System.Text;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Cas;
 using NeversoftMultitool.Core.Formats.Wgt;
@@ -303,7 +302,7 @@ public class CutArchiveTests(TestPaths paths)
         {
             Directory.CreateDirectory(tempDir);
             using var stream = new MemoryStream();
-            using (var writer = new BinaryWriter(stream, System.Text.Encoding.ASCII, true))
+            using (var writer = new BinaryWriter(stream, Encoding.ASCII, true))
             {
                 writer.Write(1); // CUT version
                 writer.Write(1); // file count

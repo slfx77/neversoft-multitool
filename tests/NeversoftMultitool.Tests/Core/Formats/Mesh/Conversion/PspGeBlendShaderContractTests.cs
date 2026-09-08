@@ -1,8 +1,8 @@
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// Always-on routing checks complement the headless Blender pixel regression.
-/// They do not substitute source text for render correctness.
+///     Always-on routing checks complement the headless Blender pixel regression.
+///     They do not substitute source text for render correctness.
 /// </summary>
 public sealed class PspGeBlendShaderContractTests
 {

@@ -1,3 +1,4 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
@@ -8,6 +9,13 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
 public class PspCutSkinRigResolverTests(TestPaths paths)
 {
+    public enum Ambiguity
+    {
+        DuplicateDeclaration,
+        DuplicateSkinTarget,
+        DuplicateSkeletonTarget
+    }
+
     private const string RemixBuild =
         "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
 
@@ -20,6 +28,7 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
     private static readonly uint FieldObjectName = QbChecksum.HashLower("ObjectName");
     private static readonly uint FieldType = QbChecksum.HashLower("Type");
     private static readonly uint FieldSkeletonName = QbChecksum.HashLower("SkeletonName");
+
     private static readonly uint TypeInternalSkinnedModel =
         QbChecksum.HashLower("InternalSkinnedModel");
 
@@ -537,8 +546,10 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
         writer.Write(value);
     }
 
-    private static string WriteCut(params Member[] members) =>
-        WriteCutWithSuffix(".cut.psp", members);
+    private static string WriteCut(params Member[] members)
+    {
+        return WriteCutWithSuffix(".cut.psp", members);
+    }
 
     private static string WriteCutWithSuffix(string suffix, params Member[] members)
     {
@@ -547,7 +558,7 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
             "NmtPspCutOwnership_" + Guid.NewGuid().ToString("N") + suffix);
         var dataOffset = checked(8 + members.Length * 16);
         using var stream = new MemoryStream();
-        using (var writer = new BinaryWriter(stream, System.Text.Encoding.ASCII, true))
+        using (var writer = new BinaryWriter(stream, Encoding.ASCII, true))
         {
             writer.Write(1u);
             writer.Write(members.Length);
@@ -567,13 +578,6 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
 
         File.WriteAllBytes(path, stream.ToArray());
         return path;
-    }
-
-    public enum Ambiguity
-    {
-        DuplicateDeclaration,
-        DuplicateSkinTarget,
-        DuplicateSkeletonTarget
     }
 
     private sealed record Member(

@@ -21,10 +21,11 @@ public sealed class GbaLevel2dSource : ILevel2dSource
     private static readonly Level2dLayer[] ArtAndCollision =
         [Level2dLayer.Art, Level2dLayer.CollisionHeightfield];
 
-    private readonly byte[] _rom;
-    private readonly int _trueRecordOffset;
     private readonly GbaLaterLevelArt.LaterLevel? _later;
+
+    private readonly byte[] _rom;
     private readonly GbaThps3LevelArt.Thps3Level? _thps3;
+    private readonly int _trueRecordOffset;
 
     private GbaLevel2dSource(
         byte[] rom, int trueRecordOffset, string displayName,
@@ -55,8 +56,10 @@ public sealed class GbaLevel2dSource : ILevel2dSource
     }
 
     /// <summary>Whether a carved entry names a level this can render.</summary>
-    public static bool Supports(string fileName) =>
-        MeshTypeDetector.DetectByName(fileName).Kind == MeshFileKind.GbaLevel;
+    public static bool Supports(string fileName)
+    {
+        return MeshTypeDetector.DetectByName(fileName).Kind == MeshFileKind.GbaLevel;
+    }
 
     /// <summary>
     ///     Bind a carved <c>.lvl.gba</c> record to the ROM it came from, or null when
@@ -124,8 +127,10 @@ public sealed class GbaLevel2dSource : ILevel2dSource
     ///     0x144 past the true record — the same reconstruction
     ///     <c>GbaLevelGeometryWriter</c> performs to texture its surface.
     /// </summary>
-    private GbaLevelImages.GbaLevel ScanLevel() =>
-        new((uint)(0x08000000 + _trueRecordOffset + 0x144), 0, 0, 0);
+    private GbaLevelImages.GbaLevel ScanLevel()
+    {
+        return new GbaLevelImages.GbaLevel((uint)(0x08000000 + _trueRecordOffset + 0x144), 0, 0, 0);
+    }
 
     private Level2dRender? RenderArt()
     {
@@ -165,15 +170,20 @@ public sealed class GbaLevel2dSource : ILevel2dSource
             _rom, _trueRecordOffset, art.Value.Width, art.Value.Height, art.Value.Rgba));
     }
 
-    private Level2dRender? RenderCollision() => Wrap(
-        _thps3 is { } thps3
-            ? GbaCollisionRenderer.Render(_rom, thps3)
-            : _later is { } later
-            ? GbaCollisionRenderer.Render(_rom, later)
-            : GbaCollisionRenderer.Render(_rom, _trueRecordOffset));
+    private Level2dRender? RenderCollision()
+    {
+        return Wrap(
+            _thps3 is { } thps3
+                ? GbaCollisionRenderer.Render(_rom, thps3)
+                : _later is { } later
+                    ? GbaCollisionRenderer.Render(_rom, later)
+                    : GbaCollisionRenderer.Render(_rom, _trueRecordOffset));
+    }
 
-    private static Level2dRender? Wrap(GbaCollisionRenderer.GbaCollisionRender? render) =>
-        render == null
+    private static Level2dRender? Wrap(GbaCollisionRenderer.GbaCollisionRender? render)
+    {
+        return render == null
             ? null
             : new Level2dRender(render.Value.Width, render.Value.Height, render.Value.Rgba);
+    }
 }

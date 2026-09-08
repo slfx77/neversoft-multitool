@@ -7,8 +7,8 @@ using NeversoftMultitool.Core.Formats.Texture;
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>
-/// GameMIDlet THUG l0.bin–l6.bin: preserved level metadata followed by
-/// named, length-prefixed PNG payloads. This does not interpret the scene.
+///     GameMIDlet THUG l0.bin–l6.bin: preserved level metadata followed by
+///     named, length-prefixed PNG payloads. This does not interpret the scene.
 /// </summary>
 public sealed class ThugGameMidletFile
 {
@@ -69,6 +69,7 @@ public sealed class ThugGameMidletFile
                     null, 0, 0, 0, null, null, null));
                 continue;
             }
+
             if (data.Length - payloadPosition < 4)
                 throw new InvalidDataException("THUG GameMIDlet PNG length is truncated.");
             var length = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(payloadPosition));
@@ -90,6 +91,7 @@ public sealed class ThugGameMidletFile
                 Convert.ToHexStringLower(SHA256.HashData(png)), png, image.Pixels));
             payloadPosition += length;
         }
+
         if (payloadPosition != data.Length)
             throw new InvalidDataException("THUG GameMIDlet file contains bytes outside its declared image payloads.");
         return new ThugGameMidletFile(metadata, position, resources);
@@ -103,7 +105,3 @@ public sealed class ThugGameMidletFile
         return matches[0];
     }
 }
-
-public sealed record ThugGameMidletResource(int Index, int DescriptorOffset, string Name, sbyte Kind, sbyte Extra,
-    int? PayloadOffset, int PayloadLength, int Width, int Height, string? PayloadSha256,
-    [property: JsonIgnore] byte[]? Png, [property: JsonIgnore] byte[]? Pixels);

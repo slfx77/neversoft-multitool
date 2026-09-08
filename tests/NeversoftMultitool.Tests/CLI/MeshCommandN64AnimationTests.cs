@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
@@ -238,7 +239,7 @@ public sealed class MeshCommandN64AnimationTests(TestPaths paths)
         var path = Assert.Single(Directory.GetFiles(
             outputDirectory, "*.glb", SearchOption.AllDirectories));
         return Convert.ToHexString(
-            System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+            SHA256.HashData(File.ReadAllBytes(path)));
     }
 
     private static ModelRoot ReadOnlyGlb(string outputDirectory)
@@ -264,7 +265,7 @@ public sealed class MeshCommandN64AnimationTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

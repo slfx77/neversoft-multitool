@@ -58,7 +58,7 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
                 var renderData = N64ModelCompanions.TryReadRenderBank(source);
                 var renderBankId = N64ModelCompanions.TryReadRenderBankId(source);
                 if (shell == null || renderData == null
-                    || !TryGetLastAnimationHeader(shellData, out var tag, out var rawClipCount))
+                                  || !TryGetLastAnimationHeader(shellData, out var tag, out var rawClipCount))
                     continue;
 
                 var meshes = N64RenderBankFile.Parse(renderData);
@@ -106,7 +106,7 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
                 }
 
                 var legacyCoincident = shell.IsSuperModel && uniqueNodes
-                                       && globalInRange && interpretationsCoincide;
+                                                          && globalInRange && interpretationsCoincide;
                 var positionalHierarchy = PsxMeshSemantics.UsesCharacterObjectOrder(shell);
                 var globalEligible = shell.IsSuperModel && uniqueNodes && globalInRange
                                      && (interpretationsCoincide
@@ -181,15 +181,15 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
         }
 
         Assert.Equal(new Expected(
-            Animated: 155,
-            LegacyCoincident: 88,
-            Eligible: 155,
-            DirectEligible: 97,
-            CompressedEligible: 58,
-            DirectClips: 802,
-            CompressedClips: 2457,
-            Ambiguous: 0,
-            RawClips: 3259), total);
+            155,
+            88,
+            155,
+            97,
+            58,
+            802,
+            2457,
+            0,
+            3259), total);
         Assert.Equal(67, residualGlobalAndUnique);
         Assert.Equal(65, residualProvenByRelativeOutOfRange);
         Assert.Equal(1, residualProvenByHierarchicalPartOrder);
@@ -274,13 +274,13 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
         Assert.Equal(101, relativeIndices.Count);
         Assert.Equal(20, relativeIndices.Count(index => (uint)index >= 110u));
         Assert.Equal(23, placements.SelectMany(placement => placement.Mesh.Triangles
-            .SelectMany(static triangle => new[]
-            {
-                triangle.C0.MatrixIndex,
-                triangle.C1.MatrixIndex,
-                triangle.C2.MatrixIndex
-            })
-            .Select(matrixIndex => (placement.Index, MatrixIndex: matrixIndex)))
+                .SelectMany(static triangle => new[]
+                {
+                    triangle.C0.MatrixIndex,
+                    triangle.C1.MatrixIndex,
+                    triangle.C2.MatrixIndex
+                })
+                .Select(matrixIndex => (placement.Index, MatrixIndex: matrixIndex)))
             .Distinct()
             .Count(pair => (uint)(pair.Index + pair.MatrixIndex) >= 110u));
     }
@@ -322,8 +322,10 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
                 lastClipCount = (int)countValue;
                 found = true;
             }
+
             cursor = (int)next;
         }
+
         return false;
     }
 
@@ -338,17 +340,6 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
         int Ambiguous = 0,
         int RawClips = 0)
     {
-        public static Expected operator +(Expected left, Expected right) => new(
-            left.Animated + right.Animated,
-            left.LegacyCoincident + right.LegacyCoincident,
-            left.Eligible + right.Eligible,
-            left.DirectEligible + right.DirectEligible,
-            left.CompressedEligible + right.CompressedEligible,
-            left.DirectClips + right.DirectClips,
-            left.CompressedClips + right.CompressedClips,
-            left.Ambiguous + right.Ambiguous,
-            left.RawClips + right.RawClips);
-
         public int Animated { get; set; } = Animated;
         public int LegacyCoincident { get; set; } = LegacyCoincident;
         public int Eligible { get; set; } = Eligible;
@@ -358,5 +349,19 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
         public int CompressedClips { get; set; } = CompressedClips;
         public int Ambiguous { get; set; } = Ambiguous;
         public int RawClips { get; set; } = RawClips;
+
+        public static Expected operator +(Expected left, Expected right)
+        {
+            return new Expected(
+                left.Animated + right.Animated,
+                left.LegacyCoincident + right.LegacyCoincident,
+                left.Eligible + right.Eligible,
+                left.DirectEligible + right.DirectEligible,
+                left.CompressedEligible + right.CompressedEligible,
+                left.DirectClips + right.DirectClips,
+                left.CompressedClips + right.CompressedClips,
+                left.Ambiguous + right.Ambiguous,
+                left.RawClips + right.RawClips);
+        }
     }
 }

@@ -36,16 +36,16 @@ public sealed class PsxLibraryOutputNamingTests
                 BuildRectangleTexture(0xF800),
                 ".psx",
                 outputDirectory,
-                createSubDirs: false,
-                writeDds: false,
-                writeMipAtlas: false);
+                false,
+                false,
+                false);
             var second = PsxLibrary.ExtractTextures(
                 BuildRectangleTexture(0x001F),
                 ".mdl",
                 outputDirectory,
-                createSubDirs: false,
-                writeDds: false,
-                writeMipAtlas: false);
+                false,
+                false,
+                false);
 
             Assert.True(first.Success, first.ErrorMessage);
             Assert.True(second.Success, second.ErrorMessage);
@@ -62,7 +62,7 @@ public sealed class PsxLibraryOutputNamingTests
         finally
         {
             if (Directory.Exists(outputDirectory))
-                Directory.Delete(outputDirectory, recursive: true);
+                Directory.Delete(outputDirectory, true);
         }
     }
 

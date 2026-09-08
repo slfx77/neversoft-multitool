@@ -11,17 +11,19 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     poses become the mesh's targets and the tick sequence a weights track.
 ///     The base mesh is the pool's frame 0, so a target is the plain difference
 ///     from it; the deck moves by the difference of its per-frame translation.
-///
-///     <para><b>One clip per document</b> (a weights track addresses every
-///     target of the mesh), the same contract as the THPS2 skater. Clips are
-///     anonymous: THPS3 embeds no tricks.bin dispatcher, so names are
-///     <c>anim_N</c>.</para>
-///
-///     <para><see cref="TicksPerSecond" /> is an explicit export policy, not a
-///     measured runtime property: the remap is read at one tick per hardware
-///     frame (59.7275 Hz, kept exact as 60). The remap holds every frame for two
-///     consecutive ticks throughout, so the authored cadence is 30 poses a second;
-///     no loop or transition rule is decoded and none is emitted.</para>
+///     <para>
+///         <b>One clip per document</b> (a weights track addresses every
+///         target of the mesh), the same contract as the THPS2 skater. Clips are
+///         anonymous: THPS3 embeds no tricks.bin dispatcher, so names are
+///         <c>anim_N</c>.
+///     </para>
+///     <para>
+///         <see cref="TicksPerSecond" /> is an explicit export policy, not a
+///         measured runtime property: the remap is read at one tick per hardware
+///         frame (59.7275 Hz, kept exact as 60). The remap holds every frame for two
+///         consecutive ticks throughout, so the authored cadence is 30 poses a second;
+///         no loop or transition rule is decoded and none is emitted.
+///     </para>
 /// </summary>
 internal static class GbaThps3RiderAnimatedWriter
 {
@@ -44,7 +46,7 @@ internal static class GbaThps3RiderAnimatedWriter
             return false;
 
         var ticks = GbaThps3RiderModel.ClipFrames(rom, model, clips[clipIndex]);
-        var basePose = GbaThps3RiderGeometryWriter.PoseOf(rom, model, frame: 0);
+        var basePose = GbaThps3RiderGeometryWriter.PoseOf(rom, model, 0);
 
         // Targets are keyed by POSE, not by frame: a hold reuses one target, and
         // a frame whose pose IS the base contributes none — an all-zero target
@@ -80,7 +82,7 @@ internal static class GbaThps3RiderAnimatedWriter
 
         var name = ClipName(clipIndex);
         GbaThps3RiderGeometryWriter.Populate(document, native,
-            morphTargets: frames.Count == 0 ? null : new GbaMorphTargets([.. frames], [.. deltas], name));
+            frames.Count == 0 ? null : new GbaMorphTargets([.. frames], [.. deltas], name));
 
         // A clip that never leaves the base pose has no motion to express.
         if (frames.Count == 0)
@@ -111,5 +113,8 @@ internal static class GbaThps3RiderAnimatedWriter
         return true;
     }
 
-    public static string ClipName(int clipIndex) => $"anim_{clipIndex}";
+    public static string ClipName(int clipIndex)
+    {
+        return $"anim_{clipIndex}";
+    }
 }

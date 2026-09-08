@@ -9,7 +9,7 @@ public sealed class SkaCompressedParserAllocationTests
     [Fact]
     public void ParseCompressed_TTrackCannotBorrowBytesBeyondDeclaredAllocation()
     {
-        var data = BuildSingleTranslationTrack(tAllocationSize: 0);
+        var data = BuildSingleTranslationTrack(0);
 
         var exception = Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
 
@@ -20,7 +20,7 @@ public sealed class SkaCompressedParserAllocationTests
     [Fact]
     public void ParseCompressed_ExactDeclaredTAllocationDecodesTrack()
     {
-        var animation = SkaFile.Parse(BuildSingleTranslationTrack(tAllocationSize: 7));
+        var animation = SkaFile.Parse(BuildSingleTranslationTrack(7));
 
         var track = Assert.Single(animation.BoneTracks);
         Assert.Empty(track.RotationKeys);

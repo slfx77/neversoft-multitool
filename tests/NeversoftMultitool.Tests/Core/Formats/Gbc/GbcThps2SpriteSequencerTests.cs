@@ -23,9 +23,11 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
             Equal(row, result);
             foreach (var command in result.Commands) kinds.Add(command.Opcode);
             if (before[18] == 1) selectors++;
-            var sourceBytes = result.Commands.Sum(visit => catalog.ScriptCommands.Single(command => command.Address == visit.Address).Source.Bytes);
+            var sourceBytes = result.Commands.Sum(visit =>
+                catalog.ScriptCommands.Single(command => command.Address == visit.Address).Source.Bytes);
             Assert.Equal(sourceBytes + (before[18] == 1 ? 2 : 0), result.SourceRecordBytes);
         }
+
         Assert.Equal(2451, rows.GetArrayLength());
         Assert.Equal(239, selectors);
         Assert.Equal(new byte[] { 0, 2, 8, 14, 16, 30, 32, 34, 46, 52, 66, 72 }, kinds.Order());
@@ -48,6 +50,7 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
             Equal(row, result, ordinal);
             ordinal = result.State.CommandOrdinal;
         }
+
         Assert.Equal(644, rows.GetArrayLength());
         Assert.Equal(399, golden.RootElement.GetProperty("nativeGroups").EnumerateArray()
             .Sum(group => group.GetProperty("vmControlRestorations").GetInt32()));
@@ -71,12 +74,17 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
                 Assert.Equal(1, request.State.ArtBusyFlags);
                 Assert.Equal(0, request.State.ArtRequestProgress);
             }
+
             sequencer.RestoreNativeState(Case($"mode-busy-{busy}"));
             var mode = sequencer.AdvanceCall();
             if (busy != 0) Assert.Equal("artBusy", mode.ReturnReason);
         }
-        byte[] Case(string name) => Bytes(golden.RootElement.GetProperty("source").EnumerateArray()
-            .Single(row => row.GetProperty("name").GetString() == name), "beforeHex");
+
+        byte[] Case(string name)
+        {
+            return Bytes(golden.RootElement.GetProperty("source").EnumerateArray()
+                .Single(row => row.GetProperty("name").GetString() == name), "beforeHex");
+        }
     }
 
     [Fact]
@@ -136,9 +144,9 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
             .Single(value => value.GetProperty("name").GetString() == "source-501E");
         var bytes = Bytes(row, "beforeHex");
         var sequencer = GbcThps2SpriteSequencer.Restore(catalog, bytes, 9);
-        Reject(() => sequencer.AdvanceCall(new(MaxCommands: 1)));
-        Reject(() => sequencer.AdvanceCall(new(MaxSourceRecordBytes: 2)));
-        Assert.Throws<OperationCanceledException>(() => sequencer.AdvanceCall(token: new(true)));
+        Reject(() => sequencer.AdvanceCall(new GbcThps2SpriteSequencer.ExecutionBounds(1)));
+        Reject(() => sequencer.AdvanceCall(new GbcThps2SpriteSequencer.ExecutionBounds(MaxSourceRecordBytes: 2)));
+        Assert.Throws<OperationCanceledException>(() => sequencer.AdvanceCall(token: new CancellationToken(true)));
         Assert.Equal(bytes, sequencer.CaptureState().NativeBytes);
         Assert.Equal(9UL, sequencer.CaptureState().CommandOrdinal);
         sequencer.RestoreNativeState(bytes, ulong.MaxValue);
@@ -155,6 +163,7 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
         sequencer.RestoreNativeState(invalid);
         Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall());
         Assert.Equal(invalid, sequencer.CaptureState().NativeBytes);
+
         void Reject(Action action)
         {
             Assert.Throws<InvalidDataException>(action);
@@ -174,18 +183,29 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
             Assert.Equal(commands[i].GetProperty("opcode").GetByte(), actual.Commands[i].Opcode);
             Assert.Equal(ordinal + (ulong)i, actual.Commands[i].Ordinal);
         }
+
         Assert.Equal(ordinal + (ulong)actual.Commands.Count, actual.State.CommandOrdinal);
         Assert.Equal(expected.GetProperty("soundRequests").EnumerateArray()
                 .Select(row => (row.GetProperty("address").GetUInt16(), row.GetProperty("selector").GetByte())),
             actual.Commands.Where(row => row.ExternalSoundRequest.HasValue)
                 .Select(row => (row.Address, row.ExternalSoundRequest!.Value)));
     }
+
     private GbcThps2SpriteCatalog Catalog()
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path is null, "THPS2 GBC cartridge not available");
         return GbcThps2SpriteCatalog.Load(File.ReadAllBytes(path!));
     }
-    private JsonDocument Golden() => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps2SpriteSequences.json")));
-    private static byte[] Bytes(JsonElement row, string name) => Convert.FromHexString(row.GetProperty(name).GetString()!);
+
+    private JsonDocument Golden()
+    {
+        return JsonDocument.Parse(
+            File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps2SpriteSequences.json")));
+    }
+
+    private static byte[] Bytes(JsonElement row, string name)
+    {
+        return Convert.FromHexString(row.GetProperty(name).GetString()!);
+    }
 }

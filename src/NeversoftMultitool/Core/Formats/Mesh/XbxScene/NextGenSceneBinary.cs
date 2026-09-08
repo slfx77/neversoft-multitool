@@ -72,10 +72,14 @@ internal static class NextGenSceneBinary
     ///     Where a block pointer actually lands.
     ///     <para>
     ///         Xbox 360 keeps its blocks in the scene file, scene-relative, with a
-    ///         0x20-byte header before the payload. <b>PlayStation 3 moves the
-    ///         attribute stream and the index buffer into a sibling VRAM companion,
-    ///         and addresses it with the SAME pointers as RAW offsets from byte 0 —
-    ///         no scene base and no header skip.</b> Measured with controls: indices
+    ///         0x20-byte header before the payload.
+    ///         <b>
+    ///             PlayStation 3 moves the
+    ///             attribute stream and the index buffer into a sibling VRAM companion,
+    ///             and addresses it with the SAME pointers as RAW offsets from byte 0 —
+    ///             no scene base and no header skip.
+    ///         </b>
+    ///         Measured with controls: indices
     ///         land exactly at the raw offset on 104/104 sampled Project 8 PS3 meshes,
     ///         while the same pointers read against a DIFFERENT file's companion score
     ///         0/103.
@@ -85,7 +89,7 @@ internal static class NextGenSceneBinary
         byte[] data, int scene, uint pointer, byte[]? vram)
     {
         return vram is null
-            ? (data, scene + (long)pointer + BlockHeaderSize)
+            ? (data, scene + pointer + BlockHeaderSize)
             : (vram, pointer);
     }
 
@@ -119,8 +123,12 @@ internal static class NextGenSceneBinary
     ///     <para>
     ///         The vertex carries three of these, at +0x10, +0x14 and +0x18, and all
     ///         three come out unit length on 100.000% of 97,296 sampled vertices
-    ///         against a 6.3% control (the position word read the same way). <b>+0x10
-    ///         is the normal</b>: its mean signed dot with the facet normal of the
+    ///         against a 6.3% control (the position word read the same way).
+    ///         <b>
+    ///             +0x10
+    ///             is the normal
+    ///         </b>
+    ///         : its mean signed dot with the facet normal of the
     ///         triangles we emit is +0.909 in Project 8 and +0.923 in Proving Ground,
     ///         while the other two sit at ±0.007, i.e. orthogonal — consistent with a
     ///         tangent frame, though which of the two is the tangent is not something

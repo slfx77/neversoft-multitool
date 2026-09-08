@@ -121,8 +121,7 @@ public class QbStructBufferTests
     [Fact]
     public void Parse_SixtyFiveNestedStructures_ThrowsBeforeUnboundedRecursion()
     {
-        var exception = Assert.Throws<InvalidDataException>(
-            () => QbStructBuffer.Parse(BuildNestedStructures(65)));
+        var exception = Assert.Throws<InvalidDataException>(() => QbStructBuffer.Parse(BuildNestedStructures(65)));
 
         Assert.Equal("serialized struct nesting exceeds the limit of 64", exception.Message);
     }

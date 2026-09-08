@@ -5,12 +5,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
 ///     Writes a DS collision world into a model document.
-///
 ///     The surface is split by its raw surface word so a viewer can tell one terrain
 ///     from another, and each gameplay volume becomes its own mesh named by the id its
 ///     faces share. Both are the file's own triangles at the file's own positions —
 ///     nothing is generated.
-///
 ///     <b>The edge network is not emitted.</b> It is a polyline, the document model
 ///     carries triangles only, and turning a segment into a ribbon would be inventing
 ///     geometry to look at rather than exporting what is there. It parses and is
@@ -22,11 +20,14 @@ public static class NdsCollisionWriter
     ///     Z-up to Y-up, the same basis the DS geometry writer applies, so a level's
     ///     collision lands on its render mesh rather than beside it.
     /// </summary>
-    private static Vector3 ToGltf(Vector3 v) => new(v.X, v.Z, -v.Y);
+    private static Vector3 ToGltf(Vector3 v)
+    {
+        return new Vector3(v.X, v.Z, -v.Y);
+    }
 
     public static void Populate(ModelDocument document, NdsCollisionFile collision)
     {
-        PopulateCore(document, collision, asOverlay: false, CancellationToken.None);
+        PopulateCore(document, collision, false, CancellationToken.None);
     }
 
     /// <summary>
@@ -56,7 +57,7 @@ public static class NdsCollisionWriter
     /// <summary>
     ///     Appends the exact DS collision triangles as a translucent debug layer.
     ///     Ordinary standalone collision conversion remains on
-    ///     <see cref="Populate"/> and keeps its historical materials and faces.
+    ///     <see cref="Populate" /> and keeps its historical materials and faces.
     /// </summary>
     internal static int PopulateOverlay(
         ModelDocument document,
@@ -70,7 +71,7 @@ public static class NdsCollisionWriter
             .SelectMany(static mesh => mesh.Primitives)
             .Sum(static primitive => primitive.TriangleCount);
         cancellationToken.ThrowIfCancellationRequested();
-        PopulateCore(document, collision, asOverlay: true, cancellationToken);
+        PopulateCore(document, collision, true, cancellationToken);
         return document.TriangleCount - before;
     }
 
@@ -114,7 +115,7 @@ public static class NdsCollisionWriter
                 collision,
                 faces,
                 asOverlay ? $"collision_overlay_surface_{surface:x4}" : $"surface_{surface:x4}",
-                isOpaqueSurface: true,
+                true,
                 asOverlay,
                 cancellationToken);
         }
@@ -129,7 +130,7 @@ public static class NdsCollisionWriter
                 collision,
                 faces,
                 asOverlay ? $"collision_overlay_volume_{id:D4}" : $"volume_{id:D4}",
-                isOpaqueSurface: false,
+                false,
                 asOverlay,
                 cancellationToken);
         }

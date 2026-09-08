@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gob;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
@@ -39,14 +40,6 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
 
     public abstract byte[] ReadEntry(ArchiveEntry entry);
 
-    protected static bool IsRangeWithin(long position, int size, long sourceLength)
-    {
-        return position >= 0
-               && size >= 0
-               && position <= sourceLength
-               && size <= sourceLength - position;
-    }
-
     public ArchiveEntry? FindByPath(string relativePath)
     {
         return _byPath.Value.TryGetValue(NormalizePath(relativePath), out var entry) ? entry : null;
@@ -77,7 +70,7 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
             data = ReadEntry(entry);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
-                                   or ArgumentException or OverflowException)
+                                       or ArgumentException or OverflowException)
         {
             return null;
         }
@@ -91,7 +84,7 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
         var companionName = ext switch
         {
             ".pak" or ".apk" => Path.GetFileName(PakArchive.GetPabPath(entry.Name)),
-            ".gob" => Path.GetFileName(Gob.GobArchive.GetIndexPath(entry.Name)),
+            ".gob" => Path.GetFileName(GobArchive.GetIndexPath(entry.Name)),
             _ => null
         };
 
@@ -107,7 +100,7 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
                     reloadCompanion = () => ReadEntry(companionEntry);
                 }
                 catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
-                                           or ArgumentException or OverflowException)
+                                               or ArgumentException or OverflowException)
                 {
                     companion = null;
                 }
@@ -126,6 +119,14 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
 
         Dispose(true);
         GC.SuppressFinalize(this);
+    }
+
+    protected static bool IsRangeWithin(long position, int size, long sourceLength)
+    {
+        return position >= 0
+               && size >= 0
+               && position <= sourceLength
+               && size <= sourceLength - position;
     }
 
     protected virtual void Dispose(bool disposing)

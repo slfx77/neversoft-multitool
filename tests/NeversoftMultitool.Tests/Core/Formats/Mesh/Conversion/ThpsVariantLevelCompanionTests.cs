@@ -1,6 +1,5 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -144,8 +143,8 @@ public sealed class ThpsVariantLevelCompanionTests(TestPaths paths)
         // silently stopped resolving banks everywhere would otherwise pass.
         var bankless = variants
             .Where(file => MeshCompanionResolver.TryResolvePsxLevelCompanions(
-                       new FileSystemAssetSource(file), Path.GetFileName(file), out var companions)
-                   && companions.BankCompanionName.Length == 0)
+                               new FileSystemAssetSource(file), Path.GetFileName(file), out var companions)
+                           && companions.BankCompanionName.Length == 0)
             .Select(static file => Path.GetFileNameWithoutExtension(file).ToLowerInvariant())
             .OrderBy(static name => name, StringComparer.Ordinal)
             .ToArray();

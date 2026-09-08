@@ -65,13 +65,13 @@ public sealed class ThawZoneTexOwnerBlobDecoderTests
         data[0] = 0x01;
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(3), 0x001F);
         var entry = new ThawZoneTexFile.ZoneTexHeaderEntry(
-            Checksum: 0x12345678,
-            Tex0: ((ulong)Ps2TexPixelDecoder.PSMT4 << 20) |
-                  ((ulong)Ps2TexPixelDecoder.PSMCT16 << 51),
-            DataSize: 1,
-            DataOffset: 1,
-            PaletteBytes: 32,
-            UploadOffset: 0);
+            0x12345678,
+            ((ulong)Ps2TexPixelDecoder.PSMT4 << 20) |
+            ((ulong)Ps2TexPixelDecoder.PSMCT16 << 51),
+            1,
+            1,
+            32,
+            0);
 
         var texture = ThawZoneTexOwnerBlobDecoder.DecodeRecord(data, entry, 0, 0, 0, 0);
 
@@ -89,14 +89,14 @@ public sealed class ThawZoneTexOwnerBlobDecoderTests
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(3), 0x001F);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(5), 0x03E0);
         var entry = new ThawZoneTexFile.ZoneTexHeaderEntry(
-            Checksum: 0x12345678,
-            Tex0: ((ulong)Ps2TexPixelDecoder.PSMT4 << 20) |
-                  (1UL << 26) |
-                  ((ulong)Ps2TexPixelDecoder.PSMCT16 << 51),
-            DataSize: 1,
-            DataOffset: 1,
-            PaletteBytes: 32,
-            UploadOffset: 0);
+            0x12345678,
+            ((ulong)Ps2TexPixelDecoder.PSMT4 << 20) |
+            (1UL << 26) |
+            ((ulong)Ps2TexPixelDecoder.PSMCT16 << 51),
+            1,
+            1,
+            32,
+            0);
 
         var texture = ThawZoneTexOwnerBlobDecoder.DecodeRecord(data, entry, 0, 0, 0, 0);
 
@@ -109,11 +109,11 @@ public sealed class ThawZoneTexOwnerBlobDecoderTests
     private static ThawZoneTexFile.ZoneTexHeaderEntry CreateDirectColorEntry(uint psm, uint dataSize)
     {
         return new ThawZoneTexFile.ZoneTexHeaderEntry(
-            Checksum: 0x12345678,
-            Tex0: (ulong)psm << 20,
-            DataSize: dataSize,
-            DataOffset: 0,
-            PaletteBytes: 0,
-            UploadOffset: 0);
+            0x12345678,
+            (ulong)psm << 20,
+            dataSize,
+            0,
+            0,
+            0);
     }
 }

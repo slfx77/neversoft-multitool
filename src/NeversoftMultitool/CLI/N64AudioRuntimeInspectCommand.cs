@@ -44,20 +44,26 @@ public static class N64AudioRuntimeInspectCommand
 
     internal static int Execute(
         string input,
-        string outputPath) =>
-        Execute(input, outputPath, Resolve, CancellationToken.None);
+        string outputPath)
+    {
+        return Execute(input, outputPath, Resolve, CancellationToken.None);
+    }
 
     internal static int Execute(
         string input,
         string outputPath,
-        CancellationToken cancellationToken) =>
-        Execute(input, outputPath, Resolve, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        return Execute(input, outputPath, Resolve, cancellationToken);
+    }
 
     internal static int Execute(
         string input,
         string outputPath,
-        Func<string, N64SoundToolsRuntimeProfile> resolve) =>
-        Execute(input, outputPath, resolve, CancellationToken.None);
+        Func<string, N64SoundToolsRuntimeProfile> resolve)
+    {
+        return Execute(input, outputPath, resolve, CancellationToken.None);
+    }
 
     internal static int Execute(
         string input,
@@ -94,10 +100,10 @@ public static class N64AudioRuntimeInspectCommand
             return 0;
         }
         catch (Exception ex) when (ex is InvalidDataException
-                                      or IOException
-                                      or UnauthorizedAccessException
-                                      or ArgumentException
-                                      or NotSupportedException)
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;

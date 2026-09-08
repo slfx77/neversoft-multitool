@@ -46,7 +46,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                 Assert.Equal(
                     Path.GetFileName(scenePath)[..^SceneSuffix.Length] + ".col.ps2",
                     companionName,
-                    ignoreCase: true);
+                    true);
                 accepted.Add((scenePath, composition!, collision!));
             }
             else
@@ -121,23 +121,22 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
         var main = FindLevelScene("TR");
         Assert.SkipWhen(main == null, "THUG2 PS2 TR main is not available");
         var parser = new MeshModelParser();
-        var plain = Parse(parser, main!, includeCollisionOverlay: false);
-        var overlaid = Parse(parser, main!, includeCollisionOverlay: true);
+        var plain = Parse(parser, main!, false);
+        var overlaid = Parse(parser, main!, true);
 
         Assert.Single(plain.NativeMetadata.OfType<Thug2Ps2LevelCompositionMetadata>());
         Assert.Empty(plain.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         var overlay = Assert.Single(
             overlaid.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
-        Assert.Equal("TR.col.ps2", overlay.CompanionName, ignoreCase: true);
+        Assert.Equal("TR.col.ps2", overlay.CompanionName, true);
         Assert.True(overlay.TriangleCount > 0);
         Assert.Equal(plain.TriangleCount + overlay.TriangleCount, overlaid.TriangleCount);
 
-        var missingOwner = Parse(parser, main!, includeCollisionOverlay: false);
-        missingOwner.NativeMetadata.RemoveAll(
-            static metadata => metadata is Thug2Ps2LevelCompositionMetadata);
+        var missingOwner = Parse(parser, main!, false);
+        missingOwner.NativeMetadata.RemoveAll(static metadata => metadata is Thug2Ps2LevelCompositionMetadata);
         AssertNoMutationOnRejectedPopulate(missingOwner, main!);
 
-        var duplicateOwner = Parse(parser, main!, includeCollisionOverlay: false);
+        var duplicateOwner = Parse(parser, main!, false);
         var owner = Assert.Single(
             duplicateOwner.NativeMetadata.OfType<Thug2Ps2LevelCompositionMetadata>());
         duplicateOwner.NativeMetadata.Add(owner with { });
@@ -218,7 +217,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             ModelSourceKind.Ps2Geom,
             TestContext.Current.CancellationToken));
 
-        var mutations = new Action<byte[]>[]
+        var mutations = new[]
         {
             static data => BinaryPrimitives.WriteInt32LittleEndian(data, 9),
             static data => BinaryPrimitives.WriteInt32LittleEndian(
@@ -302,23 +301,23 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                 TestContext.Current.CancellationToken));
 
             var parser = new MeshModelParser();
-            var plain = Parse(parser, source, includeCollisionOverlay: false);
-            var overlaid = Parse(parser, source, includeCollisionOverlay: true);
+            var plain = Parse(parser, source, false);
+            var overlaid = Parse(parser, source, true);
             var owner = Assert.Single(
                 plain.NativeMetadata.OfType<Thug2Ps2LevelCompositionMetadata>());
-            Assert.Equal("Level_TR", owner.StructureName, ignoreCase: true);
-            Assert.Equal("TR.geom.ps2", owner.LevelSceneName, ignoreCase: true);
-            Assert.Equal("TR_Sky.geom.ps2", owner.SkySceneName, ignoreCase: true);
+            Assert.Equal("Level_TR", owner.StructureName, true);
+            Assert.Equal("TR.geom.ps2", owner.LevelSceneName, true);
+            Assert.Equal("TR_Sky.geom.ps2", owner.SkySceneName, true);
             Assert.False(owner.IsNetworkVariant);
             var overlay = Assert.Single(
                 overlaid.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
-            Assert.Equal("TR.col.ps2", overlay.CompanionName, ignoreCase: true);
+            Assert.Equal("TR.col.ps2", overlay.CompanionName, true);
             Assert.True(overlay.TriangleCount > 0);
             Assert.Equal(plain.TriangleCount + overlay.TriangleCount, overlaid.TriangleCount);
 
             var loosePath = Path.Combine(
                 buildRoot!, "DATAP", "levels", "TR", "TR.geom.ps2");
-            var loose = Parse(parser, loosePath, includeCollisionOverlay: false);
+            var loose = Parse(parser, loosePath, false);
             var (archiveGlb, archiveTriangles) = ModelExportService.BuildGlbBytes(plain);
             var (looseGlb, looseTriangles) = ModelExportService.BuildGlbBytes(loose);
             Assert.Equal(looseTriangles, archiveTriangles);
@@ -385,7 +384,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                     Assert.Equal(
                         source.EntryName[..^SceneSuffix.Length] + ".col.ps2",
                         companionName,
-                        ignoreCase: true);
+                        true);
                     accepted.Add((source, composition!, collision!));
                 }
                 else
@@ -566,11 +565,13 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
         return File.Exists(levels) && File.Exists(menu) ? (levels, menu) : null;
     }
 
-    private static string[] FindFiles(string root, string suffix) =>
-        Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+    private static string[] FindFiles(string root, string suffix)
+    {
+        return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Where(path => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
 
     private static bool IsDirectLevelAsset(string path, string suffix)
     {
@@ -583,8 +584,10 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                && parts[2].EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string NormalizeArchivePath(string path) =>
-        path.Replace('\\', '/').Trim('/');
+    private static string NormalizeArchivePath(string path)
+    {
+        return path.Replace('\\', '/').Trim('/');
+    }
 
     private static void CorruptFirstFaceIndex(byte[] data)
     {
@@ -595,7 +598,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             var vertexCount = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(header + 6));
             var faceCount = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(header + 8));
             var small = data[header + 10] != 0;
-            if (faceCount == 0 || vertexCount == 0 || small && vertexCount > byte.MaxValue)
+            if (faceCount == 0 || vertexCount == 0 || (small && vertexCount > byte.MaxValue))
                 continue;
 
             var face = checked(layout.FaceBase
@@ -641,8 +644,15 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
         return (objects, Align4(checked(intensityBase + vertices)));
     }
 
-    private static int Align16(int value) => checked((value + 15) & ~15);
-    private static int Align4(int value) => checked((value + 3) & ~3);
+    private static int Align16(int value)
+    {
+        return checked((value + 15) & ~15);
+    }
+
+    private static int Align4(int value)
+    {
+        return checked((value + 3) & ~3);
+    }
 
     private static void CopyFile(string source, string destination)
     {
@@ -670,7 +680,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
-                    Directory.Delete(Path, recursive: true);
+                    Directory.Delete(Path, true);
             }
             catch
             {

@@ -74,7 +74,7 @@ public static class Thps4PcDatImageFile
         {
             case P8Format:
             {
-                if (paletteSize is not (16 * 4) and not (256 * 4))
+                if (paletteSize is not 16 * 4 and not 256 * 4)
                 {
                     return Ps2TexResult.Fail(
                         $"Invalid THPS4 PC IMG P8 palette size {paletteSize} (expected 64 or 1024)");
@@ -83,8 +83,8 @@ public static class Thps4PcDatImageFile
                 var surfaceWidth = 1 << (int)widthExponent;
                 var surfaceHeight = 1 << (int)heightExponent;
                 if (width > surfaceWidth || height > surfaceHeight
-                    || (widthExponent > 0 && width <= surfaceWidth / 2)
-                    || (heightExponent > 0 && height <= surfaceHeight / 2))
+                                         || (widthExponent > 0 && width <= surfaceWidth / 2)
+                                         || (heightExponent > 0 && height <= surfaceHeight / 2))
                 {
                     return Ps2TexResult.Fail(
                         $"THPS4 PC IMG logical dimensions {width}x{height} do not match " +

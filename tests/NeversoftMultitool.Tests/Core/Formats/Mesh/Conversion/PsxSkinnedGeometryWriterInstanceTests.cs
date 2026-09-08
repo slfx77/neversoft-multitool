@@ -28,16 +28,16 @@ public sealed class PsxSkinnedGeometryWriterInstanceTests
         var document = new ModelDocument { Name = "two_instances" };
         Populate(
             document, file,
-            skeletonName: "traffic_000",
-            rootTransform: firstRoot,
-            boneNamePrefix: "traffic_000_",
-            combinedMeshName: "traffic_000_mesh");
+            "traffic_000",
+            firstRoot,
+            "traffic_000_",
+            "traffic_000_mesh");
         Populate(
             document, file,
-            skeletonName: "traffic_001",
-            rootTransform: secondRoot,
-            boneNamePrefix: "traffic_001_",
-            combinedMeshName: "traffic_001_mesh");
+            "traffic_001",
+            secondRoot,
+            "traffic_001_",
+            "traffic_001_mesh");
 
         Assert.Equal(2, document.Skeletons.Count);
         Assert.Equal(2, document.Meshes.Count);
@@ -106,14 +106,14 @@ public sealed class PsxSkinnedGeometryWriterInstanceTests
         PsxSkinnedGeometryWriter.PopulatePsxSkinned(
             document,
             file,
-            pshFile: null,
-            textureProvider: null,
-            flatSkeleton: false,
-            flatBoneIndices: null,
-            splineClaw: null,
-            splineChains: null,
-            hiddenObjectIndices: null,
-            reconstructSplineAppendages: false,
+            null,
+            null,
+            false,
+            null,
+            null,
+            null,
+            null,
+            false,
             skeletonName: skeletonName,
             rootTransform: rootTransform,
             boneNamePrefix: boneNamePrefix,

@@ -33,7 +33,7 @@ public sealed class NdsSingularTopologyTests(TestPaths paths)
         var output = Path.Combine(paths.TestOutputDir, "nds-appearing-topology-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(output);
         File.WriteAllBytes(Path.Combine(output, "appearing.glb"), bytes);
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         var model = ModelRoot.ReadGLB(stream);
         Assert.Equal(1, Assert.Single(Assert.Single(model.LogicalMeshes).Primitives).GetTriangleIndices().Count());
         var (joint, _) = Assert.Single(model.LogicalSkins).GetJoint(0);
@@ -68,7 +68,7 @@ public sealed class NdsSingularTopologyTests(TestPaths paths)
     {
         var first = Matrix4x4.CreateFromQuaternion(Quaternion.CreateFromYawPitchRoll(0.17f, 0.23f, 0.31f));
         var second = Matrix4x4.CreateFromQuaternion(Quaternion.CreateFromYawPitchRoll(0.11f, 0.19f, 0.29f));
-        var bind = (first * Matrix4x4.CreateScale(1f, 0f, 1f)) * second;
+        var bind = first * Matrix4x4.CreateScale(1f, 0f, 1f) * second;
         Assert.True(Matrix4x4.Invert(bind, out var unstable));
         Assert.True(MathF.Abs((bind * unstable).M12) > 0.1f);
         Assert.False(NdsAnimatedModelWriter.TryInvertBind(bind, out _));
@@ -90,13 +90,13 @@ public sealed class NdsSingularTopologyTests(TestPaths paths)
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(90), 4);
         Put(data, 92, 104 - 88); // scale operands, record-relative
         Put(data, 96, NdsGxCommand.MatrixMode | (NdsGxCommand.MatrixScale << 8)
-                      | (NdsGxCommand.BeginVertices << 16) | (NdsGxCommand.Vertex16 << 24));
+                                              | (NdsGxCommand.BeginVertices << 16) | (NdsGxCommand.Vertex16 << 24));
         Put(data, 100, 1);
         Put(data, 104, 0);
         Put(data, 108, 4096);
         Put(data, 112, 4096);
         Put(data, 128, NdsGxCommand.Vertex16 | (NdsGxCommand.Vertex16 << 8)
-                       | (NdsGxCommand.EndVertices << 16));
+                                             | (NdsGxCommand.EndVertices << 16));
         Put(data, 132, 4096);
         Put(data, 140, 4096 << 16);
         return data;
@@ -123,6 +123,8 @@ public sealed class NdsSingularTopologyTests(TestPaths paths)
         return data;
     }
 
-    private static void Put(byte[] bytes, int offset, int value) =>
+    private static void Put(byte[] bytes, int offset, int value)
+    {
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(offset), value);
+    }
 }

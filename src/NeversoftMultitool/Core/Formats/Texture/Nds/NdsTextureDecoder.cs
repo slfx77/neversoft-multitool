@@ -4,7 +4,6 @@ namespace NeversoftMultitool.Core.Formats.Texture.Nds;
 ///     Decodes a Nintendo DS GX texture to RGBA8. The DS palette entry is BGR555
 ///     with bit 15 unused, so a channel scales 5 → 8 bits as
 ///     <c>(v &lt;&lt; 3) | (v &gt;&gt; 2)</c>.
-///
 ///     Transparency has two sources and they are NOT the same thing: the paletted
 ///     formats take it from TEXIMAGE_PARAM bit 29 ("colour 0 transparent"), while
 ///     A3I5/A5I3 carry per-texel alpha in the high bits of each byte and Direct16

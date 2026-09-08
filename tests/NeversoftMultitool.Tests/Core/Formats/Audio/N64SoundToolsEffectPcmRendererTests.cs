@@ -12,9 +12,9 @@ public sealed class N64SoundToolsEffectPcmRendererTests
         var timeline = N64SoundToolsEffectControlTimelineResolver.Resolve(
             BuildInitialEvent(
                 new N64SoundToolsFxEnvelope(1, 127, 1, 127, 32, 64, 16),
-                panOperand: 0x7F,
-                volume: 0x7F,
-                length: 112),
+                0x7F,
+                0x7F,
+                112),
             new N64SoundToolsFxContinuation(
                 N64SoundToolsFxContinuationResolver.StopAfterFiniteEventClassification,
                 1,
@@ -123,16 +123,16 @@ public sealed class N64SoundToolsEffectPcmRendererTests
         var timeline = N64SoundToolsEffectControlTimelineResolver.Resolve(
             BuildInitialEvent(
                 new N64SoundToolsFxEnvelope(1, 127, 4, 96, 5, 48, 16),
-                panOperand: 0x7F,
-                volume: 0x7F,
-                length: 48),
+                0x7F,
+                0x7F,
+                48),
             new N64SoundToolsFxContinuation(
                 N64SoundToolsFxContinuationResolver.StopAfterFiniteEventClassification,
                 1,
                 null,
                 null),
             22_047,
-            effectScale: 0);
+            0);
 
         var update = Assert.Single(timeline.ControlUpdates);
         Assert.Equal(0u, update.LogicalVolume);
@@ -206,10 +206,10 @@ public sealed class N64SoundToolsEffectPcmRendererTests
     public void Renderer_FiniteStoredLoopMaterializesThroughHardStopWithoutOutputLoop()
     {
         var fixture = ResolveFixture(
-            localWave: 1,
-            length: 48,
-            indefinite: false,
-            infiniteRepeat: false);
+            1,
+            48,
+            false,
+            false);
         var decoded = DecodeFixtureWave(fixture.WaveData, fixture.Playback.PointerWave);
 
         var rendered = N64SoundToolsEffectPcmRenderer.Render(
@@ -233,10 +233,10 @@ public sealed class N64SoundToolsEffectPcmRendererTests
     public void Renderer_UnloopedWaveEndingBeforeFiniteStopKeepsNaturalLength()
     {
         var fixture = ResolveFixture(
-            localWave: 0,
-            length: 48,
-            indefinite: false,
-            infiniteRepeat: false);
+            0,
+            48,
+            false,
+            false);
         var decoded = DecodeFixtureWave(fixture.WaveData, fixture.Playback.PointerWave);
 
         var rendered = N64SoundToolsEffectPcmRenderer.Render(
@@ -252,10 +252,10 @@ public sealed class N64SoundToolsEffectPcmRendererTests
     public void Renderer_IndefiniteStoredLoopRelocatesPastStartupRamp()
     {
         var fixture = ResolveFixture(
-            localWave: 1,
-            length: 0x7FFF,
-            indefinite: true,
-            infiniteRepeat: false);
+            1,
+            0x7FFF,
+            true,
+            false);
         var decoded = DecodeFixtureWave(fixture.WaveData, fixture.Playback.PointerWave);
 
         var rendered = N64SoundToolsEffectPcmRenderer.Render(
@@ -274,10 +274,10 @@ public sealed class N64SoundToolsEffectPcmRendererTests
     public void Renderer_InfiniteBfxRepeatEmitsExplicitLogicalCycleApproximation()
     {
         var fixture = ResolveFixture(
-            localWave: 1,
-            length: 178,
-            indefinite: false,
-            infiniteRepeat: true);
+            1,
+            178,
+            false,
+            true);
         var decoded = DecodeFixtureWave(fixture.WaveData, fixture.Playback.PointerWave);
 
         var rendered = N64SoundToolsEffectPcmRenderer.Render(
@@ -299,9 +299,14 @@ public sealed class N64SoundToolsEffectPcmRendererTests
         Assert.Equal(112, firstRestartCallback);
         Assert.Equal(223, secondRestartCallback);
         Assert.Equal(111, secondRestartCallback - firstRestartCallback);
-        static int RestartCallback(int ordinal) => checked((int)(
-            (long)ordinal * 178 * 256 /
-            N64SoundToolsEffectControlTimelineResolver.ChannelTempoFixed + 1));
+
+        static int RestartCallback(int ordinal)
+        {
+            return checked((int)(
+                (long)ordinal * 178 * 256 /
+                N64SoundToolsEffectControlTimelineResolver.ChannelTempoFixed + 1));
+        }
+
         Assert.Equal([112, 223, 335, 446, 558, 669, 780, 892],
             Enumerable.Range(1, 8).Select(RestartCallback));
         var fullPhaseGaps = Enumerable.Range(1, 409)
@@ -325,7 +330,7 @@ public sealed class N64SoundToolsEffectPcmRendererTests
     [Fact]
     public void Renderer_PreCancelledRejectsBeforeAllocation()
     {
-        var fixture = ResolveFixture(0, 48, indefinite: false, infiniteRepeat: false);
+        var fixture = ResolveFixture(0, 48, false, false);
         var decoded = DecodeFixtureWave(fixture.WaveData, fixture.Playback.PointerWave);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
@@ -339,23 +344,26 @@ public sealed class N64SoundToolsEffectPcmRendererTests
         N64SoundToolsFxEnvelope envelope,
         byte panOperand,
         byte volume,
-        int length) => new(
-        0,
-        N64SoundToolsFxInitialEventResolver.InterpreterProvenInitialEventBasis,
-        0,
-        0,
-        null,
-        envelope,
-        panOperand,
-        (byte)(panOperand >> 1),
-        volume,
-        0x30,
-        N64SoundToolsFxInitialEventResolver.NoteKind,
-        length,
-        length < 0x80 ? 1 : 2,
-        length == 0x7FFF
-            ? N64SoundToolsFxInitialEventResolver.IndefiniteLengthMode
-            : N64SoundToolsFxInitialEventResolver.FiniteLengthMode);
+        int length)
+    {
+        return new N64SoundToolsFxInitialEvent(
+            0,
+            N64SoundToolsFxInitialEventResolver.InterpreterProvenInitialEventBasis,
+            0,
+            0,
+            null,
+            envelope,
+            panOperand,
+            (byte)(panOperand >> 1),
+            volume,
+            0x30,
+            N64SoundToolsFxInitialEventResolver.NoteKind,
+            length,
+            length < 0x80 ? 1 : 2,
+            length == 0x7FFF
+                ? N64SoundToolsFxInitialEventResolver.IndefiniteLengthMode
+                : N64SoundToolsFxInitialEventResolver.FiniteLengthMode);
+    }
 
     private static Fixture ResolveFixture(
         byte localWave,
@@ -404,7 +412,7 @@ public sealed class N64SoundToolsEffectPcmRendererTests
         }
         else
         {
-            bytes.Add((byte)(0x80 | encodedLength >> 8));
+            bytes.Add((byte)(0x80 | (encodedLength >> 8)));
             bytes.Add((byte)encodedLength);
         }
 
@@ -416,9 +424,12 @@ public sealed class N64SoundToolsEffectPcmRendererTests
 
     private static short[] DecodeFixtureWave(
         byte[] waveData,
-        N64SoundToolsWaveDescriptor wave) => N64AdpcmDecoder.Decode(
-        waveData.AsSpan((int)wave.WaveBase, (int)wave.WaveLength),
-        wave.Book);
+        N64SoundToolsWaveDescriptor wave)
+    {
+        return N64AdpcmDecoder.Decode(
+            waveData.AsSpan((int)wave.WaveBase, (int)wave.WaveLength),
+            wave.Book);
+    }
 
     private sealed record Fixture(
         N64SoundToolsEffectPlayback Playback,

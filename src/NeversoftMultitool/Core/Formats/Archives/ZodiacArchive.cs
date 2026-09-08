@@ -20,7 +20,8 @@ public static class ZodiacArchive
             _ = GetFileList(path);
             return true;
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
+                                       or ArgumentException)
         {
             return false;
         }
@@ -63,7 +64,8 @@ public static class ZodiacArchive
         for (var i = 0; i < entries.Count; i++)
         {
             token.ThrowIfCancellationRequested();
-            exportPaths[i] = ArchiveExtractionPath.GetContainedPath(extractionRoot, entries[i].FullName, "Zodiac entry");
+            exportPaths[i] =
+                ArchiveExtractionPath.GetContainedPath(extractionRoot, entries[i].FullName, "Zodiac entry");
         }
 
         var buffer = new byte[81920];
@@ -162,5 +164,8 @@ public static class ZodiacArchive
         return (int)count;
     }
 
-    private static InvalidDataException Invalid(string reason) => new($"Invalid Zodiac archive: {reason}");
+    private static InvalidDataException Invalid(string reason)
+    {
+        return new InvalidDataException($"Invalid Zodiac archive: {reason}");
+    }
 }

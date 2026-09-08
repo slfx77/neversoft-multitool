@@ -1,7 +1,5 @@
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
@@ -65,7 +63,7 @@ public sealed class GbaRailTableTests(TestPaths paths)
                 var floor = (int)Math.Floor(x / (double)GbaRailTable.CellSpan);
                 var divided = GbaRailTable.Profile.DivideByCell(x);
                 Assert.InRange(divided - floor, -1, 1);
-                if (x >= 0 && x < 0x20000FFF || x < 0 && x % GbaRailTable.CellSpan != 0)
+                if ((x >= 0 && x < 0x20000FFF) || (x < 0 && x % GbaRailTable.CellSpan != 0))
                     Assert.Equal(floor, divided);
             }
         }
@@ -73,7 +71,8 @@ public sealed class GbaRailTableTests(TestPaths paths)
         // The grindable materials: the handler's own, its two wrappers, and 34.
         Assert.Equal(
             [25, 26, 27, 28, 29, 32, 33, 34],
-            Enumerable.Range(0, GbaCollisionSurface.MaterialTableCount).Where(m => GbaRailTable.IsRailMaterial(rom!, m)));
+            Enumerable.Range(0, GbaCollisionSurface.MaterialTableCount)
+                .Where(m => GbaRailTable.IsRailMaterial(rom!, m)));
     }
 
     /// <summary>
@@ -138,7 +137,8 @@ public sealed class GbaRailTableTests(TestPaths paths)
             for (var i = 0; i < 2000; i++)
             {
                 randomTotal++;
-                if (lines.Any(l => Distance(rng.NextDouble() * grid.Width * 3, rng.NextDouble() * grid.Height * 3, l) <= NearRail))
+                if (lines.Any(l =>
+                        Distance(rng.NextDouble() * grid.Width * 3, rng.NextDouble() * grid.Height * 3, l) <= NearRail))
                     randomNear++;
             }
         }
@@ -183,16 +183,19 @@ public sealed class GbaRailTableTests(TestPaths paths)
             for (var x = 0; x < grid.Width; x++)
                 placements += GbaRailTable.PlacementsInCell(rom!, table, grid, x, y).Count;
         }
+
         Assert.Equal(placements * 4 * 12, GbaLevels.RailTriangles(hangar));
 
         // The override turns the group off without removing the geometry.
-        var off = Convert(rom!, record, offset, new Dictionary<string, bool> { [GbaRailGeometryWriter.GroupId] = false });
+        var off = Convert(rom!, record, offset,
+            new Dictionary<string, bool> { [GbaRailGeometryWriter.GroupId] = false });
         Assert.False(GbaLevels.Group(off, GbaRailGeometryWriter.GroupId).IsEnabled);
         Assert.Equal(GbaLevels.RailTriangles(hangar), GbaLevels.RailTriangles(off));
 
         // Every rail point sits at or above the surface under it: the Hangar's
         // wall pipes hang up to 9.9 units over the floor, nothing hangs higher.
-        foreach (var (x, y) in Enumerable.Range(0, grid.Width * grid.Height).Select(i => (i % grid.Width, i / grid.Width)))
+        foreach (var (x, y) in Enumerable.Range(0, grid.Width * grid.Height)
+                     .Select(i => (i % grid.Width, i / grid.Width)))
         {
             var shape = grid.CellAt(x, y).Shape;
             foreach (var p in GbaRailTable.PlacementsInCell(rom!, table, grid, x, y))
@@ -209,7 +212,8 @@ public sealed class GbaRailTableTests(TestPaths paths)
         }
     }
 
-    private static ModelDocument Convert(byte[] rom, byte[] record, int offset, IReadOnlyDictionary<string, bool>? overrides)
+    private static ModelDocument Convert(byte[] rom, byte[] record, int offset,
+        IReadOnlyDictionary<string, bool>? overrides)
     {
         var native = new GbaLevelNativeSource(record, rom, offset, "Hangar", "");
         var document = ModelDocument.CreateNative("Hangar", ModelSourceKind.GbaLevel, native);
@@ -217,7 +221,8 @@ public sealed class GbaRailTableTests(TestPaths paths)
         return document;
     }
 
-    private static (double X0, double Y0, double X1, double Y1) WorldLine(GbaRailTable.Placement p, int shape, int cx, int cy)
+    private static (double X0, double Y0, double X1, double Y1) WorldLine(GbaRailTable.Placement p, int shape, int cx,
+        int cy)
     {
         var (t0, t1) = p.ParameterRange()!.Value;
         var (a0, b0, _) = p.PointAt(t0);

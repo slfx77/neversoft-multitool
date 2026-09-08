@@ -3,8 +3,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 public sealed class ModelDocument
 {
     public required string Name { get; init; }
+
     /// <summary>Keep supplied hard edges instead of smoothing coincident positions during GLB export.</summary>
     public bool PreserveVertexNormals { get; init; }
+
     public ModelSourceKind SourceKind { get; init; } = ModelSourceKind.Generic;
     public List<ModelScene> Scenes { get; } = [];
     public List<ModelNode> Nodes { get; } = [];

@@ -29,7 +29,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     [InlineData(3)]
     public void ValidCifVersions_UseNumericCameraOrderAndPermitAnEmptyImportSelection(int version)
     {
-        var members = Members(BuildCif(version: version));
+        var members = Members(BuildCif(version));
         // Physical TOC order is not the camera's numeric index order.
         (members[3], members[4]) = (members[4], members[3]);
         using var fixture = Open(members);
@@ -58,16 +58,16 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     {
         var cif = mutation switch
         {
-            "version1" => BuildCif(version: 1),
-            "version4" => BuildCif(version: 4),
+            "version1" => BuildCif(1),
+            "version4" => BuildCif(4),
             "floatVersion" => BuildCif(floatVersion: true),
             "duplicateVersion" => BuildCif(duplicateVersion: true),
             "count" => BuildCif(declaredCount: 2),
             "durationNaN" => BuildCif(duration: float.NaN),
             "durationNegative" => BuildCif(duration: -1),
             "durationMismatch" => BuildCif(duration: 4),
-            "zeroObject" => BuildCif(objects: [OwnedObject(), new(0, null)]),
-            "missingObject" => BuildCif(objects: [OwnedObject(), new(null, null)]),
+            "zeroObject" => BuildCif(objects: [OwnedObject(), new ObjectDeclaration(0, null)]),
+            "missingObject" => BuildCif(objects: [OwnedObject(), new ObjectDeclaration(null, null)]),
             _ => throw new ArgumentOutOfRangeException(nameof(mutation))
         };
         using var fixture = Open(Members(cif));
@@ -91,6 +91,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
             case "absent": members.RemoveAll(member => member.Extension == CameraExtension); break;
             default: throw new ArgumentOutOfRangeException(nameof(mutation));
         }
+
         using var fixture = Open(members);
         Assert.False(PspCutAnimationCatalog.TryRead(fixture.Backend, out _));
     }
@@ -118,7 +119,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         switch (mutation)
         {
             case "overlap":
-                members[4] = new(1, CameraExtension, BuildCamera([60, 180], [60, 180], 3));
+                members[4] = new Member(1, CameraExtension, BuildCamera([60, 180], [60, 180], 3));
                 break;
             case "reverseTimes": camera = BuildCamera([60, 0], [0, 60], 1); break;
             case "duplicateTimes": camera = BuildCamera([0, 0], [0, 60], 1); break;
@@ -126,7 +127,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
             case "emptyT": camera = BuildCamera([0, 60], [], 1); break;
             case "headerEnd": WriteFloat(camera, 8, 2); break;
             case "durationNaN": WriteFloat(camera, 8, float.NaN); break;
-            case "twoBones": camera = BuildCamera([0, 60], [0, 60], 1, bones: 2); break;
+            case "twoBones": camera = BuildCamera([0, 60], [0, 60], 1, 2); break;
             case "notCamera": WriteU32(camera, 4, SkaFile.FlagPlatform | SkaFile.FlagHiResFramePointers); break;
             case "declaredCount": WriteU32(camera, 16, 3); break;
             case "nonfiniteQ": WriteFloat(camera, 36, float.NaN); break;
@@ -136,7 +137,8 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
             case "trailing": camera = [.. camera, 0]; break;
             default: throw new ArgumentOutOfRangeException(nameof(mutation));
         }
-        members[3] = new(0, CameraExtension, camera);
+
+        members[3] = new Member(0, CameraExtension, camera);
         using var fixture = Open(members);
         Assert.False(PspCutAnimationCatalog.TryRead(fixture.Backend, out _));
     }
@@ -144,7 +146,8 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     [Fact]
     public void DuplicateUnsupportedObjectNames_InvalidateEvenAnOtherwiseUnambiguousSkin()
     {
-        var cif = BuildCif(objects: [OwnedObject(), new(0x88776655, null), new(0x88776655, null)]);
+        var cif = BuildCif(objects:
+            [OwnedObject(), new ObjectDeclaration(0x88776655, null), new ObjectDeclaration(0x88776655, null)]);
         using var fixture = Open(Members(cif));
         Assert.True(PspCutSkinRigResolver.TryRead(fixture.Backend, out var rigs));
         Assert.Single(rigs!.Bindings); // rejection must not rely on an empty rig map
@@ -154,7 +157,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     [Fact]
     public void CompetingObjectPlusTenClaim_DoesNotDonateAnUnsupportedObjectsClip()
     {
-        var cif = BuildCif(objects: [OwnedObject(), new(SkinKey + 10, null)]);
+        var cif = BuildCif(objects: [OwnedObject(), new ObjectDeclaration(SkinKey + 10, null)]);
         using var fixture = Open(Members(cif));
         var map = ReadMap(fixture);
         var clip = Assert.Single(map.Clips);
@@ -179,7 +182,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     {
         var members = Members();
         members.RemoveAll(member => member.Extension == SkaExtension && member.Key == SkinKey);
-        members.Add(new(0xFFEEDDCC, SkaExtension, BuildCamera([0, 60], [0, 60], 1)));
+        members.Add(new Member(0xFFEEDDCC, SkaExtension, BuildCamera([0, 60], [0, 60], 1)));
         using var fixture = Open(members);
         var clip = Assert.Single(ReadMap(fixture).Clips);
         Assert.Equal(1, clip.Segment.Index);
@@ -218,7 +221,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
             var source = new ArchiveAssetSource(fixture.Backend, foreign);
             Assert.False(PspCutAnimationCatalog.MatchesSkin(source, ReadMap(fixture).Clips[0].Owner));
             Assert.Throws<InvalidDataException>(() => PspCutAnimationImport.Prepare(
-                Request(fixture, source: source), fixture.Mesh));
+                Request(fixture, source), fixture.Mesh));
         }
     }
 
@@ -234,14 +237,15 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         var rig = BuildSkeleton();
         switch (mutation)
         {
-            case "jointRange": members[1] = new(SkinKey, SkinExtension, BuildSkin(joint: 1)); break;
-            case "zeroWeight": members[1] = new(SkinKey, SkinExtension, BuildSkin(weight: 0)); break;
+            case "jointRange": members[1] = new Member(SkinKey, SkinExtension, BuildSkin(1)); break;
+            case "zeroWeight": members[1] = new Member(SkinKey, SkinExtension, BuildSkin(weight: 0)); break;
             case "truncatedRig": rig = rig[..^1]; break;
             case "wrongRigVersion": WriteU32(rig, 0, 99); break;
             case "nonfiniteRig": WriteFloat(rig, 40, float.NaN); break;
             default: throw new ArgumentOutOfRangeException(nameof(mutation));
         }
-        members[2] = new(RigKey, RigExtension, rig);
+
+        members[2] = new Member(RigKey, RigExtension, rig);
         using var fixture = Open(members);
         _ = ReadMap(fixture); // an ownership declaration alone is insufficient
         Assert.Throws<InvalidDataException>(() => PspCutAnimationImport.Prepare(Request(fixture), fixture.Mesh));
@@ -252,7 +256,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     {
         using var fixture = Open(Members());
         var map = ReadMap(fixture);
-        var changedRig = SkeletonFile.Parse(BuildSkeleton(boneName: 0x11223344));
+        var changedRig = SkeletonFile.Parse(BuildSkeleton(0x11223344));
         var rigName = Assert.Single(map.SkinRigs.Bindings).SkeletonEntryName;
         Assert.Single(changedRig.Bones);
         Assert.Throws<InvalidDataException>(() => PspCutAnimationImport.Prepare(
@@ -270,15 +274,19 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     public void Rebase_RejectsNonfiniteNegativeAndReversedWindows(float start, float end)
     {
         Assert.Throws<InvalidDataException>(() => PspCutAnimationCatalog.Rebase(
-            Animation([], [new(0, Vector3.Zero)]), new(0, start, end)));
+            Animation([], [new SkaTranslationKey(0, Vector3.Zero)]),
+            new PspCutAnimationCatalog.Segment(0, start, end)));
     }
 
     [Fact]
     public void Rebase_RejectsEmptyTranslationAndNonfiniteTranslationEvenOutsideTheWindow()
     {
-        Assert.Throws<InvalidDataException>(() => PspCutAnimationCatalog.Rebase(Animation([], []), new(0, 2, 3)));
+        Assert.Throws<InvalidDataException>(() =>
+            PspCutAnimationCatalog.Rebase(Animation([], []), new PspCutAnimationCatalog.Segment(0, 2, 3)));
         Assert.Throws<InvalidDataException>(() => PspCutAnimationCatalog.Rebase(
-            Animation([], [new(0, new Vector3(float.NaN, 0, 0)), new(2, Vector3.Zero)]), new(0, 2, 3)));
+            Animation([],
+                [new SkaTranslationKey(0, new Vector3(float.NaN, 0, 0)), new SkaTranslationKey(2, Vector3.Zero)]),
+            new PspCutAnimationCatalog.Segment(0, 2, 3)));
     }
 
     [Theory]
@@ -292,7 +300,8 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         skeleton.Bones.Add(new ModelBone { Name = "root", LocalTransform = bind });
         document.Skeletons.Add(skeleton);
         var animation = PspCutAnimationCatalog.Rebase(Animation(
-            emptyRotation ? [] : [new(5, Quaternion.Identity)], [new(5, Vector3.Zero)]), new(0, 5, 5));
+            emptyRotation ? [] : [new SkaRotationKey(5, Quaternion.Identity)],
+            [new SkaTranslationKey(5, Vector3.Zero)]), new PspCutAnimationCatalog.Segment(0, 5, 5));
         SkaAnimationWriter.PopulateSkaAnimations(document, 0, [("literal", animation)],
             preserveConstantChannels: true);
         var channels = Assert.Single(document.Animations).Channels;
@@ -306,20 +315,26 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         Assert.Equal(bind, skeleton.Bones[0].LocalTransform);
     }
 
-    private static SkaAnimation Animation(SkaRotationKey[] q, SkaTranslationKey[] t) => new()
+    private static SkaAnimation Animation(SkaRotationKey[] q, SkaTranslationKey[] t)
     {
-        Version = 1, Flags = 0x06919000, Duration = 10,
-        BoneTracks = [new SkaBoneTrack { BoneIndex = 0, RotationKeys = q, TranslationKeys = t }]
-    };
+        return new SkaAnimation
+        {
+            Version = 1, Flags = 0x06919000, Duration = 10,
+            BoneTracks = [new SkaBoneTrack { BoneIndex = 0, RotationKeys = q, TranslationKeys = t }]
+        };
+    }
 
     private static MeshImportRequest Request(Fixture fixture, AssetSource? source = null,
-        IReadOnlyList<int>? indices = null, Ps2Skeleton? rig = null, string? rigName = null) => new()
+        IReadOnlyList<int>? indices = null, Ps2Skeleton? rig = null, string? rigName = null)
     {
-        Source = source ?? fixture.Source, FileName = fixture.Source.EntryName,
-        OutputStem = "synthetic_owner", SourceKind = ModelSourceKind.XbxScene,
-        PspCutAnimationIndices = indices ?? [], PreparedSkeleton = rig, PreparedSkeletonSourceName = rigName,
-        CancellationToken = TestContext.Current.CancellationToken
-    };
+        return new MeshImportRequest
+        {
+            Source = source ?? fixture.Source, FileName = fixture.Source.EntryName,
+            OutputStem = "synthetic_owner", SourceKind = ModelSourceKind.XbxScene,
+            PspCutAnimationIndices = indices ?? [], PreparedSkeleton = rig, PreparedSkeletonSourceName = rigName,
+            CancellationToken = TestContext.Current.CancellationToken
+        };
+    }
 
     private static PspCutAnimationCatalog.Map ReadMap(Fixture fixture)
     {
@@ -328,20 +343,26 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         return map;
     }
 
-    private static List<Member> Members(byte[]? cif = null) =>
-    [
-        new(0, CifExtension, cif ?? BuildCif()),
-        new(SkinKey, SkinExtension, BuildSkin()),
-        new(RigKey, RigExtension, BuildSkeleton()),
-        new(0, CameraExtension, BuildCamera([0, 60], [0, 60], 1)),
-        new(1, CameraExtension, BuildCamera([120, 180], [120, 180], 3)),
-        // Catalog enumeration establishes ownership without decoding SKAs; the
-        // physical members deliberately have the same count as other candidates.
-        new(SkinKey, SkaExtension, BuildCamera([0, 60], [0, 60], 1)),
-        new(SkinKey + 10, SkaExtension, BuildCamera([120, 180], [120, 180], 3))
-    ];
+    private static List<Member> Members(byte[]? cif = null)
+    {
+        return
+        [
+            new Member(0, CifExtension, cif ?? BuildCif()),
+            new Member(SkinKey, SkinExtension, BuildSkin()),
+            new Member(RigKey, RigExtension, BuildSkeleton()),
+            new Member(0, CameraExtension, BuildCamera([0, 60], [0, 60], 1)),
+            new Member(1, CameraExtension, BuildCamera([120, 180], [120, 180], 3)),
+            // Catalog enumeration establishes ownership without decoding SKAs; the
+            // physical members deliberately have the same count as other candidates.
+            new Member(SkinKey, SkaExtension, BuildCamera([0, 60], [0, 60], 1)),
+            new Member(SkinKey + 10, SkaExtension, BuildCamera([120, 180], [120, 180], 3))
+        ];
+    }
 
-    private static ObjectDeclaration OwnedObject() => new(SkinKey, RigKey);
+    private static ObjectDeclaration OwnedObject()
+    {
+        return new ObjectDeclaration(SkinKey, RigKey);
+    }
 
     private static byte[] BuildCif(int version = 2, float duration = 3,
         ObjectDeclaration[]? objects = null, int? declaredCount = null,
@@ -351,12 +372,14 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         WriteFieldHeader(writer, floatVersion ? (byte)2 : (byte)1, "Version");
-        if (floatVersion) writer.Write((float)version); else writer.Write(version);
+        if (floatVersion) writer.Write((float)version);
+        else writer.Write(version);
         if (duplicateVersion)
         {
             WriteFieldHeader(writer, 1, "Version");
             writer.Write(version);
         }
+
         WriteFieldHeader(writer, 1, "numObjects");
         writer.Write(declaredCount ?? objects.Length);
         WriteFieldHeader(writer, 2, "camanimduration");
@@ -368,10 +391,12 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         {
             if (declaration.Key is { } key) WriteName(writer, "ObjectName", key);
             WriteName(writer, "Type", QbChecksum.HashLower(declaration.Rig.HasValue
-                ? "InternalSkinnedModel" : "ExternalSkinnedModel"));
+                ? "InternalSkinnedModel"
+                : "ExternalSkinnedModel"));
             if (declaration.Rig is { } rig) WriteName(writer, "SkeletonName", rig);
             writer.Write((byte)0);
         }
+
         writer.Write((byte)0);
         return stream.ToArray();
     }
@@ -404,16 +429,18 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
             writer.Write(checked((short)qTimes.Length));
             writer.Write(checked((short)tTimes.Length));
         }
+
         foreach (var times in new[] { qTimes, tTimes })
-        for (var bone = 0; bone < bones; bone++)
-        foreach (var time in times)
-        {
-            writer.Write(time);
-            writer.Write((ushort)0);
-            writer.Write(0f);
-            writer.Write(0f);
-            writer.Write(0f);
-        }
+            for (var bone = 0; bone < bones; bone++)
+                foreach (var time in times)
+                {
+                    writer.Write(time);
+                    writer.Write((ushort)0);
+                    writer.Write(0f);
+                    writer.Write(0f);
+                    writer.Write(0f);
+                }
+
         return stream.ToArray();
     }
 
@@ -454,6 +481,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 12), vertex == 1 ? (short)16 : (short)0);
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 16), vertex == 2 ? (short)16 : (short)0);
         }
+
         return data;
     }
 
@@ -475,6 +503,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
             writer.Write(member.Extension);
             offset = checked(offset + member.Payload.Length);
         }
+
         foreach (var member in members) writer.Write(member.Payload);
         File.WriteAllBytes(path, stream.ToArray());
         ArchiveAssetBackend? backend = null;
@@ -483,7 +512,8 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
             backend = ArchiveAssetBackend.TryOpenIncludingCut(path);
             Assert.NotNull(backend);
             var entry = Assert.Single(backend.Entries, entry => entry.Crc == SkinKey
-                && entry.Name.EndsWith(".skin.psp", StringComparison.OrdinalIgnoreCase));
+                                                                && entry.Name.EndsWith(".skin.psp",
+                                                                    StringComparison.OrdinalIgnoreCase));
             return new Fixture(path, backend, new ArchiveAssetSource(backend, entry));
         }
         catch
@@ -494,15 +524,24 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         }
     }
 
-    private static void WriteU32(byte[] data, int offset, uint value) =>
+    private static void WriteU32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
-    private static void WriteFloat(byte[] data, int offset, float value) =>
+    }
+
+    private static void WriteFloat(byte[] data, int offset, float value)
+    {
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(offset), value);
+    }
+
     private sealed record ObjectDeclaration(uint? Key, uint? Rig);
+
     private sealed record Member(uint Key, uint Extension, byte[] Payload);
+
     private sealed record Fixture(string Path, ArchiveAssetBackend Backend, ArchiveAssetSource Source) : IDisposable
     {
         public PspGeMeshFile Mesh => PspGeMeshFile.Parse(Source.ReadBytes());
+
         public void Dispose()
         {
             Backend.FileSystem.Dispose();

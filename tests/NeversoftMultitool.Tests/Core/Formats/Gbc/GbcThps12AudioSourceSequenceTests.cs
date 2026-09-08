@@ -33,7 +33,8 @@ public sealed class GbcThps12AudioSourceSequenceTests(TestPaths paths)
                 Hash(cold.CaptureState().NativeBytes.ToArray()));
             var expectedInitialWrites = initialization.GetProperty("writes").EnumerateArray()
                 .Select(write => ((ushort)write[0].GetInt32(), (byte)write[1].GetInt32())).ToArray();
-            Assert.Equal(expectedInitialWrites, cold.InitialRegisterWrites.Select(write => (write.Register, write.Value)).ToArray());
+            Assert.Equal(expectedInitialWrites,
+                cold.InitialRegisterWrites.Select(write => (write.Register, write.Value)).ToArray());
             var sequencer = GbcThps12AudioSequencer.Restore(catalog, bank,
                 Convert.FromHexString(scenario.GetProperty("beforeHex").GetString()!));
             var steps = scenario.GetProperty("steps");
@@ -55,11 +56,15 @@ public sealed class GbcThps12AudioSourceSequenceTests(TestPaths paths)
                     BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(index * 3, 2), result.Writes[index].Register);
                     bytes[index * 3 + 2] = result.Writes[index].Value;
                 }
+
                 Assert.True(step.GetProperty("writesSha256").GetString() == Hash(bytes),
                     $"{context}: ordered register writes differ from original instructions");
             }
         }
     }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

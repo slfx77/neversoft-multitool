@@ -3,16 +3,14 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 /// <summary>Original streamed-wave request/setup and explicit timer state, with untimed ordered APU writes.</summary>
 public sealed class GbcThps3WaveStream
 {
+    public enum WorkPhase
+    {
+        Setup,
+        Timer
+    }
+
     public const int NativeStateBytes = 8;
     public const int NativeStateAddress = 0xC467;
-    public enum WorkPhase { Setup, Timer }
-    public sealed record ExecutionBounds(int MaxRegisterWrites = 24);
-    public sealed record Snapshot(string RomSha256, IReadOnlyList<byte> NativeBytes, ulong WriteOrdinal);
-    public sealed record RegisterWrite(ulong Ordinal, WorkPhase Phase, int CodeBank, int MappedBank,
-        ushort InstructionAddress, ushort Register, byte Value);
-    public sealed record RequestResult(bool Accepted, Snapshot State, IReadOnlyList<RegisterWrite> Writes);
-    public sealed record TimerResult(bool Copied, bool FinalBlock, int RestoredBank,
-        GbcThps3AudioCatalog.SourceBlock? Block, Snapshot State, IReadOnlyList<RegisterWrite> Writes);
     private readonly GbcThps3AudioCatalog _catalog;
     private readonly byte[] _state;
     private ulong _ordinal;
@@ -28,9 +26,11 @@ public sealed class GbcThps3WaveStream
         ulong writeOrdinal = 0)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        if (nativeState.Length != NativeStateBytes) throw new ArgumentException("Expected all eight native wave-stream bytes", nameof(nativeState));
-        return new(catalog, nativeState.ToArray(), writeOrdinal);
+        if (nativeState.Length != NativeStateBytes)
+            throw new ArgumentException("Expected all eight native wave-stream bytes", nameof(nativeState));
+        return new GbcThps3WaveStream(catalog, nativeState.ToArray(), writeOrdinal);
     }
+
     public static GbcThps3WaveStream Restore(GbcThps3AudioCatalog catalog, Snapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(catalog);
@@ -39,7 +39,11 @@ public sealed class GbcThps3WaveStream
             throw new InvalidDataException("Incompatible THPS3 wave-stream snapshot");
         return Restore(catalog, snapshot.NativeBytes.ToArray(), snapshot.WriteOrdinal);
     }
-    public Snapshot CaptureState() => new(_catalog.RomSha256, Array.AsReadOnly((byte[])_state.Clone()), _ordinal);
+
+    public Snapshot CaptureState()
+    {
+        return new Snapshot(_catalog.RomSha256, Array.AsReadOnly((byte[])_state.Clone()), _ordinal);
+    }
 
     /// <summary>Applies the source priority gate and setup; preSetupNr51 is an explicit current APU routing input.</summary>
     public RequestResult RequestStream(int index, byte preSetupNr51, ExecutionBounds? bounds = null,
@@ -52,7 +56,8 @@ public sealed class GbcThps3WaveStream
         {
             var maximum = Validate(bounds, cancellationToken);
             // Original4724: priority0 preserves any active priority; priority1 replaces it.
-            if (stream.Priority == 0 && _state[7] != 0) return new(false, CaptureState(), writes.AsReadOnly());
+            if (stream.Priority == 0 && _state[7] != 0)
+                return new RequestResult(false, CaptureState(), writes.AsReadOnly());
             _state[7] = stream.Priority;
             _state[3] = (byte)stream.Source.Bank;
             Emit(0x4772, 0xFF1A, 0);
@@ -64,12 +69,19 @@ public sealed class GbcThps3WaveStream
             PutWord(4, stream.Source.Address);
             PutWord(0, stream.Blocks);
             // C46D is deliberately retained. IE/DI/EI are external CPU context.
-            return new(true, CaptureState(), writes.AsReadOnly());
+            return new RequestResult(true, CaptureState(), writes.AsReadOnly());
 
-            void Emit(ushort instruction, ushort register, byte value) => Append(writes, maximum,
-                WorkPhase.Setup, 0x3D, 0x3D, instruction, register, value, cancellationToken);
+            void Emit(ushort instruction, ushort register, byte value)
+            {
+                Append(writes, maximum,
+                    WorkPhase.Setup, 0x3D, 0x3D, instruction, register, value, cancellationToken);
+            }
         }
-        catch { Apply(checkpoint); throw; }
+        catch
+        {
+            Apply(checkpoint);
+            throw;
+        }
     }
 
     /// <summary>One explicit timer service. The original C977 mode gate and interrupted ROM bank are caller inputs.</summary>
@@ -84,7 +96,7 @@ public sealed class GbcThps3WaveStream
             var maximum = Validate(bounds, cancellationToken);
             var count = Word(0);
             if (!streamingModeEnabled || count == 0)
-                return new(false, false, interruptedBank, null, CaptureState(), writes.AsReadOnly());
+                return new TimerResult(false, false, interruptedBank, null, CaptureState(), writes.AsReadOnly());
             var block = _catalog.ResolvePendingBlock(_state[3], Word(4), count);
             var packed = _catalog.ReadBlock(block.StreamIndex, block.BlockIndex);
             PutWord(0, --count);
@@ -102,34 +114,75 @@ public sealed class GbcThps3WaveStream
             Emit(0x09EA, 0xFF25, 0xFF);
             mappedBank = interruptedBank;
             if (count == 0) Emit(0x09FC, 0xFF25, 0xBB);
-            return new(true, count == 0, interruptedBank, block, CaptureState(), writes.AsReadOnly());
+            return new TimerResult(true, count == 0, interruptedBank, block, CaptureState(), writes.AsReadOnly());
 
-            void Emit(ushort instruction, ushort register, byte value) => Append(writes, maximum,
-                WorkPhase.Timer, 0, mappedBank, instruction, register, value, cancellationToken);
+            void Emit(ushort instruction, ushort register, byte value)
+            {
+                Append(writes, maximum,
+                    WorkPhase.Timer, 0, mappedBank, instruction, register, value, cancellationToken);
+            }
         }
-        catch { Apply(checkpoint); throw; }
+        catch
+        {
+            Apply(checkpoint);
+            throw;
+        }
     }
 
     private static int Validate(ExecutionBounds? bounds, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var maximum = (bounds ?? new()).MaxRegisterWrites;
+        var maximum = (bounds ?? new ExecutionBounds()).MaxRegisterWrites;
         if (maximum < 1) throw new ArgumentOutOfRangeException(nameof(bounds));
         return maximum;
     }
+
     private void Append(List<RegisterWrite> writes, int maximum, WorkPhase phase, int codeBank, int mappedBank,
         ushort instruction, ushort register, byte value, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (writes.Count >= maximum) throw new InvalidDataException("THPS3 wave register-write bound exceeded");
         _ordinal = checked(_ordinal + 1);
-        writes.Add(new(_ordinal, phase, codeBank, mappedBank, instruction, register, value));
+        writes.Add(new RegisterWrite(_ordinal, phase, codeBank, mappedBank, instruction, register, value));
     }
-    private int Word(int at) => _state[at] | _state[at + 1] << 8;
-    private void PutWord(int at, int value) { _state[at] = (byte)value; _state[at + 1] = (byte)(value >> 8); }
+
+    private int Word(int at)
+    {
+        return _state[at] | _state[at + 1] << 8;
+    }
+
+    private void PutWord(int at, int value)
+    {
+        _state[at] = (byte)value;
+        _state[at + 1] = (byte)(value >> 8);
+    }
+
     private void Apply(Snapshot state)
     {
         for (var i = 0; i < NativeStateBytes; i++) _state[i] = state.NativeBytes[i];
         _ordinal = state.WriteOrdinal;
     }
+
+    public sealed record ExecutionBounds(int MaxRegisterWrites = 24);
+
+    public sealed record Snapshot(string RomSha256, IReadOnlyList<byte> NativeBytes, ulong WriteOrdinal);
+
+    public sealed record RegisterWrite(
+        ulong Ordinal,
+        WorkPhase Phase,
+        int CodeBank,
+        int MappedBank,
+        ushort InstructionAddress,
+        ushort Register,
+        byte Value);
+
+    public sealed record RequestResult(bool Accepted, Snapshot State, IReadOnlyList<RegisterWrite> Writes);
+
+    public sealed record TimerResult(
+        bool Copied,
+        bool FinalBlock,
+        int RestoredBank,
+        GbcThps3AudioCatalog.SourceBlock? Block,
+        Snapshot State,
+        IReadOnlyList<RegisterWrite> Writes);
 }

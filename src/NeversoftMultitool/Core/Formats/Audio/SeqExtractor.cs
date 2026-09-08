@@ -50,7 +50,8 @@ public static class SeqExtractor
         {
             vabData = ReadFile(vabPath, cancellationToken);
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                       or ArgumentException)
         {
             return Failure($"Unable to read companion VAB: {ex.Message}");
         }
@@ -104,7 +105,8 @@ public static class SeqExtractor
             return ConvertCore(seqData, vabData, outputStem, outputDirectory,
                 [source.FileSystemPath, vabPath, carrierPath], cancellationToken);
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                       or ArgumentException)
         {
             return Failure($"Unable to read companion VAB: {ex.Message}");
         }
@@ -127,8 +129,10 @@ public static class SeqExtractor
             return Failure("Companion bank is not a readable VAB (pBAV) file");
 
         if (string.IsNullOrWhiteSpace(outputStem) || outputStem is "." or ".."
-            || outputStem.IndexOfAny(['/', '\\', ':', '"', '<', '>', '|', '*', '?']) >= 0
-            || outputStem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                                                  || outputStem.IndexOfAny([
+                                                      '/', '\\', ':', '"', '<', '>', '|', '*', '?'
+                                                  ]) >= 0
+                                                  || outputStem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             return Failure("SEQ output stem must be a safe filename without a directory.");
 
         try
@@ -142,19 +146,23 @@ public static class SeqExtractor
                     if (SeqSynthesizer.WriteWave(stream, seq, vab, cancellationToken) == null)
                         throw new InvalidDataException("SEQ produced no audio");
                 }
+
                 RejectInputCopies(wavPath, seqData, vabData, cancellationToken);
             }, cancellationToken);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException
-                                   or NotSupportedException or OverflowException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException or OverflowException)
         {
             return Failure($"Unable to render SEQ: {ex.Message}");
         }
     }
 
-    private static byte[] ReadFile(string path, CancellationToken cancellationToken) =>
-        File.ReadAllBytesAsync(path, cancellationToken).GetAwaiter().GetResult();
+    private static byte[] ReadFile(string path, CancellationToken cancellationToken)
+    {
+        return File.ReadAllBytesAsync(path, cancellationToken).GetAwaiter().GetResult();
+    }
 
     private static void RejectInputCopies(
         string outputPath, byte[] seqData, byte[] vabData, CancellationToken cancellationToken)
@@ -168,8 +176,10 @@ public static class SeqExtractor
             throw new IOException("SEQ output aliases an input song or companion bank byte copy.");
     }
 
-    private static AudioConvertResult MalformedSequence() =>
-        Failure("Malformed PSY-Q SEQ (pQES) event stream");
+    private static AudioConvertResult MalformedSequence()
+    {
+        return Failure("Malformed PSY-Q SEQ (pQES) event stream");
+    }
 
     private static AudioConvertResult Failure(string message)
     {

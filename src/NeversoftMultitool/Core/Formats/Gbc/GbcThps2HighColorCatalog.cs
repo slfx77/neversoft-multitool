@@ -6,9 +6,9 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
 /// <summary>
-/// One source-proven THPS2 CGB title background. Its native palette streamer
-/// alternates four-slot halves across scanlines; a single ordinary palette
-/// cannot render this image. Prompt sprites remain separate source metadata.
+///     One source-proven THPS2 CGB title background. Its native palette streamer
+///     alternates four-slot halves across scanlines; a single ordinary palette
+///     cannot render this image. Prompt sprites remain separate source metadata.
 /// </summary>
 public sealed class GbcThps2HighColorCatalog
 {
@@ -16,24 +16,16 @@ public sealed class GbcThps2HighColorCatalog
     public const int Width = 160;
     public const int Height = 144;
     public const int PaletteChunkCount = 132;
-    public const string RasterPolicy = "One authored THPS2 high-color title background, signed 2bpp tiles and explicit ROM scanline palette-half schedule, vivid RGB555; live entry/exit, fades and blinking prompt sprites excluded";
+
+    public const string RasterPolicy =
+        "One authored THPS2 high-color title background, signed 2bpp tiles and explicit ROM scanline palette-half schedule, vivid RGB555; live entry/exit, fades and blinking prompt sprites excluded";
+
     private const int RomBytes = 2097152;
     private const int MapOffset = 0x6407F;
     private const int AttributeOffset = 0x641E7;
     private const int PaletteOffset = 0x6434F;
     private readonly byte[] _rom;
     private readonly byte[] _vram;
-
-    public sealed record SourceRegion(string Role, int RomOffset, int Bytes, string Sha256);
-    public sealed record SourceEvidence(string Role, int RomOffset, string Hex);
-    public sealed record Transfer(int Index, int DescriptorOffset, string DescriptorHex, byte Bank,
-        ushort Address, int RomOffset, int Bytes, int VramBank, ushort VramAddress, string Sha256,
-        int ReferencedTileCount);
-    public sealed record PaletteChunk(int Index, int RomOffset, int Bytes, int FirstPaletteSlot, string Sha256);
-    public sealed record Scanline(int Y, int FirstHalfChunk, int SecondHalfChunk);
-    public sealed record PromptSource(SourceRegion ObjectTable, int SpriteCount, int SpriteWidth, int SpriteHeight,
-        int BaseOamY, int BaseOamX, int PaletteIndex, int PalettePointerOffset, SourceRegion Palette,
-        Transfer Transfer, int NativeUpdaterOffset, string Status);
 
     private GbcThps2HighColorCatalog(byte[] rom, byte[] vram, Transfer[] transfers,
         PaletteChunk[] chunks, Scanline[] scanlines, PromptSource prompt, SourceEvidence[] evidence)
@@ -56,15 +48,21 @@ public sealed class GbcThps2HighColorCatalog
     public SourceRegion TileMapSource { get; }
     public SourceRegion AttributeSource { get; }
     public SourceRegion PaletteStreamSource { get; }
+
     /// <summary>Original ordered background transfers 90,91,92, including their unused trailing tile bytes.</summary>
     public IReadOnlyList<Transfer> Transfers { get; }
+
     public IReadOnlyList<PaletteChunk> PaletteChunks { get; }
     public IReadOnlyList<Scanline> Scanlines { get; }
     public IReadOnlyList<SourceEvidence> Evidence { get; }
+
     /// <summary>Raw source provenance for the separate prompt; not a general sprite/animation catalog.</summary>
     public PromptSource Prompt { get; }
 
-    public static bool IsSupported(ReadOnlySpan<byte> rom) => rom.Length == RomBytes && Hash(rom) == SupportedSha256;
+    public static bool IsSupported(ReadOnlySpan<byte> rom)
+    {
+        return rom.Length == RomBytes && Hash(rom) == SupportedSha256;
+    }
 
     public static GbcThps2HighColorCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
@@ -94,13 +92,15 @@ public sealed class GbcThps2HighColorCatalog
             snapshot.AsSpan(transfer.RomOffset, transfer.Bytes).CopyTo(vram.AsSpan(target));
             owners.AsSpan(target, transfer.Bytes).Fill(transfer.Index);
         }
+
         var ownerCounts = new Dictionary<int, int>();
         var uniqueTiles = new HashSet<int>();
         for (var index = 0; index < 360; index++)
         {
             token.ThrowIfCancellationRequested();
             var attribute = snapshot[AttributeOffset + index];
-            if ((attribute & 0xF0) != 0) throw new InvalidDataException("Unexpected THPS2 title flip or priority attribute");
+            if ((attribute & 0xF0) != 0)
+                throw new InvalidDataException("Unexpected THPS2 title flip or priority attribute");
             var address = TileOffset(snapshot[MapOffset + index], attribute);
             var owner = owners[address];
             if (owner < 0 || owners.AsSpan(address, 16).ContainsAnyExcept(owner))
@@ -108,13 +108,16 @@ public sealed class GbcThps2HighColorCatalog
             ownerCounts[owner] = ownerCounts.GetValueOrDefault(owner) + 1;
             uniqueTiles.Add(address);
         }
+
         if (uniqueTiles.Count != 360 || ownerCounts.GetValueOrDefault(90) != 128 ||
             ownerCounts.GetValueOrDefault(91) != 128 || ownerCounts.GetValueOrDefault(92) != 104)
             throw new InvalidDataException("THPS2 title tile ownership differs from its source census");
-        transfers = transfers.Select(transfer => transfer with { ReferencedTileCount = ownerCounts[transfer.Index] }).ToArray();
+        transfers = transfers.Select(transfer => transfer with { ReferencedTileCount = ownerCounts[transfer.Index] })
+            .ToArray();
 
         var chunks = Enumerable.Range(0, PaletteChunkCount).Select(index => new PaletteChunk(index,
-            PaletteOffset + index * 32, 32, (index & 1) * 4, Hash(snapshot.AsSpan(PaletteOffset + index * 32, 32)))).ToArray();
+                PaletteOffset + index * 32, 32, (index & 1) * 4, Hash(snapshot.AsSpan(PaletteOffset + index * 32, 32))))
+            .ToArray();
         // The first two chunks begin on physical VBlank line153 while LY has
         // reset to0. Subsequent HBlanks update alternate halves for the next
         // line. Native pre-write PPU states and full framebuffers verify this
@@ -140,7 +143,7 @@ public sealed class GbcThps2HighColorCatalog
         var evidence = ranges.Select(range => new SourceEvidence(range.Role, range.Offset,
             Convert.ToHexStringLower(snapshot.AsSpan(range.Offset, range.Bytes)))).ToArray();
         token.ThrowIfCancellationRequested();
-        return new(snapshot, vram, transfers, chunks, scanlines, prompt, evidence);
+        return new GbcThps2HighColorCatalog(snapshot, vram, transfers, chunks, scanlines, prompt, evidence);
     }
 
     public Image<Rgba32> RenderBackground(CancellationToken token = default)
@@ -153,7 +156,8 @@ public sealed class GbcThps2HighColorCatalog
             // ordinary planar 2bpp; only the source palette schedule is special.
             var decoded = new byte[360 * 64];
             for (var cell = 0; cell < 360; cell++)
-                GbcGraphics.DecodeTile(_vram.AsSpan(TileOffset(_rom[MapOffset + cell], _rom[AttributeOffset + cell]), 16),
+                GbcGraphics.DecodeTile(
+                    _vram.AsSpan(TileOffset(_rom[MapOffset + cell], _rom[AttributeOffset + cell]), 16),
                     decoded.AsSpan(cell * 64, 64));
             for (var y = 0; y < Height; y++)
             {
@@ -169,6 +173,7 @@ public sealed class GbcThps2HighColorCatalog
                     image[x, y] = GbcGraphics.DecodeColor(U16(_rom, address));
                 }
             }
+
             return image;
         }
         catch
@@ -178,23 +183,64 @@ public sealed class GbcThps2HighColorCatalog
         }
     }
 
-    public byte[] ReadTileIndices() => Read(TileMapSource);
-    public byte[] ReadAttributes() => Read(AttributeSource);
-    public byte[] ReadRowOffsets() => Read(RowOffsetTable);
-    public byte[] ReadPaletteStream() => Read(PaletteStreamSource);
+    public byte[] ReadTileIndices()
+    {
+        return Read(TileMapSource);
+    }
+
+    public byte[] ReadAttributes()
+    {
+        return Read(AttributeSource);
+    }
+
+    public byte[] ReadRowOffsets()
+    {
+        return Read(RowOffsetTable);
+    }
+
+    public byte[] ReadPaletteStream()
+    {
+        return Read(PaletteStreamSource);
+    }
+
     public byte[] ReadTransferSource(int index)
     {
         var transfer = Transfers.FirstOrDefault(transfer => transfer.Index == index)
-            ?? throw new ArgumentOutOfRangeException(nameof(index), "Transfer is not a title background owner");
+                       ?? throw new ArgumentOutOfRangeException(nameof(index),
+                           "Transfer is not a title background owner");
         return _rom.AsSpan(transfer.RomOffset, transfer.Bytes).ToArray();
     }
-    public byte[] ReadPromptObjectTable() => Read(Prompt.ObjectTable);
-    public byte[] ReadPromptPalette() => Read(Prompt.Palette);
-    public byte[] ReadPromptTransferSource() => _rom.AsSpan(Prompt.Transfer.RomOffset, Prompt.Transfer.Bytes).ToArray();
 
-    private byte[] Read(SourceRegion region) => _rom.AsSpan(region.RomOffset, region.Bytes).ToArray();
-    private static int TileOffset(byte tile, byte attribute) => ((attribute >> 3) & 1) * 8192 + 4096 + unchecked((sbyte)tile) * 16;
-    private static SourceRegion Region(byte[] rom, int offset, int bytes, string role) => new(role, offset, bytes, Hash(rom.AsSpan(offset, bytes)));
+    public byte[] ReadPromptObjectTable()
+    {
+        return Read(Prompt.ObjectTable);
+    }
+
+    public byte[] ReadPromptPalette()
+    {
+        return Read(Prompt.Palette);
+    }
+
+    public byte[] ReadPromptTransferSource()
+    {
+        return _rom.AsSpan(Prompt.Transfer.RomOffset, Prompt.Transfer.Bytes).ToArray();
+    }
+
+    private byte[] Read(SourceRegion region)
+    {
+        return _rom.AsSpan(region.RomOffset, region.Bytes).ToArray();
+    }
+
+    private static int TileOffset(byte tile, byte attribute)
+    {
+        return ((attribute >> 3) & 1) * 8192 + 4096 + unchecked((sbyte)tile) * 16;
+    }
+
+    private static SourceRegion Region(byte[] rom, int offset, int bytes, string role)
+    {
+        return new SourceRegion(role, offset, bytes, Hash(rom.AsSpan(offset, bytes)));
+    }
+
     private static Transfer ReadTransfer(byte[] rom, int index)
     {
         var offset = 0x1F1EC + index * 6;
@@ -206,20 +252,65 @@ public sealed class GbcThps2HighColorCatalog
         if (destination < 0x8000 || destination + size > 0x9800 || destination % 16 != 0)
             throw new InvalidDataException("THPS2 title upload is outside native tile VRAM");
         var start = RomOffset(bank, address, size);
-        return new(index, offset, Convert.ToHexStringLower(descriptor), bank, address, start, size,
+        return new Transfer(index, offset, Convert.ToHexStringLower(descriptor), bank, address, start, size,
             descriptor[1] >> 7, destination, Hash(rom.AsSpan(start, size)), 0);
     }
+
     private static int RomOffset(byte bank, int address, int bytes)
     {
         if (bank is 0 or >= 128 || address < 0x4000 || bytes <= 0 || address > 0x8000 - bytes)
             throw new InvalidDataException("THPS2 high-color source crosses its selected ROM bank");
         return bank * 16384 + address - 0x4000;
     }
+
     private static void Verify(byte[] rom, int offset, string hex)
     {
         if (!rom.AsSpan(offset, hex.Length / 2).SequenceEqual(Convert.FromHexString(hex)))
             throw new InvalidDataException("THPS2 high-color source consumer differs from its verified binding");
     }
-    private static ushort U16(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    private static ushort U16(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
+    }
+
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
+
+    public sealed record SourceRegion(string Role, int RomOffset, int Bytes, string Sha256);
+
+    public sealed record SourceEvidence(string Role, int RomOffset, string Hex);
+
+    public sealed record Transfer(
+        int Index,
+        int DescriptorOffset,
+        string DescriptorHex,
+        byte Bank,
+        ushort Address,
+        int RomOffset,
+        int Bytes,
+        int VramBank,
+        ushort VramAddress,
+        string Sha256,
+        int ReferencedTileCount);
+
+    public sealed record PaletteChunk(int Index, int RomOffset, int Bytes, int FirstPaletteSlot, string Sha256);
+
+    public sealed record Scanline(int Y, int FirstHalfChunk, int SecondHalfChunk);
+
+    public sealed record PromptSource(
+        SourceRegion ObjectTable,
+        int SpriteCount,
+        int SpriteWidth,
+        int SpriteHeight,
+        int BaseOamY,
+        int BaseOamX,
+        int PaletteIndex,
+        int PalettePointerOffset,
+        SourceRegion Palette,
+        Transfer Transfer,
+        int NativeUpdaterOffset,
+        string Status);
 }

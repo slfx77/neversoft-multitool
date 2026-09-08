@@ -8,7 +8,6 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     a 0 bit is one literal byte; a 1 bit is a back-reference of two bytes
 ///     <c>{ length = (b0 &gt;&gt; 4) + 3, displacement = ((b0 &amp; 0xF) &lt;&lt; 8) | b1 }</c>
 ///     copying from <c>outPos - displacement - 1</c>.
-///
 ///     <see cref="TryDecompress" /> is <b>strict</b>: it accepts a stream only when
 ///     every back-reference stays in range and the output lands exactly on the
 ///     declared size without running past the ROM. That exactness is what makes the

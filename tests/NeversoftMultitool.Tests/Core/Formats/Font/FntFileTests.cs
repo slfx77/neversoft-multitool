@@ -213,7 +213,7 @@ public sealed class FntFileTests(TestPaths paths)
     {
         var font = FntFile.Parse(BuildPalettedFont());
 
-        var atlas = FntAtlasBuilder.Build(font, maxWidth: 32);
+        var atlas = FntAtlasBuilder.Build(font, 32);
 
         Assert.Equal(font.Glyphs.Length, atlas.Cells.Length);
         for (var i = 0; i < atlas.Cells.Length; i++)
@@ -233,7 +233,7 @@ public sealed class FntFileTests(TestPaths paths)
     {
         var font = FntFile.Parse(BuildFont(FntLayout.PalettedWithAdvance, [(8, 2, 1, 32)]));
 
-        var atlas = FntAtlasBuilder.Build(font, maxWidth: 4);
+        var atlas = FntAtlasBuilder.Build(font, 4);
 
         Assert.Equal(32 + 2 * FntAtlasBuilder.DefaultPadding, atlas.Width);
     }
@@ -412,8 +412,8 @@ public sealed class FntFileTests(TestPaths paths)
             if (!FntFile.TryParse(data, out var font))
                 continue;
 
-            var asShipped = HorizontalRoughness(font, swapNibbles: false);
-            var swapped = HorizontalRoughness(font, swapNibbles: true);
+            var asShipped = HorizontalRoughness(font, false);
+            var swapped = HorizontalRoughness(font, true);
             if (asShipped == swapped)
             {
                 // Symmetric art scores identically either way and votes for neither order.
@@ -602,7 +602,7 @@ public sealed class FntFileTests(TestPaths paths)
             var pixels = Math.Max(0, widthUnits) * Math.Max(0, height);
             var length = (pixels << 1) + ((pixels & 1) << 1);
             for (var i = 0; i < length; i++)
-                writer.Write((byte)(((2 * i + 1) & 0x0F) << 4 | ((2 * i) & 0x0F)));
+                writer.Write((byte)((((2 * i + 1) & 0x0F) << 4) | ((2 * i) & 0x0F)));
         }
 
         writer.Flush();

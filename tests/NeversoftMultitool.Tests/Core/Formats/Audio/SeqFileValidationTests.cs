@@ -101,6 +101,7 @@ public sealed class SeqFileValidationTests(TestPaths paths)
                 }
             }
         }
+
         // The second byte also remains data when the channel status is implicit.
         Assert.Null(SeqFile.Parse(BuildSong([0, 0x90, 60, 100, 0, 61, 0x80, 0, 0xFF, 0x2F, 0])));
     }
@@ -147,6 +148,7 @@ public sealed class SeqFileValidationTests(TestPaths paths)
             var payload = Enumerable.Repeat((byte)1, length).ToArray();
             Assert.Null(SeqFile.Parse(BuildSong([0, 0xFF, 0x51, length, .. payload, 0, 0xFF, 0x2F, 0])));
         }
+
         Assert.Null(SeqFile.Parse(BuildSong([0, 0xFF, 0x51, 3, 0, 0, 0, 0, 0xFF, 0x2F, 0])));
         foreach (var tempo in new[] { 1, 500_000, 0xFFFFFF })
         {
@@ -236,8 +238,10 @@ public sealed class SeqFileValidationTests(TestPaths paths)
             [$"{ApocalypseBuild}/CD/sewer.seq"] = "067ECBDA7D0BB4E1F6258A6A11ECB03EB082346545190539797CFB09831775FB",
             [$"{ApocalypseBuild}/CD/warboss.seq"] = "B3C5B302A821D6E04E2954532F7E01836CC7A1136FD17CBC7391B82BD7BD0C07",
             [$"{ApocalypseBuild}/CD/warfact.seq"] = "D16C272BC8E91B18E0D1E675AD8A68F467251A3FA4772714D96CAE2FAB4F7669",
-            ["Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)/SKATE.SEQ"] = "B3C5B302A821D6E04E2954532F7E01836CC7A1136FD17CBC7391B82BD7BD0C07",
-            ["Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)/skate.seq"] = "B3C5B302A821D6E04E2954532F7E01836CC7A1136FD17CBC7391B82BD7BD0C07"
+            ["Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)/SKATE.SEQ"] =
+                "B3C5B302A821D6E04E2954532F7E01836CC7A1136FD17CBC7391B82BD7BD0C07",
+            ["Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)/skate.seq"] =
+                "B3C5B302A821D6E04E2954532F7E01836CC7A1136FD17CBC7391B82BD7BD0C07"
         };
         var found = new HashSet<string>(StringComparer.Ordinal);
         var duplicates = 0;
@@ -253,6 +257,7 @@ public sealed class SeqFileValidationTests(TestPaths paths)
                     if (source.Length < header.Length) continue;
                     source.ReadExactly(header);
                 }
+
                 if (!SeqFile.IsSeq(header)) continue;
                 var relative = Path.GetRelativePath(paths.SampleBuildsDir!, path).Replace('\\', '/');
                 Assert.True(expected.TryGetValue(relative, out var expectedHash), $"Unpinned pQES source: {relative}");
@@ -267,14 +272,18 @@ public sealed class SeqFileValidationTests(TestPaths paths)
                 if (hasDuplicate) duplicates++;
             }
         }
+
         Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), found.Order(StringComparer.Ordinal));
         Assert.Equal(12, duplicates);
     }
 
-    private static byte[] BuildSong(byte[] events) =>
-    [
-        (byte)'p', (byte)'Q', (byte)'E', (byte)'S', 0, 0, 0, 1,
-        0x01, 0xE0, 0x07, 0xA1, 0x20, 4, 2,
-        .. events
-    ];
+    private static byte[] BuildSong(byte[] events)
+    {
+        return
+        [
+            (byte)'p', (byte)'Q', (byte)'E', (byte)'S', 0, 0, 0, 1,
+            0x01, 0xE0, 0x07, 0xA1, 0x20, 4, 2,
+            .. events
+        ];
+    }
 }

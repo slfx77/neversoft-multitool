@@ -8,12 +8,12 @@ public sealed class PvrTextureDecoderBoundsTests
     [Fact]
     public void Extract16BitTexture_RectangleCrossingDeclaredSize_ReturnsNull()
     {
-        using var stream = new MemoryStream([0x11, 0x11, 0x22, 0x22], writable: false);
+        using var stream = new MemoryStream([0x11, 0x11, 0x22, 0x22], false);
         using var reader = new BinaryReader(stream);
 
         var pixels = PvrTextureDecoder.Extract16BitTexture(
             reader,
-            CreateRectangleHeader(size: 2));
+            CreateRectangleHeader(2));
 
         Assert.Null(pixels);
         Assert.Equal(2, stream.Position);
@@ -22,12 +22,12 @@ public sealed class PvrTextureDecoderBoundsTests
     [Fact]
     public void Extract16BitTexture_RectangleWithinDeclaredSize_DecodesAllPixels()
     {
-        using var stream = new MemoryStream([0x11, 0x11, 0x22, 0x22], writable: false);
+        using var stream = new MemoryStream([0x11, 0x11, 0x22, 0x22], false);
         using var reader = new BinaryReader(stream);
 
         var pixels = PvrTextureDecoder.Extract16BitTexture(
             reader,
-            CreateRectangleHeader(size: 4));
+            CreateRectangleHeader(4));
 
         Assert.Equal([0x1111, 0x2222], pixels);
         Assert.Equal(4, stream.Position);
@@ -36,12 +36,12 @@ public sealed class PvrTextureDecoderBoundsTests
     [Fact]
     public void Extract16BitTexture_PhysicallyTruncatedRectangle_ReturnsNull()
     {
-        using var stream = new MemoryStream([0x11, 0x11], writable: false);
+        using var stream = new MemoryStream([0x11, 0x11], false);
         using var reader = new BinaryReader(stream);
 
         var pixels = PvrTextureDecoder.Extract16BitTexture(
             reader,
-            CreateRectangleHeader(size: 4));
+            CreateRectangleHeader(4));
 
         Assert.Null(pixels);
         Assert.Equal(4, stream.Position);
@@ -52,12 +52,12 @@ public sealed class PvrTextureDecoderBoundsTests
     {
         using var stream = new MemoryStream(
             [0x11, 0x11, 0x22, 0x22, 0x00, 0x00],
-            writable: false);
+            false);
         using var reader = new BinaryReader(stream);
 
         var pixels = PvrTextureDecoder.Extract16BitTexture(
             reader,
-            CreateRectangleHeader(size: 6));
+            CreateRectangleHeader(6));
 
         Assert.Equal([0x1111, 0x2222], pixels);
         Assert.Equal(6, stream.Position);
@@ -66,9 +66,9 @@ public sealed class PvrTextureDecoderBoundsTests
     [Fact]
     public void Extract16BitTexture_NegativeRectangleDimensions_ReturnsNull()
     {
-        using var stream = new MemoryStream([0x11, 0x11, 0x22, 0x22], writable: false);
+        using var stream = new MemoryStream([0x11, 0x11, 0x22, 0x22], false);
         using var reader = new BinaryReader(stream);
-        var header = CreateRectangleHeader(size: 4);
+        var header = CreateRectangleHeader(4);
         header.Width = -1;
         header.Height = -2;
 

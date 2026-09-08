@@ -11,10 +11,13 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
 {
     private const string Thps2PsxBuild =
         "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
+
     private const string ApocalypsePsxBuild =
         "Apocalypse (1998-11-17, PSX - Final)";
+
     private const string SpiderManDcBuild =
         "Spider-Man (2001-2-14, DC - Prototype)";
+
     private const string Thps3Ps2Build =
         "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
 
@@ -280,7 +283,7 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
     private static byte[] BuildV21SpoolEnvironmentTrg(string environmentStem)
     {
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
         writer.Write(0x4752545Fu);
         writer.Write(0x00010002u);
         writer.Write(1u);
@@ -301,13 +304,24 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
     {
         public override string DisplayName => entryName;
         public override string EntryName => entryName;
-        public override byte[] ReadBytes() => [];
-        public override bool CompanionExists(string nameWithExtension) =>
-            companions.Any(item => item.Name.Equals(
+
+        public override byte[] ReadBytes()
+        {
+            return [];
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return companions.Any(item => item.Name.Equals(
                 nameWithExtension, StringComparison.OrdinalIgnoreCase));
-        public override byte[]? TryReadCompanion(string nameWithExtension) =>
-            companions.FirstOrDefault(item => item.Name.Equals(
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return companions.FirstOrDefault(item => item.Name.Equals(
                 nameWithExtension, StringComparison.OrdinalIgnoreCase)).Bytes;
+        }
+
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,

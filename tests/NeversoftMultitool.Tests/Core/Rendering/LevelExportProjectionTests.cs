@@ -38,8 +38,10 @@ public sealed class LevelExportProjectionTests
         // shots are the same shot.
         Assert.Equal(25.65891f, Elevation(LevelExportProjection.Trimetric));
 
-        static float Elevation(LevelExportProjection p) =>
-            LevelExportProjections.Directions(p)[0].Elevation;
+        static float Elevation(LevelExportProjection p)
+        {
+            return LevelExportProjections.Directions(p)[0].Elevation;
+        }
     }
 
     [Fact]

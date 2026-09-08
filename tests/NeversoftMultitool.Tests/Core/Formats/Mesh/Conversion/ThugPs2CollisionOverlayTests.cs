@@ -42,11 +42,11 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
     }
 
     [Theory]
-    [InlineData(144, 0)]  // fixed vertices alias the float range
+    [InlineData(144, 0)] // fixed vertices alias the float range
     [InlineData(144, 37)] // misaligned fixed range crosses the declared pool end
-    [InlineData(108, 0)]  // small face aliases the large face range
+    [InlineData(108, 0)] // small face aliases the large face range
     [InlineData(108, 18)] // face starts in trailing data, outside the declared face pool
-    [InlineData(152, 0)]  // second intensity range aliases the first
+    [InlineData(152, 0)] // second intensity range aliases the first
     [InlineData(152, 39)] // parser reads one trailing byte and silently truncates the rest
     public void ExactV9Layout_RejectsAliasedOutOfPoolOrTruncatedObjectRanges(
         int fieldOffset,
@@ -78,7 +78,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
     }
 
     [Theory]
-    [InlineData(0)]  // fixed vertices alias the float range
+    [InlineData(0)] // fixed vertices alias the float range
     [InlineData(42)] // aligned gap crosses the declared vertex-pool end
     public void ExactV10Layout_RejectsOverlappingOrGappedVertexPartitions(int offset)
     {
@@ -176,15 +176,15 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                 Assert.NotNull(companionName);
                 var owner = item.Composition.ManifestEntry.LevelName;
                 var packageDirectory = owner + "col"
-                                       + (item.Composition.IsNetworkVariant
-                                           ? "_NET"
-                                           : string.Empty);
+                                             + (item.Composition.IsNetworkVariant
+                                                 ? "_NET"
+                                                 : string.Empty);
                 Assert.Equal(
                     $"pre/{packageDirectory}.pre::levels/{owner}/{owner}"
                     + (item.Composition.IsNetworkVariant ? "_net" : string.Empty)
                     + ".col.ps2",
                     NormalizeArchivePath(companionName!),
-                    ignoreCase: true);
+                    true);
                 var expandedPath = Path.Combine(
                     skate5Root,
                     "Pre",
@@ -192,7 +192,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                     "Levels",
                     owner,
                     owner + (item.Composition.IsNetworkVariant ? "_net" : string.Empty)
-                    + ".col.ps2");
+                          + ".col.ps2");
                 Assert.True(File.Exists(expandedPath));
                 Assert.Equal(File.ReadAllBytes(expandedPath), data);
                 bytes += data!.Length;
@@ -237,14 +237,14 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             Assert.NotNull(entry);
             var source = new ArchiveAssetSource(backend, entry!);
             var parser = new MeshModelParser();
-            var plain = Parse(parser, source, includeCollisionOverlay: false);
-            var overlaid = Parse(parser, source, includeCollisionOverlay: true);
+            var plain = Parse(parser, source, false);
+            var overlaid = Parse(parser, source, true);
 
             var owner = Assert.Single(
                 plain.NativeMetadata.OfType<ThugPs2LevelCompositionMetadata>());
-            Assert.Equal("Level_NJ", owner.StructureName, ignoreCase: true);
-            Assert.Equal("NJ.geom.ps2", owner.LevelSceneName, ignoreCase: true);
-            Assert.Equal("NJ_Sky.geom.ps2", owner.SkySceneName, ignoreCase: true);
+            Assert.Equal("Level_NJ", owner.StructureName, true);
+            Assert.Equal("NJ.geom.ps2", owner.LevelSceneName, true);
+            Assert.Equal("NJ_Sky.geom.ps2", owner.SkySceneName, true);
             Assert.False(owner.IsNetworkVariant);
             Assert.Empty(plain.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
             Assert.Equal(84_550, plain.TriangleCount);
@@ -257,7 +257,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             Assert.Equal(
                 "pre/njcol.pre::levels/nj/nj.col.ps2",
                 NormalizeArchivePath(overlay.CompanionName),
-                ignoreCase: true);
+                true);
             Assert.Equal(1_700, overlay.ObjectCount);
             Assert.Equal(38_084, overlay.TriangleCount);
             Assert.Equal(122_634, overlaid.TriangleCount);
@@ -270,15 +270,14 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                 "NJ.geom.ps2");
             Assert.True(File.Exists(loosePath));
             var looseOverlaid = Parse(
-                parser, new FileSystemAssetSource(loosePath), includeCollisionOverlay: true);
+                parser, new FileSystemAssetSource(loosePath), true);
             var (archiveGlb, archiveTriangles) = ModelExportService.BuildGlbBytes(overlaid);
             var (looseGlb, looseTriangles) = ModelExportService.BuildGlbBytes(looseOverlaid);
             Assert.Equal(looseTriangles, archiveTriangles);
             Assert.Equal(looseGlb, archiveGlb);
 
-            var wrongOwner = Parse(parser, source, includeCollisionOverlay: false);
-            wrongOwner.NativeMetadata.RemoveAll(
-                static metadata => metadata is ThugPs2LevelCompositionMetadata);
+            var wrongOwner = Parse(parser, source, false);
+            wrongOwner.NativeMetadata.RemoveAll(static metadata => metadata is ThugPs2LevelCompositionMetadata);
             var before = (
                 wrongOwner.Materials.Count,
                 wrongOwner.Meshes.Count,
@@ -388,29 +387,29 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
         WriteObject(
             data,
             firstObject,
-            checksum: 0x11111111,
-            vertexCount: 3,
-            faceCount: 1,
-            smallFaces: false,
-            fixedVertices: false,
-            firstFaceOffset: 0,
-            firstVertexOffset: 0,
-            intensityOffset: 0,
-            boundsMin: new Vector3(-1),
-            boundsMax: new Vector3(2));
+            0x11111111,
+            3,
+            1,
+            false,
+            false,
+            0,
+            0,
+            0,
+            new Vector3(-1),
+            new Vector3(2));
         WriteObject(
             data,
             secondObject,
-            checksum: 0x22222222,
-            vertexCount: 6,
-            faceCount: 1,
-            smallFaces: true,
-            fixedVertices: true,
-            firstFaceOffset: 10,
-            firstVertexOffset: largeVertexBytes,
-            intensityOffset: 3,
-            boundsMin: new Vector3(10),
-            boundsMax: new Vector3(20));
+            0x22222222,
+            6,
+            1,
+            true,
+            true,
+            10,
+            largeVertexBytes,
+            3,
+            new Vector3(10),
+            new Vector3(20));
 
         WriteFloatVertex(data, vertexBase, 0, 0, 0);
         WriteFloatVertex(data, vertexBase + 12, 1, 0, 0);
@@ -483,8 +482,9 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
     private static ModelDocument Parse(
         MeshModelParser parser,
         ArchiveAssetSource source,
-        bool includeCollisionOverlay) =>
-        parser.Parse(new MeshImportRequest
+        bool includeCollisionOverlay)
+    {
+        return parser.Parse(new MeshImportRequest
         {
             Source = source,
             FileName = source.EntryName,
@@ -493,12 +493,14 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             IncludeCollisionOverlay = includeCollisionOverlay,
             CancellationToken = TestContext.Current.CancellationToken
         });
+    }
 
     private static ModelDocument Parse(
         MeshModelParser parser,
         FileSystemAssetSource source,
-        bool includeCollisionOverlay) =>
-        parser.Parse(new MeshImportRequest
+        bool includeCollisionOverlay)
+    {
+        return parser.Parse(new MeshImportRequest
         {
             Source = source,
             FileName = source.EntryName,
@@ -507,6 +509,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             IncludeCollisionOverlay = includeCollisionOverlay,
             CancellationToken = TestContext.Current.CancellationToken
         });
+    }
 
     private string? FindWadPath()
     {
@@ -525,8 +528,10 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                && parts[2].EndsWith(SceneSuffix, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string NormalizeArchivePath(string value) =>
-        value.Replace('\\', '/').Trim('/');
+    private static string NormalizeArchivePath(string value)
+    {
+        return value.Replace('\\', '/').Trim('/');
+    }
 
     private static void CopyFile(string source, string destination)
     {
@@ -548,7 +553,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
-                    Directory.Delete(Path, recursive: true);
+                    Directory.Delete(Path, true);
             }
             catch
             {

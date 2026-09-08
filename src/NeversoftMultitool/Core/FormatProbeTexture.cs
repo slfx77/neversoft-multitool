@@ -3,11 +3,13 @@ using NeversoftMultitool.Core.Formats.Font;
 using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Gba;
+using NeversoftMultitool.Core.Formats.Texture.N64;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using NeversoftMultitool.Core.Formats.Texture.Ngc;
-using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
+using NeversoftMultitool.Core.Formats.Texture.Psp;
 using NeversoftMultitool.Core.Formats.Texture.Psx;
+using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
 namespace NeversoftMultitool.Core;
@@ -16,11 +18,15 @@ internal static class FormatProbeTexture
 {
     private static readonly string[] XboxTexSuffixes = [".tex.xbx", ".tex.wpc", ".stex"];
     private static readonly string[] XboxImgSuffixes = [".img.xbx", ".img.wpc"];
+
     private static readonly string[] NgcTexSuffixes =
         [".tex.stex.ngc", ".stex.ngc", ".tex.ngc", ".img.ngc"];
+
     private static readonly string[] N64TexSuffixes = [".tex.n64", ".img.n64"];
+
     private static readonly string[] CrossPlatformTexSuffixes =
         [".tex.xen", ".stex.xen", ".tex.ps3", ".stex.ps3", ".tex.dat"];
+
     // PSP suffixes route through the same parser: .tex.psp is the PS2 v5 TEX
     // format verbatim (GS swizzle + CSM1 CLUTs included) and .img.psp is
     // content-discriminated to the Remix/P8 PspImgFile inside Ps2TexFile.Parse.
@@ -35,8 +41,10 @@ internal static class FormatProbeTexture
             if (!BinaryProbeReader.TryReadAllBytes(filePath, out var bankData)) return HeaderReadFailure();
             var parsed = InfospaceImageBank.Parse(bankData);
             return parsed.Success
-                ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, $"J2ME packed images ({parsed.Textures.Count})")
-                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "J2ME resource", parsed.ErrorMessage);
+                ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
+                    $"J2ME packed images ({parsed.Textures.Count})")
+                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "J2ME resource",
+                    parsed.ErrorMessage);
         }
 
         if (StandardImageFile.IsCandidateFileName(name))
@@ -47,7 +55,8 @@ internal static class FormatProbeTexture
             return result.Success
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
                     $"{result.Textures[0].Name} ({result.Textures[0].Width}x{result.Textures[0].Height})")
-                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "Standard image", result.ErrorMessage);
+                : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "Standard image",
+                    result.ErrorMessage);
         }
 
         if (Thps4PcDatImageFile.IsCandidateFileName(name))
@@ -387,7 +396,8 @@ internal static class FormatProbeTexture
             var data = new byte[(int)stream.Length];
             stream.ReadExactly(data);
             return GbcTextureCatalog.IsSupported(data)
-                ? new(FormatProbe.FormatSupport.PartiallySupported, GbcTextureCatalog.Describe(data), GbcTextureCatalog.Scope)
+                ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.PartiallySupported,
+                    GbcTextureCatalog.Describe(data), GbcTextureCatalog.Scope)
                 : UnsupportedGbcImages();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -396,9 +406,12 @@ internal static class FormatProbeTexture
         }
     }
 
-    private static FormatProbe.FormatProbeResult UnsupportedGbcImages() => new(
-        FormatProbe.FormatSupport.Unsupported, "GBC cartridge",
-        "No supported image catalog for this cartridge; verified THPS1, THPS2 and THPS3 originals are supported");
+    private static FormatProbe.FormatProbeResult UnsupportedGbcImages()
+    {
+        return new FormatProbe.FormatProbeResult(
+            FormatProbe.FormatSupport.Unsupported, "GBC cartridge",
+            "No supported image catalog for this cartridge; verified THPS1, THPS2 and THPS3 originals are supported");
+    }
 
     /// <summary>
     ///     A GBA ROM is a texture source only when it carries the full-screen
@@ -497,7 +510,7 @@ internal static class FormatProbeTexture
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
             return HeaderReadFailure();
 
-        if (!Formats.Texture.NextGen.NextGenTexFile.TryProbe(data, out var isPs3, out var error))
+        if (!NextGenTexFile.TryProbe(data, out var isPs3, out var error))
         {
             return new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported,
@@ -516,9 +529,9 @@ internal static class FormatProbeTexture
         }
 
         var vramPayload = isPs3
-            ? Formats.Texture.NextGen.NextGenVramTwinLocator.TryLoad(filePath, data)
+            ? NextGenVramTwinLocator.TryLoad(filePath, data)
             : null;
-        var parsed = Formats.Texture.NextGen.NextGenTexFile.Parse(data, vramPayload);
+        var parsed = NextGenTexFile.Parse(data, vramPayload);
         if (!parsed.Success)
         {
             return new FormatProbe.FormatProbeResult(
@@ -545,7 +558,7 @@ internal static class FormatProbeTexture
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
             return HeaderReadFailure();
 
-        return Formats.Texture.N64.N64TexFile.IsN64Texture(data)
+        return N64TexFile.IsN64Texture(data)
             ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "N64 Texture")
             : new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported,
@@ -563,13 +576,13 @@ internal static class FormatProbeTexture
 
         var version = BinaryProbeReader.ReadUInt32(header);
 
-        if (Formats.Texture.Psp.PspImgFile.IsPspImg(header.AsSpan(0, bytesRead)))
+        if (PspImgFile.IsPspImg(header.AsSpan(0, bytesRead)))
         {
             var formatName = version == 4 ? "PSP IMG (Project 8)" : "PSP IMG (Remix)";
             if (!BinaryProbeReader.TryReadAllBytes(filePath, out var pspData))
                 return HeaderReadFailure();
 
-            var parsed = Formats.Texture.Psp.PspImgFile.Parse(pspData);
+            var parsed = PspImgFile.Parse(pspData);
             return parsed.Success
                    && parsed.Textures.Count == 1
                    && parsed.Textures[0].Pixels != null

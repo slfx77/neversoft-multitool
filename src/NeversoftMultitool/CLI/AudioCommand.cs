@@ -11,7 +11,8 @@ public static class AudioCommand
 {
     private static readonly string[] SupportedExtensions =
     [
-        ".adx", ".xa", ".vab", ".kat", ".sfx", ".seq", ".vag", ".pcm", ".snd", ".dee", ".smo", ".pss", ".pmf", ".vid", ".fsb",
+        ".adx", ".xa", ".vab", ".kat", ".sfx", ".seq", ".vag", ".pcm", ".snd", ".dee", ".smo", ".pss", ".pmf", ".vid",
+        ".fsb",
         ..HandheldAudioFormatSupport.Extensions,
         ..StandardAudioFormatSupport.Extensions,
         // PSP ATRAC3/ATRAC3plus, and the Wii builds' VID1 audio-only movies,
@@ -45,13 +46,16 @@ public static class AudioCommand
         var command = new Command(
             "audio",
             "Convert Neversoft, THPS4 PC DEE/SMO, PSP PMF, late PS3/X360, THAW XMA/FSB3, handheld (including Wii DSP), MIDI, SMAF, WAV, and WMA audio files to WAV");
-        var midiLibrary = new Option<string?>("--midi-library") { Description = "FluidSynth 2.x native library for MIDI audition (defaults to saved Settings path)" };
-        var midiFont = new Option<string?>("--midi-soundfont") { Description = "SoundFont instrument bank for MIDI audition (defaults to saved Settings path)" };
+        var midiLibrary = new Option<string?>("--midi-library")
+            { Description = "FluidSynth 2.x native library for MIDI audition (defaults to saved Settings path)" };
+        var midiFont = new Option<string?>("--midi-soundfont")
+            { Description = "SoundFont instrument bank for MIDI audition (defaults to saved Settings path)" };
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
         command.Options.Add(sampleRateOption);
-        command.Options.Add(midiLibrary); command.Options.Add(midiFont);
+        command.Options.Add(midiLibrary);
+        command.Options.Add(midiFont);
 
         command.SetAction((parseResult, cancellationToken) =>
         {
@@ -60,7 +64,8 @@ public static class AudioCommand
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
                 parseResult.GetValue(sampleRateOption),
-                cancellationToken, new MidiRenderOptions(parseResult.GetValue(midiLibrary) ?? MidiRenderOptions.FromSettings().LibraryPath,
+                cancellationToken, new MidiRenderOptions(
+                    parseResult.GetValue(midiLibrary) ?? MidiRenderOptions.FromSettings().LibraryPath,
                     parseResult.GetValue(midiFont) ?? MidiRenderOptions.FromSettings().SoundFontPath)));
         });
 
@@ -109,24 +114,48 @@ public static class AudioCommand
             .ToArray());
 
         midiOptions ??= MidiRenderOptions.FromSettings();
-        var midiOutputs = audioFiles.Select((file, index) => (file, index)).Where(item => MidiAudio.IsCandidate(item.file))
-            .SelectMany(item => new[] { Path.Combine(output, outputStems[item.index] + ".wav"),
-                Path.Combine(output, outputStems[item.index] + ".json") }).ToArray();
+        var midiOutputs = audioFiles.Select((file, index) => (file, index))
+            .Where(item => MidiAudio.IsCandidate(item.file))
+            .SelectMany(item => new[]
+            {
+                Path.Combine(output, outputStems[item.index] + ".wav"),
+                Path.Combine(output, outputStems[item.index] + ".json")
+            }).ToArray();
         if (midiOutputs.Length > 0)
         {
-            try { MidiAudio.Preflight(allFiles.Select(file => new FileSystemAssetSource(file)), midiOutputs, midiOptions, cancellationToken); }
-            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
-            { AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}"); return 1; }
+            try
+            {
+                MidiAudio.Preflight(allFiles.Select(file => new FileSystemAssetSource(file)), midiOutputs, midiOptions,
+                    cancellationToken);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
+                                           or ArgumentException)
+            {
+                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                return 1;
+            }
         }
 
-        var smafOutputs = audioFiles.Select((file, index) => (file, index)).Where(item => SmafAudio.IsCandidate(item.file))
-            .SelectMany(item => new[] { Path.Combine(output, outputStems[item.index] + ".wav"),
-                Path.Combine(output, outputStems[item.index] + ".json") }).ToArray();
+        var smafOutputs = audioFiles.Select((file, index) => (file, index))
+            .Where(item => SmafAudio.IsCandidate(item.file))
+            .SelectMany(item => new[]
+            {
+                Path.Combine(output, outputStems[item.index] + ".wav"),
+                Path.Combine(output, outputStems[item.index] + ".json")
+            }).ToArray();
         if (smafOutputs.Length > 0)
         {
-            try { SmafAudio.Preflight(allFiles.Select(file => new FileSystemAssetSource(file)), smafOutputs, cancellationToken); }
-            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
-            { AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}"); return 1; }
+            try
+            {
+                SmafAudio.Preflight(allFiles.Select(file => new FileSystemAssetSource(file)), smafOutputs,
+                    cancellationToken);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
+                                           or ArgumentException)
+            {
+                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                return 1;
+            }
         }
 
         // Tone export must not replace another original in a same-directory batch.
@@ -169,10 +198,10 @@ public static class AudioCommand
             var ext = LatePlatformAudio.HasSupportedFileName(file)
                 ? ".lateaudio"
                 : ThawXmaBank.HasSupportedFileName(file)
-                ? ".xmawad"
-                : Fsb3AudioBank.HasSupportedFileName(file)
-                    ? ".fsb"
-                    : Path.GetExtension(file).ToLowerInvariant();
+                    ? ".xmawad"
+                    : Fsb3AudioBank.HasSupportedFileName(file)
+                        ? ".fsb"
+                        : Path.GetExtension(file).ToLowerInvariant();
             var result = ConvertFile(
                 file,
                 ext,
@@ -238,9 +267,11 @@ public static class AudioCommand
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (SmafAudio.IsCandidate(file))
-            return SmafAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory, cancellationToken);
+            return SmafAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory,
+                cancellationToken);
         if (MidiAudio.IsCandidate(file))
-            return MidiAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory, midiOptions, token: cancellationToken);
+            return MidiAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory, midiOptions,
+                token: cancellationToken);
         if (MobileAudioFormatSupport.NeedsContentProbe(file))
         {
             try
@@ -262,6 +293,7 @@ public static class AudioCommand
             {
                 return new AudioConvertResult { ErrorMessage = ex.Message };
             }
+
             if (extension is ".amr" or ".kvag" or ".dat")
                 return new AudioConvertResult { ErrorMessage = "Invalid or unsupported mobile audio" };
         }

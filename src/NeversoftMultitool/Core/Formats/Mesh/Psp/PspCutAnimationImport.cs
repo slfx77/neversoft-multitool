@@ -7,10 +7,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 /// <summary>Revalidates the physical source and authored rig at the final import boundary.</summary>
 internal static class PspCutAnimationImport
 {
-    internal sealed record Prepared(
-        Ps2Skeleton Skeleton,
-        IReadOnlyList<(string Name, SkaAnimation Animation)> Animations);
-
     internal static Prepared Prepare(MeshImportRequest request, PspGeMeshFile mesh)
     {
         request.CancellationToken.ThrowIfCancellationRequested();
@@ -23,7 +19,8 @@ internal static class PspCutAnimationImport
         if (BitConverter.SingleToInt32Bits(request.WorldzoneScale) != BitConverter.SingleToInt32Bits(1f)
             || !string.IsNullOrWhiteSpace(request.SkeletonPath)
             || request.SkaAnimations is { Count: > 0 } || request.SkaQbKeyBoneMap != null)
-            throw new InvalidDataException("Authored PSP CUT animation cannot use a scaled mesh or an external rig/clip override.");
+            throw new InvalidDataException(
+                "Authored PSP CUT animation cannot use a scaled mesh or an external rig/clip override.");
 
         if (request.PreparedSkeleton is { } selected
             && (!string.Equals(request.PreparedSkeletonSourceName,
@@ -37,8 +34,8 @@ internal static class PspCutAnimationImport
 
         var animations = new List<(string Name, SkaAnimation Animation)>();
         var selectedClips = map.Clips.Where(clip =>
-            PspCutAnimationCatalog.MatchesSkin(source, clip.Owner)
-            && (request.IncludeAllPspCutAnimations || selectedIndices?.Contains(clip.Segment.Index) == true))
+                PspCutAnimationCatalog.MatchesSkin(source, clip.Owner)
+                && (request.IncludeAllPspCutAnimations || selectedIndices?.Contains(clip.Segment.Index) == true))
             .ToArray();
         if (selectedClips.Length == 0)
             return new Prepared(prepared.Skeleton, animations);
@@ -49,7 +46,7 @@ internal static class PspCutAnimationImport
         {
             request.CancellationToken.ThrowIfCancellationRequested();
             if (!PspCutAnimationCatalog.MatchesSkin(source, clip.Owner)
-                || !request.IncludeAllPspCutAnimations && selectedIndices?.Contains(clip.Segment.Index) != true)
+                || (!request.IncludeAllPspCutAnimations && selectedIndices?.Contains(clip.Segment.Index) != true))
                 continue;
             // A missing parent clip retains prior runtime state. An isolated
             // segment cannot invent that state, or substitute the head OBA.
@@ -61,19 +58,23 @@ internal static class PspCutAnimationImport
             {
                 var owner = parentClip.Owner;
                 var entry = source.Backend.Entries.Single(entry => entry.Crc == owner.SkeletonNameChecksum
-                    && entry.Offset == owner.SkeletonOffset && entry.Size == owner.SkeletonSize
-                    && string.Equals(entry.Name, owner.SkeletonEntryName, StringComparison.OrdinalIgnoreCase));
+                                                                   && entry.Offset == owner.SkeletonOffset &&
+                                                                   entry.Size == owner.SkeletonSize
+                                                                   && string.Equals(entry.Name, owner.SkeletonEntryName,
+                                                                       StringComparison.OrdinalIgnoreCase));
                 var bytes = source.Backend.ReadEntryBytes(entry);
                 if (bytes.LongLength != entry.Size || bytes.Length < 12
-                    || !PspCutSkeletonFile.TryParse(bytes, out parentSkeleton))
+                                                   || !PspCutSkeletonFile.TryParse(bytes, out parentSkeleton))
                     throw new InvalidDataException("PSP head placement requires the exact CUT parent skeleton format.");
                 parentAnimation = PspCutAnimationCatalog.DecodeGlobal(map, parentClip, parentSkeleton.Bones.Length);
             }
+
             var animation = PspCutAnimationCatalog.DecodeGlobal(map, clip, prepared.Skeleton.Bones.Length);
             animations.Add(($"{request.OutputStem}_segment_{clip.Segment.Index:D2}",
                 PspCutAnimationPlacement.Compose(animation, prepared.Skeleton, worldTrack!, clip.Segment,
-                    parentSkeleton, parentAnimation, request.CancellationToken, retainNativePose: true)));
+                    parentSkeleton, parentAnimation, request.CancellationToken, true)));
         }
+
         return new Prepared(prepared.Skeleton, animations);
     }
 
@@ -98,6 +99,7 @@ internal static class PspCutAnimationImport
                 return false;
             parentClip = parents[0];
         }
+
         return PspCutObjectMotionCatalog.TryReadObjectTrack(map, clip.Segment, bodyKey, out worldTrack);
     }
 
@@ -110,11 +112,17 @@ internal static class PspCutAnimationImport
             var a = left.Bones[index];
             var b = right.Bones[index];
             if (a.NameChecksum != b.NameChecksum || a.ParentChecksum != b.ParentChecksum
-                || a.ParentIndex != b.ParentIndex || a.FlipChecksum != b.FlipChecksum
-                || a.LocalRotation != b.LocalRotation || a.LocalTranslation != b.LocalTranslation
-                || a.InverseBindMatrix != b.InverseBindMatrix)
+                                                 || a.ParentIndex != b.ParentIndex || a.FlipChecksum != b.FlipChecksum
+                                                 || a.LocalRotation != b.LocalRotation ||
+                                                 a.LocalTranslation != b.LocalTranslation
+                                                 || a.InverseBindMatrix != b.InverseBindMatrix)
                 return false;
         }
+
         return true;
     }
+
+    internal sealed record Prepared(
+        Ps2Skeleton Skeleton,
+        IReadOnlyList<(string Name, SkaAnimation Animation)> Animations);
 }

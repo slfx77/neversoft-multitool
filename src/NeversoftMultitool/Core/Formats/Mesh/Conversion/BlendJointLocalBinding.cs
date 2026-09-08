@@ -177,7 +177,8 @@ internal static class BlendJointLocalBinding
                 if (channel.Property is not (ModelAnimationProperty.Translation or
                     ModelAnimationProperty.Rotation or ModelAnimationProperty.Scale))
                     throw Invalid($"animation '{animation.Name}' has an unknown joint property");
-                if (channel.Interpolation is not (ModelAnimationInterpolation.Linear or ModelAnimationInterpolation.Step))
+                if (channel.Interpolation is not (ModelAnimationInterpolation.Linear or ModelAnimationInterpolation.Step
+                    ))
                     throw Invalid($"animation '{animation.Name}' requires linear or step interpolation");
                 if (!channels.Add((channel.SkeletonIndex, channel.BoneIndex, channel.Property)))
                     throw Invalid($"animation '{animation.Name}' duplicates a joint property channel");
@@ -189,7 +190,8 @@ internal static class BlendJointLocalBinding
                 foreach (var time in channel.Times)
                 {
                     if (!float.IsFinite(time) || time < 0f || time <= previousTime)
-                        throw Invalid($"animation '{animation.Name}' requires finite, nonnegative, strictly increasing times");
+                        throw Invalid(
+                            $"animation '{animation.Name}' requires finite, nonnegative, strictly increasing times");
                     previousTime = time;
                 }
 
@@ -213,6 +215,8 @@ internal static class BlendJointLocalBinding
         }
     }
 
-    private static InvalidDataException Invalid(string reason) =>
-        new($"Blender {ManifestMode}: {reason}.");
+    private static InvalidDataException Invalid(string reason)
+    {
+        return new InvalidDataException($"Blender {ManifestMode}: {reason}.");
+    }
 }

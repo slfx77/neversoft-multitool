@@ -18,7 +18,8 @@ public static class ImageCommand
             DefaultValueFactory = _ => "TestOutput"
         };
         var verbose = new Option<bool>("-v", "--verbose") { Description = "Show each exported image" };
-        var command = new Command("image", "Decode PNG/BMP/static GIF images and export them as PNG, including images inside JAR resource bundles");
+        var command = new Command("image",
+            "Decode PNG/BMP/static GIF images and export them as PNG, including images inside JAR resource bundles");
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(verbose);
@@ -40,7 +41,9 @@ public static class ImageCommand
             {
                 var root = Path.GetFullPath(input);
                 var outputRoot = Path.GetFullPath(output);
-                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                var comparison = OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal;
                 var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
                     .Where(StandardImageFile.IsCandidateFileName)
                     .Where(path => outputRoot.Equals(root, comparison) ||
@@ -62,11 +65,13 @@ public static class ImageCommand
             else
                 throw new FileNotFoundException("Input file or directory was not found.", input);
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                       or ArgumentException)
         {
             AnsiConsole.MarkupLine($"[red]Image export failed:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
+
         AnsiConsole.MarkupLine($"Exported [green]{written}[/] image(s); [yellow]{failures}[/] failed.");
         return written == 0 || failures != 0 ? 1 : 0;
 
@@ -93,9 +98,11 @@ public static class ImageCommand
             if (!parsed.Success)
             {
                 failures++;
-                AnsiConsole.MarkupLine($"[yellow]Invalid image:[/] {Markup.Escape(relativePath)}: {Markup.Escape(parsed.ErrorMessage ?? "decode failed")}");
+                AnsiConsole.MarkupLine(
+                    $"[yellow]Invalid image:[/] {Markup.Escape(relativePath)}: {Markup.Escape(parsed.ErrorMessage ?? "decode failed")}");
                 return;
             }
+
             var destination = StandardImagePaths.GetOutputPath(output, relativePath);
             if (!destinations.Add(destination))
                 throw new InvalidDataException($"Images map to the same output: {relativePath}");
@@ -107,7 +114,8 @@ public static class ImageCommand
                 SourceSafeOutputFile.WriteTransactionally(destination, sources,
                     path => ImageWriter.WritePng(path, image.Width, image.Height, image.Pixels!), token);
             written++;
-            if (verbose) AnsiConsole.MarkupLine($"[green]OK[/] {Markup.Escape(relativePath)} ({image.Width}x{image.Height})");
+            if (verbose)
+                AnsiConsole.MarkupLine($"[green]OK[/] {Markup.Escape(relativePath)} ({image.Width}x{image.Height})");
         }
     }
 }

@@ -131,7 +131,7 @@ public sealed class SkaRemixCompressedParserTests
         // The separate word has its own top bit set. It is masked from time,
         // not used as W sign; the low header bits deliberately say a different time.
         byte[] q = [0x34, 0x92, .. record];
-        var data = OneBone(q, DirectT, flags: RemixTimestampFlags, tKeys: 1, duration: 90f);
+        var data = OneBone(q, DirectT, RemixTimestampFlags, tKeys: 1, duration: 90f);
 
         var track = Assert.Single(SkaFile.Parse(data, CreateTable()).BoneTracks);
 
@@ -237,15 +237,15 @@ public sealed class SkaRemixCompressedParserTests
         var flags = kind >= 4 ? RemixTimestampFlags : RemixFlags;
         byte[] partial = kind switch
         {
-            0 => [0x3C],                         // incomplete header
-            1 => [0x3C, 0x00, 0x10, 0xE0],      // missing direct Z
-            2 => [0, 0x40],                      // missing whole-Q index
-            3 => [0, 0x78, 7, 8],               // missing scalar Z index
-            4 => [0x34],                         // incomplete separate timestamp
-            5 => [0x34, 0x12, 0x3C],             // incomplete header after timestamp
+            0 => [0x3C], // incomplete header
+            1 => [0x3C, 0x00, 0x10, 0xE0], // missing direct Z
+            2 => [0, 0x40], // missing whole-Q index
+            3 => [0, 0x78, 7, 8], // missing scalar Z index
+            4 => [0x34], // incomplete separate timestamp
+            5 => [0x34, 0x12, 0x3C], // incomplete header after timestamp
             _ => [0x34, 0x12, 0x3C, 0, 0x10, 0xE0] // missing direct Z after timestamp
         };
-        byte[] nextQ = kind >= 4 ? [0, 0, .. DirectQ] : DirectQ;
+        var nextQ = kind >= 4 ? [0, 0, .. DirectQ] : DirectQ;
         var data = followingQBone
             ? BuildClip(flags, [partial, nextQ], [[], []], 2, 0)
             : BuildClip(flags, [partial], [DirectT], 1, 1);
@@ -352,20 +352,24 @@ public sealed class SkaRemixCompressedParserTests
         Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
     }
 
-    private static SkaRotationKey SingleQ(SkaAnimation animation) =>
-        Assert.Single(Assert.Single(animation.BoneTracks).RotationKeys);
+    private static SkaRotationKey SingleQ(SkaAnimation animation)
+    {
+        return Assert.Single(Assert.Single(animation.BoneTracks).RotationKeys);
+    }
 
     private static void AssertRotation(SkaRotationKey key, Vector3 expectedXyz, bool negativeW = false)
     {
         Assert.Equal(expectedXyz, new Vector3(key.Rotation.X, key.Rotation.Y, key.Rotation.Z));
         var expectedW = MathF.Sqrt(1f - expectedXyz.LengthSquared());
-        Assert.Equal(negativeW ? -expectedW : expectedW, key.Rotation.W, precision: 6);
+        Assert.Equal(negativeW ? -expectedW : expectedW, key.Rotation.W, 6);
     }
 
     private static byte[] OneBone(
         byte[] q, byte[]? t = null, uint flags = RemixFlags,
-        uint qKeys = 1, uint tKeys = 0, int terminalPadding = 0, float duration = 2f) =>
-        BuildClip(flags, [q], [t ?? []], qKeys, tKeys, terminalPadding, duration);
+        uint qKeys = 1, uint tKeys = 0, int terminalPadding = 0, float duration = 2f)
+    {
+        return BuildClip(flags, [q], [t ?? []], qKeys, tKeys, terminalPadding, duration);
+    }
 
     private static byte[] BuildClip(
         uint flags, byte[][] qTracks, byte[][] tTracks, uint qKeys, uint tKeys,
@@ -397,6 +401,7 @@ public sealed class SkaRemixCompressedParserTests
             qOffset += qTracks[i].Length;
             tOffset += tTracks[i].Length;
         }
+
         return data;
     }
 

@@ -16,15 +16,20 @@ public sealed record N64SoundToolsBank(
     N64SoundToolsPointerBank PointerBank,
     N64SoundToolsWaveBank WaveBank)
 {
+    public const int PointerHeaderSize = 0x30;
+    public const int WaveHeaderSize = 0x10;
     private static ReadOnlySpan<byte> PointerMagic => "N64 PtrTablesV2\0"u8;
     private static ReadOnlySpan<byte> WaveMagic => "N64 WaveTables \0"u8;
 
-    public const int PointerHeaderSize = 0x30;
-    public const int WaveHeaderSize = 0x10;
+    public static bool HasPointerMagic(ReadOnlySpan<byte> data)
+    {
+        return data.StartsWith(PointerMagic);
+    }
 
-    public static bool HasPointerMagic(ReadOnlySpan<byte> data) => data.StartsWith(PointerMagic);
-
-    public static bool HasWaveMagic(ReadOnlySpan<byte> data) => data.StartsWith(WaveMagic);
+    public static bool HasWaveMagic(ReadOnlySpan<byte> data)
+    {
+        return data.StartsWith(WaveMagic);
+    }
 
     public static N64SoundToolsBank Parse(ReadOnlySpan<byte> pointerData, ReadOnlySpan<byte> waveData)
     {
@@ -300,8 +305,10 @@ public sealed record N64SoundToolsBank(
         return BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
     }
 
-    private static int ReadInt32(ReadOnlySpan<byte> data, int offset, string field) =>
-        unchecked((int)ReadUInt32(data, offset, field));
+    private static int ReadInt32(ReadOnlySpan<byte> data, int offset, string field)
+    {
+        return unchecked((int)ReadUInt32(data, offset, field));
+    }
 
     private static ushort ReadUInt16(ReadOnlySpan<byte> data, int offset, string field)
     {
@@ -309,8 +316,10 @@ public sealed record N64SoundToolsBank(
         return BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
     }
 
-    private static short ReadInt16(ReadOnlySpan<byte> data, int offset, string field) =>
-        unchecked((short)ReadUInt16(data, offset, field));
+    private static short ReadInt16(ReadOnlySpan<byte> data, int offset, string field)
+    {
+        return unchecked((short)ReadUInt16(data, offset, field));
+    }
 
     private static int ToOffset(uint value, int maximumInclusive, string field)
     {
@@ -332,9 +341,15 @@ public sealed record N64SoundToolsBank(
         return (int)value;
     }
 
-    private static int Align4(int value) => Align(value, 4);
+    private static int Align4(int value)
+    {
+        return Align(value, 4);
+    }
 
-    private static int Align16(int value) => Align(value, 16);
+    private static int Align16(int value)
+    {
+        return Align(value, 16);
+    }
 
     private static long Align16(long value)
     {
@@ -366,57 +381,3 @@ public sealed record N64SoundToolsBank(
             throw new InvalidDataException(message);
     }
 }
-
-public sealed record N64SoundToolsPointerBank(
-    int SerializedSize,
-    int LogicalSize,
-    uint FlagsRaw,
-    IReadOnlyList<uint> WaveBankNameRaw,
-    int DescriptorPointerTableOffset,
-    int BaseNoteTableOffset,
-    int FineTuneWorkspaceOffset,
-    IReadOnlyList<N64SoundToolsWaveDescriptor> Waves,
-    IReadOnlyList<N64SoundToolsBaseNote> BaseNotes,
-    IReadOnlyList<byte> BaseNoteAlignmentPadding,
-    IReadOnlyList<N64SoundToolsFineTuneCell> FineTuneCells,
-    IReadOnlyList<byte> OuterTrailingPadding);
-
-public sealed record N64SoundToolsBaseNote(
-    byte Raw,
-    sbyte CoarseTuneRawSigned,
-    sbyte RuntimeBasePitchOffsetSemitones);
-
-public sealed record N64SoundToolsFineTuneCell(
-    IReadOnlyList<byte> RawBytes,
-    sbyte FineTuneCents);
-
-public sealed record N64SoundToolsWaveBank(
-    int SerializedSize,
-    IReadOnlyList<byte[]> WaveAlignmentPadding,
-    IReadOnlyList<byte> TrailingPadding);
-
-public sealed record N64SoundToolsWaveDescriptor(
-    int Index,
-    int DescriptorOffset,
-    uint WaveBase,
-    uint WaveLength,
-    byte TypeRaw,
-    byte FlagsRaw,
-    ushort PadRaw,
-    uint LoopOffset,
-    uint BookOffset,
-    IReadOnlyList<byte> DescriptorPaddingRaw,
-    N64SoundToolsAdpcmBook Book,
-    N64SoundToolsAdpcmLoop? Loop,
-    IReadOnlyList<byte> DescriptorAlignmentPadding);
-
-public sealed record N64SoundToolsAdpcmBook(
-    int Order,
-    int PredictorCount,
-    IReadOnlyList<short> Coefficients);
-
-public sealed record N64SoundToolsAdpcmLoop(
-    uint Start,
-    uint End,
-    uint CountRaw,
-    IReadOnlyList<short> State);

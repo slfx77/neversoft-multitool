@@ -1,3 +1,4 @@
+using System.Collections;
 using NeversoftMultitool.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
@@ -7,10 +8,12 @@ public sealed class PgAnimationTimelineTests
     [Fact]
     public void SpeedAdjustsRunningMotionDurationSeparatelyFromStrictClipBoundaries()
     {
-        var body = Body(20, -16384, 2); var graph = Graph(2);
+        var body = Body(20, -16384, 2);
+        var graph = Graph(2);
         var timeline = PgAnimationTimeline.Create(graph, body, 0, 0, 5, [0, 937, 938, 1874]);
         Assert.Equal((1815, 1874), (timeline.ActionDuration, timeline.FinalClipEnd));
-        Assert.All(timeline.Clips, clip => Assert.Equal((1000, -4096, 937), (clip.BaseDuration, clip.AdjustmentFactor, clip.Duration)));
+        Assert.All(timeline.Clips,
+            clip => Assert.Equal((1000, -4096, 937), (clip.BaseDuration, clip.AdjustmentFactor, clip.Duration)));
         Assert.Equal(new[] { 0, 0, 1, 1 }, timeline.Samples.Select(s => s.ClipOrdinal));
         Assert.Equal(new[] { 0, 0, 937, 937 }, timeline.Samples.Select(s => s.ClipStart));
         Assert.Equal(new[] { 0, 65536, 0, 65536 }, timeline.Samples.Select(s => s.RequestedPhase));
@@ -34,7 +37,7 @@ public sealed class PgAnimationTimelineTests
         var timeline = PgAnimationTimeline.Create(Graph(1, 32, keys, true), Body(20, 0, 2), 0, 0, 3, [0, 500, 1000]);
         Assert.Equal((32768, 1000, 0, -930, -80),
             (timeline.Samples[1].MotionPhase, timeline.Samples[1].MotionX, timeline.Samples[1].MotionY,
-             timeline.Samples[1].PlayerX, timeline.Samples[1].PlayerY));
+                timeline.Samples[1].PlayerX, timeline.Samples[1].PlayerY));
         Assert.Equal((-1930, -80), (timeline.Samples[2].PlayerX, timeline.Samples[2].PlayerY));
         Assert.All(timeline.Samples, sample => Assert.True(sample.Mirror));
     }
@@ -64,7 +67,11 @@ public sealed class PgAnimationTimelineTests
     [InlineData("duplicate-clip")]
     public void InvalidSelectedHistoriesAndUnrepresentableSourceStatesFail(string kind)
     {
-        var graph = Graph(1); var body = Body(20, 0, 2); int[] times = [0]; var speed = 1; var node = 0;
+        var graph = Graph(1);
+        var body = Body(20, 0, 2);
+        int[] times = [0];
+        var speed = 1;
+        var node = 0;
         switch (kind)
         {
             case "speed": speed = 6; break;
@@ -80,14 +87,17 @@ public sealed class PgAnimationTimelineTests
             case "mismatched-native": graph = graph with { Actions = [graph.Actions[0] with { Flags = 32 }] }; break;
             case "duplicate-clip": body = body with { Clips = [body.Clips[0], body.Clips[0]] }; break;
         }
+
         Assert.Throws<InvalidDataException>(() => PgAnimationTimeline.Create(graph, body, 0, node, speed, times));
     }
 
     [Fact]
     public void CancelledTimelineFailsBeforeSampling()
     {
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
-        Assert.Throws<OperationCanceledException>(() => PgAnimationTimeline.Create(Graph(1), Body(20, 0, 2), 0, 0, 1, [0], cancellation.Token));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() =>
+            PgAnimationTimeline.Create(Graph(1), Body(20, 0, 2), 0, 0, 1, [0], cancellation.Token));
     }
 
     [Fact]
@@ -100,27 +110,48 @@ public sealed class PgAnimationTimelineTests
         Assert.Equal(new[] { 1, 1 }, source.ReadCounts);
     }
 
+    internal static PgBodyData Body(int units, int coefficient, int mode)
+    {
+        return new PgBodyData("", 0, [], [], 8, 36, 102, [], [0],
+            [new PgBodyClip(0, 5, "", mode, mode, units, coefficient, [], false)], [], [], [], [], []);
+    }
+
+    internal static PgAnimationGraphData Graph(int clips, int flags = 0, PgAnimationMotionKey[]? keys = null,
+        bool mirror = false)
+    {
+        keys ??= [];
+        return new PgAnimationGraphData(Enumerable.Repeat(0, clips).ToArray(), keys,
+            [
+                new PgAnimationAction(0, 0, "", 0, flags, 0, flags,
+                    [0, unchecked((sbyte)flags), 0, clips, keys.Length, 0, 0, 0], [0, -1], [0, 0, 0, 0], null)
+            ],
+            [],
+            [
+                new PgAnimationNode(0, 0, "", 0, 0, [0, 0, 0, 7, -8, mirror ? 1 : 0, 0, 0], 0, 0, 0, 7, -8,
+                    mirror ? 1 : 0)
+            ],
+            [new PgAnimationArea(0, 0, "", 0, 0, 1, 0, [0, 1, 0, 0])], [new PgAnimationRoute(0, 0, "", 0, 0, 1)]);
+    }
+
+    private static PgAnimationMotionKey Key(int phase, int x, int y)
+    {
+        return new PgAnimationMotionKey(0, 6, "", 0, phase, x, y);
+    }
+
     private sealed class ChangingHistory : IReadOnlyList<int>
     {
         public int[] ReadCounts { get; } = new int[2];
         public int Count => 2;
         public int this[int index] => ++ReadCounts[index] == 1 ? index * 500 : 950;
-        public IEnumerator<int> GetEnumerator() => throw new InvalidOperationException("Use the bounded index snapshot.");
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public IEnumerator<int> GetEnumerator()
+        {
+            throw new InvalidOperationException("Use the bounded index snapshot.");
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
     }
-
-    internal static PgBodyData Body(int units, int coefficient, int mode)
-        => new("", 0, [], [], 8, 36, 102, [], [0],
-            [new(0, 5, "", mode, mode, units, coefficient, [], false)], [], [], [], [], []);
-
-    internal static PgAnimationGraphData Graph(int clips, int flags = 0, PgAnimationMotionKey[]? keys = null, bool mirror = false)
-    {
-        keys ??= [];
-        return new(Enumerable.Repeat(0, clips).ToArray(), keys,
-            [new(0, 0, "", 0, flags, 0, flags, [0, unchecked((sbyte)flags), 0, clips, keys.Length, 0, 0, 0], [0, -1], [0, 0, 0, 0], null)],
-            [], [new(0, 0, "", 0, 0, [0, 0, 0, 7, -8, mirror ? 1 : 0, 0, 0], 0, 0, 0, 7, -8, mirror ? 1 : 0)],
-            [new(0, 0, "", 0, 0, 1, 0, [0, 1, 0, 0])], [new(0, 0, "", 0, 0, 1)]);
-    }
-
-    private static PgAnimationMotionKey Key(int phase, int x, int y) => new(0, 6, "", 0, phase, x, y);
 }

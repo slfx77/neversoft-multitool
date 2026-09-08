@@ -112,7 +112,7 @@ public sealed class PsxPlacedCoplanarOverlayResolverTests(
         PsxGeometryWriter.PopulatePsx(
             document,
             bank,
-            textureProvider: null,
+            null,
             objectPlacements: placements,
             placedCoplanarOverlays: result.Assignments);
 
@@ -145,12 +145,12 @@ public sealed class PsxPlacedCoplanarOverlayResolverTests(
     {
         var red = new Vector4(1f, 0f, 0f, 1f);
         var blue = new Vector4(0f, 0f, 1f, 1f);
-        var level = CreateFile(CreateQuad(2f, 1, gouraudIndex: 0), [red]);
+        var level = CreateFile(CreateQuad(2f, 1, 0), [red]);
         var differentColourAtSameIndex = CreateFile(
-            CreateQuad(2f, 1, gouraudIndex: 0),
+            CreateQuad(2f, 1, 0),
             [blue]);
         var sameColourAtDifferentIndex = CreateFile(
-            CreateQuad(2f, 1, gouraudIndex: 1),
+            CreateQuad(2f, 1, 1),
             [blue, red]);
         var placements = new Dictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>
         {
@@ -179,8 +179,8 @@ public sealed class PsxPlacedCoplanarOverlayResolverTests(
         var bankPulse = CreatePulse(
             new PsxColourPulseKey(255, 0, 0, 1),
             new PsxColourPulseKey(0, 0, 255, 1));
-        var level = CreateFile(CreateQuad(2f, 1, gouraudIndex: 0), [red], [levelPulse]);
-        var bank = CreateFile(CreateQuad(2f, 1, gouraudIndex: 0), [red], [bankPulse]);
+        var level = CreateFile(CreateQuad(2f, 1, 0), [red], [levelPulse]);
+        var bank = CreateFile(CreateQuad(2f, 1, 0), [red], [bankPulse]);
         var placements = new Dictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>
         {
             [0] = [new PsxLevelObjectPlacement(10, Matrix4x4.Identity)]
@@ -192,8 +192,8 @@ public sealed class PsxPlacedCoplanarOverlayResolverTests(
 
         var levelWibbleMesh = CreateQuad(2f, 1);
         var bankWibbleMesh = CreateQuad(2f, 1);
-        levelWibbleMesh.Faces[0].ApplyTextureWibble(CreateWibble(uVelocity: 1));
-        bankWibbleMesh.Faces[0].ApplyTextureWibble(CreateWibble(uVelocity: 2));
+        levelWibbleMesh.Faces[0].ApplyTextureWibble(CreateWibble(1));
+        bankWibbleMesh.Faces[0].ApplyTextureWibble(CreateWibble(2));
 
         var wibbleResult = PsxPlacedCoplanarOverlayResolver.FindBankOverlays(
             CreateFile(levelWibbleMesh),

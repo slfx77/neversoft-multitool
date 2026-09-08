@@ -43,7 +43,7 @@ public sealed class PakArchiveExtractionIntegrityTests
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -57,7 +57,7 @@ public sealed class PakArchiveExtractionIntegrityTests
         try
         {
             var pakPath = Path.Combine(tempRoot, "bundle.apk.ngc");
-            WriteBigEndianCompanionPak(pakPath, "safe/companion.bin", payloadSize: 4);
+            WriteBigEndianCompanionPak(pakPath, "safe/companion.bin", 4);
             if (createPlaceholder)
                 File.WriteAllBytes(PakArchive.GetPabPath(pakPath), new byte[SentinelSize]);
             var entry = Assert.Single(PakArchive.GetFileList(pakPath));
@@ -80,7 +80,7 @@ public sealed class PakArchiveExtractionIntegrityTests
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -110,7 +110,7 @@ public sealed class PakArchiveExtractionIntegrityTests
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -121,7 +121,7 @@ public sealed class PakArchiveExtractionIntegrityTests
         try
         {
             var pakPath = Path.Combine(tempRoot, "bundle.apk.ngc");
-            WriteBigEndianCompanionPak(pakPath, "safe/companion.bin", payloadSize: 4);
+            WriteBigEndianCompanionPak(pakPath, "safe/companion.bin", 4);
             var payload = new byte[] { 0xDE, 0xAD, 0xBE, 0xEF };
             var companion = new byte[36];
             payload.CopyTo(companion, 0);
@@ -142,7 +142,7 @@ public sealed class PakArchiveExtractionIntegrityTests
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -172,7 +172,7 @@ public sealed class PakArchiveExtractionIntegrityTests
                 entries[i].Name,
                 checked((uint)(payloadOffset - entryOffset)),
                 checked((uint)entries[i].Data.Length),
-                bigEndian: false);
+                false);
             payloadOffset += entries[i].Data.Length;
         }
 
@@ -186,8 +186,8 @@ public sealed class PakArchiveExtractionIntegrityTests
     {
         using var stream = File.Create(path);
         using var writer = new BinaryWriter(stream, Encoding.ASCII);
-        WriteEntry(writer, name, offset: 0, payloadSize, bigEndian: true);
-        WriteU32(writer, LastSentinel, bigEndian: true);
+        WriteEntry(writer, name, 0, payloadSize, true);
+        WriteU32(writer, LastSentinel, true);
         writer.Write(new byte[SentinelSize - sizeof(uint)]);
     }
 

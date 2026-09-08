@@ -67,9 +67,9 @@ internal sealed class PsxSpriteVertexResolver
             var anchorIndex = vertex.SpriteAnchorVertexIndex;
             var mateIndex = vertex.SpriteAxisMateVertexIndex;
             if ((ushort)vertex.RawX % 8 != 0 || (ushort)vertex.RawY % 8 != 0
-                || anchorIndex >= mesh.Vertices.Count || mateIndex >= mesh.Vertices.Count
-                || mesh.Vertices[anchorIndex].IsSpriteVertex
-                || mesh.Vertices[mateIndex].IsSpriteVertex)
+                                             || anchorIndex >= mesh.Vertices.Count || mateIndex >= mesh.Vertices.Count
+                                             || mesh.Vertices[anchorIndex].IsSpriteVertex
+                                             || mesh.Vertices[mateIndex].IsSpriteVertex)
             {
                 // Malformed reference (zero corpus hits): leave the vertex to
                 // the default position path rather than inventing geometry.
@@ -160,7 +160,7 @@ internal sealed class PsxSpriteVertexResolver
         var origin = axes[0].Anchor;
         var minProjection = float.PositiveInfinity;
         var maxProjection = float.NegativeInfinity;
-        const float toleranceSquared = (1f / 64f) * (1f / 64f);
+        const float toleranceSquared = 1f / 64f * (1f / 64f);
         foreach (var (anchor, mate) in axes)
         {
             foreach (var point in (ReadOnlySpan<Vector3>)[anchor, mate])

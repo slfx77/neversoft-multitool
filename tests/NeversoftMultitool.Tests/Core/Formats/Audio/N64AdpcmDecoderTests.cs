@@ -28,8 +28,10 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
         AssertVector(
             book,
             "00 00 00 00 00 00 00 00 F1 01 00 00 00 00 00 00 00 00",
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 1,
-                -1, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 1,
+                -1, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+            ],
             "0ABC4F63E269ECD87BB74567F79AEAC8420973E1A320EAB76D209A591F48CC5C");
         AssertVector(
             book,
@@ -53,14 +55,18 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
         AssertVector(
             book,
             "C0 77 77 77 77 77 77 77 77",
-            [28672, 32767, 32767, -32768, -32768, 32767, 32767, -32768,
-                -32768, -32768, 32767, 32767, -32768, -32768, 32767, 32767],
+            [
+                28672, 32767, 32767, -32768, -32768, 32767, 32767, -32768,
+                -32768, -32768, 32767, 32767, -32768, -32768, 32767, 32767
+            ],
             "7744F3C2A1E4228779FEA1F98B82708A75D4CCFFA03B0DB1552433B0CE8D9F50");
         AssertVector(
             book,
             "C0 88 88 88 88 88 88 88 88",
-            [-32768, -32768, 32767, 32767, -32704, -32768, 32767, 32767,
-                32767, -32768, -32768, 32767, 32767, -32720, -32768, 32767],
+            [
+                -32768, -32768, 32767, 32767, -32704, -32768, 32767, 32767,
+                32767, -32768, -32768, 32767, 32767, -32720, -32768, 32767
+            ],
             "618E3F922283AC3DDA6C37BC38856628A89870E69497165D2ED5E97126B056B9");
     }
 
@@ -80,7 +86,8 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => N64AdpcmDecoder.Decode([], validBook with { PredictorCount = 0 }));
         Assert.Throws<InvalidDataException>(() => N64AdpcmDecoder.Decode([], validBook with { PredictorCount = 17 }));
         Assert.Throws<InvalidDataException>(() => N64AdpcmDecoder.Decode([], validBook with { Coefficients = null! }));
-        Assert.Throws<InvalidDataException>(() => N64AdpcmDecoder.Decode([], validBook with { Coefficients = new short[63] }));
+        Assert.Throws<InvalidDataException>(() =>
+            N64AdpcmDecoder.Decode([], validBook with { Coefficients = new short[63] }));
 
         foreach (var scale in new byte[] { 13, 14, 15 })
         {
@@ -119,8 +126,11 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
             "FB5D1A6718250BF978FC3C63B354199EE065437D8A46B0EB22C6D4F031D23E16",
             HashPcmLittleEndian(pcm));
         Assert.Equal(
-            new short[] { 5220, 7734, -14492, 26483, -29921, 30218, -32768,
-                25140, -18519, 17630, -16573, 13584, -8444 },
+            new short[]
+            {
+                5220, 7734, -14492, 26483, -29921, 30218, -32768,
+                25140, -18519, 17630, -16573, 13584, -8444
+            },
             pcm[35..48]);
     }
 
@@ -184,15 +194,15 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
             ("Spider-Man (2000-11-21, N64 - Final)",
                 "Spider-Man (USA).z64", 1_558_368)
         ];
-        long[] predictorCounts = new long[16];
-        long[] scaleCounts = new long[16];
+        var predictorCounts = new long[16];
+        var scaleCounts = new long[16];
         long totalFrames = 0;
 
         foreach (var expected in corpus)
         {
             var romPath = paths.FindSampleFile(expected.Build, expected.Rom);
             Assert.SkipWhen(romPath == null, $"{expected.Build} ROM sample not available");
-            var sources = N64AudioInspectCommand.ResolveSources(romPath!, wavePath: null);
+            var sources = N64AudioInspectCommand.ResolveSources(romPath!, null);
             var bank = N64SoundToolsBank.Parse(sources.PointerData, sources.WaveData);
             long buildFrames = 0;
             foreach (var wave in bank.PointerBank.Waves)
@@ -214,8 +224,11 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
         Assert.Equal(new long[] { 377_659, 833_492, 711_085, 1_468_671 }, predictorCounts[..4]);
         Assert.All(predictorCounts[4..], static value => Assert.Equal(0, value));
         Assert.Equal(
-            new long[] { 10_843, 12_034, 27_747, 44_321, 62_909, 96_071, 151_361,
-                242_703, 385_434, 643_774, 955_497, 638_914, 119_299 },
+            new long[]
+            {
+                10_843, 12_034, 27_747, 44_321, 62_909, 96_071, 151_361,
+                242_703, 385_434, 643_774, 955_497, 638_914, 119_299
+            },
             scaleCounts[..13]);
         Assert.All(scaleCounts[13..], static value => Assert.Equal(0, value));
     }
@@ -224,7 +237,7 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
-        var sources = N64AudioInspectCommand.ResolveSources(romPath!, wavePath: null);
+        var sources = N64AudioInspectCommand.ResolveSources(romPath!, null);
         var bank = N64SoundToolsBank.Parse(sources.PointerData, sources.WaveData);
         var wave = bank.PointerBank.Waves[waveIndex];
         var encoded = sources.WaveData.AsSpan((int)wave.WaveBase, (int)wave.WaveLength).ToArray();
@@ -273,8 +286,10 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
         return HashBytes(bytes);
     }
 
-    private static string HashBytes(ReadOnlySpan<byte> bytes) =>
-        Convert.ToHexString(SHA256.HashData(bytes));
+    private static string HashBytes(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
 
     private sealed record WaveFixture(N64SoundToolsWaveDescriptor Wave, byte[] Encoded);
 }

@@ -91,7 +91,8 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
                 continue;
 
             var mdl = mesh.Name[..marker];
-            var placement = node.Name.Length > mesh.Name.Length && node.Name.StartsWith(mesh.Name, StringComparison.Ordinal)
+            var placement = node.Name.Length > mesh.Name.Length &&
+                            node.Name.StartsWith(mesh.Name, StringComparison.Ordinal)
                 ? node.Name[mesh.Name.Length..]
                 : "";
             var key = $"{mdl}{placement}";
@@ -259,5 +260,8 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
         return true;
     }
 
-    private static string F(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string F(float value)
+    {
+        return value.ToString("0.###", CultureInfo.InvariantCulture);
+    }
 }

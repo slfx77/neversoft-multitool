@@ -98,7 +98,7 @@ public static class ThawSceneTexFile
                 // agree here empties the fallback and reduces the result to the
                 // exact path's failure — which is what this path exists to
                 // recover from.
-                parsed = TryParseExact(slice, requireDeclaredCount: false);
+                parsed = TryParseExact(slice, false);
             }
             catch
             {

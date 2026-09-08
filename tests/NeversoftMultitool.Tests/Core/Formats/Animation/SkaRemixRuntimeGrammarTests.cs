@@ -110,8 +110,10 @@ public sealed class SkaRemixRuntimeGrammarTests(TestPaths paths)
             (0x16C50, 0x46000307u)); // neg.s f12,f0: negative W branch
     }
 
-    private static string HashTextSpan(byte[] data, int address, int length) =>
-        Convert.ToHexString(SHA256.HashData(data.AsSpan(TextFileOffset + address, length)));
+    private static string HashTextSpan(byte[] data, int address, int length)
+    {
+        return Convert.ToHexString(SHA256.HashData(data.AsSpan(TextFileOffset + address, length)));
+    }
 
     private static void AssertInstructions(
         byte[] data, string context, params (int Address, uint Instruction)[] instructions)

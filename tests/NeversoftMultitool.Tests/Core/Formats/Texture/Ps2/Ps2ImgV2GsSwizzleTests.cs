@@ -46,9 +46,9 @@ public class Ps2ImgV2GsSwizzleTests(TestPaths paths)
         var data = new byte[32 + 2 * 2 * 4];
         BitConverter.GetBytes(2u).CopyTo(data, 0);
         BitConverter.GetBytes(0u).CopyTo(data, 4);
-        BitConverter.GetBytes(1u).CopyTo(data, 8);   // TW -> 2
-        BitConverter.GetBytes(1u).CopyTo(data, 12);  // TH -> 2
-        BitConverter.GetBytes(0u).CopyTo(data, 16);  // PSMCT32
+        BitConverter.GetBytes(1u).CopyTo(data, 8); // TW -> 2
+        BitConverter.GetBytes(1u).CopyTo(data, 12); // TH -> 2
+        BitConverter.GetBytes(0u).CopyTo(data, 16); // PSMCT32
         BitConverter.GetBytes(0u).CopyTo(data, 20);
         BitConverter.GetBytes(mxlWord).CopyTo(data, 24);
         BitConverter.GetBytes((ushort)2).CopyTo(data, 28);

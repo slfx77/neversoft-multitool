@@ -28,9 +28,11 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
                 Assert.NotNull(rendered);
                 CheckPixels(expected, layer, rendered.Value);
             }
+
             Assert.Null(level.Render(Level2dLayer.CollisionHeightfield));
             Assert.Null(level.Render(Level2dLayer.CollisionOverArt));
         }
+
         Assert.Equal("Collision diagnostic", Level2dViewPolicy.LayerLabel(Level2dLayer.CollisionDiagnostic));
         Assert.Equal("_collision-diagnostic", Level2dViewPolicy.LayerStemSuffix(Level2dLayer.CollisionDiagnostic));
         Assert.False(GbcLevel2dSource.Supports("game.gbc"));
@@ -54,7 +56,8 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
         Assert.Equal(expectedHash, Hash(level.Render(Level2dLayer.Art)!.Value.Rgba));
         Assert.Throws<OperationCanceledException>(() =>
             GbcLevel2dSource.LoadLevels(rom, new CancellationToken(true)));
-        Assert.Throws<NotSupportedException>(() => ((IList<Level2dLayer>)level.Layers)[0] = Level2dLayer.CollisionOverArt);
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<Level2dLayer>)level.Layers)[0] = Level2dLayer.CollisionOverArt);
     }
 
     [Fact]
@@ -75,13 +78,15 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
             var expected = golden.RootElement.GetProperty("levels")[1];
             foreach (var layer in level.Layers)
             {
-                var target = Path.Combine(root, "export", level.DisplayName + Level2dViewPolicy.LayerStemSuffix(layer) + ".png");
+                var target = Path.Combine(root, "export",
+                    level.DisplayName + Level2dViewPolicy.LayerStemSuffix(layer) + ".png");
                 level.WritePng(layer, target, [input]);
                 using var image = Image.Load<Rgba32>(target);
                 var pixels = new byte[image.Width * image.Height * 4];
                 image.CopyPixelDataTo(pixels);
-                CheckPixels(expected, layer, new(image.Width, image.Height, pixels));
+                CheckPixels(expected, layer, new Level2dRender(image.Width, image.Height, pixels));
             }
+
             Assert.Throws<InvalidDataException>(() => level.WritePng(Level2dLayer.Art, input, [input]));
             Assert.Throws<InvalidDataException>(() => level.WritePng(Level2dLayer.Art, copy, [input]));
             var cancelled = Path.Combine(root, "cancelled", "image.png");
@@ -112,15 +117,24 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
         Assert.Equal(expected.GetProperty("pixelWidth").GetInt32(), render.Width);
         Assert.Equal(expected.GetProperty("pixelHeight").GetInt32(), render.Height);
         Assert.Equal(expected.GetProperty(layer == Level2dLayer.Art
-            ? "backgroundRgbaSha256" : "diagnosticRgbaSha256").GetString(), Hash(render.Rgba));
+            ? "backgroundRgbaSha256"
+            : "diagnosticRgbaSha256").GetString(), Hash(render.Rgba));
     }
 
-    private JsonDocument LoadGolden() => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Levels.json")));
+    private JsonDocument LoadGolden()
+    {
+        return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Levels.json")));
+    }
+
     private byte[] LoadRom()
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 GBC cartridge not available");
         return File.ReadAllBytes(path!);
     }
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    private static string Hash(byte[] data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 }

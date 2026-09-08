@@ -22,31 +22,33 @@ public sealed class ThugGameMidletSceneViewCorpusTests(TestPaths paths)
     public void BothReleases_AllAuthoredSpawnViewsMatchIndependentPillowComposition()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Imported GameMIDlet corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Imported GameMIDlet corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         var directories = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("platform").GetString() == "J2ME")
-            .SelectMany(item => Directory.GetFiles(Path.Combine(root!, item.GetProperty("outputPath").GetString()!), "s.box", SearchOption.AllDirectories))
+            .SelectMany(item => Directory.GetFiles(Path.Combine(root!, item.GetProperty("outputPath").GetString()!),
+                "s.box", SearchOption.AllDirectories))
             .Select(path => Path.GetDirectoryName(path)!).ToArray();
         Assert.Equal(2, directories.Length);
         foreach (var directory in directories)
-        for (var level = 0; level < 7; level++)
-        {
-            var bytes = File.ReadAllBytes(Path.Combine(directory, $"l{level}.bin"));
-            var originalHash = SHA256.HashData(bytes);
-            var scene = ThugGameMidletSceneFile.Parse(bytes);
-            var sprites = ThugGameMidletSpriteFile.Parse(File.ReadAllBytes(Path.Combine(directory, "s.box")),
-                File.ReadAllBytes(Path.Combine(directory, "s.seq")), scene.ResourceFile);
-            var view = ThugGameMidletSceneRenderer.Render(scene, sprites, level);
-            Assert.Equal(RgbaHashes[level], Convert.ToHexStringLower(SHA256.HashData(view.Pixels)));
-            Assert.Equal(new[] { 0, 4, 2, 35, 83, 1, 2 }[level], view.AdjacencyIndex);
-            Assert.Equal(new[] { 6, 3, 5, 38, 84, 2, 4 }[level], view.PlayerInstanceIndex);
-            Assert.Equal(new[] { 37, 29, 38, 19, 22, 21, 11 }[level], view.VisibleDraws.Count);
-            Assert.Equal(scene.Adjacency[view.AdjacencyIndex].InstanceIds, view.CandidateOrder);
-            Assert.Single(view.VisibleDraws.Where(item => item.Kind == "player"));
-            Assert.Equal(level is 3 or 4 ? 31 : 0, view.SpriteIndex);
-            Assert.Equal(originalHash, SHA256.HashData(bytes));
-        }
+            for (var level = 0; level < 7; level++)
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(directory, $"l{level}.bin"));
+                var originalHash = SHA256.HashData(bytes);
+                var scene = ThugGameMidletSceneFile.Parse(bytes);
+                var sprites = ThugGameMidletSpriteFile.Parse(File.ReadAllBytes(Path.Combine(directory, "s.box")),
+                    File.ReadAllBytes(Path.Combine(directory, "s.seq")), scene.ResourceFile);
+                var view = ThugGameMidletSceneRenderer.Render(scene, sprites, level);
+                Assert.Equal(RgbaHashes[level], Convert.ToHexStringLower(SHA256.HashData(view.Pixels)));
+                Assert.Equal(new[] { 0, 4, 2, 35, 83, 1, 2 }[level], view.AdjacencyIndex);
+                Assert.Equal(new[] { 6, 3, 5, 38, 84, 2, 4 }[level], view.PlayerInstanceIndex);
+                Assert.Equal(new[] { 37, 29, 38, 19, 22, 21, 11 }[level], view.VisibleDraws.Count);
+                Assert.Equal(scene.Adjacency[view.AdjacencyIndex].InstanceIds, view.CandidateOrder);
+                Assert.Single(view.VisibleDraws.Where(item => item.Kind == "player"));
+                Assert.Equal(level is 3 or 4 ? 31 : 0, view.SpriteIndex);
+                Assert.Equal(originalHash, SHA256.HashData(bytes));
+            }
     }
 }

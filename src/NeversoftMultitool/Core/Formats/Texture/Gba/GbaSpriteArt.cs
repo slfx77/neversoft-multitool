@@ -9,53 +9,44 @@ namespace NeversoftMultitool.Core.Formats.Texture.Gba;
 ///     address; every rule below was validated byte-for-byte against live OBJ
 ///     VRAM/OAM/palette captures):
 ///     <list type="bullet">
-///         <item><b>123 skateboard decks</b> — a stride-8 table of
-///         <c>{palettePtr, artPtr}</c> where the art LZ77-decodes to exactly 2048
-///         bytes (64 4bpp tiles = one 32×128 deck, two stacked 32×64 halves) and the
-///         palette is the 32 raw bytes at <c>align4(art + compressedLength)</c> —
-///         the stream's own aligned end. That equality is the validator; pairing a
-///         deck with the <i>next</i> record's adjacent palette looks plausible
-///         (adjacent decks share brand colours) and is exactly the off-by-one a live
-///         capture caught.</item>
-///         <item><b>15 skater portraits</b> — a stride-0x4C character table whose
-///         records point at a 2496-byte colour stream (the first 256 bytes are the
-///         character's 128 OBJ palette entries; the rest are the 3D renderer's
-///         shading ramps) and a 1024-byte portrait (32×32 8bpp, indices &lt; 100
-///         into the shared select palette).</item>
-///         <item><b>Venue photos</b> — each level record carries two 4096-byte
-///         streams at <c>+0x44/+0x48</c> (64×64 8bpp sepia photographs) indexing
-///         the full select palette.</item>
+///         <item>
+///             <b>123 skateboard decks</b> — a stride-8 table of
+///             <c>{palettePtr, artPtr}</c> where the art LZ77-decodes to exactly 2048
+///             bytes (64 4bpp tiles = one 32×128 deck, two stacked 32×64 halves) and the
+///             palette is the 32 raw bytes at <c>align4(art + compressedLength)</c> —
+///             the stream's own aligned end. That equality is the validator; pairing a
+///             deck with the <i>next</i> record's adjacent palette looks plausible
+///             (adjacent decks share brand colours) and is exactly the off-by-one a live
+///             capture caught.
+///         </item>
+///         <item>
+///             <b>15 skater portraits</b> — a stride-0x4C character table whose
+///             records point at a 2496-byte colour stream (the first 256 bytes are the
+///             character's 128 OBJ palette entries; the rest are the 3D renderer's
+///             shading ramps) and a 1024-byte portrait (32×32 8bpp, indices &lt; 100
+///             into the shared select palette).
+///         </item>
+///         <item>
+///             <b>Venue photos</b> — each level record carries two 4096-byte
+///             streams at <c>+0x44/+0x48</c> (64×64 8bpp sepia photographs) indexing
+///             the full select palette.
+///         </item>
 ///     </list>
 ///     The shared select palette is itself found by content: the full 512-byte
 ///     select palette's first 200 bytes equal the separate 200-byte select-screen
 ///     palette stream — a pair no unrelated streams reproduce.
-///
-///     <para>The skater itself has <b>no sprite frames to extract</b>: it is
-///     software-rendered 3D at runtime (its 64×64 8bpp OBJ matches no ROM bytes and
-///     rotates smoothly frame-to-frame); the colour streams here are that renderer's
-///     palette + shading data. Fonts/HUD glyphs/badges are decoded in the research
-///     record but not extracted here — their tables are address-pinned rather than
-///     self-validating, and some palette banks remain unproven.</para>
+///     <para>
+///         The skater itself has <b>no sprite frames to extract</b>: it is
+///         software-rendered 3D at runtime (its 64×64 8bpp OBJ matches no ROM bytes and
+///         rotates smoothly frame-to-frame); the colour streams here are that renderer's
+///         palette + shading data. Fonts/HUD glyphs/badges are decoded in the research
+///         record but not extracted here — their tables are address-pinned rather than
+///         self-validating, and some palette banks remain unproven.
+///     </para>
 /// </summary>
 public static class GbaSpriteArt
 {
     private const uint RomBase = 0x08000000;
-
-    public readonly record struct GbaDeck(int Index, uint ArtAddress, byte[] Rgba)
-    {
-        public const int Width = 32;
-        public const int Height = 128;
-    }
-
-    public readonly record struct GbaPortrait(int Index, byte[] Rgba)
-    {
-        public const int Size = 32;
-    }
-
-    public readonly record struct GbaVenuePhoto(int LevelIndex, int Slot, uint Address, byte[] Rgba)
-    {
-        public const int Size = 64;
-    }
 
     /// <summary>All decks, each with its own 16-colour palette (entry 0 transparent).</summary>
     public static List<GbaDeck> ExtractDecks(ReadOnlySpan<byte> rom)
@@ -76,8 +67,8 @@ public static class GbaSpriteArt
             {
                 // Two stacked 32×64 halves of 32 tiles each, 1D order, 4 tiles/row.
                 var half = y / 64;
-                var tile = half * 32 + (y % 64) / 8 * 4 + x / 8;
-                var b = art[tile * 32 + (y % 8) * 4 + (x % 8) / 2];
+                var tile = half * 32 + y % 64 / 8 * 4 + x / 8;
+                var b = art[tile * 32 + y % 8 * 4 + x % 8 / 2];
                 var index = (x & 1) == 0 ? b & 0xF : b >> 4;
                 WriteRgba(rgba, (y * GbaDeck.Width + x) * 4, palette, index);
             }
@@ -110,7 +101,7 @@ public static class GbaSpriteArt
             {
                 // 16 8bpp tiles, 1D order, 4 tiles/row.
                 var tile = y / 8 * 4 + x / 8;
-                var index = art[tile * 64 + (y % 8) * 8 + (x % 8)];
+                var index = art[tile * 64 + y % 8 * 8 + x % 8];
                 WriteRgba(rgba, (y * GbaPortrait.Size + x) * 4, palette, index);
             }
 
@@ -151,7 +142,7 @@ public static class GbaSpriteArt
                 {
                     // 64 8bpp tiles, 1D order, 8 tiles/row.
                     var tile = y / 8 * 8 + x / 8;
-                    var index = art[tile * 64 + (y % 8) * 8 + (x % 8)];
+                    var index = art[tile * 64 + y % 8 * 8 + x % 8];
                     WriteRgba(rgba, (y * GbaVenuePhoto.Size + x) * 4, palette, index);
                 }
 
@@ -301,8 +292,10 @@ public static class GbaSpriteArt
         return palette;
     }
 
-    private static byte[] ReadRawPalette16(ReadOnlySpan<byte> rom, int offset) =>
-        ToRgbaPalette(rom.Slice(offset, 32));
+    private static byte[] ReadRawPalette16(ReadOnlySpan<byte> rom, int offset)
+    {
+        return ToRgbaPalette(rom.Slice(offset, 32));
+    }
 
     // Palette/OBJ index 0 is transparent for all sprite art.
     private static void WriteRgba(byte[] rgba, int at, byte[] palette, int index)
@@ -315,8 +308,29 @@ public static class GbaSpriteArt
         rgba[at + 3] = 0xFF;
     }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
 
-    private static byte Expand5(int v) => (byte)((v << 3) | (v >> 2));
+    private static byte Expand5(int v)
+    {
+        return (byte)((v << 3) | (v >> 2));
+    }
+
+    public readonly record struct GbaDeck(int Index, uint ArtAddress, byte[] Rgba)
+    {
+        public const int Width = 32;
+        public const int Height = 128;
+    }
+
+    public readonly record struct GbaPortrait(int Index, byte[] Rgba)
+    {
+        public const int Size = 32;
+    }
+
+    public readonly record struct GbaVenuePhoto(int LevelIndex, int Slot, uint Address, byte[] Rgba)
+    {
+        public const int Size = 64;
+    }
 }

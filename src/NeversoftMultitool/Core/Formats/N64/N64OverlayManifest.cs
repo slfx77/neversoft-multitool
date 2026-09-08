@@ -38,11 +38,13 @@ internal static class N64OverlayManifest
     /// <summary>Cart (PI) domain addresses always carry this top nibble.</summary>
     private const uint CartDomainNibble = 0xB;
 
-    /// <summary>A single overlay's stored payload.</summary>
-    internal readonly record struct Payload(string Name, string Extension, int Offset, int Length);
-
-    internal readonly record struct Entry(
-        string Name, uint CodeAddress, int CodeSize, uint RelocAddress, int RelocSize);
+    /// <summary>
+    ///     How much stored data may sit past the last roster payload. The
+    ///     measured footers are 8 bytes (Spider-Man), 2 (THPS2) and 10 (THPS3);
+    ///     the bound is deliberately tight so a mis-derived fixup cannot pass by
+    ///     leaving most of the region unclaimed.
+    /// </summary>
+    internal const int MaxTrailerBytes = 64;
 
     /// <summary>
     ///     Reads the roster, or an empty list when the image does not contain
@@ -139,7 +141,7 @@ internal static class N64OverlayManifest
 
         payloads.Sort(static (a, b) => a.Address.CompareTo(b.Address));
 
-        var fixup = (long)payloads[0].Address - regionStart;
+        var fixup = payloads[0].Address - regionStart;
         var sliced = new List<Payload>(payloads.Count);
         var cursor = (long)payloads[0].Address;
         foreach (var (name, extension, address, length) in payloads)
@@ -169,14 +171,6 @@ internal static class N64OverlayManifest
 
         return sliced;
     }
-
-    /// <summary>
-    ///     How much stored data may sit past the last roster payload. The
-    ///     measured footers are 8 bytes (Spider-Man), 2 (THPS2) and 10 (THPS3);
-    ///     the bound is deliberately tight so a mis-derived fixup cannot pass by
-    ///     leaving most of the region unclaimed.
-    /// </summary>
-    internal const int MaxTrailerBytes = 64;
 
     /// <summary>
     ///     One past the last byte of real data at or after
@@ -218,4 +212,14 @@ internal static class N64OverlayManifest
     {
         return BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
     }
+
+    /// <summary>A single overlay's stored payload.</summary>
+    internal readonly record struct Payload(string Name, string Extension, int Offset, int Length);
+
+    internal readonly record struct Entry(
+        string Name,
+        uint CodeAddress,
+        int CodeSize,
+        uint RelocAddress,
+        int RelocSize);
 }

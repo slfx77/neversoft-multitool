@@ -57,8 +57,8 @@ public static class StrConverter
             inputPath,
             outputDir,
             progress,
-            outputStem: null,
-            cancellationToken: cancellationToken);
+            null,
+            cancellationToken);
     }
 
     internal static SfdConvertResult ConvertToMp4WithStem(

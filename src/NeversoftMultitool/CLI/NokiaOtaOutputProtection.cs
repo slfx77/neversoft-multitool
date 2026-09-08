@@ -14,10 +14,13 @@ internal static class NokiaOtaOutputProtection
         {
             using var stream = File.OpenRead(path);
             Span<byte> header = stackalloc byte[3];
-            return stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length
-                && NokiaOtaAudio.HasMagic(header);
+            return stream.ReadAtLeast(header, header.Length, false) == header.Length
+                   && NokiaOtaAudio.HasMagic(header);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     internal static void Preflight(IEnumerable<AssetSource> sources, IEnumerable<string> destinations,
@@ -26,7 +29,7 @@ internal static class NokiaOtaOutputProtection
         var outputs = destinations.ToArray();
         if (outputs.Length == 0) return;
         var paths = sources.Select(source => source.FileSystemPath
-            ?? (source as ArchiveAssetSource)?.Backend.ArchivePath)
+                                             ?? (source as ArchiveAssetSource)?.Backend.ArchivePath)
             .Where(path => path != null).Select(path => Path.GetFullPath(path!))
             .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
             .ToArray();
@@ -37,8 +40,10 @@ internal static class NokiaOtaOutputProtection
         {
             token.ThrowIfCancellationRequested();
             if (directory != null)
-                foreach (var path in Directory.EnumerateFiles(directory)) allSources.Add(path);
+                foreach (var path in Directory.EnumerateFiles(directory))
+                    allSources.Add(path);
         }
+
         var prepared = SourceSafeOutputFile.PrepareSources(allSources, token);
         foreach (var destination in outputs)
         {

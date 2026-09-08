@@ -111,7 +111,7 @@ internal static class PsxHashEnumerator
 
     private static uint[] ReadHashArray(BinaryReader reader, uint count, string description)
     {
-        if ((ulong)count > (ulong)Array.MaxLength)
+        if (count > (ulong)Array.MaxLength)
             throw new InvalidDataException($"PSX {description} count is too large");
 
         GetCountedBlockLength(reader, count, sizeof(uint), 0, description);
@@ -132,7 +132,7 @@ internal static class PsxHashEnumerator
     private static string[] ReadExtendedNames(BinaryReader reader, string description, int trailingBytes)
     {
         var count = ReadUInt32Exact(reader, $"{description} count");
-        if ((ulong)count > (ulong)Array.MaxLength)
+        if (count > (ulong)Array.MaxLength)
             throw new InvalidDataException($"PSX {description} count is too large");
 
         GetCountedBlockLength(reader, count, 36, trailingBytes, $"{description} list");
@@ -154,7 +154,7 @@ internal static class PsxHashEnumerator
         if (remaining < trailingBytes || count > (remaining - trailingBytes) / recordSize)
             throw new InvalidDataException($"PSX {description} is truncated");
 
-        return (long)count * recordSize;
+        return count * recordSize;
     }
 
     private static uint ReadUInt32Exact(BinaryReader reader, string description)

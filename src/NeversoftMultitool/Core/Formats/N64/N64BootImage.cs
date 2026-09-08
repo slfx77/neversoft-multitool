@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using NeversoftMultitool.Core.Formats.Mesh.N64;
 
 namespace NeversoftMultitool.Core.Formats.N64;
 
@@ -63,7 +64,7 @@ public sealed class N64BootImage
     public static N64BootImage? TryOpen(byte[] boot)
     {
         ArgumentNullException.ThrowIfNull(boot);
-        var body = Mesh.N64.N64LightRig.TryFindBodyOffset(boot, out var ambientPointer);
+        var body = N64LightRig.TryFindBodyOffset(boot, out var ambientPointer);
         if (body < 0)
             return null;
 

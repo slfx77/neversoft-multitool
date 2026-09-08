@@ -33,7 +33,7 @@ public sealed class Thps4PcSmoAudioTests(TestPaths paths)
         Assert.Equal(48_000, probe.SampleRate);
         Assert.Equal(2, probe.Channels);
         Assert.Equal(4U, probe.FrameCount);
-        Assert.Equal(4d / 15d, probe.DurationSeconds, precision: 12);
+        Assert.Equal(4d / 15d, probe.DurationSeconds, 12);
         Assert.Equal(probe.DurationSeconds, AudioDurationProbe.Probe("SMO", BuildSmo()));
 
         var mono = BuildSmo();
@@ -105,7 +105,7 @@ public sealed class Thps4PcSmoAudioTests(TestPaths paths)
             return probe;
         }).ToArray();
 
-        Assert.Equal(133_215L, probes.Sum(static probe => (long)probe.FrameCount));
+        Assert.Equal(133_215L, probes.Sum(static probe => probe.FrameCount));
         Assert.Equal(45, probes.Count(static probe => probe.SampleRate == 48_000));
         Assert.Equal(2, probes.Count(static probe => probe.SampleRate == 44_100));
         Assert.All(probes, static probe => Assert.Equal(2, probe.Channels));
@@ -187,6 +187,9 @@ public sealed class Thps4PcSmoAudioTests(TestPaths paths)
 
         public string Path => _owned.Path;
 
-        public void Dispose() => _owned.Dispose();
+        public void Dispose()
+        {
+            _owned.Dispose();
+        }
     }
 }

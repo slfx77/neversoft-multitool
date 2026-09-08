@@ -7,10 +7,11 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     <c>(flag &amp; 0x7F) + 1</c> literal bytes follow. The sibling of
 ///     <see cref="GbaBiosLz77" />, kept as strict: a stream is accepted only when
 ///     it lands exactly on its declared size.
-///
-///     <para>THPS4's rider texture parts are stored this way — every one of the
-///     cartridge's 202 part streams is a <c>0x30</c> header expanding to exactly
-///     the 4,096 bytes of a 64x64 page (see <see cref="GbaThps4RiderTexturePage" />).</para>
+///     <para>
+///         THPS4's rider texture parts are stored this way — every one of the
+///         cartridge's 202 part streams is a <c>0x30</c> header expanding to exactly
+///         the 4,096 bytes of a 64x64 page (see <see cref="GbaThps4RiderTexturePage" />).
+///     </para>
 /// </summary>
 public static class GbaBiosRle
 {

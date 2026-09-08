@@ -36,6 +36,8 @@ public static class LegacyMeshRoutingReference
         AmbiguousScene
     }
 
+    public const string CommandN64ModelSuffix = ".psx.n64";
+
     // verbatim from Core/FormatProbeMesh.cs:9-13 @ 1e00e24
     public static readonly string[] ProbeXboxSceneSuffixes =
         [".skin.xbx", ".mdl.xbx", ".scn.xbx", ".skin.wpc", ".mdl.wpc", ".scn.wpc", ".skin.ngc", ".mdl.ngc", ".scn.ngc"];
@@ -45,7 +47,6 @@ public static class LegacyMeshRoutingReference
 
     // verbatim from CLI/MeshCommand.cs:17-22,29 @ 1e00e24
     public static readonly string[] CommandAmbiguousSceneSuffixes = [".skin", ".mdl"];
-    public const string CommandN64ModelSuffix = ".psx.n64";
 
     // verbatim from App/Tabs/MeshConverterTabFileScanner.cs:26-35 @ 1e00e24
     public static readonly string[] ScannerCompoundExtensions =

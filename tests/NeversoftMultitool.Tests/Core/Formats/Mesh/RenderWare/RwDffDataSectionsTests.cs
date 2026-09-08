@@ -8,7 +8,7 @@ public sealed class RwDffDataSectionsTests
     [Fact]
     public void ParseMaterialList_MissingMaterialIndexArray_ReturnsEmpty()
     {
-        var data = BuildMaterialList(materialListStructSize: 4);
+        var data = BuildMaterialList(4);
         var offset = 0;
 
         var materials = RwDffDataSections.ParseMaterialList(data, ref offset, data.Length);
@@ -19,7 +19,7 @@ public sealed class RwDffDataSectionsTests
     [Fact]
     public void ParseMaterialList_CompleteMaterialIndexArray_ParsesMaterial()
     {
-        var data = BuildMaterialList(materialListStructSize: 8);
+        var data = BuildMaterialList(8);
         var offset = 0;
 
         var materials = RwDffDataSections.ParseMaterialList(data, ref offset, data.Length);

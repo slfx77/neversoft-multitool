@@ -9,6 +9,7 @@ public sealed class MeshCommandN64CollisionOverlayTests(TestPaths paths)
 {
     private const string Thps1N64Build =
         "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)";
+
     private const string Thps1N64Rom = "Tony Hawk's Pro Skater (USA).z64";
 
     [CorpusFact]
@@ -61,10 +62,12 @@ public sealed class MeshCommandN64CollisionOverlayTests(TestPaths paths)
         Assert.True(TriangleCount(overlay) > TriangleCount(plain));
     }
 
-    private static int TriangleCount(ModelRoot model) =>
-        model.LogicalMeshes
+    private static int TriangleCount(ModelRoot model)
+    {
+        return model.LogicalMeshes
             .SelectMany(static mesh => mesh.Primitives)
             .Sum(static primitive => primitive.GetTriangleIndices().Count());
+    }
 
     private static ModelRoot ReadOnlyGlb(string outputDirectory)
     {
@@ -89,7 +92,7 @@ public sealed class MeshCommandN64CollisionOverlayTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

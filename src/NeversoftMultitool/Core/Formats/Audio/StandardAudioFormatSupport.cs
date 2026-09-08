@@ -30,10 +30,6 @@ internal static class StandardAudioFormatSupport
 
     public static readonly string[] Extensions = [".wav", ".wma"];
 
-    internal delegate bool WmaTranscoder(string inputPath, string outputPath, out string error);
-
-    internal readonly record struct ProbeResult(double? DurationSeconds);
-
     public static string? DetectFormat(string extension)
     {
         return extension.ToLowerInvariant() switch
@@ -66,7 +62,7 @@ internal static class StandardAudioFormatSupport
             return null;
 
         var declaredRiffLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4));
-        var declaredDataEnd = info.DataOffset + (long)declaredDataLength;
+        var declaredDataEnd = info.DataOffset + declaredDataLength;
         if ((long)declaredRiffLength + 8 > data.Length
             || (long)declaredRiffLength + 8 < declaredDataEnd)
             return null;
@@ -230,7 +226,7 @@ internal static class StandardAudioFormatSupport
             try
             {
                 File.WriteAllBytes(stagedOutputPath, data);
-                File.Move(stagedOutputPath, outputPath, overwrite: true);
+                File.Move(stagedOutputPath, outputPath, true);
             }
             finally
             {
@@ -275,7 +271,7 @@ internal static class StandardAudioFormatSupport
                 return new AudioConvertResult { ErrorMessage = "ffmpeg produced no playable WAV audio" };
             }
 
-            File.Move(stagedOutputPath, outputPath, overwrite: true);
+            File.Move(stagedOutputPath, outputPath, true);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
         catch (Exception ex)
@@ -321,7 +317,7 @@ internal static class StandardAudioFormatSupport
         {
             try
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill(true);
             }
             catch
             {
@@ -389,4 +385,8 @@ internal static class StandardAudioFormatSupport
             // Best-effort cleanup for staged or failed outputs.
         }
     }
+
+    internal delegate bool WmaTranscoder(string inputPath, string outputPath, out string error);
+
+    internal readonly record struct ProbeResult(double? DurationSeconds);
 }

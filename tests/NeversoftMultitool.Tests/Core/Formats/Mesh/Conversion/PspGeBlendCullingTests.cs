@@ -8,6 +8,25 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class PspGeBlendCullingTests(TestPaths paths)
 {
+    private const string InspectScript = """
+                                         import bpy
+                                         import json
+                                         import sys
+                                         args = sys.argv[sys.argv.index("--") + 1:]
+                                         bpy.ops.wm.open_mainfile(filepath=args[0])
+                                         report = {}
+                                         for obj in bpy.context.scene.objects:
+                                             if obj.type != "MESH":
+                                                 continue
+                                             polygon = obj.data.polygons[0]
+                                             material = obj.data.materials[polygon.material_index]
+                                             normal = obj.matrix_world.to_3x3().inverted().transposed() @ polygon.normal
+                                             normal.normalize()
+                                             report[material.name] = {"cull": material.use_backface_culling, "normalY": normal.y}
+                                         with open(args[1], "w", encoding="utf-8") as output:
+                                             json.dump(report, output, indent=2)
+                                         """;
+
     [Fact]
     public async Task Blend_RetainsProjectedPspCullingAndWindingWithoutChangingOtherFamilies()
     {
@@ -43,8 +62,11 @@ public sealed class PspGeBlendCullingTests(TestPaths paths)
                 RedirectStandardOutput = true, RedirectStandardError = true
             }
         };
-        foreach (var arg in new[] { "-b", "--factory-startup", "--python-exit-code", "1", "--python",
-                     script, "--", blend, report })
+        foreach (var arg in new[]
+                 {
+                     "-b", "--factory-startup", "--python-exit-code", "1", "--python",
+                     script, "--", blend, report
+                 })
             process.StartInfo.ArgumentList.Add(arg);
         Assert.True(process.Start());
         var stdout = process.StandardOutput.ReadToEndAsync();
@@ -56,10 +78,11 @@ public sealed class PspGeBlendCullingTests(TestPaths paths)
         }
         catch (OperationCanceledException)
         {
-            process.Kill(entireProcessTree: true);
+            process.Kill(true);
             throw;
         }
-        Assert.True(process.ExitCode == 0, (await stdout) + (await stderr));
+
+        Assert.True(process.ExitCode == 0, await stdout + await stderr);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report));
         var rows = json.RootElement;
         Assert.Equal(5, rows.EnumerateObject().Count());
@@ -75,19 +98,24 @@ public sealed class PspGeBlendCullingTests(TestPaths paths)
         }
     }
 
-    private static PspGeMaterialInfo State(uint enable, uint? mode) => new(
-        enable, 0, 0, 0, null, null, null, null, null, null, null, CullMode: mode);
+    private static PspGeMaterialInfo State(uint enable, uint? mode)
+    {
+        return new PspGeMaterialInfo(
+            enable, 0, 0, 0, null, null, null, null, null, null, null, CullMode: mode);
+    }
 
     private string FindOutputRoot()
     {
         // Some older tests create a nearer bin/.../TestOutput. Prefer the
         // workspace's retained evidence directory when running from source.
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
-             directory != null; directory = directory.Parent)
+             directory != null;
+             directory = directory.Parent)
         {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
                 return Path.Combine(directory.FullName, "TestOutput");
         }
+
         return paths.TestOutputDir ?? Path.Combine(AppContext.BaseDirectory, "TestOutput");
     }
 
@@ -118,23 +146,4 @@ public sealed class PspGeBlendCullingTests(TestPaths paths)
         document.Meshes.Add(mesh);
         document.TriangleCount++;
     }
-
-    private const string InspectScript = """
-        import bpy
-        import json
-        import sys
-        args = sys.argv[sys.argv.index("--") + 1:]
-        bpy.ops.wm.open_mainfile(filepath=args[0])
-        report = {}
-        for obj in bpy.context.scene.objects:
-            if obj.type != "MESH":
-                continue
-            polygon = obj.data.polygons[0]
-            material = obj.data.materials[polygon.material_index]
-            normal = obj.matrix_world.to_3x3().inverted().transposed() @ polygon.normal
-            normal.normalize()
-            report[material.name] = {"cull": material.use_backface_culling, "normalY": normal.y}
-        with open(args[1], "w", encoding="utf-8") as output:
-            json.dump(report, output, indent=2)
-        """;
 }

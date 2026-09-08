@@ -1,6 +1,6 @@
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
@@ -48,13 +48,13 @@ public sealed class ThawStandaloneMdlCompanionTests(TestPaths paths)
             .ToDictionary(static texture => texture.Checksum);
         Assert.Equal(84, reference.Count);
 
-        var provider = MeshCompanionResolver.BuildPs2TextureProvider(companion, preferZoneTex: true);
+        var provider = MeshCompanionResolver.BuildPs2TextureProvider(companion, true);
         Assert.NotNull(provider);
         foreach (var (checksum, texture) in reference)
         {
             var png = provider!(checksum);
             Assert.NotNull(png);
-            var expected = NeversoftMultitool.Core.BinaryIO.ImageWriter.WritePngToMemory(
+            var expected = ImageWriter.WritePngToMemory(
                 texture.Width, texture.Height, texture.Pixels!);
             Assert.Equal(expected, png);
         }

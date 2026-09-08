@@ -20,30 +20,31 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private static readonly string[] ArchiveExtensions =
         [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".nds", ".gob", ".jar", ".raw", ".dz", ".dat", ".0", ".z64"];
 
+    private readonly Dictionary<AudioFileEntry, Task<List<AudioSampleEntry>>> _childLoads = [];
+
     private readonly AudioConverterTabConversionController _conversionController = new();
     private readonly ObservableCollection<IListEntry> _items = [];
     private readonly List<AudioFileEntry> _parentFiles = [];
     private readonly Dictionary<AudioPreviewCacheKey, string> _previewCache = [];
 
-    // Temp file cache
-    private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "AudioPreview");
-    private string _inputDir = "";
-
     // Playback
     private readonly TimeSliderValueConverter _sliderTooltipConverter;
+
+    // Temp file cache
+    private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "AudioPreview");
+    private bool _disposed;
+    private int _expandRequestVersion;
+    private string _inputDir = "";
     private MediaPlayer? _mediaPlayer;
+    private CancellationTokenSource? _metadataProbeCts;
     private string _outputDir = "";
     private bool _outputManuallySet;
+    private DebouncedAction? _persistVolume;
     private DispatcherTimer? _positionTimer;
     private CancellationTokenSource? _previewCts;
+    private CancellationTokenSource _scanCts = new();
     private bool _suppressVolumeEvents;
     private bool _updatingSlider;
-    private DebouncedAction? _persistVolume;
-    private CancellationTokenSource? _metadataProbeCts;
-    private CancellationTokenSource _scanCts = new();
-    private readonly Dictionary<AudioFileEntry, Task<List<AudioSampleEntry>>> _childLoads = [];
-    private int _expandRequestVersion;
-    private bool _disposed;
 
     public AudioConverterTab()
     {
@@ -140,6 +141,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 supported.Add(filePath); // Retain unsupported ROM diagnostics on the parent.
                 continue;
             }
+
             // SFX is metadata owned by a same-directory KAT/VAB row. It must
             // not be probed or materialized as standalone audio.
             if (AudioConverterTabOperations.IsSfxCueSheet(filePath))
@@ -182,11 +184,13 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         {
             return;
         }
+
         if (token.IsCancellationRequested || _disposed)
         {
             foreach (var entry in scan.Entries) entry.N64Session?.Dispose();
             return;
         }
+
         foreach (var entry in scan.Entries)
         {
             _parentFiles.Add(entry);
@@ -214,13 +218,16 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         if (AudioConverterTabOperations.IsN64RomCandidate(path))
         {
             var name = Path.GetFileName(path);
-            var romScan = BuildAudioScan([new AudioScanAsset(name, name, name,
-                new FileInfo(path).Length, new FileSystemAssetSource(path))]);
+            var romScan = BuildAudioScan([
+                new AudioScanAsset(name, name, name,
+                    new FileInfo(path).Length, new FileSystemAssetSource(path))
+            ]);
             foreach (var entry in romScan.Entries)
             {
                 _parentFiles.Add(entry);
                 _items.Add(entry);
             }
+
             MainWindow.Instance?.SetStatus("N64 ROM audio candidate: expand to validate effects and fixed cues.");
             UpdateUiState();
             return;
@@ -287,6 +294,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                         {
                             // One unreadable strict candidate cannot abort the scan.
                         }
+
                         var isHeaderlessAudio = false;
                         if (!isNamedAudio && string.IsNullOrEmpty(Path.GetExtension(archiveEntry.Name)))
                         {
@@ -348,6 +356,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                         pendingPublication.Dispose();
                         return;
                     }
+
                     if (!pendingPublication.TryPublish()) return;
                     foreach (var entry in completedScan.Entries)
                     {
@@ -379,17 +388,30 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         {
             foreach (var entry in scan.Entries)
             {
-                try { entry.N64Session?.Dispose(); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+                try
+                {
+                    entry.N64Session?.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(ex);
+                }
             }
         }
+
         // Children can depend on their container; release in reverse open order.
         // Never call this after row publication: active preview/batch readers may
         // still use those backends, whose broader ownership predates this gate.
         for (var index = openedBackends.Count - 1; index >= 0; index--)
         {
-            try { openedBackends[index].FileSystem.Dispose(); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+            try
+            {
+                openedBackends[index].FileSystem.Dispose();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex);
+            }
         }
     }
 
@@ -408,7 +430,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         // A bank has no truthful aggregate timeline; its independent child
         // durations resolve lazily when the bank is expanded.
         var entries = _parentFiles
-            .Where(static parent => parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX" or "N64 ROM"))
+            .Where(static parent =>
+                parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX"
+                    or "N64 ROM"))
             .ToList();
         if (entries.Count == 0) return;
 
@@ -436,6 +460,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                         data = entry.Source.ReadBytes();
                         duration = AudioDurationProbe.Probe(entry.AudioFormat, data);
                     }
+
                     var xaChildren = entry.AudioFormat == "XA"
                         ? AudioConverterTabOperations.EnumerateChildren(entry, data!)
                         : null;
@@ -550,22 +575,26 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                                     && asset.Source.FileSystemPath is { } dspPath
                                     && WiiDspAudio.Probe(dspPath, cancellationToken) != null;
                 var probeData = !isPhysicalDsp && (string.IsNullOrEmpty(extension)
-                                || extension is ".dee" or ".smo"
-                                || MobileAudioFormatSupport.NeedsContentProbe(asset.FileName)
-                                || LatePlatformAudio.HasSupportedFileName(asset.FileName))
-                    ? asset.Source.ReadBytes() : null;
+                                                   || extension is ".dee" or ".smo"
+                                                   || MobileAudioFormatSupport.NeedsContentProbe(asset.FileName)
+                                                   || LatePlatformAudio.HasSupportedFileName(asset.FileName))
+                    ? asset.Source.ReadBytes()
+                    : null;
                 cancellationToken.ThrowIfCancellationRequested();
                 entries.Add(new AudioFileEntry
                 {
                     FileName = asset.FileName,
-                    AudioFormat = isPhysicalDsp ? "DSP" : AudioConverterTabOperations.DetectFormat(asset.FileName, probeData),
+                    AudioFormat = isPhysicalDsp
+                        ? "DSP"
+                        : AudioConverterTabOperations.DetectFormat(asset.FileName, probeData),
                     AudioNotice = probeData == null ? null : MobileAudioFormatSupport.Probe(probeData)?.RecoveryNote,
                     Source = asset.Source,
                     RelativePath = asset.RelativePath,
                     Size = asset.Size,
                     CueSheets = cueSheets,
                     N64Session = AudioConverterTabOperations.IsN64RomCandidate(asset.FileName)
-                        ? new N64RomAudioSession(asset.Source) : null
+                        ? new N64RomAudioSession(asset.Source)
+                        : null
                 });
             }
 
@@ -619,19 +648,6 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         return separator < 0 ? normalized : normalized[(separator + 1)..];
     }
 
-    private sealed record AudioScanAsset(
-        string EntryPath,
-        string FileName,
-        string RelativePath,
-        long Size,
-        AssetSource Source);
-
-    private sealed record AudioScanResult(
-        IReadOnlyList<AudioFileEntry> Entries,
-        int ExactStemCueSheets,
-        int AliasCueSheets,
-        int OmittedCueSheets);
-
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
@@ -683,7 +699,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         {
             parent.IsExpanded = true;
             if (!await EnsureChildrenAsync(parent, _scanCts.Token) || !parent.IsExpanded
-                || requestVersion != parent.ExpandRequestVersion) return;
+                                                                   || requestVersion != parent.ExpandRequestVersion)
+                return;
             parentIndex = _items.IndexOf(parent);
             if (parentIndex < 0) return;
             for (var i = 0; i < parent.CachedChildren!.Count; i++)
@@ -711,11 +728,13 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             {
                 var playable = children.Count(static child => child.IsPlayable);
                 var catalog = parent.N64Session!.GetCatalog(token);
-                var cueMapNotice = catalog.HasPinnedCueMap ? ""
+                var cueMapNotice = catalog.HasPinnedCueMap
+                    ? ""
                     : $"Cue map unavailable: {catalog.CueMapUnavailableReason ?? "no executable-pinned mapping for this ROM"}. ";
                 parent.Details = $"{playable} playable references; {children.Count - playable} unavailable rows. " +
                                  cueMapNotice + N64AudioOutput.FidelityNotice;
             }
+
             return true;
         }
         catch (OperationCanceledException)
@@ -752,6 +771,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             parent.ExpandRequestVersion++;
             if (!await EnsureChildrenAsync(parent, token)) return;
         }
+
         if (token.IsCancellationRequested || _disposed || requestVersion != _expandRequestVersion) return;
 
         _items.Clear();
@@ -854,9 +874,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 {
                     var token = _scanCts.Token;
                     if (await EnsureChildrenAsync(parent, token) && !token.IsCancellationRequested
-                        && ReferenceEquals(FilesListView.SelectedItem, parent))
+                                                                 && ReferenceEquals(FilesListView.SelectedItem, parent))
                         ShowParentInfo(parent);
                 }
+
                 await UpdateDetectedVabRateAsync(parent);
                 break;
             case AudioFileEntry parent:
@@ -868,6 +889,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                     ShowUnavailableSample(sample);
                     break;
                 }
+
                 await LoadAudioPreview(sample);
                 break;
             default:
@@ -884,8 +906,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         PreviewInfoText.Text = parent.AudioFormat == "N64 ROM"
             ? (parent.Details ?? "Expand to validate the ROM and enumerate effect/fixed-cue references.")
             : parent.AudioFormat == "XA"
-            ? "Multi-channel XA stream\nSelect a channel to preview"
-            : $"{parent.AudioFormat} soundbank\nSelect a sample to preview";
+                ? "Multi-channel XA stream\nSelect a channel to preview"
+                : $"{parent.AudioFormat} soundbank\nSelect a sample to preview";
         PreviewLoading.IsActive = false;
         AudioIcon.Visibility = Visibility.Visible;
         PlayPauseButton.IsEnabled = false;
@@ -938,8 +960,13 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         if (item is AudioFileEntry parent)
         {
             cacheKey = new AudioPreviewCacheKey(parent, null, vabSampleRate,
-                parent.AudioFormat == "MIDI" ? midiOptions.CacheIdentity :
-                parent.AudioFormat == "SMAF" ? SmafPortableFmRenderer.Model + ":" + SmafPortableFmRenderer.ExpectedTableSha256 : null);
+                parent.AudioFormat == "MIDI"
+                    ? midiOptions.CacheIdentity
+                    :
+                    parent.AudioFormat == "SMAF"
+                        ?
+                        SmafPortableFmRenderer.Model + ":" + SmafPortableFmRenderer.ExpectedTableSha256
+                        : null);
             displayName = parent.FileName;
             infoText = parent.AudioFormat == "MIDI" ? $"MIDI\n{MidiAudio.AuditionNotice}" :
                 parent.AudioFormat == "SMAF" ? $"SMAF\n{SmafPortableFmRenderer.Notice}" : parent.AudioFormat;
@@ -951,11 +978,13 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 ShowUnavailableSample(sample);
                 return;
             }
+
             // Cue indices repeat across sheets and can target the same bank
             // sample. The child object is the exact session-local selection.
             cacheKey = new AudioPreviewCacheKey(sample, null, vabSampleRate);
             displayName = $"{sample.ParentFileName} — {sample.IndexDisplay}";
-            infoText = sample.N64Entry == null ? sample.InfoDisplay
+            infoText = sample.N64Entry == null
+                ? sample.InfoDisplay
                 : $"{sample.InfoDisplay}\n{N64AudioOutput.FidelityNotice}";
         }
         else
@@ -1214,4 +1243,17 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     {
         Dispose();
     }
+
+    private sealed record AudioScanAsset(
+        string EntryPath,
+        string FileName,
+        string RelativePath,
+        long Size,
+        AssetSource Source);
+
+    private sealed record AudioScanResult(
+        IReadOnlyList<AudioFileEntry> Entries,
+        int ExactStemCueSheets,
+        int AliasCueSheets,
+        int OmittedCueSheets);
 }

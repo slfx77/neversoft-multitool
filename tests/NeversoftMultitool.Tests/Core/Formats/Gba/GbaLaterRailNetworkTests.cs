@@ -1,7 +1,5 @@
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
@@ -146,7 +144,8 @@ public sealed class GbaLaterRailNetworkTests(TestPaths paths)
         var record = carve[0].Data;
         var offset = GbaLevelCarver.FindRecordOffset(rom!, record);
 
-        var plain = Convert(rom!, record, offset, new Dictionary<string, bool> { [GbaRailGeometryWriter.GroupId] = false });
+        var plain = Convert(rom!, record, offset,
+            new Dictionary<string, bool> { [GbaRailGeometryWriter.GroupId] = false });
         var withRails = Convert(rom!, record, offset, null);
 
         Assert.Equal(GbaLevels.SurfaceTriangles(plain), GbaLevels.SurfaceTriangles(withRails));
@@ -160,7 +159,8 @@ public sealed class GbaLaterRailNetworkTests(TestPaths paths)
         Assert.StartsWith("Rails (", group.Label, StringComparison.Ordinal);
     }
 
-    private static ModelDocument Convert(byte[] rom, byte[] record, int offset, IReadOnlyDictionary<string, bool>? overrides)
+    private static ModelDocument Convert(byte[] rom, byte[] record, int offset,
+        IReadOnlyDictionary<string, bool>? overrides)
     {
         var native = new GbaLevelNativeSource(record, rom, offset, "level", "");
         var document = ModelDocument.CreateNative("level", ModelSourceKind.GbaLevel, native);

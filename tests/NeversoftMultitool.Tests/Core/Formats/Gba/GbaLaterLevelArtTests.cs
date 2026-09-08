@@ -20,6 +20,26 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         { "Tony Hawk's American Sk8land (2005-10-18, GBA - Final)", "Tony Hawk's American Sk8land (USA).gba", 12 }
     };
 
+    public static TheoryData<string, string, string> FirstLevelPins => new()
+    {
+        {
+            "Tony Hawk's Pro Skater 4 (2002-10-23, GBA - Final)", "Tony Hawk's Pro Skater 4 (USA, Europe).gba",
+            "21E6200DDC088657C7B51B4AC6B671CAE447A51337D21C9CC61778B2B4DA9E14"
+        },
+        {
+            "Tony Hawk's Underground (2003-10-27, GBA - Final)", "Tony Hawk's Underground (USA, Europe).gba",
+            "4B4C4DB0B1849F86F15CE35C35CF1EBC3B575104C42049DDB4C0CC24ED0A7C8D"
+        },
+        {
+            "Tony Hawk's Underground 2 (2004-10-4, GBA - Final)", "Tony Hawk's Underground 2 (USA, Europe).gba",
+            "C083C407D1187B7329E2BF4F5903CE03FEB9315BECC35D4F39E11948F5A8CF02"
+        },
+        {
+            "Tony Hawk's American Sk8land (2005-10-18, GBA - Final)", "Tony Hawk's American Sk8land (USA).gba",
+            "F56958B4377D04AB70A68492BAA9E2B2A3304B889E381C4325F804A7CC55D10C"
+        }
+    };
+
     private byte[]? Load(string build, string file)
     {
         var path = paths.FindSampleFile(build, file);
@@ -73,13 +93,14 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
             for (var i = 0; i < render.Value.Rgba.Length; i += 4)
             {
                 var colour = render.Value.Rgba[i]
-                             | render.Value.Rgba[i + 1] << 8
-                             | render.Value.Rgba[i + 2] << 16;
+                             | (render.Value.Rgba[i + 1] << 8)
+                             | (render.Value.Rgba[i + 2] << 16);
                 if (colour != 0x161212)
                     painted++;
                 if (colours.Count < 64)
                     colours.Add(colour);
             }
+
             var total = render.Value.Width * render.Value.Height;
             Assert.InRange(painted / (double)total, 0.001, 1.0);
             Assert.True(colours.Count >= 16, $"level {level.Index} has only {colours.Count} colours");
@@ -87,26 +108,6 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
 
         Assert.Equal(expectedLevels, rendered);
     }
-
-    public static TheoryData<string, string, string> FirstLevelPins => new()
-    {
-        {
-            "Tony Hawk's Pro Skater 4 (2002-10-23, GBA - Final)", "Tony Hawk's Pro Skater 4 (USA, Europe).gba",
-            "21E6200DDC088657C7B51B4AC6B671CAE447A51337D21C9CC61778B2B4DA9E14"
-        },
-        {
-            "Tony Hawk's Underground (2003-10-27, GBA - Final)", "Tony Hawk's Underground (USA, Europe).gba",
-            "4B4C4DB0B1849F86F15CE35C35CF1EBC3B575104C42049DDB4C0CC24ED0A7C8D"
-        },
-        {
-            "Tony Hawk's Underground 2 (2004-10-4, GBA - Final)", "Tony Hawk's Underground 2 (USA, Europe).gba",
-            "C083C407D1187B7329E2BF4F5903CE03FEB9315BECC35D4F39E11948F5A8CF02"
-        },
-        {
-            "Tony Hawk's American Sk8land (2005-10-18, GBA - Final)", "Tony Hawk's American Sk8land (USA).gba",
-            "F56958B4377D04AB70A68492BAA9E2B2A3304B889E381C4325F804A7CC55D10C"
-        }
-    };
 
     /// <summary>
     ///     One colour render per cartridge, pinned by pixel hash. A wrong map command,
@@ -145,8 +146,8 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         var colours = new HashSet<int>();
         for (var i = 0; i < mask.Value.Rgba.Length; i += 4)
             colours.Add(mask.Value.Rgba[i]
-                        | mask.Value.Rgba[i + 1] << 8
-                        | mask.Value.Rgba[i + 2] << 16);
+                        | (mask.Value.Rgba[i + 1] << 8)
+                        | (mask.Value.Rgba[i + 2] << 16));
         Assert.InRange(colours.Count, 2, 3);
     }
 
@@ -157,7 +158,8 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
         Assert.NotNull(paths.GoldenFilesDir);
-        using var reference = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "GbaOcclusionChains.json")));
+        using var reference =
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "GbaOcclusionChains.json")));
         var cart = reference.RootElement.EnumerateArray().Single(cart => cart.GetProperty("file").GetString() == file);
         var expected = cart.GetProperty("levels").EnumerateArray().ToArray();
         var levels = GbaLaterLevelArt.FindLevels(rom);

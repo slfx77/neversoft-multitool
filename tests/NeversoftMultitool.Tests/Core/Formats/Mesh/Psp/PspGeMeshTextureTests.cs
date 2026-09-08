@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using SixLabors.ImageSharp;
@@ -68,7 +69,7 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             var pitch = Math.Max(width, format == 4 ? 32 : 16);
             var rowBytes = pitch * (format == 4 ? 4 : 8) / 8;
             var index = mip * 3 + 1;
-            var packed = checked((byte)(format == 4 ? index | index << 4 : index));
+            var packed = checked((byte)(format == 4 ? index | (index << 4) : index));
             for (var y = 0; y < height; y++)
             for (var xByte = 0; xByte < (width * (format == 4 ? 4 : 8) + 7) / 8; xByte++)
                 fixture.Data[TextureOffset + fixture.MipPointers[mip] + GeOffset(xByte, y, rowBytes)] = packed;
@@ -135,8 +136,11 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         {
             var level = texture.MipLevels[mip];
             Assert.Equal((1, 1), (level.Width, level.Height));
-            Assert.Equal(new byte[] { (byte)(mip * 5), (byte)(255 - mip),
-                (byte)(mip ^ 0x55), (byte)(mip * 17) }, level.Rgba);
+            Assert.Equal(new[]
+            {
+                (byte)(mip * 5), (byte)(255 - mip),
+                (byte)(mip ^ 0x55), (byte)(mip * 17)
+            }, level.Rgba);
         }
     }
 
@@ -186,7 +190,7 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
     {
         var fixture = Build(4, 32, 8, 32, 1,
             [Command(0xB0, SecondPalette)], // no LOAD: first draw must use the first palette
-            [Command(0xC4, 2)],             // same count, but a real second load
+            [Command(0xC4, 2)], // same count, but a real second load
             [Command(0xB0, FirstPalette), Command(0xC4, 2)]);
         var mesh = PspGeMeshFile.Parse(fixture.Data);
         Assert.Equal(2, mesh.Textures.Count);
@@ -206,8 +210,10 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
     public void InvalidLoadClut_IsNotErasedByAValidReloadBeforeTheFirstDraw(uint invalidPointer)
     {
         var fixture = Build(4, 32, 8, 32, 1,
-            [Command(0xB0, invalidPointer), Command(0xC4, 2),
-                Command(0xB0, FirstPalette), Command(0xC4, 2)]);
+        [
+            Command(0xB0, invalidPointer), Command(0xC4, 2),
+            Command(0xB0, FirstPalette), Command(0xC4, 2)
+        ]);
         // Each C4 executes a read. The final valid bank cannot make the earlier
         // invalid action safe, even though no PRIM references that earlier bank.
         AssertInvalid(fixture.Data);
@@ -323,15 +329,18 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             case "alreadyRelocated": WriteU32(fixture.Data, 0x40, 2); break;
             default: throw new ArgumentOutOfRangeException(nameof(mutation));
         }
+
         AssertInvalid(fixture.Data);
     }
 
     [Theory]
     [InlineData(Remix, "models/arrow/arrow.mdl.psp", 32, 64,
         "CB7BCCE8F5A2E2846DF8F29570DFEE25AEF465AD4D7EA5F28BA7043C2564ADBE")]
-    [InlineData(P8Final, "cutscenes/center_lechand01/psp/center_lechand01_main/center_lechand01_main.pak/00000860.mdl", 32, 32,
+    [InlineData(P8Final, "cutscenes/center_lechand01/psp/center_lechand01_main/center_lechand01_main.pak/00000860.mdl",
+        32, 32,
         "C4FAAA3E36B71A7BB850143B173BC6F9CCE55B9338ECC7223E5720750EBE95DA")]
-    [InlineData(P8Rev1, "cutscenes/center_lechand01/psp/center_lechand01_main/center_lechand01_main.pak/00000860.mdl", 32, 32,
+    [InlineData(P8Rev1, "cutscenes/center_lechand01/psp/center_lechand01_main/center_lechand01_main.pak/00000860.mdl",
+        32, 32,
         "C4FAAA3E36B71A7BB850143B173BC6F9CCE55B9338ECC7223E5720750EBE95DA")]
     public void RealEmbeddedImage_MatchesIndependentRawAddressAndPaletteOracle(
         string build, string relative, int width, int height, string rgbaHash)
@@ -354,7 +363,8 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             Convert.ToHexString(SHA256.HashData(bytes)));
         var mesh = PspGeMeshFile.Parse(bytes);
         var texture = Assert.Single(mesh.Textures.Where(texture => texture.PixelFormat == 5
-            && texture.Width == 64 && texture.Height == 8 && texture.MipCount == 4));
+                                                                   && texture.Width == 64 && texture.Height == 8 &&
+                                                                   texture.MipCount == 4));
         // Its actual mip 1 address is 0xB20. Fixed tiles span 192 bytes, not the
         // naive 128; the next authored mip begins at 0xBE0. All samples remain
         // inside the 3104-byte texture blob and the latched 64-entry CLUT.
@@ -403,6 +413,7 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
                 Assert.False(PspGeMeshFile.TryInspect(bytes, out _, out _));
                 continue;
             }
+
             var mesh = PspGeMeshFile.Parse(bytes);
             accepted++;
             primitives += mesh.Summary.PrimitiveCount;
@@ -412,12 +423,17 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             {
                 mipCount += texture.MipCount;
                 if (texture.PixelFormat == 4) t4++;
-                else { Assert.Equal(5, texture.PixelFormat); t8++; }
+                else
+                {
+                    Assert.Equal(5, texture.PixelFormat);
+                    t8++;
+                }
+
                 Assert.NotNull(texture.Rgba);
                 Assert.Equal(texture.Width * texture.Height * 4, texture.Rgba.Length);
                 Assert.Equal(texture.MipCount, texture.MipLevels.Count);
                 Assert.Same(texture.Rgba, texture.MipLevels[0].Rgba);
-                var completeChainCount = System.Numerics.BitOperations.Log2(
+                var completeChainCount = BitOperations.Log2(
                     (uint)Math.Max(texture.Width, texture.Height)) + 1;
                 if (texture.MipCount > completeChainCount)
                     repeatedOnePixelChains++;
@@ -431,10 +447,12 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
                     decodedPixels += (long)level.Width * level.Height;
                 }
             }
+
             var checksums = mesh.Textures.Select(texture => texture.Checksum).ToHashSet();
             Assert.All(mesh.Scene.Materials.SelectMany(material => material.Passes), pass =>
                 Assert.Contains(pass.TextureChecksum, checksums));
         }
+
         Assert.Equal(10052, candidates);
         Assert.Equal(9509, accepted);
         Assert.Equal(543, rejected); // all have no native magic, not broken GE textures
@@ -448,8 +466,11 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         Assert.Equal(0, repeatedOnePixelChains);
     }
 
-    private static bool IsCandidate(string path) => new[] { ".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl" }
-        .Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+    private static bool IsCandidate(string path)
+    {
+        return new[] { ".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl" }
+            .Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+    }
 
     private static IReadOnlyList<PspGeMeshTexture> InspectTextures(byte[] bytes)
     {
@@ -467,6 +488,7 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             else
                 materials.Observe(command, word & 0xFFFFFF);
         }
+
         return materials.Textures;
     }
 
@@ -492,6 +514,7 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             palette[index * 4 + 2] = (byte)(index ^ 0x55);
             palette[index * 4 + 3] = (byte)(index * 17);
         }
+
         var levels = new List<(int Pointer, int Width, int Height, int Pitch, byte[] Bytes)>();
         var pointer = 0x600;
         var expected = new byte[width * height * 4];
@@ -511,9 +534,11 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
                 bytes[offset] |= checked((byte)(format == 4 ? index << ((x & 1) * 4) : index));
                 if (mip == 0) palette.AsSpan(index * 4, 4).CopyTo(expected.AsSpan((y * w + x) * 4, 4));
             }
+
             levels.Add((pointer, w, h, bufferWidth, bytes));
             pointer += bytes.Length;
         }
+
         var commands = new List<uint>
         {
             Command(0x10, 0), Command(0x1D, 0), Command(0x1E, 1), Command(0x21, 0), Command(0x22, 1),
@@ -527,15 +552,17 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             var level = levels[mip];
             commands.Add(Command(0xA0 + mip, checked((uint)level.Pointer)));
             commands.Add(Command(0xA8 + mip, checked((uint)level.Pitch)));
-            commands.Add(Command(0xB8 + mip, checked((uint)(System.Numerics.BitOperations.Log2((uint)level.Width)
-                | System.Numerics.BitOperations.Log2((uint)level.Height) << 8))));
+            commands.Add(Command(0xB8 + mip, checked((uint)(BitOperations.Log2((uint)level.Width)
+                                                            | (BitOperations.Log2((uint)level.Height) << 8)))));
         }
+
         foreach (var extra in beforeDraws)
         {
             commands.AddRange(extra);
             commands.Add(Command(4, 0x30003));
             commands.Add(Command(0xFF, 0));
         }
+
         commands.Add(Command(0x0B, 0));
         var dl = TextureOffset + pointer;
         var vb = dl + commands.Count * 4;
@@ -562,26 +589,52 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 6), vertex == 1 ? (short)16 : (short)0);
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 10), vertex == 2 ? (short)16 : (short)0);
         }
+
         return new Fixture(data, expected, levels.Select(level => level.Pointer).ToArray());
     }
 
-    private static int GeOffset(int byteX, int y, int rowBytes) =>
-        (y / 8) * (rowBytes / 16) * 128 + (byteX / 16) * 128 + (y % 8) * 16 + byteX % 16;
-    private static int Align16(int value) => (value + 15) & ~15;
-    private static uint Command(int opcode, uint argument) => checked((uint)opcode << 24) | argument;
-    private static uint ReadU32(byte[] data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
-    private static void WriteU32(byte[] data, int offset, uint value) =>
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+    private static int GeOffset(int byteX, int y, int rowBytes)
+    {
+        return (y / 8) * (rowBytes / 16) * 128 + (byteX / 16) * 128 + (y % 8) * 16 + byteX % 16;
+    }
 
-    private static void SetCommand(byte[] data, int opcode, uint argument) =>
+    private static int Align16(int value)
+    {
+        return (value + 15) & ~15;
+    }
+
+    private static uint Command(int opcode, uint argument)
+    {
+        return checked((uint)opcode << 24) | argument;
+    }
+
+    private static uint ReadU32(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    }
+
+    private static void WriteU32(byte[] data, int offset, uint value)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+    }
+
+    private static void SetCommand(byte[] data, int opcode, uint argument)
+    {
         WriteU32(data, CommandOffset(data, opcode), Command(opcode, argument));
-    private static void RemoveCommand(byte[] data, int opcode) => WriteU32(data, CommandOffset(data, opcode), 0);
+    }
+
+    private static void RemoveCommand(byte[] data, int opcode)
+    {
+        WriteU32(data, CommandOffset(data, opcode), 0);
+    }
+
     private static int CommandOffset(byte[] data, int opcode)
     {
         var dl = checked((int)ReadU32(data, 0x2C));
         var size = checked((int)ReadU32(data, 0x30));
         for (var offset = dl; offset < dl + size; offset += 4)
-            if (ReadU32(data, offset) >> 24 == (uint)opcode) return offset;
+            if (ReadU32(data, offset) >> 24 == (uint)opcode)
+                return offset;
         throw new InvalidDataException($"Synthetic command {opcode:X2} missing");
     }
 

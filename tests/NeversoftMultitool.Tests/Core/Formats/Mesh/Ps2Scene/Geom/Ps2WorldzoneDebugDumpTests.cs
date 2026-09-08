@@ -35,7 +35,7 @@ public sealed class Ps2WorldzoneDebugDumpTests(TestPaths paths)
         var debugDir = Path.Combine(
             AppContext.BaseDirectory, "TestOutput", nameof(Ps2WorldzoneDebugDumpTests));
         if (Directory.Exists(debugDir))
-            Directory.Delete(debugDir, recursive: true);
+            Directory.Delete(debugDir, true);
 
         var parser = new MeshModelParser();
         var baseline = parser.Parse(CreateRequest(pakPath!, null));
@@ -84,17 +84,22 @@ public sealed class Ps2WorldzoneDebugDumpTests(TestPaths paths)
         }
     }
 
-    private static MeshImportRequest CreateRequest(string pakPath, string? debugDir) => new()
+    private static MeshImportRequest CreateRequest(string pakPath, string? debugDir)
     {
-        Source = new FileSystemAssetSource(pakPath),
-        FileName = Path.GetFileName(pakPath),
-        OutputStem = "z_bh",
-        SourceKind = ModelSourceKind.Ps2Worldzone,
-        WorldzoneDebugDirectory = debugDir
-    };
+        return new MeshImportRequest
+        {
+            Source = new FileSystemAssetSource(pakPath),
+            FileName = Path.GetFileName(pakPath),
+            OutputStem = "z_bh",
+            SourceKind = ModelSourceKind.Ps2Worldzone,
+            WorldzoneDebugDirectory = debugDir
+        };
+    }
 
-    private static int CountTriangles(ModelDocument document) =>
-        document.Meshes
+    private static int CountTriangles(ModelDocument document)
+    {
+        return document.Meshes
             .SelectMany(static mesh => mesh.Primitives)
             .Sum(static primitive => primitive.TriangleCount);
+    }
 }

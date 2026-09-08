@@ -7,50 +7,52 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     cartridges — THPS4, THUG, THUG2 and American Sk8land. Their parent level
 ///     records contain the full-colour tile surface as well as a separate occlusion
 ///     mask used to dither a skater hidden behind foreground scenery.
-///
-///     <para><b>Colour surface.</b> The parent record begins with its dimensions in
-///     8x8 tiles. It then carries <c>{totalTileCount, fourBppTileCount}@+0x04</c>,
-///     a mixed 4bpp/8bpp tile pool at <c>+0x08</c>, a raw 2x2 metatile table at
-///     <c>+0x0C</c>, up to four row-RLE metatile maps at <c>+0x10..+0x1C</c>, and a
-///     raw 256-colour BGR555 palette at <c>+0x20</c>. A 4bpp tile has a per-tile
-///     remap table that maps its local 16 colours into the shared 256-colour
-///     palette. Its packed rows are stored right-to-left: the engine expands byte
-///     3 through byte 0, high nibble then low nibble. The remaining tiles use
-///     direct 8bpp palette indices. Metatile tile
-///     references use their low 14 bits as the tile index and bits 14/15 as the
-///     horizontal/vertical flip flags.</para>
-///
-///     <para><b>Map compression.</b> Each map starts with
-///     <c>{u16 width, u16 height, u32 rowOffsets[height]}</c>. Row offsets are in
-///     u16 words from the stream immediately following that table. A command with
-///     top bits 0 or 1 is one literal; top bits 2 repeat the following u16
-///     <c>command&amp;0x3FFF</c> times; top bits 3 copy that many following literals.
-///     The planes composite in pointer order, palette index zero transparent.</para>
-///
-///     <para><b>Occlusion mask.</b> The separate 0x1C-stride table entry is
-///     <c>{ptr map, ptr objects, ptr grids, ptr metatiles, ptr elements, ptr ?, u32 flags}</c>.
-///     Fields are BIOS-LZ77 streams or raw bytes; the engine chooses per field from
-///     the flags word's own bytes — <c>+0x18</c> for the map, <c>+0x19</c> for the
-///     objects, <c>+0x1A</c> for the metatiles — while the grids and elements are
-///     always compressed (transcribed from the loader at THUG2 ROM 0x0803FBC8, which
-///     also sizes the object table by dividing by 12).</para>
-///
+///     <para>
+///         <b>Colour surface.</b> The parent record begins with its dimensions in
+///         8x8 tiles. It then carries <c>{totalTileCount, fourBppTileCount}@+0x04</c>,
+///         a mixed 4bpp/8bpp tile pool at <c>+0x08</c>, a raw 2x2 metatile table at
+///         <c>+0x0C</c>, up to four row-RLE metatile maps at <c>+0x10..+0x1C</c>, and a
+///         raw 256-colour BGR555 palette at <c>+0x20</c>. A 4bpp tile has a per-tile
+///         remap table that maps its local 16 colours into the shared 256-colour
+///         palette. Its packed rows are stored right-to-left: the engine expands byte
+///         3 through byte 0, high nibble then low nibble. The remaining tiles use
+///         direct 8bpp palette indices. Metatile tile
+///         references use their low 14 bits as the tile index and bits 14/15 as the
+///         horizontal/vertical flip flags.
+///     </para>
+///     <para>
+///         <b>Map compression.</b> Each map starts with
+///         <c>{u16 width, u16 height, u32 rowOffsets[height]}</c>. Row offsets are in
+///         u16 words from the stream immediately following that table. A command with
+///         top bits 0 or 1 is one literal; top bits 2 repeat the following u16
+///         <c>command&amp;0x3FFF</c> times; top bits 3 copy that many following literals.
+///         The planes composite in pointer order, palette index zero transparent.
+///     </para>
+///     <para>
+///         <b>Occlusion mask.</b> The separate 0x1C-stride table entry is
+///         <c>{ptr map, ptr objects, ptr grids, ptr metatiles, ptr elements, ptr ?, u32 flags}</c>.
+///         Fields are BIOS-LZ77 streams or raw bytes; the engine chooses per field from
+///         the flags word's own bytes — <c>+0x18</c> for the map, <c>+0x19</c> for the
+///         objects, <c>+0x1A</c> for the metatiles — while the grids and elements are
+///         always compressed (transcribed from the loader at THUG2 ROM 0x0803FBC8, which
+///         also sizes the object table by dividing by 12).
+///     </para>
 ///     An element is 32 bytes: 16 rows of a
 ///     little-endian u16 whose bit <c>c</c> is pixel column <c>c</c>, so a 16x16
 ///     stamp. Four elements make a 32x32 metatile (2x2, row-major), and one u16 of a
 ///     grid selects a metatile. This one-bit payload is not the visible level art:
 ///     it is the foreground coverage mask used by the engine's occlusion pass.
-///
-///     <para><b>Placement.</b> The parent level record states the level's pixel size
-///     as a u16 pair scaled by 8, and the map is that size in <b>64-pixel cells</b>
-///     (the loader computes the width as <c>(pixelWidth + 32) / 64</c>). The map is
-///     an array of signed u16 <b>run starts</b>, with negative entries empty.
-///     Each cell's object chain ends after the first record whose byte +5 is
-///     nonzero. The final chain can extend past the highest map index. Object
-///     byte +4 is the grid row stride, and bytes +0..3 are unsigned bounds.
-///     Static consumer tracing in the Zodiac THPS4 port and a census of all 37
-///     later-cart levels establish this shared record shape.</para>
-///
+///     <para>
+///         <b>Placement.</b> The parent level record states the level's pixel size
+///         as a u16 pair scaled by 8, and the map is that size in <b>64-pixel cells</b>
+///         (the loader computes the width as <c>(pixelWidth + 32) / 64</c>). The map is
+///         an array of signed u16 <b>run starts</b>, with negative entries empty.
+///         Each cell's object chain ends after the first record whose byte +5 is
+///         nonzero. The final chain can extend past the highest map index. Object
+///         byte +4 is the grid row stride, and bytes +0..3 are unsigned bounds.
+///         Static consumer tracing in the Zodiac THPS4 port and a census of all 37
+///         later-cart levels establish this shared record shape.
+///     </para>
 /// </summary>
 public static class GbaLaterLevelArt
 {
@@ -59,9 +61,9 @@ public static class GbaLaterLevelArt
     /// <summary>The carved occlusion table's record stride.</summary>
     public const int ArtRecordStride = 0x1C;
 
-    private const int ElementBytes = 32;   // 16 rows x u16
-    private const int MetatileBytes = 8;   // 2x2 element indices
-    private const int CellPixels = 64;     // one map cell
+    private const int ElementBytes = 32; // 16 rows x u16
+    private const int MetatileBytes = 8; // 2x2 element indices
+    private const int CellPixels = 64; // one map cell
     private const int MetatilePixels = 32;
     private const int ElementPixels = 16;
     private const int ObjectRecordBytes = 12;
@@ -77,43 +79,14 @@ public static class GbaLaterLevelArt
     private const int PaletteBytes = PaletteColours * 2;
     private const int MaxColourPlanes = 4;
 
-    /// <summary>
-    ///     One level: its occlusion record, the geometry its level record states, and which
-    ///     flags byte (if any) gates the grid pool's compression on this cartridge.
-    /// </summary>
-    /// <remarks>
-    ///     <paramref name="GridFlagOffset" /> is <see cref="AlwaysCompressed" /> on
-    ///     THPS4/THUG/THUG2, whose loaders decompress the grid pool unconditionally,
-    ///     and <c>0x1B</c> on American Sk8land, which gates it like the other fields.
-    ///     The choice is measured per ROM rather than tabled per game.
-    /// </remarks>
-    public readonly record struct LaterLevel(
-        int Index, int ArtRecordOffset, int LevelRecordOffset,
-        int PixelWidth, int PixelHeight, int MapWidth, int MapHeight, int GridFlagOffset);
-
     /// <summary>A field with no flags byte: the engine always decompresses it.</summary>
     public const int AlwaysCompressed = -1;
 
-    /// <summary>The five decoded occlusion payloads of one level.</summary>
-    private sealed record OcclusionPayloads(
-        byte[] Objects, byte[] Grids, byte[] Metatiles, byte[] Elements,
-        List<(int Cell, int Start, int End)> Runs);
-
-    private readonly record struct ColourPlane(int Width, int Height, ushort[] Metatiles);
-
-    private sealed record ColourPayloads(
-        int TileCount,
-        int FourBppTileCount,
-        int TilePoolOffset,
-        int PaletteIdsOffset,
-        int PaletteRemapsOffset,
-        int MetatileTableOffset,
-        int MetatileCount,
-        byte[] Palette,
-        List<ColourPlane> Planes);
-
     /// <summary>True when this ROM carries a later-cart art table.</summary>
-    public static bool IsLaterLevelRom(ReadOnlySpan<byte> rom) => FindLevels(rom).Count > 0;
+    public static bool IsLaterLevelRom(ReadOnlySpan<byte> rom)
+    {
+        return FindLevels(rom).Count > 0;
+    }
 
     /// <summary>Every level this ROM's art table describes, in table order.</summary>
     public static List<LaterLevel> FindLevels(ReadOnlySpan<byte> rom)
@@ -241,8 +214,8 @@ public static class GbaLaterLevelArt
         {
             var c = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + i * 2, 2));
             rgba[i * 4] = Expand5(c & 0x1F);
-            rgba[i * 4 + 1] = Expand5(c >> 5 & 0x1F);
-            rgba[i * 4 + 2] = Expand5(c >> 10 & 0x1F);
+            rgba[i * 4 + 1] = Expand5((c >> 5) & 0x1F);
+            rgba[i * 4 + 2] = Expand5((c >> 10) & 0x1F);
             rgba[i * 4 + 3] = 0xFF;
         }
 
@@ -289,8 +262,10 @@ public static class GbaLaterLevelArt
     ///     Compatibility alias for the original decoder, which was published before
     ///     its payload was identified as an occlusion mask.
     /// </summary>
-    public static GbaLevelImages.GbaLevelRender? Render(ReadOnlySpan<byte> rom, LaterLevel level) =>
-        RenderOcclusionMask(rom, level);
+    public static GbaLevelImages.GbaLevelRender? Render(ReadOnlySpan<byte> rom, LaterLevel level)
+    {
+        return RenderOcclusionMask(rom, level);
+    }
 
     private static ColourPayloads? ReadColourPayloads(ReadOnlySpan<byte> rom, LaterLevel level)
     {
@@ -335,7 +310,7 @@ public static class GbaLaterLevelArt
                     return null;
             }
             else if (plane.Value.Width is < 1 || plane.Value.Width > expectedW + 1
-                     || plane.Value.Height is < 1 || plane.Value.Height > expectedH + 1)
+                                              || plane.Value.Height is < 1 || plane.Value.Height > expectedH + 1)
             {
                 return null;
             }
@@ -348,12 +323,12 @@ public static class GbaLaterLevelArt
         if (planes.Count == 0 || maxMetatile < 0)
             return null;
         var metatileCount = maxMetatile + 1;
-        if ((long)metatileTable + (long)metatileCount * ColourMetatileBytes > rom.Length)
+        if (metatileTable + (long)metatileCount * ColourMetatileBytes > rom.Length)
             return null;
 
         // The tile pool concatenates 4bpp pixels, 8bpp pixels, one u16 remap id
         // per 4bpp tile, aligns to a word, then stores 16-byte remap palettes.
-        var eightBppOffset = (long)tilePool + (long)fourBppCount * FourBppTileBytes;
+        var eightBppOffset = tilePool + (long)fourBppCount * FourBppTileBytes;
         var paletteIdsOffset = eightBppOffset + (long)(tileCount - fourBppCount) * EightBppTileBytes;
         var paletteRemapsOffset = (paletteIdsOffset + fourBppCount * 2L + 3) & ~3L;
         if (paletteIdsOffset < 0 || paletteRemapsOffset > rom.Length)
@@ -397,8 +372,8 @@ public static class GbaLaterLevelArt
         var width = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset, 2));
         var height = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 2, 2));
         if (width == 0 || height == 0
-            || width > MaxImageDimension / ColourMetatilePixels + 1
-            || height > MaxImageDimension / ColourMetatilePixels + 1)
+                       || width > MaxImageDimension / ColourMetatilePixels + 1
+                       || height > MaxImageDimension / ColourMetatilePixels + 1)
             return null;
 
         var rowTableBytes = (long)height * 4;
@@ -472,7 +447,7 @@ public static class GbaLaterLevelArt
         var tileOffset = isFourBpp
             ? payloads.TilePoolOffset + tile * FourBppTileBytes
             : payloads.TilePoolOffset + payloads.FourBppTileCount * FourBppTileBytes
-              + (tile - payloads.FourBppTileCount) * EightBppTileBytes;
+                                      + (tile - payloads.FourBppTileCount) * EightBppTileBytes;
         var remapOffset = 0;
         if (isFourBpp)
         {
@@ -531,7 +506,10 @@ public static class GbaLaterLevelArt
         return IsRomPointer(rom, address) ? (int)(address - RomBase) : -1;
     }
 
-    private static byte Expand5(int value) => (byte)((value << 3) | (value >> 2));
+    private static byte Expand5(int value)
+    {
+        return (byte)((value << 3) | (value >> 2));
+    }
 
     /// <summary>
     ///     Resolve each signed map start through the object's terminal byte. Raw
@@ -559,6 +537,7 @@ public static class GbaLaterLevelArt
             if (start >= objectCount || ends[start] == 0) return null;
             runs.Add((cell, start, ends[start]));
         }
+
         return runs;
     }
 
@@ -613,7 +592,7 @@ public static class GbaLaterLevelArt
                 continue;
             for (var col = 0; col < ElementPixels; col++)
             {
-                if ((bits >> col & 1) == 0)
+                if (((bits >> col) & 1) == 0)
                     continue;
                 var x = px + col;
                 if (x < 0 || x >= width)
@@ -653,7 +632,7 @@ public static class GbaLaterLevelArt
         {
             var decoded = ReadCompressed(rom, rec + 4);
             if (decoded == null || decoded.Length % ObjectRecordBytes != 0
-                || decoded.Length > MaxOcclusionObjects * ObjectRecordBytes) return null;
+                                || decoded.Length > MaxOcclusionObjects * ObjectRecordBytes) return null;
             objects = decoded;
             runs = ReadRuns(map, objects);
         }
@@ -670,11 +649,13 @@ public static class GbaLaterLevelArt
                 var next = PointerToOffset(rom, rec + field * 4);
                 if (next > offset && next < limit) limit = next;
             }
+
             runs = ReadRuns(map, rom.Slice(offset, limit - offset));
             if (runs == null) return null;
             var count = runs.Count == 0 ? 0 : runs.Max(run => run.End);
             objects = rom.Slice(offset, count * ObjectRecordBytes).ToArray();
         }
+
         if (runs == null) return null;
         var objectCount = objects.Length / ObjectRecordBytes;
 
@@ -781,7 +762,10 @@ public static class GbaLaterLevelArt
     }
 
     /// <summary>The map's cell count along an axis: the loader's own rounding.</summary>
-    private static int MapCells(int pixels) => (pixels + CellPixels / 2) / CellPixels;
+    private static int MapCells(int pixels)
+    {
+        return (pixels + CellPixels / 2) / CellPixels;
+    }
 
     /// <summary>
     ///     The level's pixel size, which the record stores divided by 8 (the loader
@@ -914,6 +898,49 @@ public static class GbaLaterLevelArt
         return ReadCompressed(rom, offset + 0x10) != null;
     }
 
-    private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint address) =>
-        address >= RomBase && address < RomBase + (uint)rom.Length;
+    private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint address)
+    {
+        return address >= RomBase && address < RomBase + (uint)rom.Length;
+    }
+
+    /// <summary>
+    ///     One level: its occlusion record, the geometry its level record states, and which
+    ///     flags byte (if any) gates the grid pool's compression on this cartridge.
+    /// </summary>
+    /// <remarks>
+    ///     <paramref name="GridFlagOffset" /> is <see cref="AlwaysCompressed" /> on
+    ///     THPS4/THUG/THUG2, whose loaders decompress the grid pool unconditionally,
+    ///     and <c>0x1B</c> on American Sk8land, which gates it like the other fields.
+    ///     The choice is measured per ROM rather than tabled per game.
+    /// </remarks>
+    public readonly record struct LaterLevel(
+        int Index,
+        int ArtRecordOffset,
+        int LevelRecordOffset,
+        int PixelWidth,
+        int PixelHeight,
+        int MapWidth,
+        int MapHeight,
+        int GridFlagOffset);
+
+    /// <summary>The five decoded occlusion payloads of one level.</summary>
+    private sealed record OcclusionPayloads(
+        byte[] Objects,
+        byte[] Grids,
+        byte[] Metatiles,
+        byte[] Elements,
+        List<(int Cell, int Start, int End)> Runs);
+
+    private readonly record struct ColourPlane(int Width, int Height, ushort[] Metatiles);
+
+    private sealed record ColourPayloads(
+        int TileCount,
+        int FourBppTileCount,
+        int TilePoolOffset,
+        int PaletteIdsOffset,
+        int PaletteRemapsOffset,
+        int MetatileTableOffset,
+        int MetatileCount,
+        byte[] Palette,
+        List<ColourPlane> Planes);
 }

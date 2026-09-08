@@ -1,10 +1,8 @@
-using System.Text.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
-using NeversoftMultitool.Core.Formats.Archives;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
@@ -27,6 +25,7 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
                 Assert.Equal(File.ReadAllBytes(expectedPath), archive.ReadEntry(entry));
             }
         }
+
         Assert.Equal(197, packages.Length);
     }
 
@@ -53,6 +52,7 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
                     Assert.Null(nested);
                     continue;
                 }
+
                 Assert.NotNull(nested);
                 Assert.Equal(ArchiveAssetType.J2meResource, nested.Type);
                 bundleCount++;
@@ -67,6 +67,7 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
                 }
             }
         }
+
         Assert.Equal(611, bundleCount);
         Assert.Equal(21026, memberCount);
         Assert.Equal(7569, pngCount);
@@ -108,6 +109,7 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
             length += bytes.Length;
             digest.AppendData(bytes);
         }
+
         Assert.Equal(16765652, length);
         Assert.Equal("0fe3399a2e0da7cfa82684a90f3ca3e9471fbb54212e610f5b0b7a3cd96689eb",
             Convert.ToHexStringLower(digest.GetHashAndReset()));
@@ -117,7 +119,8 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
     public void DamagedJars_CannotBeFullyReadThroughSharedBackend()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Mobile corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Mobile corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         var damaged = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(variant => variant.GetProperty("status").GetString() == "quarantined").ToArray();

@@ -98,6 +98,7 @@ public sealed class ZodiacLvcCommandTests
             writer.Write((uint)entry.Data.Length);
             offset += entry.Data.Length;
         }
+
         foreach (var entry in entries)
             writer.Write(entry.Data);
         return stream.ToArray();
@@ -107,7 +108,13 @@ public sealed class ZodiacLvcCommandTests
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-zodiac-lvc-cli-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        try { action(root); }
-        finally { Directory.Delete(root, true); }
+        try
+        {
+            action(root);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 }

@@ -9,6 +9,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
 {
     private const string DownhillJamWiiBuild =
         "Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)";
+
     private const string ProvingGroundWiiBuild =
         "Tony Hawk's Proving Ground (2007-10-16, Wii - Final)";
 
@@ -23,7 +24,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         Assert.Equal(14, probe.SampleCount);
         Assert.Equal(32_000, probe.SampleRate);
         Assert.False(probe.IsLooping);
-        Assert.Equal(14d / 32_000, probe.DurationSeconds, precision: 12);
+        Assert.Equal(14d / 32_000, probe.DurationSeconds, 12);
     }
 
     [Fact]
@@ -222,7 +223,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
 
         Assert.NotNull(converted);
         Assert.True(converted.Success, converted.ErrorMessage);
-        Assert.Equal(14d / 32_000, duration!.Value, precision: 12);
+        Assert.Equal(14d / 32_000, duration!.Value, 12);
         Assert.Equal(FormatProbe.FormatSupport.Supported, format.Support);
         Assert.Equal("Nintendo DSP-ADPCM", format.FormatName);
     }
@@ -244,7 +245,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
             var probe = WiiDspAudio.Probe(data);
             Assert.NotNull(probe);
             Assert.Equal(data.Length,
-                WiiDspAudio.HeaderSize + ((probe.SampleCount + 13L) / 14) * 8);
+                WiiDspAudio.HeaderSize + (probe.SampleCount + 13L) / 14 * 8);
         });
     }
 
@@ -321,7 +322,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
             // Cleanup owns only the unique direct child created by this fixture.
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path)));
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

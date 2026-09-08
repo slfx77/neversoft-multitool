@@ -1,17 +1,17 @@
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>
-/// One lazy, immutable ROM-audio snapshot owned by a UI parent. Disposing a
-/// scan cancels its in-flight work and releases the cached catalog; an older
-/// selection cannot populate a replacement parent's cache.
+///     One lazy, immutable ROM-audio snapshot owned by a UI parent. Disposing a
+///     scan cancels its in-flight work and releases the cached catalog; an older
+///     selection cannot populate a replacement parent's cache.
 /// </summary>
 internal sealed class N64RomAudioSession : IDisposable
 {
-    private readonly AssetSource _source;
+    private readonly CancellationTokenSource _lifetime = new();
     private readonly Func<AssetSource, CancellationToken, N64RomAudioCatalog> _load;
     private readonly SemaphoreSlim _loadGate = new(1, 1);
+    private readonly AssetSource _source;
     private readonly object _sync = new();
-    private readonly CancellationTokenSource _lifetime = new();
     private N64RomAudioCatalog? _catalog;
     private bool _disposed;
 
@@ -33,6 +33,21 @@ internal sealed class N64RomAudioSession : IDisposable
         ArgumentNullException.ThrowIfNull(load);
         _source = source;
         _load = load;
+    }
+
+    public void Dispose()
+    {
+        lock (_sync)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _catalog = null;
+            _lifetime.Cancel();
+            _lifetime.Dispose();
+        }
+        // The gate can still have a waiter or an active loader which must
+        // release it. It owns no external resource unless AvailableWaitHandle
+        // is requested (this class never requests it).
     }
 
     internal N64RomAudioCatalog GetCatalog(CancellationToken cancellationToken = default)
@@ -91,20 +106,5 @@ internal sealed class N64RomAudioSession : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             return CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         }
-    }
-
-    public void Dispose()
-    {
-        lock (_sync)
-        {
-            if (_disposed) return;
-            _disposed = true;
-            _catalog = null;
-            _lifetime.Cancel();
-            _lifetime.Dispose();
-        }
-        // The gate can still have a waiter or an active loader which must
-        // release it. It owns no external resource unless AvailableWaitHandle
-        // is requested (this class never requests it).
     }
 }

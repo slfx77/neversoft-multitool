@@ -1,8 +1,6 @@
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Detection;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
@@ -96,6 +94,7 @@ public sealed class GbaThps3CollisionSurfaceTests(TestPaths paths)
                     BitConverter.TryWriteBytes(bytes, height);
                     digest.AppendData(bytes);
                 }
+
                 var cellMaximum = sampled.Max();
                 if (cellMaximum <= 30 * 4096)
                     highestLive = Math.Max(highestLive, cellMaximum);
@@ -104,8 +103,10 @@ public sealed class GbaThps3CollisionSurfaceTests(TestPaths paths)
                     lowestWall = Math.Min(lowestWall, cellMaximum);
                     wallCount++;
                 }
+
                 cells++;
             }
+
             seenCounts.Add(seen.Count(value => value));
             runtimeObjectCounts.Add(grid.RuntimeDependentHeightObjectCount);
             runtimeCellCounts.Add(grid.RuntimeDependentCellCount);

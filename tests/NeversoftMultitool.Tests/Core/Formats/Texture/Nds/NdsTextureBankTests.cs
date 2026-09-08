@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
 
@@ -6,7 +7,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.Nds;
 
 /// <summary>
 ///     Pins the Vicarious Visions DS texture bank and the GX texture decode.
-///
 ///     The bank has no magic, so its detection rests on an identity every record
 ///     must satisfy: the width and height encoded in the record's own
 ///     TEXIMAGE_PARAM bits, times the format's bits-per-texel, must equal the
@@ -29,7 +29,7 @@ public sealed class NdsTextureBankTests(TestPaths paths)
     [Fact]
     public void TryParse_ReadsRecordsAndPalette()
     {
-        var bank = BuildBank(width: 32, height: 16, format: NdsTextureFormat.Palette16, paletteEntries: 16);
+        var bank = BuildBank(32, 16, NdsTextureFormat.Palette16, 16);
         Assert.True(NdsTextureBank.TryParse(bank, out var textures));
         var texture = Assert.Single(textures!);
 
@@ -94,11 +94,11 @@ public sealed class NdsTextureBankTests(TestPaths paths)
         Assert.True(NdsTextureBank.TryParse(opaque, out var noAlpha));
         Assert.Equal(255, NdsTextureDecoder.Decode(noAlpha![0], texels)[7 * 8 * 4 + 3]);
 
-        var keyed = BuildBank(8, 8, NdsTextureFormat.Palette16, 16, colour0Transparent: true);
+        var keyed = BuildBank(8, 8, NdsTextureFormat.Palette16, 16, true);
         Assert.True(NdsTextureBank.TryParse(keyed, out var keyedTextures));
         var rgba = NdsTextureDecoder.Decode(keyedTextures![0], texels);
         const int lastRow = 7 * 8 * 4;
-        Assert.Equal(0, rgba[lastRow + 3]);   // index 0 is a hole
+        Assert.Equal(0, rgba[lastRow + 3]); // index 0 is a hole
         Assert.Equal(255, rgba[lastRow + 7]); // index 1 is not
     }
 
@@ -118,8 +118,8 @@ public sealed class NdsTextureBankTests(TestPaths paths)
         texels[3] = 0x11;
         var rgba = NdsTextureDecoder.Decode(textures![0], texels);
 
-        Assert.Equal(textures[0].Palette[0], Pack(rgba, 0));          // top output row is empty
-        Assert.Equal(textures[0].Palette[1], Pack(rgba, 7 * 8));      // bottom output row is the first stored row
+        Assert.Equal(textures[0].Palette[0], Pack(rgba, 0)); // top output row is empty
+        Assert.Equal(textures[0].Palette[1], Pack(rgba, 7 * 8)); // bottom output row is the first stored row
     }
 
     [Fact]
@@ -127,8 +127,7 @@ public sealed class NdsTextureBankTests(TestPaths paths)
     {
         var bank = BuildBank(8, 8, NdsTextureFormat.Compressed4X4, 4);
         Assert.True(NdsTextureBank.TryParse(bank, out var textures));
-        var ex = Assert.Throws<InvalidDataException>(
-            () => NdsTextureDecoder.Decode(textures![0], new byte[16]));
+        var ex = Assert.Throws<InvalidDataException>(() => NdsTextureDecoder.Decode(textures![0], new byte[16]));
         Assert.Contains("second palette-index block", ex.Message, StringComparison.Ordinal);
     }
 
@@ -146,9 +145,12 @@ public sealed class NdsTextureBankTests(TestPaths paths)
 
         var byPixelId = gob!.Entries
             .Where(e => e.Name.EndsWith(".texture.bin", StringComparison.Ordinal))
-            .ToDictionary(e => uint.Parse(e.Name[..8], System.Globalization.NumberStyles.HexNumber));
+            .ToDictionary(e => uint.Parse(e.Name[..8], NumberStyles.HexNumber));
 
-        long? PixelLength(uint id) => byPixelId.TryGetValue(id, out var e) ? e.Size : null;
+        long? PixelLength(uint id)
+        {
+            return byPixelId.TryGetValue(id, out var e) ? e.Size : null;
+        }
 
         var banks = 0;
         var textures = 0;

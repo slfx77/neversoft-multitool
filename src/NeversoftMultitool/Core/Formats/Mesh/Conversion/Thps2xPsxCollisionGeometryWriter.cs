@@ -109,8 +109,10 @@ internal static class Thps2XPsxCollisionGeometryWriter
         return indices.Count / 3;
     }
 
-    private static ModelVertex CollisionVertex(Vector3 position) =>
-        new(position, Vector3.UnitY, Vector4.One, Vector2.Zero);
+    private static ModelVertex CollisionVertex(Vector3 position)
+    {
+        return new ModelVertex(position, Vector3.UnitY, Vector4.One, Vector2.Zero);
+    }
 
     private static bool HasValidVertexIndices(PsxMesh mesh, PsxFace face)
     {

@@ -9,16 +9,20 @@ internal static class SourceSafeOutputFile
 {
     internal static void RejectSourceAliases(
         string outputPath,
-        params string?[] sourcePaths) =>
+        params string?[] sourcePaths)
+    {
         TransactionalOutputFile.RejectSourceAliases(outputPath, sourcePaths);
+    }
 
     internal static void WriteTransactionally(
         string outputPath,
         IReadOnlyList<string?> sourcePaths,
         Action<string> writeTemporaryFile,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default)
+    {
         TransactionalOutputFile.WriteTransactionally(
             outputPath, sourcePaths, writeTemporaryFile, cancellationToken);
+    }
 
     /// <summary>
     ///     Captures the paths and contents of a fixed input batch once, avoiding
@@ -26,7 +30,10 @@ internal static class SourceSafeOutputFile
     ///     Callers must treat that source batch as immutable while exporting.
     /// </summary>
     internal static PreparedSources PrepareSources(IEnumerable<string?> sourcePaths,
-        CancellationToken cancellationToken = default) => new(sourcePaths, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return new PreparedSources(sourcePaths, cancellationToken);
+    }
 
     internal static void WriteTransactionally(
         string outputPath,
@@ -39,6 +46,16 @@ internal static class SourceSafeOutputFile
             outputPath, sources.Inner, writeTemporaryFile, cancellationToken);
     }
 
+    internal static void WriteAllTextTransactionally(
+        string outputPath,
+        string contents,
+        IReadOnlyList<string?> sourcePaths,
+        CancellationToken cancellationToken = default)
+    {
+        TransactionalOutputFile.WriteAllTextTransactionally(
+            outputPath, contents, sourcePaths, cancellationToken);
+    }
+
     internal sealed class PreparedSources
     {
         internal PreparedSources(IEnumerable<string?> sourcePaths, CancellationToken cancellationToken)
@@ -48,14 +65,9 @@ internal static class SourceSafeOutputFile
 
         internal TransactionalOutputFile.PreparedSources Inner { get; }
 
-        internal void RejectAliases(string outputPath) => Inner.RejectAliases(outputPath);
+        internal void RejectAliases(string outputPath)
+        {
+            Inner.RejectAliases(outputPath);
+        }
     }
-
-    internal static void WriteAllTextTransactionally(
-        string outputPath,
-        string contents,
-        IReadOnlyList<string?> sourcePaths,
-        CancellationToken cancellationToken = default) =>
-        TransactionalOutputFile.WriteAllTextTransactionally(
-            outputPath, contents, sourcePaths, cancellationToken);
 }

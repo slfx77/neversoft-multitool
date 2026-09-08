@@ -1,9 +1,9 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
-using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
@@ -12,7 +12,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 ///     Pins the per-entry route to a DS model: the road a GUI row and the generic
 ///     <c>mesh</c> command take, where there is one container entry in hand rather
 ///     than a whole cart to index.
-///
 ///     What matters is that it reaches the same place as the dedicated
 ///     <c>nds-mesh</c> command, which indexes every bank and texel blob up front.
 ///     The per-entry route cannot do that — it asks for each companion by the name
@@ -48,19 +47,19 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
         // a level's world pieces and a skater's body parts identically.
         var level = new MeshLevelFacts(
             "Level_Alcatraz_Visual", "cart.nds::Level_Alcatraz_Visual", "Level_Alcatraz_Visual",
-            IsPsx: false, IsN64Model: false, IsPs2Geom: false, PsxIsSuperModel: false,
+            false, false, false, false,
             PsxMeshFormatRevision.Unknown, Ps2SceneSubFormat.None,
-            HasPlacedPsxCompanion: false, HasSupportedLevelObjectCompanion: false,
-            N64MaxBoundsRadius: 0f, ObjectCount: 135, IsNdsLevel: true);
+            false, false,
+            0f, 135, true);
 
         Assert.True(MeshLevelPolicy.IsLevelContent(level));
         Assert.Equal(MeshLevelPolicy.NdsLevelWalkEyeHeight,
-            MeshLevelPolicy.ResolveWalkEyeHeight(level, isLevel: true));
+            MeshLevelPolicy.ResolveWalkEyeHeight(level, true));
 
         // A DS MODEL row is not a level, and gets no eye height.
         var model = level with { IsNdsLevel = false, FileName = "a.b.geometry.bin" };
         Assert.False(MeshLevelPolicy.IsLevelContent(model));
-        Assert.Null(MeshLevelPolicy.ResolveWalkEyeHeight(model, isLevel: false));
+        Assert.Null(MeshLevelPolicy.ResolveWalkEyeHeight(model, false));
     }
 
     /// <summary>
@@ -81,14 +80,14 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
         var backend = cart!.TryOpenNested(
             cart.FileSystem.FindByPath("vvobj/generated/gob/main.gob")!);
         var container = backend!.FileSystem;
-        var naming = NeversoftMultitool.Core.Formats.Mesh.Nds.NdsModelNaming.For(container);
+        var naming = NdsModelNaming.For(container);
         var idA = naming.Sets.First(s => s.Value == "Level_Warehouse_Visual").Key;
 
         // What the command builds.
-        var composed = NeversoftMultitool.Core.Formats.Mesh.Nds.NdsLevelComposer.Compose(
+        var composed = NdsLevelComposer.Compose(
             container, idA, "Level_Warehouse_Visual",
-            NeversoftMultitool.Core.Formats.Mesh.Nds.NdsTextureLookup.Build(container),
-            naming, placeEntities: true);
+            NdsTextureLookup.Build(container),
+            naming, true);
         Assert.NotNull(composed);
         Assert.True(composed!.Entities > 0);
 
@@ -130,21 +129,25 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
         Assert.NotNull(entry);
         var source = new ArchiveAssetSource(backend, entry!);
 
-        var clips = NeversoftMultitool.Core.Formats.Mesh.Nds.NdsModelCompanions.ReadClips(source);
+        var clips = NdsModelCompanions.ReadClips(source);
         Assert.Equal(225, clips.Count);
         // Contiguous from zero — the property that makes "ask for the next one"
         // a complete enumeration rather than a truncation.
         Assert.Equal(Enumerable.Range(0, 225), clips.Select(c => c.Index));
 
         var parser = new MeshModelParser();
-        ModelDocument Parse(IReadOnlyList<int>? indices) => parser.Parse(new MeshImportRequest
+
+        ModelDocument Parse(IReadOnlyList<int>? indices)
         {
-            Source = source,
-            FileName = entry!.Name,
-            SourceKind = ModelSourceKind.NdsModel,
-            OutputStem = "skater",
-            NdsAnimationIndices = indices
-        });
+            return parser.Parse(new MeshImportRequest
+            {
+                Source = source,
+                FileName = entry!.Name,
+                SourceKind = ModelSourceKind.NdsModel,
+                OutputStem = "skater",
+                NdsAnimationIndices = indices
+            });
+        }
 
         // No selection: the static document.
         var stat = Parse(null);
@@ -178,7 +181,7 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
 
         using var cart = ArchiveFileSystem.TryOpen(romPath!);
         using var gob = cart!.TryOpenNested(cart.FindByPath("vvobj/generated/gob/main.gob")!);
-        var names = NeversoftMultitool.Core.Formats.Mesh.Nds.NdsModelNaming.For(gob!);
+        var names = NdsModelNaming.For(gob!);
 
         // CRC-32 of "skate_s"; an entity set carries the same id twice.
         Assert.Equal("skate_s", names.StemFor(0xD8E3EBB1, 0xD8E3EBB1));

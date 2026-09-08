@@ -307,7 +307,7 @@ public sealed class GsDumpAuditTests
             // FRAME at FBP=1 (block 32) keeps the render target clear of TEX0.TBP=0 —
             // aliasing them turns the draw into framebuffer feedback sampling its own output.
             AdTag(
-                (0x4C, MakeFrame(1, 1, 0)),
+                (0x4C, MakeFrame(1, 1)),
                 (0x06, tex0)),
             PackedTag(
                 2,
@@ -356,7 +356,7 @@ public sealed class GsDumpAuditTests
             // FRAME at FBP=1 (block 32) keeps the render target clear of TEX0.TBP=0 —
             // aliasing them turns the draw into framebuffer feedback sampling its own output.
             AdTag(
-                (0x4C, MakeFrame(1, 1, 0)),
+                (0x4C, MakeFrame(1, 1)),
                 (0x06, tex0)),
             PackedTag(
                 2,
@@ -402,7 +402,7 @@ public sealed class GsDumpAuditTests
         // With MMOD=0 and ALP=128 the constant blend factor is ~0.502, so the
         // final pixel should be roughly 128 * 0.502 == 64 in the red channel.
         var gif = Concat(
-            AdTag((0x4C, MakeFrame(0, 1, 0))),
+            AdTag((0x4C, MakeFrame(0, 1))),
             PackedTag(
                 2,
                 2,
@@ -444,7 +444,7 @@ public sealed class GsDumpAuditTests
         // 50% (ALP=128). Output should be ~half-red + ~half-blue, regardless of
         // what circuit 2 holds.
         var gif = Concat(
-            AdTag((0x4C, MakeFrame(0, 1, 0))),
+            AdTag((0x4C, MakeFrame(0, 1))),
             PackedTag(
                 2,
                 2,
@@ -478,7 +478,7 @@ public sealed class GsDumpAuditTests
         // pass should copy circuit 1 directly without any alpha blending so
         // bright HUD/text isn't dimmed by a stray constant ALP.
         var gif = Concat(
-            AdTag((0x4C, MakeFrame(0, 1, 0))),
+            AdTag((0x4C, MakeFrame(0, 1))),
             PackedTag(
                 2,
                 2,

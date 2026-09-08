@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -15,7 +14,8 @@ public sealed class ZodiacSceneTests(TestPaths paths)
         Assert.Equal(3, scene.TileCount);
         Assert.Equal(2, scene.FourBppTileCount);
         var image = ZodiacScene.Render(scene);
-        Assert.Equal(16, image.Width); Assert.Equal(16, image.Height);
+        Assert.Equal(16, image.Width);
+        Assert.Equal(16, image.Height);
         Assert.Equal(new byte[] { 255, 0, 0, 255 }, Pixel(image, 0, 0));
         Assert.Equal(new byte[] { 0, 255, 0, 255 }, Pixel(image, 7, 0));
         Assert.Equal(new byte[] { 0, 255, 0, 255 }, Pixel(image, 8, 0));
@@ -41,9 +41,11 @@ public sealed class ZodiacSceneTests(TestPaths paths)
         var source = ZodiacCorpus.MinimalScene();
         foreach (var offset in new[] { 0, 4, 8, 24, 28, 32, 36, 40, 208, 228 })
         {
-            var malformed = source.ToArray(); ZodiacCorpus.Word(malformed, offset, uint.MaxValue);
+            var malformed = source.ToArray();
+            ZodiacCorpus.Word(malformed, offset, uint.MaxValue);
             Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(malformed));
         }
+
         Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(source[..^4]));
         Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(ZodiacCorpus.MinimalScene(0x8000)));
         Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(ZodiacCorpus.MinimalScene(0x8002)));
@@ -65,13 +67,18 @@ public sealed class ZodiacSceneTests(TestPaths paths)
     [Fact]
     public void Corpus_AllTwelveScenesMatchIndependentMapAggregateAndTileFamilies()
     {
-        string[] names = ["activio", "alcatraz", "cal_coll", "cellblock", "gregland", "kona", "london", "shipyard", "skatshop", "tnylogo", "zone", "zoo"];
+        string[] names =
+        [
+            "activio", "alcatraz", "cal_coll", "cellblock", "gregland", "kona", "london", "shipyard", "skatshop",
+            "tnylogo", "zone", "zoo"
+        ];
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var largeTiles = 0;
         var cells = 0;
         foreach (var name in names)
         {
-            var scene = ZodiacScene.Parse(ZodiacCorpus.ReadMember(paths, name + ".lvc"), TestContext.Current.CancellationToken);
+            var scene = ZodiacScene.Parse(ZodiacCorpus.ReadMember(paths, name + ".lvc"),
+                TestContext.Current.CancellationToken);
             if (scene.TileSize == 16) largeTiles++;
             foreach (var plane in scene.Planes)
             {
@@ -82,6 +89,7 @@ public sealed class ZodiacSceneTests(TestPaths paths)
                 cells += plane.Metatiles.Length;
             }
         }
+
         Assert.Equal(4, largeTiles);
         Assert.Equal(814070, cells);
         Assert.Equal("b2b92c9e51956f6d9092ee195669b642626a49e5bf3fbb3896f5185d6c6f638f",
@@ -95,10 +103,13 @@ public sealed class ZodiacSceneTests(TestPaths paths)
     {
         var scene = ZodiacScene.Parse(ZodiacCorpus.ReadMember(paths, name + ".lvc"));
         var image = ZodiacScene.Render(scene, token: TestContext.Current.CancellationToken);
-        Assert.Equal(width, image.Width); Assert.Equal(height, image.Height);
+        Assert.Equal(width, image.Width);
+        Assert.Equal(height, image.Height);
         Assert.Equal(hash, Convert.ToHexStringLower(SHA256.HashData(image.Rgba)));
     }
 
-    private static byte[] Pixel(ZodiacScene.RenderedImage image, int x, int y) =>
-        image.Rgba.AsSpan((y * image.Width + x) * 4, 4).ToArray();
+    private static byte[] Pixel(ZodiacScene.RenderedImage image, int x, int y)
+    {
+        return image.Rgba.AsSpan((y * image.Width + x) * 4, 4).ToArray();
+    }
 }

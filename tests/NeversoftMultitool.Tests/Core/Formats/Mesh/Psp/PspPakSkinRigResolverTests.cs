@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
-using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Qb;
@@ -13,8 +12,10 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
 {
     private const string FinalBuild = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
     private const string Rev1Build = "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
+
     private const string DriverPackage =
         "cutscenes/cf_legarage/psp/cf_legarage_main/cf_legarage_main.pak.psp";
+
     private const string SchoolPackage = "worlds/worldzones/z_inschool/z_inschool.pak.psp";
     private const string DriverBModel = @"Models\peds\Ped_ForkLiftDriver\Ped_ForkLiftDriverB.skin";
     private const string DriverAModel = @"Models\peds\Ped_ForkLiftDriver\Ped_ForkliftDriverA.skin";
@@ -471,7 +472,7 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
         {
             backend?.FileSystem.Dispose();
             if (Directory.Exists(root))
-                Directory.Delete(root, recursive: true);
+                Directory.Delete(root, true);
         }
     }
 
@@ -488,6 +489,7 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
         {
             original.FileSystem.Dispose();
         }
+
         var root = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput",
             $"psp-pak-no-profile-{Guid.NewGuid():N}"));
         var copy = Path.Combine(root, "datap", SchoolPackage.Replace('/', Path.DirectorySeparatorChar));
@@ -504,7 +506,7 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
         {
             backend?.FileSystem.Dispose();
             if (Directory.Exists(root))
-                Directory.Delete(root, recursive: true);
+                Directory.Delete(root, true);
         }
     }
 
@@ -515,18 +517,23 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
             var candidateType = ReadU32(data, position);
             if (candidateType == 0xB524565F)
                 break;
-            if (candidateType == type && position + (long)ReadU32(data, position + 4) == offset)
+            if (candidateType == type && position + ReadU32(data, position + 4) == offset)
                 return position;
             position += (ReadU32(data, position + 28) & 0x20) != 0 ? 0xC0 : 0x20;
         }
+
         throw new InvalidDataException($"Fixture does not contain expected header {type:X8}/{offset:X}");
     }
 
-    private static uint ReadU32(byte[] data, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    private static uint ReadU32(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    }
 
-    private static void WriteU32(byte[] data, int offset, uint value) =>
+    private static void WriteU32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+    }
 
     private ArchiveAssetBackend OpenFixture(string build, string package)
     {
@@ -539,25 +546,35 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
         return backend;
     }
 
-    private static (uint SkinKey, uint RigKey, int BoneCount)[] ExpectedBindings(string package) =>
-        package == DriverPackage
+    private static (uint SkinKey, uint RigKey, int BoneCount)[] ExpectedBindings(string package)
+    {
+        return package == DriverPackage
             ? [(DriverBSkinKey, DriverBRigKey, 52), (DriverASkinKey, DriverARigKey, 52)]
             : [(BannerSkinKey, BannerRigKey, 15)];
+    }
 
-    private static ArchiveEntry SkinEntry(ArchiveAssetBackend backend, uint key) =>
-        Assert.Single(backend.Entries.Where(entry => entry.PakTypeHash == SkinType
-            && entry.PakAssetChecksum == key));
+    private static ArchiveEntry SkinEntry(ArchiveAssetBackend backend, uint key)
+    {
+        return Assert.Single(backend.Entries.Where(entry => entry.PakTypeHash == SkinType
+                                                            && entry.PakAssetChecksum == key));
+    }
 
-    private static ArchiveEntry RigEntry(ArchiveAssetBackend backend, uint key) =>
-        Assert.Single(backend.Entries.Where(entry => entry.PakTypeHash == SkeletonType
-            && entry.PakAssetChecksum == key));
+    private static ArchiveEntry RigEntry(ArchiveAssetBackend backend, uint key)
+    {
+        return Assert.Single(backend.Entries.Where(entry => entry.PakTypeHash == SkeletonType
+                                                            && entry.PakAssetChecksum == key));
+    }
 
-    private static QbFile Manifest(params QbToken[][] objects) =>
-        Globals(("scene", Struct(Field("Objects", QbArray(objects)))));
+    private static QbFile Manifest(params QbToken[][] objects)
+    {
+        return Globals(("scene", Struct(Field("Objects", QbArray(objects)))));
+    }
 
-    private static QbToken[] SkinObject(string type, string model, uint rig) =>
-        Struct(Field("Type", Name(type)), Field("ExternalModelFile", Text(model)),
+    private static QbToken[] SkinObject(string type, string model, uint rig)
+    {
+        return Struct(Field("Type", Name(type)), Field("ExternalModelFile", Text(model)),
             Field("SkeletonName", Name(rig)));
+    }
 
     private static QbFile Globals(params (string Name, QbToken[] Value)[] globals)
     {
@@ -575,22 +592,48 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
                 EndTokenIndex = qb.Tokens.Count
             });
         }
+
         qb.Tokens.Add(Token(QbTokenType.EndOfFile));
         return qb;
     }
 
-    private static QbToken[] Field(string name, params QbToken[] value) =>
-        [Name(name), Token(QbTokenType.Equals), .. value];
+    private static QbToken[] Field(string name, params QbToken[] value)
+    {
+        return [Name(name), Token(QbTokenType.Equals), .. value];
+    }
 
-    private static QbToken[] Struct(params QbToken[][] fields) =>
-        [Token(QbTokenType.StartStruct), .. fields.SelectMany(field => field), Token(QbTokenType.EndStruct)];
+    private static QbToken[] Struct(params QbToken[][] fields)
+    {
+        return [Token(QbTokenType.StartStruct), .. fields.SelectMany(field => field), Token(QbTokenType.EndStruct)];
+    }
 
-    private static QbToken[] QbArray(params QbToken[][] values) =>
-        [Token(QbTokenType.StartArray), .. values.SelectMany(value => value), Token(QbTokenType.EndArray)];
+    private static QbToken[] QbArray(params QbToken[][] values)
+    {
+        return [Token(QbTokenType.StartArray), .. values.SelectMany(value => value), Token(QbTokenType.EndArray)];
+    }
 
-    private static QbToken Text(string value) => new() { Type = QbTokenType.String, StringValue = value };
-    private static QbToken Name(string value) => Name(Key(value));
-    private static QbToken Name(uint value) => new() { Type = QbTokenType.Name, NameChecksum = value };
-    private static QbToken Token(QbTokenType type) => new() { Type = type };
-    private static uint Key(string value) => QbChecksum.HashLower(value);
+    private static QbToken Text(string value)
+    {
+        return new QbToken { Type = QbTokenType.String, StringValue = value };
+    }
+
+    private static QbToken Name(string value)
+    {
+        return Name(Key(value));
+    }
+
+    private static QbToken Name(uint value)
+    {
+        return new QbToken { Type = QbTokenType.Name, NameChecksum = value };
+    }
+
+    private static QbToken Token(QbTokenType type)
+    {
+        return new QbToken { Type = type };
+    }
+
+    private static uint Key(string value)
+    {
+        return QbChecksum.HashLower(value);
+    }
 }

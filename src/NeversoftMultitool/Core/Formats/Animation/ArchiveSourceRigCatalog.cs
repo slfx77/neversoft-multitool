@@ -3,16 +3,6 @@ using NeversoftMultitool.Core.Formats.Archives;
 namespace NeversoftMultitool.Core.Formats.Animation;
 
 /// <summary>
-///     One selectable skeleton inside an archive. The source
-///     retains the exact backend/entry identity; <see cref="DisplayName" /> is
-///     the full virtual path and therefore does not collapse same-named entries
-///     in different directories or nested containers.
-/// </summary>
-internal sealed record ArchiveSourceRigCandidate(
-    ArchiveAssetSource Source,
-    string DisplayName);
-
-/// <summary>
 ///     Bounded archive browser shared by the explicit animation- and mesh-rig
 ///     pickers. Each caller supplies its own exact entry-name policy; the
 ///     original animation overload deliberately remains narrower than the
@@ -56,6 +46,13 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
 
     public IReadOnlyList<ArchiveSourceRigCandidate> Candidates { get; }
 
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        DisposeBackends(_ownedBackends);
+    }
+
     /// <summary>
     ///     The animation contract intentionally remains narrower than the
     ///     general skeleton loader: Xbox/WPC mesh-rig selection is a separate
@@ -63,17 +60,21 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
     ///     loader can parse it. Content-gated Xbox 360 and PS3 skeletons are
     ///     admitted as explicit animation source rigs only.
     /// </summary>
-    public static bool IsCandidateEntryName(string name) =>
-        name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.ps2", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.ngc", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
+    public static bool IsCandidateEntryName(string name)
+    {
+        return name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".ske.ps2", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".ske.ngc", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
+    }
 
     public static ArchiveSourceRigCatalog Open(
         string archivePath,
-        CancellationToken cancellationToken = default) =>
-        Open(archivePath, IsCandidateEntryName, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return Open(archivePath, IsCandidateEntryName, cancellationToken);
+    }
 
     /// <summary>
     ///     Opens the same bounded catalog with a caller-owned exact entry-name
@@ -133,13 +134,6 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
             DisposeBackends(owned);
             throw;
         }
-    }
-
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        DisposeBackends(_ownedBackends);
     }
 
     private static void DisposeBackends(List<ArchiveAssetBackend> backends)

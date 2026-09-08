@@ -40,7 +40,9 @@ internal static class ArchiveExtractionPath
     }
 
     private static InvalidDataException OutsideRoot(string pathKind, string path)
-        => new($"{pathKind} '{path}' resolves outside its extraction directory");
+    {
+        return new InvalidDataException($"{pathKind} '{path}' resolves outside its extraction directory");
+    }
 
     private static void ValidateWindowsComponents(string normalizedPath, string pathKind, string relativePath)
     {

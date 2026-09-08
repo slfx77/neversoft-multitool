@@ -107,7 +107,7 @@ public sealed class TricksFileTests(TestPaths paths)
         foreach (var (slot, name) in new[]
                  {
                      (18, "Method"), (19, "Indy Nosebone"),
-                     (28, "Kickflip to Indy"), (29, "Stalefish"),
+                     (28, "Kickflip to Indy"), (29, "Stalefish")
                  })
         {
             Assert.Equal(name, proto[slot]);

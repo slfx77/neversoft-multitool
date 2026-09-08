@@ -4,7 +4,6 @@ using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -30,8 +29,10 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
                 Assert.Single(glb.RootElement.GetProperty("meshes").EnumerateArray());
                 Assert.False(glb.RootElement.TryGetProperty("animations", out _));
             }
+
             Assert.Equal(2, Directory.GetFiles(output, "*.glb").Length);
-            using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "zodiac-model-manifest.json")));
+            using var manifest =
+                JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "zodiac-model-manifest.json")));
             Assert.Equal(2, manifest.RootElement.GetProperty("models").GetArrayLength());
             Assert.Contains("Rigid rotations", manifest.RootElement.GetProperty("limitations").GetString());
         });
@@ -51,12 +52,13 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
             Assert.Single(Directory.GetFiles(output, "*.glb"));
             using var glb = ReadGlbJson(Path.Combine(output, "model_00_anim_000.glb"));
             var animation = Assert.Single(glb.RootElement.GetProperty("animations").EnumerateArray());
-            Assert.Equal("weights", animation.GetProperty("channels")[0].GetProperty("target").GetProperty("path").GetString());
+            Assert.Equal("weights",
+                animation.GetProperty("channels")[0].GetProperty("target").GetProperty("path").GetString());
             var model = GbaThps4RiderModel.TryParsePayload(payload)!;
             var document = ZodiacModelCommand.BuildDocument(model, 0, 30);
             var channel = Assert.Single(document.Animations).MorphChannel;
             Assert.NotNull(channel);
-            Assert.Equal(new float[] { 0, 1f / 30 }, channel.Times);
+            Assert.Equal(new[] { 0, 1f / 30 }, channel.Times);
             Assert.Equal(new float[] { 0, 1 }, channel.Weights);
         });
     }
@@ -71,7 +73,7 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
             var input = Path.Combine(root, "model_00.s3d");
             File.WriteAllBytes(input, bank);
             var output = Path.Combine(root, "models");
-            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, selectedIndex: 2));
+            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, 2));
             Assert.Equal(1, ZodiacModelCommand.Execute(input, output, clipIndex: 1));
             Assert.Equal(1, ZodiacModelCommand.Execute(input, output, ticksPerSecond: float.NaN));
             Assert.Equal(1, ZodiacModelCommand.Execute(input, output, exportTexturePages: true));
@@ -84,8 +86,11 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
     }
 
     [Fact]
-    public void Execute_PreCancelledStopsBeforeReadingOrWriting() => Assert.Throws<OperationCanceledException>(() =>
-        ZodiacModelCommand.Execute("missing", null, token: new CancellationToken(true)));
+    public void Execute_PreCancelledStopsBeforeReadingOrWriting()
+    {
+        Assert.Throws<OperationCanceledException>(() =>
+            ZodiacModelCommand.Execute("missing", null, token: new CancellationToken(true)));
+    }
 
     [Fact]
     public void Corpus_SharedStandaloneNullPoseRetainsOrdinaryGbaWriterBytes()
@@ -104,13 +109,15 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
             var actual = new ModelDocument { Name = $"zodiac_model_{entry.Index:D2}" };
             GbaThps4RiderGeometryWriter.Populate(actual, entry.Model, entry.Index == 0 ? page : null, poseReader: null);
             Assert.Equal(expected.TriangleCount, actual.TriangleCount);
-            Assert.Equal(ModelExportService.BuildGlbBytes(expected).GlbBytes, ModelExportService.BuildGlbBytes(actual).GlbBytes);
+            Assert.Equal(ModelExportService.BuildGlbBytes(expected).GlbBytes,
+                ModelExportService.BuildGlbBytes(actual).GlbBytes);
             if (entry.Index != 0) continue;
             var clip = GbaThps4RiderModel.ReadClips(entry.Model).First(clip => clip.TickCount > 1);
             var expectedAnimation = new ModelDocument { Name = "zodiac_model_00" };
             Assert.True(GbaThps4RiderAnimatedWriter.TryPopulate(expectedAnimation, native, clip.Index));
             var actualAnimation = new ModelDocument { Name = "zodiac_model_00" };
-            Assert.True(GbaThps4RiderAnimatedWriter.TryPopulate(actualAnimation, entry.Model, clip.Index, page, poseReader: null));
+            Assert.True(GbaThps4RiderAnimatedWriter.TryPopulate(actualAnimation, entry.Model, clip.Index, page,
+                poseReader: null));
             Assert.NotEmpty(actualAnimation.Animations);
             Assert.Equal(ModelExportService.BuildGlbBytes(expectedAnimation).GlbBytes,
                 ModelExportService.BuildGlbBytes(actualAnimation).GlbBytes);
@@ -129,7 +136,13 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-zodiac-model-cli-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        try { action(root); }
-        finally { Directory.Delete(root, true); }
+        try
+        {
+            action(root);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 }

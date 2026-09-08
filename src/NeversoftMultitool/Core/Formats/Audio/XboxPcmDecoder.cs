@@ -2,9 +2,6 @@ using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Sample rate, channel count and duration of a <c>.pcm</c> sound.</summary>
-public sealed record XboxPcmProbeResult(int SampleRate, int Channels, double DurationSeconds);
-
 /// <summary>
 ///     THUG2 Xbox <c>.pcm</c> sound effects: a RIFF/WAVE container holding Xbox
 ///     ADPCM (<see cref="XboxImaAdpcm" />). Both the Xbox and the Windows build

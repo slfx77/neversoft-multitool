@@ -22,7 +22,7 @@ public sealed class N64CompiledSfxAliasMapTests
         Assert.Equal("synthetic build", map.Build);
         Assert.Equal(5, map.StaticTableRaw.Count);
         Assert.Equal(EffectCount, map.EffectCount);
-        Assert.Equal((uint)ushort.MaxValue, map.CueAliasMask);
+        Assert.Equal(ushort.MaxValue, map.CueAliasMask);
         Assert.Equal([3u], map.DynamicOverrideAliases.Order());
 
         var flagged = map.Resolve(0);
@@ -33,7 +33,7 @@ public sealed class N64CompiledSfxAliasMapTests
 
         var unmapped = map.Resolve(1);
         Assert.Equal(N64CompiledSfxAliasMapResolver.ExplicitlyUnmappedStatus, unmapped.Status);
-        Assert.Equal((uint)ushort.MaxValue, unmapped.CompiledTargetRaw);
+        Assert.Equal(ushort.MaxValue, unmapped.CompiledTargetRaw);
         Assert.Null(unmapped.EffectIndex);
         Assert.Null(unmapped.RoutingFlagsRaw);
 
@@ -67,7 +67,7 @@ public sealed class N64CompiledSfxAliasMapTests
             item =>
             {
                 Assert.Equal("otherwise", item.Condition);
-                Assert.Equal((uint)ushort.MaxValue, item.CompiledTargetRaw);
+                Assert.Equal(ushort.MaxValue, item.CompiledTargetRaw);
                 Assert.Null(map.DecodeEffectIndex(item.CompiledTargetRaw!.Value));
                 Assert.Null(map.DecodeRoutingFlags(item.CompiledTargetRaw!.Value));
             });
@@ -293,7 +293,7 @@ public sealed class N64CompiledSfxAliasMapTests
 
         Assert.Equal(N64CompiledSfxAliasMapResolver.DynamicOverrideStatus, map.Resolve(3).Status);
         Assert.Equal(N64CompiledSfxAliasMapResolver.DynamicOverrideStatus,
-            map.Resolve(3, source, null).Status);
+            map.Resolve(3, source).Status);
         Assert.Equal(N64CompiledSfxAliasMapResolver.DynamicOverrideStatus,
             map.Resolve(3, null, sha256).Status);
         Assert.Equal(N64CompiledSfxAliasMapResolver.DynamicOverrideStatus,
@@ -340,7 +340,7 @@ public sealed class N64CompiledSfxAliasMapTests
             foreach (var hash in hashes)
             {
                 var key = new N64CompiledSfxCueContextKey(source, hash, 3);
-                contexts.Add(key, new(
+                contexts.Add(key, new N64CompiledSfxCueContextResolution(
                     source,
                     hash,
                     3,
@@ -353,6 +353,7 @@ public sealed class N64CompiledSfxAliasMapTests
                     0,
                     null));
             }
+
             return contexts;
         }
 
@@ -373,13 +374,15 @@ public sealed class N64CompiledSfxAliasMapTests
             "sounds.ptr.n64",
             [0x02]);
 
-        string Serialize(N64CompiledSfxAliasMap map) =>
-            N64SfxCueBankJsonExporter.Serialize(
+        string Serialize(N64CompiledSfxAliasMap map)
+        {
+            return N64SfxCueBankJsonExporter.Serialize(
                 "game.z64",
                 N64SfxCueBankJsonExporter.StrictRomStructuralScanSelection,
                 [],
                 map,
                 binding);
+        }
 
         var firstJson = Serialize(firstMap);
         var secondJson = Serialize(secondMap);
@@ -406,22 +409,22 @@ public sealed class N64CompiledSfxAliasMapTests
         Assert.Throws<InvalidDataException>(() => Resolve(
             boot,
             [3],
-            expectedBootHash: badBootHash));
+            badBootHash));
 
         var changedLookup = boot.ToArray();
         changedLookup[LookupOffset] ^= 0x80;
         Assert.Throws<InvalidDataException>(() => Resolve(
             changedLookup,
             [3],
-            expectedBootHash: Hash(changedLookup),
-            expectedLookupHash: Hash(boot.AsSpan(LookupOffset, LookupLength))));
+            Hash(changedLookup),
+            Hash(boot.AsSpan(LookupOffset, LookupLength))));
 
         var changedTable = boot.ToArray();
         changedTable[TableOffset] ^= 0x80;
         Assert.Throws<InvalidDataException>(() => Resolve(
             changedTable,
             [3],
-            expectedBootHash: Hash(changedTable),
+            Hash(changedTable),
             expectedTableHash: Hash(boot.AsSpan(TableOffset, (MaximumAlias + 1) * 2))));
 
         Assert.Throws<InvalidDataException>(() => Resolve(
@@ -432,7 +435,7 @@ public sealed class N64CompiledSfxAliasMapTests
 
         var outOfRangeDynamicTarget = new Dictionary<uint, N64CompiledSfxDynamicAliasRule>
         {
-            [3] = new(3, "synthetic selector", [new("always", EffectCount)])
+            [3] = new(3, "synthetic selector", [new N64CompiledSfxDynamicAliasCase("always", EffectCount)])
         };
         Assert.Throws<InvalidDataException>(() => Resolve(
             boot,
@@ -456,8 +459,9 @@ public sealed class N64CompiledSfxAliasMapTests
         N64CompiledSfxCueOwnerLayout? cueOwnerLayout = null,
         uint routingFlagsMask = N64CompiledSfxAliasMapResolver.DefaultPackedHighBitsMask,
         uint stateDependentTargetFlagsMask = 0,
-        IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>? dynamicTargetRules = null) =>
-        N64CompiledSfxAliasMapResolver.ResolveForEvidence(
+        IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>? dynamicTargetRules = null)
+    {
+        return N64CompiledSfxAliasMapResolver.ResolveForEvidence(
             boot,
             "synthetic build",
             expectedBootHash ?? Hash(boot),
@@ -483,6 +487,7 @@ public sealed class N64CompiledSfxAliasMapTests
             routingFlagsMask: routingFlagsMask,
             stateDependentTargetFlagsMask: stateDependentTargetFlagsMask,
             dynamicTargetRules: dynamicTargetRules);
+    }
 
     private static byte[] BuildBoot(ushort[] entries)
     {
@@ -496,6 +501,7 @@ public sealed class N64CompiledSfxAliasMapTests
                 boot.AsSpan(TableOffset + index * sizeof(ushort)),
                 entries[index]);
         }
+
         return boot;
     }
 
@@ -511,9 +517,12 @@ public sealed class N64CompiledSfxAliasMapTests
                 boot.AsSpan(TableOffset + index * sizeof(uint)),
                 entries[index]);
         }
+
         return boot;
     }
 
-    private static string Hash(ReadOnlySpan<byte> data) =>
-        Convert.ToHexString(SHA256.HashData(data));
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data));
+    }
 }

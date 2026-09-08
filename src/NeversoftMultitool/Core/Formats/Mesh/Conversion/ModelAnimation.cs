@@ -1,10 +1,12 @@
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
+
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 public sealed class ModelAnimation
 {
     public required string Name { get; init; }
 
-    internal Psp.PspNativePoseAnimation? NativePspPose { get; init; }
+    internal PspNativePoseAnimation? NativePspPose { get; init; }
     internal int NativePspSkeletonIndex { get; init; }
 
     /// <summary>Bone TRS tracks. Empty for a clip that animates only by morphing.</summary>

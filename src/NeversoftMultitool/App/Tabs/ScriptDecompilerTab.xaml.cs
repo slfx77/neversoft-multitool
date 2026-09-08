@@ -19,8 +19,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     private readonly ObservableCollection<IListEntry> _items = [];
     private readonly ObservableCollection<IListEntry> _nodeItems = [];
     private readonly List<IListEntry> _parentFiles = [];
-    private CancellationTokenSource? _loadCts;
     private bool _disposed;
+    private CancellationTokenSource? _loadCts;
     private int _nodeListRequestId;
     private string _outputDir = string.Empty;
     private bool _outputManuallySet;
@@ -184,8 +184,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
                         loaded.Add(CreateEntryWithMetadata(source, candidate.Kind));
                     }
                     catch (Exception ex) when (ex is InvalidDataException or IOException
-                                               or EndOfStreamException or ArgumentException
-                                               or OverflowException)
+                                                   or EndOfStreamException or ArgumentException
+                                                   or OverflowException)
                     {
                         unreadable++;
                     }
@@ -313,10 +313,6 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
                 break;
         }
     }
-
-    private sealed record ArchiveLoadResult(
-        IReadOnlyList<IListEntry> Entries,
-        int UnreadableCount);
 
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
@@ -504,4 +500,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     {
         Dispose();
     }
+
+    private sealed record ArchiveLoadResult(
+        IReadOnlyList<IListEntry> Entries,
+        int UnreadableCount);
 }

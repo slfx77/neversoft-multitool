@@ -10,9 +10,11 @@ internal static class GbcLevelTabOperations
         CancellationToken token = default)
     {
         var level = entry.GbcLevelSource
-            ?? throw new ArgumentException("Entry is not a source-bound GBC level", nameof(entry));
+                    ?? throw new ArgumentException("Entry is not a source-bound GBC level", nameof(entry));
         var sourcePath = entry.Source.FileSystemPath ?? (entry.Source as ArchiveAssetSource)?.Backend.ArchivePath;
-        using var heldSource = sourcePath == null ? null : new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var heldSource = sourcePath == null
+            ? null
+            : new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (entry.Source.FileSystemPath != null && heldSource != null &&
             Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(heldSource)) != level.RomSha256)
             throw new InvalidDataException("GBC cartridge changed after the level was scanned");
@@ -29,6 +31,7 @@ internal static class GbcLevelTabOperations
                 sources.Add(adjacent);
             }
         }
+
         level.WritePng(layer, target, sources, token);
     }
 

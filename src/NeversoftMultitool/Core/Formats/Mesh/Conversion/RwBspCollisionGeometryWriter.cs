@@ -37,7 +37,7 @@ internal static class RwBspCollisionGeometryWriter
                 return false;
 
             for (var triangleIndex = 0;
-                triangleIndex < section.Triangles.Length;
+                 triangleIndex < section.Triangles.Length;
                  triangleIndex++)
             {
                 var triangle = section.Triangles[triangleIndex];
@@ -61,7 +61,7 @@ internal static class RwBspCollisionGeometryWriter
     ///     Appends collision triangles grouped by their unmodified raw flag.
     ///     Geometric degenerates are omitted, but incomplete sectors and invalid
     ///     indices make the complete source fail closed in <see cref="CanPopulate" />.
-    ///     Returns zero without mutating <paramref name="document"/> when the
+    ///     Returns zero without mutating <paramref name="document" /> when the
     ///     world's per-triangle ownership proof is incomplete.
     /// </summary>
     internal static int PopulateOverlay(ModelDocument document, RwBspWorld world)
@@ -152,7 +152,3 @@ internal static class RwBspCollisionGeometryWriter
         public List<int> Indices { get; } = [];
     }
 }
-
-/// <summary>Preserves the source u16 flags for one THPS3 collision primitive.</summary>
-public sealed record RwBspCollisionFlagsRenderMetadata(ushort CollisionFlags)
-    : NativeRenderMetadata("rw_bsp_collision_flags");

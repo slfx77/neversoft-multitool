@@ -14,7 +14,8 @@ public sealed class PgAnimationFileTests(TestPaths paths)
     [InlineData("missing-scene")]
     public void SourceBindingRejectsUnknownCallersAndBrokenGraphDependencies(string kind)
     {
-        var source = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (J2ME - Variants)", "Variants", Package, "original.jar");
+        var source = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (J2ME - Variants)",
+            "Variants", Package, "original.jar");
         Assert.SkipWhen(!File.Exists(source), "Imported PG corpus unavailable.");
         Assert.Equal(Package, Hash(File.ReadAllBytes(source)));
         var original = PgAnimationFile.Read(source, TestContext.Current.CancellationToken);
@@ -25,16 +26,23 @@ public sealed class PgAnimationFileTests(TestPaths paths)
             foreach (var entry in input.Entries)
             {
                 if (kind == "missing-graph" && entry.FullName == original.Resource.Archive) continue;
-                using var entryStream = entry.Open(); using var buffer = new MemoryStream(); entryStream.CopyTo(buffer);
+                using var entryStream = entry.Open();
+                using var buffer = new MemoryStream();
+                entryStream.CopyTo(buffer);
                 var bytes = buffer.ToArray();
                 if (kind == "unknown-class" && entry.FullName == original.Profile.Loader.ClassEntry) bytes[^1] ^= 1;
                 if (kind == "missing-scene" && entry.FullName == original.Resource.Archive)
-                    bytes[checked((int)original.Resource.ArchiveOffset!.Value) + original.Graph.Areas[0].Offset + 3] = 255;
-                using var saved = output.CreateEntry(entry.FullName).Open(); saved.Write(bytes);
+                    bytes[checked((int)original.Resource.ArchiveOffset!.Value) + original.Graph.Areas[0].Offset + 3] =
+                        255;
+                using var saved = output.CreateEntry(entry.FullName).Open();
+                saved.Write(bytes);
             }
         }
-        var error = Assert.Throws<InvalidDataException>(() => PgAnimationFile.Read(scratch.Input, TestContext.Current.CancellationToken));
-        Assert.Contains(kind switch { "unknown-class" => "class profile", "missing-graph" => "missing", _ => "scene" }, error.Message);
+
+        var error = Assert.Throws<InvalidDataException>(() =>
+            PgAnimationFile.Read(scratch.Input, TestContext.Current.CancellationToken));
+        Assert.Contains(kind switch { "unknown-class" => "class profile", "missing-graph" => "missing", _ => "scene" },
+            error.Message);
         Assert.Equal(Package, Hash(File.ReadAllBytes(source)));
     }
 
@@ -45,19 +53,32 @@ public sealed class PgAnimationFileTests(TestPaths paths)
         using (var stream = File.Create(scratch.Input)) stream.SetLength(16 * 1024 * 1024 + 1);
         var error = Assert.Throws<InvalidDataException>(() => PgAnimationFile.Read(scratch.Input));
         Assert.Contains("byte budget", error.Message);
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(() => PgAnimationFile.Read(scratch.Input, cancellation.Token));
         Assert.Equal(16 * 1024 * 1024 + 1, new FileInfo(scratch.Input).Length);
     }
 
-    private static string Hash(byte[] raw) => Convert.ToHexStringLower(SHA256.HashData(raw));
+    private static string Hash(byte[] raw)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(raw));
+    }
+
     private sealed class Scratch : IDisposable
     {
-        private readonly string parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
         private readonly string name = "nmt-pg-animation-reader-" + Guid.NewGuid().ToString("N");
+        private readonly string parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
         private readonly string root;
+
+        public Scratch()
+        {
+            root = Path.Combine(parent, name);
+            Directory.CreateDirectory(root);
+            Input = Path.Combine(root, "original.jar");
+        }
+
         public string Input { get; }
-        public Scratch() { root = Path.Combine(parent, name); Directory.CreateDirectory(root); Input = Path.Combine(root, "original.jar"); }
+
         public void Dispose()
         {
             var full = Path.GetFullPath(root);

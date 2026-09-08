@@ -8,7 +8,7 @@ public sealed class Ps2TexFileTruncationTests
     [Fact]
     public void Parse_ShiftWrappedTextureWidth_Fails()
     {
-        var data = CreateVersion3Texture(tw: 32, th: 0, mxl: 0, includePixel: true);
+        var data = CreateVersion3Texture(32, 0, 0, true);
 
         var result = Ps2TexFile.Parse(data);
 
@@ -20,7 +20,7 @@ public sealed class Ps2TexFileTruncationTests
     [Fact]
     public void Parse_MaximumTextureWidth_RemainsValid()
     {
-        var data = CreateVersion3Texture(tw: 11, th: 0, mxl: 0x80000000, includePixel: false);
+        var data = CreateVersion3Texture(11, 0, 0x80000000, false);
 
         var result = Ps2TexFile.Parse(data);
 
@@ -34,7 +34,7 @@ public sealed class Ps2TexFileTruncationTests
     [Fact]
     public void Parse_DeclaredGroupWithoutHeader_Fails()
     {
-        var data = CreateTexHeader(version: 3, groupCount: 1, totalTextureCount: 0);
+        var data = CreateTexHeader(3, 1, 0);
 
         var result = Ps2TexFile.Parse(data);
 
@@ -67,7 +67,7 @@ public sealed class Ps2TexFileTruncationTests
     [InlineData(5u)]
     public void Parse_ZeroDeclaredGroupsWithPositiveTotal_Fails(uint version)
     {
-        var data = CreateTexHeader(version, groupCount: 0, totalTextureCount: 1);
+        var data = CreateTexHeader(version, 0, 1);
 
         var result = Ps2TexFile.Parse(data);
 
@@ -79,7 +79,7 @@ public sealed class Ps2TexFileTruncationTests
     [Fact]
     public void Parse_ZeroDeclaredGroups_SucceedsWithNoTextures()
     {
-        var data = CreateTexHeader(version: 3, groupCount: 0, totalTextureCount: 0);
+        var data = CreateTexHeader(3, 0, 0);
 
         var result = Ps2TexFile.Parse(data);
 

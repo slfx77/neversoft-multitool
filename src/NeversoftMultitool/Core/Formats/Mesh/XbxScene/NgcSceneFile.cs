@@ -125,7 +125,7 @@ public static class NgcSceneFile
         // physically present, leaving each array's own RequireRange to catch a
         // pool genuinely truncated under content.
         const int poolAlignment = 32;
-        var declaredPoolEnd = (long)poolStart + numPoolBytesRaw;
+        var declaredPoolEnd = poolStart + numPoolBytesRaw;
         if (declaredPoolEnd - span.Length >= poolAlignment)
         {
             throw new InvalidDataException(
@@ -165,8 +165,8 @@ public static class NgcSceneFile
         // Smaller residuals are alignment/opaque pool data and must not relax
         // index validation.
         const long wrappedNormalBlockBytes = 65_536L * 6;
-        var consumedPoolBytes = checked((long)(offset - poolStart) + fixedPoolBytes);
-        var residualPoolBytes = (long)numPoolBytesRaw - consumedPoolBytes;
+        var consumedPoolBytes = checked(offset - poolStart + fixedPoolBytes);
+        var residualPoolBytes = numPoolBytesRaw - consumedPoolBytes;
         var hasSingleWrappedNormalBlock = numNrm > 0
                                           && residualPoolBytes >= wrappedNormalBlockBytes
                                           && residualPoolBytes < wrappedNormalBlockBytes * 2;
@@ -646,7 +646,7 @@ public static class NgcSceneFile
 
                 var positionCount = skinned ? skinVerts.Length : pools.NumPos;
                 var normalCount = skinned ? skinVerts.Length : pools.NumNrm;
-                ValidateAttrIndex(descriptor.Position, posIdx, positionCount, "position", context, required: true);
+                ValidateAttrIndex(descriptor.Position, posIdx, positionCount, "position", context, true);
                 // Skinned display lists carry COLOR indices even though their
                 // scene declares no serialized colour pool. The runtime binds
                 // those through skinned render state; this reader cannot resolve

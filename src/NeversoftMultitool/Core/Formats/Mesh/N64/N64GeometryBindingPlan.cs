@@ -94,10 +94,3 @@ internal readonly record struct N64GeometryBindingPlan
         return jointIndex;
     }
 }
-
-internal enum N64GeometryBindingMode
-{
-    StaticRelative,
-    AnimatedGlobal,
-    AnimatedRelative
-}

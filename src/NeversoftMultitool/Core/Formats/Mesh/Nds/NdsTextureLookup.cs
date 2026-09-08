@@ -10,7 +10,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 /// <summary>
 ///     The texture halves of a DS container: every parsed bank, and every texel blob
 ///     indexed by the id its filename encodes.
-///
 ///     A model's bank is STATED rather than inferred whenever the model's name was
 ///     recovered — the two share the model set's first id (see
 ///     <see cref="NdsModelSet" />). For a model with no recovered name the bank falls
@@ -21,8 +20,8 @@ public sealed class NdsTextureLookup
 {
     private readonly List<IReadOnlyList<NdsTextureEntry>> _banks = [];
     private readonly Dictionary<uint, IReadOnlyList<NdsTextureEntry>> _banksByKey = [];
-    private readonly Dictionary<uint, ArchiveEntry> _texels = [];
     private readonly IArchiveFileSystem _container;
+    private readonly Dictionary<uint, ArchiveEntry> _texels = [];
 
     private NdsTextureLookup(IArchiveFileSystem container)
     {
@@ -46,7 +45,10 @@ public sealed class NdsTextureLookup
             }
         }
 
-        long? PixelLength(uint id) => catalog._texels.TryGetValue(id, out var e) ? e.Size : null;
+        long? PixelLength(uint id)
+        {
+            return catalog._texels.TryGetValue(id, out var e) ? e.Size : null;
+        }
 
         foreach (var entry in container.Entries)
         {

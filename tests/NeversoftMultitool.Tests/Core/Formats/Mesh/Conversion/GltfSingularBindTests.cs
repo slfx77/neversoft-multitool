@@ -8,6 +8,7 @@ public sealed class GltfSingularBindTests
 {
     private static readonly Quaternion Rotation = Quaternion.CreateFromYawPitchRoll(0.23f, -0.31f, 0.17f);
     private static readonly Vector3 Translation = new(7f, -11f, 13f);
+
     private static readonly Matrix4x4 AuthoredInverseBind =
         Matrix4x4.CreateScale(0.5f, 2f, 1f) * Matrix4x4.CreateTranslation(-4f, 5f, 6f);
 
@@ -92,7 +93,8 @@ public sealed class GltfSingularBindTests
 
         Assert.Contains("singular bind transform", error.Message, StringComparison.Ordinal);
         Assert.Contains("finite affine TRS without loss", error.Message, StringComparison.Ordinal);
-        Assert.Equal(shear, shearOnRoot ? document.Skeletons[0].RootTransform : document.Skeletons[0].Bones[0].LocalTransform);
+        Assert.Equal(shear,
+            shearOnRoot ? document.Skeletons[0].RootTransform : document.Skeletons[0].Bones[0].LocalTransform);
         Assert.Equal(AuthoredInverseBind, document.Skeletons[0].Bones[0].InverseBindMatrix);
     }
 
@@ -142,15 +144,18 @@ public sealed class GltfSingularBindTests
             new GltfModelExporter().BuildGlbBytes(CreateDocument(matrix, AuthoredInverseBind)));
     }
 
-    private static Matrix4x4 Compose(Vector3 scale) =>
-        Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Translation);
+    private static Matrix4x4 Compose(Vector3 scale)
+    {
+        return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(Rotation) *
+               Matrix4x4.CreateTranslation(Translation);
+    }
 
     private static ModelRoot Export(ModelDocument document)
     {
         var (bytes, triangles) = new GltfModelExporter().BuildGlbBytes(document);
         Assert.Equal(1, triangles);
         Assert.NotNull(bytes);
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         return ModelRoot.ReadGLB(stream);
     }
 

@@ -9,14 +9,12 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 ///     its Nitro filesystem — <c>vvobj/generated/sound/sound_stream.sdat</c>, 40 MB
 ///     holding the game's whole 62-minute soundtrack as 30 <see cref="StrmFile" />
 ///     streams.
-///
 ///     Four blocks, located by the 16-byte file header's block table:
 ///     <c>SYMB</c> (names), <c>INFO</c> (per-record metadata), <c>FAT </c>
 ///     (<c>{offset, size}</c> per member) and <c>FILE</c> (the payloads). Members
 ///     are listed under a directory named for the record type that owns them
 ///     (<c>strm/</c>, <c>wave/</c>, …), taking the SYMB name where the archive
 ///     supplies one and the FAT ordinal where it does not.
-///
 ///     Detection is structural, not just the magic: the block table has to be
 ///     in-bounds and the FAT has to describe members that fit inside the file.
 /// </summary>

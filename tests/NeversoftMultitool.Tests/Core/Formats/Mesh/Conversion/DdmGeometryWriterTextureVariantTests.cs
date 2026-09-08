@@ -70,7 +70,7 @@ public sealed class DdmGeometryWriterTextureVariantTests
         }
         finally
         {
-            Directory.Delete(temp, recursive: true);
+            Directory.Delete(temp, true);
         }
     }
 

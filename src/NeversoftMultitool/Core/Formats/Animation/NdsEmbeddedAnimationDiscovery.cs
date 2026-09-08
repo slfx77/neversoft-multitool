@@ -8,7 +8,6 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 ///     never searches external banks: a model's clips are container files the loader
 ///     names from the model's own two ids, so they are fetched by name and belong to
 ///     that model by construction.
-///
 ///     A clip is offered only when it can actually be APPLIED. Channels bind to
 ///     joints positionally, so the clip's channel counts must match the geometry's
 ///     joint-flag census — <see cref="NdsPoseScatter.CanApply" /> — and a clip that
@@ -45,7 +44,7 @@ internal static class NdsEmbeddedAnimationDiscovery
                     clipSource.DisplayName,
                     clip.Frames / NdsAnimatedModelWriter.FramesPerSecond,
                     boneCount,
-                    MatchesSkeleton: true,
+                    true,
                     clip.Frames));
             }
 

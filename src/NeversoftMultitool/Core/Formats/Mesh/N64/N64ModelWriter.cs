@@ -24,21 +24,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.N64;
 public static class N64ModelWriter
 {
     /// <summary>
-    ///     Everything one conversion needs that does not vary per triangle:
-    ///     the shell it is placed against, the material cache, the raw-unit
-    ///     scale, the ROM's light rig, the coplanar-overlay assignments, the
-    ///     semi-transparent lift, and the selected matrix binding plan.
-    /// </summary>
-    private readonly record struct EmitContext(
-        PsxMeshFile Shell,
-        N64MaterialCache Materials,
-        float Scale,
-        N64LightRig? Rig,
-        IReadOnlyDictionary<N64TriangleInstanceKey, N64CoplanarOverlayAssignment> Overlays,
-        N64SemiTransparentLift? Lift,
-        N64GeometryBindingPlan Binding);
-
-    /// <summary>
     ///     How far a decal separates from the surface it covers, in RAW N64
     ///     units — half of one. Authored coordinates are s16 integers, so half a
     ///     unit cannot reach another surface, and expressing it in raw units
@@ -48,6 +33,11 @@ public static class N64ModelWriter
     ///     the geometric lift semi-transparent faces take.
     /// </summary>
     private const float DecalLiftInRawUnits = 0.5f;
+
+    /// <summary>
+    ///     Half a texel in the S10.5 fixed point the pool stores ST in.
+    /// </summary>
+    private const float HalfTexelS10_5 = 16f;
 
     /// <summary>
     ///     The N64 build stores vertices as <c>trunc(PS1raw / k)</c>, so world
@@ -74,7 +64,7 @@ public static class N64ModelWriter
 
         // Object table + HIER parents alone; no mesh data is consulted.
         document.Skeletons.Add(PsxSkinnedGeometryWriter.BuildPsxSkeleton(
-            shell, pshFile: null, flatSkeleton: false, flatBoneIndices: null));
+            shell, null, false, null));
 
         var meshes = source.RenderBank != null
             ? N64RenderBankFile.Parse(source.RenderBank)
@@ -178,7 +168,7 @@ public static class N64ModelWriter
             source.RenderBankId,
             source.RenderBank?.Length ?? 0,
             shell.Objects.Count,
-            GeometryDecoded: emitted > 0,
+            emitted > 0,
             materials.TexturedFaces,
             materials.UntexturedFaces));
     }
@@ -191,7 +181,7 @@ public static class N64ModelWriter
         bool oneShot,
         IReadOnlyDictionary<int, string>? slotNames)
     {
-        IReadOnlyList<int> indices = includeAllAnimations
+        var indices = includeAllAnimations
             ? Enumerable.Range(0, bank.Entries.Count).ToArray()
             : requestedIndices ?? [];
         var seen = new HashSet<int>();
@@ -217,7 +207,7 @@ public static class N64ModelWriter
                 clips.Add((AnimationExportName.ForMesh(string.Empty, label, used), animation));
             }
             catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException
-                                       or IndexOutOfRangeException or OverflowException)
+                                           or IndexOutOfRangeException or OverflowException)
             {
                 // A malformed slot is never allowed to borrow from its
                 // neighbour. Keep valid siblings useful, but do not publish a
@@ -312,7 +302,7 @@ public static class N64ModelWriter
                         CornerPosition(mesh, triangle.C1, scale,
                             CornerOffset(shell, objectIndex, triangle.C1, binding)),
                         CornerPosition(mesh, triangle.C2, scale,
-                            CornerOffset(shell, objectIndex, triangle.C2, binding)),
+                            CornerOffset(shell, objectIndex, triangle.C2, binding))
                     ],
                     triangle.TextureSlot,
                     triangle.FaceFlags));
@@ -581,11 +571,6 @@ public static class N64ModelWriter
     }
 
     /// <summary>
-    ///     Half a texel in the S10.5 fixed point the pool stores ST in.
-    /// </summary>
-    private const float HalfTexelS10_5 = 16f;
-
-    /// <summary>
     ///     Maps a corner's S10.5 texel coordinate onto the bound texture,
     ///     addressing texel CENTRES. Stored spans run 0..N−1 over an N-wide
     ///     sheet, i.e. integer texel INDICES, so sending index <c>k</c> to
@@ -703,17 +688,19 @@ public static class N64ModelWriter
     {
         return new Vector3((sbyte)vertex.R, (sbyte)vertex.G, (sbyte)vertex.B) / 127f;
     }
+
+    /// <summary>
+    ///     Everything one conversion needs that does not vary per triangle:
+    ///     the shell it is placed against, the material cache, the raw-unit
+    ///     scale, the ROM's light rig, the coplanar-overlay assignments, the
+    ///     semi-transparent lift, and the selected matrix binding plan.
+    /// </summary>
+    private readonly record struct EmitContext(
+        PsxMeshFile Shell,
+        N64MaterialCache Materials,
+        float Scale,
+        N64LightRig? Rig,
+        IReadOnlyDictionary<N64TriangleInstanceKey, N64CoplanarOverlayAssignment> Overlays,
+        N64SemiTransparentLift? Lift,
+        N64GeometryBindingPlan Binding);
 }
-
-
-/// <summary>
-///     Carried into the export so a caller can tell an N64 bundle's rig-only
-///     state from a genuinely empty model.
-/// </summary>
-public sealed record N64ModelRenderMetadata(
-    uint? RenderBankId,
-    int RenderBankBytes,
-    int ObjectCount,
-    bool GeometryDecoded,
-    int TexturedFaces = 0,
-    int UntexturedFaces = 0) : NativeRenderMetadata("n64Model");

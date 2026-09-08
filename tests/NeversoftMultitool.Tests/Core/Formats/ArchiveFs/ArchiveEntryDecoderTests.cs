@@ -15,10 +15,9 @@ public sealed class ArchiveEntryDecoderTests
         string formatName)
     {
         var stored = Compress(type, "AB"u8);
-        var entry = CreateCompressedEntry(stored.Length, size: 3);
+        var entry = CreateCompressedEntry(stored.Length, 3);
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => ArchiveEntryDecoder.Decode(type, entry, stored));
+        var exception = Assert.Throws<InvalidDataException>(() => ArchiveEntryDecoder.Decode(type, entry, stored));
 
         Assert.Equal(
             $"Decompressed {formatName} entry is shorter than its declared size of 3 bytes.",
@@ -33,10 +32,9 @@ public sealed class ArchiveEntryDecoderTests
         ArchiveAssetType type)
     {
         var stored = Compress(type, "ABC"u8);
-        var entry = CreateCompressedEntry(stored.Length, size: 2);
+        var entry = CreateCompressedEntry(stored.Length, 2);
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => ArchiveEntryDecoder.Decode(type, entry, stored));
+        var exception = Assert.Throws<InvalidDataException>(() => ArchiveEntryDecoder.Decode(type, entry, stored));
 
         Assert.Contains("exceeds its declared size of 2 bytes", exception.Message);
     }
@@ -48,7 +46,7 @@ public sealed class ArchiveEntryDecoderTests
         ArchiveAssetType type)
     {
         var stored = Compress(type, "ABC"u8);
-        var entry = CreateCompressedEntry(stored.Length, size: 3);
+        var entry = CreateCompressedEntry(stored.Length, 3);
 
         var decoded = ArchiveEntryDecoder.Decode(type, entry, stored);
 
@@ -66,7 +64,7 @@ public sealed class ArchiveEntryDecoderTests
         compressed.CopyTo(stored, 0);
         stored[^2] = 0xDE;
         stored[^1] = 0xAD;
-        var entry = CreateCompressedEntry(stored.Length, size: 3);
+        var entry = CreateCompressedEntry(stored.Length, 3);
 
         var decoded = ArchiveEntryDecoder.Decode(type, entry, stored);
 
@@ -89,8 +87,8 @@ public sealed class ArchiveEntryDecoderTests
         using var output = new MemoryStream();
         using (Stream compressor = type switch
                {
-                   ArchiveAssetType.Pkr => new ZLibStream(output, CompressionLevel.SmallestSize, leaveOpen: true),
-                   ArchiveAssetType.Zip => new DeflateStream(output, CompressionLevel.SmallestSize, leaveOpen: true),
+                   ArchiveAssetType.Pkr => new ZLibStream(output, CompressionLevel.SmallestSize, true),
+                   ArchiveAssetType.Zip => new DeflateStream(output, CompressionLevel.SmallestSize, true),
                    _ => throw new ArgumentOutOfRangeException(nameof(type))
                })
         {

@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.Formats.Texture;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
@@ -28,8 +27,11 @@ public sealed class Thps4J2meSpriteFile
         var (width, height) = GetCellSize(stem);
         return Parse(source.ReadBytes(), Companion(stem + ".seq"), Companion(stem + ".png"), width, height);
 
-        byte[] Companion(string name) => source.TryReadCompanion(name)
-            ?? throw new InvalidDataException($"THPS4 J2ME companion {name} is missing.");
+        byte[] Companion(string name)
+        {
+            return source.TryReadCompanion(name)
+                   ?? throw new InvalidDataException($"THPS4 J2ME companion {name} is missing.");
+        }
     }
 
     public static (int Width, int Height) GetCellSize(string stem)
@@ -58,7 +60,8 @@ public sealed class Thps4J2meSpriteFile
         if (cellWidth is <= 0 or > 2048 || cellHeight is <= 0 or > 2048)
             throw new ArgumentOutOfRangeException(nameof(cellWidth), "Sprite cell dimensions must be within 1..2048.");
         if (box.Length == 0 || box[0] == 0 || box.Length != 1 + 4 * box[0])
-            throw new InvalidDataException($"THPS4 BOX length is {box.Length}; expected {(box.Length == 0 ? 1 : 1 + 4 * box[0])}. Source bytes are not repaired.");
+            throw new InvalidDataException(
+                $"THPS4 BOX length is {box.Length}; expected {(box.Length == 0 ? 1 : 1 + 4 * box[0])}. Source bytes are not repaired.");
         var image = StandardImageFile.Parse(png);
         if (!image.Success || image.Textures.Count != 1 || image.Textures[0].Pixels == null)
             throw new InvalidDataException($"THPS4 sprite sheet could not be decoded: {image.ErrorMessage}");
@@ -75,7 +78,8 @@ public sealed class Thps4J2meSpriteFile
             var height = (sbyte)box[offset + 3];
             var sourceX = index * cellWidth;
             if (width <= 0 || height <= 0 || sourceX + width > sheet.Width || height > sheet.Height)
-                throw new InvalidDataException($"THPS4 sprite {index} has invalid signed dimensions or exceeds its PNG.");
+                throw new InvalidDataException(
+                    $"THPS4 sprite {index} has invalid signed dimensions or exceeds its PNG.");
             var pixels = new byte[width * height * 4];
             for (var row = 0; row < height; row++)
                 sheet.Pixels!.AsSpan((row * sheet.Width + sourceX) * 4, width * 4)
@@ -107,8 +111,10 @@ public sealed class Thps4J2meSpriteFile
                     throw new InvalidDataException($"THPS4 sequence {index} refers to invalid sprite {frame}.");
                 frames[tick] = frame;
             }
+
             animations.Add(new Thps4J2meAnimation(index, frames));
         }
+
         if (cursor != seq.Length)
             throw new InvalidDataException("THPS4 SEQ has bytes beyond the loader's final sequence.");
         return new Thps4J2meSpriteFile(cellWidth, cellHeight, starts, sprites, animations);
@@ -141,8 +147,3 @@ public sealed class Thps4J2meSpriteFile
         return pixels;
     }
 }
-
-public sealed record Thps4J2meSprite(int Index, int X, int Y, int Width, int Height, int SourceX,
-    [property: JsonIgnore] byte[] Pixels);
-public sealed record Thps4J2meAnimation(int Index, IReadOnlyList<int> Frames);
-public sealed record Thps4J2meCanvas(int X, int Y, int Width, int Height);

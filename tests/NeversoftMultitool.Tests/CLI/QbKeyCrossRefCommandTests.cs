@@ -19,11 +19,11 @@ public sealed class QbKeyCrossRefCommandTests
             ddmDirectory,
             psxDirectory,
             exportPath,
-            verbose: true,
-            showUnmatched: true,
-            scanArchives: null,
-            scanPsh: null,
-            cancellationToken: new CancellationToken(canceled: true)));
+            true,
+            true,
+            null,
+            null,
+            new CancellationToken(true)));
         Assert.False(File.Exists(exportPath));
         Assert.False(Directory.Exists(outputDirectory));
     }
@@ -42,7 +42,7 @@ public sealed class QbKeyCrossRefCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

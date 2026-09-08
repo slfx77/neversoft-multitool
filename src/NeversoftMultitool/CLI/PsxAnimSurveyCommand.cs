@@ -90,7 +90,7 @@ public static class PsxAnimSurveyCommand
         if (OutputAliasesSource(csvPath, files))
         {
             AnsiConsole.MarkupLine(
-                $"[red]Error:[/] CSV output path resolves to a scanned PSX source: " +
+                "[red]Error:[/] CSV output path resolves to a scanned PSX source: " +
                 Markup.Escape(csvPath));
             return 1;
         }

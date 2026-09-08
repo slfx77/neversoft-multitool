@@ -105,8 +105,7 @@ public sealed class SpuStereoMusicStreamTests
     {
         var data = AppendBytes(BuildStereoFixture(2), appendedBytes, 0xA5);
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => SpuStereoMusicStream.DecodeInterleaved(data));
+        var exception = Assert.Throws<InvalidDataException>(() => SpuStereoMusicStream.DecodeInterleaved(data));
 
         Assert.Equal(
             $"Stereo music {channelName} channel has a 15-byte partial " +

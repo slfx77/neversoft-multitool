@@ -13,7 +13,8 @@ public sealed class FluidSynthMidiRendererTests
     {
         var file = StandardMidiFile.Parse(StandardMidiFileTests.File(0, 480, Convert.FromHexString(hex)));
         using var output = new MemoryStream();
-        Assert.Throws<NotSupportedException>(() => FluidSynthMidiRenderer.Render(file, output, "unused-library", "unused-font"));
+        Assert.Throws<NotSupportedException>(() =>
+            FluidSynthMidiRenderer.Render(file, output, "unused-library", "unused-font"));
         Assert.Empty(output.ToArray());
     }
 
@@ -42,7 +43,8 @@ public sealed class FluidSynthMidiRendererTests
     {
         var file = StandardMidiFile.Parse(StandardMidiFileTests.File(0, 480, Convert.FromHexString("00FF2F00")));
         using var output = new MemoryStream();
-        Assert.Throws<OperationCanceledException>(() => FluidSynthMidiRenderer.Render(file, output, "unused", "unused", token: new CancellationToken(true)));
+        Assert.Throws<OperationCanceledException>(() =>
+            FluidSynthMidiRenderer.Render(file, output, "unused", "unused", token: new CancellationToken(true)));
         Assert.Throws<FileNotFoundException>(() => FluidSynthMidiRenderer.Render(file, output,
             Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "missing-library"), "missing-font"));
         Assert.Empty(output.ToArray());

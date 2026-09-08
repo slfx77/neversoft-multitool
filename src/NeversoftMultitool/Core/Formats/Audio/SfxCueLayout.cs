@@ -30,13 +30,13 @@ internal sealed record SfxCueLayout(
     ///     PS1 / Dreamcast / PC: little-endian, u16 alias at +8, six pad bytes.
     /// </summary>
     public static readonly SfxCueLayout LittleEndian = new(
-        BigEndian: false, PitchOffset: 4, VolumeOffset: 6, AliasOffset: 8, AliasWidth: 2);
+        false, 4, 6, 8, 2);
 
     /// <summary>
     ///     N64: big-endian, alias widened to a u32 at +8, four pad bytes.
     /// </summary>
     public static readonly SfxCueLayout N64 = new(
-        BigEndian: true, PitchOffset: 4, VolumeOffset: 6, AliasOffset: 8, AliasWidth: 4);
+        true, 4, 6, 8, 4);
 
     /// <summary>First byte after the last field — everything beyond is pad.</summary>
     public int PadOffset => AliasOffset + AliasWidth;

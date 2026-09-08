@@ -197,8 +197,8 @@ public static class NgcColFile
 
             var bspRoot = ParseBspNode(
                 data, nodeBase, nodeSize, poolBase, poolElements,
-                record.BspNodeOffset, record.NumFaces, coveredNodes, coveredPoolElements, depth: 0,
-                objectIndex: i);
+                record.BspNodeOffset, record.NumFaces, coveredNodes, coveredPoolElements, 0,
+                i);
 
             objects[i] = new NgcColObject
             {
@@ -367,7 +367,7 @@ public static class NgcColFile
 
     private static int CheckedSectionEnd(int start, int count, int stride, string field)
     {
-        var end = (long)start + (long)count * stride;
+        var end = start + (long)count * stride;
         if (start < 0 || count < 0 || stride < 0 || end > int.MaxValue)
             throw new InvalidDataException($"{field} size overflows the supported in-memory range");
         return (int)end;
@@ -418,6 +418,7 @@ public static class NgcColFile
         {
             throw new InvalidDataException($"{owner}: bounds minimum exceeds maximum");
         }
+
         if (!IsExactOne(min.W) || !IsExactOne(max.W))
             throw new InvalidDataException($"{owner}: bounds W components must both be 1");
     }

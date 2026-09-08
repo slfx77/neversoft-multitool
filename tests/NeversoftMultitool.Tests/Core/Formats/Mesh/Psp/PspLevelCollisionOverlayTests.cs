@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Numerics;
+using System.Text;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -12,8 +14,10 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
 {
     private const string RemixBuild =
         "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
+
     private const string Project8FinalBuild =
         "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
+
     private const string Project8Rev1Build =
         "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
 
@@ -28,8 +32,8 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
             source, source.EntryName, ModelSourceKind.XbxScene));
 
-        var plain = Parse(levelPath!, includeCollisionOverlay: false);
-        var overlaid = Parse(levelPath!, includeCollisionOverlay: true);
+        var plain = Parse(levelPath!, false);
+        var overlaid = Parse(levelPath!, true);
 
         Assert.Empty(plain.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         var overlay = Assert.Single(
@@ -159,8 +163,8 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
             ModelSourceKind.XbxScene,
             TestContext.Current.CancellationToken));
 
-        var plain = Parse(levelPath!, includeCollisionOverlay: false);
-        var overlaid = Parse(levelPath!, includeCollisionOverlay: true);
+        var plain = Parse(levelPath!, false);
+        var overlaid = Parse(levelPath!, true);
         var overlay = Assert.Single(
             overlaid.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         Assert.StartsWith("z_dj.pak.psp::", overlay.CompanionName,
@@ -190,7 +194,7 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
         var (glb, triangles) = ModelExportService.BuildGlbBytes(overlaid);
         Assert.NotNull(glb);
         Assert.Equal(overlaid.TriangleCount, triangles);
-        Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(glb, 0, 4));
+        Assert.Equal("glTF", Encoding.ASCII.GetString(glb, 0, 4));
     }
 
     [CorpusTheory]
@@ -280,7 +284,7 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
                 var data = package.ReadEntry(entry);
                 cancellationToken.ThrowIfCancellationRequested();
                 Assert.True(data.Length >= sizeof(int));
-                Assert.Equal(10, System.Buffers.Binary.BinaryPrimitives
+                Assert.Equal(10, BinaryPrimitives
                     .ReadInt32LittleEndian(data));
                 var collision = ColFile.Parse(data);
                 Assert.Equal(10, collision.Version);
@@ -346,9 +350,11 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
         });
     }
 
-    private static int SkyTriangleCount(ModelDocument document) =>
-        document.Meshes
+    private static int SkyTriangleCount(ModelDocument document)
+    {
+        return document.Meshes
             .Where(static mesh => mesh.Name.StartsWith("sky__", StringComparison.Ordinal))
             .SelectMany(static mesh => mesh.Primitives)
             .Sum(static primitive => primitive.TriangleCount);
+    }
 }

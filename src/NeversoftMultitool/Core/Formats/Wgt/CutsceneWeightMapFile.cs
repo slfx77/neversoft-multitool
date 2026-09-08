@@ -14,6 +14,7 @@ public static class CutsceneWeightMapFile
     private const int WeightBytesPerVertex = WeightsPerVertex * sizeof(float);
     private const int IndexBytesPerVertex = WeightsPerVertex;
     private const int Version1BytesPerVertex = WeightBytesPerVertex + IndexBytesPerVertex;
+
     private const int Version2BytesPerVertex =
         Version2UnknownBytesPerVertex + Version1BytesPerVertex;
 
@@ -45,7 +46,7 @@ public static class CutsceneWeightMapFile
         if (vertexCount < 0)
             throw new InvalidDataException($"WGT vertex count is negative: {vertexCount}");
 
-        var expectedSize = checked((long)HeaderSize + checked((long)vertexCount * serializedBytesPerVertex));
+        var expectedSize = checked(HeaderSize + checked((long)vertexCount * serializedBytesPerVertex));
         if (data.Length != expectedSize)
         {
             throw new InvalidDataException(

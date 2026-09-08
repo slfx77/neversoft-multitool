@@ -188,6 +188,7 @@ public static class Ps2TexCommand
                         $"  {Markup.Escape(filename)}: " +
                         $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]");
                 }
+
                 continue;
             }
 

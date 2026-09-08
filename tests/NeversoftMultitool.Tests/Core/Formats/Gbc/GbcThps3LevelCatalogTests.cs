@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -61,21 +60,31 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
                 Assert.Equal(stream.StoredSha256, Hash(catalog.ReadStoredStream(level.Index, stream.Slot)));
                 Assert.Equal(stream.DecodedSha256, Hash(catalog.ReadDecodedStream(level.Index, stream.Slot)));
                 var stats = source.GetProperty("tokenKinds");
-                int Count(string name) => stats.TryGetProperty(name, out var value) ? value.GetInt32() : 0;
+
+                int Count(string name)
+                {
+                    return stats.TryGetProperty(name, out var value) ? value.GetInt32() : 0;
+                }
+
                 Assert.Equal(Count("literal"), stream.LiteralCount);
                 Assert.Equal(Count("short"), stream.ShortCopyCount);
                 Assert.Equal(Count("long") + Count("extended"), stream.LongCopyCount);
                 Assert.Equal(Count("extended"), stream.ExtendedCopyCount);
                 streamCount++;
             }
+
             CheckDictionary(expected.GetProperty("visualDictionary"), level.VisualDictionary,
                 catalog.ReadVisualDictionary(level.Index));
             CheckDictionary(expected.GetProperty("collisionDictionary"), level.CollisionDictionary,
                 catalog.ReadCollisionDictionary(level.Index));
-            Assert.Equal(expected.GetProperty("palette").GetProperty("sha256").GetString(), Hash(catalog.ReadPalette(level.Index)));
-            Assert.Equal(expected.GetProperty("visualMapSha256").GetString(), Hash(LittleEndian(catalog.ReadVisualMap(level.Index))));
-            Assert.Equal(expected.GetProperty("collisionMapSha256").GetString(), Hash(catalog.ReadCollisionMap(level.Index)));
+            Assert.Equal(expected.GetProperty("palette").GetProperty("sha256").GetString(),
+                Hash(catalog.ReadPalette(level.Index)));
+            Assert.Equal(expected.GetProperty("visualMapSha256").GetString(),
+                Hash(LittleEndian(catalog.ReadVisualMap(level.Index))));
+            Assert.Equal(expected.GetProperty("collisionMapSha256").GetString(),
+                Hash(catalog.ReadCollisionMap(level.Index)));
         }
+
         Assert.Equal(72, streamCount);
         Assert.Equal(992, catalog.ReadCollisionMasks().Length);
         Assert.Equal(64, catalog.ReadCollisionDiagnosticPalette().Length);
@@ -114,8 +123,10 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
                 Assert.Equal(record.GetProperty("yStored").GetInt32(), placement.YStored);
                 count++;
             }
+
             Assert.Contains("D4B7", setup.Applicability);
         }
+
         Assert.Equal(36, count);
     }
 
@@ -129,15 +140,19 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
         var mapHash = Hash(LittleEndian(catalog.ReadVisualMap(1)));
         Array.Fill(rom, (byte)0);
         Array.Fill(catalog.ReadVisualMap(1), (ushort)0);
-        foreach (var bytes in new[] { catalog.ReadVisualDictionary(1), catalog.ReadCollisionDictionary(1),
+        foreach (var bytes in new[]
+                 {
+                     catalog.ReadVisualDictionary(1), catalog.ReadCollisionDictionary(1),
                      catalog.ReadCollisionMap(1), catalog.ReadDescriptor(1), catalog.ReadSetup(1),
-                     catalog.ReadPalette(1), catalog.ReadCollisionMasks(), catalog.ReadCollisionDiagnosticPalette() })
+                     catalog.ReadPalette(1), catalog.ReadCollisionMasks(), catalog.ReadCollisionDiagnosticPalette()
+                 })
             Array.Fill(bytes, (byte)0);
         for (var slot = 0; slot < 8; slot++)
         {
             Array.Fill(catalog.ReadStoredStream(1, slot), (byte)0);
             Array.Fill(catalog.ReadDecodedStream(1, slot), (byte)0);
         }
+
         using var after = catalog.RenderBackground(1);
         Assert.Equal(expected, Hash(Pixels(after)));
         Assert.Equal(mapHash, Hash(LittleEndian(catalog.ReadVisualMap(1))));
@@ -165,19 +180,26 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
         Assert.Throws<OperationCanceledException>(() => catalog.RenderCollisionDiagnostic(0, cancellation.Token));
     }
 
-    private static void CheckDictionary(JsonElement expected, GbcThps3LevelCatalog.DictionarySource dictionary, byte[] data)
+    private static void CheckDictionary(JsonElement expected, GbcThps3LevelCatalog.DictionarySource dictionary,
+        byte[] data)
     {
         Assert.Equal(expected.GetProperty("romOffset").GetInt32(), dictionary.Source.RomOffset);
         Assert.Equal(expected.GetProperty("romEndExclusive").GetInt32(), dictionary.Source.RomEndExclusive);
         Assert.Equal(expected.GetProperty("bytes").GetInt32(), dictionary.Source.Bytes);
         Assert.Equal(expected.GetProperty("sha256").GetString(), Hash(data));
         Assert.Equal(expected.GetProperty("referencedPrefixRecords").GetInt32(), dictionary.ReferencedPrefixRecords);
-        Assert.Equal(expected.GetProperty("referencedDistinctRecords").GetInt32(), dictionary.ReferencedDistinctRecords);
-        Assert.Equal(expected.GetProperty("unreferencedIndicesWithinPrefix").EnumerateArray().Select(value => value.GetInt32()),
+        Assert.Equal(expected.GetProperty("referencedDistinctRecords").GetInt32(),
+            dictionary.ReferencedDistinctRecords);
+        Assert.Equal(
+            expected.GetProperty("unreferencedIndicesWithinPrefix").EnumerateArray().Select(value => value.GetInt32()),
             dictionary.UnreferencedIndicesWithinPrefix);
     }
 
-    private JsonDocument LoadGolden() => JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Levels.json")));
+    private JsonDocument LoadGolden()
+    {
+        return JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Levels.json")));
+    }
+
     private byte[] LoadRom()
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
@@ -200,5 +222,8 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
         return pixels;
     }
 
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 }

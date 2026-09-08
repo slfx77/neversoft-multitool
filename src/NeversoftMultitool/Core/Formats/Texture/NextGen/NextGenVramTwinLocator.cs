@@ -64,8 +64,8 @@ public static class NextGenVramTwinLocator
                 bytes = source.TryReadCompanion(candidateName);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException
-                                       or UnauthorizedAccessException or ArgumentException
-                                       or OverflowException)
+                                           or UnauthorizedAccessException or ArgumentException
+                                           or OverflowException)
             {
                 return null;
             }
@@ -77,8 +77,7 @@ public static class NextGenVramTwinLocator
         if (exactPayloads.Count != 0)
         {
             var first = exactPayloads[0];
-            return exactPayloads.Skip(1).All(
-                candidate => candidate.AsSpan().SequenceEqual(first))
+            return exactPayloads.Skip(1).All(candidate => candidate.AsSpan().SequenceEqual(first))
                 ? first
                 : null;
         }
@@ -127,7 +126,7 @@ public static class NextGenVramTwinLocator
             fullPath = Path.GetFullPath(dictionaryPath);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException
-                                   or PathTooLongException)
+                                       or PathTooLongException)
         {
             return NextGenVramPayloadResolution.Missing;
         }
@@ -150,8 +149,7 @@ public static class NextGenVramTwinLocator
             // deliberately returned so Parse reports truncation; disagreement
             // or an unreadable owner fails closed without content borrowing.
             var (reference, selectedBytes) = exactPayloads[0];
-            if (exactPayloads.Skip(1).Any(
-                    candidate => !candidate.Bytes.AsSpan().SequenceEqual(selectedBytes)))
+            if (exactPayloads.Skip(1).Any(candidate => !candidate.Bytes.AsSpan().SequenceEqual(selectedBytes)))
             {
                 return NextGenVramPayloadResolution.Missing;
             }
@@ -243,7 +241,7 @@ public static class NextGenVramTwinLocator
                 candidates.Add(PayloadReference.ForFile(path, new FileInfo(path).Length));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                       or ArgumentException or NotSupportedException)
+                                           or ArgumentException or NotSupportedException)
             {
                 // Leave unreadable candidates unresolved.
             }
@@ -318,13 +316,13 @@ public static class NextGenVramTwinLocator
                     buckets.Add(fingerprint, bucket);
                 }
 
-                var group = bucket.FirstOrDefault(
-                    candidate => candidate.Metadata.AsSpan().SequenceEqual(metadata));
+                var group = bucket.FirstOrDefault(candidate => candidate.Metadata.AsSpan().SequenceEqual(metadata));
                 if (group == null)
                 {
                     group = new ContentGroupBuilder(metadata, required);
                     bucket.Add(group);
                 }
+
                 group.DescriptorCount++;
 
                 foreach (var candidate in GetExistingExactCandidates(file))
@@ -335,7 +333,7 @@ public static class NextGenVramTwinLocator
                         continue;
                     }
 
-                    group.AddProof(candidate, direct: true);
+                    group.AddProof(candidate, true);
                 }
 
                 if (TryFindExtractedPakOwner(file, out _, out var entryPath,
@@ -348,7 +346,7 @@ public static class NextGenVramTwinLocator
                         out var archiveReference,
                         out _))
                 {
-                    group.AddProof(archiveReference, direct: false);
+                    group.AddProof(archiveReference, false);
                 }
             }
 
@@ -364,8 +362,7 @@ public static class NextGenVramTwinLocator
                     }
 
                     var reference = group.Proofs.First(static proof => proof.Direct).Reference;
-                    if (group.Proofs.Any(
-                            proof => !ReferencesAreByteIdentical(reference, proof.Reference)))
+                    if (group.Proofs.Any(proof => !ReferencesAreByteIdentical(reference, proof.Reference)))
                     {
                         continue;
                     }
@@ -375,6 +372,7 @@ public static class NextGenVramTwinLocator
                         matches = [];
                         entries.Add(fingerprint, matches);
                     }
+
                     matches.Add(new ContentTwinEntry(group.Metadata, reference));
                 }
             }
@@ -382,8 +380,8 @@ public static class NextGenVramTwinLocator
             return new ContentTwinCatalog(entries);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or InvalidDataException
-                                   or OverflowException)
+                                       or ArgumentException or InvalidDataException
+                                       or OverflowException)
         {
             return ContentTwinCatalog.Empty;
         }
@@ -494,7 +492,7 @@ public static class NextGenVramTwinLocator
                 vram.LastWriteTimeUtc.Ticks);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             return null;
         }
@@ -583,11 +581,11 @@ public static class NextGenVramTwinLocator
                     var expectedPayloadName = SwapSuffix(
                         descriptor.Entry.Name, kinds.DescriptorSuffix, kinds.PayloadSuffix);
                     var exactNamed = string.Equals(
-                        expectedPayloadName, payload.Name, StringComparison.OrdinalIgnoreCase)
-                        && string.Equals(
-                            NormalizeDirectory(descriptor.Entry.Directory),
-                            NormalizeDirectory(payload.Directory),
-                            StringComparison.OrdinalIgnoreCase);
+                                         expectedPayloadName, payload.Name, StringComparison.OrdinalIgnoreCase)
+                                     && string.Equals(
+                                         NormalizeDirectory(descriptor.Entry.Directory),
+                                         NormalizeDirectory(payload.Directory),
+                                         StringComparison.OrdinalIgnoreCase);
                     var source = exactNamed
                         ? NextGenVramPayloadSource.ArchiveNamedEntry
                         : NextGenVramPayloadSource.ArchiveIndexedEntry;
@@ -616,8 +614,8 @@ public static class NextGenVramTwinLocator
             return new ArchivePairCatalog(pairs);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or InvalidDataException
-                                   or OverflowException)
+                                       or ArgumentException or InvalidDataException
+                                       or OverflowException)
         {
             return ArchivePairCatalog.Empty;
         }
@@ -665,7 +663,7 @@ public static class NextGenVramTwinLocator
         }
 
         var logicalStem = stem[..offsetUnderscore];
-        var crcStem = NeversoftMultitool.Core.QbKey.QbKey.TryResolve(entry.Crc)
+        var crcStem = QbKey.QbKey.TryResolve(entry.Crc)
                       ?? $"{entry.Crc:X8}";
         if (string.Equals(logicalStem, crcStem, StringComparison.OrdinalIgnoreCase))
             return logicalStem;
@@ -731,7 +729,7 @@ public static class NextGenVramTwinLocator
             var firstBytes = TryReadReference(first);
             var secondBytes = TryReadReference(second);
             return firstBytes != null && secondBytes != null
-                   && firstBytes.AsSpan().SequenceEqual(secondBytes);
+                                      && firstBytes.AsSpan().SequenceEqual(secondBytes);
         }
 
         try
@@ -742,7 +740,7 @@ public static class NextGenVramTwinLocator
             secondStream.Position = second.Offset;
             var firstBuffer = new byte[64 * 1024];
             var secondBuffer = new byte[firstBuffer.Length];
-            long remaining = first.Size;
+            var remaining = first.Size;
             while (remaining > 0)
             {
                 var count = (int)Math.Min(firstBuffer.Length, remaining);
@@ -756,7 +754,7 @@ public static class NextGenVramTwinLocator
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -776,8 +774,8 @@ public static class NextGenVramTwinLocator
             return ReadRange(stream, reference.Offset, checked((int)reference.Size));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException
-                                   or InvalidDataException or OverflowException)
+                                       or ArgumentException or NotSupportedException
+                                       or InvalidDataException or OverflowException)
         {
             return null;
         }
@@ -945,33 +943,5 @@ public static class NextGenVramTwinLocator
 
             return false;
         }
-    }
-}
-
-internal enum NextGenVramPayloadSource
-{
-    None,
-    ExactName,
-    IdenticalDictionary,
-    ArchiveNamedEntry,
-    ArchiveIndexedEntry
-}
-
-internal readonly record struct NextGenVramPayloadResolution(
-    byte[]? Bytes,
-    string? Location,
-    string? FileSystemPath,
-    NextGenVramPayloadSource Source)
-{
-    public static NextGenVramPayloadResolution Missing { get; } = new(
-        null, null, null, NextGenVramPayloadSource.None);
-
-    public static NextGenVramPayloadResolution Success(
-        byte[] bytes,
-        string location,
-        string? fileSystemPath,
-        NextGenVramPayloadSource source)
-    {
-        return new NextGenVramPayloadResolution(bytes, location, fileSystemPath, source);
     }
 }

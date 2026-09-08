@@ -17,8 +17,10 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
             var output = Path.Combine(root, "export");
             Assert.Equal(0, GbcLevelsCommand.Execute(input, output));
             Assert.Equal(228, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
-            using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-levels-manifest.json")));
-            using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Levels.json")));
+            using var manifest =
+                JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-levels-manifest.json")));
+            using var golden =
+                JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Levels.json")));
             var record = manifest.RootElement;
             Assert.Equal(GbcThps3LevelCatalog.SupportedSha256, record.GetProperty("sourceSha256").GetString());
             Assert.Equal(9, record.GetProperty("levels").GetArrayLength());
@@ -32,6 +34,7 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
                 Assert.Equal(artifact.GetProperty("bytes").GetInt32(), bytes.Length);
                 Assert.Equal(artifact.GetProperty("sha256").GetString(), Hash(bytes));
             }
+
             foreach (var raster in record.GetProperty("rasters").EnumerateArray())
             {
                 var expected = golden.RootElement.GetProperty("levels")[raster.GetProperty("levelIndex").GetInt32()];
@@ -42,19 +45,24 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
                 using var image = Image.Load<Rgba32>(bytes);
                 var rgba = new byte[image.Width * image.Height * 4];
                 image.CopyPixelDataTo(rgba);
-                Assert.Equal(expected.GetProperty(collision ? "diagnosticRgbaSha256" : "backgroundRgbaSha256").GetString(), Hash(rgba));
+                Assert.Equal(
+                    expected.GetProperty(collision ? "diagnosticRgbaSha256" : "backgroundRgbaSha256").GetString(),
+                    Hash(rgba));
                 Assert.Equal(raster.GetProperty("rgbaSha256").GetString(), Hash(rgba));
                 Assert.Equal(raster.GetProperty("pngSha256").GetString(), Hash(bytes));
                 Assert.Equal(expected.GetProperty("pixelWidth").GetInt32(), image.Width);
                 Assert.Equal(expected.GetProperty("pixelHeight").GetInt32(), image.Height);
             }
+
             foreach (var level in record.GetProperty("levels").EnumerateArray())
             {
                 var index = level.GetProperty("index").GetInt32();
                 var expected = golden.RootElement.GetProperty("levels")[index];
                 var folder = Path.Combine(output, $"level_{index:D2}");
-                Assert.Equal(expected.GetProperty("visualMapSha256").GetString(), Hash(File.ReadAllBytes(Path.Combine(folder, "visual-map-u16le.bin"))));
-                Assert.Equal(expected.GetProperty("collisionMapSha256").GetString(), Hash(File.ReadAllBytes(Path.Combine(folder, "collision-map-u8.bin"))));
+                Assert.Equal(expected.GetProperty("visualMapSha256").GetString(),
+                    Hash(File.ReadAllBytes(Path.Combine(folder, "visual-map-u16le.bin"))));
+                Assert.Equal(expected.GetProperty("collisionMapSha256").GetString(),
+                    Hash(File.ReadAllBytes(Path.Combine(folder, "collision-map-u8.bin"))));
                 Assert.Equal(expected.GetProperty("visualDictionary").GetProperty("sha256").GetString(),
                     Hash(File.ReadAllBytes(Path.Combine(folder, "visual-dictionary-prefix.bin"))));
                 Assert.Equal(expected.GetProperty("collisionDictionary").GetProperty("sha256").GetString(),
@@ -62,16 +70,21 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
                 Assert.Equal(expected.GetProperty("descriptorHex").GetString(),
                     Convert.ToHexStringLower(File.ReadAllBytes(Path.Combine(folder, "descriptor.bin"))));
                 var setup = level.GetProperty("setup");
-                Assert.Equal(original.AsSpan(setup.GetProperty("romOffset").GetInt32(), setup.GetProperty("bytes").GetInt32()).ToArray(),
+                Assert.Equal(
+                    original.AsSpan(setup.GetProperty("romOffset").GetInt32(), setup.GetProperty("bytes").GetInt32())
+                        .ToArray(),
                     File.ReadAllBytes(Path.Combine(folder, "setup.bin")));
                 foreach (var stream in level.GetProperty("streams").EnumerateArray())
                 {
                     var slot = stream.GetProperty("slot").GetInt32();
                     var reference = expected.GetProperty("streams")[slot];
-                    Assert.Equal(reference.GetProperty("sha256").GetString(), Hash(File.ReadAllBytes(Path.Combine(folder, $"stream_{slot}.stored.bin"))));
-                    Assert.Equal(reference.GetProperty("decodedSha256").GetString(), Hash(File.ReadAllBytes(Path.Combine(folder, $"stream_{slot}.decoded.bin"))));
+                    Assert.Equal(reference.GetProperty("sha256").GetString(),
+                        Hash(File.ReadAllBytes(Path.Combine(folder, $"stream_{slot}.stored.bin"))));
+                    Assert.Equal(reference.GetProperty("decodedSha256").GetString(),
+                        Hash(File.ReadAllBytes(Path.Combine(folder, $"stream_{slot}.decoded.bin"))));
                 }
             }
+
             Assert.Equal(original, File.ReadAllBytes(input));
         });
     }
@@ -122,7 +135,8 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        Assert.Throws<OperationCanceledException>(() => GbcLevelsCommand.Execute("absent.gbc", null, cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            GbcLevelsCommand.Execute("absent.gbc", null, cancellation.Token));
     }
 
     private void WithSource(Action<string, string, byte[]> action)
@@ -152,5 +166,8 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
         }
     }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

@@ -52,7 +52,7 @@ internal static class SkaCompressedParser
         var numQKeysRaw = BitConverter.ToUInt32(data[(off + 4)..]);
         var numTKeysRaw = BitConverter.ToUInt32(data[(off + 8)..]);
         var numCustomKeys = BitConverter.ToUInt32(data[(off + 12)..]);
-        var sizeTablesEnd = (long)sizeTablesOffset + 4L * numBonesRaw;
+        var sizeTablesEnd = sizeTablesOffset + 4L * numBonesRaw;
         if (numBonesRaw > int.MaxValue || numQKeysRaw > int.MaxValue ||
             numTKeysRaw > int.MaxValue || sizeTablesEnd > data.Length)
         {
@@ -111,21 +111,21 @@ internal static class SkaCompressedParser
 
         var qSizeTotal = perBoneQSize.Sum(static size => (long)size);
         var tSizeTotal = perBoneTSize.Sum(static size => (long)size);
-        if (qSizeTotal > qAllocSize || requireExactStreams && qSizeTotal != qAllocSize)
+        if (qSizeTotal > qAllocSize || (requireExactStreams && qSizeTotal != qAllocSize))
         {
             throw new InvalidDataException(
                 $"SKA compressed: Q size table totals {qSizeTotal} bytes, " +
                 $"not compatible with declared allocation {qAllocSize}");
         }
 
-        if (tSizeTotal > tAllocSize || requireExactStreams && tSizeTotal != tAllocSize)
+        if (tSizeTotal > tAllocSize || (requireExactStreams && tSizeTotal != tAllocSize))
         {
             throw new InvalidDataException(
                 $"SKA compressed: T size table totals {tSizeTotal} bytes, " +
                 $"not compatible with declared allocation {tAllocSize}");
         }
 
-        var streamsEnd = (long)off + qAllocSize + tAllocSize;
+        var streamsEnd = off + qAllocSize + tAllocSize;
         if (streamsEnd > data.Length)
         {
             throw new InvalidDataException(
@@ -134,7 +134,7 @@ internal static class SkaCompressedParser
 
         // Q keyframe data blob
         var qDataStart = off;
-        var qDataEnd = (int)((long)off + qAllocSize);
+        var qDataEnd = (int)(off + qAllocSize);
 
         // T keyframe data blob
         var tDataStart = qDataEnd;
@@ -156,7 +156,7 @@ internal static class SkaCompressedParser
             var rotKeys = scalar
                 ? SkaScalarQKeyDecoder.Decode(
                     data, ref qOff, qEnd, compact,
-                    hiResTs: (flags & FlagSeparateQuaternionTimestamps) != 0,
+                    (flags & FlagSeparateQuaternionTimestamps) != 0,
                     compressTable, "SKA scalar", sourceQTicks, sourceQWNegative, sourceQComponents)
                 : SkaCompressedKeyDecoders.DecodeCompressedQKeys(data, ref qOff, qEnd, compressTable);
 
@@ -197,7 +197,7 @@ internal static class SkaCompressedParser
 
         var customKeys = SkaCustomKeyParser.ParseLittleEndianExact(
             data, checked((int)streamsEnd), numCustomKeys, "SKA compressed",
-            allowTerminalAlignmentPadding: !requireExactContainer);
+            !requireExactContainer);
 
         return new SkaAnimation
         {

@@ -28,34 +28,68 @@ public sealed class Thps4J2meSceneFile
 
     private Thps4J2meSceneFile(byte[][] backgrounds, Thps4J2meSpriteFile[] riders,
         IReadOnlyList<Thps4J2meSceneSource> sources)
-    { Backgrounds = backgrounds; Riders = riders; Sources = sources; }
+    {
+        Backgrounds = backgrounds;
+        Riders = riders;
+        Sources = sources;
+    }
 
     private byte[][] Backgrounds { get; }
     private Thps4J2meSpriteFile[] Riders { get; }
     public IReadOnlyList<Thps4J2meSceneSource> Sources { get; }
     public static IReadOnlyList<string> BackgroundNames { get; } = Array.AsReadOnly(new[] { "alc", "cal" });
 
+    public static IReadOnlyList<Thps4J2meDrawSlot> DrawSlots { get; } = Array.AsReadOnly(new[]
+    {
+        new Thps4J2meDrawSlot(0, "tl", "normal rider", "0", "80", "false", "0", "facing=0",
+            "i controller; later anchor includes BOX offsets and (30,39)"),
+        new Thps4J2meDrawSlot(1, "tr", "normal rider", "0", "80", "true", "0", "facing=1",
+            "i controller; later anchor includes BOX offsets and (30,39)"),
+        new Thps4J2meDrawSlot(2, "hl", "HUD", "0", "H-33", "true", "0", "constructor",
+            "HUD placement remains separate from level artwork"),
+        new Thps4J2meDrawSlot(3, "hr", "HUD", "W-88", "H-33", "true", "0", "constructor",
+            "HUD placement remains separate from level artwork"),
+        new Thps4J2meDrawSlot(4, "uib", "UI", "8", "42+17*menuSelection", "false", "0", "runtime menu state",
+            "selection is not inferred"),
+        new Thps4J2meDrawSlot(5, "hb", "balance meter", "(W-34)/2", "(H-14)/2", "false", "0", "runtime balance state",
+            "i controller; constructor coordinates only"),
+        new Thps4J2meDrawSlot(6, "vb", "balance meter", "(W-9)/2", "(H-33)/2", "false", "0", "runtime balance state",
+            "i controller; constructor coordinates only"),
+        new Thps4J2meDrawSlot(7, "sc", "UI", "0", "0", "!THPS4.B", "aY", "runtime mode",
+            "constructor frame and visibility depend on runtime state"),
+        new Thps4J2meDrawSlot(8, "ss<selected+1>l", "special rider", "0", "80", "false", "0", "selected special/facing",
+            "seven special BOX sets are damaged; no repair or animation validity is inferred"),
+        new Thps4J2meDrawSlot(9, "ss<selected+1>r", "special rider", "0", "80", "false", "0", "selected special/facing",
+            "seven special BOX sets are damaged; no repair or animation validity is inferred")
+    });
+
     public static Thps4J2meSceneFile Read(string directory, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (!Directory.Exists(directory)) throw new DirectoryNotFoundException("Expected the THPS4 J2ME Contents directory.");
+        if (!Directory.Exists(directory))
+            throw new DirectoryNotFoundException("Expected the THPS4 J2ME Contents directory.");
         var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in Directory.GetFiles(directory))
             if (!paths.TryAdd(Path.GetFileName(path), path))
                 throw new InvalidDataException("Ambiguous case-insensitive THPS4 resource filename.");
         var sources = new List<Thps4J2meSceneSource>();
+
         byte[] Read(string name)
         {
             token.ThrowIfCancellationRequested();
-            if (!paths.TryGetValue(name, out var path)) throw new FileNotFoundException($"THPS4 scene source {name} is missing.");
-            if (new FileInfo(path).Length > 4 * 1024 * 1024) throw new InvalidDataException("THPS4 scene source exceeds 4 MiB.");
+            if (!paths.TryGetValue(name, out var path))
+                throw new FileNotFoundException($"THPS4 scene source {name} is missing.");
+            if (new FileInfo(path).Length > 4 * 1024 * 1024)
+                throw new InvalidDataException("THPS4 scene source exceeds 4 MiB.");
             var data = File.ReadAllBytes(path);
             sources.Add(new Thps4J2meSceneSource(name, data.Length, Hash(data)));
             return data;
         }
+
         foreach (var (name, hash) in RevisionClasses)
             if (Hash(Read(name)) != hash)
-                throw new NotSupportedException($"THPS4 scene constants have not been verified for this {name} revision.");
+                throw new NotSupportedException(
+                    $"THPS4 scene constants have not been verified for this {name} revision.");
         var backgrounds = BackgroundNames.Select(name => DecodeBackground(Read(name + ".png"))).ToArray();
         var riders = new[] { "tl", "tr" }.Select(stem => Thps4J2meSpriteFile.Parse(
             Read(stem + ".box"), Read(stem + ".seq"), Read(stem + ".png"), 25, 29)).ToArray();
@@ -67,9 +101,13 @@ public sealed class Thps4J2meSceneFile
     {
         token.ThrowIfCancellationRequested();
         if ((uint)sceneIndex >= Backgrounds.Length) throw new ArgumentOutOfRangeException(nameof(sceneIndex));
-        if ((uint)facing >= Riders.Length) throw new ArgumentOutOfRangeException(nameof(facing), "Facing is 0 (left) or 1 (right).");
+        if ((uint)facing >= Riders.Length)
+            throw new ArgumentOutOfRangeException(nameof(facing), "Facing is 0 (left) or 1 (right).");
         var preview = Compose(Backgrounds[sceneIndex], Riders[facing], sequence, step, token);
-        return preview with { SceneIndex = sceneIndex, BackgroundName = BackgroundNames[sceneIndex] + ".png", Facing = facing };
+        return preview with
+        {
+            SceneIndex = sceneIndex, BackgroundName = BackgroundNames[sceneIndex] + ".png", Facing = facing
+        };
     }
 
     internal static byte[] DecodeBackground(byte[] png)
@@ -108,6 +146,7 @@ public sealed class Thps4J2meSceneFile
                 SourceOver(source, composite.AsSpan(offset, 4));
             }
         }
+
         return new Thps4J2meScenePreview(0, "", 1, sequence, step, animation.Frames.ToArray(), sprite.Index,
             sprite.SourceX, sprite.X, sprite.Y, x, y, sprite.Width, sprite.Height,
             (byte[])background.Clone(), rider, composite);
@@ -117,34 +156,22 @@ public sealed class Thps4J2meSceneFile
     {
         var alpha = source[3];
         if (alpha == 0) return;
-        if (alpha == 255) { source.CopyTo(destination); return; }
+        if (alpha == 255)
+        {
+            source.CopyTo(destination);
+            return;
+        }
+
         var denominator = alpha * 255 + destination[3] * (255 - alpha);
         for (var channel = 0; channel < 3; channel++)
             destination[channel] = (byte)((source[channel] * alpha * 255
-                + destination[channel] * destination[3] * (255 - alpha) + denominator / 2) / denominator);
+                                           + destination[channel] * destination[3] * (255 - alpha) + denominator / 2) /
+                                          denominator);
         destination[3] = (byte)((denominator + 127) / 255);
     }
 
-    public static IReadOnlyList<Thps4J2meDrawSlot> DrawSlots { get; } = Array.AsReadOnly(new[]
+    private static string Hash(byte[] data)
     {
-        new Thps4J2meDrawSlot(0, "tl", "normal rider", "0", "80", "false", "0", "facing=0", "i controller; later anchor includes BOX offsets and (30,39)"),
-        new Thps4J2meDrawSlot(1, "tr", "normal rider", "0", "80", "true", "0", "facing=1", "i controller; later anchor includes BOX offsets and (30,39)"),
-        new Thps4J2meDrawSlot(2, "hl", "HUD", "0", "H-33", "true", "0", "constructor", "HUD placement remains separate from level artwork"),
-        new Thps4J2meDrawSlot(3, "hr", "HUD", "W-88", "H-33", "true", "0", "constructor", "HUD placement remains separate from level artwork"),
-        new Thps4J2meDrawSlot(4, "uib", "UI", "8", "42+17*menuSelection", "false", "0", "runtime menu state", "selection is not inferred"),
-        new Thps4J2meDrawSlot(5, "hb", "balance meter", "(W-34)/2", "(H-14)/2", "false", "0", "runtime balance state", "i controller; constructor coordinates only"),
-        new Thps4J2meDrawSlot(6, "vb", "balance meter", "(W-9)/2", "(H-33)/2", "false", "0", "runtime balance state", "i controller; constructor coordinates only"),
-        new Thps4J2meDrawSlot(7, "sc", "UI", "0", "0", "!THPS4.B", "aY", "runtime mode", "constructor frame and visibility depend on runtime state"),
-        new Thps4J2meDrawSlot(8, "ss<selected+1>l", "special rider", "0", "80", "false", "0", "selected special/facing", "seven special BOX sets are damaged; no repair or animation validity is inferred"),
-        new Thps4J2meDrawSlot(9, "ss<selected+1>r", "special rider", "0", "80", "false", "0", "selected special/facing", "seven special BOX sets are damaged; no repair or animation validity is inferred")
-    });
-
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 }
-
-public sealed record Thps4J2meSceneSource(string Name, int Bytes, string Sha256);
-public sealed record Thps4J2meDrawSlot(int Index, string Asset, string Role, string ConstructorX,
-    string ConstructorY, string InitialVisibility, string ConstructorFrame, string Selection, string Notes);
-public sealed record Thps4J2meScenePreview(int SceneIndex, string BackgroundName, int Facing, int Sequence,
-    int Step, IReadOnlyList<int> SequenceFrames, int SpriteIndex, int SourceX, int BoxX, int BoxY,
-    int DrawX, int DrawY, int SpriteWidth, int SpriteHeight, byte[] Background, byte[] Rider, byte[] Composite);

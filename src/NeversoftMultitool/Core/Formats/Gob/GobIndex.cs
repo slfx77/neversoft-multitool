@@ -3,24 +3,9 @@ using System.Buffers.Binary;
 namespace NeversoftMultitool.Core.Formats.Gob;
 
 /// <summary>
-///     One stored chunk of a GOB file. <see cref="NextChunk" /> links the chunks of
-///     a single logical file into a chain terminated by <see cref="GobIndex.ChainEnd" />;
-///     a chunk's bytes may be shared by several chains (Sk8land dedups 11,633 of its
-///     18,540 chunks onto 6,907 distinct blobs).
-/// </summary>
-public readonly record struct GobChunk(uint StoredSize, uint Offset, ushort NextChunk, byte Codec, uint Checksum);
-
-/// <summary>
-///     One logical file. <see cref="NameCrc" /> is the container's only identity — a
-///     CRC-32 of the lowercased name, resolved through <see cref="GobNames" />.
-/// </summary>
-public readonly record struct GobFile(uint NameCrc, uint UncompressedSize, uint FirstChunk);
-
-/// <summary>
 ///     The Vicarious Visions <c>.gfc</c> index that describes a companion <c>.gob</c>
 ///     blob — the container holding essentially all content in the three Tony Hawk
 ///     Nintendo DS carts (American Sk8land, Downhill Jam, Proving Ground).
-///
 ///     Every field is BIG-endian, and the layout consumes the file exactly:
 ///     <code>
 ///     u32 magic = 0x00008008
@@ -32,7 +17,6 @@ public readonly record struct GobFile(uint NameCrc, uint UncompressedSize, uint 
 ///     chunkCount x   u32 checksum         // adler32(stored bytes) SEEDED WITH 0
 ///     fileCount  x { u32 nameCrc, u32 uncompressedSize, u32 firstChunk }
 ///     </code>
-///
 ///     Transcribed from the ARM9 loader, which is uncompressed in all three carts:
 ///     it reads four byte-swapped u32s into its context (<c>+0x10C/+0x110/+0x114</c>,
 ///     Sk8land <c>0x020B87EC</c>-<c>0x020B88E0</c>), seeks past
@@ -42,7 +26,6 @@ public readonly record struct GobFile(uint NameCrc, uint UncompressedSize, uint 
 ///     <c>fileCount * 0x108</c> debug array (a 256-byte name plus two u32s) is read
 ///     only when its pointer is non-null, which it never is in retail — which is
 ///     exactly why the tail is <c>4*chunkCount + 12*fileCount</c> and nothing more.
-///
 ///     Parsing is strict: unknown codecs, non-zero reserved fields, out-of-range
 ///     offsets, and chains that revisit a chunk are all rejected rather than
 ///     garbage-parsed, so a look-alike file errors with a reason instead of

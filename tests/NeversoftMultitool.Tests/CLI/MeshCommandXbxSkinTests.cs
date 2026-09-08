@@ -7,12 +7,16 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
 {
     private const string Thug2XboxBuild =
         "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+
     private const string ThawX360Build =
         "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
+
     private const string P8X360Build =
         "Tony Hawk's Project 8 (2006-11-7, X360 - Final)";
+
     private const string P8Ps3Build =
         "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+
     private const string PgX360Build =
         "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)";
 
@@ -116,7 +120,7 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
             paths.SampleBuildsDir!, "Tony Hawk's Project 8 (2006-11-7, X360 - Final)",
             "DATA", "COMPRESSED", "ZONES", "global.pak", "human.ske.xen");
         Assert.SkipWhen(!File.Exists(skinPath) || !File.Exists(thawSkeletonPath)
-                        || legacySkeletonPath == null || !File.Exists(laterSkeletonPath),
+                                               || legacySkeletonPath == null || !File.Exists(laterSkeletonPath),
             "THAW skin and rejection rigs are unavailable");
 
         using var temp = new TempDirectory();
@@ -148,7 +152,7 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
             "DATA", "COMPRESSED", "PAK", "modelviewer.pak", "anl_pigeon.skin.xen");
         var mdlPath = paths.FindSampleFile(ThawX360Build, "baseball_bat.mdl.mdl.xen");
         Assert.SkipWhen(!File.Exists(thawSkeletonPath) || !File.Exists(laterSkinPath)
-                        || mdlPath == null,
+                                                       || mdlPath == null,
             "Later skin / THAW MDL containment fixtures are unavailable");
 
         using var temp = new TempDirectory();
@@ -206,7 +210,7 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
             paths.SampleBuildsDir!, P8X360Build,
             "DATA", "COMPRESSED", "ZONES", "global.pak", "anl_pigeon.ske.xen");
         Assert.SkipWhen(!File.Exists(skinPath) || !File.Exists(skeletonPath)
-                        || !File.Exists(xenTwin),
+                                               || !File.Exists(xenTwin),
             "Project 8 PS3 skin/VRAM/rig and Xen rejection fixtures are unavailable");
 
         using var temp = new TempDirectory();
@@ -248,7 +252,7 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
             buildRoot, "DATA", "COMPRESSED", "CUTSCENES", "c_c1_ntt_intro_main.pak",
             "cutscene.ske.xen");
         Assert.SkipWhen(!File.Exists(skinPath) || !File.Exists(wrong104)
-                        || !File.Exists(compatible105),
+                                               || !File.Exists(compatible105),
             "Proving Ground live out-of-range fixtures are unavailable");
 
         using var temp = new TempDirectory();
@@ -307,7 +311,7 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

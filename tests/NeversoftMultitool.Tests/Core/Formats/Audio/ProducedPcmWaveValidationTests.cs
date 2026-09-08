@@ -37,7 +37,7 @@ public sealed class ProducedPcmWaveValidationTests
     [InlineData(20)]
     public void CompleteExtraChunksAndPcmFormatExtension_AreAccepted(int formatSize)
     {
-        var bytes = Wave(("JUNK", new byte[9001]), ("fmt ", Format(size: formatSize)),
+        var bytes = Wave(("JUNK", new byte[9001]), ("fmt ", Format(formatSize)),
             ("LIST", "INFO"u8.ToArray()), ("fact", new byte[4]), ("data", new byte[8]),
             ("JUNK", new byte[3]), ("smpl", new byte[36]));
         Assert.True(Validate(bytes)); // No fixed 8 KiB header-probe limit.
@@ -188,7 +188,7 @@ public sealed class ProducedPcmWaveValidationTests
         Array.Resize(ref damaged, damaged.Length - 4);
         SetRiffSize(damaged);
         string? staged = null;
-        AudioPcmTranscoder transcoder = (string inputPath, string outputPath, out string error, CancellationToken token) =>
+        AudioPcmTranscoder transcoder = (inputPath, outputPath, out error, token) =>
         {
             Assert.Equal(input, inputPath);
             Assert.NotEqual(destination, outputPath);
@@ -239,7 +239,7 @@ public sealed class ProducedPcmWaveValidationTests
     private static byte[] Wave(params (string Id, byte[] Data)[] chunks)
     {
         using var output = new MemoryStream();
-        using var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(output, Encoding.ASCII, true);
         writer.Write("RIFF"u8);
         writer.Write(0u);
         writer.Write("WAVE"u8);
@@ -250,18 +250,25 @@ public sealed class ProducedPcmWaveValidationTests
             writer.Write(data);
             if ((data.Length & 1) != 0) writer.Write((byte)0);
         }
+
         var result = output.ToArray();
         SetRiffSize(result);
         return result;
     }
 
-    private static void SetRiffSize(byte[] bytes) =>
+    private static void SetRiffSize(byte[] bytes)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), checked((uint)(bytes.Length - 8)));
+    }
 
     private sealed class TempDirectory : IDisposable
     {
         private readonly CompressedAudioCancellationDirectory _directory = new();
         public string Path => _directory.Path;
-        public void Dispose() => _directory.Dispose();
+
+        public void Dispose()
+        {
+            _directory.Dispose();
+        }
     }
 }

@@ -16,19 +16,18 @@ internal sealed class N64CompressedAnimationBank
     private const int MaxEntries = 4096;
     private const int MaxFrames = 4096;
     private readonly ReadOnlyMemory<byte> _chunk;
-    private readonly uint _chunkTag;
 
     private N64CompressedAnimationBank(
         uint chunkTag,
         ReadOnlyMemory<byte> chunk,
         IReadOnlyList<N64CompressedAnimationEntry> entries)
     {
-        _chunkTag = chunkTag;
+        ChunkTag = chunkTag;
         _chunk = chunk;
         Entries = entries;
     }
 
-    public uint ChunkTag => _chunkTag;
+    public uint ChunkTag { get; }
 
     public IReadOnlyList<N64CompressedAnimationEntry> Entries { get; }
 
@@ -118,7 +117,7 @@ internal sealed class N64CompressedAnimationBank
         if (available <= 0)
             throw new InvalidDataException($"N64 animation {index} has an empty or reversed payload range.");
 
-        if (_chunkTag == PsxMeshFile.HierChunkV1Tag)
+        if (ChunkTag == PsxMeshFile.HierChunkV1Tag)
             return DecodeDirectSlot(index, boneCount, entry, available, oneShot);
 
         // DecompressStream's bit-window reader peeks up to two bytes beyond
@@ -244,8 +243,3 @@ internal sealed class N64CompressedAnimationBank
         return false;
     }
 }
-
-internal readonly record struct N64CompressedAnimationEntry(
-    int PoolOffset,
-    int FrameCount,
-    int TweenFlag);

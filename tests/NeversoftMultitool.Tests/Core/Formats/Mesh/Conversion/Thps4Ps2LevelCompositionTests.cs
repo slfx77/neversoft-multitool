@@ -29,33 +29,36 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
         document.Materials.Add(new RenderMaterial { Name = "level__material" });
         document.Materials.Add(new RenderMaterial { Name = "shell__material" });
         var png = CreatePngBytes();
-        byte[]? ResolveTexture(uint checksum) =>
-            checksum == SharedTextureChecksum ? png : null;
+
+        byte[]? ResolveTexture(uint checksum)
+        {
+            return checksum == SharedTextureChecksum ? png : null;
+        }
 
         Ps2SceneGeometryWriter.PopulatePs2Geom(
             document,
             sky,
             ResolveTexture,
             null,
-            materialStartIndex: 0,
-            namePrefix: "sky__",
-            primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0),
-            textureNamePrefix: "sky__");
+            0,
+            "sky__",
+            new PsxSkyRenderMetadata(LayerIndex: 0),
+            "sky__");
         Ps2SceneGeometryWriter.PopulatePs2Geom(
             document,
             level,
             ResolveTexture,
             null,
-            materialStartIndex: 1,
-            namePrefix: "level__",
+            1,
+            "level__",
             textureNamePrefix: "level__");
         Ps2SceneGeometryWriter.PopulatePs2Geom(
             document,
             shell,
             ResolveTexture,
             null,
-            materialStartIndex: 2,
-            namePrefix: "shell__",
+            2,
+            "shell__",
             textureNamePrefix: "shell__");
 
         Assert.Equal(6, document.TriangleCount);
@@ -110,7 +113,7 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
             var document = Parse(parser, main);
             var composition = Assert.Single(
                 document.NativeMetadata.OfType<Thps4Ps2LevelCompositionMetadata>());
-            Assert.Equal(Path.GetFileName(main), composition.LevelSceneName, ignoreCase: true);
+            Assert.Equal(Path.GetFileName(main), composition.LevelSceneName, true);
             Assert.NotNull(composition.SkySceneName);
 
             var skyMeshes = document.Meshes
@@ -168,7 +171,7 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
 
         var composition = Assert.Single(
             document.NativeMetadata.OfType<Thps4Ps2LevelCompositionMetadata>());
-        Assert.Equal("Hof_Sky.geom.ps2", composition.SkySceneName, ignoreCase: true);
+        Assert.Equal("Hof_Sky.geom.ps2", composition.SkySceneName, true);
         Assert.Equal(31_944, document.TriangleCount);
         var (glb, triangles) = ModelExportService.BuildGlbBytes(document);
         Assert.NotNull(glb);
@@ -324,40 +327,49 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
         return candidates.Length == 1 ? candidates[0] : null;
     }
 
-    private static Ps2GeomScene Scene(uint leafChecksum) => new()
+    private static Ps2GeomScene Scene(uint leafChecksum)
     {
-        Leaves =
+        return new Ps2GeomScene
+        {
+            Leaves =
+            [
+                new Ps2GeomLeaf
+                {
+                    Checksum = leafChecksum,
+                    TextureChecksum = SharedTextureChecksum,
+                    Vertices = TriangleStrip()
+                }
+            ]
+        };
+    }
+
+    private static Ps2Vertex[] TriangleStrip()
+    {
+        return
         [
-            new Ps2GeomLeaf
-            {
-                Checksum = leafChecksum,
-                TextureChecksum = SharedTextureChecksum,
-                Vertices = TriangleStrip()
-            }
-        ]
-    };
+            Vertex(0f, 0f),
+            Vertex(1f, 0f),
+            Vertex(0f, 1f),
+            Vertex(1f, 1f)
+        ];
+    }
 
-    private static Ps2Vertex[] TriangleStrip() =>
-    [
-        Vertex(0f, 0f),
-        Vertex(1f, 0f),
-        Vertex(0f, 1f),
-        Vertex(1f, 1f)
-    ];
-
-    private static Ps2Vertex Vertex(float x, float y) => new(
-        new Vector3(x, y, 0f),
-        Vector3.UnitZ,
-        128,
-        128,
-        128,
-        128,
-        x,
-        y,
-        true,
-        true,
-        true,
-        false);
+    private static Ps2Vertex Vertex(float x, float y)
+    {
+        return new Ps2Vertex(
+            new Vector3(x, y, 0f),
+            Vector3.UnitZ,
+            128,
+            128,
+            128,
+            128,
+            x,
+            y,
+            true,
+            true,
+            true,
+            false);
+    }
 
     private static byte[] CreatePngBytes()
     {
@@ -387,7 +399,7 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
-                    Directory.Delete(Path, recursive: true);
+                    Directory.Delete(Path, true);
             }
             catch
             {

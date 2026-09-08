@@ -1,21 +1,5 @@
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>One scanned asset participating in SFX ownership.</summary>
-internal readonly record struct SfxScanCandidate(
-    int Index,
-    string EntryPath,
-    byte[]? CueData = null);
-
-/// <summary>
-///     The selected bank for one SFX cue sheet. A null bank means the sheet is
-///     unpaired or ambiguous. Alias matches are high-confidence cross-stem
-///     matches; exact-stem and unowned results both leave <see cref="IsAlias" /> false.
-/// </summary>
-internal readonly record struct SfxCueOwnership(
-    int CueIndex,
-    int? BankIndex,
-    bool IsAlias = false);
-
 /// <summary>
 ///     Assigns SFX cue sheets to banks. Unique same-directory, same-stem
 ///     ownership is resolved first (KAT before VAB). Remaining sheets may use

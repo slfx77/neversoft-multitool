@@ -60,8 +60,6 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
         });
     }
 
-    private sealed record ExportedTriangle(Vector3[] Points, Vector3 Normal, bool SemiTransparent);
-
     /// <summary>
     ///     Every exported triangle in world space, tagged with whether its
     ///     material blends. The <c>__st</c> suffix is only attached to materials
@@ -243,7 +241,7 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
     public void ALoneSemiTransparentFace_RisesAlongItsOwnNormal()
     {
         Vector3[] points = [new(0, 0, 0), new(1, 0, 0), new(0, 0, 1)];
-        var lift = N64SemiTransparentLift.Build([Candidate(0, points, semi: true)], magnitude: 0.25f);
+        var lift = N64SemiTransparentLift.Build([Candidate(0, points, true)], 0.25f);
 
         Assert.NotNull(lift);
         var expected = Vector3.Normalize(Vector3.Cross(points[1] - points[0], points[2] - points[0])) * 0.25f;
@@ -268,7 +266,7 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
         Vector3[] tilted = [shared, alsoShared, new(0, 1, -1)];
 
         var lift = N64SemiTransparentLift.Build(
-            [Candidate(0, flat, semi: true), Candidate(1, tilted, semi: true)], magnitude: 0.25f);
+            [Candidate(0, flat, true), Candidate(1, tilted, true)], 0.25f);
         Assert.NotNull(lift);
 
         // Whatever direction each face would have chosen alone, the shared
@@ -290,7 +288,7 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
     public void AnOpaqueModel_BuildsNoLiftAtAll()
     {
         Vector3[] points = [new(0, 0, 0), new(1, 0, 0), new(0, 0, 1)];
-        Assert.Null(N64SemiTransparentLift.Build([Candidate(0, points, semi: false)], magnitude: 0.25f));
+        Assert.Null(N64SemiTransparentLift.Build([Candidate(0, points, false)], 0.25f));
     }
 
     private static N64OverlayCandidateSource Candidate(int index, Vector3[] points, bool semi)
@@ -298,7 +296,9 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
         return new N64OverlayCandidateSource(
             new N64TriangleInstanceKey(0, index),
             points,
-            TextureSlot: 1,
-            FaceFlags: semi ? PsxFaceFlags.SemiTransparent : (ushort)0);
+            1,
+            semi ? PsxFaceFlags.SemiTransparent : (ushort)0);
     }
+
+    private sealed record ExportedTriangle(Vector3[] Points, Vector3 Normal, bool SemiTransparent);
 }

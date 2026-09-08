@@ -301,7 +301,7 @@ public sealed class SfxExtractorTests(TestPaths paths)
         {
             var sfxPath = Path.Combine(tempDir, "demo.sfx");
             var vabPath = Path.Combine(tempDir, "demo.vab");
-            File.WriteAllBytes(sfxPath, SfxTestBuilder.CreateSfx([0], [1], true));
+            File.WriteAllBytes(sfxPath, SfxTestBuilder.CreateSfx([0], [1]));
             File.WriteAllBytes(vabPath, SfxTestBuilder.CreateVab([16, 16]));
 
             var samples = SfxExtractor.EnumerateSamples(sfxPath);

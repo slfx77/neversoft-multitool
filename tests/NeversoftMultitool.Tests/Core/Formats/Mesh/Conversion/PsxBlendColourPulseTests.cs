@@ -1,12 +1,11 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Psx;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -14,6 +13,347 @@ public sealed class PsxBlendColourPulseTests
 {
     private const string ProtoBuild = "Spider-Man (2000-2-18, PSX - Prototype)";
     private const string FinalBuild = "Spider-Man (2000-9-1, PSX - Final)";
+
+    private const string PulseInspectionScript = """
+                                                 import bpy
+                                                 import json
+                                                 import sys
+
+                                                 report_path = sys.argv[sys.argv.index('--') + 1]
+                                                 scene = bpy.context.scene
+                                                 pulse_objects = [
+                                                     item for item in bpy.data.objects
+                                                     if item.get('neversoft_psx_colour_pulse')]
+                                                 obj = next(
+                                                     item for item in pulse_objects
+                                                     if any(material and material.get('neversoft_viewport_blend_hint') == 'additive'
+                                                            for material in item.data.materials))
+                                                 subtractive_obj = next(
+                                                     item for item in pulse_objects
+                                                     if any(material and material.get('neversoft_viewport_blend_hint') == 'subtractive'
+                                                            for material in item.data.materials))
+                                                 attribute = obj.data.attributes['neversoft_psx_colour_pulse_channel']
+                                                 pulse_codes = [int(item.value) for item in attribute.data]
+                                                 corner_codes = [pulse_codes[loop.vertex_index] for loop in obj.data.loops]
+                                                 base_colors = [list(item.color) for item in obj.data.color_attributes['Color'].data]
+
+                                                 def evaluated_colors(target, frame):
+                                                     scene.frame_set(frame)
+                                                     depsgraph = bpy.context.evaluated_depsgraph_get()
+                                                     evaluated = target.evaluated_get(depsgraph)
+                                                     return [list(item.color) for item in evaluated.data.color_attributes['Color'].data]
+
+                                                 material = obj.data.materials[0]
+                                                 principled = next(
+                                                     node for node in material.node_tree.nodes
+                                                     if node.bl_idname == 'ShaderNodeBsdfPrincipled')
+                                                 emission = principled.inputs.get('Emission Color') or principled.inputs.get('Emission')
+                                                 subtractive_material = subtractive_obj.data.materials[0]
+                                                 subtractive_principled = next(
+                                                     node for node in subtractive_material.node_tree.nodes
+                                                     if node.bl_idname == 'ShaderNodeBsdfPrincipled')
+                                                 subtractive_emission = (
+                                                     subtractive_principled.inputs.get('Emission Color') or
+                                                     subtractive_principled.inputs.get('Emission'))
+                                                 subtractive_base = [
+                                                     list(item.color)
+                                                     for item in subtractive_obj.data.color_attributes['Color'].data]
+                                                 group = obj.modifiers[0].node_group
+                                                 timeline = next(node for node in group.nodes if node.label == 'PS1 60 Hz timeline')
+                                                 driver_curve = next(iter(group.animation_data.drivers))
+                                                 pulse_groups = [
+                                                     item for item in bpy.data.node_groups
+                                                     if item.get('neversoft_psx_colour_pulse_signature')]
+                                                 mixed = any(
+                                                     len({corner_codes[index] for index in polygon.loop_indices if corner_codes[index] > 0}) > 1
+                                                     for polygon in obj.data.polygons)
+                                                 effective_fps = float(scene.render.fps) / float(scene.render.fps_base)
+
+                                                 with open(report_path, 'w', encoding='utf-8') as stream:
+                                                     json.dump({
+                                                         'AttributeType': attribute.data_type,
+                                                         'AttributeDomain': attribute.domain,
+                                                         'PulseCodes': pulse_codes,
+                                                         'CornerPulseCodes': corner_codes,
+                                                         'HasMixedChannelFace': mixed,
+                                                         'GroupCount': len(pulse_groups),
+                                                         'ChannelCount': int(group['neversoft_psx_colour_pulse_channels']),
+                                                         'MaterialUsesPulseColor': bool(material.get('neversoft_psx_colour_pulse_material')),
+                                                         'MaterialAlphaLinked': bool(principled.inputs['Alpha'].is_linked),
+                                                         'MaterialEmissionLinked': bool(emission and emission.is_linked),
+                                                         'MaterialRecipe': str(material.get('neversoft_viewport_blend_hint', '')),
+                                                         'MaterialEmissionSourceType': (
+                                                             emission.links[0].from_node.bl_idname if emission and emission.is_linked else ''),
+                                                         'SubtractiveMaterialRecipe': str(
+                                                             subtractive_material.get('neversoft_viewport_blend_hint', '')),
+                                                         'SubtractiveMaterialAlphaLinked': bool(
+                                                             subtractive_principled.inputs['Alpha'].is_linked),
+                                                         'SubtractiveEmissionSourceType': (
+                                                             subtractive_emission.links[0].from_node.bl_idname
+                                                             if subtractive_emission and subtractive_emission.is_linked else ''),
+                                                         'DriverExpression': driver_curve.driver.expression,
+                                                         'EffectiveFramesPerSecond': effective_fps,
+                                                         'BaseColors': base_colors,
+                                                         'FrameOneColors': evaluated_colors(obj, 1),
+                                                         'FrameTwoColors': evaluated_colors(obj, 2),
+                                                         'FrameOneHundredColors': evaluated_colors(obj, 100),
+                                                         'SubtractiveBaseColors': subtractive_base,
+                                                         'SubtractiveFrameOneColors': evaluated_colors(subtractive_obj, 1),
+                                                         'SubtractiveFrameTwoColors': evaluated_colors(subtractive_obj, 2),
+                                                     }, stream)
+                                                 """;
+
+    private const string FpsBaseCreateScript = """
+                                               import bpy
+                                               import importlib.util
+                                               import sys
+
+                                               importer_path, blend_path = sys.argv[sys.argv.index('--') + 1:]
+                                               spec = importlib.util.spec_from_file_location('nmt_import_package', importer_path)
+                                               module = importlib.util.module_from_spec(spec)
+                                               spec.loader.exec_module(module)
+
+                                               scene = bpy.context.scene
+                                               scene.render.fps = 30
+                                               scene.render.fps_base = 1.5
+                                               channels = [{
+                                                   'keys': [(1.0, 0.0, 0.0, 1.0), (0.0, 1.0, 0.0, 1.0)],
+                                                   'intervals': [6, 6],
+                                                   'initial_key': 0,
+                                                   'accumulator': 0,
+                                               }]
+                                               first = module._make_colour_pulse_node_group(channels)
+                                               same = module._make_colour_pulse_node_group(channels)
+                                               scene.render.fps_base = 1.0
+                                               different_fps = module._make_colour_pulse_node_group(channels)
+                                               scene.render.fps_base = 1.5
+                                               different_table = module._make_colour_pulse_node_group([{
+                                                   'keys': [(0.0, 0.0, 1.0, 1.0), (1.0, 1.0, 0.0, 1.0)],
+                                                   'intervals': [6, 6],
+                                                   'initial_key': 0,
+                                                   'accumulator': 0,
+                                               }])
+
+                                               mesh = bpy.data.meshes.new('fps_base_triangle')
+                                               mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+                                               mesh.update()
+                                               module._assign_colors(mesh, [(1.0, 0.0, 0.0, 1.0)] * 3)
+                                               if not module._assign_colour_pulse_attribute(mesh, [1, 1, 1]):
+                                                   raise RuntimeError('failed to assign the POINT pulse attribute')
+                                               obj = bpy.data.objects.new('fps_base_triangle', mesh)
+                                               bpy.context.collection.objects.link(obj)
+                                               modifier = obj.modifiers.new(name='Neversoft PSX Colour Pulses', type='NODES')
+                                               modifier.node_group = first
+                                               obj['neversoft_psx_colour_pulse'] = True
+                                               scene['same_table_reused_one_group'] = bool(first == same)
+                                               scene['different_fps_created_different_group'] = bool(first != different_fps)
+                                               scene['different_table_created_different_group'] = bool(first != different_table)
+                                               scene.frame_set(1)
+                                               bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
+                                               """;
+
+    private const string FpsBaseInspectScript = """
+                                                import bpy
+                                                import json
+                                                import sys
+
+                                                report_path = sys.argv[sys.argv.index('--') + 1]
+                                                scene = bpy.context.scene
+                                                obj = bpy.data.objects['fps_base_triangle']
+
+                                                def first_color(frame):
+                                                    scene.frame_set(frame)
+                                                    depsgraph = bpy.context.evaluated_depsgraph_get()
+                                                    evaluated = obj.evaluated_get(depsgraph)
+                                                    return list(evaluated.data.color_attributes['Color'].data[0].color)
+
+                                                with open(report_path, 'w', encoding='utf-8') as stream:
+                                                    json.dump({
+                                                        'EffectiveFramesPerSecond': float(scene.render.fps) / float(scene.render.fps_base),
+                                                        'FrameOne': first_color(1),
+                                                        'FrameTwo': first_color(2),
+                                                        'SameTableReusedOneGroup': bool(scene['same_table_reused_one_group']),
+                                                        'DifferentFpsCreatedDifferentGroup': bool(scene['different_fps_created_different_group']),
+                                                        'DifferentTableCreatedDifferentGroup': bool(scene['different_table_created_different_group']),
+                                                    }, stream)
+                                                """;
+
+    private const string MalformedInspectionScript = """
+                                                     import bpy
+                                                     import json
+                                                     import sys
+
+                                                     report_path = sys.argv[sys.argv.index('--') + 1]
+                                                     scene = bpy.context.scene
+                                                     objects = sorted(
+                                                         [item for item in bpy.data.objects if item.type == 'MESH'],
+                                                         key=lambda item: item.name)
+                                                     base_colors = [
+                                                         list(color.color)
+                                                         for obj in objects
+                                                         for color in obj.data.color_attributes['Color'].data]
+                                                     scene.frame_set(100)
+                                                     depsgraph = bpy.context.evaluated_depsgraph_get()
+                                                     late_colors = [
+                                                         list(color.color)
+                                                         for obj in objects
+                                                         for color in obj.evaluated_get(depsgraph).data.color_attributes['Color'].data]
+                                                     pulse_attribute_count = sum(
+                                                         1 for obj in objects
+                                                         if obj.data.attributes.get('neversoft_psx_colour_pulse_channel') is not None)
+                                                     pulse_modifier_count = sum(
+                                                         1 for obj in objects for modifier in obj.modifiers
+                                                         if modifier.type == 'NODES' and modifier.node_group and
+                                                            modifier.node_group.get('neversoft_psx_colour_pulse_signature'))
+                                                     material = objects[0].data.materials[0]
+
+                                                     with open(report_path, 'w', encoding='utf-8') as stream:
+                                                         json.dump({
+                                                             'ObjectCount': len(objects),
+                                                             'PulseAttributeCount': pulse_attribute_count,
+                                                             'PulseModifierCount': pulse_modifier_count,
+                                                             'MaterialUsesPulseColor': bool(material.get('neversoft_psx_colour_pulse_material')),
+                                                             'BaseColors': base_colors,
+                                                             'LateColors': late_colors,
+                                                         }, stream)
+                                                     """;
+
+    private const string RealPulseInspectionScript = """
+                                                     import bpy
+                                                     import json
+                                                     import os
+                                                     import sys
+
+                                                     report_path, *blend_paths = sys.argv[sys.argv.index('--') + 1:]
+                                                     reports = []
+                                                     for blend_path in blend_paths:
+                                                         bpy.ops.wm.open_mainfile(filepath=blend_path)
+                                                         scene = bpy.context.scene
+                                                         objects = sorted(
+                                                             [item for item in bpy.data.objects if item.get('neversoft_psx_colour_pulse')],
+                                                             key=lambda item: item.name)
+                                                         groups = [
+                                                             item for item in bpy.data.node_groups
+                                                             if item.get('neversoft_psx_colour_pulse_signature')]
+                                                         if not objects or not groups:
+                                                             raise RuntimeError(f'{blend_path} contains no native pulse graph')
+                                                         group = groups[0]
+
+                                                         has_mixed = False
+                                                         for obj in objects:
+                                                             attribute = obj.data.attributes['neversoft_psx_colour_pulse_channel']
+                                                             point_codes = [int(item.value) for item in attribute.data]
+                                                             corner_codes = [point_codes[loop.vertex_index] for loop in obj.data.loops]
+                                                             if any(
+                                                                     len({corner_codes[index] for index in polygon.loop_indices
+                                                                          if corner_codes[index] > 0}) > 1
+                                                                     for polygon in obj.data.polygons):
+                                                                 has_mixed = True
+                                                                 break
+
+                                                         base = {
+                                                             obj.name: [tuple(item.color) for item in obj.data.color_attributes['Color'].data]
+                                                             for obj in objects
+                                                         }
+
+                                                         def maximum_difference(frame):
+                                                             scene.frame_set(frame)
+                                                             depsgraph = bpy.context.evaluated_depsgraph_get()
+                                                             maximum = 0.0
+                                                             for obj in objects:
+                                                                 evaluated = obj.evaluated_get(depsgraph)
+                                                                 colors = evaluated.data.color_attributes['Color'].data
+                                                                 authored = base[obj.name]
+                                                                 if len(colors) != len(authored):
+                                                                     raise RuntimeError(f'{obj.name} changed Color domain length')
+                                                                 for index, item in enumerate(colors):
+                                                                     maximum = max(
+                                                                         maximum,
+                                                                         *(abs(float(item.color[c]) - authored[index][c]) for c in range(4)))
+                                                             return maximum
+
+                                                         materials = {}
+                                                         for obj in objects:
+                                                             for material in obj.data.materials:
+                                                                 if material is not None:
+                                                                     materials[material.as_pointer()] = material
+                                                         untextured = [
+                                                             material for material in materials.values()
+                                                             if material.get('neversoft_psx_colour_pulse_material') and
+                                                                not any(node.bl_idname == 'ShaderNodeTexImage' for node in material.node_tree.nodes)
+                                                         ]
+                                                         alpha_linked = 0
+                                                         emission_linked = 0
+                                                         for material in untextured:
+                                                             principled = next(
+                                                                 node for node in material.node_tree.nodes
+                                                                 if node.bl_idname == 'ShaderNodeBsdfPrincipled')
+                                                             alpha_linked += int(principled.inputs['Alpha'].is_linked)
+                                                             emission = principled.inputs.get('Emission Color') or principled.inputs.get('Emission')
+                                                             emission_linked += int(bool(emission and emission.is_linked))
+
+                                                         frame_one_difference = maximum_difference(1)
+                                                         later_difference = maximum_difference(10)
+                                                         scene.frame_set(10)
+                                                         depsgraph = bpy.context.evaluated_depsgraph_get()
+                                                         channel_samples = {}
+                                                         has_alpha_only_untextured_change = False
+                                                         untextured_pointers = {material.as_pointer() for material in untextured}
+                                                         for obj in objects:
+                                                             evaluated = obj.evaluated_get(depsgraph)
+                                                             colors = evaluated.data.color_attributes['Color'].data
+                                                             attribute = obj.data.attributes['neversoft_psx_colour_pulse_channel']
+                                                             point_codes = [int(item.value) for item in attribute.data]
+                                                             corner_codes = [point_codes[loop.vertex_index] for loop in obj.data.loops]
+                                                             authored = base[obj.name]
+                                                             object_is_untextured = any(
+                                                                 material and material.as_pointer() in untextured_pointers
+                                                                 for material in obj.data.materials)
+                                                             for index, code in enumerate(corner_codes):
+                                                                 if code > 0 and code not in channel_samples:
+                                                                     channel_samples[code] = [float(value) for value in colors[index].color]
+                                                                 if object_is_untextured:
+                                                                     rgb_difference = max(
+                                                                         abs(float(colors[index].color[c]) - authored[index][c])
+                                                                         for c in range(3))
+                                                                     alpha_difference = abs(float(colors[index].color[3]) - authored[index][3])
+                                                                     if rgb_difference <= 1e-5 and alpha_difference > 1e-5:
+                                                                         has_alpha_only_untextured_change = True
+
+                                                         texture_wibble_objects = sum(
+                                                             1 for obj in objects
+                                                             if obj.data.attributes.get('neversoft_psx_wibble_enabled') is not None or
+                                                                any(material and material.get('neversoft_psx_texture_wibble')
+                                                                    for material in obj.data.materials))
+
+                                                         reports.append({
+                                                             'Name': os.path.splitext(os.path.basename(blend_path))[0],
+                                                             'GroupCount': len(groups),
+                                                             'ChannelCount': int(group['neversoft_psx_colour_pulse_channels']),
+                                                             'GroupNodeCount': len(group.nodes),
+                                                             'PulseObjectCount': len(objects),
+                                                             'HasMixedChannelFace': has_mixed,
+                                                             'TextureWibbleObjectCount': texture_wibble_objects,
+                                                             'UntexturedPulseMaterialCount': len(untextured),
+                                                             'AlphaLinkedMaterialCount': alpha_linked,
+                                                             'EmissionLinkedMaterialCount': emission_linked,
+                                                             'UntexturedPulseRecipes': sorted({
+                                                                 str(material.get('neversoft_viewport_blend_hint', ''))
+                                                                 for material in untextured}),
+                                                             'HasAlphaOnlyUntexturedChange': has_alpha_only_untextured_change,
+                                                             'EffectiveFramesPerSecond': (
+                                                                 float(scene.render.fps) / float(scene.render.fps_base)),
+                                                             'ChannelSamples': [
+                                                                 {'Code': code, 'LaterColor': color}
+                                                                 for code, color in sorted(channel_samples.items())],
+                                                             'FrameOneMaxDifference': frame_one_difference,
+                                                             'LaterMaxDifference': later_difference,
+                                                         })
+
+                                                     with open(report_path, 'w', encoding='utf-8') as stream:
+                                                         json.dump(reports, stream)
+                                                     """;
+
     private readonly TestPaths _paths = new();
 
     [Fact]
@@ -144,6 +484,7 @@ public sealed class PsxBlendColourPulseTests
                     keptCounts[value] = keptCounts.GetValueOrDefault(value) + 1;
             }
         }
+
         var sourceCounts = document.Meshes.SelectMany(static mesh => mesh.Primitives)
             .SelectMany(static primitive => primitive.Vertices)
             .Where(static vertex => vertex.ColourPulseChannel > 0)
@@ -157,14 +498,16 @@ public sealed class PsxBlendColourPulseTests
             .OrderBy(static group => group.Key)
             .Select(group =>
                 $"{group.Key}:vertex={group.First().Color},packetVertex={group.First().PsxPacketColor}," +
-                $"portable0={EvaluateFrameZero(table.Channels[group.Key - 1], portable: true)}," +
-                $"packet0={EvaluateFrameZero(table.Channels[group.Key - 1], portable: false)}");
+                $"portable0={EvaluateFrameZero(table.Channels[group.Key - 1], true)}," +
+                $"packet0={EvaluateFrameZero(table.Channels[group.Key - 1], false)}");
         Assert.True(
             pulsedVertices == 192,
             $"Expected 192 codes; kept {pulsedVertices}. Source=" +
-            string.Join(",", sourceCounts.OrderBy(static pair => pair.Key).Select(static pair => $"{pair.Key}:{pair.Value}")) +
+            string.Join(",",
+                sourceCounts.OrderBy(static pair => pair.Key).Select(static pair => $"{pair.Key}:{pair.Value}")) +
             " Kept=" +
-            string.Join(",", keptCounts.OrderBy(static pair => pair.Key).Select(static pair => $"{pair.Key}:{pair.Value}")) +
+            string.Join(",",
+                keptCounts.OrderBy(static pair => pair.Key).Select(static pair => $"{pair.Key}:{pair.Value}")) +
             " Samples=" + string.Join(";", samples));
     }
 
@@ -247,13 +590,17 @@ public sealed class PsxBlendColourPulseTests
 
         RunBlender(
             helperPath,
-            ["--background", "--factory-startup", "--python-exit-code", "1", "--python", createScript,
-                "--", importerPath, blendPath],
+            [
+                "--background", "--factory-startup", "--python-exit-code", "1", "--python", createScript,
+                "--", importerPath, blendPath
+            ],
             "fps_base graph creation");
         RunBlender(
             helperPath,
-            ["--background", blendPath, "--python-exit-code", "1", "--python", inspectScript,
-                "--", reportPath],
+            [
+                "--background", blendPath, "--python-exit-code", "1", "--python", inspectScript,
+                "--", reportPath
+            ],
             "fps_base saved-graph inspection");
 
         var report = JsonSerializer.Deserialize<FpsBaseReport>(File.ReadAllText(reportPath))!;
@@ -278,8 +625,10 @@ public sealed class PsxBlendColourPulseTests
 
         RunBlenderWithInput(
             helperPath,
-            ["--background", "--factory-startup", "--python-exit-code", "1", "--python", importerPath,
-                "--", "--stdin-zip"],
+            [
+                "--background", "--factory-startup", "--python-exit-code", "1", "--python", importerPath,
+                "--", "--stdin-zip"
+            ],
             package,
             "malformed pulse package import");
 
@@ -394,9 +743,9 @@ public sealed class PsxBlendColourPulseTests
                 return false;
             var expected = Evaluate(item.Channel, firedomeElapsed);
             return Vector4.Distance(
-                       expected,
-                       new Vector4(sample.LaterColor[0], sample.LaterColor[1],
-                           sample.LaterColor[2], sample.LaterColor[3])) <= 2e-5f;
+                expected,
+                new Vector4(sample.LaterColor[0], sample.LaterColor[1],
+                    sample.LaterColor[2], sample.LaterColor[3])) <= 2e-5f;
         });
 
         var l1a4 = reports["l1a4_g"];
@@ -450,8 +799,10 @@ public sealed class PsxBlendColourPulseTests
                 5),
             new(
                 [Vector4.Zero, Vector4.One, Vector4.One],
-                [new Vector4(1f, 1f, 1f, 0.25f), new Vector4(1f, 1f, 1f, 0.8f),
-                    new Vector4(1f, 1f, 1f, 0.1f)],
+                [
+                    new Vector4(1f, 1f, 1f, 0.25f), new Vector4(1f, 1f, 1f, 0.8f),
+                    new Vector4(1f, 1f, 1f, 0.1f)
+                ],
                 [2, 0, 9],
                 0,
                 0),
@@ -507,6 +858,7 @@ public sealed class PsxBlendColourPulseTests
                 ColourPulseChannel = codes[i]
             };
         }
+
         var mesh = new ModelMesh { Name = "two_triangles" };
         mesh.Primitives.Add(new ModelPrimitive
         {
@@ -569,6 +921,7 @@ public sealed class PsxBlendColourPulseTests
                 Indices = [0, 1, 2]
             });
         }
+
         document.Meshes.Add(mesh);
         document.Nodes.Add(new ModelNode { Name = "malformed", MeshIndex = 0 });
         document.NativeMetadata.Add(new PsxColourPulseTableMetadata(channels));
@@ -598,7 +951,7 @@ public sealed class PsxBlendColourPulseTests
         entries[invalidIndexPath] = [99, 99, 99];
         manifest["ColourPulseChannels"]![1]!["PortableKeys"]![0]![0] = "not-a-number";
         primitives[4]!["ColourPulseBuffer"] = 17;
-        entries["manifest.json"] = System.Text.Encoding.UTF8.GetBytes(manifest.ToJsonString());
+        entries["manifest.json"] = Encoding.UTF8.GetBytes(manifest.ToJsonString());
         Assert.True(entries.ContainsKey(missingPath)); // orphaned bytes prove the missing manifest path is decisive.
 
         using var result = new MemoryStream();
@@ -611,11 +964,14 @@ public sealed class PsxBlendColourPulseTests
                 stream.Write(bytes);
             }
         }
+
         return result.ToArray();
     }
 
-    private static ModelVertex PulseVertex(Vector3 position, Vector4 color, int code) =>
-        new(position, Vector3.UnitZ, color, Vector2.Zero) { ColourPulseChannel = code };
+    private static ModelVertex PulseVertex(Vector3 position, Vector4 color, int code)
+    {
+        return new ModelVertex(position, Vector3.UnitZ, color, Vector2.Zero) { ColourPulseChannel = code };
+    }
 
     private static List<float[]> ExpectedLoopColors(
         IReadOnlyList<float[]> baseColors,
@@ -632,13 +988,14 @@ public sealed class PsxBlendColourPulseTests
                 : Evaluate(channels[code - 1], elapsedFrames);
             result.Add([value.X, value.Y, value.Z, value.W]);
         }
+
         return result;
     }
 
     private static Vector4 Evaluate(ModelColourPulseChannel channel, int elapsedFrames)
     {
         var index = (int)channel.InitialKeyIndex;
-        var time = (int)channel.InitialAccumulator + elapsedFrames;
+        var time = channel.InitialAccumulator + elapsedFrames;
         for (var guard = 0; guard < byte.MaxValue; guard++)
         {
             var interval = channel.Intervals[index];
@@ -647,6 +1004,7 @@ public sealed class PsxBlendColourPulseTests
             time -= interval;
             index = (index + 1) % channel.PortableKeys.Count;
         }
+
         var intervalFrames = channel.Intervals[index];
         var amount = intervalFrames == 0 ? 0f : Math.Clamp(time / (float)intervalFrames, 0f, 1f);
         return Vector4.Lerp(
@@ -743,6 +1101,65 @@ public sealed class PsxBlendColourPulseTests
         }
     }
 
+    private static ModelDocument CreateTriangle(
+        IReadOnlyList<Vector4> colors,
+        IReadOnlyList<int> pulseCodes,
+        IReadOnlyList<ModelColourPulseChannel> channels)
+    {
+        var document = new ModelDocument
+        {
+            Name = "psx_colour_pulse",
+            SourceKind = ModelSourceKind.Psx
+        };
+        document.Materials.Add(new RenderMaterial { Name = "pulse__st1", AlphaMode = ModelAlphaMode.Blend });
+        var positions = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY };
+        var vertices = new ModelVertex[3];
+        for (var i = 0; i < vertices.Length; i++)
+        {
+            vertices[i] = new ModelVertex(
+                positions[i],
+                Vector3.UnitZ,
+                colors[i],
+                Vector2.Zero)
+            {
+                ColourPulseChannel = pulseCodes[i]
+            };
+        }
+
+        var mesh = new ModelMesh { Name = "triangle" };
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "triangle",
+            MaterialIndex = 0,
+            Vertices = vertices,
+            Indices = [0, 1, 2]
+        });
+        document.Meshes.Add(mesh);
+        document.Nodes.Add(new ModelNode { Name = "triangle", MeshIndex = 0 });
+        document.NativeMetadata.Add(new PsxColourPulseTableMetadata(channels));
+        return document;
+    }
+
+    private static Vector4 EvaluateFrameZero(ModelColourPulseChannel channel, bool portable)
+    {
+        var index = (int)channel.InitialKeyIndex;
+        var time = (int)channel.InitialAccumulator;
+        for (var guard = 0; guard < byte.MaxValue; guard++)
+        {
+            var interval = channel.Intervals[index];
+            if (interval == 0 || time < interval)
+                break;
+            time -= interval;
+            index = (index + 1) % channel.PortableKeys.Count;
+        }
+
+        var amount = channel.Intervals[index] == 0
+            ? 0f
+            : Math.Clamp(time / (float)channel.Intervals[index], 0f, 1f);
+        var keys = portable ? channel.PortableKeys : channel.PacketKeys;
+        return Vector4.Lerp(keys[index], keys[(index + 1) % keys.Count], amount);
+    }
+
     private sealed record PulseBlendReport(
         string AttributeType,
         string AttributeDomain,
@@ -805,356 +1222,17 @@ public sealed class PsxBlendColourPulseTests
 
     private sealed record RealChannelSample(int Code, float[] LaterColor);
 
-    private const string PulseInspectionScript = """
-        import bpy
-        import json
-        import sys
-
-        report_path = sys.argv[sys.argv.index('--') + 1]
-        scene = bpy.context.scene
-        pulse_objects = [
-            item for item in bpy.data.objects
-            if item.get('neversoft_psx_colour_pulse')]
-        obj = next(
-            item for item in pulse_objects
-            if any(material and material.get('neversoft_viewport_blend_hint') == 'additive'
-                   for material in item.data.materials))
-        subtractive_obj = next(
-            item for item in pulse_objects
-            if any(material and material.get('neversoft_viewport_blend_hint') == 'subtractive'
-                   for material in item.data.materials))
-        attribute = obj.data.attributes['neversoft_psx_colour_pulse_channel']
-        pulse_codes = [int(item.value) for item in attribute.data]
-        corner_codes = [pulse_codes[loop.vertex_index] for loop in obj.data.loops]
-        base_colors = [list(item.color) for item in obj.data.color_attributes['Color'].data]
-
-        def evaluated_colors(target, frame):
-            scene.frame_set(frame)
-            depsgraph = bpy.context.evaluated_depsgraph_get()
-            evaluated = target.evaluated_get(depsgraph)
-            return [list(item.color) for item in evaluated.data.color_attributes['Color'].data]
-
-        material = obj.data.materials[0]
-        principled = next(
-            node for node in material.node_tree.nodes
-            if node.bl_idname == 'ShaderNodeBsdfPrincipled')
-        emission = principled.inputs.get('Emission Color') or principled.inputs.get('Emission')
-        subtractive_material = subtractive_obj.data.materials[0]
-        subtractive_principled = next(
-            node for node in subtractive_material.node_tree.nodes
-            if node.bl_idname == 'ShaderNodeBsdfPrincipled')
-        subtractive_emission = (
-            subtractive_principled.inputs.get('Emission Color') or
-            subtractive_principled.inputs.get('Emission'))
-        subtractive_base = [
-            list(item.color)
-            for item in subtractive_obj.data.color_attributes['Color'].data]
-        group = obj.modifiers[0].node_group
-        timeline = next(node for node in group.nodes if node.label == 'PS1 60 Hz timeline')
-        driver_curve = next(iter(group.animation_data.drivers))
-        pulse_groups = [
-            item for item in bpy.data.node_groups
-            if item.get('neversoft_psx_colour_pulse_signature')]
-        mixed = any(
-            len({corner_codes[index] for index in polygon.loop_indices if corner_codes[index] > 0}) > 1
-            for polygon in obj.data.polygons)
-        effective_fps = float(scene.render.fps) / float(scene.render.fps_base)
-
-        with open(report_path, 'w', encoding='utf-8') as stream:
-            json.dump({
-                'AttributeType': attribute.data_type,
-                'AttributeDomain': attribute.domain,
-                'PulseCodes': pulse_codes,
-                'CornerPulseCodes': corner_codes,
-                'HasMixedChannelFace': mixed,
-                'GroupCount': len(pulse_groups),
-                'ChannelCount': int(group['neversoft_psx_colour_pulse_channels']),
-                'MaterialUsesPulseColor': bool(material.get('neversoft_psx_colour_pulse_material')),
-                'MaterialAlphaLinked': bool(principled.inputs['Alpha'].is_linked),
-                'MaterialEmissionLinked': bool(emission and emission.is_linked),
-                'MaterialRecipe': str(material.get('neversoft_viewport_blend_hint', '')),
-                'MaterialEmissionSourceType': (
-                    emission.links[0].from_node.bl_idname if emission and emission.is_linked else ''),
-                'SubtractiveMaterialRecipe': str(
-                    subtractive_material.get('neversoft_viewport_blend_hint', '')),
-                'SubtractiveMaterialAlphaLinked': bool(
-                    subtractive_principled.inputs['Alpha'].is_linked),
-                'SubtractiveEmissionSourceType': (
-                    subtractive_emission.links[0].from_node.bl_idname
-                    if subtractive_emission and subtractive_emission.is_linked else ''),
-                'DriverExpression': driver_curve.driver.expression,
-                'EffectiveFramesPerSecond': effective_fps,
-                'BaseColors': base_colors,
-                'FrameOneColors': evaluated_colors(obj, 1),
-                'FrameTwoColors': evaluated_colors(obj, 2),
-                'FrameOneHundredColors': evaluated_colors(obj, 100),
-                'SubtractiveBaseColors': subtractive_base,
-                'SubtractiveFrameOneColors': evaluated_colors(subtractive_obj, 1),
-                'SubtractiveFrameTwoColors': evaluated_colors(subtractive_obj, 2),
-            }, stream)
-        """;
-
-    private const string FpsBaseCreateScript = """
-        import bpy
-        import importlib.util
-        import sys
-
-        importer_path, blend_path = sys.argv[sys.argv.index('--') + 1:]
-        spec = importlib.util.spec_from_file_location('nmt_import_package', importer_path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-
-        scene = bpy.context.scene
-        scene.render.fps = 30
-        scene.render.fps_base = 1.5
-        channels = [{
-            'keys': [(1.0, 0.0, 0.0, 1.0), (0.0, 1.0, 0.0, 1.0)],
-            'intervals': [6, 6],
-            'initial_key': 0,
-            'accumulator': 0,
-        }]
-        first = module._make_colour_pulse_node_group(channels)
-        same = module._make_colour_pulse_node_group(channels)
-        scene.render.fps_base = 1.0
-        different_fps = module._make_colour_pulse_node_group(channels)
-        scene.render.fps_base = 1.5
-        different_table = module._make_colour_pulse_node_group([{
-            'keys': [(0.0, 0.0, 1.0, 1.0), (1.0, 1.0, 0.0, 1.0)],
-            'intervals': [6, 6],
-            'initial_key': 0,
-            'accumulator': 0,
-        }])
-
-        mesh = bpy.data.meshes.new('fps_base_triangle')
-        mesh.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
-        mesh.update()
-        module._assign_colors(mesh, [(1.0, 0.0, 0.0, 1.0)] * 3)
-        if not module._assign_colour_pulse_attribute(mesh, [1, 1, 1]):
-            raise RuntimeError('failed to assign the POINT pulse attribute')
-        obj = bpy.data.objects.new('fps_base_triangle', mesh)
-        bpy.context.collection.objects.link(obj)
-        modifier = obj.modifiers.new(name='Neversoft PSX Colour Pulses', type='NODES')
-        modifier.node_group = first
-        obj['neversoft_psx_colour_pulse'] = True
-        scene['same_table_reused_one_group'] = bool(first == same)
-        scene['different_fps_created_different_group'] = bool(first != different_fps)
-        scene['different_table_created_different_group'] = bool(first != different_table)
-        scene.frame_set(1)
-        bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
-        """;
-
-    private const string FpsBaseInspectScript = """
-        import bpy
-        import json
-        import sys
-
-        report_path = sys.argv[sys.argv.index('--') + 1]
-        scene = bpy.context.scene
-        obj = bpy.data.objects['fps_base_triangle']
-
-        def first_color(frame):
-            scene.frame_set(frame)
-            depsgraph = bpy.context.evaluated_depsgraph_get()
-            evaluated = obj.evaluated_get(depsgraph)
-            return list(evaluated.data.color_attributes['Color'].data[0].color)
-
-        with open(report_path, 'w', encoding='utf-8') as stream:
-            json.dump({
-                'EffectiveFramesPerSecond': float(scene.render.fps) / float(scene.render.fps_base),
-                'FrameOne': first_color(1),
-                'FrameTwo': first_color(2),
-                'SameTableReusedOneGroup': bool(scene['same_table_reused_one_group']),
-                'DifferentFpsCreatedDifferentGroup': bool(scene['different_fps_created_different_group']),
-                'DifferentTableCreatedDifferentGroup': bool(scene['different_table_created_different_group']),
-            }, stream)
-        """;
-
-    private const string MalformedInspectionScript = """
-        import bpy
-        import json
-        import sys
-
-        report_path = sys.argv[sys.argv.index('--') + 1]
-        scene = bpy.context.scene
-        objects = sorted(
-            [item for item in bpy.data.objects if item.type == 'MESH'],
-            key=lambda item: item.name)
-        base_colors = [
-            list(color.color)
-            for obj in objects
-            for color in obj.data.color_attributes['Color'].data]
-        scene.frame_set(100)
-        depsgraph = bpy.context.evaluated_depsgraph_get()
-        late_colors = [
-            list(color.color)
-            for obj in objects
-            for color in obj.evaluated_get(depsgraph).data.color_attributes['Color'].data]
-        pulse_attribute_count = sum(
-            1 for obj in objects
-            if obj.data.attributes.get('neversoft_psx_colour_pulse_channel') is not None)
-        pulse_modifier_count = sum(
-            1 for obj in objects for modifier in obj.modifiers
-            if modifier.type == 'NODES' and modifier.node_group and
-               modifier.node_group.get('neversoft_psx_colour_pulse_signature'))
-        material = objects[0].data.materials[0]
-
-        with open(report_path, 'w', encoding='utf-8') as stream:
-            json.dump({
-                'ObjectCount': len(objects),
-                'PulseAttributeCount': pulse_attribute_count,
-                'PulseModifierCount': pulse_modifier_count,
-                'MaterialUsesPulseColor': bool(material.get('neversoft_psx_colour_pulse_material')),
-                'BaseColors': base_colors,
-                'LateColors': late_colors,
-            }, stream)
-        """;
-
-    private const string RealPulseInspectionScript = """
-        import bpy
-        import json
-        import os
-        import sys
-
-        report_path, *blend_paths = sys.argv[sys.argv.index('--') + 1:]
-        reports = []
-        for blend_path in blend_paths:
-            bpy.ops.wm.open_mainfile(filepath=blend_path)
-            scene = bpy.context.scene
-            objects = sorted(
-                [item for item in bpy.data.objects if item.get('neversoft_psx_colour_pulse')],
-                key=lambda item: item.name)
-            groups = [
-                item for item in bpy.data.node_groups
-                if item.get('neversoft_psx_colour_pulse_signature')]
-            if not objects or not groups:
-                raise RuntimeError(f'{blend_path} contains no native pulse graph')
-            group = groups[0]
-
-            has_mixed = False
-            for obj in objects:
-                attribute = obj.data.attributes['neversoft_psx_colour_pulse_channel']
-                point_codes = [int(item.value) for item in attribute.data]
-                corner_codes = [point_codes[loop.vertex_index] for loop in obj.data.loops]
-                if any(
-                        len({corner_codes[index] for index in polygon.loop_indices
-                             if corner_codes[index] > 0}) > 1
-                        for polygon in obj.data.polygons):
-                    has_mixed = True
-                    break
-
-            base = {
-                obj.name: [tuple(item.color) for item in obj.data.color_attributes['Color'].data]
-                for obj in objects
-            }
-
-            def maximum_difference(frame):
-                scene.frame_set(frame)
-                depsgraph = bpy.context.evaluated_depsgraph_get()
-                maximum = 0.0
-                for obj in objects:
-                    evaluated = obj.evaluated_get(depsgraph)
-                    colors = evaluated.data.color_attributes['Color'].data
-                    authored = base[obj.name]
-                    if len(colors) != len(authored):
-                        raise RuntimeError(f'{obj.name} changed Color domain length')
-                    for index, item in enumerate(colors):
-                        maximum = max(
-                            maximum,
-                            *(abs(float(item.color[c]) - authored[index][c]) for c in range(4)))
-                return maximum
-
-            materials = {}
-            for obj in objects:
-                for material in obj.data.materials:
-                    if material is not None:
-                        materials[material.as_pointer()] = material
-            untextured = [
-                material for material in materials.values()
-                if material.get('neversoft_psx_colour_pulse_material') and
-                   not any(node.bl_idname == 'ShaderNodeTexImage' for node in material.node_tree.nodes)
-            ]
-            alpha_linked = 0
-            emission_linked = 0
-            for material in untextured:
-                principled = next(
-                    node for node in material.node_tree.nodes
-                    if node.bl_idname == 'ShaderNodeBsdfPrincipled')
-                alpha_linked += int(principled.inputs['Alpha'].is_linked)
-                emission = principled.inputs.get('Emission Color') or principled.inputs.get('Emission')
-                emission_linked += int(bool(emission and emission.is_linked))
-
-            frame_one_difference = maximum_difference(1)
-            later_difference = maximum_difference(10)
-            scene.frame_set(10)
-            depsgraph = bpy.context.evaluated_depsgraph_get()
-            channel_samples = {}
-            has_alpha_only_untextured_change = False
-            untextured_pointers = {material.as_pointer() for material in untextured}
-            for obj in objects:
-                evaluated = obj.evaluated_get(depsgraph)
-                colors = evaluated.data.color_attributes['Color'].data
-                attribute = obj.data.attributes['neversoft_psx_colour_pulse_channel']
-                point_codes = [int(item.value) for item in attribute.data]
-                corner_codes = [point_codes[loop.vertex_index] for loop in obj.data.loops]
-                authored = base[obj.name]
-                object_is_untextured = any(
-                    material and material.as_pointer() in untextured_pointers
-                    for material in obj.data.materials)
-                for index, code in enumerate(corner_codes):
-                    if code > 0 and code not in channel_samples:
-                        channel_samples[code] = [float(value) for value in colors[index].color]
-                    if object_is_untextured:
-                        rgb_difference = max(
-                            abs(float(colors[index].color[c]) - authored[index][c])
-                            for c in range(3))
-                        alpha_difference = abs(float(colors[index].color[3]) - authored[index][3])
-                        if rgb_difference <= 1e-5 and alpha_difference > 1e-5:
-                            has_alpha_only_untextured_change = True
-
-            texture_wibble_objects = sum(
-                1 for obj in objects
-                if obj.data.attributes.get('neversoft_psx_wibble_enabled') is not None or
-                   any(material and material.get('neversoft_psx_texture_wibble')
-                       for material in obj.data.materials))
-
-            reports.append({
-                'Name': os.path.splitext(os.path.basename(blend_path))[0],
-                'GroupCount': len(groups),
-                'ChannelCount': int(group['neversoft_psx_colour_pulse_channels']),
-                'GroupNodeCount': len(group.nodes),
-                'PulseObjectCount': len(objects),
-                'HasMixedChannelFace': has_mixed,
-                'TextureWibbleObjectCount': texture_wibble_objects,
-                'UntexturedPulseMaterialCount': len(untextured),
-                'AlphaLinkedMaterialCount': alpha_linked,
-                'EmissionLinkedMaterialCount': emission_linked,
-                'UntexturedPulseRecipes': sorted({
-                    str(material.get('neversoft_viewport_blend_hint', ''))
-                    for material in untextured}),
-                'HasAlphaOnlyUntexturedChange': has_alpha_only_untextured_change,
-                'EffectiveFramesPerSecond': (
-                    float(scene.render.fps) / float(scene.render.fps_base)),
-                'ChannelSamples': [
-                    {'Code': code, 'LaterColor': color}
-                    for code, color in sorted(channel_samples.items())],
-                'FrameOneMaxDifference': frame_one_difference,
-                'LaterMaxDifference': later_difference,
-            })
-
-        with open(report_path, 'w', encoding='utf-8') as stream:
-            json.dump(reports, stream)
-        """;
-
     private sealed class TempDirectory : IDisposable
     {
         public TempDirectory()
         {
             var root = System.IO.Path.GetFullPath(new TestPaths().TestOutputDir ??
-                throw new InvalidOperationException("TestOutput is unavailable for retained pulse evidence."));
+                                                  throw new InvalidOperationException(
+                                                      "TestOutput is unavailable for retained pulse evidence."));
             Path = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 root, "psx-pulse-" + Guid.NewGuid().ToString("N")[..8]));
             if (!Path.StartsWith(root.TrimEnd(System.IO.Path.DirectorySeparatorChar,
-                    System.IO.Path.AltDirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar,
+                        System.IO.Path.AltDirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar,
                     StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Pulse evidence path escapes TestOutput.");
             Directory.CreateDirectory(Path);
@@ -1166,62 +1244,5 @@ public sealed class PsxBlendColourPulseTests
         {
             // Retain saved scenes and observer reports for regression diagnosis.
         }
-    }
-
-    private static ModelDocument CreateTriangle(
-        IReadOnlyList<Vector4> colors,
-        IReadOnlyList<int> pulseCodes,
-        IReadOnlyList<ModelColourPulseChannel> channels)
-    {
-        var document = new ModelDocument
-        {
-            Name = "psx_colour_pulse",
-            SourceKind = ModelSourceKind.Psx
-        };
-        document.Materials.Add(new RenderMaterial { Name = "pulse__st1", AlphaMode = ModelAlphaMode.Blend });
-        var positions = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY };
-        var vertices = new ModelVertex[3];
-        for (var i = 0; i < vertices.Length; i++)
-        {
-            vertices[i] = new ModelVertex(
-                positions[i],
-                Vector3.UnitZ,
-                colors[i],
-                Vector2.Zero)
-            {
-                ColourPulseChannel = pulseCodes[i]
-            };
-        }
-        var mesh = new ModelMesh { Name = "triangle" };
-        mesh.Primitives.Add(new ModelPrimitive
-        {
-            Name = "triangle",
-            MaterialIndex = 0,
-            Vertices = vertices,
-            Indices = [0, 1, 2]
-        });
-        document.Meshes.Add(mesh);
-        document.Nodes.Add(new ModelNode { Name = "triangle", MeshIndex = 0 });
-        document.NativeMetadata.Add(new PsxColourPulseTableMetadata(channels));
-        return document;
-    }
-
-    private static Vector4 EvaluateFrameZero(ModelColourPulseChannel channel, bool portable)
-    {
-        var index = (int)channel.InitialKeyIndex;
-        var time = (int)channel.InitialAccumulator;
-        for (var guard = 0; guard < byte.MaxValue; guard++)
-        {
-            var interval = channel.Intervals[index];
-            if (interval == 0 || time < interval)
-                break;
-            time -= interval;
-            index = (index + 1) % channel.PortableKeys.Count;
-        }
-        var amount = channel.Intervals[index] == 0
-            ? 0f
-            : Math.Clamp(time / (float)channel.Intervals[index], 0f, 1f);
-        var keys = portable ? channel.PortableKeys : channel.PacketKeys;
-        return Vector4.Lerp(keys[index], keys[(index + 1) % keys.Count], amount);
     }
 }

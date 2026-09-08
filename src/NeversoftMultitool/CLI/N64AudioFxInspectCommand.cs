@@ -49,8 +49,10 @@ public static class N64AudioFxInspectCommand
     internal static int Execute(
         string input,
         string? pointerPath,
-        string jsonPath) =>
-        Execute(input, pointerPath, jsonPath, CancellationToken.None);
+        string jsonPath)
+    {
+        return Execute(input, pointerPath, jsonPath, CancellationToken.None);
+    }
 
     internal static int Execute(
         string input,
@@ -92,20 +94,24 @@ public static class N64AudioFxInspectCommand
             return 0;
         }
         catch (Exception ex) when (ex is InvalidDataException
-                                      or IOException
-                                      or UnauthorizedAccessException
-                                      or ArgumentException
-                                      or NotSupportedException)
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
     }
 
-    internal static N64SoundToolsFxInputSources ResolveSources(string input, string? pointerPath) =>
-        N64SoundToolsFxInputResolver.Resolve(input, pointerPath);
+    internal static N64SoundToolsFxInputSources ResolveSources(string input, string? pointerPath)
+    {
+        return N64SoundToolsFxInputResolver.Resolve(input, pointerPath);
+    }
 
     internal static N64SoundToolsFxInputSources SelectCarvedSources(
-        IReadOnlyList<N64AssetCarver.CarvedAsset> assets) =>
-        N64SoundToolsFxInputResolver.SelectCarvedSources(assets);
+        IReadOnlyList<N64AssetCarver.CarvedAsset> assets)
+    {
+        return N64SoundToolsFxInputResolver.SelectCarvedSources(assets);
+    }
 }

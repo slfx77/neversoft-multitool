@@ -1,4 +1,3 @@
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -36,7 +35,8 @@ public sealed class GbaThps4RiderTexturePageTests(TestPaths paths)
             Enumerable.Range(0, 7).Select(part => GbaThps4RiderTexturePage.PaletteBase(rom!, part)));
 
         // Parts 0-5 end exactly where the OBJ palette does.
-        Assert.Equal(256, GbaThps4RiderTexturePage.PaletteBase(rom!, 5) + GbaThps4RiderTexturePage.PaletteSizes(rom!)[5]);
+        Assert.Equal(256,
+            GbaThps4RiderTexturePage.PaletteBase(rom!, 5) + GbaThps4RiderTexturePage.PaletteSizes(rom!)[5]);
 
         Assert.Equal(
             [12, 14, 15, 27, 4, 5, 6, 15, 36],
@@ -124,8 +124,10 @@ public sealed class GbaThps4RiderTexturePageTests(TestPaths paths)
         Assert.NotNull(page);
         Assert.Equal([0, 1, 2, 3, 5], page!.Value.Parts.Select(p => p.PartId).Order());
 
-        static double Coverage(GbaRiderPage page, (int X, int Y)[] texels) =>
-            texels.Count(t => page.Indices[t.Y * GbaRiderPage.Size + t.X] != 0) / (double)texels.Length;
+        static double Coverage(GbaRiderPage page, (int X, int Y)[] texels)
+        {
+            return texels.Count(t => page.Indices[t.Y * GbaRiderPage.Size + t.X] != 0) / (double)texels.Length;
+        }
 
         var full = Coverage(page.Value, texels);
         Assert.InRange(full, 0.97, 1.0);

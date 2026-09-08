@@ -16,10 +16,12 @@ public static class ThugGameMidletSpriteRenderer
             right = Math.Max(right, sprite.Width - sprite.OriginX);
             bottom = Math.Max(bottom, sprite.Height - sprite.OriginY);
         }
+
         return new ThugAnimationCanvas(left, top, right - left, bottom - top);
     }
 
-    public static byte[] RenderStep(ThugGameMidletSpriteFile file, ThugGameMidletAnimationStep step, ThugAnimationCanvas canvas)
+    public static byte[] RenderStep(ThugGameMidletSpriteFile file, ThugGameMidletAnimationStep step,
+        ThugAnimationCanvas canvas)
     {
         if (canvas.Width <= 0 || canvas.Height <= 0 || (long)canvas.Width * canvas.Height > 1024 * 1024)
             throw new InvalidDataException("THUG GameMIDlet animation canvas exceeds one megapixel.");

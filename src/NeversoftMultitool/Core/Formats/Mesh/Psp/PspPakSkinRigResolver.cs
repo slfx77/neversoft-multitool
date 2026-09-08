@@ -27,18 +27,6 @@ internal static class PspPakSkinRigResolver
     private static readonly uint ModelKey = Key("model");
     private static readonly uint BannerProfileKey = Key("profile_GO_SchoolBanner");
 
-    internal sealed record Binding(
-        uint SkinNameChecksum, string SkinEntryName, long SkinOffset, long SkinSize,
-        uint SkeletonNameChecksum, string SkeletonEntryName, long SkeletonOffset, long SkeletonSize);
-
-    internal sealed record PreparedBinding(Binding Ownership, Ps2Skeleton Skeleton);
-
-    internal sealed record Map(
-        ArchiveAssetBackend SourceBackend, string ContainerPath,
-        IReadOnlyList<Binding> Bindings, int SkinEntryCount);
-
-    internal readonly record struct Declaration(uint SkinKey, uint SkeletonKey);
-
     internal static bool TryRead(ArchiveAssetBackend backend, out Map? map)
     {
         ArgumentNullException.ThrowIfNull(backend);
@@ -46,7 +34,8 @@ internal static class PspPakSkinRigResolver
         try
         {
             if (backend.Type != ArchiveAssetType.Pak || backend.FileSystem.NestingDepth != 0
-                || !backend.ArchivePath.EndsWith(".pak.psp", StringComparison.OrdinalIgnoreCase))
+                                                     || !backend.ArchivePath.EndsWith(".pak.psp",
+                                                         StringComparison.OrdinalIgnoreCase))
                 return false;
 
             var path = Path.GetFullPath(backend.ArchivePath);
@@ -59,7 +48,7 @@ internal static class PspPakSkinRigResolver
             if (TryGetCutsceneManifestPath(path, out var manifestPath))
             {
                 if (!TryReadQb(backend, manifestPath!, ScriptType, out var qb)
-                    || !TryReadDeclarations(qb!, bannerProfile: false, out declarations))
+                    || !TryReadDeclarations(qb!, false, out declarations))
                     return false;
             }
             else if (TryGetSchoolDatapRoot(path, out var datapRoot))
@@ -76,7 +65,7 @@ internal static class PspPakSkinRigResolver
                 {
                     if (global.Type != ArchiveAssetType.Pak
                         || !TryReadQb(global, "scripts/profile_levelobj.qb.psp", QbType, out var qb)
-                        || !TryReadDeclarations(qb!, bannerProfile: true, out declarations))
+                        || !TryReadDeclarations(qb!, true, out declarations))
                         return false;
                 }
                 finally
@@ -138,8 +127,10 @@ internal static class PspPakSkinRigResolver
                 return false;
             var ownership = matches[0];
             var rigs = backend.Entries.Where(entry => entry.PakTypeHash == SkeletonType
-                && Matches(entry, ownership.SkeletonNameChecksum, ownership.SkeletonEntryName,
-                    ownership.SkeletonOffset, ownership.SkeletonSize)).Take(2).ToArray();
+                                                      && Matches(entry, ownership.SkeletonNameChecksum,
+                                                          ownership.SkeletonEntryName,
+                                                          ownership.SkeletonOffset, ownership.SkeletonSize)).Take(2)
+                .ToArray();
             if (rigs.Length != 1)
                 return false;
 
@@ -149,7 +140,7 @@ internal static class PspPakSkinRigResolver
                 return false;
             var skeleton = ThawSkeletonFile.Parse(bytes);
             if (!PspCutSkinRigResolver.HasCompleteCompatibleJointRange(mesh, skeleton.Bones.Length)
-                || !XbxGeometryWriter.CanEmitExplicitSkin(mesh.Scene, skeleton, coordinateScale: 1f))
+                || !XbxGeometryWriter.CanEmitExplicitSkin(mesh.Scene, skeleton, 1f))
                 return false;
             prepared = new PreparedBinding(ownership, skeleton);
             return true;
@@ -160,27 +151,30 @@ internal static class PspPakSkinRigResolver
         }
     }
 
-    private static bool Matches(ArchiveEntry entry, uint key, string name, long offset, long size) =>
-        entry.PakAssetChecksum == key && entry.Offset == offset && entry.Size == size
-        && string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase);
+    private static bool Matches(ArchiveEntry entry, uint key, string name, long offset, long size)
+    {
+        return entry.PakAssetChecksum == key && entry.Offset == offset && entry.Size == size
+               && string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool TryReadQb(
         ArchiveAssetBackend backend, string relativePath, uint expectedType, out QbFile? qb)
     {
         qb = null;
         var entries = backend.Entries.Where(entry =>
-            entry.FullName.Replace('\\', '/').Equals(relativePath, StringComparison.OrdinalIgnoreCase))
+                entry.FullName.Replace('\\', '/').Equals(relativePath, StringComparison.OrdinalIgnoreCase))
             .Take(2).ToArray();
         if (entries.Length != 1 || entries[0].PakTypeHash != expectedType)
             return false;
         var bytes = backend.ReadEntryBytes(entries[0]);
         if (bytes.LongLength != entries[0].Size || bytes.Length < 28
-            || !QbSectionParser.IsSectionedQb(bytes)
-            || BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4)) != bytes.Length)
+                                                || !QbSectionParser.IsSectionedQb(bytes)
+                                                || BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4)) !=
+                                                bytes.Length)
             return false;
         qb = QbFile.Parse(bytes, entries[0].FullName);
         return qb.Tokens.Count > 0 && qb.Tokens[^1].Type == QbTokenType.EndOfFile
-            && qb.Tokens[^1].Offset == bytes.Length;
+                                   && qb.Tokens[^1].Offset == bytes.Length;
     }
 
     // Token-based rather than decompiled-text matching: only literal, direct
@@ -190,7 +184,7 @@ internal static class PspPakSkinRigResolver
     {
         declarations = [];
         var globals = qb.Items.Where(item => item.Kind == QbItemKind.Global
-            && (!bannerProfile || item.NameChecksum == BannerProfileKey)).ToArray();
+                                             && (!bannerProfile || item.NameChecksum == BannerProfileKey)).ToArray();
         if (bannerProfile && globals.Length != 1)
             return false;
         var manifestCount = 0;
@@ -198,8 +192,8 @@ internal static class PspPakSkinRigResolver
         {
             var index = item.StartTokenIndex;
             if (index < 0 || index + 2 >= qb.Tokens.Count
-                || qb.Tokens[index].Type != QbTokenType.Name
-                || qb.Tokens[index + 1].Type != QbTokenType.Equals)
+                          || qb.Tokens[index].Type != QbTokenType.Name
+                          || qb.Tokens[index + 1].Type != QbTokenType.Equals)
                 return false;
             if (qb.Tokens[index + 2].Type != QbTokenType.StartStruct)
             {
@@ -207,11 +201,12 @@ internal static class PspPakSkinRigResolver
                     return false;
                 continue;
             }
+
             if (!TryReadFields(qb.Tokens, index + 2, out var fields))
                 return false;
             if (bannerProfile)
             {
-                if (!TryReadEdge(qb.Tokens, fields, ModelKey, relativeModel: true, out var edge))
+                if (!TryReadEdge(qb.Tokens, fields, ModelKey, true, out var edge))
                     return false;
                 declarations.Add(edge);
             }
@@ -227,14 +222,15 @@ internal static class PspPakSkinRigResolver
                         current++;
                         continue;
                     }
+
                     if (!TryReadFields(qb.Tokens, current, out var objectFields)
                         || !TryValueEnd(qb.Tokens, current, out var end))
                         return false;
                     current = end + 1;
                     var supportedType = objectFields.TryGetValue(TypeKey, out var type)
-                        && type.Start == type.End && qb.Tokens[type.Start].Type == QbTokenType.Name
-                        && (qb.Tokens[type.Start].NameChecksum == Key("InternalSkinnedModel")
-                            || qb.Tokens[type.Start].NameChecksum == Key("InternalSkinnedHead"));
+                                        && type.Start == type.End && qb.Tokens[type.Start].Type == QbTokenType.Name
+                                        && (qb.Tokens[type.Start].NameChecksum == Key("InternalSkinnedModel")
+                                            || qb.Tokens[type.Start].NameChecksum == Key("InternalSkinnedHead"));
                     if (!supportedType)
                     {
                         // A conflicting unsupported object must not disappear
@@ -242,19 +238,22 @@ internal static class PspPakSkinRigResolver
                         if (objectFields.ContainsKey(ExternalModelKey))
                         {
                             if (!TryReadModelKey(qb.Tokens, objectFields, ExternalModelKey,
-                                    relativeModel: false, out var modelKey))
+                                    false, out var modelKey))
                                 return false;
                             declarations.Add(new Declaration(modelKey, 0));
                         }
+
                         continue;
                     }
+
                     if (!TryReadEdge(qb.Tokens, objectFields, ExternalModelKey,
-                            relativeModel: false, out var edge))
+                            false, out var edge))
                         return false;
                     declarations.Add(edge);
                 }
             }
         }
+
         return bannerProfile || manifestCount == 1;
     }
 
@@ -277,20 +276,20 @@ internal static class PspPakSkinRigResolver
     {
         skinKey = 0;
         if (!fields.TryGetValue(modelField, out var model) || model.Start != model.End
-            || tokens[model.Start].Type != QbTokenType.String)
+                                                           || tokens[model.Start].Type != QbTokenType.String)
             return false;
         var path = tokens[model.Start].StringValue?.Replace('/', '\\');
         if (string.IsNullOrEmpty(path) || path.Length > 512
-            || path.Split('\\').Any(segment => segment.Length == 0 || segment is "." or "..")
-            || path.Any(character => char.IsControl(character) || character is ':' or '*' or '?' or '"')
-            || !path.EndsWith(".skin", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("models\\", StringComparison.OrdinalIgnoreCase) == relativeModel)
+                                       || path.Split('\\').Any(segment => segment.Length == 0 || segment is "." or "..")
+                                       || path.Any(character =>
+                                           char.IsControl(character) || character is ':' or '*' or '?' or '"')
+                                       || !path.EndsWith(".skin", StringComparison.OrdinalIgnoreCase)
+                                       || path.StartsWith("models\\", StringComparison.OrdinalIgnoreCase) ==
+                                       relativeModel)
             return false;
         skinKey = Key(relativeModel ? "models\\" + path : path);
         return skinKey != 0;
     }
-
-    private readonly record struct ValueRange(int Start, int End);
 
     private static bool TryReadFields(
         IReadOnlyList<QbToken> tokens, int start, out Dictionary<uint, ValueRange> fields)
@@ -306,13 +305,15 @@ internal static class PspPakSkinRigResolver
                 index++;
                 continue;
             }
+
             if (index + 2 >= end || tokens[index].Type != QbTokenType.Name
-                || tokens[index + 1].Type != QbTokenType.Equals
-                || !TryValueEnd(tokens, index + 2, out var valueEnd) || valueEnd >= end
-                || !fields.TryAdd(tokens[index].NameChecksum, new ValueRange(index + 2, valueEnd)))
+                                 || tokens[index + 1].Type != QbTokenType.Equals
+                                 || !TryValueEnd(tokens, index + 2, out var valueEnd) || valueEnd >= end
+                                 || !fields.TryAdd(tokens[index].NameChecksum, new ValueRange(index + 2, valueEnd)))
                 return false;
             index = valueEnd + 1;
         }
+
         return true;
     }
 
@@ -351,11 +352,14 @@ internal static class PspPakSkinRigResolver
             else if (type is QbTokenType.EndOfFile or QbTokenType.KeywordScript or QbTokenType.KeywordEndScript)
                 return false;
         }
+
         return false;
     }
 
-    private static bool IsSeparator(QbTokenType type) =>
-        type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber or QbTokenType.Comma;
+    private static bool IsSeparator(QbTokenType type)
+    {
+        return type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber or QbTokenType.Comma;
+    }
 
     private static bool TryGetCutsceneManifestPath(string path, out string? relativePath)
     {
@@ -381,10 +385,10 @@ internal static class PspPakSkinRigResolver
         var worlds = zones?.Parent;
         var datap = worlds?.Parent;
         if (datap == null || !datap.Name.Equals("datap", StringComparison.OrdinalIgnoreCase)
-            || !worlds!.Name.Equals("worlds", StringComparison.OrdinalIgnoreCase)
-            || !zones!.Name.Equals("worldzones", StringComparison.OrdinalIgnoreCase)
-            || !owner.Name.Equals("z_inschool", StringComparison.OrdinalIgnoreCase)
-            || !Path.GetFileName(path).Equals("z_inschool.pak.psp", StringComparison.OrdinalIgnoreCase))
+                          || !worlds!.Name.Equals("worlds", StringComparison.OrdinalIgnoreCase)
+                          || !zones!.Name.Equals("worldzones", StringComparison.OrdinalIgnoreCase)
+                          || !owner.Name.Equals("z_inschool", StringComparison.OrdinalIgnoreCase)
+                          || !Path.GetFileName(path).Equals("z_inschool.pak.psp", StringComparison.OrdinalIgnoreCase))
             return false;
         datapRoot = datap.FullName;
         return true;
@@ -401,14 +405,43 @@ internal static class PspPakSkinRigResolver
                 return null;
             current = matches[0];
         }
+
         var files = Directory.EnumerateFiles(current).Where(path =>
             Path.GetFileName(path).Equals(fileName, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
         return files.Length == 1 ? files[0] : null;
     }
 
-    private static uint Key(string text) => QbChecksum.HashLower(text);
+    private static uint Key(string text)
+    {
+        return QbChecksum.HashLower(text);
+    }
 
-    private static bool IsReadFailure(Exception ex) => ex is IOException or UnauthorizedAccessException
-        or InvalidDataException or ArgumentException or OverflowException or IndexOutOfRangeException
-        or ObjectDisposedException or NotSupportedException;
+    private static bool IsReadFailure(Exception ex)
+    {
+        return ex is IOException or UnauthorizedAccessException
+            or InvalidDataException or ArgumentException or OverflowException or IndexOutOfRangeException
+            or ObjectDisposedException or NotSupportedException;
+    }
+
+    internal sealed record Binding(
+        uint SkinNameChecksum,
+        string SkinEntryName,
+        long SkinOffset,
+        long SkinSize,
+        uint SkeletonNameChecksum,
+        string SkeletonEntryName,
+        long SkeletonOffset,
+        long SkeletonSize);
+
+    internal sealed record PreparedBinding(Binding Ownership, Ps2Skeleton Skeleton);
+
+    internal sealed record Map(
+        ArchiveAssetBackend SourceBackend,
+        string ContainerPath,
+        IReadOnlyList<Binding> Bindings,
+        int SkinEntryCount);
+
+    internal readonly record struct Declaration(uint SkinKey, uint SkeletonKey);
+
+    private readonly record struct ValueRange(int Start, int End);
 }

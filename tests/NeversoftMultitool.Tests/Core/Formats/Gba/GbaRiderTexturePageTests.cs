@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -44,9 +43,9 @@ public sealed class GbaRiderTexturePageTests(TestPaths paths)
         // No two rectangles overlap, and together they cover the page.
         var cover = new int[GbaRiderPage.Size * GbaRiderPage.Size];
         foreach (var (x, y, w, h, _) in layout)
-        for (var j = 0; j < h; j++)
-        for (var i = 0; i < w; i++)
-            cover[(y + j) * GbaRiderPage.Size + x + i]++;
+            for (var j = 0; j < h; j++)
+            for (var i = 0; i < w; i++)
+                cover[(y + j) * GbaRiderPage.Size + x + i]++;
         Assert.All(cover, c => Assert.True(c <= 1, "the layout should not overlap itself"));
         Assert.Equal(GbaRiderPage.Size * GbaRiderPage.Size, cover.Count(c => c == 1));
 

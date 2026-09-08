@@ -1,7 +1,6 @@
 using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mobile;
 using Spectre.Console;
@@ -10,28 +9,35 @@ namespace NeversoftMultitool.CLI;
 
 public static class ThawGraphCommand
 {
-
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "THAW J2ME game.0 with every numeric companion alongside it" };
+        var input = new Argument<string>("input")
+            { Description = "THAW J2ME game.0 with every numeric companion alongside it" };
         var output = new Option<string>("-o", "--output")
         {
             Description = "Output directory for original members, graph provenance and supported PNG/media payloads",
             DefaultValueFactory = _ => "TestOutput/thaw-graph"
         };
-        var resolve = new Option<bool>("--resolve") { Description = "Resolve exact external root tables using the adjacent audited i.class profile" };
+        var resolve = new Option<bool>("--resolve")
+            { Description = "Resolve exact external root tables using the adjacent audited i.class profile" };
         var language = new Option<int>("--language-code")
         {
             Description = "Native language selector 3–8 for resolved tables (7 selects members 10/11)",
             DefaultValueFactory = _ => 7
         };
-        var command = new Command("thaw-graph", "Export supported THAW J2ME graphs and retain explicit unresolved-member reports");
-        command.Arguments.Add(input); command.Options.Add(output); command.Options.Add(resolve); command.Options.Add(language);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token, result.GetValue(resolve), result.GetValue(language))));
+        var command = new Command("thaw-graph",
+            "Export supported THAW J2ME graphs and retain explicit unresolved-member reports");
+        command.Arguments.Add(input);
+        command.Options.Add(output);
+        command.Options.Add(resolve);
+        command.Options.Add(language);
+        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
+            token, result.GetValue(resolve), result.GetValue(language))));
         return command;
     }
 
-    internal static int Execute(string input, string output, CancellationToken token = default, bool resolve = false, int languageCode = 7)
+    internal static int Execute(string input, string output, CancellationToken token = default, bool resolve = false,
+        int languageCode = 7)
     {
         try
         {
@@ -41,12 +47,15 @@ public static class ThawGraphCommand
             var joined = JamdatArchive.ReadData(input);
             var entries = JamdatArchive.GetFileList(joined);
             if (!resolve && languageCode != 7) throw new ArgumentException("--language-code requires --resolve.");
-            var resolved = resolve ? ThawGraphBundleFile.Parse(joined,
-                ReadLoader(Path.Combine(Path.GetDirectoryName(input)!, "i.class")), languageCode, token) : null;
+            var resolved = resolve
+                ? ThawGraphBundleFile.Parse(joined,
+                    ReadLoader(Path.Combine(Path.GetDirectoryName(input)!, "i.class")), languageCode, token)
+                : null;
             var summaries = new List<ThawGraphMemberSummary>();
             var outputs = new List<(string Path, Action<string> Write)>();
             long jsonBytes = 0, pixels = 0, pngBytes = 0, integerElements = 0;
-            var images = 0; var media = 0;
+            var images = 0;
+            var media = 0;
             for (var index = 0; index < entries.Count; index++)
             {
                 token.ThrowIfCancellationRequested();
@@ -71,22 +80,29 @@ public static class ThawGraphCommand
                         if (node.Png != null)
                         {
                             pixels += (long)node.Width * node.Height;
-                            if (pixels > 16 * 1024 * 1024) throw new InvalidDataException("THAW graph batch exceeds sixteen megapixels.");
+                            if (pixels > 16 * 1024 * 1024)
+                                throw new InvalidDataException("THAW graph batch exceeds sixteen megapixels.");
                             pngBytes += node.Png.Length;
-                            if (pngBytes > 64 * 1024 * 1024) throw new InvalidDataException("THAW graph PNG output exceeds 64 MiB.");
-                            name = $"node_{node.Index:D5}.png"; data = node.Png; images++;
+                            if (pngBytes > 64 * 1024 * 1024)
+                                throw new InvalidDataException("THAW graph PNG output exceeds 64 MiB.");
+                            name = $"node_{node.Index:D5}.png";
+                            data = node.Png;
+                            images++;
                         }
                         else if (node.Bytes != null)
                         {
                             var extension = node.PayloadKind == "SMF MIDI" ? ".mid" : ".bin";
-                            name = $"node_{node.Index:D5}{extension}"; data = node.Bytes;
+                            name = $"node_{node.Index:D5}{extension}";
+                            data = node.Bytes;
                             if (node.Type == 12) media++;
                         }
+
                         if (name == null || data == null) continue;
                         files.Add(node.Index, name);
                         outputs.Add((Path.Combine(directory, name), path => File.WriteAllBytes(path, data)));
                     }
                 }
+
                 var summary = new ThawGraphMemberSummary(index, entry.Offset, entry.Size,
                     Convert.ToHexStringLower(SHA256.HashData(bytes)), graph.Complete,
                     graph.UnsupportedReason, graph.DeclaredRoots, graph.DeclaredNodes,
@@ -97,16 +113,26 @@ public static class ThawGraphCommand
                         "Offsets are relative to this original member. Null member IDs mean this member; external bindings name an explicit member and its local allocation slot. Ordered external tables list root bindings separately from allocated nodes. Ordered references retain their serialized tags. Dependency metadata is not resolved member identity. Raw byte strings and media payloads remain exact; SMF recognition validates header/track container bounds, not MIDI event playback. No scene, sprite timing or gameplay behavior is inferred."),
                     ThawGraphJsonContext.Default.ThawGraphMemberManifest));
             }
+
             PlanJson(Path.Combine(output, "bundle.json"), JsonSerializer.SerializeToUtf8Bytes(
                 new ThawGraphBundleManifest(input, Convert.ToHexStringLower(SHA256.HashData(joined)), joined.Length,
-                    summaries, "Every original member is preserved. Assets are emitted only for graphs whose root/node counts and EOF close exactly. Unsupported members are listed explicitly; graph closure is partial engine support and does not imply scene or animation rendering.",
+                    summaries,
+                    "Every original member is preserved. Assets are emitted only for graphs whose root/node counts and EOF close exactly. Unsupported members are listed explicitly; graph closure is partial engine support and does not imply scene or animation rendering.",
                     resolved?.Profile, resolved?.LoaderSha256, resolved?.LanguageCode, resolved?.ResourceKeys),
                 ThawGraphJsonContext.Default.ThawGraphBundleManifest));
-            foreach (var item in outputs) { token.ThrowIfCancellationRequested(); sources.RejectAliases(item.Path); }
-            foreach (var item in outputs) SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
+            foreach (var item in outputs)
+            {
+                token.ThrowIfCancellationRequested();
+                sources.RejectAliases(item.Path);
+            }
+
+            foreach (var item in outputs)
+                SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
             var supported = summaries.Count(item => item.Complete);
-            AnsiConsole.MarkupLine($"Exported [green]{supported}[/]/{entries.Count} complete THAW graphs, [green]{images}[/] PNGs and [green]{media}[/] media payloads. Preserved all members; [yellow]{entries.Count - supported}[/] unresolved members are recorded in bundle.json.");
+            AnsiConsole.MarkupLine(
+                $"Exported [green]{supported}[/]/{entries.Count} complete THAW graphs, [green]{images}[/] PNGs and [green]{media}[/] media payloads. Preserved all members; [yellow]{entries.Count - supported}[/] unresolved members are recorded in bundle.json.");
             return 0;
+
             void PlanJson(string path, byte[] json)
             {
                 jsonBytes += json.Length;
@@ -114,8 +140,12 @@ public static class ThawGraphCommand
                 outputs.Add((path, temporary => File.WriteAllBytes(temporary, json)));
             }
         }
-        catch (OperationCanceledException) { return 1; }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or OverflowException)
+        catch (OperationCanceledException)
+        {
+            return 1;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
+                                       or ArgumentException or NotSupportedException or OverflowException)
         {
             AnsiConsole.MarkupLine($"[red]THAW graph export failed:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -126,25 +156,9 @@ public static class ThawGraphCommand
     {
         using var stream = File.OpenRead(path);
         if (stream.Length > 1024 * 1024) throw new InvalidDataException("THAW loader class exceeds one MiB.");
-        var data = new byte[checked((int)stream.Length)]; stream.ReadExactly(data);
+        var data = new byte[checked((int)stream.Length)];
+        stream.ReadExactly(data);
         if (stream.ReadByte() != -1) throw new InvalidDataException("THAW loader class changed while reading.");
         return data;
     }
-}
-
-internal sealed record ThawGraphMemberSummary(int Index, long Offset, long Size, string Sha256, bool Complete,
-    string? UnsupportedReason, int DeclaredRoots, int DeclaredNodes, string OriginalFile, string GraphFile);
-
-internal sealed record ThawGraphMemberManifest(ThawGraphMemberSummary Member, ThawGraphFile Graph,
-    IReadOnlyDictionary<int, string> NodeFiles, string Limitations);
-
-internal sealed record ThawGraphBundleManifest(string Source, string JoinedSha256, int JoinedBytes,
-    IReadOnlyList<ThawGraphMemberSummary> Members, string Limitations,
-    string? Profile = null, string? LoaderSha256 = null, int? LanguageCode = null, IReadOnlyList<int?>? ResourceKeys = null);
-
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(ThawGraphMemberManifest))]
-[JsonSerializable(typeof(ThawGraphBundleManifest))]
-internal sealed partial class ThawGraphJsonContext : JsonSerializerContext
-{
 }

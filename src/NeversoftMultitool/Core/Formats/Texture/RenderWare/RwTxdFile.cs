@@ -48,7 +48,7 @@ public static class RwTxdFile
             if (type != RW_TEX_DICT)
                 return Ps2TexResult.Fail($"Not an RW TexDict (got 0x{type:X4})");
 
-            var dictEndLong = (long)offset + size;
+            var dictEndLong = offset + size;
             if (dictEndLong > data.Length)
                 return Ps2TexResult.Fail("RW TexDict chunk exceeds file bounds.");
             var dictEnd = (int)dictEndLong;

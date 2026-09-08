@@ -6,8 +6,8 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 /// <summary>Central-directory JAR backend; serialized entry reads keep ZipArchive thread-safe.</summary>
 internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
 {
-    private readonly Lock _gate = new();
     private readonly ZipArchive _archive;
+    private readonly Lock _gate = new();
     private bool _disposed;
 
     private JarArchiveFileSystem(ZipArchive archive, string displayPath, string containerPath,
@@ -17,12 +17,16 @@ internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
         _archive = archive;
     }
 
-    internal static JarArchiveFileSystem Open(string path) =>
-        Open(File.OpenRead(path), path, path, 0, null);
+    internal static JarArchiveFileSystem Open(string path)
+    {
+        return Open(File.OpenRead(path), path, path, 0, null);
+    }
 
     internal static JarArchiveFileSystem Open(byte[] data, string displayPath, string containerPath,
-        int depth, IArchiveFileSystem? parent) =>
-        Open(new MemoryStream(data, false), displayPath, containerPath, depth, parent);
+        int depth, IArchiveFileSystem? parent)
+    {
+        return Open(new MemoryStream(data, false), displayPath, containerPath, depth, parent);
+    }
 
     private static JarArchiveFileSystem Open(Stream stream, string displayPath, string containerPath,
         int depth, IArchiveFileSystem? parent)

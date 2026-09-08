@@ -20,7 +20,7 @@ public sealed class PsxAnimSurveyCommandTests
         var result = PsxAnimSurveyCommand.Execute(
             input,
             output,
-            verbose: true,
+            true,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
@@ -41,7 +41,7 @@ public sealed class PsxAnimSurveyCommandTests
         var result = PsxAnimSurveyCommand.Execute(
             input,
             outputAlias,
-            verbose: true,
+            true,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result);
@@ -62,7 +62,7 @@ public sealed class PsxAnimSurveyCommandTests
         Assert.Throws<OperationCanceledException>(() => PsxAnimSurveyCommand.Execute(
             input,
             output,
-            verbose: true,
+            true,
             cancellation.Token));
         Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
         Assert.False(File.Exists(output));
@@ -82,7 +82,7 @@ public sealed class PsxAnimSurveyCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

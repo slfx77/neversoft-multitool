@@ -168,14 +168,20 @@ public sealed record N64SoundToolsFxBank(
             waveTableOffset);
     }
 
-    private static uint ReadUInt32(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
+    private static uint ReadUInt32(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
+    }
 
-    private static int ReadInt32(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadInt32BigEndian(data[offset..]);
+    private static int ReadInt32(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadInt32BigEndian(data[offset..]);
+    }
 
-    private static ushort ReadUInt16(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+    private static ushort ReadUInt16(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
+    }
 
     private static void Require(bool condition, string message)
     {
@@ -192,13 +198,3 @@ public sealed record N64SoundToolsFxBank(
         int ComponentDataOffset,
         int WaveTableOffset);
 }
-
-public sealed record N64SoundToolsFxComponent(
-    int Index,
-    int FxDataOffset,
-    int DefaultPriority,
-    IReadOnlyList<byte> OpaqueData);
-
-public sealed record N64SoundToolsLocalWaveBinding(
-    int LocalWaveIndex,
-    ushort PointerWaveIndex);

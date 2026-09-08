@@ -46,12 +46,12 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             var ownership = Assert.Single(
                 document.NativeMetadata.OfType<Thug2Ps2LevelCompositionMetadata>());
             Assert.Equal(main.Composition!.ManifestEntry.StructureName, ownership.StructureName);
-            Assert.Equal(Path.GetFileName(main.Path), ownership.LevelSceneName, ignoreCase: true);
+            Assert.Equal(Path.GetFileName(main.Path), ownership.LevelSceneName, true);
             Assert.Equal(main.Composition.IsNetworkVariant, ownership.IsNetworkVariant);
             Assert.Equal(
                 Path.GetFileName(main.Composition.SkyScenePath),
                 ownership.SkySceneName,
-                ignoreCase: true);
+                true);
             Assert.DoesNotContain("_net.geom.ps2", ownership.SkySceneName,
                 StringComparison.OrdinalIgnoreCase);
 
@@ -117,6 +117,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                     documentLevelBoundMaterialCount++;
                 }
             }
+
             Assert.True(documentSkyBoundMaterialCount > 0);
             Assert.True(documentLevelBoundMaterialCount > 0);
 
@@ -181,11 +182,11 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                 Assert.Equal(
                     Path.GetFileName(main.Composition.LevelScenePath),
                     ownership.LevelSceneName,
-                    ignoreCase: true);
+                    true);
                 Assert.Equal(
                     Path.GetFileName(main.Composition.SkyScenePath),
                     ownership.SkySceneName,
-                    ignoreCase: true);
+                    true);
                 Assert.Equal(main.Composition.IsNetworkVariant, ownership.IsNetworkVariant);
 
                 var skyMeshes = document.Meshes
@@ -237,7 +238,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
     public void Corpus_NormalAndNetworkVariantsExportWithOneUnsuffixedSkyOwner()
     {
         var normalPath = FindLevelScene("tr");
-        var networkPath = FindLevelScene("tr", isNetworkVariant: true);
+        var networkPath = FindLevelScene("tr", true);
         Assert.SkipWhen(normalPath == null || networkPath == null,
             "THUG2 PS2 training normal and network GEOMs are not both available");
 
@@ -250,8 +251,8 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             network.NativeMetadata.OfType<Thug2Ps2LevelCompositionMetadata>());
         Assert.False(normalOwnership.IsNetworkVariant);
         Assert.True(networkOwnership.IsNetworkVariant);
-        Assert.Equal("tr_sky.geom.ps2", normalOwnership.SkySceneName, ignoreCase: true);
-        Assert.Equal(normalOwnership.SkySceneName, networkOwnership.SkySceneName, ignoreCase: true);
+        Assert.Equal("tr_sky.geom.ps2", normalOwnership.SkySceneName, true);
+        Assert.Equal(normalOwnership.SkySceneName, networkOwnership.SkySceneName, true);
 
         var (normalGlb, normalTriangles) = ModelExportService.BuildGlbBytes(normal);
         var (networkGlb, networkTriangles) = ModelExportService.BuildGlbBytes(network);
@@ -416,12 +417,18 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
         return Directory.Exists(root) ? root : null;
     }
 
-    private string? FindShippingManifest() => FindUniqueCanonicalFile(
-        "levels.qb", "/DATAP/scripts/game/levels.qb");
+    private string? FindShippingManifest()
+    {
+        return FindUniqueCanonicalFile(
+            "levels.qb", "/DATAP/scripts/game/levels.qb");
+    }
 
-    private string? FindShippingMenuManifest() => FindUniqueCanonicalFile(
-        "gamemenu_levelselect.qb",
-        "/DATAP/scripts/game/menu/gamemenu_levelselect.qb");
+    private string? FindShippingMenuManifest()
+    {
+        return FindUniqueCanonicalFile(
+            "gamemenu_levelselect.qb",
+            "/DATAP/scripts/game/menu/gamemenu_levelselect.qb");
+    }
 
     private string? FindUniqueCanonicalFile(string fileName, string canonicalSuffix)
     {
@@ -433,11 +440,15 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
         return candidates.Length == 1 ? candidates[0] : null;
     }
 
-    private string? FindLevelScene(string stem, bool isNetworkVariant = false) =>
-        FindLevelAsset(stem, isNetworkVariant, SceneSuffix);
+    private string? FindLevelScene(string stem, bool isNetworkVariant = false)
+    {
+        return FindLevelAsset(stem, isNetworkVariant, SceneSuffix);
+    }
 
-    private string? FindLevelTexture(string stem, bool isNetworkVariant = false) =>
-        FindLevelAsset(stem, isNetworkVariant, TextureSuffix);
+    private string? FindLevelTexture(string stem, bool isNetworkVariant = false)
+    {
+        return FindLevelAsset(stem, isNetworkVariant, TextureSuffix);
+    }
 
     private string? FindLevelAsset(
         string stem,
@@ -462,11 +473,13 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
         return Path.Combine(datapRoot.FullName, "levels");
     }
 
-    private static string[] FindScenes(string levelsRoot) =>
-        Directory.EnumerateFiles(levelsRoot, "*", SearchOption.AllDirectories)
+    private static string[] FindScenes(string levelsRoot)
+    {
+        return Directory.EnumerateFiles(levelsRoot, "*", SearchOption.AllDirectories)
             .Where(static path => path.EndsWith(SceneSuffix, StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
 
     private static bool IsDirectLevelScene(string path)
     {
@@ -548,7 +561,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
-                    Directory.Delete(Path, recursive: true);
+                    Directory.Delete(Path, true);
             }
             catch
             {

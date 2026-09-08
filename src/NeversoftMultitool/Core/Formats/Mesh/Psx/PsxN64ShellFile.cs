@@ -104,7 +104,7 @@ public static class PsxN64ShellFile
             // Apocalypse-v3 probe has nothing real to read. Apocalypse never
             // shipped on N64 either; the four carts are THPS1/2/3 and
             // Spider-Man.
-            return PsxMeshFile.ParseHeaderOnly(buffer, bigEndian: true, hasGeometry: false);
+            return PsxMeshFile.ParseHeaderOnly(buffer, true, false);
         }
         catch (Exception ex) when (ex is EndOfStreamException or IOException)
         {
@@ -139,7 +139,7 @@ public static class PsxN64ShellFile
             return false;
 
         // 36 bytes per object plus the mesh-count word must be present.
-        var meshCountOffset = (long)HeaderFixedSize + (long)objectCount * ObjectRecordSize;
+        var meshCountOffset = HeaderFixedSize + (long)objectCount * ObjectRecordSize;
         if (meshCountOffset + 4 > data.Length)
             return false;
 
@@ -171,14 +171,14 @@ public static class PsxN64ShellFile
 
             var length = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor));
             cursor += sizeof(uint);
-            var chunkEnd = (long)cursor + length;
+            var chunkEnd = cursor + length;
             if (chunkEnd > data.Length)
                 return false;
             cursor = (int)chunkEnd;
         }
 
         var meshNameBytes = (long)meshCount * sizeof(uint);
-        var textureCountOffset = (long)cursor + meshNameBytes;
+        var textureCountOffset = cursor + meshNameBytes;
 
         // The mesh-name hashes always survive the carve — none of the 450
         // non-empty shells across the four ROMs is truncated inside them — so a

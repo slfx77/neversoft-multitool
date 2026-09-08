@@ -19,43 +19,58 @@ public sealed record PspGeMaterialRenderMetadata(
     ///     that an exporter embeds the image: GLB omits unbound resources.
     /// </summary>
     public bool BaseTextureDecoded { get; init; }
+
     public bool BaseTextureBound { get; init; }
     public string PortableAppearance => "base_texture_approximation";
+
     public string BindingStatus => BaseTextureBound ? "bound_authored_uv"
         : State.TextureEnable != 1 ? "texturing_disabled_or_unspecified"
         : State.MapMode == null ? "mapping_unspecified"
         : GeneratedCoordinatesUnapplied ? "generated_coordinates_unapplied"
         : TextureFunctionUnapplied ? "texture_function_unapplied"
         : "base_texture_unavailable";
+
     // C9 is inactive when texturing is explicitly disabled. When enabled,
     // doubling acts on the texture-function result, not the stored RGBA4444
     // pre-lighting vertex colour. All authored double draws also enable GE
     // lighting, whose runtime primary-colour setup is not reconstructed yet.
     public bool RgbDoublingUnapplied => State.TextureEnable != 0
-                                       && (State.TextureFunction.GetValueOrDefault() & 0x10000) != 0;
+                                        && (State.TextureFunction.GetValueOrDefault() & 0x10000) != 0;
+
     public bool LightingUnapplied => State.LightingEnable != 0;
     public bool GeneratedCoordinatesUnapplied => State.MapMode is { } mode && (mode & 3) != 0;
+
     public bool TextureFunctionUnapplied => State.TextureFunction is not { } function
-                                           || (function & 7) != 0 || (function & 0x100) == 0;
+                                            || (function & 7) != 0 || (function & 0x100) == 0;
+
     public bool BlendUnapplied => State.AlphaBlendEnable == 1 && State.Blend != 0x32;
+
     public bool AlphaTestUnapplied => State.AlphaTestEnable == 1
-                                     && (!IsPortableAlphaTest(State.AlphaTest)
-                                         || State.AlphaBlendEnable != 0);
+                                      && (!IsPortableAlphaTest(State.AlphaTest)
+                                          || State.AlphaBlendEnable != 0);
+
     public bool SamplerUnapplied => !IsPortableFilter(State.TextureFilter)
-                                   || State.TextureWrap is not { } wrap || (wrap & ~0x101u) != 0;
+                                    || State.TextureWrap is not { } wrap || (wrap & ~0x101u) != 0;
+
     // Standard glTF and the ordinary Blender shader expose only level zero.
     // Separate authored-image metadata enables the native-aware viewer; it
     // does not promote this portable shader or native GE LOD arithmetic.
     public bool NativeMipChainUnapplied => State.TextureMode is { } mode && ((mode >> 16) & 7) != 0;
+
     // PSPSDK sceGuFrontFace maps GU_CCW to GE 9B=0 and GU_CW to 9B=1.
     // The writer reverses final triangles only for explicitly enabled CW
     // culling; missing/unknown state is not treated as a hardware default.
     public bool CullUnapplied => State.CullEnable != 0
                                  && (State.CullEnable != 1 || State.CullMode is not (0 or 1));
 
-    internal static bool IsPortableFilter(uint? filter) => filter is { } value
-        && (value & ~0x107u) == 0 && (value & 7) is 0 or 1 or 4 or 5 or 6 or 7;
+    internal static bool IsPortableFilter(uint? filter)
+    {
+        return filter is { } value
+               && (value & ~0x107u) == 0 && (value & 7) is 0 or 1 or 4 or 5 or 6 or 7;
+    }
 
-    internal static bool IsPortableAlphaTest(uint? test) =>
-        test is { } value && (value & 7) == 7 && ((value >> 16) & 0xFF) == 0xFF;
+    internal static bool IsPortableAlphaTest(uint? test)
+    {
+        return test is { } value && (value & 7) == 7 && ((value >> 16) & 0xFF) == 0xFF;
+    }
 }

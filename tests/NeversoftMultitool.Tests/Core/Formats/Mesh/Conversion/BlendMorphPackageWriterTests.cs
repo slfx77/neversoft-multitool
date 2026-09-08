@@ -4,7 +4,6 @@ using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -23,7 +22,7 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
     [Fact]
     public void Write_MorphTargets_EmitsParallelDeltaBuffersAndAWeightsTrack()
     {
-        var document = CreateMorphDocument(targetsPerPrimitive: 2);
+        var document = CreateMorphDocument(2);
         using var payload = new MemoryStream();
         BlendPackageWriter.Write(document, payload, "morph.blend");
 
@@ -78,7 +77,7 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
     [Fact]
     public void Write_WithoutMorphData_OmitsEveryMorphKeyAndBuffer()
     {
-        var document = CreateMorphDocument(targetsPerPrimitive: 0);
+        var document = CreateMorphDocument(0);
         using var payload = new MemoryStream();
         BlendPackageWriter.Write(document, payload, "static.blend");
 
@@ -105,9 +104,9 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
     [Fact]
     public void Write_PrimitivesDisagreeingOnTargetCount_OmitsTargetsAndChannel()
     {
-        var document = CreateMorphDocument(targetsPerPrimitive: 2);
+        var document = CreateMorphDocument(2);
         var mesh = document.Meshes[0];
-        mesh.Primitives[1] = WithTargets(mesh.Primitives[1], targetCount: 1, deltaLength: null);
+        mesh.Primitives[1] = WithTargets(mesh.Primitives[1], 1, null);
 
         AssertNoMorphPayload(document);
     }
@@ -115,10 +114,10 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
     [Fact]
     public void Write_DeltaCountNotParallelToVertices_OmitsTargetsAndChannel()
     {
-        var document = CreateMorphDocument(targetsPerPrimitive: 2);
+        var document = CreateMorphDocument(2);
         var mesh = document.Meshes[0];
         mesh.Primitives[0] = WithTargets(
-            mesh.Primitives[0], targetCount: 2, deltaLength: mesh.Primitives[0].Vertices.Length - 1);
+            mesh.Primitives[0], 2, mesh.Primitives[0].Vertices.Length - 1);
 
         AssertNoMorphPayload(document);
     }
@@ -130,7 +129,7 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
     [InlineData("count")]
     public void Write_MalformedMorphChannel_KeepsTargetsButOmitsTheChannel(string defect)
     {
-        var document = CreateMorphDocument(targetsPerPrimitive: 2);
+        var document = CreateMorphDocument(2);
         var channel = document.Animations[0].MorphChannel!;
         document.Animations[0] = new ModelAnimation
         {
@@ -167,7 +166,7 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
     [CorpusFact]
     public void Write_GbaKickflipClip_CarriesEveryPrimitivesDeltasAndOneTargetPerKey()
     {
-        var document = ParseGbaClip(clipIndex: 20);
+        var document = ParseGbaClip(20);
         using var payload = new MemoryStream();
         BlendPackageWriter.Write(document, payload, "kickflip.blend");
 
@@ -262,7 +261,7 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(directory, true);
         }
     }
 
@@ -291,7 +290,7 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
                     Indices = Enumerable.Range(0, vertexCount).ToArray()
                 },
                 targetsPerPrimitive,
-                deltaLength: null));
+                null));
         }
 
         document.Meshes.Add(mesh);

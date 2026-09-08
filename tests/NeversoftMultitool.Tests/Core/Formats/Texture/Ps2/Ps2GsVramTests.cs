@@ -60,7 +60,7 @@ public class Ps2GsVramTests
 
         var pixel = vram.ReadPixelRgba(0u, 1u, 0x01u, 0, 0);
         Assert.Equal((0x11, 0x22, 0x33, 0xA5),
-            ((int)pixel.R, (int)pixel.G, (int)pixel.B, (int)pixel.A));
+            (pixel.R, pixel.G, pixel.B, pixel.A));
     }
 
     [Fact]

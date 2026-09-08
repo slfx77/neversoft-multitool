@@ -26,7 +26,7 @@ public sealed class PsxFinalAlignmentTests(TestPaths paths)
         var output = Path.Combine(Path.GetTempPath(), "NsMultitool_FinalAlignment_" + Guid.NewGuid().ToString("N"));
         try
         {
-            var result = PsxLibrary.ExtractTextures(data, "final.psx", output, false, writeDds: false);
+            var result = PsxLibrary.ExtractTextures(data, "final.psx", output, false, false);
             Assert.True(result.Success, result.ErrorMessage);
             Assert.Equal(1, result.TexturesWritten);
             Assert.Single(Directory.GetFiles(output, "*.png"));
@@ -50,7 +50,7 @@ public sealed class PsxFinalAlignmentTests(TestPaths paths)
         var output = Path.Combine(Path.GetTempPath(), "NsMultitool_TruncatedPsx_" + Guid.NewGuid().ToString("N"));
         try
         {
-            Assert.False(PsxLibrary.ExtractTextures(data, "truncated.psx", output, false, writeDds: false).Success);
+            Assert.False(PsxLibrary.ExtractTextures(data, "truncated.psx", output, false, false).Success);
         }
         finally
         {
@@ -63,7 +63,7 @@ public sealed class PsxFinalAlignmentTests(TestPaths paths)
     [InlineData(256u)]
     public void NonFinalRecord_WithoutAlignment_RemainsRejected(uint paletteSize)
     {
-        var data = CreateLibrary(paletteSize, 2, physicalCount: 2);
+        var data = CreateLibrary(paletteSize, 2, 2);
         Assert.Throws<InvalidDataException>(() => PsxLibrary.EnumerateTextures(data));
         Assert.Null(PsxLibrary.ExtractTextureAt(data, 0, "nonfinal.psx"));
     }
@@ -87,7 +87,8 @@ public sealed class PsxFinalAlignmentTests(TestPaths paths)
     public void ImportedNgageBits_All116TexturesDecodeAndMissingFinalPixelStillFails()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Mobile corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Mobile corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         var variant = catalog.RootElement.GetProperty("variants").EnumerateArray().Single(item =>
             item.GetProperty("status").GetString() == "imported" &&
@@ -96,8 +97,10 @@ public sealed class PsxFinalAlignmentTests(TestPaths paths)
         var package = Directory.GetFiles(directory, "game_data.dz", SearchOption.AllDirectories).Single();
         using var archive = ArchiveFileSystem.TryOpen(package);
         Assert.NotNull(archive);
-        var data = archive.ReadEntry(archive.Entries.Single(entry => entry.Name.Equals("bits.psx", StringComparison.OrdinalIgnoreCase)));
-        Assert.Equal("94a6b213471bd642fb2cb70e6d5119e7f808e533e9a89dbaf30ee5c9b5228fbd", Convert.ToHexStringLower(SHA256.HashData(data)));
+        var data = archive.ReadEntry(archive.Entries.Single(entry =>
+            entry.Name.Equals("bits.psx", StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal("94a6b213471bd642fb2cb70e6d5119e7f808e533e9a89dbaf30ee5c9b5228fbd",
+            Convert.ToHexStringLower(SHA256.HashData(data)));
         Assert.Equal(116, PsxLibrary.EnumerateTextures(data).Count);
         for (var index = 0; index < 116; index++)
             Assert.NotNull(PsxLibrary.ExtractTextureAt(data, index, "bits.psx"));
@@ -123,6 +126,7 @@ public sealed class PsxFinalAlignmentTests(TestPaths paths)
             writer.Write(TextureId);
             for (var color = 0; color < size; color++) writer.Write((ushort)0x001F);
         }
+
         writer.Write(physicalCount);
         for (var i = 0; i < physicalCount; i++) writer.Write(0u);
         writer.Write(0u); // flags

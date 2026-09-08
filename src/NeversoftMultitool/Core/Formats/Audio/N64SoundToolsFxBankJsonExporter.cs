@@ -157,8 +157,10 @@ internal static class N64SoundToolsFxBankJsonExporter
         return JsonSerializer.Serialize(manifest, JsonOptions);
     }
 
-    private static string Hash(IEnumerable<byte> bytes) =>
-        Convert.ToHexString(SHA256.HashData(bytes.ToArray()));
+    private static string Hash(IEnumerable<byte> bytes)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes.ToArray()));
+    }
 
     private sealed class Manifest
     {

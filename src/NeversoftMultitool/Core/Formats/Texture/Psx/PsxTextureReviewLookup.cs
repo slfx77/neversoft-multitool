@@ -1,3 +1,5 @@
+using System.Security;
+
 namespace NeversoftMultitool.Core.Formats.Texture.Psx;
 
 /// <summary>
@@ -68,7 +70,7 @@ internal static class PsxTextureReviewLookup
             catch (Exception ex) when (ex is IOException
                                            or UnauthorizedAccessException
                                            or ArgumentException
-                                           or System.Security.SecurityException)
+                                           or SecurityException)
             {
                 // Preserve the reviewer's best-effort lookup behavior. Other
                 // source references may still resolve successfully.

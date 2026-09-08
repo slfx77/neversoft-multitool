@@ -20,7 +20,8 @@ public sealed class ThugGameMidletEmbeddedAudioTests
     {
         var complete = Initializer();
         for (var length = 0; length < complete.Length; length++)
-            Assert.Throws<InvalidDataException>(() => ThugGameMidletEmbeddedAudio.ReconstructArray(complete.AsSpan(0, length), 696));
+            Assert.Throws<InvalidDataException>(() =>
+                ThugGameMidletEmbeddedAudio.ReconstructArray(complete.AsSpan(0, length), 696));
     }
 
     [Theory]
@@ -52,6 +53,7 @@ public sealed class ThugGameMidletEmbeddedAudioTests
             case "oversized": code = [17, 0, 129, .. code[1..]]; break;
             case "value-range": code = [.. code[..5], 17, 0, 128, .. code[7..]]; break;
         }
+
         Assert.Throws<InvalidDataException>(() => ThugGameMidletEmbeddedAudio.ReconstructArray(code, 696));
     }
 
@@ -59,8 +61,12 @@ public sealed class ThugGameMidletEmbeddedAudioTests
     public void UnknownClassHashAndOversizedClass_AreExplicitlyRejected()
     {
         Assert.Throws<NotSupportedException>(() => ThugGameMidletEmbeddedAudio.Parse([202, 254, 186, 190]));
-        Assert.Throws<InvalidDataException>(() => ThugGameMidletEmbeddedAudio.Parse(new byte[ThugGameMidletEmbeddedAudio.MaximumClassBytes + 1]));
+        Assert.Throws<InvalidDataException>(() =>
+            ThugGameMidletEmbeddedAudio.Parse(new byte[ThugGameMidletEmbeddedAudio.MaximumClassBytes + 1]));
     }
 
-    private static byte[] Initializer() => [4, 188, 8, 89, 3, 16, 128, 84, 179, 2, 184];
+    private static byte[] Initializer()
+    {
+        return [4, 188, 8, 89, 3, 16, 128, 84, 179, 2, 184];
+    }
 }

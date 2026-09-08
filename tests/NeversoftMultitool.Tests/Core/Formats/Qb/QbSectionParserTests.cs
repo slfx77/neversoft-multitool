@@ -12,14 +12,14 @@ namespace NeversoftMultitool.Tests.Core.Formats.Qb;
 /// </summary>
 public class QbSectionParserTests(TestPaths paths)
 {
+    private const string ThawPs2Build = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
+    private const string ThawGcBuild = "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private static readonly byte[] SectionedQbSignature =
     [
         0x1C, 0x08, 0x02, 0x04, 0x10, 0x04, 0x08, 0x0C, 0x0C, 0x08,
         0x02, 0x04, 0x14, 0x02, 0x04, 0x0C, 0x10, 0x10, 0x0C, 0x00
     ];
-
-    private const string ThawPs2Build = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
-    private const string ThawGcBuild = "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
 
     private static string ExtractPak(string pakPath, string tag)
     {

@@ -103,7 +103,7 @@ public sealed class N64TexFileTests(TestPaths paths)
     [InlineData(8)]
     public void IntensityFormats_ReplicateIntensityIntoEveryRgbaChannel(int bitsPerTexel)
     {
-        var data = N64TexTestBuilder.CreateIntensityRecord(bitsPerTexel, renderFlags: 1);
+        var data = N64TexTestBuilder.CreateIntensityRecord(bitsPerTexel, 1);
 
         var texture = N64TexFile.Decode(data);
 
@@ -130,7 +130,7 @@ public sealed class N64TexFileTests(TestPaths paths)
     [Fact]
     public void DictionaryRecord_CustomAlphaThreshold_DoesNotClaimALowBitRenderClass()
     {
-        var data = N64TexTestBuilder.CreateIntensityRecord(8, renderFlags: 1);
+        var data = N64TexTestBuilder.CreateIntensityRecord(8, 1);
         data[0x2E] = 0x80;
 
         var texture = N64TexFile.Decode(data);
@@ -277,6 +277,7 @@ public sealed class N64TexFileTests(TestPaths paths)
                 {
                     Assert.Equal(0, texture.UndecodedPayloadByteCount);
                 }
+
                 textures++;
             }
             else if (asset.Path.EndsWith(".img.n64", StringComparison.Ordinal))

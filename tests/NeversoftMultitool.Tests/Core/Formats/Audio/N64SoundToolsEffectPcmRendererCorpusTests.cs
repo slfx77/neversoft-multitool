@@ -10,6 +10,76 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
 {
+    private const string CommonGetVolSha256 =
+        "C3B782EBDC73CC095736ECA15641A17A79F0990CC726D60BE0B7AF9DBC1D595E";
+
+    private const string CommonEqualPowerSha256 =
+        "5342DC7EBDCAB496BA88B4002BB6D50CFD9F2AD68A6323AEA5AAD3B8A504EC5C";
+
+    private static readonly BuildExpected[] Builds =
+    [
+        new("thps1", "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)",
+            "Tony Hawk's Pro Skater (USA).z64", 178,
+            123, 0,
+            "finiteEffectStop:119,infiniteStoredWaveLoop:53,naturalWaveEnd:6",
+            "none:125,relocatedStoredWave:53",
+            "A896024C7AFEEFA16413C637DAD07666FA9E6D33C5B42EB87D07670C1A42B1C7",
+            0xA2558,
+            "30CC85E1C0B40F86A85EA737B7F2810AE3423989B8A85DB61ECBDB87B3CE846A",
+            0xA2678, 0xDCB20),
+        new("thps2", "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
+            "Tony Hawk's Pro Skater 2 (USA).z64", 322,
+            257, 0,
+            "finiteEffectStop:5,infiniteStoredWaveLoop:65,naturalWaveEnd:252",
+            "none:257,relocatedStoredWave:65",
+            "3E13300AC67B09EA5E7BD844CF8CFE12EC8352FBDC8395B770949343C4F4E653",
+            0xC0638,
+            "0A6172204F2C42D309ADD890E3D41A58721F02D0811A169ABDFEBEAFFE21B547",
+            0xC0758, 0xE7AC0),
+        new("thps3", "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)",
+            "Tony Hawk's Pro Skater 3 (USA).z64", 186,
+            138, 0,
+            "finiteEffectStop:132,infiniteStoredWaveLoop:47,naturalWaveEnd:7",
+            "none:139,relocatedStoredWave:47",
+            "4CC385B8F25A473245DB300096E9516A5F0EB6FC3FCA7104E716EE2AA31A98FA",
+            0xC5348,
+            "8F47400F61C73F887F9CCE37AEE1B9F508F7C9E7A99F56C1DBD6FF542C8E32DC",
+            0xC5468, 0xEB8E0),
+        new("spiderman", "Spider-Man (2000-11-21, N64 - Final)",
+            "Spider-Man (USA).z64", 994,
+            822, 1,
+            "finiteEffectStop:497,infiniteEffectRepeat:1,infiniteStoredWaveLoop:166,naturalWaveEnd:330",
+            "logicalEffectCycleApproximation:1,none:827,relocatedStoredWave:166",
+            "95C06B9791491E40089419272FE0C43D76738A4E68CBC6DFE10DFE22D033EAB9",
+            0xC8D08,
+            "529ACF9E7EBB62B7B7975FDFCC764DE6EB969BA94B0E7561D59D9C0BB18138D4",
+            0xC8E28, 0xF2BA0)
+    ];
+
+    private static readonly RepresentativeExpected[] RepresentativeEffects =
+    [
+        new("thps1", 134, 88, 12_912, null, null,
+            112, "stopAfterFiniteEvent", 70, 25_760, null, 7_728, 21,
+            11_024, 12_881, "finiteEffectStop",
+            null, null, null,
+            "6BD7C0604383A5A63217467EAD1321F0FB6134ADF2F1376516911563C5A7B497"),
+        new("thps2", 35, 35, 14_752, 16, 14_752,
+            128, "stopAfterFiniteEvent", 80, 29_440, null, 368, 1,
+            22_047, 29_440, "finiteEffectStop",
+            null, null, null,
+            "1F2ACC6D01FEE6528D9EE95A28FA5ACF3E1E6D484950FB97A94C74813D2A6E8B"),
+        new("thps3", 11, 82, 7_296, 16, 7_279,
+            32, "stopAfterFiniteEvent", 20, 7_360, null, 368, 1,
+            22_047, 7_360, "finiteEffectStop",
+            null, null, null,
+            "1C0D8DA3840E6A547D200B4E461C39B4D8216784AEF8AD157397C744606C7448"),
+        new("spiderman", 59, 59, 25_744, 16, 25_732,
+            178, "infiniteRepeat", 111, null, 41_032, 41_032, 2,
+            11_679, 21_736, "infiniteEffectRepeat",
+            0, 21_736, N64SoundToolsEffectPcmRenderer.EffectCycleLoopBasis,
+            "872E23B08411FE2472C7B531C22078DC908722EC579CDF45873727E71AD408EF")
+    ];
+
     [CorpusFact]
     public void FinalRomCorpus_All1680EffectsHaveExactControlTimelinesAndRenderPlans()
     {
@@ -74,9 +144,9 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
                     timeline.ControlUpdates);
 
                 var finite = playback.InitialEvent.LengthMode ==
-                    N64SoundToolsFxInitialEventResolver.FiniteLengthMode;
+                             N64SoundToolsFxInitialEventResolver.FiniteLengthMode;
                 var repeat = playback.Continuation.Classification ==
-                    N64SoundToolsFxContinuationResolver.InfiniteRepeatClassification;
+                             N64SoundToolsFxContinuationResolver.InfiniteRepeatClassification;
                 finiteCount += finite ? 1 : 0;
                 repeatCount += repeat ? 1 : 0;
                 if (finite && playback.PointerWave.Loop != null)
@@ -87,6 +157,7 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
                 {
                     nonFlatEnvelopeEffects.Add((expected.Key, effectIndex));
                 }
+
                 if (timeline.ControlUpdates.Any(static update => update.Kind == "envelopeVolume"))
                 {
                     audiblyAnimatedEnvelopeEffects.Add((expected.Key, effectIndex));
@@ -219,10 +290,10 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
                 $"{expected.BuildKey}-{expected.EffectIndex}.wav");
             Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelection(
                 corpus.RomPath,
-                wavePath: null,
-                waveIndex: null,
-                effectIndex: expected.EffectIndex,
-                sampleRate: null,
+                null,
+                null,
+                expected.EffectIndex,
+                null,
                 output,
                 TestContext.Current.CancellationToken));
             AssertRenderedWav(output, expected, rendered.InterleavedPcm16);
@@ -339,8 +410,10 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
         Assert.Equal(smplOffset + 68, wav.Length);
     }
 
-    private static string ComputePcmSha256(short[] pcm) =>
-        Convert.ToHexString(SHA256.HashData(ToLittleEndianBytes(pcm)));
+    private static string ComputePcmSha256(short[] pcm)
+    {
+        return Convert.ToHexString(SHA256.HashData(ToLittleEndianBytes(pcm)));
+    }
 
     private static byte[] ToLittleEndianBytes(short[] pcm)
     {
@@ -350,84 +423,22 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
         return bytes;
     }
 
-    private static string SliceSha256(byte[] data, int offset, int length) =>
-        Convert.ToHexString(SHA256.HashData(data.AsSpan(offset, length)));
+    private static string SliceSha256(byte[] data, int offset, int length)
+    {
+        return Convert.ToHexString(SHA256.HashData(data.AsSpan(offset, length)));
+    }
 
-    private static void Increment(Dictionary<string, int> counts, string key) =>
+    private static void Increment(Dictionary<string, int> counts, string key)
+    {
         counts[key] = counts.GetValueOrDefault(key) + 1;
+    }
 
-    private static string Histogram(Dictionary<string, int> counts) => string.Join(',',
-        counts.OrderBy(static pair => pair.Key, StringComparer.Ordinal)
-            .Select(static pair => $"{pair.Key}:{pair.Value}"));
-
-    private const string CommonGetVolSha256 =
-        "C3B782EBDC73CC095736ECA15641A17A79F0990CC726D60BE0B7AF9DBC1D595E";
-    private const string CommonEqualPowerSha256 =
-        "5342DC7EBDCAB496BA88B4002BB6D50CFD9F2AD68A6323AEA5AAD3B8A504EC5C";
-
-    private static readonly BuildExpected[] Builds =
-    [
-        new("thps1", "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)",
-            "Tony Hawk's Pro Skater (USA).z64", 178,
-            123, 0,
-            "finiteEffectStop:119,infiniteStoredWaveLoop:53,naturalWaveEnd:6",
-            "none:125,relocatedStoredWave:53",
-            "A896024C7AFEEFA16413C637DAD07666FA9E6D33C5B42EB87D07670C1A42B1C7",
-            0xA2558,
-            "30CC85E1C0B40F86A85EA737B7F2810AE3423989B8A85DB61ECBDB87B3CE846A",
-            0xA2678, 0xDCB20),
-        new("thps2", "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
-            "Tony Hawk's Pro Skater 2 (USA).z64", 322,
-            257, 0,
-            "finiteEffectStop:5,infiniteStoredWaveLoop:65,naturalWaveEnd:252",
-            "none:257,relocatedStoredWave:65",
-            "3E13300AC67B09EA5E7BD844CF8CFE12EC8352FBDC8395B770949343C4F4E653",
-            0xC0638,
-            "0A6172204F2C42D309ADD890E3D41A58721F02D0811A169ABDFEBEAFFE21B547",
-            0xC0758, 0xE7AC0),
-        new("thps3", "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)",
-            "Tony Hawk's Pro Skater 3 (USA).z64", 186,
-            138, 0,
-            "finiteEffectStop:132,infiniteStoredWaveLoop:47,naturalWaveEnd:7",
-            "none:139,relocatedStoredWave:47",
-            "4CC385B8F25A473245DB300096E9516A5F0EB6FC3FCA7104E716EE2AA31A98FA",
-            0xC5348,
-            "8F47400F61C73F887F9CCE37AEE1B9F508F7C9E7A99F56C1DBD6FF542C8E32DC",
-            0xC5468, 0xEB8E0),
-        new("spiderman", "Spider-Man (2000-11-21, N64 - Final)",
-            "Spider-Man (USA).z64", 994,
-            822, 1,
-            "finiteEffectStop:497,infiniteEffectRepeat:1,infiniteStoredWaveLoop:166,naturalWaveEnd:330",
-            "logicalEffectCycleApproximation:1,none:827,relocatedStoredWave:166",
-            "95C06B9791491E40089419272FE0C43D76738A4E68CBC6DFE10DFE22D033EAB9",
-            0xC8D08,
-            "529ACF9E7EBB62B7B7975FDFCC764DE6EB969BA94B0E7561D59D9C0BB18138D4",
-            0xC8E28, 0xF2BA0)
-    ];
-
-    private static readonly RepresentativeExpected[] RepresentativeEffects =
-    [
-        new("thps1", 134, 88, 12_912, null, null,
-            112, "stopAfterFiniteEvent", 70, 25_760, null, 7_728, 21,
-            11_024, 12_881, "finiteEffectStop",
-            null, null, null,
-            "6BD7C0604383A5A63217467EAD1321F0FB6134ADF2F1376516911563C5A7B497"),
-        new("thps2", 35, 35, 14_752, 16, 14_752,
-            128, "stopAfterFiniteEvent", 80, 29_440, null, 368, 1,
-            22_047, 29_440, "finiteEffectStop",
-            null, null, null,
-            "1F2ACC6D01FEE6528D9EE95A28FA5ACF3E1E6D484950FB97A94C74813D2A6E8B"),
-        new("thps3", 11, 82, 7_296, 16, 7_279,
-            32, "stopAfterFiniteEvent", 20, 7_360, null, 368, 1,
-            22_047, 7_360, "finiteEffectStop",
-            null, null, null,
-            "1C0D8DA3840E6A547D200B4E461C39B4D8216784AEF8AD157397C744606C7448"),
-        new("spiderman", 59, 59, 25_744, 16, 25_732,
-            178, "infiniteRepeat", 111, null, 41_032, 41_032, 2,
-            11_679, 21_736, "infiniteEffectRepeat",
-            0, 21_736, N64SoundToolsEffectPcmRenderer.EffectCycleLoopBasis,
-            "872E23B08411FE2472C7B531C22078DC908722EC579CDF45873727E71AD408EF")
-    ];
+    private static string Histogram(Dictionary<string, int> counts)
+    {
+        return string.Join(',',
+            counts.OrderBy(static pair => pair.Key, StringComparer.Ordinal)
+                .Select(static pair => $"{pair.Key}:{pair.Value}"));
+    }
 
     private sealed record BuildExpected(
         string Key,
@@ -478,8 +489,8 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
     {
         public TempDirectory()
         {
-            DirectoryPath = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(),
+            DirectoryPath = Path.Combine(
+                Path.GetTempPath(),
                 "nmt-n64-effect-render-corpus-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(DirectoryPath);
         }
@@ -489,7 +500,7 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(DirectoryPath))
-                Directory.Delete(DirectoryPath, recursive: true);
+                Directory.Delete(DirectoryPath, true);
         }
     }
 }

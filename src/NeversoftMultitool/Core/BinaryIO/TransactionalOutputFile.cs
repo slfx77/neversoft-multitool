@@ -13,7 +13,9 @@ internal static class TransactionalOutputFile
     internal static void RejectSourceAliases(
         string outputPath,
         params string?[] sourcePaths)
-        => RejectSourceAliasesCore(outputPath, sourcePaths, CancellationToken.None);
+    {
+        RejectSourceAliasesCore(outputPath, sourcePaths, CancellationToken.None);
+    }
 
     private static void RejectSourceAliasesCore(
         string outputPath, IReadOnlyList<string?> sourcePaths, CancellationToken cancellationToken)
@@ -50,7 +52,8 @@ internal static class TransactionalOutputFile
     {
         ArgumentNullException.ThrowIfNull(sourcePaths);
         WriteTransactionallyCore(outputPath,
-            path => RejectSourceAliasesCore(path, sourcePaths, cancellationToken), writeTemporaryFile, cancellationToken);
+            path => RejectSourceAliasesCore(path, sourcePaths, cancellationToken), writeTemporaryFile,
+            cancellationToken);
     }
 
     /// <summary>
@@ -59,7 +62,10 @@ internal static class TransactionalOutputFile
     ///     Callers must treat that source batch as immutable while exporting.
     /// </summary>
     internal static PreparedSources PrepareSources(IEnumerable<string?> sourcePaths,
-        CancellationToken cancellationToken = default) => new(sourcePaths, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return new PreparedSources(sourcePaths, cancellationToken);
+    }
 
     internal static void WriteTransactionally(
         string outputPath,
@@ -99,54 +105,13 @@ internal static class TransactionalOutputFile
             // linked path could change. It is not a hostile-race guarantee.
             rejectAliases(fullOutputPath);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, fullOutputPath, overwrite: true);
+            File.Move(temporaryPath, fullOutputPath, true);
         }
         finally
         {
             if (File.Exists(temporaryPath))
                 File.Delete(temporaryPath);
         }
-    }
-
-    internal sealed class PreparedSources
-    {
-        private readonly HashSet<string> _resolvedPaths = new(OperatingSystem.IsWindows()
-            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        private readonly HashSet<(long Length, string Hash)> _contents = [];
-        private readonly HashSet<long> _lengths = [];
-
-        internal PreparedSources(IEnumerable<string?> sourcePaths, CancellationToken cancellationToken)
-        {
-            ArgumentNullException.ThrowIfNull(sourcePaths);
-            foreach (var path in sourcePaths)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (string.IsNullOrWhiteSpace(path)) continue;
-                var resolved = ResolveReplacementEntryPath(path);
-                if (!_resolvedPaths.Add(resolved) || !File.Exists(resolved)) continue;
-                using var source = OpenForComparison(resolved);
-                var fingerprint = Fingerprint(source);
-                _contents.Add(fingerprint);
-                _lengths.Add(fingerprint.Length);
-            }
-        }
-
-        internal void RejectAliases(string outputPath)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
-            var resolved = ResolveReplacementEntryPath(outputPath);
-            var aliases = _resolvedPaths.Contains(resolved);
-            if (!aliases && File.Exists(resolved))
-            {
-                using var output = OpenForComparison(resolved);
-                aliases = _lengths.Contains(output.Length) && _contents.Contains(Fingerprint(output));
-            }
-            if (aliases)
-                throw new InvalidDataException("output path aliases, or is byte-identical to, a protected source file");
-        }
-
-        private static (long Length, string Hash) Fingerprint(Stream stream)
-            => (stream.Length, Convert.ToHexString(SHA256.HashData(stream)));
     }
 
     internal static void WriteAllTextTransactionally(
@@ -190,19 +155,23 @@ internal static class TransactionalOutputFile
             {
                 return false;
             }
+
             remaining -= length;
         }
 
         return true;
     }
 
-    private static FileStream OpenForComparison(string path) => new(
-        path,
-        FileMode.Open,
-        FileAccess.Read,
-        FileShare.ReadWrite | FileShare.Delete,
-        ComparisonBufferSize,
-        FileOptions.SequentialScan);
+    private static FileStream OpenForComparison(string path)
+    {
+        return new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            ComparisonBufferSize,
+            FileOptions.SequentialScan);
+    }
 
     private static string ResolveReplacementEntryPath(string path)
     {
@@ -243,12 +212,58 @@ internal static class TransactionalOutputFile
             }
 
             var target = new DirectoryInfo(candidate).ResolveLinkTarget(
-                returnFinalTarget: true);
+                true);
             resolved = target == null
                 ? candidate
                 : ResolveDirectoryLinks(target.FullName, depth + 1);
         }
 
         return Path.GetFullPath(resolved);
+    }
+
+    internal sealed class PreparedSources
+    {
+        private readonly HashSet<(long Length, string Hash)> _contents = [];
+        private readonly HashSet<long> _lengths = [];
+
+        private readonly HashSet<string> _resolvedPaths = new(OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal);
+
+        internal PreparedSources(IEnumerable<string?> sourcePaths, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(sourcePaths);
+            foreach (var path in sourcePaths)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(path)) continue;
+                var resolved = ResolveReplacementEntryPath(path);
+                if (!_resolvedPaths.Add(resolved) || !File.Exists(resolved)) continue;
+                using var source = OpenForComparison(resolved);
+                var fingerprint = Fingerprint(source);
+                _contents.Add(fingerprint);
+                _lengths.Add(fingerprint.Length);
+            }
+        }
+
+        internal void RejectAliases(string outputPath)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+            var resolved = ResolveReplacementEntryPath(outputPath);
+            var aliases = _resolvedPaths.Contains(resolved);
+            if (!aliases && File.Exists(resolved))
+            {
+                using var output = OpenForComparison(resolved);
+                aliases = _lengths.Contains(output.Length) && _contents.Contains(Fingerprint(output));
+            }
+
+            if (aliases)
+                throw new InvalidDataException("output path aliases, or is byte-identical to, a protected source file");
+        }
+
+        private static (long Length, string Hash) Fingerprint(Stream stream)
+        {
+            return (stream.Length, Convert.ToHexString(SHA256.HashData(stream)));
+        }
     }
 }

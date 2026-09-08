@@ -18,17 +18,6 @@ using VERTEX = VertexBuilder<VertexPositionNormal, VertexColor1Texture1, VertexE
 /// </summary>
 public static class GltfWriter
 {
-    private enum MaterialBlendFamily
-    {
-        StandardOrRaw,
-        Additive,
-        Cutout
-    }
-
-    private readonly record struct MaterialCacheKey(
-        string TextureName,
-        MaterialBlendFamily BlendFamily);
-
     /// <summary>
     ///     Small offset applied along vertex normals for non-opaque geometry (decals, graffiti,
     ///     signs) to prevent z-fighting with coplanar walls in glTF viewers that lack depth bias.
@@ -424,4 +413,15 @@ public static class GltfWriter
 
         return ranks;
     }
+
+    private enum MaterialBlendFamily
+    {
+        StandardOrRaw,
+        Additive,
+        Cutout
+    }
+
+    private readonly record struct MaterialCacheKey(
+        string TextureName,
+        MaterialBlendFamily BlendFamily);
 }

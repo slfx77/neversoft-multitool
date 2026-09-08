@@ -3,15 +3,11 @@ using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Gob;
 
-/// <summary>Reads <paramref name="destination" />.Length bytes of the .gob at <paramref name="offset" />.</summary>
-public delegate void GobDataReader(long offset, Span<byte> destination);
-
 /// <summary>
 ///     Archive view over the Vicarious Visions GOB container: a <c>.gob</c> data blob
 ///     paired with a <c>.gfc</c> index (<see cref="GobIndex" />). It holds essentially
 ///     all content in the three Tony Hawk Nintendo DS carts, which otherwise expose
 ///     nothing but this pair through their Nitro filesystem.
-///
 ///     The <c>.gob</c> is the archive and the <c>.gfc</c> is its companion index — the
 ///     same way round as WAD/HED. A logical file is a CHAIN of independently-compressed
 ///     chunks rather than one byte range, so unlike the other container formats this one

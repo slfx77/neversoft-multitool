@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
-using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
@@ -28,12 +28,12 @@ public class PakArchiveXenTests(TestPaths paths)
     [Fact]
     public void DeflateWrappedBigEndianTable_IsDetectedAndListed()
     {
-        var raw = BuildBigEndianPak(LastSentinel, entryFlags: 0);
+        var raw = BuildBigEndianPak(LastSentinel, 0);
         var wrapped = DeflateWrap(raw);
 
         Assert.True(PakArchive.IsPakArchive(wrapped));
 
-        var entries = PakArchive.GetFileList(wrapped, hasPab: false, sourceName: "test.pak.xen");
+        var entries = PakArchive.GetFileList(wrapped, false, "test.pak.xen");
         var entry = Assert.Single(entries);
         Assert.EndsWith(".qb.xen", entry.Name, StringComparison.Ordinal);
         Assert.Equal(16, entry.Size);
@@ -42,12 +42,12 @@ public class PakArchiveXenTests(TestPaths paths)
     [Fact]
     public void LzssWrappedBigEndianTable_IsDetectedAndListed()
     {
-        var raw = BuildBigEndianPak(LastSentinel, entryFlags: 0);
+        var raw = BuildBigEndianPak(LastSentinel, 0);
         var wrapped = LzssLiteralWrap(raw);
 
         Assert.True(PakArchive.IsPakArchive(wrapped));
 
-        var entries = PakArchive.GetFileList(wrapped, hasPab: false, sourceName: "test.pak.xen");
+        var entries = PakArchive.GetFileList(wrapped, false, "test.pak.xen");
         var entry = Assert.Single(entries);
         Assert.EndsWith(".qb.xen", entry.Name, StringComparison.Ordinal);
     }
@@ -56,11 +56,11 @@ public class PakArchiveXenTests(TestPaths paths)
     public void DotLastSentinel_TerminatesTheTable()
     {
         // Proving Ground X360 switched the terminator to QbKey(".last").
-        var raw = BuildBigEndianPak(DotLastSentinel, entryFlags: 0);
+        var raw = BuildBigEndianPak(DotLastSentinel, 0);
 
         Assert.True(PakArchive.IsPakArchive(raw));
 
-        var entries = PakArchive.GetFileList(raw, hasPab: false, sourceName: "test.pak.xen");
+        var entries = PakArchive.GetFileList(raw, false, "test.pak.xen");
         Assert.Single(entries);
     }
 
@@ -69,7 +69,7 @@ public class PakArchiveXenTests(TestPaths paths)
     {
         // Regression pin: an anonymous big-endian buffer (nested GC pak) still
         // generates .ngc-suffixed names; only .xen sources switch the suffix.
-        var raw = BuildBigEndianPak(LastSentinel, entryFlags: 0x80000000);
+        var raw = BuildBigEndianPak(LastSentinel, 0x80000000);
 
         var entries = PakArchive.GetFileList(raw);
         var entry = Assert.Single(entries);
@@ -125,7 +125,7 @@ public class PakArchiveXenTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
-                Directory.Delete(outputDir, recursive: true);
+                Directory.Delete(outputDir, true);
         }
     }
 
@@ -205,7 +205,7 @@ public class PakArchiveXenTests(TestPaths paths)
     private static byte[] DeflateWrap(byte[] raw)
     {
         using var output = new MemoryStream();
-        using (var deflate = new DeflateStream(output, CompressionLevel.Optimal, leaveOpen: true))
+        using (var deflate = new DeflateStream(output, CompressionLevel.Optimal, true))
         {
             deflate.Write(raw);
         }

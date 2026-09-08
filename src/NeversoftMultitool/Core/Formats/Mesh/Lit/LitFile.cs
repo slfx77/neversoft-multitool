@@ -172,6 +172,7 @@ public static class LitFile
                 }
                 else
                     awaitingNestedOpenBrace = true;
+
                 continue;
             }
 

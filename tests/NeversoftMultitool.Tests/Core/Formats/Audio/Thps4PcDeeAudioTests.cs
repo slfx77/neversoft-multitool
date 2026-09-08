@@ -31,7 +31,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
     [Fact]
     public void Probe_ExactCarrierReportsAuthoredAudioAndTimeline()
     {
-        var data = BuildDee(sampleRate: 22_050, audioFlags: 0x5000);
+        var data = BuildDee(22_050);
 
         var probe = Thps4PcDeeAudio.Probe(data);
 
@@ -39,12 +39,12 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
         Assert.Equal(22_050, probe.SampleRate);
         Assert.Equal(1, probe.Channels);
         Assert.Equal(4U, probe.FrameCount);
-        Assert.Equal(4d / 15d, probe.DurationSeconds, precision: 12);
+        Assert.Equal(4d / 15d, probe.DurationSeconds, 12);
         Assert.Equal(16U, probe.LargestFrameSize);
         Assert.Equal(4096U, probe.MaximumDecodedAudioSize);
         Assert.Equal(probe.DurationSeconds, AudioDurationProbe.Probe("DEE", data));
 
-        var stereo = Thps4PcDeeAudio.Probe(BuildDee(sampleRate: 44_100, audioFlags: 0x7000));
+        var stereo = Thps4PcDeeAudio.Probe(BuildDee(44_100, 0x7000));
         Assert.NotNull(stereo);
         Assert.Equal(2, stereo.Channels);
     }
@@ -52,7 +52,10 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
     [Fact]
     public void Probe_FailsClosedOnEveryStructuralIdentity()
     {
-        static void Reject(byte[] data) => Assert.Null(Thps4PcDeeAudio.Probe(data));
+        static void Reject(byte[] data)
+        {
+            Assert.Null(Thps4PcDeeAudio.Probe(data));
+        }
 
         Reject("BIKi"u8.ToArray());
 
@@ -117,7 +120,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
     public void ConvertToWav_StagesBytesAndPublishesOnlyAValidatedPcmWave()
     {
         using var temp = new TempDirectory();
-        var data = BuildDee(sampleRate: 22_050, audioFlags: 0x7000);
+        var data = BuildDee(22_050, 0x7000);
         string? stagedInput = null;
 
         bool Transcode(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
@@ -125,7 +128,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
             stagedInput = inputPath;
             Assert.EndsWith(".dee", inputPath, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(data, File.ReadAllBytes(inputPath));
-            File.WriteAllBytes(outputPath, BuildWave(sampleRate: 22_050, channels: 2));
+            File.WriteAllBytes(outputPath, BuildWave(22_050, 2));
             error = "";
             return true;
         }
@@ -148,7 +151,8 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
         var original = BuildWave();
         File.WriteAllBytes(destination, original);
 
-        bool FailAfterPartialWrite(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
+        bool FailAfterPartialWrite(string inputPath, string outputPath, out string error,
+            CancellationToken cancellationToken)
         {
             File.WriteAllBytes(outputPath, "partial"u8.ToArray());
             error = "decode failed";
@@ -211,11 +215,11 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
             Assert.Equal(
                 $"Snd{baseName[3]}",
                 new DirectoryInfo(Path.GetDirectoryName(file)!).Name,
-                ignoreCase: true);
+                true);
             return probe;
         }).ToArray();
 
-        Assert.Equal(116_881L, probes.Sum(static probe => (long)probe.FrameCount));
+        Assert.Equal(116_881L, probes.Sum(static probe => probe.FrameCount));
         Assert.Equal(3609, probes.Count(static probe => probe.SampleRate == 44_100));
         Assert.Equal(2, probes.Count(static probe => probe.SampleRate == 22_050));
         Assert.Single(probes, static probe => probe.SampleRate == 11_025);
@@ -229,10 +233,10 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
             .Where(static file =>
             {
                 var normalized = file.Replace('\\', '/');
-                return string.IsNullOrEmpty(Path.GetExtension(file))
-                           && normalized.Contains(
-                               "/STREAMS/STREAMS/Streams/",
-                               StringComparison.OrdinalIgnoreCase)
+                return (string.IsNullOrEmpty(Path.GetExtension(file))
+                        && normalized.Contains(
+                            "/STREAMS/STREAMS/Streams/",
+                            StringComparison.OrdinalIgnoreCase))
                        || Path.GetExtension(file).Equals(".vag", StringComparison.OrdinalIgnoreCase);
             })
             .Select(static file => QbKey.HashLower(Path.GetFileNameWithoutExtension(file)))
@@ -279,7 +283,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
                 using var temp = new TempDirectory();
                 using var cancellation = new CancellationTokenSource();
                 var destination = Path.Combine(temp.Path, "converted.wav");
-                var sentinel = BuildWave(8_000, 1);
+                var sentinel = BuildWave(8_000);
                 File.WriteAllBytes(destination, sentinel);
 
                 var result = pathBacked
@@ -351,7 +355,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
             process.StandardInput.Close();
             if (!process.WaitForExit(180_000))
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill(true);
                 Assert.Fail($"ffmpeg timed out for {group.Key}");
             }
 
@@ -420,6 +424,9 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
 
         public string Path => _owned.Path;
 
-        public void Dispose() => _owned.Dispose();
+        public void Dispose()
+        {
+            _owned.Dispose();
+        }
     }
 }

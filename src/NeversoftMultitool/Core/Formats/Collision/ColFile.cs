@@ -263,7 +263,7 @@ public static class ColFile
         var objectBytes = checked((long)numObjects * SizeofObject);
         EnsureAbsoluteRegion(data.Length, SizeofHeader, objectBytes, "object-header");
 
-        var baseVertOffset = Align16((long)SizeofHeader + objectBytes);
+        var baseVertOffset = Align16(SizeofHeader + objectBytes);
         var vertexBytes = checked((long)totalVerts * SizeofThps4FloatVert);
         EnsureAbsoluteRegion(data.Length, baseVertOffset, vertexBytes, "vertex");
 
@@ -327,7 +327,7 @@ public static class ColFile
             }
 
             var faceStride = useSmallFaces ? SizeofSmallFace : SizeofThps4LargeFace;
-            var faceEnd = checked((long)firstFaceOffset + (long)numFaces * faceStride);
+            var faceEnd = checked(firstFaceOffset + (long)numFaces * faceStride);
             if (faceEnd > faceBytes)
             {
                 throw new InvalidDataException(
@@ -667,7 +667,7 @@ public static class ColFile
         var objectBytes = checked((long)numObjects * SizeofObject);
         EnsureAbsoluteRegion(data.Length, objectBase, objectBytes, "X360 object-header");
 
-        var baseVertOffset = Align16((long)objectBase + objectBytes);
+        var baseVertOffset = Align16(objectBase + objectBytes);
         var largeVertexBytes = checked((long)totalLargeVerts * SizeofFloatVert);
         var vertexBytes = checked(largeVertexBytes + (long)totalSmallVerts * SizeofFixedVert);
         EnsureAbsoluteRegion(data.Length, baseVertOffset, vertexBytes, "X360 vertex");
@@ -713,20 +713,22 @@ public static class ColFile
             var intensityOffset = BinaryPrimitives.ReadUInt32BigEndian(data[(hdr + 56)..]);
 
             var vertexStride = useFixedVerts ? SizeofFixedVert : SizeofFloatVert;
-            var vertexEnd = checked((long)firstVertOffset + (long)numVerts * vertexStride);
+            var vertexEnd = checked(firstVertOffset + (long)numVerts * vertexStride);
             if (vertexEnd > vertexBytes)
             {
                 throw new InvalidDataException(
                     $"X360 COL object {i} vertex byte range [{firstVertOffset}, {vertexEnd}) " +
                     $"exceeds aggregate vertex byte count {vertexBytes}");
             }
+
             if (firstVertOffset % (uint)vertexStride != 0)
             {
                 throw new InvalidDataException(
                     $"X360 COL object {i} vertex byte offset {firstVertOffset} is not {vertexStride}-byte aligned");
             }
-            if (!useFixedVerts && vertexEnd > largeVertexBytes ||
-                useFixedVerts && firstVertOffset < largeVertexBytes)
+
+            if ((!useFixedVerts && vertexEnd > largeVertexBytes) ||
+                (useFixedVerts && firstVertOffset < largeVertexBytes))
             {
                 throw new InvalidDataException(
                     $"X360 COL object {i} vertex range is outside its " +
@@ -742,21 +744,24 @@ public static class ColFile
             }
 
             var faceStride = useSmallFaces ? SizeofSmallFace : SizeofLargeFace;
-            var faceEnd = checked((long)firstFaceOffset + (long)numFaces * faceStride);
+            var faceEnd = checked(firstFaceOffset + (long)numFaces * faceStride);
             if (faceEnd > faceBytes)
             {
                 throw new InvalidDataException(
                     $"X360 COL object {i} face byte range [{firstFaceOffset}, {faceEnd}) " +
                     $"exceeds aggregate face byte count {faceBytes}");
             }
+
             if ((firstFaceOffset & 1) != 0)
-                throw new InvalidDataException($"X360 COL object {i} face byte offset {firstFaceOffset} is not aligned");
+                throw new InvalidDataException(
+                    $"X360 COL object {i} face byte offset {firstFaceOffset} is not aligned");
 
             if (numVerts != 0)
             {
                 vertexRanges.Add((firstVertOffset, vertexEnd));
                 intensityRanges.Add((intensityOffset, intensityEnd));
             }
+
             if (numFaces != 0)
                 faceRanges.Add((firstFaceOffset, faceEnd));
 

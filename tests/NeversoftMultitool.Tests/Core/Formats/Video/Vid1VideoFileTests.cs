@@ -93,7 +93,6 @@ public sealed class Vid1VideoFileTests(TestPaths paths)
         var frameChunk = Vid1VideoTestBuilder.CreateFrameChunk(
             new Vid1SyntheticVideoFrameSpec(
                 0x2107,
-                0,
                 Quantizer: 7,
                 CurrentFrameStateWord: 0x11223344,
                 HasSpecialCallerGate: true));

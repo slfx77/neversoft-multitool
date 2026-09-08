@@ -18,7 +18,7 @@ public sealed class QbSectionParserTraversalTests
     [InlineData(true, 3)]
     public void StructNextPointer_SelfAndMultipleItemCycles_AreRejected(bool bigEndian, int itemCount)
     {
-        var data = CreateQb(56 + itemCount * 16, isArray: false, bigEndian);
+        var data = CreateQb(56 + itemCount * 16, false, bigEndian);
         WriteStructHeader(data, 48, 56, bigEndian);
         for (var i = 0; i < itemCount; i++)
         {
@@ -37,7 +37,7 @@ public sealed class QbSectionParserTraversalTests
     [InlineData(true)]
     public void StructNextPointer_AcyclicNonmonotonicLinks_StillParse(bool bigEndian)
     {
-        var data = CreateQb(104, isArray: false, bigEndian);
+        var data = CreateQb(104, false, bigEndian);
         WriteStructHeader(data, 48, 56, bigEndian);
         WriteIntegerItem(data, 56, 1, 88, bigEndian);
         WriteIntegerItem(data, 88, 3, 72, bigEndian);
@@ -55,10 +55,10 @@ public sealed class QbSectionParserTraversalTests
     [InlineData(true, true)]
     public void ArrayPointers_SelfAndCrossArrayCycles_AreRejected(bool bigEndian, bool crossArray)
     {
-        var data = CreateQb(crossArray ? 88 : 68, isArray: true, bigEndian);
-        WriteArrayOfContainers(data, 48, isStruct: false, crossArray ? 68 : 48, bigEndian);
+        var data = CreateQb(crossArray ? 88 : 68, true, bigEndian);
+        WriteArrayOfContainers(data, 48, false, crossArray ? 68 : 48, bigEndian);
         if (crossArray)
-            WriteArrayOfContainers(data, 68, isStruct: false, 48, bigEndian);
+            WriteArrayOfContainers(data, 68, false, 48, bigEndian);
 
         var exception = Assert.Throws<InvalidDataException>(() => QbSectionParser.ParseToTokens(data));
 
@@ -70,12 +70,12 @@ public sealed class QbSectionParserTraversalTests
     [InlineData(true)]
     public void StructArrayPointers_MixedRecursiveCycle_IsRejected(bool bigEndian)
     {
-        var data = CreateQb(92, isArray: false, bigEndian);
+        var data = CreateQb(92, false, bigEndian);
         WriteStructHeader(data, 48, 56, bigEndian);
         WriteU32(data, 56, bigEndian ? 0x008C0000u : 0x00001900u, bigEndian); // StructItemArray
         WriteU32(data, 60, 0x22222222, bigEndian);
         WriteU32(data, 64, 72, bigEndian);
-        WriteArrayOfContainers(data, 72, isStruct: true, 48, bigEndian);
+        WriteArrayOfContainers(data, 72, true, 48, bigEndian);
 
         var exception = Assert.Throws<InvalidDataException>(() => QbSectionParser.ParseToTokens(data));
 
@@ -87,8 +87,8 @@ public sealed class QbSectionParserTraversalTests
     [InlineData(true)]
     public void SharedAcyclicStruct_CanBeReferencedMoreThanOnce(bool bigEndian)
     {
-        var data = CreateQb(92, isArray: true, bigEndian);
-        WriteArrayOfContainers(data, 48, isStruct: true, 68, bigEndian);
+        var data = CreateQb(92, true, bigEndian);
+        WriteArrayOfContainers(data, 48, true, 68, bigEndian);
         WriteStructHeader(data, 68, 76, bigEndian);
         WriteIntegerItem(data, 76, 7, 0, bigEndian);
 
@@ -104,8 +104,8 @@ public sealed class QbSectionParserTraversalTests
     [InlineData(true)]
     public void SharedAcyclicArray_CanBeReferencedMoreThanOnce(bool bigEndian)
     {
-        var data = CreateQb(80, isArray: true, bigEndian);
-        WriteArrayOfContainers(data, 48, isStruct: false, 68, bigEndian);
+        var data = CreateQb(80, true, bigEndian);
+        WriteArrayOfContainers(data, 48, false, 68, bigEndian);
         WriteU32(data, 68, 0x00010100, bigEndian); // ArrayInteger
         WriteU32(data, 72, 1, bigEndian);
         WriteU32(data, 76, 7, bigEndian);
@@ -130,7 +130,7 @@ public sealed class QbSectionParserTraversalTests
 
         Assert.Equal([7], IntegerValues(tokens));
         Assert.Equal(128, tokens.Count(token => token.Type ==
-            (arrays ? QbTokenType.StartArray : QbTokenType.StartStruct)));
+                                                (arrays ? QbTokenType.StartArray : QbTokenType.StartStruct)));
         Assert.Equal(data.Length, tokens[^1].Offset);
     }
 
@@ -161,7 +161,7 @@ public sealed class QbSectionParserTraversalTests
         WriteIntegerItem(body, 12, 7, 8, bigEndian);
 
         var exception = Assert.Throws<InvalidDataException>(() =>
-            QbSectionParser.EmitInlineStruct(body, 1, bigEndian, newEncoding: bigEndian, []));
+            QbSectionParser.EmitInlineStruct(body, 1, bigEndian, bigEndian, []));
 
         Assert.Contains("struct item cycle", exception.Message);
     }
@@ -196,6 +196,7 @@ public sealed class QbSectionParserTraversalTests
                 }
             }
         }
+
         return data;
     }
 
@@ -206,7 +207,9 @@ public sealed class QbSectionParserTraversalTests
         SectionedQbSignature.CopyTo(data, 8);
         var section = isArray
             ? bigEndian ? 0x00200C00u : 0x000C0400u
-            : bigEndian ? 0x00200A00u : 0x000A0400u;
+            : bigEndian
+                ? 0x00200A00u
+                : 0x000A0400u;
         WriteU32(data, 28, section, bigEndian);
         WriteU32(data, 32, 0x11111111, bigEndian);
         WriteU32(data, 40, 48, bigEndian);
@@ -218,7 +221,9 @@ public sealed class QbSectionParserTraversalTests
     {
         var kind = isStruct
             ? bigEndian ? 0x00010A00u : 0x000A0100u
-            : bigEndian ? 0x00010C00u : 0x000C0100u;
+            : bigEndian
+                ? 0x00010C00u
+                : 0x000C0100u;
         WriteU32(data, offset, kind, bigEndian);
         WriteU32(data, offset + 4, 2, bigEndian);
         WriteU32(data, offset + 8, (uint)(offset + 12), bigEndian);
@@ -240,9 +245,11 @@ public sealed class QbSectionParserTraversalTests
         WriteU32(data, offset + 12, (uint)next, bigEndian);
     }
 
-    private static int[] IntegerValues(IEnumerable<QbToken> tokens) =>
-        tokens.Where(static token => token.Type == QbTokenType.Integer)
+    private static int[] IntegerValues(IEnumerable<QbToken> tokens)
+    {
+        return tokens.Where(static token => token.Type == QbTokenType.Integer)
             .Select(static token => token.IntValue).ToArray();
+    }
 
     private static void WriteU32(byte[] data, int offset, uint value, bool bigEndian)
     {

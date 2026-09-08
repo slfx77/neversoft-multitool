@@ -14,12 +14,15 @@ public sealed class ThawGraphFileTests
         var bytes = ThawGraphFixture.Images();
         var before = bytes.ToArray();
         var graph = ThawGraphFile.Parse(bytes);
-        Assert.True(graph.Complete); Assert.Equal(bytes.Length, graph.ParsedEndOffset);
+        Assert.True(graph.Complete);
+        Assert.Equal(bytes.Length, graph.ParsedEndOffset);
         Assert.Equal(new int?[] { 0, 2 }, graph.Roots);
         Assert.Equal(new short[] { 2, 3, 7, 3 }, graph.Nodes.Select(node => node.Type));
         Assert.Equal(new int?[] { 0, 1, 2, 0, 3 }, graph.References.Select(reference => reference.NodeIndex));
-        Assert.Equal(new[] { "new", "new", "new", "local", "new" }, graph.References.Select(reference => reference.Scope));
-        Assert.Equal(1, graph.Nodes[0].PaletteNode); Assert.Equal(3, graph.Nodes[2].PaletteNode);
+        Assert.Equal(new[] { "new", "new", "new", "local", "new" },
+            graph.References.Select(reference => reference.Scope));
+        Assert.Equal(1, graph.Nodes[0].PaletteNode);
+        Assert.Equal(3, graph.Nodes[2].PaletteNode);
         Assert.Equal(0, graph.Nodes[2].TemplateNode);
         Assert.Equal(new byte[] { 255, 0, 0, 255, 0, 255, 0, 128 }, graph.Nodes[0].Pixels);
         Assert.Equal(new byte[] { 0, 0, 255, 255, 255, 255, 0, 128 }, graph.Nodes[2].Pixels);
@@ -52,35 +55,50 @@ public sealed class ThawGraphFileTests
     [InlineData(16 * 1024 * 1024 + 1, 1)]
     [InlineData(1, 64 * 1024 * 1024 + 1)]
     public void InternalBudgetOverrides_CannotDisableOrRaiseProductionLimits(int pixels, int encoded)
-        => Assert.Throws<ArgumentOutOfRangeException>(() =>
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
             ThawGraphFile.Parse(ThawGraphFixture.Images(), pixels, encoded));
+    }
 
     [Fact]
     public void PrimitiveRoots_NullRepeatedLocalReferencesAndSignedValuesRemainExplicit()
     {
         var bytes = ThawGraphFixture.Graph(5, 3, stream =>
         {
-            ThawGraphFixture.Node(stream, 13); ThawGraphFixture.I32(stream, -123456);
-            ThawGraphFixture.Compact(stream, 2); ThawGraphFixture.Compact(stream, 1);
-            ThawGraphFixture.Node(stream, -4); ThawGraphFixture.Compact(stream, -32768);
-            ThawGraphFixture.Node(stream, 22); ThawGraphFixture.Compact(stream, 2);
-            ThawGraphFixture.I32(stream, int.MinValue); ThawGraphFixture.I32(stream, int.MaxValue);
+            ThawGraphFixture.Node(stream, 13);
+            ThawGraphFixture.I32(stream, -123456);
+            ThawGraphFixture.Compact(stream, 2);
+            ThawGraphFixture.Compact(stream, 1);
+            ThawGraphFixture.Node(stream, -4);
+            ThawGraphFixture.Compact(stream, -32768);
+            ThawGraphFixture.Node(stream, 22);
+            ThawGraphFixture.Compact(stream, 2);
+            ThawGraphFixture.I32(stream, int.MinValue);
+            ThawGraphFixture.I32(stream, int.MaxValue);
         });
         var graph = ThawGraphFile.Parse(bytes);
         Assert.True(graph.Complete);
         Assert.Equal(new int?[] { 0, 0, null, 1, 2 }, graph.Roots);
-        Assert.Equal(-123456, graph.Nodes[0].ScalarValue); Assert.Equal(-32768, graph.Nodes[1].ScalarValue);
+        Assert.Equal(-123456, graph.Nodes[0].ScalarValue);
+        Assert.Equal(-32768, graph.Nodes[1].ScalarValue);
         Assert.Equal(new[] { int.MinValue, int.MaxValue }, graph.Nodes[2].IntegerValues);
     }
 
     [Fact]
     public void UnknownObjectType_IsAnExplicitPartialGraphWithoutGuessedBytes()
     {
-        var bytes = ThawGraphFixture.Graph(1, 1, stream => { ThawGraphFixture.Node(stream, 23); stream.Write([99, 88, 77]); });
+        var bytes = ThawGraphFixture.Graph(1, 1, stream =>
+        {
+            ThawGraphFixture.Node(stream, 23);
+            stream.Write([99, 88, 77]);
+        });
         var graph = ThawGraphFile.Parse(bytes);
-        Assert.False(graph.Complete); Assert.Contains("type 23", graph.UnsupportedReason);
-        Assert.Equal(15, graph.ParsedEndOffset); Assert.False(graph.Nodes[0].Parsed);
-        Assert.Null(graph.Nodes[0].Bytes); Assert.Empty(graph.Roots);
+        Assert.False(graph.Complete);
+        Assert.Contains("type 23", graph.UnsupportedReason);
+        Assert.Equal(15, graph.ParsedEndOffset);
+        Assert.False(graph.Nodes[0].Parsed);
+        Assert.Null(graph.Nodes[0].Bytes);
+        Assert.Empty(graph.Roots);
     }
 
     [Fact]
@@ -88,11 +106,13 @@ public sealed class ThawGraphFileTests
     {
         var bytes = ThawGraphFixture.Graph(2, 1, stream =>
         {
-            ThawGraphFixture.Node(stream, 13); ThawGraphFixture.I32(stream, 123);
+            ThawGraphFixture.Node(stream, 13);
+            ThawGraphFixture.I32(stream, 123);
             ThawGraphFixture.Compact(stream, 2);
-        }, dependencies: [17]);
+        }, [17]);
         var graph = ThawGraphFile.Parse(bytes);
-        Assert.False(graph.Complete); Assert.Contains("external object tables", graph.UnsupportedReason);
+        Assert.False(graph.Complete);
+        Assert.Contains("external object tables", graph.UnsupportedReason);
         Assert.Equal(new short[] { 17 }, graph.DependencyMetadata);
         Assert.Equal("unresolved external/local reference", graph.References[^1].Scope);
         Assert.Null(graph.References[^1].NodeIndex);
@@ -104,11 +124,16 @@ public sealed class ThawGraphFileTests
     {
         var bytes = ThawGraphFixture.Graph(2, 2, stream =>
         {
-            ThawGraphFixture.Node(stream, 12); ThawGraphFixture.I32(stream, ThawGraphFixture.Midi.Length); stream.Write(ThawGraphFixture.Midi);
-            ThawGraphFixture.Node(stream, 17); ThawGraphFixture.Compact(stream, 4); stream.Write([65, 255, 0, 66]);
+            ThawGraphFixture.Node(stream, 12);
+            ThawGraphFixture.I32(stream, ThawGraphFixture.Midi.Length);
+            stream.Write(ThawGraphFixture.Midi);
+            ThawGraphFixture.Node(stream, 17);
+            ThawGraphFixture.Compact(stream, 4);
+            stream.Write([65, 255, 0, 66]);
         });
         var graph = ThawGraphFile.Parse(bytes);
-        Assert.True(graph.Complete); Assert.Equal("SMF MIDI", graph.Nodes[0].PayloadKind);
+        Assert.True(graph.Complete);
+        Assert.Equal("SMF MIDI", graph.Nodes[0].PayloadKind);
         Assert.Equal(ThawGraphFixture.Midi, graph.Nodes[0].Bytes);
         Assert.Equal(new byte[] { 65, 255, 0, 66 }, graph.Nodes[1].Bytes);
     }
@@ -132,7 +157,7 @@ public sealed class ThawGraphFileTests
     [InlineData("noncanonical")]
     public void MalformedSupportedGraph_CannotBecomeASuccessfulPartialExport(string kind)
     {
-        var data = ThawGraphFixture.Images(retain: kind != "retain");
+        var data = ThawGraphFixture.Images(kind != "retain");
         switch (kind)
         {
             case "palette-crc": data[^1] ^= 1; break;
@@ -143,6 +168,7 @@ public sealed class ThawGraphFileTests
             case "negative-dependencies": BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(1), -1); break;
             case "noncanonical": data = [.. data[..13], 1, 0, .. data[14..]]; break;
         }
+
         Assert.Throws<InvalidDataException>(() => ThawGraphFile.Parse(data));
     }
 
@@ -159,7 +185,9 @@ public sealed class ThawGraphFileTests
         if (kind == "trailing") midi = [.. midi, 0];
         var bytes = ThawGraphFixture.Graph(1, 1, stream =>
         {
-            ThawGraphFixture.Node(stream, 12); ThawGraphFixture.I32(stream, kind == "payload-length" ? -1 : midi.Length); stream.Write(midi);
+            ThawGraphFixture.Node(stream, 12);
+            ThawGraphFixture.I32(stream, kind == "payload-length" ? -1 : midi.Length);
+            stream.Write(midi);
         });
         Assert.Throws<InvalidDataException>(() => ThawGraphFile.Parse(bytes));
     }
@@ -167,73 +195,126 @@ public sealed class ThawGraphFileTests
 
 internal static class ThawGraphFixture
 {
-    internal static readonly byte[] Midi = Convert.FromHexString("4d546864000000060000000101e04d54726b0000000400ff2f00");
+    internal static readonly byte[]
+        Midi = Convert.FromHexString("4d546864000000060000000101e04d54726b0000000400ff2f00");
 
-    internal static byte[] Images(bool retain = true) => Graph(2, 4, stream =>
+    internal static byte[] Images(bool retain = true)
     {
-        byte[] ihdr = new byte[13]; BinaryPrimitives.WriteInt32BigEndian(ihdr, 2); BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4), 1);
-        ihdr[8] = 8; ihdr[9] = 3;
-        byte[] compressed;
-        using (var buffer = new MemoryStream())
+        return Graph(2, 4, stream =>
         {
-            using (var zlib = new ZLibStream(buffer, CompressionLevel.SmallestSize, leaveOpen: true)) zlib.Write([0, 0, 1]);
-            compressed = buffer.ToArray();
-        }
-        var header = CrcPayload("IHDR", ihdr); var alpha = CrcPayload("tRNS", [255, 128]); var idat = CrcPayload("IDAT", compressed);
-        Node(stream, 2); I32(stream, header.Length + alpha.Length + 4 + idat.Length + 2);
-        Compact(stream, 2); Compact(stream, 2); stream.WriteByte(retain ? (byte)1 : (byte)0);
-        stream.Write(header); stream.Write(alpha); I32(stream, compressed.Length); stream.Write(idat); stream.Write([0, 0]);
-        Palette(stream, [255, 0, 0, 0, 255, 0]);
-        Node(stream, 7); Compact(stream, 2); Palette(stream, [0, 0, 255, 255, 255, 0]);
-    });
+            var ihdr = new byte[13];
+            BinaryPrimitives.WriteInt32BigEndian(ihdr, 2);
+            BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4), 1);
+            ihdr[8] = 8;
+            ihdr[9] = 3;
+            byte[] compressed;
+            using (var buffer = new MemoryStream())
+            {
+                using (var zlib = new ZLibStream(buffer, CompressionLevel.SmallestSize, true))
+                    zlib.Write([0, 0, 1]);
+                compressed = buffer.ToArray();
+            }
+
+            var header = CrcPayload("IHDR", ihdr);
+            var alpha = CrcPayload("tRNS", [255, 128]);
+            var idat = CrcPayload("IDAT", compressed);
+            Node(stream, 2);
+            I32(stream, header.Length + alpha.Length + 4 + idat.Length + 2);
+            Compact(stream, 2);
+            Compact(stream, 2);
+            stream.WriteByte(retain ? (byte)1 : (byte)0);
+            stream.Write(header);
+            stream.Write(alpha);
+            I32(stream, compressed.Length);
+            stream.Write(idat);
+            stream.Write([0, 0]);
+            Palette(stream, [255, 0, 0, 0, 255, 0]);
+            Node(stream, 7);
+            Compact(stream, 2);
+            Palette(stream, [0, 0, 255, 255, 255, 0]);
+        });
+    }
 
     internal static byte[] Graph(int roots, int nodes, Action<MemoryStream> write, short[]? dependencies = null)
     {
-        using var stream = new MemoryStream(); stream.WriteByte(0); I32(stream, dependencies?.Length ?? 0);
+        using var stream = new MemoryStream();
+        stream.WriteByte(0);
+        I32(stream, dependencies?.Length ?? 0);
         foreach (var dependency in dependencies ?? []) Compact(stream, dependency);
-        I32(stream, roots); I32(stream, nodes); write(stream); return stream.ToArray();
+        I32(stream, roots);
+        I32(stream, nodes);
+        write(stream);
+        return stream.ToArray();
     }
-    internal static void Node(Stream stream, short type) { Compact(stream, 0); Compact(stream, type); }
+
+    internal static void Node(Stream stream, short type)
+    {
+        Compact(stream, 0);
+        Compact(stream, type);
+    }
+
     internal static void I32(Stream stream, int value)
     {
-        Span<byte> bytes = stackalloc byte[4]; BinaryPrimitives.WriteInt32BigEndian(bytes, value); stream.Write(bytes);
+        Span<byte> bytes = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(bytes, value);
+        stream.Write(bytes);
     }
+
     internal static void Compact(Stream stream, short value)
     {
         var remaining = (int)value;
         while (true)
         {
-            var part = remaining & 127; remaining >>= 7;
-            var done = remaining == 0 && (part & 64) == 0 || remaining == -1 && (part & 64) != 0;
+            var part = remaining & 127;
+            remaining >>= 7;
+            var done = (remaining == 0 && (part & 64) == 0) || (remaining == -1 && (part & 64) != 0);
             stream.WriteByte((byte)((part << 1) | (done ? 0 : 1)));
             if (done) return;
         }
     }
+
     private static void Palette(Stream stream, byte[] colors)
     {
-        Compact(stream, 0); Compact(stream, (short)(colors.Length / 3)); stream.Write(CrcPayload("PLTE", colors));
+        Compact(stream, 0);
+        Compact(stream, (short)(colors.Length / 3));
+        stream.Write(CrcPayload("PLTE", colors));
     }
+
     private static byte[] CrcPayload(string kind, byte[] bytes)
     {
-        var result = new byte[bytes.Length + 4]; bytes.CopyTo(result, 0);
-        BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(bytes.Length), Crc32.HashToUInt32([.. Encoding.ASCII.GetBytes(kind), .. bytes]));
+        var result = new byte[bytes.Length + 4];
+        bytes.CopyTo(result, 0);
+        BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(bytes.Length),
+            Crc32.HashToUInt32([.. Encoding.ASCII.GetBytes(kind), .. bytes]));
         return result;
     }
 
     internal static byte[] Bundle(params byte[][] members)
     {
-        using var count = new MemoryStream(); Compact(count, (short)members.Length);
+        using var count = new MemoryStream();
+        Compact(count, (short)members.Length);
         var position = 8 + (int)count.Length + members.Length * 4;
         var total = position + members.Sum(member => member.Length);
-        using var output = new MemoryStream(); I32(output, 4096); I32(output, total); output.Write(count.ToArray());
-        foreach (var member in members) { I32(output, position); position += member.Length; }
+        using var output = new MemoryStream();
+        I32(output, 4096);
+        I32(output, total);
+        output.Write(count.ToArray());
+        foreach (var member in members)
+        {
+            I32(output, position);
+            position += member.Length;
+        }
+
         foreach (var member in members) output.Write(member);
         return output.ToArray();
     }
+
     internal static void WriteBundle(string directory, params byte[][] members)
     {
-        Directory.CreateDirectory(directory); var bytes = Bundle(members);
+        Directory.CreateDirectory(directory);
+        var bytes = Bundle(members);
         for (var position = 0; position < bytes.Length; position += 4096)
-            File.WriteAllBytes(Path.Combine(directory, $"game.{position / 4096}"), bytes.AsSpan(position, Math.Min(4096, bytes.Length - position)).ToArray());
+            File.WriteAllBytes(Path.Combine(directory, $"game.{position / 4096}"),
+                bytes.AsSpan(position, Math.Min(4096, bytes.Length - position)).ToArray());
     }
 }

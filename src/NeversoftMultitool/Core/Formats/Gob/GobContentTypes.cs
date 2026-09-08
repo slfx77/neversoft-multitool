@@ -2,14 +2,12 @@ namespace NeversoftMultitool.Core.Formats.Gob;
 
 /// <summary>
 ///     Gives an unnamed GOB file a real extension from its content.
-///
 ///     Most of the container is machine-named, so a file the name dictionary cannot
 ///     resolve would otherwise extract as an opaque <c>&lt;crc32&gt;.bin</c>. The
 ///     files whose real names ARE proven give a Rosetta to write these rules
 ///     against — each pairs a true extension with real bytes — and every rule here
 ///     is scored on it: <b>no named file is mislabelled</b>, which is the property
 ///     that matters, since a confidently wrong extension is worse than none.
-///
 ///     Content sniffing reaches only a small slice of the unnamed bulk, and that is
 ///     no longer the binding limit: the two Vicarious Visions families that used to
 ///     dominate the unidentified mass are now identified by NAME rather than by
@@ -33,9 +31,9 @@ public static class GobContentTypes
         [Pack("SBNK"u8)] = ".sbnk",
         [Pack("SSEQ"u8)] = ".sseq",
         [Pack("SDAT"u8)] = ".sdat",
-        [Pack("sawh"u8)] = ".hwas",  // streamed audio
-        [Pack("PFPF"u8)] = ".prp",   // props
-        [Pack("pmoc"u8)] = ".comp",  // 'comp' sub-record container
+        [Pack("sawh"u8)] = ".hwas", // streamed audio
+        [Pack("PFPF"u8)] = ".prp", // props
+        [Pack("pmoc"u8)] = ".comp", // 'comp' sub-record container
         [0x20004B00u] = ".sac"
     };
 

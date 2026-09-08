@@ -1,11 +1,12 @@
 using System.Buffers.Binary;
-using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>GameMIDlet skater BOX rectangles and SEQ directional programs.</summary>
 public sealed class ThugGameMidletSpriteFile
 {
+    public const int AnimationCount = 58;
+
     private ThugGameMidletSpriteFile(IReadOnlyList<ThugGameMidletSprite> sprites, short[] words)
     {
         Sprites = sprites;
@@ -14,7 +15,6 @@ public sealed class ThugGameMidletSpriteFile
 
     public IReadOnlyList<ThugGameMidletSprite> Sprites { get; }
     public IReadOnlyList<short> Words { get; }
-    public const int AnimationCount = 58;
 
     public static ThugGameMidletSpriteFile Parse(byte[] box, byte[] seq, ThugGameMidletFile images)
     {
@@ -54,6 +54,7 @@ public sealed class ThugGameMidletSpriteFile
                 sourceY, width, height, originX, originY, (sbyte)box[offset + 2], (sbyte)box[offset + 3],
                 (sbyte)box[offset + 4], (sbyte)box[offset + 5], pixels));
         }
+
         var words = Enumerable.Range(0, count).Select(index => Read16(seq, 2 + index * 2)).ToArray();
         var result = new ThugGameMidletSpriteFile(sprites, words);
         // Preserve all words, including those not reached by a selected program.
@@ -75,7 +76,8 @@ public sealed class ThugGameMidletSpriteFile
         {
             ValidatePosition(position);
             if (Words[position] < 0 || Words[position] >= Sprites.Count)
-                throw new InvalidDataException($"THUG GameMIDlet animation {index} reaches invalid frame word {position}.");
+                throw new InvalidDataException(
+                    $"THUG GameMIDlet animation {index} reaches invalid frame word {position}.");
             if (seen.TryGetValue(position, out var cycle))
                 return new ThugGameMidletAnimation(index, index % 29, index < 29 ? 1 : -1,
                     start, steps, cycle, jumpPosition, delta);
@@ -103,12 +105,8 @@ public sealed class ThugGameMidletSpriteFile
             throw new InvalidDataException("THUG GameMIDlet SEQ pointer/jump is outside the program word region.");
     }
 
-    private static short Read16(byte[] bytes, int offset) => BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(offset, 2));
+    private static short Read16(byte[] bytes, int offset)
+    {
+        return BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(offset, 2));
+    }
 }
-
-public sealed record ThugGameMidletSprite(int Index, int FileOffset, int ImageIndex, string ImageName,
-    short RawSourceX, int SourceX, short SourceY, int Width, int Height, int OriginX, int OriginY,
-    sbyte UnusedA, sbyte UnusedB, sbyte RawOriginX, sbyte RawOriginY, [property: JsonIgnore] byte[] Pixels);
-public sealed record ThugGameMidletAnimationStep(int Step, int WordOffset, int SpriteIndex);
-public sealed record ThugGameMidletAnimation(int Index, int AnimationIndex, int Facing, int StartWord,
-    IReadOnlyList<ThugGameMidletAnimationStep> Steps, int CycleStartStep, int LoopWordOffset, int LoopDelta);

@@ -199,10 +199,10 @@ public static class Thps4PcDatTextureFile
         {
             case 1:
             case 2:
-                requiredBytes = ((width + 3L) / 4) * ((height + 3L) / 4) * 8;
+                requiredBytes = (width + 3L) / 4 * ((height + 3L) / 4) * 8;
                 break;
             case 5:
-                requiredBytes = ((width + 3L) / 4) * ((height + 3L) / 4) * 16;
+                requiredBytes = (width + 3L) / 4 * ((height + 3L) / 4) * 16;
                 break;
             case 0 when palette.Length > 0 && texelDepth is 4 or 8:
             {
@@ -227,7 +227,7 @@ public static class Thps4PcDatTextureFile
                 return false;
         }
 
-        if ((long)pixels.Length != requiredBytes)
+        if (pixels.Length != requiredBytes)
         {
             error = $"THPS4 PC TEX texture {textureIndex}, mip {mip} has " +
                     $"{pixels.Length} stored bytes; expected exactly {requiredBytes} " +

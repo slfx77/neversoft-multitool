@@ -4,10 +4,10 @@ using NeversoftMultitool.Core.Formats.Trg;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// The supplied N-Gage revision never registers a background object. Its large
-/// bank meshes must retain their stored placements instead of inheriting the
-/// geometric camera-lock fallback used by other PSX scenes. See
-/// docs/formats/mobile-ngage-scene.md for the native call/list and raw TRG audit.
+///     The supplied N-Gage revision never registers a background object. Its large
+///     bank meshes must retain their stored placements instead of inheriting the
+///     geometric camera-lock fallback used by other PSX scenes. See
+///     docs/formats/mobile-ngage-scene.md for the native call/list and raw TRG audit.
 /// </summary>
 internal static class NgageSceneProfile
 {
@@ -28,8 +28,10 @@ internal static class NgageSceneProfile
         "9B4E21182E8F3995FDC54392121D08F09914A1CC5A30E3C35FECC0B789BE5AF4" // Warehouse
     };
 
-    internal static bool IsKnownTriggerRevision(ReadOnlySpan<byte> data) =>
-        TriggerHashes.Contains(Convert.ToHexString(SHA256.HashData(data)));
+    internal static bool IsKnownTriggerRevision(ReadOnlySpan<byte> data)
+    {
+        return TriggerHashes.Contains(Convert.ToHexString(SHA256.HashData(data)));
+    }
 
     internal static bool UsesExplicitSkyBindings(AssetSource source, TrgFile? trigger)
     {

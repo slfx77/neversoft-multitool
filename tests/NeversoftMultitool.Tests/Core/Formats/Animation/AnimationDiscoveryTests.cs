@@ -1,7 +1,6 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 
@@ -19,12 +18,12 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         var backend = ArchiveAssetBackend.TryOpen(romPath!);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
-        var entry = Assert.Single(backend.Entries.Where(
-            e => e.Name.EndsWith("13_spider_man.chr.gba", StringComparison.OrdinalIgnoreCase)));
+        var entry = Assert.Single(backend.Entries.Where(e =>
+            e.Name.EndsWith("13_spider_man.chr.gba", StringComparison.OrdinalIgnoreCase)));
         var source = new ArchiveAssetSource(backend, entry);
 
         var probes = AnimationDiscovery.FindForCharacter(
-            source, skeletonBoneCount: 172, TestContext.Current.CancellationToken);
+            source, 172, TestContext.Current.CancellationToken);
 
         // The four authored-empty clips are not offered; every other clip is.
         Assert.Equal(217, probes.Count);
@@ -104,7 +103,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
 
         var probes = AnimationDiscovery.FindForCharacter(
             source,
-            skeletonBoneCount: shell.Objects.Count,
+            shell.Objects.Count,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(3, probes.Count);
@@ -153,7 +152,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
 
         var probes = AnimationDiscovery.FindForCharacter(
             source,
-            skeletonBoneCount: 19,
+            19,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(218, probes.Count);

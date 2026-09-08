@@ -12,10 +12,10 @@ public sealed class TrgNodeStringBoundaryTests
     public void ParseRestart_NameTerminatorOutsideNode_FallsBackWithoutBorrowing(bool bigEndian)
     {
         var bytes = BuildRestartNode(bigEndian, (byte)'A', 0);
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         using var reader = new EndianBinaryReader(stream, bigEndian);
 
-        var node = TrgNode.Parse(reader, index: 0, offset: 0, nodeSize: 23, isSpiderMan: true);
+        var node = TrgNode.Parse(reader, 0, 0, 23, true);
 
         Assert.Null(node.Name);
         Assert.Equal(Convert.ToHexString(bytes.AsSpan(0, 23)), node.RawHex);
@@ -28,10 +28,10 @@ public sealed class TrgNodeStringBoundaryTests
     public void ParseRestart_NameAlignmentOutsideNode_FallsBackWithoutSeeking(bool bigEndian)
     {
         var bytes = BuildRestartNode(bigEndian, 0, 0);
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         using var reader = new EndianBinaryReader(stream, bigEndian);
 
-        var node = TrgNode.Parse(reader, index: 0, offset: 0, nodeSize: 23, isSpiderMan: true);
+        var node = TrgNode.Parse(reader, 0, 0, 23, true);
 
         Assert.Null(node.Name);
         Assert.Equal(Convert.ToHexString(bytes.AsSpan(0, 23)), node.RawHex);
@@ -44,10 +44,10 @@ public sealed class TrgNodeStringBoundaryTests
     public void ParseRestart_OwnedNameTerminator_ParsesName(bool bigEndian)
     {
         var bytes = BuildRestartNode(bigEndian, (byte)'A', 0);
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         using var reader = new EndianBinaryReader(stream, bigEndian);
 
-        var node = TrgNode.Parse(reader, index: 0, offset: 0, nodeSize: 24, isSpiderMan: true);
+        var node = TrgNode.Parse(reader, 0, 0, 24, true);
 
         Assert.Equal("A", node.Name);
         Assert.Null(node.RawHex);
@@ -60,10 +60,10 @@ public sealed class TrgNodeStringBoundaryTests
     public void ParseRestart_OwnedEmptyNameAlignment_ParsesName(bool bigEndian)
     {
         var bytes = BuildRestartNode(bigEndian, 0, 0);
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         using var reader = new EndianBinaryReader(stream, bigEndian);
 
-        var node = TrgNode.Parse(reader, index: 0, offset: 0, nodeSize: 24, isSpiderMan: true);
+        var node = TrgNode.Parse(reader, 0, 0, 24, true);
 
         Assert.Equal(string.Empty, node.Name);
         Assert.Null(node.RawHex);

@@ -24,6 +24,7 @@ public sealed class AudioSampleEntry : IListEntry
 
     /// <summary>The GAX catalog row this child is, when the parent is a GBA ROM.</summary>
     internal GbaGaxEntry? GaxEntry { get; init; }
+
     internal N64RomAudioEntry? N64Entry { get; init; }
     public bool IsPlayable => N64Entry?.IsPlayable ?? true;
     public string? UnavailableReason => N64Entry?.UnavailableReason;
@@ -55,7 +56,9 @@ public sealed class AudioSampleEntry : IListEntry
             return Parent.CueSheets.Count > 1 ? $"{CueSheet.FileName}: {cue}" : cue;
         }
     }
+
     public string SizeDisplay => DataSize >= 1024 ? $"{DataSize / 1024:N0} KB" : $"{DataSize} B";
+
     public string DurationDisplay => DurationSeconds is { } duration && duration > 0
         ? TimeDisplay.Format(TimeSpan.FromSeconds(duration))
         : "";

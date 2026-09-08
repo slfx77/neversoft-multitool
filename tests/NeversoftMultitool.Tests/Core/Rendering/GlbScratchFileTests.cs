@@ -14,8 +14,7 @@ public sealed class GlbScratchFileTests
 
         try
         {
-            var exception = Assert.Throws<ArgumentException>(
-                () => GlbScratchFile.Write([0x01], scope));
+            var exception = Assert.Throws<ArgumentException>(() => GlbScratchFile.Write([0x01], scope));
 
             Assert.Equal("scope", exception.ParamName);
             Assert.False(Directory.Exists(escapedDirectory));
@@ -23,7 +22,7 @@ public sealed class GlbScratchFileTests
         finally
         {
             if (Directory.Exists(escapedDirectory))
-                Directory.Delete(escapedDirectory, recursive: true);
+                Directory.Delete(escapedDirectory, true);
         }
     }
 
@@ -36,8 +35,7 @@ public sealed class GlbScratchFileTests
 
         try
         {
-            var exception = Assert.Throws<ArgumentException>(
-                () => GlbScratchFile.Write([0x02], escapedDirectory));
+            var exception = Assert.Throws<ArgumentException>(() => GlbScratchFile.Write([0x02], escapedDirectory));
 
             Assert.Equal("scope", exception.ParamName);
             Assert.False(Directory.Exists(escapedDirectory));
@@ -45,7 +43,7 @@ public sealed class GlbScratchFileTests
         finally
         {
             if (Directory.Exists(escapedDirectory))
-                Directory.Delete(escapedDirectory, recursive: true);
+                Directory.Delete(escapedDirectory, true);
         }
     }
 
@@ -77,7 +75,7 @@ public sealed class GlbScratchFileTests
             if (path != null)
                 GlbScratchFile.TryDelete(path);
             if (Directory.Exists(testRoot))
-                Directory.Delete(testRoot, recursive: true);
+                Directory.Delete(testRoot, true);
         }
     }
 }

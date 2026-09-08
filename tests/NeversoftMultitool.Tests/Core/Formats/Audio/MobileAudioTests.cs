@@ -25,14 +25,18 @@ public sealed class MobileAudioTests
     {
         using var temp = new TempDirectory();
         var valid = Kvag([0x12, 0x34, 0x56]);
-        var badCases = new[] { valid[..^1], valid.Concat(new byte[1]).ToArray(), valid[..13],
-            Kvag([1, 2], 3), Kvag([1, 2], rate: 0) };
+        var badCases = new[]
+        {
+            valid[..^1], valid.Concat(new byte[1]).ToArray(), valid[..13],
+            Kvag([1, 2], 3), Kvag([1, 2], rate: 0)
+        };
         foreach (var data in badCases)
         {
             Assert.Null(KvagAudio.Probe(data));
             Assert.Null(VagDecoder.Probe(data));
             Assert.False(VagDecoder.ConvertToWav(data, "bad", temp.Path).Success);
         }
+
         Assert.Empty(Directory.GetFiles(temp.Path));
     }
 
@@ -190,12 +194,16 @@ public sealed class MobileAudioTests
 
 internal sealed class MobileAudioTempDirectory : IDisposable
 {
-    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"nmt-mobile-audio-{Guid.NewGuid():N}");
+    public MobileAudioTempDirectory()
+    {
+        Directory.CreateDirectory(Path);
+    }
 
-    public MobileAudioTempDirectory() => Directory.CreateDirectory(Path);
+    public string Path { get; } =
+        System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"nmt-mobile-audio-{Guid.NewGuid():N}");
 
     public void Dispose()
     {
-        if (Directory.Exists(Path)) Directory.Delete(Path, recursive: true);
+        if (Directory.Exists(Path)) Directory.Delete(Path, true);
     }
 }

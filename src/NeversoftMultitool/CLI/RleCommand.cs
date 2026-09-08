@@ -110,6 +110,7 @@ public static class RleCommand
                         Directory.CreateDirectory(plannedOutput);
                     levelsWritten = BitmapFile.SavePngWithMipLevels(result, data, filename, outputFile);
                 }
+
                 converted++;
 
                 if (verbose)

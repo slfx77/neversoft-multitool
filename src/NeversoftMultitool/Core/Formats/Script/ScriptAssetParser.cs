@@ -3,12 +3,6 @@ using NeversoftMultitool.Core.Formats.Trg;
 
 namespace NeversoftMultitool.Core.Formats.Script;
 
-internal enum ScriptAssetKind
-{
-    Qb,
-    Trg
-}
-
 /// <summary>
 ///     Shared script-name policy and byte-based parser entry points. Keeping the
 ///     source abstraction here lets callers treat filesystem files and archive
@@ -21,7 +15,10 @@ internal static class ScriptAssetParser
         ".ps2", ".wpc", ".ngc", ".xbx", ".xen", ".n64"
     ];
 
-    public static bool IsCandidateEntryName(string name) => ClassifyEntryName(name) != null;
+    public static bool IsCandidateEntryName(string name)
+    {
+        return ClassifyEntryName(name) != null;
+    }
 
     /// <summary>
     ///     Reads a source exactly once and returns a self-contained in-memory
@@ -59,7 +56,7 @@ internal static class ScriptAssetParser
     {
         ArgumentNullException.ThrowIfNull(source);
         var bytes = source.ReadBytes();
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         using var reader = new BinaryReader(stream);
         return TrgFile.Parse(reader, source.EntryName);
     }
@@ -72,24 +69,4 @@ internal static class ScriptAssetParser
         return PlatformSuffixes.Any(platformSuffix =>
             name.EndsWith(scriptSuffix + platformSuffix, StringComparison.OrdinalIgnoreCase));
     }
-}
-
-internal sealed class BufferedScriptAssetSource(
-    string displayName,
-    string entryName,
-    byte[] bytes) : AssetSource
-{
-    public override string DisplayName => displayName;
-    public override string EntryName => entryName;
-
-    public override byte[] ReadBytes() => bytes;
-
-    public override bool CompanionExists(string nameWithExtension) => false;
-
-    public override byte[]? TryReadCompanion(string nameWithExtension) => null;
-
-    public override byte[]? TryReadCompanion(
-        string stem,
-        IReadOnlyList<string> extensions,
-        IReadOnlyList<string>? subdirs = null) => null;
 }

@@ -11,13 +11,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 ///     unchanged list re-run. There is no skeleton to pose — the hierarchy is
 ///     compiled into the list's PUSH/MULT/POP nesting, so rewriting each joint's
 ///     local matrix reposes everything downstream of it for free.
-///
 ///     Channel-to-joint mapping is positional per kind: the k-th rotation channel
 ///     drives the k-th joint whose record has the rotation flag, and likewise for
 ///     translation and scale. That is also the gate — a clip whose channel counts
 ///     do not match the geometry's flag census cannot be applied, and declining it
 ///     keeps the static document untouched.
-///
 ///     Validated end to end before porting: frame 0 of a Sk8land skater clip
 ///     reproduces the shipped bind operands at vertex RMS 0.001 under exactly this
 ///     quaternion convention, while the transposed convention lands at 0.42.

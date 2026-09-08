@@ -19,7 +19,8 @@ public class PreArchiveTests
             {
                 Assert.Equal("a.bin", entry.Name);
                 Assert.Equal(3u, entry.Size);
-                Assert.Equal(new byte[] { 0x11, 0x22, 0x33 }, data[(int)entry.Offset..(int)(entry.Offset + entry.Size)]);
+                Assert.Equal(new byte[] { 0x11, 0x22, 0x33 },
+                    data[(int)entry.Offset..(int)(entry.Offset + entry.Size)]);
             },
             entry =>
             {

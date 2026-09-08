@@ -1,67 +1,34 @@
 namespace NeversoftMultitool.Core.Formats.Audio.Gba;
 
-/// <summary>Which of a GAX ROM's two content kinds a catalog row names.</summary>
-public enum GbaGaxEntryKind
-{
-    /// <summary>A sequenced song, rendered by <see cref="GaxRenderer" />.</summary>
-    Song,
-
-    /// <summary>One stored PCM wave from a sample bank.</summary>
-    Sample
-}
-
-/// <summary>
-///     One playable item inside a GAX Sound Engine ROM.
-/// </summary>
-/// <param name="Kind">Song or stored sample.</param>
-/// <param name="Ordinal">Stable position in the catalog, the row's identity.</param>
-/// <param name="SongIndex">Index into the song-header list, or -1 for a sample.</param>
-/// <param name="BankIndex">The wave set's index, or -1 for a song.</param>
-/// <param name="SampleIndex">The wave set's own one-based slot, or -1 for a song.</param>
-/// <param name="Name">The stem the CLI writes, so both routes name a thing alike.</param>
-/// <param name="Encoding">Human-readable encoding for the row's info column.</param>
-/// <param name="SampleRate">Playback rate in Hz, or 0 when it is not known without rendering.</param>
-/// <param name="DataSize">Stored bytes for a sample; for a song, the note-data span is not
-///     a meaningful size, so this is 0.</param>
-/// <param name="DurationSeconds">Known only for stored samples; a song's length is a
-///     property of its rendering, not of the ROM.</param>
-public readonly record struct GbaGaxEntry(
-    GbaGaxEntryKind Kind,
-    int Ordinal,
-    int SongIndex,
-    int BankIndex,
-    int SampleIndex,
-    string Name,
-    string Encoding,
-    int SampleRate,
-    int DataSize,
-    double? DurationSeconds);
-
 /// <summary>
 ///     Presents a GAX Sound Engine GBA ROM as a flat list of playable items, and
 ///     renders any one of them to PCM.
-///
-///     <para>The seven Tony Hawk GBA cartridges all run Shin'en's GAX engine, whose
-///     samples and sequenced songs are decoded by <see cref="GbaGaxAudio" />,
-///     <see cref="GbaGaxMusic" /> and <see cref="GaxRenderer" />. Those are reached
-///     today only through the <c>gba-audio</c> and <c>gba-music</c> CLI verbs; this
-///     type is the shared seam that also lets the desktop Audio tab browse a ROM,
-///     so both routes enumerate and decode through exactly the same code rather
-///     than through two implementations that can drift.</para>
-///
-///     <para><b>What is deliberately not claimed.</b> A stored sample's rate is not
-///     recorded per sample — GAX resamples every instrument against one engine-global
-///     mixing rate — so <see cref="GbaGaxAudio.DefaultSampleRate" /> is an explicit
-///     inspection rate, exactly as the CLI treats it, and a sample's duration follows
-///     from that choice rather than from the cartridge. A song's rate is the hardware
-///     timer's, resolved by the synthesiser from the song's own requested rate; it is
-///     reported here only because it can be resolved without rendering.</para>
+///     <para>
+///         The seven Tony Hawk GBA cartridges all run Shin'en's GAX engine, whose
+///         samples and sequenced songs are decoded by <see cref="GbaGaxAudio" />,
+///         <see cref="GbaGaxMusic" /> and <see cref="GaxRenderer" />. Those are reached
+///         today only through the <c>gba-audio</c> and <c>gba-music</c> CLI verbs; this
+///         type is the shared seam that also lets the desktop Audio tab browse a ROM,
+///         so both routes enumerate and decode through exactly the same code rather
+///         than through two implementations that can drift.
+///     </para>
+///     <para>
+///         <b>What is deliberately not claimed.</b> A stored sample's rate is not
+///         recorded per sample — GAX resamples every instrument against one engine-global
+///         mixing rate — so <see cref="GbaGaxAudio.DefaultSampleRate" /> is an explicit
+///         inspection rate, exactly as the CLI treats it, and a sample's duration follows
+///         from that choice rather than from the cartridge. A song's rate is the hardware
+///         timer's, resolved by the synthesiser from the song's own requested rate; it is
+///         reported here only because it can be resolved without rendering.
+///     </para>
 /// </summary>
 public static class GbaGaxCatalog
 {
     /// <summary>True when this ROM carries the GAX engine and something to play.</summary>
-    public static bool IsSupported(ReadOnlySpan<byte> rom) =>
-        rom.Length >= 0xC0 && GbaGaxAudio.IsGaxRom(rom);
+    public static bool IsSupported(ReadOnlySpan<byte> rom)
+    {
+        return rom.Length >= 0xC0 && GbaGaxAudio.IsGaxRom(rom);
+    }
 
     /// <summary>
     ///     Every song and stored sample in the ROM, songs first. Returns an empty
@@ -154,13 +121,20 @@ public static class GbaGaxCatalog
         return [];
     }
 
-    /// <summary>The stem <c>gba-music</c> writes, so a browsed row and an extracted
-    ///     file carry the same name.</summary>
-    public static string SongName(int songIndex) => $"song_{songIndex:D2}";
+    /// <summary>
+    ///     The stem <c>gba-music</c> writes, so a browsed row and an extracted
+    ///     file carry the same name.
+    /// </summary>
+    public static string SongName(int songIndex)
+    {
+        return $"song_{songIndex:D2}";
+    }
 
     /// <summary>The stem <c>gba-audio</c> writes for a stored wave.</summary>
-    public static string SampleName(int bankIndex, int sampleIndex) =>
-        $"bank_{bankIndex:D2}_sample_{sampleIndex:D3}";
+    public static string SampleName(int bankIndex, int sampleIndex)
+    {
+        return $"bank_{bankIndex:D2}_sample_{sampleIndex:D3}";
+    }
 
     /// <summary>
     ///     The rate the song will actually play at. GAX picks a hardware timer
@@ -192,15 +166,20 @@ public static class GbaGaxCatalog
         return songIndex == 0 ? GaxRenderer.TitleRateHz : GaxRenderer.DefaultRateHz;
     }
 
-    private static string LayoutName(GbaGaxMusic.GaxSongLayout layout) => layout switch
+    private static string LayoutName(GbaGaxMusic.GaxSongLayout layout)
     {
-        GbaGaxMusic.GaxSongLayout.Version1 => "1",
-        GbaGaxMusic.GaxSongLayout.Version2 => "2",
-        _ => "3"
-    };
+        return layout switch
+        {
+            GbaGaxMusic.GaxSongLayout.Version1 => "1",
+            GbaGaxMusic.GaxSongLayout.Version2 => "2",
+            _ => "3"
+        };
+    }
 
-    private static string EncodingName(GbaGaxAudio.GaxPcmEncoding encoding) =>
-        encoding == GbaGaxAudio.GaxPcmEncoding.Signed8 ? "PCM8 signed" : "PCM8 unsigned";
+    private static string EncodingName(GbaGaxAudio.GaxPcmEncoding encoding)
+    {
+        return encoding == GbaGaxAudio.GaxPcmEncoding.Signed8 ? "PCM8 signed" : "PCM8 unsigned";
+    }
 
     private static List<GbaGaxMusic.GaxSongHeader> SafeFindSongs(byte[] rom)
     {

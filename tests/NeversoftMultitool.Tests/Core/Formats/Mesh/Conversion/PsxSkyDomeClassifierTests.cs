@@ -2,7 +2,6 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Trg;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -119,7 +118,6 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
     ///     Sky layers paint in TRG BackgroundCreate registration order: the
     ///     first 0xAB is furthest back, the last is in front (the engine's two
     ///     reversals cancel — see <see cref="PsxSkyDomeClassifier.Result" />).
-    ///
     ///     l2a1 registers its DOME first and its SKYLINE second, so the skyline
     ///     belongs in front. The bank stores them the other way round (obj2 =
     ///     skyline, obj3 = dome), which is why traversal order painted the dome
@@ -204,8 +202,9 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
     private static PsxMeshFile CreateBank(
         List<PsxMeshObject>? objects = null,
         List<PsxMesh>? meshes = null,
-        uint[]? hashes = null) =>
-        new()
+        uint[]? hashes = null)
+    {
+        return new PsxMeshFile
         {
             Version = 4,
             Objects = objects ?? [],
@@ -215,6 +214,7 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
             ScaleDivisor = 1f,
             TranslationDivisor = 1f
         };
+    }
 
     private static PsxMesh CreateMesh(
         (float X, float Y, float Z)? minimum = null,
@@ -235,8 +235,9 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
         };
     }
 
-    private static TrgFile CreateBackgroundTrigger(uint checksum) =>
-        new()
+    private static TrgFile CreateBackgroundTrigger(uint checksum)
+    {
+        return new TrgFile
         {
             Nodes =
             [
@@ -254,4 +255,5 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
                 }
             ]
         };
+    }
 }

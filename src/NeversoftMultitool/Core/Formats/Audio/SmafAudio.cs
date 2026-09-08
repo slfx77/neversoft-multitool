@@ -1,6 +1,4 @@
-using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
@@ -18,20 +16,28 @@ internal static class SmafAudio
             Span<byte> magic = stackalloc byte[4];
             return input.ReadAtLeast(magic, 4, false) == 4 && SmafFile.HasMagic(magic);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     internal static TransactionalOutputFile.PreparedSources Preflight(IEnumerable<AssetSource> sources,
         IEnumerable<string> destinations, CancellationToken token = default)
     {
-        var originals = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var originals =
+            new HashSet<string>(OperatingSystem.IsWindows()
+                ? StringComparer.OrdinalIgnoreCase
+                : StringComparer.Ordinal);
         foreach (var source in sources)
         {
             token.ThrowIfCancellationRequested();
             var path = source.FileSystemPath ?? (source as ArchiveAssetSource)?.Backend.ArchivePath;
             if (path != null) originals.Add(Path.GetFullPath(path));
-            if (originals.Count > 16384) throw new InvalidDataException("SMAF original inventory exceeds 16,384 files.");
+            if (originals.Count > 16384)
+                throw new InvalidDataException("SMAF original inventory exceeds 16,384 files.");
         }
+
         foreach (var directory in originals.Select(Path.GetDirectoryName).Distinct().ToArray())
         {
             if (directory == null || !Directory.Exists(directory)) continue;
@@ -39,13 +45,20 @@ internal static class SmafAudio
             {
                 token.ThrowIfCancellationRequested();
                 originals.Add(path);
-                if (originals.Count > 16384) throw new InvalidDataException("SMAF original inventory exceeds 16,384 files.");
+                if (originals.Count > 16384)
+                    throw new InvalidDataException("SMAF original inventory exceeds 16,384 files.");
             }
         }
+
         if (originals.Sum(path => File.Exists(path) ? new FileInfo(path).Length : 0) > 512L * 1024 * 1024)
             throw new InvalidDataException("SMAF original inventory exceeds 512 MiB.");
         var prepared = TransactionalOutputFile.PrepareSources(originals, token);
-        foreach (var path in destinations) { token.ThrowIfCancellationRequested(); prepared.RejectAliases(path); }
+        foreach (var path in destinations)
+        {
+            token.ThrowIfCancellationRequested();
+            prepared.RejectAliases(path);
+        }
+
         return prepared;
     }
 
@@ -65,10 +78,12 @@ internal static class SmafAudio
             byte[] bytes;
             if (original != null)
             {
-                bytes = new byte[checked((int)original.Length)]; original.ReadExactly(bytes);
+                bytes = new byte[checked((int)original.Length)];
+                original.ReadExactly(bytes);
                 if (original.ReadByte() != -1) throw new InvalidDataException("SMAF source changed while reading.");
             }
             else bytes = source.ReadBytes();
+
             var file = SmafFile.Parse(bytes, token);
             var wavPath = Path.Combine(outputDirectory, stem + ".wav");
             var jsonPath = Path.Combine(outputDirectory, stem + ".json");
@@ -82,31 +97,40 @@ internal static class SmafAudio
             JsonSerializer.Serialize(json, manifest, SmafAudioJsonContext.Default.SmafAudioManifest);
             token.ThrowIfCancellationRequested();
             // Both final names, including byte-identical original copies, are checked before publication.
-            protection.RejectAliases(wavPath); protection.RejectAliases(jsonPath);
+            protection.RejectAliases(wavPath);
+            protection.RejectAliases(jsonPath);
             TransactionalOutputFile.WriteTransactionally(wavPath, protection, temporary =>
             {
                 using var output = File.Create(temporary);
                 WavWriter.WritePcm16Header(output, render.Rate, render.Channels, render.Frames);
-                pcm.Position = 0; pcm.CopyTo(output);
+                pcm.Position = 0;
+                pcm.CopyTo(output);
             }, token);
             TransactionalOutputFile.WriteTransactionally(jsonPath, protection, temporary =>
             {
-                using var output = File.Create(temporary); json.Position = 0; json.CopyTo(output);
+                using var output = File.Create(temporary);
+                json.Position = 0;
+                json.CopyTo(output);
             }, token);
-            return new AudioConvertResult { Success = true, SamplesWritten = 1, Notice = SmafPortableFmRenderer.Notice };
+            return new AudioConvertResult
+                { Success = true, SamplesWritten = 1, Notice = SmafPortableFmRenderer.Notice };
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
-                                   ArgumentException or NotSupportedException or OverflowException)
-        { return new AudioConvertResult { ErrorMessage = ex.Message }; }
+                                       ArgumentException or NotSupportedException or OverflowException)
+        {
+            return new AudioConvertResult { ErrorMessage = ex.Message };
+        }
     }
 
     private sealed class ManifestStream : MemoryStream
     {
         public override void Write(ReadOnlySpan<byte> buffer)
         {
-            if (Length + buffer.Length > 128 * 1024 * 1024) throw new InvalidDataException("SMAF manifest exceeds 128 MiB.");
+            if (Length + buffer.Length > 128 * 1024 * 1024)
+                throw new InvalidDataException("SMAF manifest exceeds 128 MiB.");
             base.Write(buffer);
         }
+
         public override void Write(byte[] buffer, int offset, int count)
         {
             if (Length + count > 128 * 1024 * 1024) throw new InvalidDataException("SMAF manifest exceeds 128 MiB.");
@@ -114,11 +138,3 @@ internal static class SmafAudio
         }
     }
 }
-
-internal sealed record SmafAudioManifest(int SchemaVersion, string Source, string SourceSha256,
-    byte[] OriginalSmaf, SmafFile Score, SmafPortableFmRenderer.Result Render, string Policy,
-    IReadOnlyList<int> AttackSamples, IReadOnlyList<int> DecaySamples, IReadOnlyList<int> ReleaseSamples);
-
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(SmafAudioManifest))]
-internal sealed partial class SmafAudioJsonContext : JsonSerializerContext;

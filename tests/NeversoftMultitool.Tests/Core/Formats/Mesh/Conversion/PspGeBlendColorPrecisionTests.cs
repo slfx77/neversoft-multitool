@@ -9,9 +9,9 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// Preserve the portable PSP vertex multipliers, not native lighting or RGB
-/// doubling. Exact saved attributes and independent scene-linear pixels guard
-/// separate stages: shader wiring alone cannot expose BYTE_COLOR quantization.
+///     Preserve the portable PSP vertex multipliers, not native lighting or RGB
+///     doubling. Exact saved attributes and independent scene-linear pixels guard
+///     separate stages: shader wiring alone cannot expose BYTE_COLOR quantization.
 /// </summary>
 public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHelper testOutput)
 {
@@ -21,6 +21,110 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
     // Both bounds are below the old BYTE_COLOR error for the 13/15 witness.
     private const float OpaquePixelTolerance = 1f / 2048f;
     private const float BlendPixelTolerance = 1f / 1024f;
+
+    private const string RenderScript = """
+                                        import bpy
+                                        import importlib.util
+                                        import io
+                                        import json
+                                        import os
+                                        import sys
+                                        import numpy as np
+                                        from mathutils import Vector
+                                        from bpy_extras.object_utils import world_to_camera_view
+
+                                        importer, package_path, report_path, output = sys.argv[sys.argv.index('--') + 1:]
+                                        spec = importlib.util.spec_from_file_location('actual_packaged_importer', importer)
+                                        helper = importlib.util.module_from_spec(spec)
+                                        spec.loader.exec_module(helper)
+                                        original_args, original_stdin = sys.argv, sys.stdin
+                                        try:
+                                            with open(package_path, 'rb') as package_stream:
+                                                sys.argv = [importer, '--', '--stdin-zip']
+                                                sys.stdin = io.TextIOWrapper(package_stream)
+                                                helper.main()
+                                        finally:
+                                            sys.argv, sys.stdin = original_args, original_stdin
+
+                                        bpy.ops.wm.open_mainfile(filepath=os.path.join(output, 'fixture.blend'))
+                                        scene = bpy.context.scene
+                                        bpy.context.view_layer.update()
+                                        meshes = [obj for obj in scene.objects if obj.type == 'MESH']
+                                        rows, centers = {}, {}
+                                        for obj in meshes:
+                                            material = obj.data.materials[0]
+                                            layer = obj.data.color_attributes['Color']
+                                            image_node = material.node_tree.nodes.get('PSP_TEXTURE')
+                                            image = image_node.image if image_node is not None else None
+                                            rows[material.name] = {
+                                                'colorStorage': layer.data_type,
+                                                'loopColors': [list(corner.color) for corner in layer.data],
+                                                'hasPspShader': material.node_tree.nodes.get('PSP_EMISSION') is not None,
+                                                'projection': material.get('neversoft_psp_alpha_projection'),
+                                                'metadata': json.loads(material.get('neversoft_native_metadata', '[]')),
+                                                'imageAlphaMode': image.alpha_mode if image else None,
+                                                'imageAlpha': image.pixels[3] if image else None
+                                            }
+                                            if image is not None:
+                                                assert image.packed_file is not None
+                                                with open(os.path.join(output, material.name + '-packed.png'), 'wb') as packed:
+                                                    packed.write(bytes(image.packed_file.data))
+                                            centers[material.name] = obj.matrix_world @ (
+                                                sum((v.co for v in obj.data.vertices), Vector()) / len(obj.data.vertices))
+
+                                        # The exported meshes, colors, shader graphs and images are unchanged.
+                                        # Only presentation context is fixed for a scene-linear emission oracle.
+                                        for obj in list(scene.objects):
+                                            if obj.type in ('CAMERA', 'LIGHT'):
+                                                bpy.data.objects.remove(obj, do_unlink=True)
+                                        camera_data = bpy.data.cameras.new('PspColorCamera')
+                                        camera = bpy.data.objects.new('PspColorCamera', camera_data)
+                                        scene.collection.objects.link(camera)
+                                        row_count = (len(meshes) + 5) // 6
+                                        center_z = row_count / 2.0
+                                        camera.location = (3.0, -10.0, center_z)
+                                        camera.rotation_euler = (Vector((3.0, 0.0, center_z)) - camera.location).to_track_quat('-Z', 'Y').to_euler()
+                                        camera_data.type = 'ORTHO'
+                                        camera_data.ortho_scale = 6.4
+                                        scene.camera = camera
+                                        scene.render.engine = 'BLENDER_EEVEE'
+                                        scene.render.resolution_x = 384
+                                        scene.render.resolution_y = row_count * 64
+                                        scene.render.resolution_percentage = 100
+                                        scene.render.film_transparent = False
+                                        scene.render.image_settings.file_format = 'OPEN_EXR'
+                                        scene.render.image_settings.color_mode = 'RGBA'
+                                        scene.render.image_settings.color_depth = '32'
+                                        scene.render.image_settings.exr_codec = 'ZIP'
+                                        scene.view_settings.view_transform = 'Standard'
+                                        scene.view_settings.look = 'None'
+                                        scene.view_settings.exposure = 0
+                                        scene.view_settings.gamma = 1
+                                        world = bpy.data.worlds.new('PspColorWorld')
+                                        world.use_nodes = True
+                                        scene.world = world
+                                        background = world.node_tree.nodes.get('Background')
+                                        background.inputs['Strength'].default_value = 1
+                                        scene.view_layers[0].use_pass_z = False
+                                        for name, value in (('black', 0.0), ('gray', .25)):
+                                            background.inputs['Color'].default_value = (value, value, value, 1.0)
+                                            scene.render.filepath = os.path.join(output, name + '.exr')
+                                            bpy.ops.render.render(write_still=True)
+                                            image = bpy.data.images.load(scene.render.filepath, check_existing=False)
+                                            width, height = image.size
+                                            pixels = np.empty(width * height * 4, dtype=np.float32)
+                                            image.pixels.foreach_get(pixels)
+                                            pixels = pixels.reshape(height, width, 4)
+                                            for material, center in centers.items():
+                                                uv = world_to_camera_view(scene, camera, center)
+                                                x, y = round(uv.x * width - .5), round(uv.y * height - .5)
+                                                assert 4 <= x < width - 4 and 4 <= y < height - 4, (material, x, y)
+                                                rows[material][name] = pixels[y-3:y+4, x-3:x+4].mean(axis=(0, 1)).tolist()
+                                            bpy.data.images.remove(image)
+                                        with open(report_path, 'w', encoding='utf-8') as report:
+                                            json.dump({'version': bpy.app.version_string, 'engine': scene.render.engine,
+                                                       'reopened': True, 'materials': rows}, report, indent=2)
+                                        """;
 
     [Theory]
     [InlineData(ModelSourceKind.Generic)]
@@ -120,6 +224,7 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
                 Assert.InRange(actual[3].GetSingle(), .99999f, 1.00001f);
             }
         }
+
         testOutput.WriteLine($"Maximum independent scene-linear pixel error: {maxPixelError:R}");
     }
 
@@ -129,8 +234,10 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
         return encoded <= .04045f ? encoded / 12.92f : MathF.Pow((encoded + .055f) / 1.055f, 2.4f);
     }
 
-    private static uint? NullableUInt(JsonElement value) =>
-        value.ValueKind == JsonValueKind.Null ? null : value.GetUInt32();
+    private static uint? NullableUInt(JsonElement value)
+    {
+        return value.ValueKind == JsonValueKind.Null ? null : value.GetUInt32();
+    }
 
     private static ColorCase[] Cases()
     {
@@ -151,23 +258,23 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
             MaterialSpecularExponentRaw: specularExponents[index / 4])).ToList();
         var color = new Vector4(13 / 15f, 9 / 15f, 6 / 15f, 7 / 15f);
         cases.AddRange([
-            new("rgb_untextured", color, Vector4.One),
-            new("rgb_texture", color, new Vector4(.75f, .5f, 1f, .5f),
+            new ColorCase("rgb_untextured", color, Vector4.One),
+            new ColorCase("rgb_texture", color, new Vector4(.75f, .5f, 1f, .5f),
                 Texture: new Rgba32(128, 160, 96, 0)),
-            new("blend_all_factors", color, new Vector4(.75f, .5f, 1f, .5f),
+            new ColorCase("blend_all_factors", color, new Vector4(.75f, .5f, 1f, .5f),
                 ModelAlphaMode.Blend, new Rgba32(255, 255, 255, 128)),
-            new("blend_zero_texture", color, Vector4.One, ModelAlphaMode.Blend,
+            new ColorCase("blend_zero_texture", color, Vector4.One, ModelAlphaMode.Blend,
                 new Rgba32(128, 160, 96, 0)),
-            new("opaque_zero_factors", new Vector4(13 / 15f, 9 / 15f, 6 / 15f, 0),
+            new ColorCase("opaque_zero_factors", new Vector4(13 / 15f, 9 / 15f, 6 / 15f, 0),
                 new Vector4(1f, 1f, 1f, 0), Texture: new Rgba32(255, 255, 255, 0)),
-            new("mask_equal", new Vector4(13 / 15f, 9 / 15f, 6 / 15f, 1),
+            new ColorCase("mask_equal", new Vector4(13 / 15f, 9 / 15f, 6 / 15f, 1),
                 new Vector4(1f, 1f, 1f, .5f), ModelAlphaMode.Mask, new Rgba32(255, 255, 255, 255)),
-            new("mask_below", new Vector4(13 / 15f, 9 / 15f, 6 / 15f, 1),
+            new ColorCase("mask_below", new Vector4(13 / 15f, 9 / 15f, 6 / 15f, 1),
                 new Vector4(1f, 1f, 1f, .25f), ModelAlphaMode.Mask, new Rgba32(255, 255, 255, 255)),
             // A PSP-looking name and a neighboring PSP material do not enable
             // GE shading. All portable colors now retain their float precision.
-            new("psp_unmarked_normalized", color, Vector4.One, Psp: false),
-            new("ordinary_overbright", new Vector4(1.2f, .4f, .6f, .4f), Vector4.One, Psp: false)
+            new ColorCase("psp_unmarked_normalized", color, Vector4.One, Psp: false),
+            new ColorCase("ordinary_overbright", new Vector4(1.2f, .4f, .6f, .4f), Vector4.One, Psp: false)
         ]);
         return cases.ToArray();
     }
@@ -193,12 +300,13 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
                 image.SaveAsPng(png);
                 document.Textures.Add(new ModelTexture { Name = item.Name + "_tex", PngBytes = png.ToArray() });
             }
+
             if (item.Psp)
                 material.NativeMetadata.Add(new PspGeMaterialRenderMetadata((uint)(0x5000 + index), null,
                     new PspGeMaterialInfo(0, item.Texture.HasValue ? 1u : 0u,
                         item.Mode == ModelAlphaMode.Blend ? 1u : 0u, 0,
                         item.TextureFunction, 0x101, 0, 0xFF0007, 0x32, null, null,
-                        MapMode: 0, CullMode: 0, TextureMode: 0, LightingEnable: item.Lighting,
+                        0, CullMode: 0, TextureMode: 0, LightingEnable: item.Lighting,
                         MaterialSpecularColor: item.MaterialSpecularColor,
                         MaterialSpecularExponentRaw: item.MaterialSpecularExponentRaw))
                 {
@@ -212,15 +320,17 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
             mesh.Primitives.Add(new ModelPrimitive
             {
                 Name = item.Name, MaterialIndex = cases.Length - 1 - index,
-                Vertices = [
-                    new(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, item.Color, Vector2.Zero),
-                    new(new Vector3(x + .42f, y - .42f, 0), Vector3.UnitZ, item.Color, Vector2.UnitX),
-                    new(new Vector3(x + .42f, y + .42f, 0), Vector3.UnitZ, item.Color, Vector2.One),
-                    new(new Vector3(x - .42f, y + .42f, 0), Vector3.UnitZ, item.Color, Vector2.UnitY)
+                Vertices =
+                [
+                    new ModelVertex(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, item.Color, Vector2.Zero),
+                    new ModelVertex(new Vector3(x + .42f, y - .42f, 0), Vector3.UnitZ, item.Color, Vector2.UnitX),
+                    new ModelVertex(new Vector3(x + .42f, y + .42f, 0), Vector3.UnitZ, item.Color, Vector2.One),
+                    new ModelVertex(new Vector3(x - .42f, y + .42f, 0), Vector3.UnitZ, item.Color, Vector2.UnitY)
                 ],
                 Indices = [0, 1, 2, 0, 2, 3]
             });
         }
+
         document.Meshes.Add(mesh);
         document.Nodes.Add(new ModelNode { Name = mesh.Name, MeshIndex = 0 });
         document.Scenes[0].RootNodeIndices.Add(0);
@@ -236,8 +346,11 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true
         };
-        foreach (var argument in new[] { "--background", "--factory-startup", "--python-exit-code", "1", "--python",
-                     script, "--", importer, package, report, output }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[]
+                 {
+                     "--background", "--factory-startup", "--python-exit-code", "1", "--python",
+                     script, "--", importer, package, report, output
+                 }) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
@@ -248,10 +361,11 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (!process.HasExited) process.Kill(true);
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }
+
         var log = await stdout + "\n" + await stderr;
         await File.WriteAllTextAsync(Path.Combine(output, "blender-render.log"),
             $"PID {process.Id}; exit {process.ExitCode}; cancelled {cancelled}\n{log}", CancellationToken.None);
@@ -260,112 +374,15 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
         Assert.True(File.Exists(report), "Blender did not write the pixel report.\n" + log);
     }
 
-    private sealed record ColorCase(string Name, Vector4 Color, Vector4 BaseColor,
-        ModelAlphaMode Mode = ModelAlphaMode.Opaque, Rgba32? Texture = null, bool Psp = true,
-        uint TextureFunction = 0x100, uint Lighting = 0,
-        uint? MaterialSpecularColor = null, uint? MaterialSpecularExponentRaw = null);
-
-    private const string RenderScript = """
-        import bpy
-        import importlib.util
-        import io
-        import json
-        import os
-        import sys
-        import numpy as np
-        from mathutils import Vector
-        from bpy_extras.object_utils import world_to_camera_view
-
-        importer, package_path, report_path, output = sys.argv[sys.argv.index('--') + 1:]
-        spec = importlib.util.spec_from_file_location('actual_packaged_importer', importer)
-        helper = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(helper)
-        original_args, original_stdin = sys.argv, sys.stdin
-        try:
-            with open(package_path, 'rb') as package_stream:
-                sys.argv = [importer, '--', '--stdin-zip']
-                sys.stdin = io.TextIOWrapper(package_stream)
-                helper.main()
-        finally:
-            sys.argv, sys.stdin = original_args, original_stdin
-
-        bpy.ops.wm.open_mainfile(filepath=os.path.join(output, 'fixture.blend'))
-        scene = bpy.context.scene
-        bpy.context.view_layer.update()
-        meshes = [obj for obj in scene.objects if obj.type == 'MESH']
-        rows, centers = {}, {}
-        for obj in meshes:
-            material = obj.data.materials[0]
-            layer = obj.data.color_attributes['Color']
-            image_node = material.node_tree.nodes.get('PSP_TEXTURE')
-            image = image_node.image if image_node is not None else None
-            rows[material.name] = {
-                'colorStorage': layer.data_type,
-                'loopColors': [list(corner.color) for corner in layer.data],
-                'hasPspShader': material.node_tree.nodes.get('PSP_EMISSION') is not None,
-                'projection': material.get('neversoft_psp_alpha_projection'),
-                'metadata': json.loads(material.get('neversoft_native_metadata', '[]')),
-                'imageAlphaMode': image.alpha_mode if image else None,
-                'imageAlpha': image.pixels[3] if image else None
-            }
-            if image is not None:
-                assert image.packed_file is not None
-                with open(os.path.join(output, material.name + '-packed.png'), 'wb') as packed:
-                    packed.write(bytes(image.packed_file.data))
-            centers[material.name] = obj.matrix_world @ (
-                sum((v.co for v in obj.data.vertices), Vector()) / len(obj.data.vertices))
-
-        # The exported meshes, colors, shader graphs and images are unchanged.
-        # Only presentation context is fixed for a scene-linear emission oracle.
-        for obj in list(scene.objects):
-            if obj.type in ('CAMERA', 'LIGHT'):
-                bpy.data.objects.remove(obj, do_unlink=True)
-        camera_data = bpy.data.cameras.new('PspColorCamera')
-        camera = bpy.data.objects.new('PspColorCamera', camera_data)
-        scene.collection.objects.link(camera)
-        row_count = (len(meshes) + 5) // 6
-        center_z = row_count / 2.0
-        camera.location = (3.0, -10.0, center_z)
-        camera.rotation_euler = (Vector((3.0, 0.0, center_z)) - camera.location).to_track_quat('-Z', 'Y').to_euler()
-        camera_data.type = 'ORTHO'
-        camera_data.ortho_scale = 6.4
-        scene.camera = camera
-        scene.render.engine = 'BLENDER_EEVEE'
-        scene.render.resolution_x = 384
-        scene.render.resolution_y = row_count * 64
-        scene.render.resolution_percentage = 100
-        scene.render.film_transparent = False
-        scene.render.image_settings.file_format = 'OPEN_EXR'
-        scene.render.image_settings.color_mode = 'RGBA'
-        scene.render.image_settings.color_depth = '32'
-        scene.render.image_settings.exr_codec = 'ZIP'
-        scene.view_settings.view_transform = 'Standard'
-        scene.view_settings.look = 'None'
-        scene.view_settings.exposure = 0
-        scene.view_settings.gamma = 1
-        world = bpy.data.worlds.new('PspColorWorld')
-        world.use_nodes = True
-        scene.world = world
-        background = world.node_tree.nodes.get('Background')
-        background.inputs['Strength'].default_value = 1
-        scene.view_layers[0].use_pass_z = False
-        for name, value in (('black', 0.0), ('gray', .25)):
-            background.inputs['Color'].default_value = (value, value, value, 1.0)
-            scene.render.filepath = os.path.join(output, name + '.exr')
-            bpy.ops.render.render(write_still=True)
-            image = bpy.data.images.load(scene.render.filepath, check_existing=False)
-            width, height = image.size
-            pixels = np.empty(width * height * 4, dtype=np.float32)
-            image.pixels.foreach_get(pixels)
-            pixels = pixels.reshape(height, width, 4)
-            for material, center in centers.items():
-                uv = world_to_camera_view(scene, camera, center)
-                x, y = round(uv.x * width - .5), round(uv.y * height - .5)
-                assert 4 <= x < width - 4 and 4 <= y < height - 4, (material, x, y)
-                rows[material][name] = pixels[y-3:y+4, x-3:x+4].mean(axis=(0, 1)).tolist()
-            bpy.data.images.remove(image)
-        with open(report_path, 'w', encoding='utf-8') as report:
-            json.dump({'version': bpy.app.version_string, 'engine': scene.render.engine,
-                       'reopened': True, 'materials': rows}, report, indent=2)
-        """;
+    private sealed record ColorCase(
+        string Name,
+        Vector4 Color,
+        Vector4 BaseColor,
+        ModelAlphaMode Mode = ModelAlphaMode.Opaque,
+        Rgba32? Texture = null,
+        bool Psp = true,
+        uint TextureFunction = 0x100,
+        uint Lighting = 0,
+        uint? MaterialSpecularColor = null,
+        uint? MaterialSpecularExponentRaw = null);
 }

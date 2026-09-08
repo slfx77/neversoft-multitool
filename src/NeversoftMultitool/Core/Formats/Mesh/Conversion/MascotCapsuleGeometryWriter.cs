@@ -37,11 +37,14 @@ public static class MascotCapsuleGeometryWriter
             for (var vertex = bone.VertexStart; vertex < bone.VertexStart + bone.VertexCount; vertex++)
             {
                 positions[vertex] = Vector3.Transform(model.Vertices[vertex].ToVector3(), matrices[i]);
-                if (!Finite(positions[vertex])) throw new InvalidDataException("Nonfinite MBAC static vertex transform");
+                if (!Finite(positions[vertex]))
+                    throw new InvalidDataException("Nonfinite MBAC static vertex transform");
                 if (normals.Length > 0)
-                    normals[vertex] = Normalize(Vector3.TransformNormal(model.Normals[vertex].ToVector3(), matrices[i]));
+                    normals[vertex] =
+                        Normalize(Vector3.TransformNormal(model.Normals[vertex].ToVector3(), matrices[i]));
             }
         }
+
         var textureIndices = new Dictionary<bool, int>();
         foreach (var group in model.Polygons.Where(polygon => IsPatternVisible(polygon.PatternIndex, patternMask))
                      .GroupBy(polygon => (polygon.PatternIndex, polygon.Material)))
@@ -58,13 +61,16 @@ public static class MascotCapsuleGeometryWriter
                     document.Textures.Add(new ModelTexture
                     {
                         Name = keyed ? "texture_index0_keyed" : "texture_opaque",
-                        PngBytes = ImageWriter.WritePngToMemory(texture.Width, texture.Height, texture.DecodeRgba(keyed)),
+                        PngBytes = ImageWriter.WritePngToMemory(texture.Width, texture.Height,
+                            texture.DecodeRgba(keyed)),
                         WrapU = ModelTextureWrap.ClampToEdge, WrapV = ModelTextureWrap.ClampToEdge, NearestFilter = true
                     });
                     textureIndices.Add(keyed, index);
                 }
+
                 textureIndex = index;
             }
+
             var material = new RenderMaterial
             {
                 Name = $"mbac_flags_{materialFlags:X4}", TextureIndex = textureIndex,
@@ -82,39 +88,59 @@ public static class MascotCapsuleGeometryWriter
                 material.AlphaMode = ModelAlphaMode.Blend;
                 material.BaseColor = new Vector4(1, 1, 1, blend == 2 ? 0.5f : 1f);
             }
+
             var materialIndex = document.Materials.Count;
             document.Materials.Add(material);
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
             foreach (var polygon in group)
             {
-                var normal = normals.Length == 0 ? Normalize(Vector3.Cross(
-                    positions[polygon.Indices[1]] - positions[polygon.Indices[0]],
-                    positions[polygon.Indices[2]] - positions[polygon.Indices[0]])) : Vector3.Zero;
+                var normal = normals.Length == 0
+                    ? Normalize(Vector3.Cross(
+                        positions[polygon.Indices[1]] - positions[polygon.Indices[0]],
+                        positions[polygon.Indices[2]] - positions[polygon.Indices[0]]))
+                    : Vector3.Zero;
                 var start = vertices.Count;
                 for (var corner = 0; corner < polygon.Indices.Length; corner++)
                 {
                     var vertex = polygon.Indices[corner];
                     var uv = polygon.Uv[corner];
                     vertices.Add(new ModelVertex(positions[vertex], normals.Length > 0 ? normals[vertex] : normal,
-                        Vector4.One, new Vector2(uv.U / (float)(texture?.Width ?? 1), uv.V / (float)(texture?.Height ?? 1))));
+                        Vector4.One,
+                        new Vector2(uv.U / (float)(texture?.Width ?? 1), uv.V / (float)(texture?.Height ?? 1))));
                 }
+
                 indices.AddRange([start, start + 1, start + 2]);
                 if (polygon.Indices.Length == 4) indices.AddRange([start + 2, start + 1, start + 3]);
             }
+
             var mesh = new ModelMesh { Name = $"pattern_{group.Key.PatternIndex:D2}_flags_{materialFlags:X4}" };
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = mesh.Name, Vertices = vertices.ToArray(), Indices = indices.ToArray(), MaterialIndex = materialIndex
+                Name = mesh.Name, Vertices = vertices.ToArray(), Indices = indices.ToArray(),
+                MaterialIndex = materialIndex
             });
             ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh);
             document.TriangleCount += indices.Count / 3;
         }
+
         return document;
     }
 
-    public static bool IsPatternVisible(int index, uint mask) => index == 0 || ((mask >> index) & 1) != 0;
-    private static bool Finite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
-    private static Vector3 Normalize(Vector3 value) => Finite(value) && value.LengthSquared() > 0
-        ? Vector3.Normalize(value) : Vector3.UnitZ;
+    public static bool IsPatternVisible(int index, uint mask)
+    {
+        return index == 0 || ((mask >> index) & 1) != 0;
+    }
+
+    private static bool Finite(Vector3 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    }
+
+    private static Vector3 Normalize(Vector3 value)
+    {
+        return Finite(value) && value.LengthSquared() > 0
+            ? Vector3.Normalize(value)
+            : Vector3.UnitZ;
+    }
 }

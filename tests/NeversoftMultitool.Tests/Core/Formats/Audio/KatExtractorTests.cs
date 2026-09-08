@@ -9,7 +9,7 @@ public sealed class KatExtractorTests
     [Fact]
     public void EnumerateSamples_CompletePayloads_ReturnsEverySample()
     {
-        var samples = KatExtractor.EnumerateSamples(BuildTwoEntryKat(includeSecondPayload: true));
+        var samples = KatExtractor.EnumerateSamples(BuildTwoEntryKat(true));
 
         Assert.Equal(2, samples.Count);
         Assert.Equal([0, 1], samples.Select(static sample => sample.Index));
@@ -30,7 +30,7 @@ public sealed class KatExtractorTests
     [Fact]
     public void EnumerateSamples_LaterTruncatedPayload_DoesNotPublishValidPrefix()
     {
-        Assert.Empty(KatExtractor.EnumerateSamples(BuildTwoEntryKat(includeSecondPayload: false)));
+        Assert.Empty(KatExtractor.EnumerateSamples(BuildTwoEntryKat(false)));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class KatExtractorTests
         try
         {
             var result = KatExtractor.ExtractToWav(
-                BuildTwoEntryKat(includeSecondPayload: false),
+                BuildTwoEntryKat(false),
                 "bank",
                 outputDir);
 
@@ -95,7 +95,7 @@ public sealed class KatExtractorTests
         try
         {
             var result = KatExtractor.ExtractToWav(
-                BuildTwoEntryKat(includeSecondPayload: true),
+                BuildTwoEntryKat(true),
                 "bank",
                 outputDir);
 

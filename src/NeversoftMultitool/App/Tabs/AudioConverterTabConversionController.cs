@@ -76,14 +76,22 @@ internal sealed class AudioConverterTabConversionController : IDisposable
             {
                 var midiOutputs = entries.Select((entry, index) => (entry, index))
                     .Where(item => item.entry.AudioFormat == "MIDI")
-                    .SelectMany(item => new[] { Path.Combine(outputDir, outputStems[item.index] + ".wav"),
-                        Path.Combine(outputDir, outputStems[item.index] + ".json") }).ToArray();
-                if (midiOutputs.Length > 0) MidiAudio.Preflight(entries.Select(entry => entry.Source), midiOutputs, midiOptions, token);
+                    .SelectMany(item => new[]
+                    {
+                        Path.Combine(outputDir, outputStems[item.index] + ".wav"),
+                        Path.Combine(outputDir, outputStems[item.index] + ".json")
+                    }).ToArray();
+                if (midiOutputs.Length > 0)
+                    MidiAudio.Preflight(entries.Select(entry => entry.Source), midiOutputs, midiOptions, token);
                 var smafOutputs = entries.Select((entry, index) => (entry, index))
                     .Where(item => item.entry.AudioFormat == "SMAF")
-                    .SelectMany(item => new[] { Path.Combine(outputDir, outputStems[item.index] + ".wav"),
-                        Path.Combine(outputDir, outputStems[item.index] + ".json") }).ToArray();
-                if (smafOutputs.Length > 0) SmafAudio.Preflight(entries.Select(entry => entry.Source), smafOutputs, token);
+                    .SelectMany(item => new[]
+                    {
+                        Path.Combine(outputDir, outputStems[item.index] + ".wav"),
+                        Path.Combine(outputDir, outputStems[item.index] + ".json")
+                    }).ToArray();
+                if (smafOutputs.Length > 0)
+                    SmafAudio.Preflight(entries.Select(entry => entry.Source), smafOutputs, token);
                 NokiaOtaOutputProtection.Preflight(entries.Select(entry => entry.Source),
                     entries.Select((entry, index) => (entry, index)).Where(item => item.entry.AudioFormat == "OTA")
                         .Select(item => Path.Combine(outputDir, outputStems[item.index] + ".wav")), token);
@@ -158,6 +166,7 @@ internal sealed class AudioConverterTabConversionController : IDisposable
                 entry.Details = ex.Message;
                 entry.Status = ExtractionStatus.Error;
             }
+
             MainWindow.Instance?.SetStatus($"Audio conversion failed: {ex.Message}");
         }
         finally
@@ -171,6 +180,7 @@ internal sealed class AudioConverterTabConversionController : IDisposable
                     convertButton.Visibility = Visibility.Visible;
                 }
             }
+
             cts.Dispose();
         }
     }

@@ -7,10 +7,12 @@ public class Vid1NativeConvertSmokeTest(TestPaths paths)
 {
     private const string ThawGcFinalBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const long IntroVidSize = 18_840_160;
     private const int IntroWidth = 512;
     private const int IntroHeight = 384;
     private const int IntroFrameCount = 1_292;
+
     private static readonly string IntroVidRelativePath =
         Path.Combine("movies", "vid", "intro.vid");
 

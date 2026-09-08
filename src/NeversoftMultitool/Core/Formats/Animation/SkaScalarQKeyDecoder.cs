@@ -124,7 +124,10 @@ internal static class SkaScalarQKeyDecoder
         return keys.ToArray();
     }
 
-    private static int ComponentSize(bool narrow, bool compact) => narrow || compact ? 1 : 2;
+    private static int ComponentSize(bool narrow, bool compact)
+    {
+        return narrow || compact ? 1 : 2;
+    }
 
     private static void EnsureQTrackBytes(int offset, int end, int count, string field, string context)
     {

@@ -34,7 +34,8 @@ public static class MdecDecoder
 
         var version = BitConverter.ToUInt16(frameData, 6);
         if (version != 2)
-            throw new InvalidDataException($"Unsupported STR bitstream version {version}; only version 2 is supported.");
+            throw new InvalidDataException(
+                $"Unsupported STR bitstream version {version}; only version 2 is supported.");
 
         // The STR header stores this in a u16, but the PSX MDEC command keeps
         // only the low six bits when packing the block's first halfword.

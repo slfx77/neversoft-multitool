@@ -68,9 +68,8 @@ public sealed class GbaTricksFileTests(TestPaths paths)
         Assert.Equal("Method", names[18]);
         Assert.Equal("{Christ Air}", names[169]);
         // Eight uppercase/lowercase pairs, so 16 names carry their clip.
-        Assert.Equal(16, names.Values.Count(
-            v => v.EndsWith(")", StringComparison.Ordinal)
-                 && v.Contains(" (", StringComparison.Ordinal)));
+        Assert.Equal(16, names.Values.Count(v => v.EndsWith(")", StringComparison.Ordinal)
+                                                 && v.Contains(" (", StringComparison.Ordinal)));
 
         // No two clips can end up with names a case-insensitive consumer would
         // conflate — the defect this disambiguation exists to prevent.
@@ -85,8 +84,8 @@ public sealed class GbaTricksFileTests(TestPaths paths)
         // the extraction is reading trick semantics and not byte coincidences.
         Assert.DoesNotContain(136, names.Keys); // BS Boardslide / FS Lipslide
         Assert.DoesNotContain(137, names.Keys); // BS Lipslide / FS Boardslide
-        Assert.DoesNotContain(58, names.Keys);  // BS Smith / FS Feeble
-        Assert.DoesNotContain(74, names.Keys);  // BS Feeble / FS Smith
+        Assert.DoesNotContain(58, names.Keys); // BS Smith / FS Feeble
+        Assert.DoesNotContain(74, names.Keys); // BS Feeble / FS Smith
     }
 
     /// <summary>
@@ -110,7 +109,7 @@ public sealed class GbaTricksFileTests(TestPaths paths)
         [
             ("Kickflip (20)", 1), ("HeelFlip (21)", 1), ("Impossible (22)", 1),
             ("{Triple Kickflip}", 3), ("{Triple Heelflip}", 3), ("{Double Hardflip}", 2),
-            ("Nosegrind", 0), ("Melon", 0)  // a grind and a grab hold the deck flat
+            ("Nosegrind", 0), ("Melon", 0) // a grind and a grab hold the deck flat
         ];
 
         foreach (var (name, flips) in expectations)
@@ -162,7 +161,7 @@ public sealed class GbaTricksFileTests(TestPaths paths)
                 ToVector(deck[b]) - ToVector(deck[a]), ToVector(deck[c]) - ToVector(deck[a])));
             if (previous.HasValue)
                 total += Math.Acos(Math.Clamp(Vector3.Dot(normal, previous.Value), -1f, 1f))
-                         * 180.0 / Math.PI;
+                    * 180.0 / Math.PI;
             previous = normal;
         }
 
@@ -186,5 +185,8 @@ public sealed class GbaTricksFileTests(TestPaths paths)
         return (best.A, best.B, best.C);
     }
 
-    private static Vector3 ToVector(sbyte[] v) => new(v[0], v[1], v[2]);
+    private static Vector3 ToVector(sbyte[] v)
+    {
+        return new Vector3(v[0], v[1], v[2]);
+    }
 }

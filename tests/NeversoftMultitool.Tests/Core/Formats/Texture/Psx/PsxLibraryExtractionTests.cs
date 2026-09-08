@@ -129,8 +129,8 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
                 BuildLateCorruptTextureLibrary(),
                 "synthetic.psx",
                 outputDir,
-                createSubDirs: false,
-                writeDds: false);
+                false,
+                false);
 
             Assert.Equal(1, result.TotalTextures);
             Assert.Equal(1, result.TexturesWritten);
@@ -433,9 +433,9 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(20), 2); // texture-name count
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(40), 2); // physical texture count
 
-        WriteTextureHeader(data, 52, index: 0, pixelFormat: 0x901);
+        WriteTextureHeader(data, 52, 0, 0x901);
         // The first 2x2 rectangle owns the eight zero pixel bytes at 80..87.
-        WriteTextureHeader(data, 88, index: 1, pixelFormat: 0xF01);
+        WriteTextureHeader(data, 88, 1, 0xF01);
         return data;
     }
 

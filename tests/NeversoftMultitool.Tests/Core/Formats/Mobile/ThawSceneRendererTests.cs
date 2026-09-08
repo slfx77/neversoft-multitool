@@ -9,7 +9,7 @@ public sealed class ThawSceneRendererTests
     {
         var graphs = Scene(4, 2,
             stream => Fill(stream, 0, 0, 4, 2, 10, 20, 30),
-            stream => Fill(stream, 1, 0, 2, 1, 40, 50, 60, visible: false),
+            stream => Fill(stream, 1, 0, 2, 1, 40, 50, 60, false),
             stream => Fill(stream, 2, 1, 2, 1, 70, 80, 90));
         var view = Render(graphs);
         Assert.Equal(new[] { 0, 1, 2, 3 }, view.Placements.Select(item => item.Binding.NodeIndex));
@@ -52,7 +52,7 @@ public sealed class ThawSceneRendererTests
         var raw = ThawGraphFixture.Graph(1, 4, stream =>
         {
             Container(stream, 0, 0, 5, 3, 2);
-            Container(stream, 2, 1, 2, 1, 1, clip: true, originX: 1, originY: 0);
+            Container(stream, 2, 1, 2, 1, 1, true, 1, 0);
             Fill(stream, -2, -2, 10, 10, 255, 0, 0);
             Fill(stream, 0, 0, 1, 1, 0, 0, 255);
         }, [0]);
@@ -69,7 +69,8 @@ public sealed class ThawSceneRendererTests
     {
         var graphs = Scene(2, 1, stream => Fill(stream, 1, 0, 1, 1, 9, 8, 7));
         Replace(graphs[0].Nodes[0], "m.ab", 32767);
-        var view = ThawSceneRenderer.Render(graphs, new(0, 0), new(-32768, 0, 2, 1));
+        var view = ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0),
+            new ThawSceneRectangle(-32768, 0, 2, 1));
         Assert.Equal(new ThawSceneRectangle(0, 0, 1, 1), Assert.Single(view.Draws).Destination);
         Assert.Equal(new byte[] { 9, 8, 7, 255 }, Pixel(view, 0, 0));
     }
@@ -78,7 +79,9 @@ public sealed class ThawSceneRendererTests
     public void ZeroAreaFill_RemainsAnAuthoredPlacementWithoutInventedPixels()
     {
         var view = Render(Scene(2, 1, stream => Fill(stream, 0, 0, 2, 0, 1, 2, 3)));
-        Assert.Equal(2, view.Placements.Count); Assert.Empty(view.Draws); Assert.Equal(new byte[8], view.Pixels);
+        Assert.Equal(2, view.Placements.Count);
+        Assert.Empty(view.Draws);
+        Assert.Equal(new byte[8], view.Pixels);
     }
 
     [Fact]
@@ -94,7 +97,8 @@ public sealed class ThawSceneRendererTests
     {
         var raw = ThawGraphFixture.Graph(1, 2, stream =>
         {
-            Container(stream, 0, 0, 2, 1, 2); Fill(stream, 0, 0, 1, 1, 1, 2, 3);
+            Container(stream, 0, 0, 2, 1, 2);
+            Fill(stream, 0, 0, 1, 1, 1, 2, 3);
             Compact(stream, 5); // Two external roots, then local child slot 1.
         }, [0]);
         Assert.Throws<NotSupportedException>(() => Render(Pair(raw)));
@@ -106,9 +110,14 @@ public sealed class ThawSceneRendererTests
         var raw = ThawGraphFixture.Graph(1, 2, stream =>
         {
             Container(stream, 0, 0, 2, 1, 1);
-            ThawGraphFixture.Node(stream, 6); Base(stream, 0, 0, 1, 1);
-            Compact(stream, 0); Compact(stream, 0); stream.Write([0, 0]); Compact(stream, 0);
-            Compact(stream, 1); stream.Write([0, 0, 0, 0, 0]);
+            ThawGraphFixture.Node(stream, 6);
+            Base(stream, 0, 0, 1, 1);
+            Compact(stream, 0);
+            Compact(stream, 0);
+            stream.Write([0, 0]);
+            Compact(stream, 0);
+            Compact(stream, 1);
+            stream.Write([0, 0, 0, 0, 0]);
         }, [0]);
         Assert.Throws<NotSupportedException>(() => Render(Pair(raw)));
     }
@@ -121,7 +130,11 @@ public sealed class ThawSceneRendererTests
     [InlineData(1, 100_001, 1)]
     [InlineData(1, 1, 64 * 1024 * 1024 + 1)]
     public void TestLimits_CannotDisableOrRaiseProductionBounds(int canvas, int operations, long raster)
-        => Assert.Throws<ArgumentOutOfRangeException>(() => ThawSceneRenderer.Render(Scene(1, 1), new(0, 0), limits: new(canvas, operations, raster)));
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ThawSceneRenderer.Render(Scene(1, 1), new ThawGraphNodeBinding(0, 0),
+                limits: new ThawRenderLimits(canvas, operations, raster)));
+    }
 
     [Theory]
     [InlineData("canvas")]
@@ -129,28 +142,34 @@ public sealed class ThawSceneRendererTests
     [InlineData("raster")]
     public void TinyLimits_ExerciseSeparateAllocationAndCumulativeWorkBounds(string kind)
     {
-        var graphs = Scene(2, 1, stream => Fill(stream, 0, 0, 2, 1, 1, 2, 3), stream => Fill(stream, 0, 0, 2, 1, 4, 5, 6));
+        var graphs = Scene(2, 1, stream => Fill(stream, 0, 0, 2, 1, 1, 2, 3),
+            stream => Fill(stream, 0, 0, 2, 1, 4, 5, 6));
         var limits = kind switch
         {
             "canvas" => new ThawRenderLimits(1, 100, 100),
             "operations" => new ThawRenderLimits(2, 2, 100),
             _ => new ThawRenderLimits(2, 100, 3)
         };
-        Assert.Throws<InvalidDataException>(() => ThawSceneRenderer.Render(graphs, new(0, 0), limits: limits));
-        Assert.Equal(2, ThawSceneRenderer.Render(graphs, new(0, 0), limits: new(2, 100, 4)).Draws.Count);
+        Assert.Throws<InvalidDataException>(() =>
+            ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0), limits: limits));
+        Assert.Equal(2,
+            ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0), limits: new ThawRenderLimits(2, 100, 4))
+                .Draws.Count);
     }
 
     [Fact]
     public void PreCancelledRender_StopsBeforePixelAllocation()
     {
         var graphs = Scene(2, 1);
-        Assert.Throws<OperationCanceledException>(() => ThawSceneRenderer.Render(graphs, new(0, 0), token: new(true)));
+        Assert.Throws<OperationCanceledException>(() =>
+            ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0), token: new CancellationToken(true)));
     }
 
     [Theory]
     [InlineData(5, 1, 1, 1)]
     [InlineData(-2, 2, 0, 0)]
-    public void SpriteWidget_UsesExternalBankImageNativeFrameRemainderAndOffsets(int authoredFrame, int x, int y, int sourceX)
+    public void SpriteWidget_UsesExternalBankImageNativeFrameRemainderAndOffsets(int authoredFrame, int x, int y,
+        int sourceX)
     {
         var view = Render(SpriteWidget(authoredFrame));
         var draw = Assert.Single(view.Draws);
@@ -164,60 +183,107 @@ public sealed class ThawSceneRendererTests
 
     [Fact]
     public void SpriteWidget_NegativeNativeFrameRemainderIsRejected()
-        => Assert.Throws<InvalidDataException>(() => Render(SpriteWidget(-1)));
+    {
+        Assert.Throws<InvalidDataException>(() => Render(SpriteWidget(-1)));
+    }
 
     private static ThawGraphFile[] SpriteWidget(int authoredFrame)
-        => Pair(ThawGraphFixture.Graph(1, 4, stream =>
+    {
+        return Pair(ThawGraphFixture.Graph(1, 4, stream =>
         {
             Container(stream, 0, 0, 3, 3, 1);
-            ThawGraphFixture.Node(stream, 14); Base(stream, 2, 0, 100, 100);
-            Compact(stream, 1); stream.Write([1, 1, 0, 0]); Compact(stream, 0);
-            ThawGraphFixture.Node(stream, 10); Compact(stream, 0); Compact(stream, 2);
-            foreach (var value in new short[] { 0, 0, 1, 1, 0, 0, 5, 6, 1, 0, 1, 1, -1, 1, 8, 9 }) Compact(stream, value);
-            Compact(stream, 2); ThawGraphFixture.I32(stream, authoredFrame);
+            ThawGraphFixture.Node(stream, 14);
+            Base(stream, 2, 0, 100, 100);
+            Compact(stream, 1);
+            stream.Write([1, 1, 0, 0]);
+            Compact(stream, 0);
+            ThawGraphFixture.Node(stream, 10);
+            Compact(stream, 0);
+            Compact(stream, 2);
+            foreach (var value in new short[] { 0, 0, 1, 1, 0, 0, 5, 6, 1, 0, 1, 1, -1, 1, 8, 9 })
+                Compact(stream, value);
+            Compact(stream, 2);
+            ThawGraphFixture.I32(stream, authoredFrame);
         }, [0]));
+    }
 
     internal static ThawGraphFile[] Scene(short width, short height, params Action<MemoryStream>[] children)
-        => Pair(ThawGraphFixture.Graph(1, children.Length + 1, stream =>
+    {
+        return Pair(ThawGraphFixture.Graph(1, children.Length + 1, stream =>
         {
             Container(stream, 0, 0, width, height, (short)children.Length);
             foreach (var child in children) child(stream);
         }, [0]));
+    }
 
     internal static ThawGraphFile[] Pair(byte[] raw)
     {
         var images = ThawGraphFile.ParseResolved(ThawGraphFixture.Images(), 1, [], 1000, 10000, 1000);
         images.Nodes[0].Pixels![7] = 255;
-        var scene = ThawGraphFile.ParseResolved(raw, 0, [new(1, images.RootObjects)], 1000, 10000, 1000);
+        var scene = ThawGraphFile.ParseResolved(raw, 0, [new ThawGraphExternalTable(1, images.RootObjects)], 1000,
+            10000, 1000);
         return [scene, images];
     }
 
     internal static void Container(MemoryStream stream, short x, short y, short width, short height, short children,
         bool clip = false, short originX = 0, short originY = 0)
     {
-        ThawGraphFixture.Node(stream, 4); Base(stream, x, y, width, height);
-        Compact(stream, originX); Compact(stream, originY); stream.Write([clip ? (byte)1 : (byte)0, 0]); Compact(stream, children);
+        ThawGraphFixture.Node(stream, 4);
+        Base(stream, x, y, width, height);
+        Compact(stream, originX);
+        Compact(stream, originY);
+        stream.Write([clip ? (byte)1 : (byte)0, 0]);
+        Compact(stream, children);
     }
 
-    internal static void Fill(MemoryStream stream, short x, short y, short width, short height, short r, short g, short b, bool visible = true)
+    internal static void Fill(MemoryStream stream, short x, short y, short width, short height, short r, short g,
+        short b, bool visible = true)
     {
-        ThawGraphFixture.Node(stream, 5); Base(stream, x, y, width, height, visible);
-        stream.WriteByte(1); Compact(stream, r); Compact(stream, g); Compact(stream, b);
+        ThawGraphFixture.Node(stream, 5);
+        Base(stream, x, y, width, height, visible);
+        stream.WriteByte(1);
+        Compact(stream, r);
+        Compact(stream, g);
+        Compact(stream, b);
     }
 
-    internal static void Image(MemoryStream stream, short x, short y, short width, short height, bool repeatX = false, bool repeatY = false)
+    internal static void Image(MemoryStream stream, short x, short y, short width, short height, bool repeatX = false,
+        bool repeatY = false)
     {
-        ThawGraphFixture.Node(stream, 1); Base(stream, x, y, width, height);
-        Compact(stream, 2); stream.Write([repeatX ? (byte)1 : (byte)0, repeatY ? (byte)1 : (byte)0, 0, 0]); Compact(stream, 0);
+        ThawGraphFixture.Node(stream, 1);
+        Base(stream, x, y, width, height);
+        Compact(stream, 2);
+        stream.Write([repeatX ? (byte)1 : (byte)0, repeatY ? (byte)1 : (byte)0, 0, 0]);
+        Compact(stream, 0);
     }
 
     internal static void Base(MemoryStream stream, short x, short y, short width, short height, bool visible = true)
     {
-        Compact(stream, x); Compact(stream, y); Compact(stream, width); Compact(stream, height); stream.WriteByte(visible ? (byte)1 : (byte)0);
+        Compact(stream, x);
+        Compact(stream, y);
+        Compact(stream, width);
+        Compact(stream, height);
+        stream.WriteByte(visible ? (byte)1 : (byte)0);
     }
-    internal static void Compact(Stream stream, short value) => ThawGraphFixture.Compact(stream, value);
+
+    internal static void Compact(Stream stream, short value)
+    {
+        ThawGraphFixture.Compact(stream, value);
+    }
+
     internal static void Replace(ThawGraphNode node, string name, int value)
-        => node.NativeFields = node.NativeFields.Select(field => field.Name == name ? field with { Value = value } : field).ToArray();
-    private static ThawSceneView Render(ThawGraphFile[] graphs) => ThawSceneRenderer.Render(graphs, new(0, 0));
-    private static byte[] Pixel(ThawSceneView view, int x, int y) => view.Pixels.AsSpan((y * view.Viewport.Width + x) * 4, 4).ToArray();
+    {
+        node.NativeFields = node.NativeFields.Select(field => field.Name == name ? field with { Value = value } : field)
+            .ToArray();
+    }
+
+    private static ThawSceneView Render(ThawGraphFile[] graphs)
+    {
+        return ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0));
+    }
+
+    private static byte[] Pixel(ThawSceneView view, int x, int y)
+    {
+        return view.Pixels.AsSpan((y * view.Viewport.Width + x) * 4, 4).ToArray();
+    }
 }

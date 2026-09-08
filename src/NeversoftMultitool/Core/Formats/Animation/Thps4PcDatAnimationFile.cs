@@ -45,9 +45,9 @@ public static class Thps4PcDatAnimationFile
             return new SkaProbeResult(animation.Duration, animation.BoneTracks.Length);
         }
         catch (Exception exception) when (exception is InvalidDataException
-                                          or ArgumentException
-                                          or OverflowException
-                                          or IndexOutOfRangeException)
+                                              or ArgumentException
+                                              or OverflowException
+                                              or IndexOutOfRangeException)
         {
             return null;
         }

@@ -1,14 +1,5 @@
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Metadata for one THPS4-PC <c>Snd*.dee</c> Bink-DCT sound.</summary>
-public sealed record Thps4PcDeeAudioProbeResult(
-    int SampleRate,
-    int Channels,
-    uint FrameCount,
-    double DurationSeconds,
-    uint LargestFrameSize,
-    uint MaximumDecodedAudioSize);
-
 /// <summary>
 ///     Strict reader and WAV converter for THPS4 PC's <c>Snd*.dee</c> audio
 ///     carriers. DEE is not a sidecar or an index: every measured file is a

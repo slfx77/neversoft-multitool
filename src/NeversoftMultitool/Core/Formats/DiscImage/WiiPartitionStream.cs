@@ -6,7 +6,6 @@ namespace NeversoftMultitool.Core.Formats.DiscImage;
 ///     Presents one AES-encrypted Wii partition as a contiguous, seekable,
 ///     read-only plaintext stream whose offset 0 is the partition's boot.bin —
 ///     i.e. a GameCube-shaped image that <see cref="GcmFileSystem" /> can walk.
-///
 ///     The partition data area is a run of <c>0x8000</c>-byte clusters. Each
 ///     cluster is <c>0x400</c> bytes of (encrypted) SHA-1 hashes followed by
 ///     <c>0x7C00</c> bytes of (encrypted) user data. The user data is decrypted
@@ -15,7 +14,6 @@ namespace NeversoftMultitool.Core.Formats.DiscImage;
 ///     not needed for reading. So each physical cluster yields 0x7C00 plaintext
 ///     bytes, and a logical offset maps to
 ///     <c>cluster = logical / 0x7C00</c>, <c>within = logical % 0x7C00</c>.
-///
 ///     One decrypted cluster is cached, which makes the sequential reads the FST
 ///     walk and file extraction perform effectively single-pass.
 /// </summary>
@@ -25,23 +23,21 @@ public sealed class WiiPartitionStream : Stream
     private const int HashSize = 0x400;
     private const int DataSize = 0x7C00;
     private const int IvOffset = 0x3D0;
-
-    private readonly byte[] _cluster = new byte[ClusterSize];
-    private readonly byte[] _decrypted = new byte[DataSize];
-    private readonly long _dataOffset;
-    private readonly Stream _disc;
-    private readonly long _length;
-    private readonly bool _ownsDisc;
     private readonly Aes _aes;
 
+    private readonly byte[] _cluster = new byte[ClusterSize];
+    private readonly long _dataOffset;
+    private readonly byte[] _decrypted = new byte[DataSize];
+    private readonly Stream _disc;
+    private readonly bool _ownsDisc;
+
     private long _cachedCluster = -1;
-    private long _position;
 
     public WiiPartitionStream(Stream disc, long dataOffset, long dataSize, byte[] titleKey, bool ownsDisc = false)
     {
         _disc = disc;
         _dataOffset = dataOffset;
-        _length = dataSize / ClusterSize * DataSize; // whole clusters only
+        Length = dataSize / ClusterSize * DataSize; // whole clusters only
         _ownsDisc = ownsDisc;
         _aes = Aes.Create();
         _aes.Key = titleKey;
@@ -52,28 +48,24 @@ public sealed class WiiPartitionStream : Stream
     public override bool CanRead => true;
     public override bool CanSeek => true;
     public override bool CanWrite => false;
-    public override long Length => _length;
+    public override long Length { get; }
 
-    public override long Position
-    {
-        get => _position;
-        set => _position = value;
-    }
+    public override long Position { get; set; }
 
     public override int Read(byte[] buffer, int offset, int count)
     {
         var total = 0;
-        while (count > 0 && _position < _length)
+        while (count > 0 && Position < Length)
         {
-            var clusterIndex = _position / DataSize;
-            var within = (int)(_position % DataSize);
+            var clusterIndex = Position / DataSize;
+            var within = (int)(Position % DataSize);
             var plaintext = DecryptCluster(clusterIndex);
             var n = Math.Min(count, DataSize - within);
-            n = (int)Math.Min(n, _length - _position);
+            n = (int)Math.Min(n, Length - Position);
             Array.Copy(plaintext, within, buffer, offset, n);
             offset += n;
             count -= n;
-            _position += n;
+            Position += n;
             total += n;
         }
 
@@ -101,19 +93,29 @@ public sealed class WiiPartitionStream : Stream
 
     public override long Seek(long offset, SeekOrigin origin)
     {
-        _position = origin switch
+        Position = origin switch
         {
             SeekOrigin.Begin => offset,
-            SeekOrigin.Current => _position + offset,
-            SeekOrigin.End => _length + offset,
-            _ => _position
+            SeekOrigin.Current => Position + offset,
+            SeekOrigin.End => Length + offset,
+            _ => Position
         };
-        return _position;
+        return Position;
     }
 
-    public override void Flush() { }
-    public override void SetLength(long value) => throw new NotSupportedException();
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override void Flush()
+    {
+    }
+
+    public override void SetLength(long value)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override void Write(byte[] buffer, int offset, int count)
+    {
+        throw new NotSupportedException();
+    }
 
     protected override void Dispose(bool disposing)
     {

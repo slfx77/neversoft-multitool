@@ -58,7 +58,8 @@ public sealed class PspRemixAuthoredFootWeightsTests(TestPaths paths)
         Assert.Equal(Convert.FromHexString("00232FA6000000810080FFFF25C9950099FF17003D00"),
             data.AsSpan(firstVertex + 4 * stride, stride).ToArray());
         for (var index = 0; index < 6; index++)
-            Assert.Equal(0xFFFF, BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(firstVertex + index * stride + 10)));
+            Assert.Equal(0xFFFF,
+                BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(firstVertex + index * stride + 10)));
 
         var parsed = PspGeMeshFile.Parse(data);
         Assert.Equal(0, parsed.Summary.PayloadOffset);
@@ -125,8 +126,10 @@ public sealed class PspRemixAuthoredFootWeightsTests(TestPaths paths)
         return backend;
     }
 
-    private static uint U32(byte[] data, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    private static uint U32(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    }
 
     private static void AssertWeights(XbxVertex vertex, int w0, int w1, int w2, int w3, int w4)
     {

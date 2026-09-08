@@ -31,6 +31,7 @@ internal static class N64SfxCueReferencePlaybackResolver
 
     private const string SpiderManBuild = "Spider-Man (USA, final)";
     private const string SpiderManZeroCueSource = "sfx/032.sfx.n64";
+
     private const string SpiderManZeroCueBankSha256 =
         "919EFA5CD4752D4426189E3DA0B8CB012C8A3AA40F8DC10600BAF851F8F945B9";
 
@@ -111,7 +112,7 @@ internal static class N64SfxCueReferencePlaybackResolver
             Fidelity,
             exactZeroVolume ? ExactZeroVolumeAppliedCueFields : AppliedCueFields,
             exactZeroVolume ? ExactZeroVolumeUnappliedCueFields : UnappliedCueFields,
-            exactZeroVolume ? (byte)0 : null,
+            exactZeroVolume ? 0 : null,
             exactZeroVolume ? ExactZeroVolumeApplicationBasis : CueVolumeNotAppliedBasis);
     }
 
@@ -155,9 +156,9 @@ internal static class N64SfxCueReferencePlaybackResolver
                 N64SoundToolsRuntimeProfileResolver.SpiderManBootSha256,
                 StringComparison.Ordinal) ||
             map.LookupRoutineOffset !=
-                N64CompiledSfxAliasMapResolver.SpiderManLookupRoutineOffset ||
+            N64CompiledSfxAliasMapResolver.SpiderManLookupRoutineOffset ||
             map.LookupRoutineLength !=
-                N64CompiledSfxAliasMapResolver.SpiderManLookupRoutineLength ||
+            N64CompiledSfxAliasMapResolver.SpiderManLookupRoutineLength ||
             !string.Equals(
                 map.LookupRoutineSha256,
                 N64CompiledSfxAliasMapResolver.SpiderManLookupRoutineSha256,
@@ -168,16 +169,16 @@ internal static class N64SfxCueReferencePlaybackResolver
                 N64CompiledSfxAliasMapResolver.SpiderManTableSha256,
                 StringComparison.Ordinal) ||
             map.MaximumAliasInclusive !=
-                N64CompiledSfxAliasMapResolver.SpiderManMaximumAliasInclusive ||
+            N64CompiledSfxAliasMapResolver.SpiderManMaximumAliasInclusive ||
             map.EffectCount != N64CompiledSfxAliasMapResolver.SpiderManEffectCount ||
             map.TableEntrySize != sizeof(uint) ||
             map.CueAliasMask != uint.MaxValue ||
             map.ExplicitNoTargetRaw !=
-                N64CompiledSfxAliasMapResolver.SpiderManExplicitNoTargetRaw ||
+            N64CompiledSfxAliasMapResolver.SpiderManExplicitNoTargetRaw ||
             map.EffectIndexMask !=
-                N64CompiledSfxAliasMapResolver.SpiderManEffectIndexMask ||
+            N64CompiledSfxAliasMapResolver.SpiderManEffectIndexMask ||
             map.RoutingFlagsMask !=
-                N64CompiledSfxAliasMapResolver.SpiderManRoutingFlagsMask ||
+            N64CompiledSfxAliasMapResolver.SpiderManRoutingFlagsMask ||
             map.StateDependentTargetFlagsMask != 0)
         {
             return false;
@@ -199,51 +200,4 @@ internal static class N64SfxCueReferencePlaybackResolver
         byte[] RecordRaw);
 
     private sealed record EvidenceIdentity(int Offset, int Length, string Sha256);
-}
-
-/// <summary>
-///     One exact cue-to-compiled-target resolution. <see cref="RequireEffectIndex"/>
-///     fails closed unless the executable-pinned outcome is a single static
-///     BFX effect.
-/// </summary>
-internal sealed record N64SfxCueReferencePlayback(
-    string CueSource,
-    string CueBankSha256,
-    N64SfxCueRecord Cue,
-    N64CompiledSfxAliasResolution AliasResolution,
-    string Basis,
-    string Fidelity,
-    string AppliedCueFields,
-    string UnappliedCueFields,
-    byte? EffectScaleOverride,
-    string CueVolumeApplicationBasis)
-{
-    public bool IsRenderable =>
-        AliasResolution.Status == N64CompiledSfxAliasMapResolver.ResolvedStatus &&
-        AliasResolution.EffectIndex.HasValue;
-
-    public int RequireEffectIndex()
-    {
-        if (IsRenderable)
-            return AliasResolution.EffectIndex!.Value;
-
-        var identity =
-            $"cue {CueSource} record {Cue.Index} alias 0x{Cue.AliasRaw:X8}";
-        return AliasResolution.Status switch
-        {
-            N64CompiledSfxAliasMapResolver.ExplicitlyUnmappedStatus =>
-                throw new InvalidDataException(
-                    $"{identity} is an executable-pinned explicit no-play target"),
-            N64CompiledSfxAliasMapResolver.DynamicOverrideStatus =>
-                throw new InvalidDataException(
-                    $"{identity} depends on live executable state and has no single " +
-                    "reference-render target"),
-            N64CompiledSfxAliasMapResolver.OutsidePinnedTableStatus =>
-                throw new InvalidDataException(
-                    $"{identity} is outside the executable-pinned alias table"),
-            _ => throw new InvalidDataException(
-                $"{identity} has unsupported compiled resolution status " +
-                $"{AliasResolution.Status}")
-        };
-    }
 }

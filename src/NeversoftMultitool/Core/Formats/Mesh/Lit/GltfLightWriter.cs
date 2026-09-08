@@ -59,11 +59,11 @@ internal static class GltfLightWriter
                 Color = color, Intensity = intensity, Range = range
             },
             LitLightType.Spot => CreateSpotLight(
-                color, intensity, range, lit, anglesAreDegrees: true),
+                color, intensity, range, lit, true),
             // DirLights with small Radius are bounded area lights — approximate as spot.
             // Large or negative Radius means unbounded directional.
             LitLightType.Directional when lit.Radius is > 0 and < 100 =>
-                CreateSpotLight(color, intensity, range, lit, anglesAreDegrees: false),
+                CreateSpotLight(color, intensity, range, lit, false),
             LitLightType.Directional => new LightBuilder.Directional
             {
                 Color = color, Intensity = intensity

@@ -14,7 +14,8 @@ internal static class N64SoundToolsFxInputResolver
         if (classification == "N64 ROM")
         {
             if (!string.IsNullOrWhiteSpace(pointerPath))
-                throw new InvalidDataException("--pointer is not accepted for a ROM input; the unique carved PTR/BFX binding is used");
+                throw new InvalidDataException(
+                    "--pointer is not accepted for a ROM input; the unique carved PTR/BFX binding is used");
 
             var rom = File.ReadAllBytes(input);
             if (!N64AssetCarver.TryCarve(rom, out var assets))
@@ -57,12 +58,3 @@ internal static class N64SoundToolsFxInputResolver
             sources.PointerBank);
     }
 }
-
-internal sealed record N64SoundToolsFxInputSources(
-    byte[] FxBankData,
-    byte[] PointerData,
-    string FxBankSource,
-    string PointerSource,
-    string PointerBindingBasis,
-    N64SoundToolsFxBank FxBank,
-    N64SoundToolsPointerBank PointerBank);

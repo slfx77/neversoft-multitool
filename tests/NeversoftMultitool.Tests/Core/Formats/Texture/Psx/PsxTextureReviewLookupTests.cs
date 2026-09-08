@@ -34,7 +34,7 @@ public class PsxTextureReviewLookupTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -64,7 +64,7 @@ public class PsxTextureReviewLookupTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -92,7 +92,7 @@ public class PsxTextureReviewLookupTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 

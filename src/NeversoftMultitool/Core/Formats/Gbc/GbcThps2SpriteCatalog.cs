@@ -6,10 +6,10 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
 /// <summary>
-/// Authored THPS2 skater frames bound by native art consumer 2502..2610 and
-/// piece assembler 008:4000..41C6. Other object templates and animation
-/// bytecode remain source metadata. No game controller or timeline is run.
-/// Source/native evidence: tools/research/gbc/THPS2-SPRITES.md.
+///     Authored THPS2 skater frames bound by native art consumer 2502..2610 and
+///     piece assembler 008:4000..41C6. Other object templates and animation
+///     bytecode remain source metadata. No game controller or timeline is run.
+///     Source/native evidence: tools/research/gbc/THPS2-SPRITES.md.
 /// </summary>
 public sealed class GbcThps2SpriteCatalog
 {
@@ -17,83 +17,38 @@ public sealed class GbcThps2SpriteCatalog
     public const int ContextCount = 52;
     public const int BodyFrameCount = 5275;
     public const int ClothingCount = 3;
-    public const string RasterPolicy = "Authored transparent 32x32 skater frame, source piece order and per-piece flips, lower OAM index priority, color zero transparent, raw source OBJ palette and explicit clothing 0..2. Original coordinate anchor retained; no world position, camera, live actor flags, background priority or timeline scheduling inferred";
-    public const string AnchorPolicy = "PixelOriginOffset is the canvas origin relative to the untransformed native object coordinate, including hardware OAM offsets X=8/Y=16. ObjectAnchor is that coordinate's position in the canvas and may lie outside it; neither value is a game world position";
-    public const string HistoryPolicy = "Native sprite mode clears only history 0000..01FF; every source pre-write read outside that clear is in boot-zero seed 07DC..07ED, untouched by this 512-byte output schedule. Other live WRAM writes are outside this authored asset catalog";
-    public const string TimelinePolicy = "Raw source script graph and dispatch metadata only; actor controllers, physics, asynchronous art service, sound effects and timed playback are not simulated";
 
-    private readonly byte[] _rom;
-    private readonly HashSet<Source> _sources = [];
+    public const string RasterPolicy =
+        "Authored transparent 32x32 skater frame, source piece order and per-piece flips, lower OAM index priority, color zero transparent, raw source OBJ palette and explicit clothing 0..2. Original coordinate anchor retained; no world position, camera, live actor flags, background priority or timeline scheduling inferred";
+
+    public const string AnchorPolicy =
+        "PixelOriginOffset is the canvas origin relative to the untransformed native object coordinate, including hardware OAM offsets X=8/Y=16. ObjectAnchor is that coordinate's position in the canvas and may lie outside it; neither value is a game world position";
+
+    public const string HistoryPolicy =
+        "Native sprite mode clears only history 0000..01FF; every source pre-write read outside that clear is in boot-zero seed 07DC..07ED, untouched by this 512-byte output schedule. Other live WRAM writes are outside this authored asset catalog";
+
+    public const string TimelinePolicy =
+        "Raw source script graph and dispatch metadata only; actor controllers, physics, asynchronous art service, sound effects and timed playback are not simulated";
+
+    private static readonly (string Name, int? Operands)[] CommandSchema =
+    [
+        ("stop", 0), ("wait", 1), ("call", 2), ("return", 0), ("jump", 2), ("loopBegin", 1),
+        ("loopEnd", 0), ("deleteObject", 0), ("timedVelocityY", 3), ("timedVelocityX", 3),
+        ("timedVelocityXY", 5), ("stopVelocity", 0), ("setFrame", 1), ("incrementFrame", 0),
+        ("decrementFrame", 0), ("xorFlags", 1), ("toggleVisible", 0), ("selectPhysicsScript", 1),
+        ("selectMovementCallback", 1), ("addY16", 2), ("addX16", 2), ("submitTransfer", 1),
+        ("setFrameBase", 1), ("requestSkaterArt", 1), ("setObject22", 1), ("setObject10", 1),
+        ("requestSound", 1), ("clearVelocityYHigh", 0), ("show", 0), ("hide", 0),
+        ("soundIfVisible", 1), ("nullDispatch", null), ("setPaletteAddend", 1),
+        ("setSkaterArtMode", 1), ("flashObjectPalette", 0), ("restoreObjectPalette", 0),
+        ("selectPhysicsFromFrame", 1)
+    ];
+
     private readonly Dictionary<int, byte[]> _decodedArt = [];
     private readonly Dictionary<int, byte[]> _paletteBytes = [];
 
-    public sealed record Source(byte Bank, ushort Address, int RomOffset, int Bytes, string Sha256)
-    {
-        public int RomEndExclusive => RomOffset + Bytes;
-    }
-    public sealed record SourceTable(string Role, Source Source, int RecordBytes, int RecordCount);
-    public sealed record SourceEvidence(string Role, Source Source);
-    public sealed record Piece(sbyte Y, sbyte X, byte Tile, byte XorFlags, byte OrFlags);
-    public sealed record PieceTemplate(ushort Address, Source Source, IReadOnlyList<Piece> Pieces)
-    {
-        public int PieceCount => Pieces.Count;
-    }
-    public sealed record TemplateReference(int Index, Source Pointer, ushort Address, string Status,
-        PieceTemplate? Template);
-    public sealed record TemplateTable(int Kind, Source RootPointer, Source Source,
-        IReadOnlyList<TemplateReference> References);
-    public sealed record ArtRecord(int Index, Source Descriptor, string DescriptorHex,
-        byte TileCount, byte Bank, ushort Address, Source StoredSource, Source? CompressedHeader,
-        ushort RelativeTokenOffset, ushort DeclaredStoredBytes, string DecodedSha256,
-        int BootZeroSeedReadCount)
-    {
-        public bool IsCompressed => CompressedHeader is not null;
-        public string StoredKind => IsCompressed ? "compressedTokens" : "rawTiles";
-        public int DecodedBytes => 512;
-        public int UploadedBytes => 512;
-        public int VramBank => 0;
-        public ushort VramAddress => 0x8000;
-        public string CompressionPolicy => IsCompressed ? HistoryPolicy : "Raw source tiles";
-    }
-    public sealed record ArtTable(int Index, ushort Address, Source Source,
-        IReadOnlyList<ArtRecord> Records);
-    public sealed record Frame(int Index, string Name, Source PiecePointer,
-        PieceTemplate Template, ArtRecord Art, int MinimumOamOffsetX, int MinimumOamOffsetY)
-    {
-        public int PixelWidth => 32;
-        public int PixelHeight => 32;
-        public int PieceFrameAddress => Template.Address;
-        public int PixelOriginOffsetX => MinimumOamOffsetX - 8;
-        public int PixelOriginOffsetY => MinimumOamOffsetY - 16;
-        public int ObjectAnchorX => -PixelOriginOffsetX;
-        public int ObjectAnchorY => -PixelOriginOffsetY;
-        public string CoordinatePolicy => AnchorPolicy;
-    }
-    public sealed record Context(int Index, string Name, int CharacterIndex, int ArtMode,
-        int SpriteKind, Source ArtRootPointer, ArtTable ArtTable, IReadOnlyList<Frame> Frames)
-    {
-        public int FrameCount => Frames.Count;
-    }
-    public sealed record PaletteVariant(int CharacterIndex, int ClothingIndex, Source Skin,
-        Source Shared, Source ClothingWord, string Sha256)
-    {
-        public int Bytes => 64;
-        public int ReplacementOffset => 14;
-        public string AvailabilityPolicy => "Source clothing values 0..2; native unlock flags may hide values 1 and 2";
-    }
-    public sealed record UnboundPaletteWord(int CharacterIndex, Source Source, ushort Value)
-    {
-        public string Status => "Fourth stored word; not a source-selectable clothing variant";
-    }
-    public sealed record ScriptRoot(int Index, Source Pointer, ushort Address)
-    {
-        public bool IsNull => Address == 0;
-        public string Status => IsNull ? "nullScript" : "sourceScript; no gameplay scheduling inferred";
-    }
-    public sealed record ScriptCommand(ushort Address, byte Opcode, string Name, Source Source,
-        IReadOnlyList<ushort> StaticTargets);
-    public sealed record CommandHandler(byte Opcode, string Name, int? OperandBytes,
-        ushort HandlerAddress, Source Pointer, bool ObservedInSourceScripts);
+    private readonly byte[] _rom;
+    private readonly HashSet<Source> _sources = [];
 
     private GbcThps2SpriteCatalog(byte[] rom, CancellationToken token)
     {
@@ -134,21 +89,24 @@ public sealed class GbcThps2SpriteCatalog
             for (var frame = 0; frame < frames.Length; frame++)
             {
                 var reference = references[frame];
-                var template = reference.Template ?? throw new InvalidDataException("Runtime frame cannot own source skater art");
+                var template = reference.Template ??
+                               throw new InvalidDataException("Runtime frame cannot own source skater art");
                 if (template.Pieces.Count != 16 || template.Pieces.Any(piece =>
-                    piece.Tile > 30 || (piece.Tile & 1) != 0 || ((piece.XorFlags | piece.OrFlags) & 0x88) != 0))
+                        piece.Tile > 30 || (piece.Tile & 1) != 0 || ((piece.XorFlags | piece.OrFlags) & 0x88) != 0))
                     throw new InvalidDataException("Unexpected THPS2 skater piece layout");
                 var minX = (int)template.Pieces.Min(piece => piece.X);
                 var minY = (int)template.Pieces.Min(piece => piece.Y);
                 if (template.Pieces.Max(piece => piece.X + 8) - minX != 32
                     || template.Pieces.Max(piece => piece.Y + 16) - minY != 32)
                     throw new InvalidDataException("THPS2 source skater canvas is not 32x32");
-                frames[frame] = new(frame, $"frame_{frame:D3}", reference.Pointer, template,
+                frames[frame] = new Frame(frame, $"frame_{frame:D3}", reference.Pointer, template,
                     artTable.Records[frame], minX, minY);
             }
-            contexts[index] = new(index, $"character_{character:D2}_mode_{mode}", character, mode, kind,
+
+            contexts[index] = new Context(index, $"character_{character:D2}_mode_{mode}", character, mode, kind,
                 pointer, artTable, Array.AsReadOnly(frames));
         }
+
         if (contexts.Sum(context => context.FrameCount) != BodyFrameCount)
             throw new InvalidDataException("Unexpected THPS2 source body-frame census");
         Contexts = Array.AsReadOnly(contexts);
@@ -167,11 +125,13 @@ public sealed class GbcThps2SpriteCatalog
                 rom.AsSpan(shared.RomOffset, 48).CopyTo(bytes.AsSpan(16));
                 rom.AsSpan(word.RomOffset, 2).CopyTo(bytes.AsSpan(14));
                 _paletteBytes.Add(character * ClothingCount + clothing, bytes);
-                palettes.Add(new(character, clothing, skin, shared, word, Hash(bytes)));
+                palettes.Add(new PaletteVariant(character, clothing, skin, shared, word, Hash(bytes)));
             }
+
             var fourth = At(0x1126C + character * 8 + 6, 2);
-            unboundWords.Add(new(character, fourth, U16(fourth.RomOffset)));
+            unboundWords.Add(new UnboundPaletteWord(character, fourth, U16(fourth.RomOffset)));
         }
+
         Palettes = palettes.AsReadOnly();
         UnboundPaletteWords = unboundWords.AsReadOnly();
         var (roots, commands, handlers) = BuildScripts(token);
@@ -203,7 +163,10 @@ public sealed class GbcThps2SpriteCatalog
     public IReadOnlyList<ScriptCommand> ScriptCommands { get; }
     public IReadOnlyList<CommandHandler> CommandHandlers { get; }
 
-    public static bool IsSupported(ReadOnlySpan<byte> rom) => GbcThps2ScreenCatalog.IsSupported(rom);
+    public static bool IsSupported(ReadOnlySpan<byte> rom)
+    {
+        return GbcThps2ScreenCatalog.IsSupported(rom);
+    }
 
     public static GbcThps2SpriteCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
@@ -212,7 +175,7 @@ public sealed class GbcThps2SpriteCatalog
         var snapshot = rom.ToArray();
         if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
         GbcCartridgeHeader.Read(snapshot);
-        return new(snapshot, token);
+        return new GbcThps2SpriteCatalog(snapshot, token);
     }
 
     public Image<Rgba32> RenderFrame(int contextIndex, int frameIndex, int clothingIndex = 0,
@@ -228,7 +191,8 @@ public sealed class GbcThps2SpriteCatalog
             Span<byte> indices = stackalloc byte[128];
             Span<Rgba32> colors = stackalloc Rgba32[32];
             for (var color = 0; color < colors.Length; color++)
-                colors[color] = GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.AsSpan(color * 2, 2)));
+                colors[color] =
+                    GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.AsSpan(color * 2, 2)));
             for (var index = frame.Template.Pieces.Count - 1; index >= 0; index--)
             {
                 token.ThrowIfCancellationRequested();
@@ -247,6 +211,7 @@ public sealed class GbcThps2SpriteCatalog
                         = colors[(flags & 7) * 4 + color];
                 }
             }
+
             return image;
         }
         catch
@@ -256,20 +221,45 @@ public sealed class GbcThps2SpriteCatalog
         }
     }
 
-    public byte[] ReadArtDescriptor(int contextIndex, int frameIndex) => ReadSource(GetFrame(contextIndex, frameIndex).Art.Descriptor);
+    public byte[] ReadArtDescriptor(int contextIndex, int frameIndex)
+    {
+        return ReadSource(GetFrame(contextIndex, frameIndex).Art.Descriptor);
+    }
+
     /// <summary>Raw 512-byte tiles or the compressed frame's exact token stream; the four-byte compressed header is separate.</summary>
-    public byte[] ReadStoredArt(int contextIndex, int frameIndex) => ReadSource(GetFrame(contextIndex, frameIndex).Art.StoredSource);
-    public byte[] ReadCompressedHeader(int contextIndex, int frameIndex) => ReadSource(
-        GetFrame(contextIndex, frameIndex).Art.CompressedHeader ?? throw new InvalidOperationException("Raw THPS2 art has no compressed header"));
-    public byte[] ReadDecodedArt(int contextIndex, int frameIndex) => (byte[])_decodedArt[GetFrame(contextIndex, frameIndex).Art.Descriptor.RomOffset].Clone();
-    public byte[] ReadPieceFrame(int contextIndex, int frameIndex) => ReadSource(GetFrame(contextIndex, frameIndex).Template.Source);
-    public byte[] ReadPalette(int characterIndex, int clothingIndex = 0) => (byte[])GetPaletteBytes(characterIndex, clothingIndex).Clone();
+    public byte[] ReadStoredArt(int contextIndex, int frameIndex)
+    {
+        return ReadSource(GetFrame(contextIndex, frameIndex).Art.StoredSource);
+    }
+
+    public byte[] ReadCompressedHeader(int contextIndex, int frameIndex)
+    {
+        return ReadSource(
+            GetFrame(contextIndex, frameIndex).Art.CompressedHeader ??
+            throw new InvalidOperationException("Raw THPS2 art has no compressed header"));
+    }
+
+    public byte[] ReadDecodedArt(int contextIndex, int frameIndex)
+    {
+        return (byte[])_decodedArt[GetFrame(contextIndex, frameIndex).Art.Descriptor.RomOffset].Clone();
+    }
+
+    public byte[] ReadPieceFrame(int contextIndex, int frameIndex)
+    {
+        return ReadSource(GetFrame(contextIndex, frameIndex).Template.Source);
+    }
+
+    public byte[] ReadPalette(int characterIndex, int clothingIndex = 0)
+    {
+        return (byte[])GetPaletteBytes(characterIndex, clothingIndex).Clone();
+    }
 
     /// <summary>Returns a copy of a source region already registered by this catalog; arbitrary ROM spans are rejected.</summary>
     public byte[] ReadSource(Source source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        if (!_sources.Contains(source)) throw new ArgumentException("Source does not belong to this THPS2 sprite catalog", nameof(source));
+        if (!_sources.Contains(source))
+            throw new ArgumentException("Source does not belong to this THPS2 sprite catalog", nameof(source));
         return _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
     }
 
@@ -280,6 +270,7 @@ public sealed class GbcThps2SpriteCatalog
         if ((uint)frameIndex >= frames.Count) throw new ArgumentOutOfRangeException(nameof(frameIndex));
         return frames[frameIndex];
     }
+
     private byte[] GetPaletteBytes(int characterIndex, int clothingIndex)
     {
         if ((uint)characterIndex >= 13) throw new ArgumentOutOfRangeException(nameof(characterIndex));
@@ -290,13 +281,15 @@ public sealed class GbcThps2SpriteCatalog
     private ArtTable[] BuildArtTables(CancellationToken token)
     {
         var starts = Enumerable.Range(0, 52).Select(index => U16(0x1C000 + index * 2)).Distinct().Order().ToArray();
-        if (starts.Length != 34 || starts[0] != 0x4068) throw new InvalidDataException("Unexpected THPS2 art table roots");
+        if (starts.Length != 34 || starts[0] != 0x4068)
+            throw new InvalidDataException("Unexpected THPS2 art table roots");
         var tables = new ArtTable[starts.Length];
         for (var tableIndex = 0; tableIndex < starts.Length; tableIndex++)
         {
             var start = starts[tableIndex];
             var end = tableIndex + 1 == starts.Length ? 0x71EC : starts[tableIndex + 1];
-            if (end <= start || (end - start) % 4 != 0) throw new InvalidDataException("Invalid THPS2 art table extent");
+            if (end <= start || (end - start) % 4 != 0)
+                throw new InvalidDataException("Invalid THPS2 art table extent");
             var source = At(0x18000 + start, end - start);
             var records = new ArtRecord[source.Bytes / 4];
             for (var index = 0; index < records.Length; index++)
@@ -310,7 +303,7 @@ public sealed class GbcThps2SpriteCatalog
                 Source stored;
                 Source? header = null;
                 ushort relative = 0, declared = 0;
-                int seedReads = 0;
+                var seedReads = 0;
                 byte[] decoded;
                 if (tileCount == 32)
                 {
@@ -327,12 +320,16 @@ public sealed class GbcThps2SpriteCatalog
                     (decoded, seedReads) = DecodeSpriteTokens(_rom.AsSpan(stored.RomOffset, stored.Bytes), token);
                 }
                 else throw new InvalidDataException("Unexpected THPS2 sprite tile count");
+
                 _decodedArt.Add(at, decoded);
-                records[index] = new(index, descriptor, Convert.ToHexStringLower(_rom.AsSpan(at, 4)), tileCount,
+                records[index] = new ArtRecord(index, descriptor, Convert.ToHexStringLower(_rom.AsSpan(at, 4)),
+                    tileCount,
                     bank, address, stored, header, relative, declared, Hash(decoded), seedReads);
             }
-            tables[tableIndex] = new(tableIndex, start, source, Array.AsReadOnly(records));
+
+            tables[tableIndex] = new ArtTable(tableIndex, start, source, Array.AsReadOnly(records));
         }
+
         if (tables.Sum(table => table.Records.Count(record => record.IsCompressed)) != 1693
             || tables.Sum(table => table.Records.Count(record => !record.IsCompressed)) != 1476)
             throw new InvalidDataException("Unexpected THPS2 raw/compressed art census");
@@ -347,7 +344,8 @@ public sealed class GbcThps2SpriteCatalog
         {
             var start = roots[kind];
             var end = kind == 0 ? 0x46BF : kind == 1 ? 0x49FB : kind == 17 ? 0x68D5 : roots[kind + 1];
-            if (end <= start || (end - start) % 2 != 0) throw new InvalidDataException("Invalid THPS2 piece table extent");
+            if (end <= start || (end - start) % 2 != 0)
+                throw new InvalidDataException("Invalid THPS2 piece table extent");
             var source = Far(8, start, end - start);
             var references = new TemplateReference[source.Bytes / 2];
             for (var index = 0; index < references.Length; index++)
@@ -358,9 +356,11 @@ public sealed class GbcThps2SpriteCatalog
                 {
                     if (kind != 0 || index != 12 || address != 0xC402)
                         throw new InvalidDataException("Unexpected runtime THPS2 piece pointer");
-                    references[index] = new(index, pointer, address, "runtimeFrame; metadata only", null);
+                    references[index] =
+                        new TemplateReference(index, pointer, address, "runtimeFrame; metadata only", null);
                     continue;
                 }
+
                 if (!templates.TryGetValue(address, out var template))
                 {
                     var countSource = Far(8, address, 1);
@@ -371,19 +371,23 @@ public sealed class GbcThps2SpriteCatalog
                     for (var piece = 0; piece < count; piece++)
                     {
                         var at = templateSource.RomOffset + 1 + piece * 5;
-                        pieces[piece] = new(unchecked((sbyte)_rom[at]), unchecked((sbyte)_rom[at + 1]),
+                        pieces[piece] = new Piece(unchecked((sbyte)_rom[at]), unchecked((sbyte)_rom[at + 1]),
                             _rom[at + 2], _rom[at + 3], _rom[at + 4]);
                     }
-                    template = new(address, templateSource, Array.AsReadOnly(pieces));
+
+                    template = new PieceTemplate(address, templateSource, Array.AsReadOnly(pieces));
                     templates.Add(address, template);
                 }
+
                 var status = kind < 2 ? "ROM template; generic art ownership unresolved"
                     : kind == 8 && index == 56 ? "ROM template; no corresponding source art record"
                     : "source-bound skater template";
-                references[index] = new(index, pointer, address, status, template);
+                references[index] = new TemplateReference(index, pointer, address, status, template);
             }
-            tables[kind] = new(kind, At(0x201C7 + kind * 2, 2), source, Array.AsReadOnly(references));
+
+            tables[kind] = new TemplateTable(kind, At(0x201C7 + kind * 2, 2), source, Array.AsReadOnly(references));
         }
+
         if (templates.Count != 132 || tables.Sum(table => table.References.Count) != 1187)
             throw new InvalidDataException("Unexpected THPS2 piece template census");
         return tables;
@@ -399,7 +403,8 @@ public sealed class GbcThps2SpriteCatalog
         {
             token.ThrowIfCancellationRequested();
             if (commands.ContainsKey(address)) continue;
-            if (address is < 0x4E2E or >= 0x5E94) throw new InvalidDataException("THPS2 script escaped its proven bytecode region");
+            if (address is < 0x4E2E or >= 0x5E94)
+                throw new InvalidDataException("THPS2 script escaped its proven bytecode region");
             var at = 0x8000 + address;
             var opcode = _rom[at];
             if ((opcode & 1) != 0 || opcode >= CommandSchema.Length * 2)
@@ -410,30 +415,19 @@ public sealed class GbcThps2SpriteCatalog
             var targets = new List<ushort>();
             if (opcode is 4 or 8) targets.Add(U16(at + 1));
             if (opcode is not (0 or 6 or 8 or 14)) targets.Add((ushort)(address + operands.Value + 1));
-            commands.Add(address, new(address, opcode, name, At(at, operands.Value + 1), targets.AsReadOnly()));
+            commands.Add(address,
+                new ScriptCommand(address, opcode, name, At(at, operands.Value + 1), targets.AsReadOnly()));
             foreach (var target in targets) pending.Push(target);
         }
+
         if (roots.Count(root => root.IsNull) != 9 || commands.Count != 2191)
             throw new InvalidDataException("Unexpected THPS2 script census");
         var observed = commands.Values.Select(command => command.Opcode).ToHashSet();
         var handlers = CommandSchema.Select((command, index) => new CommandHandler((byte)(index * 2),
-            command.Name, command.Operands, U16(0x2A5C + index * 2), At(0x2A5C + index * 2, 2), observed.Contains((byte)(index * 2)))).ToArray();
+            command.Name, command.Operands, U16(0x2A5C + index * 2), At(0x2A5C + index * 2, 2),
+            observed.Contains((byte)(index * 2)))).ToArray();
         return (roots, commands.Values.ToArray(), handlers);
     }
-
-    private static readonly (string Name, int? Operands)[] CommandSchema =
-    [
-        ("stop", 0), ("wait", 1), ("call", 2), ("return", 0), ("jump", 2), ("loopBegin", 1),
-        ("loopEnd", 0), ("deleteObject", 0), ("timedVelocityY", 3), ("timedVelocityX", 3),
-        ("timedVelocityXY", 5), ("stopVelocity", 0), ("setFrame", 1), ("incrementFrame", 0),
-        ("decrementFrame", 0), ("xorFlags", 1), ("toggleVisible", 0), ("selectPhysicsScript", 1),
-        ("selectMovementCallback", 1), ("addY16", 2), ("addX16", 2), ("submitTransfer", 1),
-        ("setFrameBase", 1), ("requestSkaterArt", 1), ("setObject22", 1), ("setObject10", 1),
-        ("requestSound", 1), ("clearVelocityYHigh", 0), ("show", 0), ("hide", 0),
-        ("soundIfVisible", 1), ("nullDispatch", null), ("setPaletteAddend", 1),
-        ("setSkaterArtMode", 1), ("flashObjectPalette", 0), ("restoreObjectPalette", 0),
-        ("selectPhysicsFromFrame", 1)
-    ];
 
     private static (byte[] Data, int SeedReads) DecodeSpriteTokens(ReadOnlySpan<byte> source, CancellationToken token)
     {
@@ -445,12 +439,19 @@ public sealed class GbcThps2SpriteCatalog
         while (written < output.Length)
         {
             token.ThrowIfCancellationRequested();
-            if (bits == 0) { flags = TokenByte(source, ref at); bits = 8; }
+            if (bits == 0)
+            {
+                flags = TokenByte(source, ref at);
+                bits = 8;
+            }
+
             if ((flags & 1) != 0)
             {
                 var value = TokenByte(source, ref at);
                 output[written++] = value;
-                history[cursor] = value; initialized[cursor] = true; cursor = (cursor + 1) & 0x7FF;
+                history[cursor] = value;
+                initialized[cursor] = true;
+                cursor = (cursor + 1) & 0x7FF;
             }
             else
             {
@@ -458,7 +459,8 @@ public sealed class GbcThps2SpriteCatalog
                 var high = TokenByte(source, ref at);
                 var from = (((high & 0xF0) << 4) | low) & 0x7FF;
                 var length = (high & 15) + 3;
-                if (written + length > output.Length) throw new InvalidDataException("THPS2 sprite token overshoots its 512-byte frame");
+                if (written + length > output.Length)
+                    throw new InvalidDataException("THPS2 sprite token overshoots its 512-byte frame");
                 for (var index = 0; index < length; index++)
                 {
                     var read = (from + index) & 0x7FF;
@@ -468,31 +470,46 @@ public sealed class GbcThps2SpriteCatalog
                             throw new InvalidDataException("THPS2 sprite requires unproven live history bytes");
                         seedReads++;
                     }
+
                     var value = history[read];
                     output[written++] = value;
-                    history[cursor] = value; initialized[cursor] = true; cursor = (cursor + 1) & 0x7FF;
+                    history[cursor] = value;
+                    initialized[cursor] = true;
+                    cursor = (cursor + 1) & 0x7FF;
                 }
             }
-            flags >>= 1; bits--;
+
+            flags >>= 1;
+            bits--;
         }
-        if (at != source.Length) throw new InvalidDataException("THPS2 sprite stored extent differs from native token consumption");
+
+        if (at != source.Length)
+            throw new InvalidDataException("THPS2 sprite stored extent differs from native token consumption");
         return (output, seedReads);
     }
+
     private static byte TokenByte(ReadOnlySpan<byte> source, ref int at)
     {
         if ((uint)at >= source.Length) throw new InvalidDataException("Truncated THPS2 sprite token stream");
         return source[at++];
     }
-    private SourceTable Table(string role, int offset, int recordBytes, int count) => new(role, At(offset, recordBytes * count), recordBytes, count);
+
+    private SourceTable Table(string role, int offset, int recordBytes, int count)
+    {
+        return new SourceTable(role, At(offset, recordBytes * count), recordBytes, count);
+    }
+
     private Source Far(int bank, int address, int bytes)
     {
         if (bank is < 1 or > 127 || address is < 0x4000 or >= 0x8000 || bytes <= 0 || (long)address + bytes > 0x8000)
             throw new InvalidDataException("THPS2 sprite source crosses its selected ROM bank");
         return At(bank * 16384 + address - 0x4000, bytes);
     }
+
     private Source At(int offset, int bytes)
     {
-        if (offset < 0 || bytes <= 0 || (long)offset + bytes > _rom.Length || offset / 16384 != (offset + bytes - 1) / 16384)
+        if (offset < 0 || bytes <= 0 || (long)offset + bytes > _rom.Length ||
+            offset / 16384 != (offset + bytes - 1) / 16384)
             throw new InvalidDataException("THPS2 sprite source has an invalid extent");
         var bank = offset / 16384;
         var address = offset % 16384 + (bank == 0 ? 0 : 0x4000);
@@ -500,6 +517,143 @@ public sealed class GbcThps2SpriteCatalog
         _sources.Add(source);
         return source;
     }
-    private ushort U16(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(_rom.AsSpan(offset, 2));
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private ushort U16(int offset)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(_rom.AsSpan(offset, 2));
+    }
+
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
+
+    public sealed record Source(byte Bank, ushort Address, int RomOffset, int Bytes, string Sha256)
+    {
+        public int RomEndExclusive => RomOffset + Bytes;
+    }
+
+    public sealed record SourceTable(string Role, Source Source, int RecordBytes, int RecordCount);
+
+    public sealed record SourceEvidence(string Role, Source Source);
+
+    public sealed record Piece(sbyte Y, sbyte X, byte Tile, byte XorFlags, byte OrFlags);
+
+    public sealed record PieceTemplate(ushort Address, Source Source, IReadOnlyList<Piece> Pieces)
+    {
+        public int PieceCount => Pieces.Count;
+    }
+
+    public sealed record TemplateReference(
+        int Index,
+        Source Pointer,
+        ushort Address,
+        string Status,
+        PieceTemplate? Template);
+
+    public sealed record TemplateTable(
+        int Kind,
+        Source RootPointer,
+        Source Source,
+        IReadOnlyList<TemplateReference> References);
+
+    public sealed record ArtRecord(
+        int Index,
+        Source Descriptor,
+        string DescriptorHex,
+        byte TileCount,
+        byte Bank,
+        ushort Address,
+        Source StoredSource,
+        Source? CompressedHeader,
+        ushort RelativeTokenOffset,
+        ushort DeclaredStoredBytes,
+        string DecodedSha256,
+        int BootZeroSeedReadCount)
+    {
+        public bool IsCompressed => CompressedHeader is not null;
+        public string StoredKind => IsCompressed ? "compressedTokens" : "rawTiles";
+        public int DecodedBytes => 512;
+        public int UploadedBytes => 512;
+        public int VramBank => 0;
+        public ushort VramAddress => 0x8000;
+        public string CompressionPolicy => IsCompressed ? HistoryPolicy : "Raw source tiles";
+    }
+
+    public sealed record ArtTable(
+        int Index,
+        ushort Address,
+        Source Source,
+        IReadOnlyList<ArtRecord> Records);
+
+    public sealed record Frame(
+        int Index,
+        string Name,
+        Source PiecePointer,
+        PieceTemplate Template,
+        ArtRecord Art,
+        int MinimumOamOffsetX,
+        int MinimumOamOffsetY)
+    {
+        public int PixelWidth => 32;
+        public int PixelHeight => 32;
+        public int PieceFrameAddress => Template.Address;
+        public int PixelOriginOffsetX => MinimumOamOffsetX - 8;
+        public int PixelOriginOffsetY => MinimumOamOffsetY - 16;
+        public int ObjectAnchorX => -PixelOriginOffsetX;
+        public int ObjectAnchorY => -PixelOriginOffsetY;
+        public string CoordinatePolicy => AnchorPolicy;
+    }
+
+    public sealed record Context(
+        int Index,
+        string Name,
+        int CharacterIndex,
+        int ArtMode,
+        int SpriteKind,
+        Source ArtRootPointer,
+        ArtTable ArtTable,
+        IReadOnlyList<Frame> Frames)
+    {
+        public int FrameCount => Frames.Count;
+    }
+
+    public sealed record PaletteVariant(
+        int CharacterIndex,
+        int ClothingIndex,
+        Source Skin,
+        Source Shared,
+        Source ClothingWord,
+        string Sha256)
+    {
+        public int Bytes => 64;
+        public int ReplacementOffset => 14;
+        public string AvailabilityPolicy => "Source clothing values 0..2; native unlock flags may hide values 1 and 2";
+    }
+
+    public sealed record UnboundPaletteWord(int CharacterIndex, Source Source, ushort Value)
+    {
+        public string Status => "Fourth stored word; not a source-selectable clothing variant";
+    }
+
+    public sealed record ScriptRoot(int Index, Source Pointer, ushort Address)
+    {
+        public bool IsNull => Address == 0;
+        public string Status => IsNull ? "nullScript" : "sourceScript; no gameplay scheduling inferred";
+    }
+
+    public sealed record ScriptCommand(
+        ushort Address,
+        byte Opcode,
+        string Name,
+        Source Source,
+        IReadOnlyList<ushort> StaticTargets);
+
+    public sealed record CommandHandler(
+        byte Opcode,
+        string Name,
+        int? OperandBytes,
+        ushort HandlerAddress,
+        Source Pointer,
+        bool ObservedInSourceScripts);
 }

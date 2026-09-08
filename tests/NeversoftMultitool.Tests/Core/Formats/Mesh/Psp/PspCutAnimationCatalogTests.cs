@@ -46,9 +46,12 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
     public void Rebase_ClampsAndInterpolatesTheGlobalWindowWithoutChangingItsDuration()
     {
         var animation = CreateAnimation(
-            [new(0, Quaternion.Identity), new(4, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI))],
-            [new(0, Vector3.Zero), new(4, new Vector3(8, 4, 0))]);
-        var result = PspCutAnimationCatalog.Rebase(animation, new(1, 1, 3));
+            [
+                new SkaRotationKey(0, Quaternion.Identity),
+                new SkaRotationKey(4, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI))
+            ],
+            [new SkaTranslationKey(0, Vector3.Zero), new SkaTranslationKey(4, new Vector3(8, 4, 0))]);
+        var result = PspCutAnimationCatalog.Rebase(animation, new PspCutAnimationCatalog.Segment(1, 1, 3));
         Assert.Equal(2, result.Duration);
         var track = Assert.Single(result.BoneTracks);
         Assert.Equal(new[] { 0f, 2f }, track.RotationKeys.Select(key => key.Time));
@@ -64,7 +67,7 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
     public void Rebase_EmptyRotationIsLiteralIdentityAndAuthoredZeroTranslationIsNotDropped()
     {
         var result = PspCutAnimationCatalog.Rebase(
-            CreateAnimation([], [new(5, Vector3.Zero)]), new(2, 5, 7));
+            CreateAnimation([], [new SkaTranslationKey(5, Vector3.Zero)]), new PspCutAnimationCatalog.Segment(2, 5, 7));
         var track = Assert.Single(result.BoneTracks);
         Assert.Equal(2, track.RotationKeys.Length);
         Assert.All(track.RotationKeys, key => Assert.Equal(Quaternion.Identity, key.Rotation));
@@ -76,9 +79,10 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
     public void Rebase_EmptyTranslationAndNonmonotonicKeysReject()
     {
         Assert.Throws<InvalidDataException>(() => PspCutAnimationCatalog.Rebase(
-            CreateAnimation([], []), new(0, 0, 1)));
+            CreateAnimation([], []), new PspCutAnimationCatalog.Segment(0, 0, 1)));
         Assert.Throws<InvalidDataException>(() => PspCutAnimationCatalog.Rebase(
-            CreateAnimation([], [new(1, Vector3.Zero), new(1, Vector3.One)]), new(0, 0, 2)));
+            CreateAnimation([], [new SkaTranslationKey(1, Vector3.Zero), new SkaTranslationKey(1, Vector3.One)]),
+            new PspCutAnimationCatalog.Segment(0, 0, 2)));
     }
 
     [CorpusFact]
@@ -102,6 +106,7 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
                 failures.Add($"{Path.GetFileName(file)}: catalog rejected");
                 continue;
             }
+
             mapCount++;
             foreach (var clip in map.Clips)
             {
@@ -130,17 +135,21 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
                 }
             }
         }
+
         output.WriteLine($"{mapCount} catalogs, {clips} clips, {bones} tracks, {q} rebased Q / {t} rebased T");
         Assert.True(failures.Count == 0,
             $"{failures.Count} failures: " + string.Join(Environment.NewLine, failures.Take(20)));
         Assert.Equal(4629, clips);
     }
 
-    private static SkaAnimation CreateAnimation(SkaRotationKey[] q, SkaTranslationKey[] t) => new()
+    private static SkaAnimation CreateAnimation(SkaRotationKey[] q, SkaTranslationKey[] t)
     {
-        Version = 1, Flags = 0x06919000, Duration = 10,
-        BoneTracks = [new SkaBoneTrack { BoneIndex = 0, RotationKeys = q, TranslationKeys = t }]
-    };
+        return new SkaAnimation
+        {
+            Version = 1, Flags = 0x06919000, Duration = 10,
+            BoneTracks = [new SkaBoneTrack { BoneIndex = 0, RotationKeys = q, TranslationKeys = t }]
+        };
+    }
 
     private Fixture Open(string name)
     {
@@ -149,13 +158,19 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
         return OpenPath(path!);
     }
 
-    private static Fixture OpenPath(string path) =>
-        new(ArchiveAssetBackend.TryOpenIncludingCut(path)
-            ?? throw new InvalidDataException("Invalid fixture CUT"));
+    private static Fixture OpenPath(string path)
+    {
+        return new Fixture(ArchiveAssetBackend.TryOpenIncludingCut(path)
+                           ?? throw new InvalidDataException("Invalid fixture CUT"));
+    }
 
     private sealed class Fixture(ArchiveAssetBackend backend) : IDisposable
     {
         public ArchiveAssetBackend Backend { get; } = backend;
-        public void Dispose() => Backend.FileSystem.Dispose();
+
+        public void Dispose()
+        {
+            Backend.FileSystem.Dispose();
+        }
     }
 }

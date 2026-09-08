@@ -7,8 +7,10 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 public static class Level2dViewPolicy
 {
     /// <summary>Whether this level has an authored picture to show at all.</summary>
-    public static bool Supports(string fileName) =>
-        GbaLevel2dSource.Supports(fileName) || GbcLevel2dSource.Supports(fileName);
+    public static bool Supports(string fileName)
+    {
+        return GbaLevel2dSource.Supports(fileName) || GbcLevel2dSource.Supports(fileName);
+    }
 
     /// <summary>
     ///     Whether the 2D view is the one to open on.
@@ -18,25 +20,34 @@ public static class Level2dViewPolicy
     ///     3D surface is then the derived view, not the original. Every other format
     ///     is geometry first and has no picture to prefer, so it opens in 3D.
     /// </remarks>
-    public static bool DefaultsToTwoDimensional(string fileName) => Supports(fileName);
+    public static bool DefaultsToTwoDimensional(string fileName)
+    {
+        return Supports(fileName);
+    }
 
     /// <summary>A short label for a layer, for the picker and for export stems.</summary>
-    public static string LayerLabel(Level2dLayer layer) => layer switch
+    public static string LayerLabel(Level2dLayer layer)
     {
-        Level2dLayer.Art => "Artwork",
-        Level2dLayer.CollisionHeightfield => "Collision",
-        Level2dLayer.CollisionOverArt => "Collision over artwork",
-        Level2dLayer.CollisionDiagnostic => "Collision diagnostic",
-        _ => layer.ToString()
-    };
+        return layer switch
+        {
+            Level2dLayer.Art => "Artwork",
+            Level2dLayer.CollisionHeightfield => "Collision",
+            Level2dLayer.CollisionOverArt => "Collision over artwork",
+            Level2dLayer.CollisionDiagnostic => "Collision diagnostic",
+            _ => layer.ToString()
+        };
+    }
 
     /// <summary>The suffix a layer's exported PNG carries, so the file says which it is.</summary>
-    public static string LayerStemSuffix(Level2dLayer layer) => layer switch
+    public static string LayerStemSuffix(Level2dLayer layer)
     {
-        Level2dLayer.Art => "",
-        Level2dLayer.CollisionHeightfield => "_collision",
-        Level2dLayer.CollisionOverArt => "_overlay",
-        Level2dLayer.CollisionDiagnostic => "_collision-diagnostic",
-        _ => "_" + layer.ToString().ToLowerInvariant()
-    };
+        return layer switch
+        {
+            Level2dLayer.Art => "",
+            Level2dLayer.CollisionHeightfield => "_collision",
+            Level2dLayer.CollisionOverArt => "_overlay",
+            Level2dLayer.CollisionDiagnostic => "_collision-diagnostic",
+            _ => "_" + layer.ToString().ToLowerInvariant()
+        };
+    }
 }

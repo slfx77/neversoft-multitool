@@ -8,6 +8,56 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class ThawBlendCameraExportTests
 {
+    private const string BlenderInspectionScript = """
+                                                   import bpy
+                                                   import json
+                                                   import sys
+
+                                                   report_path = sys.argv[sys.argv.index('--') + 1]
+                                                   scene = bpy.context.scene
+                                                   camera = scene.camera
+                                                   constraint = next(item for item in camera.constraints if item.type == 'COPY_TRANSFORMS')
+                                                   armature = constraint.target
+                                                   pose_bone = armature.pose.bones[constraint.subtarget]
+
+                                                   def matrix_values(matrix):
+                                                       return [[float(matrix[row][column]) for column in range(4)] for row in range(4)]
+
+                                                   frames = []
+                                                   for frame in (0, int(scene.render.fps)):
+                                                       scene.frame_set(frame)
+                                                       bpy.context.view_layer.update()
+                                                       frames.append({
+                                                           'CameraWorld': matrix_values(camera.matrix_world),
+                                                           'BoneWorld': matrix_values(armature.matrix_world @ pose_bone.matrix),
+                                                       })
+
+                                                   aspect = (
+                                                       scene.render.resolution_x * scene.render.pixel_aspect_x /
+                                                       (scene.render.resolution_y * scene.render.pixel_aspect_y)
+                                                   )
+                                                   with open(report_path, 'w', encoding='utf-8') as stream:
+                                                       json.dump({
+                                                           'Type': camera.data.type,
+                                                           'SensorFit': camera.data.sensor_fit,
+                                                           'LensUnit': camera.data.lens_unit,
+                                                           'AngleY': camera.data.angle_y,
+                                                           'ClipStart': camera.data.clip_start,
+                                                           'ClipEnd': camera.data.clip_end,
+                                                           'AspectRatio': aspect,
+                                                           'OwnerSpace': constraint.owner_space,
+                                                           'TargetSpace': constraint.target_space,
+                                                           'Subtarget': constraint.subtarget,
+                                                           'Actions': len(bpy.data.actions),
+                                                           'ActiveAction': (
+                                                               armature.animation_data is not None and
+                                                               armature.animation_data.action is not None
+                                                           ),
+                                                           'ActionsHaveFakeUser': all(action.use_fake_user for action in bpy.data.actions),
+                                                           'Frames': frames,
+                                                       }, stream)
+                                                   """;
+
     [Fact]
     public void BlendPackageWriter_SkeletonOnlyCamera_WritesValidatedManifestAndAnimationBuffers()
     {
@@ -180,8 +230,10 @@ public sealed class ThawBlendCameraExportTests
         return document;
     }
 
-    private static float[] Flatten(Quaternion first, Quaternion second) =>
-        [first.X, first.Y, first.Z, first.W, second.X, second.Y, second.Z, second.W];
+    private static float[] Flatten(Quaternion first, Quaternion second)
+    {
+        return [first.X, first.Y, first.Z, first.W, second.X, second.Y, second.Z, second.W];
+    }
 
     private static CameraReport InspectBlend(string helperPath, string blendPath, string tempDirectory)
     {
@@ -236,6 +288,7 @@ public sealed class ThawBlendCameraExportTests
                 sum += delta * delta;
             }
         }
+
         return MathF.Sqrt(sum);
     }
 
@@ -256,56 +309,6 @@ public sealed class ThawBlendCameraExportTests
         List<CameraFrame> Frames);
 
     private sealed record CameraFrame(float[][] CameraWorld, float[][] BoneWorld);
-
-    private const string BlenderInspectionScript = """
-        import bpy
-        import json
-        import sys
-
-        report_path = sys.argv[sys.argv.index('--') + 1]
-        scene = bpy.context.scene
-        camera = scene.camera
-        constraint = next(item for item in camera.constraints if item.type == 'COPY_TRANSFORMS')
-        armature = constraint.target
-        pose_bone = armature.pose.bones[constraint.subtarget]
-
-        def matrix_values(matrix):
-            return [[float(matrix[row][column]) for column in range(4)] for row in range(4)]
-
-        frames = []
-        for frame in (0, int(scene.render.fps)):
-            scene.frame_set(frame)
-            bpy.context.view_layer.update()
-            frames.append({
-                'CameraWorld': matrix_values(camera.matrix_world),
-                'BoneWorld': matrix_values(armature.matrix_world @ pose_bone.matrix),
-            })
-
-        aspect = (
-            scene.render.resolution_x * scene.render.pixel_aspect_x /
-            (scene.render.resolution_y * scene.render.pixel_aspect_y)
-        )
-        with open(report_path, 'w', encoding='utf-8') as stream:
-            json.dump({
-                'Type': camera.data.type,
-                'SensorFit': camera.data.sensor_fit,
-                'LensUnit': camera.data.lens_unit,
-                'AngleY': camera.data.angle_y,
-                'ClipStart': camera.data.clip_start,
-                'ClipEnd': camera.data.clip_end,
-                'AspectRatio': aspect,
-                'OwnerSpace': constraint.owner_space,
-                'TargetSpace': constraint.target_space,
-                'Subtarget': constraint.subtarget,
-                'Actions': len(bpy.data.actions),
-                'ActiveAction': (
-                    armature.animation_data is not None and
-                    armature.animation_data.action is not None
-                ),
-                'ActionsHaveFakeUser': all(action.use_fake_user for action in bpy.data.actions),
-                'Frames': frames,
-            }, stream)
-        """;
 
     private sealed class TempDirectory : IDisposable
     {

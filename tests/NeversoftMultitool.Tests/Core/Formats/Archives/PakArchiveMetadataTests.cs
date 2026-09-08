@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.QbKey;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
@@ -64,7 +65,7 @@ public sealed class PakArchiveMetadataTests
             else
             {
                 var nameKey = bigEndian ? expectedAsset : ShortNameChecksum;
-                var stem = NeversoftMultitool.Core.QbKey.QbKey.TryResolve(nameKey) ?? $"{nameKey:X8}";
+                var stem = QbKey.TryResolve(nameKey) ?? $"{nameKey:X8}";
                 var extension = i == 0 ? ".skin" : ".ske";
                 Assert.Equal(stem + extension + (bigEndian ? ".ngc" : ""), entry.FullName);
             }
@@ -74,7 +75,7 @@ public sealed class PakArchiveMetadataTests
     [Fact]
     public void PspRuntimeAssetChecksum_DoesNotReplaceOffsetBasedNamesOrCrc()
     {
-        var data = CreatePak(fullEntries: false, bigEndian: false, shortNameChecksum: 0, fullNameChecksum: 0);
+        var data = CreatePak(false, false, 0, 0);
 
         foreach (var entries in new[]
                  {
@@ -99,7 +100,7 @@ public sealed class PakArchiveMetadataTests
     {
         // Xenon retains the LE short/full-name fallback when +0x0C is zero.
         var sourceName = bigEndian ? "probe.pak.xen" : "probe.pak.psp";
-        var data = CreatePak(fullEntries: false, bigEndian, shortNameChecksum: 0, FullNameChecksum);
+        var data = CreatePak(false, bigEndian, 0, FullNameChecksum);
         var entrySize = 0x20;
         for (var i = 0; i < 2; i++)
             WriteU32(data, i * entrySize + 0x0C, 0, bigEndian);

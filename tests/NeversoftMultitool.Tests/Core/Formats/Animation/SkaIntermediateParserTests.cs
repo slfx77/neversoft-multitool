@@ -15,9 +15,11 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
     private const uint FlagCompressedTime = 1u << 26;
     private const uint FlagPreRotatedRoot = 1u << 25;
     private const uint FlagCutsceneData = 1u << 20;
+
     private const uint SyntheticFlags = FlagIntermediate | FlagUncompressed |
-                                          FlagCompressedTime | FlagPreRotatedRoot |
-                                          FlagCutsceneData;
+                                        FlagCompressedTime | FlagPreRotatedRoot |
+                                        FlagCutsceneData;
+
     private const uint SkeletonChecksum = 0x10203040;
     private const uint RootChecksum = 0x11111111;
     private const uint ChildChecksum = 0x22222222;
@@ -403,6 +405,7 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
                     BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset + 12))));
             }
         }
+
         Assert.Equal(194, compiled.Count);
 
         var parsed = 0;
@@ -436,7 +439,7 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
                 Assert.Equal(rawBoneCount,
                     BinaryPrimitives.ReadUInt32LittleEndian(member.AsSpan(36)));
                 Assert.Equal(member.Length, checked((int)(40L + 20L * rawBoneCount +
-                    20L * rawQCount + 16L * rawTCount)));
+                                                          20L * rawQCount + 16L * rawTCount)));
 
                 var rawQCountsOffset = checked((int)(40L + 12L * rawBoneCount));
                 var rawQCountsTotal = 0L;
@@ -445,16 +448,18 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
                     rawQCountsTotal += BinaryPrimitives.ReadUInt32LittleEndian(
                         member.AsSpan(checked(rawQCountsOffset + bone * 4)));
                 }
+
                 Assert.Equal(rawQCount, checked((uint)rawQCountsTotal));
 
                 var rawTCountsOffset = checked((int)(40L + 16L * rawBoneCount +
-                                                       20L * rawQCount));
+                                                     20L * rawQCount));
                 var rawTCountsTotal = 0L;
                 for (var bone = 0; bone < rawBoneCount; bone++)
                 {
                     rawTCountsTotal += BinaryPrimitives.ReadUInt32LittleEndian(
                         member.AsSpan(checked(rawTCountsOffset + bone * 4)));
                 }
+
                 Assert.Equal(rawTCount, checked((uint)rawTCountsTotal));
 
                 Assert.True(SkaFile.IsSkaFile(member));
@@ -610,12 +615,19 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
         offset += 16;
     }
 
-    private static void WriteU32(byte[] data, int offset, uint value) =>
+    private static void WriteU32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteF32(byte[] data, int offset, float value) =>
+    private static void WriteF32(byte[] data, int offset, float value)
+    {
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(offset), value);
+    }
 
     private readonly record struct CompiledHeader(
-        uint Version, uint Flags, float Duration, uint BoneCount);
+        uint Version,
+        uint Flags,
+        float Duration,
+        uint BoneCount);
 }

@@ -469,12 +469,12 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
         return Ps2SceneGeometryWriter.AddPs2StripPrimitive(
             mesh,
             "strip",
-            materialIndex: 0,
+            0,
             leaf.Vertices,
-            startsOnOddOutputSlot: false,
-            dedup: null,
-            preserveVertexAlpha: true,
-            bakeVertexColorsToWhite: false)?.TriangleCount ?? 0;
+            false,
+            null,
+            true,
+            false)?.TriangleCount ?? 0;
     }
 
     private static void AssertInstance(

@@ -1,9 +1,9 @@
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Source-level pins on the Windows GUI adapter, which is excluded from the
-/// portable test target. These are wiring checks, not executed WinUI/MediaPlayer
-/// tests; the catalog/session behavior has separate executable coverage.
+///     Source-level pins on the Windows GUI adapter, which is excluded from the
+///     portable test target. These are wiring checks, not executed WinUI/MediaPlayer
+///     tests; the catalog/session behavior has separate executable coverage.
 /// </summary>
 public sealed class N64AudioGuiSourceContractTests
 {
@@ -70,7 +70,8 @@ public sealed class N64AudioGuiSourceContractTests
             "RequireN64Session(sample.Parent).Render(entry.Id, cancellationToken)");
         AssertBefore(preview, "cancellationToken.ThrowIfCancellationRequested();", "Guid.NewGuid()");
         Assert.Contains("N64AudioOutput.ResolveOutputPath(directory, entry.OutputRelativePath)", preview);
-        Assert.Contains("N64AudioOutput.WriteRender(result, output, ProtectedN64Sources(sample.Parent.Source), cancellationToken)",
+        Assert.Contains(
+            "N64AudioOutput.WriteRender(result, output, ProtectedN64Sources(sample.Parent.Source), cancellationToken)",
             preview);
         Assert.DoesNotContain("sample.SampleIndex", preview);
         Assert.DoesNotContain("vabSampleRate", preview);
@@ -78,7 +79,8 @@ public sealed class N64AudioGuiSourceContractTests
 
         var operations = ReadApp("AudioConverterTabOperations.cs");
         var dispatch = Method(operations, "public static string? ConvertForPreview(");
-        AssertBefore(dispatch, "ConvertN64Preview(n64Sample, tempDir, cancellationToken)", "Directory.CreateDirectory(");
+        AssertBefore(dispatch, "ConvertN64Preview(n64Sample, tempDir, cancellationToken)",
+            "Directory.CreateDirectory(");
         Assert.Contains("if (item is AudioFileEntry { AudioFormat: \"N64 ROM\" })", dispatch);
     }
 
@@ -88,7 +90,8 @@ public sealed class N64AudioGuiSourceContractTests
         var n64 = ReadApp("AudioConverterTabN64Operations.cs");
         var export = Between(n64, "private static AudioConvertResult ConvertN64Rom(",
             "private static string? ConvertN64Preview(");
-        Assert.Contains("N64AudioOutput.ExportAll(RequireN64Session(parent), Path.Combine(outputDirectory, outputStem)", export);
+        Assert.Contains("N64AudioOutput.ExportAll(RequireN64Session(parent), Path.Combine(outputDirectory, outputStem)",
+            export);
         Assert.Contains("ProtectedN64Sources(parent.Source), cancellationToken", export);
         Assert.Contains("ArchiveAssetSource archive => [archive.Backend.ArchivePath]", n64);
         Assert.Contains("_ => [source.FileSystemPath]", n64);
@@ -135,7 +138,8 @@ public sealed class N64AudioGuiSourceContractTests
             "if (AudioConverterTabOperations.IsSfxCueSheet(filePath))");
         Assert.Contains("supported.Add(filePath)", romCandidate);
         Assert.Contains("continue;", romCandidate);
-        Assert.Contains("new N64RomAudioSession(asset.Source)", Method(tab, "private static AudioScanResult BuildAudioScan("));
+        Assert.Contains("new N64RomAudioSession(asset.Source)",
+            Method(tab, "private static AudioScanResult BuildAudioScan("));
         Assert.Contains("or \"N64 ROM\"", Method(tab, "private void StartAudioMetadataProbe()"));
 
         var publication = picker[picker.IndexOf("scan = BuildAudioScan(assets, token);", StringComparison.Ordinal)..];
@@ -222,7 +226,8 @@ public sealed class N64AudioGuiSourceContractTests
         Assert.Contains("new AudioPreviewCacheKey(sample, null, vabSampleRate)", preview);
         Assert.DoesNotContain("new AudioPreviewCacheKey(sample.Parent", preview);
         AssertBefore(preview, "if (!sample.IsPlayable)", "_previewCache.TryGetValue");
-        Assert.Contains("vabSampleRate,\n                        token,\n                        midiOptions)", preview);
+        Assert.Contains("vabSampleRate,\n                        token,\n                        midiOptions)",
+            preview);
         Assert.Contains("if (!IsCurrentPreview(item, cts, token)) return;\n            if (wavPath != null)\n" +
                         "                _previewCache[cacheKey] = wavPath;", preview);
         var afterCache = preview[preview.IndexOf("_previewCache[cacheKey] = wavPath;", StringComparison.Ordinal)..];
@@ -256,11 +261,14 @@ public sealed class N64AudioGuiSourceContractTests
         var convert = Method(source, "public async Task ConvertAsync(");
         Assert.Contains("_currentJob = cts", convert);
         Assert.Contains("new AudioOutputStemInput(entry.FileName, entry.RelativePath)", convert);
-        Assert.Contains("outputStems[entryIndex],\n                            token,\n                            midiOptions)", convert);
+        Assert.Contains(
+            "outputStems[entryIndex],\n                            token,\n                            midiOptions)",
+            convert);
         Assert.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", convert);
         Assert.Contains("if (IsCurrent(cts, token)) entry.Status = ExtractionStatus.Processing", convert);
         Assert.Contains("if (!IsCurrent(cts, token)) return;\n                            entry.SampleCount", convert);
-        Assert.Contains("if (!IsCurrent(cts, token)) return;\n                            entry.Details = ex.Message", convert);
+        Assert.Contains("if (!IsCurrent(cts, token)) return;\n                            entry.Details = ex.Message",
+            convert);
         var terminal = convert[convert.IndexOf("stopwatch.Stop();", StringComparison.Ordinal)..];
         AssertBefore(terminal, "if (!IsCurrent(cts, token)) return;", "conversionProgress.Value = 100");
 
@@ -298,16 +306,22 @@ public sealed class N64AudioGuiSourceContractTests
         return source[start..end];
     }
 
-    private static string ReadApp(string relativePath) => ReadSource("App/Tabs/" + relativePath);
+    private static string ReadApp(string relativePath)
+    {
+        return ReadSource("App/Tabs/" + relativePath);
+    }
 
     private static string ReadSource(string relativePath)
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory != null;
+             directory = directory.Parent)
         {
             if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
             return File.ReadAllText(Path.Combine(directory.FullName, "src", "NeversoftMultitool", relativePath))
                 .Replace("\r\n", "\n", StringComparison.Ordinal);
         }
+
         throw new DirectoryNotFoundException("Source checkout root was not found.");
     }
 }

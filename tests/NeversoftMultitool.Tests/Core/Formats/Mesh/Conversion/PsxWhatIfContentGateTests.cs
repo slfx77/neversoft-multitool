@@ -16,8 +16,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class PsxWhatIfContentGateTests(TestPaths paths)
 {
     private const string SpiderManFinalBuild = "Spider-Man (2000-9-1, PSX - Final)";
+
     private const string EnterElectroFinalBuild =
         "Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)";
+
     private const uint ModelHash = 0x12345678;
     private const uint WhatIfModelHash = 0x0F0F0F0F;
     private const uint AssetHash = 0xCAFEF00D;

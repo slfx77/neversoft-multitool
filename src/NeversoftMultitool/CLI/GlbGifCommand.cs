@@ -174,7 +174,7 @@ public static class GlbGifCommand
         // directories. The default beside-source layout is already collision-safe
         // and retains the historical names.
         var inputRoot = Directory.Exists(input) ? input : null;
-        IReadOnlyList<MeshOutputPathPlanner.PlannedOutput> outputPlan = output == null
+        var outputPlan = output == null
             ? files.Select(static file => new MeshOutputPathPlanner.PlannedOutput(
                 file,
                 "",
@@ -219,6 +219,7 @@ public static class GlbGifCommand
                             $"  [grey]{Markup.Escape(Path.GetFileName(file))}: " +
                             "no animation, skipped[/]");
                     }
+
                     skipped++;
                 }
                 else

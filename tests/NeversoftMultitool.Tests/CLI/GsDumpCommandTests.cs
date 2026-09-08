@@ -84,25 +84,25 @@ public sealed class GsDumpCommandTests
         return GsDumpCommand.Execute(
             input,
             output,
-            pngPath: null,
-            texPath: null,
-            maxDumps: null,
-            verbose: false,
-            jsonOnly: true,
-            probeX: null,
-            probeY: null,
-            probeOut: null,
-            probeFbp: null,
-            maxVsync: null,
-            saveRtDir: null,
-            saveRtStart: null,
-            saveRtCount: null,
-            saveRtFbp: null,
-            saveRtOnStateTransition: false,
-            dumpVramRegionSpecs: null,
-            dumpFbpBuffers: false,
-            dumpVertices: false,
-            cancellationToken: cancellationToken);
+            null,
+            null,
+            null,
+            false,
+            true,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false,
+            null,
+            false,
+            false,
+            cancellationToken);
     }
 
     private sealed class TempDirectory : IDisposable
@@ -119,7 +119,7 @@ public sealed class GsDumpCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

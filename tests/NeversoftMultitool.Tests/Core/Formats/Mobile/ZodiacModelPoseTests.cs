@@ -3,7 +3,6 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -49,9 +48,12 @@ public sealed class ZodiacModelPoseTests(TestPaths paths)
     [CorpusFact]
     public void All5946FramesAnd11688RigidMatricesMatchIndependentOriginalSourceReference()
     {
-        using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "ZodiacModelPoses.json")));
+        using var golden =
+            JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "ZodiacModelPoses.json")));
         var models = ZodiacModelBank.Parse(ZodiacCorpus.ReadMember(paths, "modldata.lvc"));
-        var frameCount = 0; var rigidCount = 0; var nonzeroAnchors = 0;
+        var frameCount = 0;
+        var rigidCount = 0;
+        var nonzeroAnchors = 0;
         foreach (var expected in golden.RootElement.GetProperty("models").EnumerateArray())
         {
             var index = expected.GetProperty("index").GetInt32();
@@ -76,6 +78,7 @@ public sealed class ZodiacModelPoseTests(TestPaths paths)
                     BinaryPrimitives.WriteInt64LittleEndian(pointBytes.AsSpan(i * 24 + 8), points[i].Y);
                     BinaryPrimitives.WriteInt64LittleEndian(pointBytes.AsSpan(i * 24 + 16), points[i].Z);
                 }
+
                 positions.AppendData(pointBytes);
                 foreach (var part in model.Parts.Where(part => part.IsStatic && part.VertexCount > 0))
                 {
@@ -87,10 +90,14 @@ public sealed class ZodiacModelPoseTests(TestPaths paths)
                     matrices.AppendData(matrixBytes);
                     rigidCount++;
                 }
+
                 frameCount++;
             }
-            Assert.Equal(expected.GetProperty("positions_q30_sha256").GetString(), Convert.ToHexStringLower(positions.GetHashAndReset()));
-            Assert.Equal(expected.GetProperty("matrix_sha256").GetString(), Convert.ToHexStringLower(matrices.GetHashAndReset()));
+
+            Assert.Equal(expected.GetProperty("positions_q30_sha256").GetString(),
+                Convert.ToHexStringLower(positions.GetHashAndReset()));
+            Assert.Equal(expected.GetProperty("matrix_sha256").GetString(),
+                Convert.ToHexStringLower(matrices.GetHashAndReset()));
             foreach (var sample in expected.GetProperty("samples").EnumerateArray())
             {
                 var frame = sample.GetProperty("frame").GetInt32();
@@ -100,12 +107,16 @@ public sealed class ZodiacModelPoseTests(TestPaths paths)
                 Assert.Equal(original.GetArrayLength(), points.Length);
                 for (var i = 0; i < points.Length; i++)
                 {
-                    Assert.Equal(new ZodiacModelPose.PointQ30(original[i][0].GetInt64(), original[i][1].GetInt64(), original[i][2].GetInt64()), points[i]);
+                    Assert.Equal(
+                        new ZodiacModelPose.PointQ30(original[i][0].GetInt64(), original[i][1].GetInt64(),
+                            original[i][2].GetInt64()), points[i]);
                     Assert.Equal(new Vector3((float)(2 * points[i].X / (double)ZodiacModelPose.One),
-                        (float)(2 * points[i].Z / (double)ZodiacModelPose.One), (float)(-2 * points[i].Y / (double)ZodiacModelPose.One)), glb[i]);
+                        (float)(2 * points[i].Z / (double)ZodiacModelPose.One),
+                        (float)(-2 * points[i].Y / (double)ZodiacModelPose.One)), glb[i]);
                 }
             }
         }
+
         Assert.Equal((5946, 11688, 5941), (frameCount, rigidCount, nonzeroAnchors));
     }
 
@@ -124,10 +135,19 @@ public sealed class ZodiacModelPoseTests(TestPaths paths)
         Assert.Throws<OperationCanceledException>(() => pose.ReadFrameQ30(0, new CancellationToken(true)));
     }
 
-    private static uint Pack(int a, int b, int c) => (uint)(a & 1023) | (uint)(b & 1023) << 10 | (uint)(c & 1023) << 20;
+    private static uint Pack(int a, int b, int c)
+    {
+        return (uint)(a & 1023) | ((uint)(b & 1023) << 10) | ((uint)(c & 1023) << 20);
+    }
 
-    private static Vector3 Transform(Vector3 value, int[] matrix) => new(
-        (float)((matrix[0] * (double)value.X + matrix[1] * (double)value.Y + matrix[2] * (double)value.Z) / ZodiacModelPose.One),
-        (float)((matrix[3] * (double)value.X + matrix[4] * (double)value.Y + matrix[5] * (double)value.Z) / ZodiacModelPose.One),
-        (float)((matrix[6] * (double)value.X + matrix[7] * (double)value.Y + matrix[8] * (double)value.Z) / ZodiacModelPose.One));
+    private static Vector3 Transform(Vector3 value, int[] matrix)
+    {
+        return new Vector3(
+            (float)((matrix[0] * (double)value.X + matrix[1] * (double)value.Y + matrix[2] * (double)value.Z) /
+                    ZodiacModelPose.One),
+            (float)((matrix[3] * (double)value.X + matrix[4] * (double)value.Y + matrix[5] * (double)value.Z) /
+                    ZodiacModelPose.One),
+            (float)((matrix[6] * (double)value.X + matrix[7] * (double)value.Y + matrix[8] * (double)value.Z) /
+                    ZodiacModelPose.One));
+    }
 }

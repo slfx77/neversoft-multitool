@@ -4,9 +4,6 @@ using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
-/// <summary>Which pixel of the rendered frame to shoot the diagnostic ray through.</summary>
-internal readonly record struct ProbeRequest(int PixelX, int PixelY);
-
 /// <summary>
 ///     Prints every surface a probe ray crossed, with the gap between consecutive hits.
 /// </summary>
@@ -103,9 +100,13 @@ internal static class ProbeReporter
         return string.Join(", ", flags);
     }
 
-    private static string Distance(float value) =>
-        value.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string Distance(float value)
+    {
+        return value.ToString("0.###", CultureInfo.InvariantCulture);
+    }
 
-    private static string FormatVector(float x, float y, float z) =>
-        $"({Distance(x)}, {Distance(y)}, {Distance(z)})";
+    private static string FormatVector(float x, float y, float z)
+    {
+        return $"({Distance(x)}, {Distance(y)}, {Distance(z)})";
+    }
 }

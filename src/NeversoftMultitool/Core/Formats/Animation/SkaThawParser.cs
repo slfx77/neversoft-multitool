@@ -102,7 +102,7 @@ internal static class SkaThawParser
         var declaredTBytes = r.U32(0x2C);
 
         var off = 0x30;
-        var sizeTableEnd = (long)off + 4L * numBones;
+        var sizeTableEnd = off + 4L * numBones;
         if (sizeTableEnd > data.Length)
             throw new InvalidDataException(
                 $"THAW SKA compressed: {numBones}-bone Q/T size tables overrun file");
@@ -137,7 +137,7 @@ internal static class SkaThawParser
             throw new InvalidDataException(
                 $"THAW SKA compressed: T size table totals {tSizeTotal} bytes, header declares {declaredTBytes}");
 
-        var streamsEnd = (long)off + declaredQBytes + declaredTBytes;
+        var streamsEnd = off + declaredQBytes + declaredTBytes;
         if (streamsEnd > data.Length)
             throw new InvalidDataException(
                 $"THAW SKA compressed: Q/T blobs end at 0x{streamsEnd:X}, beyond file length 0x{data.Length:X}");
@@ -195,7 +195,7 @@ internal static class SkaThawParser
         uint[]? boneNames = null;
         if ((flags & SkaFile.FlagObjectAnimData) != 0)
         {
-            var boneNamesEnd = (long)off + 4L * numBones;
+            var boneNamesEnd = off + 4L * numBones;
             if (boneNamesEnd > data.Length)
                 throw new InvalidDataException("THAW SKA hi-res: bone-name table overruns file");
 
@@ -222,7 +222,7 @@ internal static class SkaThawParser
         var tCounts = new int[numBones];
         if ((flags & SkaFile.FlagHiResFramePointers) != 0)
         {
-            var countTableEnd = (long)off + 4L * numBones;
+            var countTableEnd = off + 4L * numBones;
             if (countTableEnd > data.Length)
                 throw new InvalidDataException("THAW SKA hi-res: Q/T count table overruns file");
 
@@ -236,7 +236,7 @@ internal static class SkaThawParser
         }
         else
         {
-            var countTableEnd = (long)off + 2L * numBones;
+            var countTableEnd = off + 2L * numBones;
             if (countTableEnd > data.Length)
                 throw new InvalidDataException("THAW SKA hi-res: Q/T count table overruns file");
 
@@ -263,7 +263,7 @@ internal static class SkaThawParser
 
         // 16-byte hi-res keys: u16 (timestamp:15 | signBit:15th), pad, 3 × f32.
         var qStart = off;
-        var tStartLong = (long)off + 16L * numQKeys;
+        var tStartLong = off + 16L * numQKeys;
         var endOfKeysLong = tStartLong + 16L * numTKeys;
         if (endOfKeysLong > data.Length)
             throw new InvalidDataException(
@@ -322,7 +322,7 @@ internal static class SkaThawParser
 
         if (qOff != tStart || tOff != endOfKeys)
             throw new InvalidDataException(
-                $"THAW SKA hi-res: per-bone Q/T counts did not consume their declared streams");
+                "THAW SKA hi-res: per-bone Q/T counts did not consume their declared streams");
 
         var customKeys = ParseThawCustomKeys(data, r, endOfKeys, numCustomKeys);
 
@@ -372,7 +372,7 @@ internal static class SkaThawParser
                 throw new InvalidDataException(
                     $"THAW SKA custom key {i}: record size {size} is not four-byte aligned");
 
-            var end = (long)offset + size;
+            var end = offset + size;
             if (end > data.Length)
                 throw new InvalidDataException(
                     $"THAW SKA custom key {i}: record end 0x{end:X} exceeds file length 0x{data.Length:X}");

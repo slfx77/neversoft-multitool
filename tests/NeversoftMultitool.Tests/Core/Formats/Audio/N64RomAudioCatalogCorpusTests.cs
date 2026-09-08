@@ -9,8 +9,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
 {
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     private static readonly BuildExpected[] Builds =
     [
         new("thps1", "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)", "Tony Hawk's Pro Skater (USA).z64",
@@ -22,6 +20,8 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
         new("spiderman", "Spider-Man (2000-11-21, N64 - Final)", "Spider-Man (USA).z64",
             N64SoundToolsRuntimeProfileResolver.SpiderManBootSha256, 996, 994, 1696, 233, 0)
     ];
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [CorpusFact]
     public void FourAuditedRoms_CatalogPinsAllEffectsCuesAndExactBankProvenanceWithoutRendering()
@@ -72,7 +72,8 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
                 var playback = N64SoundToolsEffectPlaybackResolver.Resolve(fxSources.FxBank,
                     bank.PointerBank, entry.Id.Index, 22_047);
                 var wave = playback.PointerWave;
-                var decodedFrames = checked((int)(wave.WaveLength / N64AdpcmDecoder.FrameSize * N64AdpcmDecoder.SamplesPerFrame));
+                var decodedFrames =
+                    checked((int)(wave.WaveLength / N64AdpcmDecoder.FrameSize * N64AdpcmDecoder.SamplesPerFrame));
                 var plan = N64SoundToolsEffectPcmRenderer.CreatePlan(playback, decodedFrames);
                 Assert.Equal(N64RomAudioEntryStatus.Playable, entry.Status);
                 Assert.True(entry.IsPlayable);
@@ -91,7 +92,8 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
             Assert.Equal(expected.Fixed + expected.NoPlay + expected.LiveState, cues.Length);
             Assert.Equal(expected.Fixed, cues.Count(entry => entry.Status == N64RomAudioEntryStatus.Playable));
             Assert.Equal(expected.NoPlay, cues.Count(entry => entry.Status == N64RomAudioEntryStatus.ExplicitNoPlay));
-            Assert.Equal(expected.LiveState, cues.Count(entry => entry.Status == N64RomAudioEntryStatus.RuntimeStateRequired));
+            Assert.Equal(expected.LiveState,
+                cues.Count(entry => entry.Status == N64RomAudioEntryStatus.RuntimeStateRequired));
             foreach (var source in cueSources)
             {
                 var matching = cues.Where(entry => entry.Id.CueSource == source.Source).ToArray();
@@ -103,6 +105,7 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
                     Assert.Equal(entry.Id, catalog.GetCue(source.Source, entry.Id.Index, Token).Id);
                 }
             }
+
             Assert.All(cues.Where(entry => !entry.IsPlayable), entry =>
                 Assert.False(string.IsNullOrWhiteSpace(entry.UnavailableReason)));
             totalEffects += effects.Length;
@@ -112,6 +115,7 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
             totalSilentReferences += cues.Count(entry => entry.IsSilentReference);
             Assert.Equal(entries.Select(entry => entry.Id), catalog.Enumerate(Token).Select(entry => entry.Id));
         }
+
         Assert.Equal(1_680, totalEffects);
         Assert.Equal(1_775, totalWaves);
         Assert.Equal(3_172, totalCues);
@@ -147,10 +151,12 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
             Assert.Equal(new Pcm16WavLoop(0, 21735, 0), result.WavLoop);
             Assert.Equal(N64SoundToolsEffectPcmRenderer.EffectCycleLoopBasis, result.Rendered.Plan.Loop!.Basis);
         }
+
         using var scratch = new N64CatalogScratchDirectory();
         var serviceOutput = WriteServiceWav(scratch.Path, result);
         var cliOutput = Path.Combine(scratch.Path, "cli.wav");
-        Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelection(romPath, null, null, effectIndex, null, cliOutput, Token));
+        Assert.Equal(0,
+            N64AudioDecodeCommand.ExecuteSelection(romPath, null, null, effectIndex, null, cliOutput, Token));
         Assert.Equal(File.ReadAllBytes(serviceOutput), File.ReadAllBytes(cliOutput));
     }
 
@@ -169,12 +175,13 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
         Assert.Equal("919EFA5CD4752D4426189E3DA0B8CB012C8A3AA40F8DC10600BAF851F8F945B9", selected.CueBankSha256);
         var result = catalog.Render(selected.Id, Token);
         Assert.Equal((byte)0, result.CueReference!.EffectScaleOverride);
-        Assert.Equal(N64SfxCueReferencePlaybackResolver.ExactZeroVolumeApplicationBasis, result.CueReference.CueVolumeApplicationBasis);
+        Assert.Equal(N64SfxCueReferencePlaybackResolver.ExactZeroVolumeApplicationBasis,
+            result.CueReference.CueVolumeApplicationBasis);
         Assert.Equal(11679, result.Rendered.SampleRateHz);
         Assert.Equal(frames, result.Rendered.Plan.OutputSampleFrameCount);
         Assert.Null(result.WavLoop);
         Assert.Equal(expectedNonzeroSamples, result.Rendered.InterleavedPcm16.Count(sample => sample != 0));
-        Assert.All(result.Rendered.InterleavedPcm16, sample => Assert.InRange((int)sample, -1, 1));
+        Assert.All(result.Rendered.InterleavedPcm16, sample => Assert.InRange(sample, -1, 1));
         using var scratch = new N64CatalogScratchDirectory();
         var serviceOutput = WriteServiceWav(scratch.Path, result);
         var cliOutput = Path.Combine(scratch.Path, "cli-cue.wav");
@@ -208,9 +215,12 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
     public void Open_RejectsRealRomRuntimeIdentityMutations()
     {
         var rom = File.ReadAllBytes(FindRom(Assert.Single(Builds, build => build.Key == "thps3")));
-        foreach (var offset in new[] { N64SoundToolsRuntimeProfileResolver.CountryCodeRomOffset,
+        foreach (var offset in new[]
+                 {
+                     N64SoundToolsRuntimeProfileResolver.CountryCodeRomOffset,
                      N64SoundToolsRuntimeProfileResolver.Thps3ClockRomOffset,
-                     N64SoundToolsRuntimeProfileResolver.Thps3AiRoutineRomOffset })
+                     N64SoundToolsRuntimeProfileResolver.Thps3AiRoutineRomOffset
+                 })
         {
             rom[offset] ^= 1;
             Assert.Throws<InvalidDataException>(() => N64RomAudioCatalog.Open(rom, Token));
@@ -241,8 +251,19 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
         return Hash(bytes);
     }
 
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexString(SHA256.HashData(data));
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data));
+    }
 
-    private sealed record BuildExpected(string Key, string Build, string Rom, string BootSha256,
-        int Waves, int Effects, int Fixed, int NoPlay, int LiveState);
+    private sealed record BuildExpected(
+        string Key,
+        string Build,
+        string Rom,
+        string BootSha256,
+        int Waves,
+        int Effects,
+        int Fixed,
+        int NoPlay,
+        int LiveState);
 }

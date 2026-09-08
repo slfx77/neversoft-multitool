@@ -47,7 +47,7 @@ public sealed class ArchiveCommandTests
         var input = Path.Combine(temp.Path, "[missing].wad");
         var output = Path.Combine(temp.Path, "output");
 
-        var result = Invoke(input, output, verbose: true);
+        var result = Invoke(input, output, true);
 
         Assert.Equal(1, result);
         Assert.False(Directory.Exists(output));
@@ -61,7 +61,7 @@ public sealed class ArchiveCommandTests
         var output = Path.Combine(temp.Path, "output");
         File.WriteAllBytes(input, []);
 
-        var result = Invoke(input, output, verbose: true);
+        var result = Invoke(input, output, true);
 
         Assert.Equal(1, result);
         Assert.True(Directory.Exists(output));
@@ -96,7 +96,7 @@ public sealed class ArchiveCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

@@ -554,19 +554,19 @@ public sealed class NgcColFileTests(TestPaths paths)
         var data = new byte[150];
         var span = data.AsSpan();
         BinaryPrimitives.WriteUInt32BigEndian(span, 10);
-        BinaryPrimitives.WriteUInt32BigEndian(span[4..], 1);   // objects
-        BinaryPrimitives.WriteUInt32BigEndian(span[8..], 3);   // verts
-        BinaryPrimitives.WriteUInt32BigEndian(span[12..], 1);  // faces
-        BinaryPrimitives.WriteUInt32BigEndian(span[16..], 1);  // ss rows
-        BinaryPrimitives.WriteUInt32BigEndian(span[20..], 1);  // ss cols
+        BinaryPrimitives.WriteUInt32BigEndian(span[4..], 1); // objects
+        BinaryPrimitives.WriteUInt32BigEndian(span[8..], 3); // verts
+        BinaryPrimitives.WriteUInt32BigEndian(span[12..], 1); // faces
+        BinaryPrimitives.WriteUInt32BigEndian(span[16..], 1); // ss rows
+        BinaryPrimitives.WriteUInt32BigEndian(span[20..], 1); // ss cols
         BinaryPrimitives.WriteSingleBigEndian(span[36..], 1.0f); // scene min W
         BinaryPrimitives.WriteSingleBigEndian(span[52..], 1.0f); // scene max W
 
         BinaryPrimitives.WriteUInt32BigEndian(span[56..], 0x12345678); // checksum
-        BinaryPrimitives.WriteUInt16BigEndian(span[60..], 0);  // flags
-        BinaryPrimitives.WriteUInt16BigEndian(span[62..], 3);  // numVerts
-        BinaryPrimitives.WriteUInt16BigEndian(span[64..], 1);  // numFaces
-        BinaryPrimitives.WriteSingleBigEndian(span[84..], 1.0f);  // object min W
+        BinaryPrimitives.WriteUInt16BigEndian(span[60..], 0); // flags
+        BinaryPrimitives.WriteUInt16BigEndian(span[62..], 3); // numVerts
+        BinaryPrimitives.WriteUInt16BigEndian(span[64..], 1); // numFaces
+        BinaryPrimitives.WriteSingleBigEndian(span[84..], 1.0f); // object min W
         BinaryPrimitives.WriteSingleBigEndian(span[100..], 1.0f); // object max W
 
         span[120] = 0xFF;
@@ -579,7 +579,7 @@ public sealed class NgcColFileTests(TestPaths paths)
 
         BinaryPrimitives.WriteUInt32BigEndian(span[136..], 8); // node array size
         BinaryPrimitives.WriteUInt16BigEndian(span[140..], 1); // leaf face count
-        span[143] = 3;                                          // leaf axis
+        span[143] = 3; // leaf axis
         // leaf pool offset (u32 at 144) = 0; pool element (u16 at 148) = 0
         return data;
     }

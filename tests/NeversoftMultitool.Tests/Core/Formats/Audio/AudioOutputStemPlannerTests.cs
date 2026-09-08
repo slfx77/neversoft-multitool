@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Audio;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
@@ -113,7 +112,7 @@ public class AudioOutputStemPlannerTests
     [InlineData("CoM³.track.snd", "_CoM³.track")]
     public void Plan_WindowsDeviceNamesAreMadeSafe(string fileName, string expectedStem)
     {
-        var stems = AudioOutputStemPlanner.Plan([new(fileName, "Sounds/" + fileName)]);
+        var stems = AudioOutputStemPlanner.Plan([new AudioOutputStemInput(fileName, "Sounds/" + fileName)]);
 
         Assert.Equal([expectedStem], stems);
     }
@@ -124,7 +123,7 @@ public class AudioOutputStemPlannerTests
     [InlineData("COM⁴.snd", "COM⁴")]
     public void Plan_NonDeviceNamesRemainUnchanged(string fileName, string expectedStem)
     {
-        var stems = AudioOutputStemPlanner.Plan([new(fileName, "Sounds/" + fileName)]);
+        var stems = AudioOutputStemPlanner.Plan([new AudioOutputStemInput(fileName, "Sounds/" + fileName)]);
 
         Assert.Equal([expectedStem], stems);
     }
@@ -201,7 +200,7 @@ public class AudioOutputStemPlannerTests
     public void Plan_DecomposedSingletonReturnsFormCStem()
     {
         var stems = AudioOutputStemPlanner.Plan(
-            [new("cafe\u0301.snd", "Sounds/cafe\u0301.snd")]);
+            [new AudioOutputStemInput("cafe\u0301.snd", "Sounds/cafe\u0301.snd")]);
 
         Assert.Equal(["caf\u00E9"], stems);
         Assert.True(stems[0].IsNormalized(NormalizationForm.FormC));

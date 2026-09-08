@@ -5,9 +5,9 @@ using System.Text;
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Pins DHJ's explicit HED name/size ownership independently of DSP header
-/// acceptance. Reads only one fixed metadata file, not the WAD or loose payloads.
-/// This proves indexed population matching, not WAD payload identity/decoding.
+///     Pins DHJ's explicit HED name/size ownership independently of DSP header
+///     acceptance. Reads only one fixed metadata file, not the WAD or loose payloads.
+///     This proves indexed population matching, not WAD payload identity/decoding.
 /// </summary>
 internal static class WiiDspDhjIndexProof
 {
@@ -36,6 +36,7 @@ internal static class WiiDspDhjIndexProof
             hed = new byte[HeaderLength];
             input.ReadExactly(hed);
         }
+
         Assert.Equal(HeaderSha256, Convert.ToHexString(SHA256.HashData(hed)));
 
         var position = 0;
@@ -53,6 +54,7 @@ internal static class WiiDspDhjIndexProof
                 ended = true;
                 break;
             }
+
             Assert.True(position + 4 <= hed.Length, "Incomplete DHJ HED entry size.");
             var rawSize = BinaryPrimitives.ReadUInt32LittleEndian(hed.AsSpan(position));
             position += 4;
@@ -60,7 +62,7 @@ internal static class WiiDspDhjIndexProof
             Assert.InRange(rawSize, 1u, (uint)int.MaxValue);
             Assert.Equal(0u, sector & 0xFF000000); // Never discard a foreign disc-region tag.
             Assert.Equal(expectedSector, sector);
-            expectedSector = checked((long)sector + (rawSize + 2047L) / 2048);
+            expectedSector = checked(sector + (rawSize + 2047L) / 2048);
             totalBytes += rawSize;
 
             var nameStart = position;
@@ -70,6 +72,7 @@ internal static class WiiDspDhjIndexProof
                 Assert.InRange(hed[position], (byte)0x20, (byte)0x7E);
                 position++;
             }
+
             Assert.True(position < hed.Length && position > nameStart, "Missing DHJ HED name terminator.");
             var name = Encoding.ASCII.GetString(hed, nameStart, position - nameStart);
             Assert.StartsWith(@"\streams\", name, StringComparison.Ordinal);
@@ -87,8 +90,10 @@ internal static class WiiDspDhjIndexProof
                 Assert.True(position < hed.Length, "Incomplete DHJ HED name padding.");
                 Assert.Equal((byte)0, hed[position++]);
             }
+
             count++;
         }
+
         Assert.True(ended, "DHJ HED lacks the terminal sentinel.");
         Assert.Equal(hed.Length, position);
         Assert.Equal(EntryCount, count);

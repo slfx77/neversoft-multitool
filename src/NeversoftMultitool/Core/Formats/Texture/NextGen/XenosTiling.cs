@@ -1,3 +1,6 @@
+using System.Collections;
+using System.Numerics;
+
 namespace NeversoftMultitool.Core.Formats.Texture.NextGen;
 
 /// <summary>
@@ -10,8 +13,12 @@ namespace NeversoftMultitool.Core.Formats.Texture.NextGen;
 ///     pure PERMUTATION of blocks, which is also what makes it self-checking: an
 ///     all-white source can only ever come back all-white, whatever the layout.
 ///     Validated 2026-08-27 against the PS3 builds of the same games, whose
-///     payloads are linear: <b>790 of 794 comparable textures decode
-///     pixel-identically</b> (DXT1 629/633, DXT5 161/161). The four residual DXT1
+///     payloads are linear:
+///     <b>
+///         790 of 794 comparable textures decode
+///         pixel-identically
+///     </b>
+///     (DXT1 629/633, DXT5 161/161). The four residual DXT1
 ///     mismatches are scattered rather than systematic and are taken to be
 ///     re-authored art.
 /// </remarks>
@@ -88,10 +95,10 @@ internal static class XenosTiling
     {
         if (unitsX <= 0 || unitsY <= 0 || unitBytes <= 0)
             throw new ArgumentOutOfRangeException(nameof(unitsX), "Tiled dimensions and unit size must be positive");
-        if (swapWidth < 0 || swapWidth > 1 && unitBytes % swapWidth != 0)
+        if (swapWidth < 0 || (swapWidth > 1 && unitBytes % swapWidth != 0))
             throw new ArgumentOutOfRangeException(nameof(swapWidth), "Endian swap width must divide a storage unit");
         if (sourceBaseOffset < 0 || sourceBaseOffset >= tiled.Length
-            || sourceBaseOffset % unitBytes != 0)
+                                 || sourceBaseOffset % unitBytes != 0)
             throw new InvalidDataException("Tiled texture base offset is outside its payload allocation");
         if (tiled.Length % unitBytes != 0)
             throw new InvalidDataException(
@@ -100,7 +107,7 @@ internal static class XenosTiling
         var blocksX = unitsX;
         var blocksY = unitsY;
         var blockBytes = unitBytes;
-        var log2BlockBytes = System.Numerics.BitOperations.Log2((uint)blockBytes);
+        var log2BlockBytes = BitOperations.Log2((uint)blockBytes);
         var linearLength = checked(blocksX * blocksY * blockBytes);
         if (tiled.Length < linearLength)
         {
@@ -110,48 +117,48 @@ internal static class XenosTiling
         }
 
         var linear = new byte[linearLength];
-        var usedSourceUnits = new System.Collections.BitArray(tiled.Length / blockBytes);
+        var usedSourceUnits = new BitArray(tiled.Length / blockBytes);
 
         for (var by = 0; by < blocksY; by++)
         {
-        for (var bx = 0; bx < blocksX; bx++)
-        {
-            var unbiasedSource = checked(
-                GetTiledBlockIndex(bx, by, blocksX, log2BlockBytes) * blockBytes);
-            var source = checked(sourceBaseOffset + unbiasedSource);
-            if (wrapAtEnd && source >= tiled.Length)
-                source %= tiled.Length;
-            var destination = checked((by * blocksX + bx) * blockBytes);
-            if (source < 0 || source + blockBytes > tiled.Length)
+            for (var bx = 0; bx < blocksX; bx++)
             {
-                throw new InvalidDataException(
-                    $"Tiled texture payload is truncated at source byte {source} " +
-                    $"(needs {source + blockBytes}, has {tiled.Length}; " +
-                    $"surface {unitsX}x{unitsY} units of {unitBytes} bytes)");
-            }
+                var unbiasedSource = checked(
+                    GetTiledBlockIndex(bx, by, blocksX, log2BlockBytes) * blockBytes);
+                var source = checked(sourceBaseOffset + unbiasedSource);
+                if (wrapAtEnd && source >= tiled.Length)
+                    source %= tiled.Length;
+                var destination = checked((by * blocksX + bx) * blockBytes);
+                if (source < 0 || source + blockBytes > tiled.Length)
+                {
+                    throw new InvalidDataException(
+                        $"Tiled texture payload is truncated at source byte {source} " +
+                        $"(needs {source + blockBytes}, has {tiled.Length}; " +
+                        $"surface {unitsX}x{unitsY} units of {unitBytes} bytes)");
+                }
 
-            var sourceUnit = source / blockBytes;
-            if (usedSourceUnits[sourceUnit])
-            {
-                throw new InvalidDataException(
-                    $"Tiled texture allocation aliases storage unit {sourceUnit}; " +
-                    "the payload is incomplete for this surface layout");
-            }
+                var sourceUnit = source / blockBytes;
+                if (usedSourceUnits[sourceUnit])
+                {
+                    throw new InvalidDataException(
+                        $"Tiled texture allocation aliases storage unit {sourceUnit}; " +
+                        "the payload is incomplete for this surface layout");
+                }
 
-            usedSourceUnits[sourceUnit] = true;
+                usedSourceUnits[sourceUnit] = true;
 
-            var block = tiled.Slice(source, blockBytes);
-            if (swapWidth > 1)
-            {
-                for (var i = 0; i < blockBytes; i += swapWidth)
-                for (var j = 0; j < swapWidth; j++)
-                    linear[destination + i + j] = block[i + swapWidth - 1 - j];
+                var block = tiled.Slice(source, blockBytes);
+                if (swapWidth > 1)
+                {
+                    for (var i = 0; i < blockBytes; i += swapWidth)
+                    for (var j = 0; j < swapWidth; j++)
+                        linear[destination + i + j] = block[i + swapWidth - 1 - j];
+                }
+                else
+                {
+                    block.CopyTo(linear.AsSpan(destination, blockBytes));
+                }
             }
-            else
-            {
-                block.CopyTo(linear.AsSpan(destination, blockBytes));
-            }
-        }
         }
 
         return linear;
@@ -180,7 +187,7 @@ internal static class XenosTiling
         }
 
         if (sourceBaseOffset < 0 || sourceBaseOffset >= tiledByteLength
-            || sourceBaseOffset % unitBytes != 0)
+                                 || sourceBaseOffset % unitBytes != 0)
         {
             throw new InvalidDataException("Tiled texture base offset is outside its payload allocation");
         }
@@ -193,34 +200,34 @@ internal static class XenosTiling
                 $"{logicalLength} unique bytes, has {tiledByteLength})");
         }
 
-        var log2UnitBytes = System.Numerics.BitOperations.Log2((uint)unitBytes);
-        var usedSourceUnits = new System.Collections.BitArray(tiledByteLength / unitBytes);
+        var log2UnitBytes = BitOperations.Log2((uint)unitBytes);
+        var usedSourceUnits = new BitArray(tiledByteLength / unitBytes);
         for (var y = 0; y < unitsY; y++)
         {
-        for (var x = 0; x < unitsX; x++)
-        {
-            var source = checked(sourceBaseOffset
-                                 + GetTiledBlockIndex(x, y, unitsX, log2UnitBytes) * unitBytes);
-            if (wrapAtEnd && source >= tiledByteLength)
-                source %= tiledByteLength;
-            if (source < 0 || source + unitBytes > tiledByteLength)
+            for (var x = 0; x < unitsX; x++)
             {
-                throw new InvalidDataException(
-                    $"Tiled texture payload is truncated at source byte {source} " +
-                    $"(needs {source + unitBytes}, has {tiledByteLength}; " +
-                    $"surface {unitsX}x{unitsY} units of {unitBytes} bytes)");
-            }
+                var source = checked(sourceBaseOffset
+                                     + GetTiledBlockIndex(x, y, unitsX, log2UnitBytes) * unitBytes);
+                if (wrapAtEnd && source >= tiledByteLength)
+                    source %= tiledByteLength;
+                if (source < 0 || source + unitBytes > tiledByteLength)
+                {
+                    throw new InvalidDataException(
+                        $"Tiled texture payload is truncated at source byte {source} " +
+                        $"(needs {source + unitBytes}, has {tiledByteLength}; " +
+                        $"surface {unitsX}x{unitsY} units of {unitBytes} bytes)");
+                }
 
-            var sourceUnit = source / unitBytes;
-            if (usedSourceUnits[sourceUnit])
-            {
-                throw new InvalidDataException(
-                    $"Tiled texture allocation aliases storage unit {sourceUnit}; " +
-                    "the payload is incomplete for this surface layout");
-            }
+                var sourceUnit = source / unitBytes;
+                if (usedSourceUnits[sourceUnit])
+                {
+                    throw new InvalidDataException(
+                        $"Tiled texture allocation aliases storage unit {sourceUnit}; " +
+                        "the payload is incomplete for this surface layout");
+                }
 
-            usedSourceUnits[sourceUnit] = true;
-        }
+                usedSourceUnits[sourceUnit] = true;
+            }
         }
     }
 
@@ -239,7 +246,7 @@ internal static class XenosTiling
         var address = ((offset & ~0x1FF) << 3)
                       + ((blockY & 16) << 7)
                       + ((offset & 0x1C0) << 2)
-                      + ((((blockY & 8) >> 2) + (blockX >> 3) & 3) << 6)
+                      + (((((blockY & 8) >> 2) + (blockX >> 3)) & 3) << 6)
                       + (offset & 0x3F);
 
         return address >> log2BlockBytes;

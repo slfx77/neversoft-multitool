@@ -19,8 +19,8 @@ public class Vid1MotionCompTests
             0, 0);
 
         for (var y = 0; y < 8; y++)
-            for (var x = 0; x < 8; x++)
-                Assert.Equal(reference[(4 + y) * 16 + 4 + x], output[y * 16 + x]);
+        for (var x = 0; x < 8; x++)
+            Assert.Equal(reference[(4 + y) * 16 + 4 + x], output[y * 16 + x]);
     }
 
     [Fact]
@@ -160,8 +160,8 @@ public class Vid1MotionCompTests
         Vid1MotionComp.WriteIntraBlock(samples, output, 16, 0, 0);
 
         for (var y = 0; y < 8; y++)
-            for (var x = 0; x < 8; x++)
-                Assert.Equal(128, output[y * 16 + x]);
+        for (var x = 0; x < 8; x++)
+            Assert.Equal(128, output[y * 16 + x]);
     }
 
     [Fact]
@@ -187,8 +187,8 @@ public class Vid1MotionCompTests
         Vid1MotionComp.CopyReferenceBlock(reference, 16, output, 16, 2, 3);
 
         for (var y = 0; y < 8; y++)
-            for (var x = 0; x < 8; x++)
-                Assert.Equal(reference[(3 + y) * 16 + 2 + x], output[(3 + y) * 16 + 2 + x]);
+        for (var x = 0; x < 8; x++)
+            Assert.Equal(reference[(3 + y) * 16 + 2 + x], output[(3 + y) * 16 + 2 + x]);
     }
 
     [Theory]
@@ -280,8 +280,8 @@ public class Vid1MotionCompTests
     {
         var result = new byte[width * height];
         for (var y = 0; y < height; y++)
-            for (var x = 0; x < width; x++)
-                result[y * width + x] = (byte)((x * 7 + y * 11) & 0xFF);
+        for (var x = 0; x < width; x++)
+            result[y * width + x] = (byte)((x * 7 + y * 11) & 0xFF);
         return result;
     }
 }

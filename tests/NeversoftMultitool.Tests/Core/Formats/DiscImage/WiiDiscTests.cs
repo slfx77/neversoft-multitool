@@ -19,9 +19,9 @@ public sealed class WiiDiscTests(TestPaths paths)
     [Fact]
     public void WiiPartitionStream_DecryptsClusterRoundTrip_UnderTestKey()
     {
-        var commonKey = RandomBytes(16, seed: 1);
-        var titleKey = RandomBytes(16, seed: 2);
-        var titleId = RandomBytes(8, seed: 3);
+        var commonKey = RandomBytes(16, 1);
+        var titleKey = RandomBytes(16, 2);
+        var titleId = RandomBytes(8, 3);
 
         // A single cluster of plaintext: 0x7C00 recognisable bytes.
         var plaintext = new byte[0x7C00];
@@ -152,12 +152,12 @@ public sealed class WiiDiscTests(TestPaths paths)
 
         // TMD-info block @ ticket+0x2A4: dataOffset>>2 @+0x14, dataSize>>2 @+0x18.
         var tmd = (int)partitionOffset + 0x2A4;
-        BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(tmd + 0x14), (uint)(dataOffsetInPartition >> 2));
+        BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(tmd + 0x14), dataOffsetInPartition >> 2);
         BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(tmd + 0x18), 0x8000 >> 2);
 
         // One cluster at partitionOffset + dataOffset: 0x400 hash + 0x7C00 data.
         var clusterStart = (int)partitionOffset + dataOffsetInPartition;
-        var clusterIv = RandomBytes(16, seed: 9);
+        var clusterIv = RandomBytes(16, 9);
         Array.Copy(clusterIv, 0, image, clusterStart + 0x3D0, 16); // IV lives in the hash block
         using (var aes = Aes.Create())
         {

@@ -1,5 +1,5 @@
-using NeversoftMultitool.Core.BinaryIO;
 using System.Text;
+using NeversoftMultitool.Core.BinaryIO;
 using static NeversoftMultitool.Core.Formats.Trg.TrgCommandMetadata;
 
 namespace NeversoftMultitool.Core.Formats.Trg;

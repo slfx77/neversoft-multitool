@@ -14,9 +14,11 @@ public static class StandardImageFile
     private static readonly DecoderOptions Options = new() { SkipMetadata = true, MaxFrames = 1 };
 
     public static bool IsCandidateFileName(string path)
-        => Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) ||
-           Path.GetExtension(path).Equals(".bmp", StringComparison.OrdinalIgnoreCase) ||
-           Path.GetExtension(path).Equals(".gif", StringComparison.OrdinalIgnoreCase);
+    {
+        return Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) ||
+               Path.GetExtension(path).Equals(".bmp", StringComparison.OrdinalIgnoreCase) ||
+               Path.GetExtension(path).Equals(".gif", StringComparison.OrdinalIgnoreCase);
+    }
 
     public static Ps2TexResult Parse(byte[] data)
     {
@@ -40,13 +42,14 @@ public static class StandardImageFile
                 format = "BMP";
             }
             else if (data.Length >= 13 && (data.AsSpan(0, 6).SequenceEqual("GIF87a"u8) ||
-                                          data.AsSpan(0, 6).SequenceEqual("GIF89a"u8)))
+                                           data.AsSpan(0, 6).SequenceEqual("GIF89a"u8)))
             {
                 ValidateStaticGif(data);
                 format = "GIF";
             }
             else
                 return Ps2TexResult.Fail("Not a PNG, BMP, or static GIF image.");
+
             var info = Image.Identify(Options, data);
             if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > MaximumPixels)
                 return Ps2TexResult.Fail("Image dimensions exceed the 16 megapixel limit.");
@@ -56,7 +59,8 @@ public static class StandardImageFile
             return new Ps2TexResult([new Ps2Texture(0, image.Width, image.Height, 0, 0, pixels, format)]);
         }
         catch (Exception ex) when (ex is InvalidImageContentException or UnknownImageFormatException or
-                                   InvalidDataException or NotSupportedException or ArgumentException or OverflowException)
+                                       InvalidDataException or NotSupportedException or ArgumentException
+                                       or OverflowException)
         {
             return Ps2TexResult.Fail($"Invalid standard image: {ex.Message}");
         }
@@ -90,7 +94,9 @@ public static class StandardImageFile
                     else if (label is 0xFE or 0xFF)
                         SkipGifSubBlocks(data, ref position);
                     else
-                        throw new InvalidDataException("GIF extension requires unsupported text or rendering behavior.");
+                        throw new InvalidDataException(
+                            "GIF extension requires unsupported text or rendering behavior.");
+
                     break;
                 case 0x2C:
                     if (++images > 1)
@@ -108,6 +114,7 @@ public static class StandardImageFile
                     throw new InvalidDataException("GIF contains an invalid block.");
             }
         }
+
         throw new InvalidDataException("GIF is missing its complete trailer.");
     }
 
@@ -156,8 +163,10 @@ public static class StandardImageFile
                     throw new InvalidDataException("PNG end chunk or image data is invalid.");
                 return;
             }
+
             first = false;
         }
+
         throw new InvalidDataException("PNG is missing its complete end chunk.");
     }
 }

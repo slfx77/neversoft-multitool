@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Gba;
 
@@ -10,39 +11,62 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     set, and the pose pool occupies ~3.9 MB, nearly half the cartridge. One mesh
 ///     is <b>shared by all 15 characters</b>; a character contributes only colours
 ///     (its outfit palette ramps) and the material→ramp binding.
-///
-///     <para><b>Layout</b> (every structure located by content, then closed by
-///     arithmetic that cannot hold by accident):</para>
+///     <para>
+///         <b>Layout</b> (every structure located by content, then closed by
+///         arithmetic that cannot hold by accident):
+///     </para>
 ///     <list type="bullet">
-///         <item><b>Model header</b> (32 B): <c>{u32 frameStride; u8 vertCounts[8];
-///         u8 normCounts[8]; u8 faceCounts[8]; u32 facePtr}</c>. Found by scanning
-///         for the exact identity <c>frameStride == 4 + Σ ceil(v/4)·12 +
-///         Σ ceil(n/2)·4</c> with an in-ROM face pointer — the engine's own bind
-///         function builds per-sub-object pointers with precisely those paddings.
-///         THPS2: stride 864, 8 sub-objects (sub 4 = the 99-vertex body, sub 6 =
-///         the 26-vertex deck), 172 vertices, 266 faces.</item>
-///         <item><b>Clip table</b> directly after the header: <c>{u16 tickStart,
-///         u16 tickCount}</c> entries, and a <b>tick→frame</b> u16 remap directly
-///         after that, ending exactly at <c>facePtr</c> — the clip/tick boundary is
-///         solved from that closure (the remap length must equal the maximum
-///         <c>tickStart+tickCount</c>). THPS2: 221 clips, 7,874 ticks, 4,772
-///         distinct frames.</item>
-///         <item><b>Face bank</b> at <c>facePtr</c>: 8-byte records
-///         <c>{v0,v1,v2, n0,n1,n2, u16 material|flags}</c>, vertex/normal indices
-///         sub-object-local, sub-objects consecutive.</item>
-///         <item><b>Frame pool</b>: <c>frameCount × frameStride</c>, ending exactly
-///         at the first character asset (character 0's binding table) — which is how
-///         its base is recovered. A frame = 3 signed anchor bytes + pad, then
-///         per-sub-object s8 (x,y,z) triples in 12-byte-aligned blocks, then packed
-///         u16 normals (encoding not yet decoded; unused here).</item>
-///         <item><b>Characters</b>: name-first records of stride 0x4C
-///         (<c>+0x00</c> name, <c>+0x40</c> outfit binding table — 8 outfits × 48 B
-///         of material→ramp values, <c>+0x44</c> colour stream — 8 × 312 B palette
-///         blocks, 13 ramps × 12 shades each). A face's material selects a ramp via
-///         the outfit row (<c>paletteIndex = 2·rowValue − 100</c> into the block);
-///         runtime lighting picks the shade within the ramp — this export takes a
-///         fixed mid-ramp shade per material (verified: it colours the skater
-///         anatomically — skin, shirt with logo, pants, shoes, deck).</item>
+///         <item>
+///             <b>Model header</b> (32 B):
+///             <c>
+///                 {u32 frameStride; u8 vertCounts[8];
+///                 u8 normCounts[8]; u8 faceCounts[8]; u32 facePtr}
+///             </c>
+///             . Found by scanning
+///             for the exact identity
+///             <c>
+///                 frameStride == 4 + Σ ceil(v/4)·12 +
+///                 Σ ceil(n/2)·4
+///             </c>
+///             with an in-ROM face pointer — the engine's own bind
+///             function builds per-sub-object pointers with precisely those paddings.
+///             THPS2: stride 864, 8 sub-objects (sub 4 = the 99-vertex body, sub 6 =
+///             the 26-vertex deck), 172 vertices, 266 faces.
+///         </item>
+///         <item>
+///             <b>Clip table</b> directly after the header:
+///             <c>
+///                 {u16 tickStart,
+///                 u16 tickCount}
+///             </c>
+///             entries, and a <b>tick→frame</b> u16 remap directly
+///             after that, ending exactly at <c>facePtr</c> — the clip/tick boundary is
+///             solved from that closure (the remap length must equal the maximum
+///             <c>tickStart+tickCount</c>). THPS2: 221 clips, 7,874 ticks, 4,772
+///             distinct frames.
+///         </item>
+///         <item>
+///             <b>Face bank</b> at <c>facePtr</c>: 8-byte records
+///             <c>{v0,v1,v2, n0,n1,n2, u16 material|flags}</c>, vertex/normal indices
+///             sub-object-local, sub-objects consecutive.
+///         </item>
+///         <item>
+///             <b>Frame pool</b>: <c>frameCount × frameStride</c>, ending exactly
+///             at the first character asset (character 0's binding table) — which is how
+///             its base is recovered. A frame = 3 signed anchor bytes + pad, then
+///             per-sub-object s8 (x,y,z) triples in 12-byte-aligned blocks, then packed
+///             u16 normals (encoding not yet decoded; unused here).
+///         </item>
+///         <item>
+///             <b>Characters</b>: name-first records of stride 0x4C
+///             (<c>+0x00</c> name, <c>+0x40</c> outfit binding table — 8 outfits × 48 B
+///             of material→ramp values, <c>+0x44</c> colour stream — 8 × 312 B palette
+///             blocks, 13 ramps × 12 shades each). A face's material selects a ramp via
+///             the outfit row (<c>paletteIndex = 2·rowValue − 100</c> into the block);
+///             runtime lighting picks the shade within the ramp — this export takes a
+///             fixed mid-ramp shade per material (verified: it colours the skater
+///             anatomically — skin, shirt with logo, pants, shoes, deck).
+///         </item>
 ///     </list>
 /// </summary>
 public static class GbaSkaterModel
@@ -51,29 +75,11 @@ public static class GbaSkaterModel
     public const int SubObjectCount = 8;
     private const int FaceRecordSize = 8;
 
-    /// <summary>The roster record stride — also the exact length of a carved
-    ///     <c>.chr.gba</c> entry, which is what the GUI scanner gates on.</summary>
+    /// <summary>
+    ///     The roster record stride — also the exact length of a carved
+    ///     <c>.chr.gba</c> entry, which is what the GUI scanner gates on.
+    /// </summary>
     public const int CharacterRecordSize = 0x4C;
-
-    public sealed record ModelInfo(
-        int HeaderOffset,
-        int FrameStride,
-        byte[] VertCounts,
-        byte[] NormCounts,
-        byte[] FaceCounts,
-        int FaceBankOffset,
-        int ClipCount,
-        int ClipTableOffset,
-        int TickTableOffset,
-        int TickCount,
-        int FrameCount,
-        int FramePoolOffset,
-        int CharacterTableOffset,
-        int CharacterCount);
-
-    public readonly record struct Face(int SubObject, int V0, int V1, int V2, int Material, bool SpecialFlag);
-
-    public readonly record struct Clip(int Index, int TickStart, int TickCount);
 
     /// <summary>
     ///     Locates and cross-validates the whole model complex, or null when this ROM
@@ -206,8 +212,10 @@ public static class GbaSkaterModel
     }
 
     /// <summary>The physical frame a clip tick plays (through the tick→frame remap).</summary>
-    public static int FrameForTick(ReadOnlySpan<byte> rom, ModelInfo model, int tick) =>
-        BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(model.TickTableOffset + tick * 2, 2));
+    public static int FrameForTick(ReadOnlySpan<byte> rom, ModelInfo model, int tick)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(model.TickTableOffset + tick * 2, 2));
+    }
 
     /// <summary>
     ///     One clip's frame per tick, in playback order. Empty for the four
@@ -267,12 +275,13 @@ public static class GbaSkaterModel
     ///     All 15 characters share one mesh, so the parts they do NOT have —
     ///     Muska's hood, the two female skaters' ponytail, the leg style they
     ///     didn't pick — are switched off here rather than authored away.
-    ///
-    ///     <para>Read from the data, three ways that cannot coincide: sub-object
-    ///     7 is the only EMPTY one (0 vertices) and is the only bit no character
-    ///     sets; the body (4) and the deck (6) are the only sub-objects every
-    ///     character sets; and sub-objects 1 and 2 occupy the same space at the
-    ///     feet, with every character taking exactly one of them.</para>
+    ///     <para>
+    ///         Read from the data, three ways that cannot coincide: sub-object
+    ///         7 is the only EMPTY one (0 vertices) and is the only bit no character
+    ///         sets; the body (4) and the deck (6) are the only sub-objects every
+    ///         character sets; and sub-objects 1 and 2 occupy the same space at the
+    ///         feet, with every character taking exactly one of them.
+    ///     </para>
     /// </summary>
     public static uint GetPartMask(ReadOnlySpan<byte> rom, ModelInfo model, int character)
     {
@@ -297,7 +306,7 @@ public static class GbaSkaterModel
             end++;
         }
 
-        return end > start ? System.Text.Encoding.ASCII.GetString(rom[start..end]) : null;
+        return end > start ? Encoding.ASCII.GetString(rom[start..end]) : null;
     }
 
     // The header identity: frameStride == 4 + Σ ceil(v/4)*12 + Σ ceil(n/2)*4, with a
@@ -368,11 +377,36 @@ public static class GbaSkaterModel
         if (portrait < RomBase || portrait >= RomBase + (uint)rom.Length)
             return false;
         return GbaBiosLz77.TryDecompress(rom, (int)(colour - RomBase), out var c, out _) && c.Length == 2496
-               && GbaBiosLz77.TryDecompress(rom, (int)(portrait - RomBase), out var p, out _) && p.Length == 1024;
+            && GbaBiosLz77.TryDecompress(rom, (int)(portrait - RomBase), out var p, out _) && p.Length == 1024;
     }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
 
-    private static byte Expand5(int v) => (byte)((v << 3) | (v >> 2));
+    private static byte Expand5(int v)
+    {
+        return (byte)((v << 3) | (v >> 2));
+    }
+
+    public sealed record ModelInfo(
+        int HeaderOffset,
+        int FrameStride,
+        byte[] VertCounts,
+        byte[] NormCounts,
+        byte[] FaceCounts,
+        int FaceBankOffset,
+        int ClipCount,
+        int ClipTableOffset,
+        int TickTableOffset,
+        int TickCount,
+        int FrameCount,
+        int FramePoolOffset,
+        int CharacterTableOffset,
+        int CharacterCount);
+
+    public readonly record struct Face(int SubObject, int V0, int V1, int V2, int Material, bool SpecialFlag);
+
+    public readonly record struct Clip(int Index, int TickStart, int TickCount);
 }

@@ -3,9 +3,6 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Video;
 
-/// <summary>Identifies one video input for deterministic flat output naming.</summary>
-public readonly record struct VideoOutputStemInput(string FileName, string RelativePath);
-
 /// <summary>
 ///     Plans collision-free MP4 stems for a conversion batch. A unique source
 ///     keeps its familiar stem; every member of a case-insensitive collision
@@ -130,8 +127,8 @@ public static class VideoOutputStemPlanner
         var leaf = normalized[(normalized.LastIndexOf('/') + 1)..];
         var invalid = Path.GetInvalidFileNameChars();
         var cleaned = new string(leaf
-            .Select(character => character < ' ' || invalid.Contains(character) ? '_' : character)
-            .ToArray())
+                .Select(character => character < ' ' || invalid.Contains(character) ? '_' : character)
+                .ToArray())
             .TrimEnd(' ', '.')
             .Normalize(NormalizationForm.FormC);
 

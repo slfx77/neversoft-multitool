@@ -25,9 +25,9 @@ public sealed class RleCommandTests(TestPaths paths)
         var result = RleCommand.Execute(
             input,
             output,
-            width: 0,
-            verbose: true,
-            cancellationToken: TestContext.Current.CancellationToken);
+            0,
+            true,
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result);
         var pngPath = Path.Combine(output, "[good].png");
@@ -49,15 +49,15 @@ public sealed class RleCommandTests(TestPaths paths)
         Assert.Equal(1, RleCommand.Execute(
             missing,
             missingOutput,
-            width: 0,
-            verbose: true,
-            cancellationToken: TestContext.Current.CancellationToken));
+            0,
+            true,
+            TestContext.Current.CancellationToken));
         Assert.Equal(0, RleCommand.Execute(
             empty,
             emptyOutput,
-            width: 0,
-            verbose: true,
-            cancellationToken: TestContext.Current.CancellationToken));
+            0,
+            true,
+            TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
     }
@@ -73,9 +73,9 @@ public sealed class RleCommandTests(TestPaths paths)
         Assert.Throws<OperationCanceledException>(() => RleCommand.Execute(
             input,
             output,
-            width: 0,
-            verbose: true,
-            cancellationToken: new CancellationToken(canceled: true)));
+            0,
+            true,
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -92,9 +92,9 @@ public sealed class RleCommandTests(TestPaths paths)
         var result = RleCommand.Execute(
             input,
             output,
-            width: 0,
-            verbose: true,
-            cancellationToken: TestContext.Current.CancellationToken);
+            0,
+            true,
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
         var expected = new[]
@@ -123,9 +123,9 @@ public sealed class RleCommandTests(TestPaths paths)
         Assert.Equal(0, RleCommand.Execute(
             input,
             input,
-            width: 0,
-            verbose: true,
-            cancellationToken: TestContext.Current.CancellationToken));
+            0,
+            true,
+            TestContext.Current.CancellationToken));
 
         Assert.Equal(original, File.ReadAllBytes(sourcePath));
         Assert.Equal(sourcePath, Assert.Single(Directory.EnumerateFiles(input, "*.png")));
@@ -150,9 +150,9 @@ public sealed class RleCommandTests(TestPaths paths)
         Assert.Equal(0, RleCommand.Execute(
             input,
             input,
-            width: 0,
-            verbose: true,
-            cancellationToken: TestContext.Current.CancellationToken));
+            0,
+            true,
+            TestContext.Current.CancellationToken));
 
         Assert.Equal(originalPng, File.ReadAllBytes(authoredPng));
         Assert.True(File.Exists(Path.Combine(input, "foo_converted.png")));
@@ -171,9 +171,9 @@ public sealed class RleCommandTests(TestPaths paths)
         Assert.Throws<OperationCanceledException>(() => RleCommand.Execute(
             input,
             output,
-            width: 0,
-            verbose: true,
-            cancellationToken: new CancellationToken(canceled: true)));
+            0,
+            true,
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -224,7 +224,7 @@ public sealed class RleCommandTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

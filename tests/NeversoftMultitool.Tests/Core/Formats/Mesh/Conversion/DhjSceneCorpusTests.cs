@@ -13,12 +13,15 @@ public sealed class DhjSceneCorpusTests(TestPaths paths)
     public void All1118PlacedModelsMatchIndependentTexturedObjPositionsNormalsBindingsAndNativeBases()
     {
         using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "DhjScenes.json")));
-        var root = golden.RootElement; var package = root.GetProperty("packageSha256").GetString()!;
-        var input = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants", package, "original.jar");
+        var root = golden.RootElement;
+        var package = root.GetProperty("packageSha256").GetString()!;
+        var input = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants",
+            package, "original.jar");
         Assert.SkipWhen(!File.Exists(input), "Imported Downhill Jam scene corpus unavailable.");
         Assert.Equal(package, Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(input))));
         using var archive = ZipFile.OpenRead(input);
-        var count = 0; var tracks = 0;
+        var count = 0;
+        var tracks = 0;
         foreach (var reference in root.GetProperty("tracks").EnumerateArray())
         {
             var member = reference.GetProperty("member").GetString()!;
@@ -35,7 +38,8 @@ public sealed class DhjSceneCorpusTests(TestPaths paths)
             Assert.All(result.Scene.Nodes, node => Assert.Equal(Matrix4x4.Identity, node.Transform));
             for (var index = 0; index < expected.Length; index++)
             {
-                var row = expected[index]; var actual = result.Instances[index];
+                var row = expected[index];
+                var actual = result.Instances[index];
                 Assert.Equal(row.GetProperty("name").GetString(), actual.Name);
                 Assert.Equal(row.GetProperty("model").GetString(), actual.Binding.Model);
                 Assert.Equal(row.GetProperty("texture").GetString(), actual.Binding.Texture);
@@ -43,13 +47,16 @@ public sealed class DhjSceneCorpusTests(TestPaths paths)
                 Assert.Equal(row.GetProperty("cell")[0].GetInt32(), actual.Cell.X);
                 Assert.Equal(row.GetProperty("cell")[1].GetInt32(), actual.Cell.Y);
                 Assert.Equal(row.GetProperty("patternMask").GetUInt32(), actual.PatternMask);
-                Assert.Equal(row.GetProperty("matrix").EnumerateArray().Select(value => value.GetSingle()), actual.WorldMatrix);
+                Assert.Equal(row.GetProperty("matrix").EnumerateArray().Select(value => value.GetSingle()),
+                    actual.WorldMatrix);
                 var source = Assert.Single(result.Models.Where(model => model.Member == actual.Binding.Model));
                 Assert.Equal(row.GetProperty("modelSha256").GetString(), source.Sha256);
                 Assert.Equal(row.GetProperty("actionSha256").GetString(), source.ActionSha256);
                 Assert.Equal(source.Action != null, actual.HasAction);
-                Assert.Equal(row.GetProperty("textureSha256").GetString(), Assert.Single(result.Textures.Where(texture => texture.Member == actual.Binding.Texture)).Sha256);
-                var groups = source.Data.Polygons.Where(polygon => polygon.PatternIndex == 0 || (actual.PatternMask & (1u << polygon.PatternIndex)) != 0)
+                Assert.Equal(row.GetProperty("textureSha256").GetString(),
+                    Assert.Single(result.Textures.Where(texture => texture.Member == actual.Binding.Texture)).Sha256);
+                var groups = source.Data.Polygons.Where(polygon =>
+                        polygon.PatternIndex == 0 || (actual.PatternMask & (1u << polygon.PatternIndex)) != 0)
                     .GroupBy(polygon => (polygon.PatternIndex, polygon.Material)).ToArray();
                 var mesh = result.Scene.Meshes[index];
                 Assert.Equal(groups.Length, mesh.Primitives.Count);
@@ -57,7 +64,8 @@ public sealed class DhjSceneCorpusTests(TestPaths paths)
                 {
                     var name = $"pattern_{group.Key.PatternIndex:D2}_flags_{group.Key.Material:X4}";
                     var primitive = Assert.Single(mesh.Primitives.Where(value => value.Name == name));
-                    Assert.Equal(actual.Binding.Texture + $"__mbac_flags_{group.Key.Material:X4}", result.Scene.Materials[primitive.MaterialIndex].Name);
+                    Assert.Equal(actual.Binding.Texture + $"__mbac_flags_{group.Key.Material:X4}",
+                        result.Scene.Materials[primitive.MaterialIndex].Name);
                     var corner = 0;
                     foreach (var polygon in group)
                     foreach (var vertex in polygon.Indices)
@@ -69,33 +77,51 @@ public sealed class DhjSceneCorpusTests(TestPaths paths)
                             Compare(point.Normal, normals, row.GetProperty("normalStart").GetInt32() + vertex,
                                 root.GetProperty("normalTolerance").GetDouble());
                     }
+
                     Assert.Equal(corner, primitive.Vertices.Length);
                 }
+
                 count++;
             }
-            Assert.All(result.Sky.Meshes.SelectMany(mesh => mesh.Primitives), primitive => Assert.Single(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
+
+            Assert.All(result.Sky.Meshes.SelectMany(mesh => mesh.Primitives),
+                primitive => Assert.Single(primitive.NativeMetadata.OfType<PsxSkyRenderMetadata>()));
             tracks++;
         }
-        Assert.Equal(10, tracks); Assert.Equal(1118, count);
+
+        Assert.Equal(10, tracks);
+        Assert.Equal(1118, count);
 
         byte[]? Read(string member)
         {
-            var entry = archive.GetEntry(member); if (entry == null) return null;
+            var entry = archive.GetEntry(member);
+            if (entry == null) return null;
             Assert.InRange(entry.Length, 1, 4 * 1024 * 1024);
-            using var source = entry.Open(); using var buffer = new MemoryStream(); source.CopyTo(buffer); return buffer.ToArray();
+            using var source = entry.Open();
+            using var buffer = new MemoryStream();
+            source.CopyTo(buffer);
+            return buffer.ToArray();
         }
     }
 
     private static byte[] Inflate(string value)
     {
-        using var encoded = new MemoryStream(Convert.FromBase64String(value)); using var stream = new ZLibStream(encoded, CompressionMode.Decompress);
-        using var buffer = new MemoryStream(); stream.CopyTo(buffer); return buffer.ToArray();
+        using var encoded = new MemoryStream(Convert.FromBase64String(value));
+        using var stream = new ZLibStream(encoded, CompressionMode.Decompress);
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
     }
+
     private static void Compare(Vector3 actual, byte[] bytes, int index, double tolerance)
     {
         Assert.InRange(Math.Abs(actual.X - BitConverter.ToDouble(bytes, index * 24)), 0, tolerance);
         Assert.InRange(Math.Abs(actual.Y - BitConverter.ToDouble(bytes, index * 24 + 8)), 0, tolerance);
         Assert.InRange(Math.Abs(actual.Z - BitConverter.ToDouble(bytes, index * 24 + 16)), 0, tolerance);
     }
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

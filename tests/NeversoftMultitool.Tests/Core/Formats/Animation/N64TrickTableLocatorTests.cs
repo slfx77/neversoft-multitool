@@ -1,6 +1,6 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
-using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.N64;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Animation;
@@ -99,7 +99,7 @@ public sealed class N64TrickTableLocatorTests(TestPaths paths)
                 .Single();
             var source = new FileSystemAssetSource(bundle);
 
-            Assert.Equal(root, NeversoftMultitool.Core.Formats.Mesh.N64.N64ModelCompanions
+            Assert.Equal(root, N64ModelCompanions
                 .TryFindCarveRoot(source));
             var names = N64TrickTableLocator.ForBundle(source, 218);
 
@@ -108,7 +108,7 @@ public sealed class N64TrickTableLocatorTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 

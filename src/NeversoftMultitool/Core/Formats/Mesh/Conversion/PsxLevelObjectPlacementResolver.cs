@@ -545,19 +545,6 @@ internal static class PsxLevelObjectPlacementResolver
             "0x4119" or ElseConditionalOpcode;
     }
 
-    /// <summary>
-    ///     Everything <see cref="AnalyzePlatformScript" /> learns in one walk:
-    ///     the checksum placement uses, whether it was read inside an open
-    ///     <c>C_IF_WHAT_IF</c> block, and the display-default facts the What
-    ///     If gate needs.
-    /// </summary>
-    private readonly record struct PlatformScriptFacts(
-        uint SelectedChecksum,
-        bool SelectedUnderWhatIf,
-        bool HasWhatIfConditional,
-        bool HasUnconditionalDisplayOff,
-        bool HasDisplayOnOutsideWhatIf);
-
     internal static bool TryGetLevelStem(string fileName, out string levelStem)
     {
         var stem = Path.GetFileNameWithoutExtension(fileName);
@@ -581,4 +568,17 @@ internal static class PsxLevelObjectPlacementResolver
         yield return levelStem.ToLowerInvariant() + "_t.trg";
         yield return levelStem.ToUpperInvariant() + "_T.TRG";
     }
+
+    /// <summary>
+    ///     Everything <see cref="AnalyzePlatformScript" /> learns in one walk:
+    ///     the checksum placement uses, whether it was read inside an open
+    ///     <c>C_IF_WHAT_IF</c> block, and the display-default facts the What
+    ///     If gate needs.
+    /// </summary>
+    private readonly record struct PlatformScriptFacts(
+        uint SelectedChecksum,
+        bool SelectedUnderWhatIf,
+        bool HasWhatIfConditional,
+        bool HasUnconditionalDisplayOff,
+        bool HasDisplayOnOutsideWhatIf);
 }

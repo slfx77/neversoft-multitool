@@ -6,16 +6,17 @@ using NeversoftMultitool.Core.Formats.Gba;
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>
-/// Zodiac's source-proven S3D06 model-local pose, before camera projection.
-/// Rigid parts use Q30 Rz(-C) Rx(-A) Ry(-B), followed by their translation;
-/// every part subtracts the frame's signed XYZ anchor. The fourth frame byte is opaque.
-/// This is gated to the six original payloads; ordinary GBA exports keep their own policy.
+///     Zodiac's source-proven S3D06 model-local pose, before camera projection.
+///     Rigid parts use Q30 Rz(-C) Rx(-A) Ry(-B), followed by their translation;
+///     every part subtracts the frame's signed XYZ anchor. The fourth frame byte is opaque.
+///     This is gated to the six original payloads; ordinary GBA exports keep their own policy.
 /// </summary>
 public sealed class ZodiacModelPose
 {
     public const string ArmImageSha256 = "d5dfa574470175fb48d18cba5a0239ee919498694a1321536185512739f34dc7";
     public const string QuarterWaveSha256 = "160e4a1fb7ffa203484018ea86b99c7dabba564e5a34bc253f44572a53eb302c";
     public const long One = 1L << 30;
+
     private static readonly string[] PayloadHashes =
     [
         "cb6f692b6515643585f983ff3ae8f178a42b8a5eb1963c6ced31e0f1589cf82b",
@@ -27,8 +28,8 @@ public sealed class ZodiacModelPose
     ];
 
     private static readonly int[] QuarterWave = BuildQuarterWave();
-    private readonly GbaThps4RiderModel.ModelInfo model;
     private readonly int? alternatePart;
+    private readonly GbaThps4RiderModel.ModelInfo model;
 
     private ZodiacModelPose(GbaThps4RiderModel.ModelInfo model, string payloadSha256, int? alternatePart = null)
     {
@@ -37,6 +38,10 @@ public sealed class ZodiacModelPose
         this.alternatePart = alternatePart;
     }
 
+    public string PayloadSha256 { get; }
+    public int FrameCount => model.FrameCount;
+    public int VertexCount => model.VertexCount;
+
     /// <summary>Only the audited rider's native alternate part2 uses the extra vertex block.</summary>
     internal ZodiacModelPose WithAlternatePart(int? part)
     {
@@ -44,12 +49,6 @@ public sealed class ZodiacModelPose
             throw new ArgumentOutOfRangeException(nameof(part));
         return new ZodiacModelPose(model, PayloadSha256, part);
     }
-
-    public string PayloadSha256 { get; }
-    public int FrameCount => model.FrameCount;
-    public int VertexCount => model.VertexCount;
-    public readonly record struct Anchor(sbyte X, sbyte Y, sbyte Z, byte OpaqueFourthByte);
-    public readonly record struct PointQ30(long X, long Y, long Z);
 
     /// <summary>Snapshots and independently validates the payload; unknown revisions return null.</summary>
     public static ZodiacModelPose? TryCreate(byte[] payload, CancellationToken token = default)
@@ -92,9 +91,9 @@ public sealed class ZodiacModelPose
             // Native transforms the original 24 slots even for the alternate 20-vertex
             // block. Its last four slots overlap the first frame header/body bytes;
             // no alternate face references them, and no extra geometry is invented.
-            var dx = -(int)anchor.X;
-            var dy = -(int)anchor.Y;
-            var dz = -(int)anchor.Z;
+            var dx = -anchor.X;
+            var dy = -anchor.Y;
+            var dz = -anchor.Z;
             int[]? matrix = null;
             if (part.IsStatic)
             {
@@ -104,6 +103,7 @@ public sealed class ZodiacModelPose
                 dz += unchecked((sbyte)model.Data[record + 2]);
                 matrix = RotationMatrixQ30(BinaryPrimitives.ReadUInt32LittleEndian(model.Data.AsSpan(record + 4)));
             }
+
             for (var vertex = 0; vertex < part.VertexCount; vertex++)
             {
                 var offset = vertices + vertex * 3;
@@ -117,24 +117,34 @@ public sealed class ZodiacModelPose
                         matrix[6] * (long)x + matrix[7] * (long)y + matrix[8] * (long)z + dz * One);
             }
         }
+
         return output;
     }
 
     /// <summary>Unprojected source model axes and units; no viewport or rasterizer rounding.</summary>
-    public Vector3[] ReadFrame(int frame, CancellationToken token = default) =>
-        ReadFrameQ30(frame, token).Select(static p => new Vector3((float)(p.X / (double)One),
+    public Vector3[] ReadFrame(int frame, CancellationToken token = default)
+    {
+        return ReadFrameQ30(frame, token).Select(static p => new Vector3((float)(p.X / (double)One),
             (float)(p.Y / (double)One), (float)(p.Z / (double)One))).ToArray();
+    }
 
     /// <summary>The existing rider GLB convention: scale 2, (x,z,-y), preserving chirality.</summary>
-    internal Vector3[] ReadGlbFrame(int frame, CancellationToken token = default) =>
-        ReadFrameQ30(frame, token).Select(static p => new Vector3((float)(2 * p.X / (double)One),
+    internal Vector3[] ReadGlbFrame(int frame, CancellationToken token = default)
+    {
+        return ReadFrameQ30(frame, token).Select(static p => new Vector3((float)(2 * p.X / (double)One),
             (float)(2 * p.Z / (double)One), (float)(-2 * p.Y / (double)One))).ToArray();
+    }
 
     internal static int[] RotationMatrixQ30(uint packed)
     {
         if ((packed & 0xC0000000) != 0)
             throw new InvalidDataException("Zodiac rotation has reserved upper bits set");
-        static int Signed10(uint value) => ((int)(value & 1023) ^ 512) - 512;
+
+        static int Signed10(uint value)
+        {
+            return ((int)(value & 1023) ^ 512) - 512;
+        }
+
         var a = Signed10(packed) * 4;
         var b = Signed10(packed >> 10) * 4;
         var c = Signed10(packed >> 20) * 4;
@@ -178,6 +188,7 @@ public sealed class ZodiacModelPose
             table[i] = (int)Math.Floor(Math.Sin(i * Math.PI / 2048) * One);
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(i * sizeof(int)), table[i]);
         }
+
         // This formula matches every stored value in the audited ARM revision.
         // Verify runtime math portability before applying any source rotation.
         if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != QuarterWaveSha256)
@@ -191,4 +202,8 @@ public sealed class ZodiacModelPose
             throw new ArgumentOutOfRangeException(nameof(frame));
         return model.PoseOffset + frame * model.FrameStride;
     }
+
+    public readonly record struct Anchor(sbyte X, sbyte Y, sbyte Z, byte OpaqueFourthByte);
+
+    public readonly record struct PointQ30(long X, long Y, long Z);
 }

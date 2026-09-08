@@ -8,13 +8,20 @@ public sealed class PgSceneSource
 {
     private PgSceneSource(string packageSha256, PgSceneSourceProfile profile, PgSceneData data,
         IReadOnlyList<PgSceneSourceResource> resources)
-    { PackageSha256 = packageSha256; Profile = profile; Data = data; Resources = resources; }
+    {
+        PackageSha256 = packageSha256;
+        Profile = profile;
+        Data = data;
+        Resources = resources;
+    }
 
     public string PackageSha256 { get; }
     public PgSceneSourceProfile Profile { get; }
     public PgSceneData Data { get; }
     public IReadOnlyList<PgSceneSourceResource> Resources { get; }
-    public bool IsKnownOriginalPackage => Profile.OriginalPackageSha256s.Contains(PackageSha256, StringComparer.Ordinal);
+
+    public bool IsKnownOriginalPackage =>
+        Profile.OriginalPackageSha256s.Contains(PackageSha256, StringComparer.Ordinal);
 
     public static PgSceneSource Read(string path, CancellationToken token = default)
     {
@@ -32,6 +39,7 @@ public sealed class PgSceneSource
             if (read == 0) throw Invalid("Original JAR ended during its bounded read");
             cursor += read;
         }
+
         var packageHash = Hash(bytes);
         using var jar = JarArchiveFileSystem.Open(bytes, path, path, 0, null);
         if (jar.Entries.Count > 4096) throw Invalid("Original JAR exceeds the entry budget");
@@ -43,8 +51,10 @@ public sealed class PgSceneSource
             if (!entry.FullName.EndsWith(".class", StringComparison.Ordinal)) continue;
             if (classes.Count >= 64 || entry.Size > 2 * 1024 * 1024 || (classBytes += entry.Size) > 8 * 1024 * 1024)
                 throw Invalid("Class inventory exceeds supported count or byte bounds");
-            if (!classes.TryAdd(entry.FullName, Hash(jar.ReadEntry(entry)))) throw Invalid("Original class path is duplicated");
+            if (!classes.TryAdd(entry.FullName, Hash(jar.ReadEntry(entry))))
+                throw Invalid("Original class path is duplicated");
         }
+
         var profile = PgSceneSourceProfiles.Find(classes);
         var resources = new Dictionary<int, byte[]>();
         var provenance = new Dictionary<int, PgSceneSourceResource>();
@@ -52,8 +62,10 @@ public sealed class PgSceneSource
         foreach (var entry in jar.Entries)
         {
             token.ThrowIfCancellationRequested();
-            if (!entry.Name.StartsWith("res", StringComparison.Ordinal) || !entry.Name.EndsWith(".raw", StringComparison.Ordinal) ||
-                entry.Name.Length < 7 || entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9')) continue;
+            if (!entry.Name.StartsWith("res", StringComparison.Ordinal) ||
+                !entry.Name.EndsWith(".raw", StringComparison.Ordinal) ||
+                entry.Name.Length < 7 ||
+                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9')) continue;
             if (entry.Size > 16 * 1024 * 1024 || (archiveBytes += entry.Size) > 16 * 1024 * 1024)
                 throw Invalid("Nested archives exceed the byte budget");
             using var archive = jar.TryOpenNested(entry);
@@ -61,21 +73,30 @@ public sealed class PgSceneSource
             foreach (var resource in archive.Entries)
             {
                 token.ThrowIfCancellationRequested();
-                if (resource.Name.Length < 12 || !int.TryParse(resource.Name.AsSpan(9, 3), out var id) || id is < 0 or > 255 ||
+                if (resource.Name.Length < 12 || !int.TryParse(resource.Name.AsSpan(9, 3), out var id) ||
+                    id is < 0 or > 255 ||
                     resources.ContainsKey(id)) throw Invalid("Resource IDs are invalid or duplicated");
                 if (resource.Size > 2 * 1024 * 1024 || (retainedBytes += resource.Size) > 16 * 1024 * 1024)
                     throw Invalid("Resources exceed the retained byte budget");
                 var raw = archive.ReadEntry(resource);
                 resources.Add(id, raw);
-                provenance.Add(id, new(id, entry.FullName, resource.Offset, raw.Length, Hash(raw)));
+                provenance.Add(id,
+                    new PgSceneSourceResource(id, entry.FullName, resource.Offset, raw.Length, Hash(raw)));
             }
         }
+
         var data = PgSceneData.Parse(resources, profile.Bindings, token);
-        return new(packageHash, profile, data, data.Resources.Select(resource => provenance[resource.ResourceId]).ToArray());
+        return new PgSceneSource(packageHash, profile, data,
+            data.Resources.Select(resource => provenance[resource.ResourceId]).ToArray());
     }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-    private static InvalidDataException Invalid(string message) => new("PG scene: " + message + ".");
-}
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 
-public sealed record PgSceneSourceResource(int ResourceId, string Archive, long ArchiveOffset, int Length, string Sha256);
+    private static InvalidDataException Invalid(string message)
+    {
+        return new InvalidDataException("PG scene: " + message + ".");
+    }
+}

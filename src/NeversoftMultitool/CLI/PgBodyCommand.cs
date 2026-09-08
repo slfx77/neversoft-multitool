@@ -1,6 +1,5 @@
 using System.CommandLine;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Mobile;
 using Spectre.Console;
@@ -17,9 +16,12 @@ public static class PgBodyCommand
             DefaultValueFactory = _ => "TestOutput/pg-body",
             Description = "Original body resources, joint/clip/order metadata, atlases and cropped cells"
         };
-        var command = new Command("pg-body", "Export Proving Ground J2ME rider sprites, packed poses and authored clips");
-        command.Arguments.Add(input); command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token)));
+        var command = new Command("pg-body",
+            "Export Proving Ground J2ME rider sprites, packed poses and authored clips");
+        command.Arguments.Add(input);
+        command.Options.Add(output);
+        command.SetAction((result, token) =>
+            Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, token)));
         return command;
     }
 
@@ -35,14 +37,27 @@ public static class PgBodyCommand
             {
                 token.ThrowIfCancellationRequested();
                 var directory = Path.Combine(output, "images", $"part_{atlas.Part:D2}", $"variant_{atlas.Variant:D2}");
-                if (atlas.EncodedLength != 0) images.Add((Path.Combine(directory, "atlas.png"), atlas.Width, atlas.Height, atlas.Pixels));
-                images.AddRange(atlas.Cells.Select(cell => (Path.Combine(directory, $"cell_{cell.Index:D2}.png"), cell.Width, cell.Height, cell.Pixels)));
+                if (atlas.EncodedLength != 0)
+                    images.Add((Path.Combine(directory, "atlas.png"), atlas.Width, atlas.Height, atlas.Pixels));
+                images.AddRange(atlas.Cells.Select(cell => (Path.Combine(directory, $"cell_{cell.Index:D2}.png"),
+                    cell.Width, cell.Height, cell.Pixels)));
             }
+
             var resources = file.Data.Resources.Select(resource => (Resource: resource,
                 Path: Path.Combine(output, "resources", $"resource_{resource.ResourceId:D3}.bin"))).ToArray();
             var manifestPath = Path.Combine(output, "body.json");
-            foreach (var image in images) { token.ThrowIfCancellationRequested(); sources.RejectAliases(image.Path); }
-            foreach (var resource in resources) { token.ThrowIfCancellationRequested(); sources.RejectAliases(resource.Path); }
+            foreach (var image in images)
+            {
+                token.ThrowIfCancellationRequested();
+                sources.RejectAliases(image.Path);
+            }
+
+            foreach (var resource in resources)
+            {
+                token.ThrowIfCancellationRequested();
+                sources.RejectAliases(resource.Path);
+            }
+
             sources.RejectAliases(manifestPath);
             var manifest = new PgBodyManifest(1, Path.GetFullPath(input), file.Data.Package, file.Profile!, file.Data,
             [
@@ -53,18 +68,27 @@ public static class PgBodyCommand
                 "Archive offsets are absolute within the named resource member. Other offsets are relative to their original resource."
             ]);
             var json = JsonSerializer.SerializeToUtf8Bytes(manifest, PgBodyJsonContext.Default.PgBodyManifest);
-            if (json.Length > 64 * 1024 * 1024) throw new InvalidDataException("PG body manifest exceeds the output byte budget.");
+            if (json.Length > 64 * 1024 * 1024)
+                throw new InvalidDataException("PG body manifest exceeds the output byte budget.");
             token.ThrowIfCancellationRequested();
             foreach (var resource in resources)
-                SourceSafeOutputFile.WriteTransactionally(resource.Path, sources, path => File.WriteAllBytes(path, resource.Resource.Bytes), token);
+                SourceSafeOutputFile.WriteTransactionally(resource.Path, sources,
+                    path => File.WriteAllBytes(path, resource.Resource.Bytes), token);
             foreach (var image in images)
-                SourceSafeOutputFile.WriteTransactionally(image.Path, sources, path => ImageWriter.WritePng(path, image.Width, image.Height, image.Pixels), token);
-            SourceSafeOutputFile.WriteTransactionally(manifestPath, sources, path => File.WriteAllBytes(path, json), token);
-            AnsiConsole.MarkupLine($"Exported [green]{file.Data.Poses.Count}[/] PG poses, [green]{file.Data.Clips.Count}[/] clips, [green]{file.Data.Atlases.Count}[/] atlases and [green]{file.Data.Atlases.Sum(atlas => atlas.Cells.Count)}[/] cells.");
+                SourceSafeOutputFile.WriteTransactionally(image.Path, sources,
+                    path => ImageWriter.WritePng(path, image.Width, image.Height, image.Pixels), token);
+            SourceSafeOutputFile.WriteTransactionally(manifestPath, sources, path => File.WriteAllBytes(path, json),
+                token);
+            AnsiConsole.MarkupLine(
+                $"Exported [green]{file.Data.Poses.Count}[/] PG poses, [green]{file.Data.Clips.Count}[/] clips, [green]{file.Data.Atlases.Count}[/] atlases and [green]{file.Data.Atlases.Sum(atlas => atlas.Cells.Count)}[/] cells.");
             return 0;
         }
-        catch (OperationCanceledException) { return 1; }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or ArgumentException or OverflowException)
+        catch (OperationCanceledException)
+        {
+            return 1;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                       or NotSupportedException or ArgumentException or OverflowException)
         {
             AnsiConsole.MarkupLine($"[red]PG body export failed:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -74,19 +98,20 @@ public static class PgBodyCommand
     private static SourceSafeOutputFile.PreparedSources PrepareSources(string input, CancellationToken token)
     {
         var fullInput = Path.GetFullPath(input);
-        var originals = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal) { fullInput };
+        var originals =
+            new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+                { fullInput };
         long bytes = 0;
-        foreach (var path in Directory.EnumerateFiles(Path.GetDirectoryName(fullInput)!, "*", SearchOption.TopDirectoryOnly))
+        foreach (var path in Directory.EnumerateFiles(Path.GetDirectoryName(fullInput)!, "*",
+                     SearchOption.TopDirectoryOnly))
         {
-            token.ThrowIfCancellationRequested(); originals.Add(path); bytes = checked(bytes + new FileInfo(path).Length);
-            if (originals.Count > 4096 || bytes > 256L * 1024 * 1024) throw new InvalidDataException("Adjacent PG source inventory exceeds its count or byte budget.");
+            token.ThrowIfCancellationRequested();
+            originals.Add(path);
+            bytes = checked(bytes + new FileInfo(path).Length);
+            if (originals.Count > 4096 || bytes > 256L * 1024 * 1024)
+                throw new InvalidDataException("Adjacent PG source inventory exceeds its count or byte budget.");
         }
+
         return SourceSafeOutputFile.PrepareSources(originals, token);
     }
 }
-
-internal sealed record PgBodyManifest(int SchemaVersion, string Source, string SourceSha256, PgBodySourceProfile Profile, PgBodyData Data, IReadOnlyList<string> Limitations);
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(PgBodyManifest))]
-[JsonSerializable(typeof(PgBodyData))]
-internal sealed partial class PgBodyJsonContext : JsonSerializerContext;

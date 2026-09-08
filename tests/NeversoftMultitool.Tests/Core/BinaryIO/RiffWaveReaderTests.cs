@@ -138,7 +138,7 @@ public class RiffWaveReaderTests
     {
         // Every THUG2 PC .snd declares roughly 4x its real length, because the
         // field holds the DECODED size. The walk must ignore it.
-        var wave = BuildWave([("fmt ", Fmt(1, 1, 44100, 2, 16)), ("data", new byte[100])], riffSize: 999999);
+        var wave = BuildWave([("fmt ", Fmt(1, 1, 44100, 2, 16)), ("data", new byte[100])], 999999);
 
         Assert.True(RiffWaveReader.TryRead(wave, out var info));
         Assert.Equal(100, info.DataLength);

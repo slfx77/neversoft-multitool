@@ -1,10 +1,10 @@
 namespace NeversoftMultitool.Core;
 
 /// <summary>
-/// Owns completed, unpublished resources until a consumer claims them or the
-/// producer/lifetime cancels. Construct only after all producer reads finish.
-/// A successful claim transfers cleanup responsibility to the consumer; later
-/// cancellation must not dispose resources that consumer may still be using.
+///     Owns completed, unpublished resources until a consumer claims them or the
+///     producer/lifetime cancels. Construct only after all producer reads finish.
+///     A successful claim transfers cleanup responsibility to the consumer; later
+///     cancellation must not dispose resources that consumer may still be using.
 /// </summary>
 internal sealed class PendingResourcePublication : IDisposable
 {
@@ -12,8 +12,8 @@ internal sealed class PendingResourcePublication : IDisposable
     private const int Published = 1;
     private const int Discarded = 2;
     private Action? _discard;
-    private Action? _unregisterCancellation;
     private int _state;
+    private Action? _unregisterCancellation;
 
     public PendingResourcePublication(Action discard, CancellationToken cancellationToken)
     {
@@ -28,16 +28,6 @@ internal sealed class PendingResourcePublication : IDisposable
         // concurrently before the returned registration is assigned above.
         if (Volatile.Read(ref _state) != Pending)
             UnregisterCancellation();
-    }
-
-    /// <summary>Exactly one claimant can acquire the resources; cancelled/discarded work cannot publish.</summary>
-    public bool TryPublish()
-    {
-        if (Interlocked.CompareExchange(ref _state, Published, Pending) != Pending)
-            return false;
-        Interlocked.Exchange(ref _discard, null);
-        UnregisterCancellation();
-        return true;
     }
 
     /// <summary>Discards only unpublished resources, at most once. The callback should not throw.</summary>
@@ -56,5 +46,18 @@ internal sealed class PendingResourcePublication : IDisposable
         }
     }
 
-    private void UnregisterCancellation() => Interlocked.Exchange(ref _unregisterCancellation, null)?.Invoke();
+    /// <summary>Exactly one claimant can acquire the resources; cancelled/discarded work cannot publish.</summary>
+    public bool TryPublish()
+    {
+        if (Interlocked.CompareExchange(ref _state, Published, Pending) != Pending)
+            return false;
+        Interlocked.Exchange(ref _discard, null);
+        UnregisterCancellation();
+        return true;
+    }
+
+    private void UnregisterCancellation()
+    {
+        Interlocked.Exchange(ref _unregisterCancellation, null)?.Invoke();
+    }
 }

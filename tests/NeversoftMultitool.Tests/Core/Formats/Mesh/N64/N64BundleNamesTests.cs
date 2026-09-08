@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Mesh.N64;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.N64;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.N64;
@@ -119,7 +120,7 @@ public sealed class N64BundleNamesTests(TestPaths paths)
     [Fact]
     public void TryResolve_NeverInventsAPrefixThatIsNotItselfACandidate()
     {
-        foreach (var key in new ulong[] { 0xFEA7ED5AFFEE27DF, 0xF777611E317A2538 })
+        foreach (var key in new[] { 0xFEA7ED5AFFEE27DF, 0xF777611E317A2538 })
         {
             var resolved = N64BundleNames.TryResolve(key);
             if (resolved != null)
@@ -169,23 +170,26 @@ public sealed class N64BundleNamesTests(TestPaths paths)
         Assert.Null(N64BundleNames.TryResolveShell(new byte[64]));
     }
 
-    public static TheoryData<string, string, int, int> RomCoverage() => new()
+    public static TheoryData<string, string, int, int> RomCoverage()
     {
-        // ROM build, file, minimum resolved, parsed shells.
-        // Measured 2026-08-07. "Resolved" counts only names that are TRUE of the
-        // content — 433 of 450 bundles match some PS1 file, but 104 of those
-        // matches are shared-rig characters no content key can separate.
-        // THPS3 re-measured 2026-08-23 at 59 (was 63): adding the port's
-        // two-player banks to the dictionary made two keys AMBIGUOUS, so they
-        // now decline. That is the point of the amendment — the four names
-        // those keys used to hand out were wrong, and the boot table states
-        // them correctly instead. A lower content floor here is the fix, not a
-        // regression.
-        { "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)", "Tony Hawk's Pro Skater (USA).z64", 59, 65 },
-        { "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)", "Tony Hawk's Pro Skater 2 (USA).z64", 78, 116 },
-        { "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)", "Tony Hawk's Pro Skater 3 (USA).z64", 59, 87 },
-        { "Spider-Man (2000-11-21, N64 - Final)", "Spider-Man (USA).z64", 129, 182 }
-    };
+        return new TheoryData<string, string, int, int>
+        {
+            // ROM build, file, minimum resolved, parsed shells.
+            // Measured 2026-08-07. "Resolved" counts only names that are TRUE of the
+            // content — 433 of 450 bundles match some PS1 file, but 104 of those
+            // matches are shared-rig characters no content key can separate.
+            // THPS3 re-measured 2026-08-23 at 59 (was 63): adding the port's
+            // two-player banks to the dictionary made two keys AMBIGUOUS, so they
+            // now decline. That is the point of the amendment — the four names
+            // those keys used to hand out were wrong, and the boot table states
+            // them correctly instead. A lower content floor here is the fix, not a
+            // regression.
+            { "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)", "Tony Hawk's Pro Skater (USA).z64", 59, 65 },
+            { "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)", "Tony Hawk's Pro Skater 2 (USA).z64", 78, 116 },
+            { "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)", "Tony Hawk's Pro Skater 3 (USA).z64", 59, 87 },
+            { "Spider-Man (2000-11-21, N64 - Final)", "Spider-Man (USA).z64", 129, 182 }
+        };
+    }
 
     /// <summary>
     ///     Coverage against the real carts. These are floors, not equalities: a
@@ -226,7 +230,7 @@ public sealed class N64BundleNamesTests(TestPaths paths)
 
     private static bool PsxN64ShellFileHasContent(byte[] data)
     {
-        var shell = NeversoftMultitool.Core.Formats.Mesh.Psx.PsxN64ShellFile.Parse(data);
+        var shell = PsxN64ShellFile.Parse(data);
         return shell is { MeshNameHashes.Length: > 0 };
     }
 }

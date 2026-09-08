@@ -16,12 +16,13 @@ public sealed class Vid1YuvToRgbTests
         var rgb = new byte[4];
         var bgra = new byte[4];
 
-        var allocatingException = Assert.Throws<ArgumentOutOfRangeException>(
-            () => Vid1YuvToRgb.Convert([], [], [], width, height));
-        var rgbException = Assert.Throws<ArgumentOutOfRangeException>(
-            () => Vid1YuvToRgb.ConvertToRgb([], [], [], width, height, rgb));
-        var bgraException = Assert.Throws<ArgumentOutOfRangeException>(
-            () => Vid1YuvToRgb.ConvertToBgra([], [], [], width, height, bgra));
+        var allocatingException =
+            Assert.Throws<ArgumentOutOfRangeException>(() => Vid1YuvToRgb.Convert([], [], [], width, height));
+        var rgbException =
+            Assert.Throws<ArgumentOutOfRangeException>(() => Vid1YuvToRgb.ConvertToRgb([], [], [], width, height, rgb));
+        var bgraException =
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                Vid1YuvToRgb.ConvertToBgra([], [], [], width, height, bgra));
 
         Assert.Equal(expectedParameter, allocatingException.ParamName);
         Assert.Equal(expectedParameter, rgbException.ParamName);

@@ -11,7 +11,7 @@ public sealed class Ps2GeomRenderSemanticsTests
     {
         var overlay = MakeLeaf(12, 0x44);
         var wear = MakeLeaf(6, 0x44);
-        var baseLayer = MakeLeaf(5, 0x0A);
+        var baseLayer = MakeLeaf(5);
 
         var ordered = Ps2GeomRenderSemantics.OrderWorldzoneLeavesForDraw([overlay, wear, baseLayer]);
 
@@ -49,7 +49,7 @@ public sealed class Ps2GeomRenderSemanticsTests
     public void ClassifyWorldzoneAlphaMode_DoesNotMaskFramebufferOnlyAlphaTestFailure()
     {
         var framebufferOnlyFailure = MakeLeaf(alpha: 0x0A, test: MakeTest(6, 32, 1));
-        var keepFailure = MakeLeaf(alpha: 0x0A, test: MakeTest(6, 32, 0));
+        var keepFailure = MakeLeaf(alpha: 0x0A, test: MakeTest(6, 32));
 
         Assert.Equal("OPAQUE", Ps2GeomRenderSemantics.ClassifyWorldzoneAlphaMode(framebufferOnlyFailure));
         Assert.Equal("MASK", Ps2GeomRenderSemantics.ClassifyWorldzoneAlphaMode(keepFailure));

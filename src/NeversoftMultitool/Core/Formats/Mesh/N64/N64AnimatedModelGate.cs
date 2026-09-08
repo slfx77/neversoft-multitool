@@ -19,7 +19,7 @@ internal static class N64AnimatedModelGate
         PsxMeshFile shell,
         IReadOnlyList<N64RenderBankFile.N64RenderMesh> meshes)
     {
-        return TryOpen(shellData, shell, renderBankData: null, renderBankId: null, meshes);
+        return TryOpen(shellData, shell, null, null, meshes);
     }
 
     public static N64AnimatedModelPlan? TryOpen(
@@ -102,7 +102,7 @@ internal static class N64AnimatedModelGate
         IReadOnlyList<N64RenderBankFile.N64RenderMesh> meshes,
         out N64GeometryBindingPlan bindingPlan)
     {
-        return TryCreateBindingPlan(shell, meshes, profile: null, out bindingPlan);
+        return TryCreateBindingPlan(shell, meshes, null, out bindingPlan);
     }
 
     private static bool TryCreateBindingPlan(
@@ -258,7 +258,3 @@ internal static class N64AnimatedModelGate
         return true;
     }
 }
-
-internal sealed record N64AnimatedModelPlan(
-    N64CompressedAnimationBank Animations,
-    N64GeometryBindingPlan Geometry);

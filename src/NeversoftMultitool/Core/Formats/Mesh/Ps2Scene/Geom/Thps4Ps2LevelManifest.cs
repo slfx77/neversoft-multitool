@@ -14,18 +14,8 @@ internal static partial class Thps4Ps2LevelManifest
 {
     private const string SceneSuffix = ".geom.ps2";
 
-    internal sealed record Entry(
-        string StructureName,
-        string LevelName,
-        string? SkyName,
-        string? OuterShellName);
-
-    internal sealed record Resolved(
-        Entry ManifestEntry,
-        string ManifestPath,
-        string LevelScenePath,
-        string? SkyScenePath,
-        string? OuterShellScenePath);
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     /// <summary>
     ///     Resolves only the canonical loose runtime layout beneath one
@@ -103,8 +93,8 @@ internal static partial class Thps4Ps2LevelManifest
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or InvalidDataException or ArgumentException
-                                   or NotSupportedException or OverflowException)
+                                       or InvalidDataException or ArgumentException
+                                       or NotSupportedException or OverflowException)
         {
             return false;
         }
@@ -158,16 +148,20 @@ internal static partial class Thps4Ps2LevelManifest
     private static string? FindUniqueChildDirectory(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPath(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPath(
             Directory.EnumerateDirectories(directory), name, cancellationToken);
+    }
 
     private static string? FindUniqueChildFile(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPath(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPath(
             Directory.EnumerateFiles(directory), name, cancellationToken);
+    }
 
     /// <summary>
     ///     Selects one exact case-insensitive owner from an already bounded
@@ -189,6 +183,7 @@ internal static partial class Thps4Ps2LevelManifest
             if (matches.Count == 2)
                 break;
         }
+
         return matches.Count == 1 ? matches[0] : null;
     }
 
@@ -205,14 +200,28 @@ internal static partial class Thps4Ps2LevelManifest
         return IsIdentifier(stem);
     }
 
-    private static bool IsIdentifier(string value) =>
-        !string.IsNullOrWhiteSpace(value)
-        && value.Length <= 128
-        && value.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
+    private static bool IsIdentifier(string value)
+    {
+        return !string.IsNullOrWhiteSpace(value)
+               && value.Length <= 128
+               && value.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
+    }
 
-    private static bool PathsEqual(string left, string right) =>
-        string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), PathComparison);
+    private static bool PathsEqual(string left, string right)
+    {
+        return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), PathComparison);
+    }
 
-    private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    internal sealed record Entry(
+        string StructureName,
+        string LevelName,
+        string? SkyName,
+        string? OuterShellName);
+
+    internal sealed record Resolved(
+        Entry ManifestEntry,
+        string ManifestPath,
+        string LevelScenePath,
+        string? SkyScenePath,
+        string? OuterShellScenePath);
 }

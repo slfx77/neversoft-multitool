@@ -188,9 +188,13 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
             case "nonzero-name-padding": package[47] = 1; break;
             case "nonzero-data-padding": package[^1] = 1; break;
             case "truncated-data-padding":
-                package = package[..^1]; Put32(package, 0, package.Length); break;
+                package = package[..^1];
+                Put32(package, 0, package.Length);
+                break;
             case "extra-container-bytes":
-                package = [.. package, 0, 0, 0, 0]; Put32(package, 0, package.Length); break;
+                package = [.. package, 0, 0, 0, 0];
+                Put32(package, 0, package.Length);
+                break;
             default: throw new ArgumentOutOfRangeException(nameof(mutation));
         }
 
@@ -221,7 +225,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        byte[] package = malformed ? [] : Package([1, 42], 1);
+        var package = malformed ? [] : Package([1, 42], 1);
 
         var error = Assert.Throws<OperationCanceledException>(() =>
             Thps4Ps2CollisionPackage.Read(package, Entry, cancellation.Token));
@@ -232,8 +236,10 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
     [Fact]
     public void Read_SmallShippingEditorShellMatchesIndependentlyDecodedPayloadHash()
     {
-        var packagePath = paths.SampleBuildsDir == null ? null : Path.Combine(
-            paths.SampleBuildsDir, Build, "SKATE4", "pre", "sk4ed2_shellcol.pre");
+        var packagePath = paths.SampleBuildsDir == null
+            ? null
+            : Path.Combine(
+                paths.SampleBuildsDir, Build, "SKATE4", "pre", "sk4ed2_shellcol.pre");
         Assert.SkipWhen(packagePath == null || !File.Exists(packagePath),
             "The exact THPS4 PS2 small collision PRE witness is unavailable");
         var package = File.ReadAllBytes(packagePath!);
@@ -276,12 +282,17 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
             for (var index = 0; index < length; index++)
                 compressed.Add(bytes[offset + index]);
         }
+
         return compressed.ToArray();
     }
 
-    private static void Put32(byte[] bytes, int offset, int value) =>
+    private static void Put32(byte[] bytes, int offset, int value)
+    {
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(offset), value);
+    }
 
-    private static void Put16(byte[] bytes, int offset, short value) =>
+    private static void Put16(byte[] bytes, int offset, short value)
+    {
         BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(offset), value);
+    }
 }

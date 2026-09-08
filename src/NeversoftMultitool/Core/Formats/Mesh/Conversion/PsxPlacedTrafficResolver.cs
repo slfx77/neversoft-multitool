@@ -350,20 +350,3 @@ internal static class PsxPlacedTrafficResolver
         return (angle & 0x0fff) * (2f * MathF.PI / PsxAngleUnitsPerRevolution);
     }
 }
-
-/// <summary>A parsed, decoded traffic model shared by every placement of it.</summary>
-internal sealed record PsxPlacedTrafficSource(
-    string CompanionName,
-    byte[] Bytes,
-    PsxMeshFile MeshFile,
-    PsxAnimFile AnimationFile,
-    PsxAnimation Animation);
-
-/// <summary>A traffic CSuper instance at its authored road spawn position.</summary>
-internal sealed record PsxPlacedTrafficPlacement(
-    int TriggerNodeIndex,
-    int RoadNodeIndex,
-    int SubType,
-    bool InitiallyCreated,
-    Matrix4x4 RootTransform,
-    PsxPlacedTrafficSource Source);

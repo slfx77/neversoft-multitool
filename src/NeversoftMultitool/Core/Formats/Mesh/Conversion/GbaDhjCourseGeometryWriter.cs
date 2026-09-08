@@ -92,18 +92,20 @@ internal static class GbaDhjCourseGeometryWriter
     ///     Append the course's placed-object bank as its own root node of small
     ///     octahedral markers, one per record, at the record's authored world
     ///     position and grouped into one primitive per raw type byte.
-    ///
-    ///     <para>The markers are a viewer aid: the format stores a point and a
-    ///     type, not geometry, and the meshes the type ids select have not been
-    ///     located. They are therefore emitted as a separate node
-    ///     (<see cref="PlacedObjectNodeSuffix" />) instead of being merged into
-    ///     the course mesh, which leaves every authored course primitive exactly
-    ///     as it was before this node existed.</para>
-    ///
-    ///     <para>Primitives and materials are named by the raw type id, because
-    ///     what an id denotes is not decoded. The per-type colour is a
-    ///     deterministic function of that id so one type reads the same across
-    ///     every course; it carries no meaning of its own.</para>
+    ///     <para>
+    ///         The markers are a viewer aid: the format stores a point and a
+    ///         type, not geometry, and the meshes the type ids select have not been
+    ///         located. They are therefore emitted as a separate node
+    ///         (<see cref="PlacedObjectNodeSuffix" />) instead of being merged into
+    ///         the course mesh, which leaves every authored course primitive exactly
+    ///         as it was before this node existed.
+    ///     </para>
+    ///     <para>
+    ///         Primitives and materials are named by the raw type id, because
+    ///         what an id denotes is not decoded. The per-type colour is a
+    ///         deterministic function of that id so one type reads the same across
+    ///         every course; it carries no meaning of its own.
+    ///     </para>
     /// </summary>
     private static void AddPlacedObjectMarkers(
         ReadOnlySpan<byte> rom,
@@ -187,27 +189,36 @@ internal static class GbaDhjCourseGeometryWriter
             });
             AddPairedEdgeProxy(rom, course, mesh, roadMaterial);
         }
+
         AddCollisionRibbons(rom, course, mesh, lineMaterial);
         ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
         return document;
     }
 
-    internal static Vector3 ToGlb(GbaDhjCourse.Vertex vertex) =>
-        new(vertex.X * Scale, vertex.Y * Scale, -vertex.Z * Scale);
+    internal static Vector3 ToGlb(GbaDhjCourse.Vertex vertex)
+    {
+        return new Vector3(vertex.X * Scale, vertex.Y * Scale, -vertex.Z * Scale);
+    }
 
-    internal static Vector3 ToGlb(GbaDhjCourse.EdgePoint point) =>
-        new(point.X * Scale, point.Y * Scale, -point.Z * Scale);
+    internal static Vector3 ToGlb(GbaDhjCourse.EdgePoint point)
+    {
+        return new Vector3(point.X * Scale, point.Y * Scale, -point.Z * Scale);
+    }
 
-    internal static Vector3 ToGlb(GbaDhjCourse.CollisionPoint point) =>
-        new(point.X * Scale, point.Y * Scale, -point.Z * Scale);
+    internal static Vector3 ToGlb(GbaDhjCourse.CollisionPoint point)
+    {
+        return new Vector3(point.X * Scale, point.Y * Scale, -point.Z * Scale);
+    }
 
     /// <summary>
     ///     Placed objects are stored in the vertex bank's own space and axis
     ///     order, so they take the identical conversion the course mesh takes.
     /// </summary>
-    internal static Vector3 ToGlb(GbaDhjCourse.PlacedObject placed) =>
-        new(placed.X * Scale, placed.Y * Scale, -placed.Z * Scale);
+    internal static Vector3 ToGlb(GbaDhjCourse.PlacedObject placed)
+    {
+        return new Vector3(placed.X * Scale, placed.Y * Scale, -placed.Z * Scale);
+    }
 
     /// <summary>
     ///     Eight-triangle octahedron centred on the record's authored point. It
@@ -259,7 +270,7 @@ internal static class GbaDhjCourseGeometryWriter
     /// </summary>
     private static Vector4 TypeMarkerColour(byte type)
     {
-        var hue = (float)((type * 0.6180339887498949) % 1.0);
+        var hue = (float)(type * 0.6180339887498949 % 1.0);
         var sector = hue * 6f;
         var index = (int)MathF.Floor(sector) % 6;
         var fraction = sector - MathF.Floor(sector);
@@ -452,8 +463,10 @@ internal static class GbaDhjCourseGeometryWriter
         return normal.LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(normal);
     }
 
-    private static Vector2 Uv(ushort packed, int divisor) =>
-        new((packed & 0xFF) / (float)divisor, (packed >> 8) / (float)divisor);
+    private static Vector2 Uv(ushort packed, int divisor)
+    {
+        return new Vector2((packed & 0xFF) / (float)divisor, (packed >> 8) / (float)divisor);
+    }
 
     private readonly record struct FaceMaterialKey(bool Flat, int Index);
 }

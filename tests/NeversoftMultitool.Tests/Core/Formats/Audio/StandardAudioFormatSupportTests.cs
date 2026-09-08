@@ -43,7 +43,7 @@ public sealed class StandardAudioFormatSupportTests
 
         Assert.NotNull(probe);
         Assert.NotNull(probe.Value.DurationSeconds);
-        Assert.Equal(1d, probe.Value.DurationSeconds.Value, precision: 9);
+        Assert.Equal(1d, probe.Value.DurationSeconds.Value, 9);
 
         BinaryPrimitives.WriteUInt32LittleEndian(
             wave.AsSpan(40, 4),
@@ -86,30 +86,30 @@ public sealed class StandardAudioFormatSupportTests
     [Fact]
     public void ProbeWindowsMediaAudio_DistinguishesAudioFromVideoOnlyAsf()
     {
-        var probe = StandardAudioFormatSupport.ProbeWindowsMediaAudio(BuildAsf(audioStream: true));
+        var probe = StandardAudioFormatSupport.ProbeWindowsMediaAudio(BuildAsf(true));
 
         Assert.NotNull(probe);
         Assert.NotNull(probe.Value.DurationSeconds);
-        Assert.Equal(2d, probe.Value.DurationSeconds.Value, precision: 9);
-        Assert.Null(StandardAudioFormatSupport.ProbeWindowsMediaAudio(BuildAsf(audioStream: false)));
+        Assert.Equal(2d, probe.Value.DurationSeconds.Value, 9);
+        Assert.Null(StandardAudioFormatSupport.ProbeWindowsMediaAudio(BuildAsf(false)));
         Assert.Null(StandardAudioFormatSupport.ProbeWindowsMediaAudio(AsfHeaderObjectGuid));
     }
 
     [Fact]
     public void AudioDurationProbe_DispatchesStandardWaveAndWma()
     {
-        Assert.Equal(1d, AudioDurationProbe.Probe("WAV", BuildWave())!.Value, precision: 9);
+        Assert.Equal(1d, AudioDurationProbe.Probe("WAV", BuildWave())!.Value, 9);
         Assert.Equal(
             2d,
-            AudioDurationProbe.Probe("WMA", BuildAsf(audioStream: true))!.Value,
-            precision: 9);
+            AudioDurationProbe.Probe("WMA", BuildAsf(true))!.Value,
+            9);
     }
 
     [Fact]
     public void ConvertWindowsMediaToWav_StagesBytesAndUsesInjectedTranscoderForBatchAndPreviewRoute()
     {
         using var temp = new TempDirectory();
-        var wma = BuildAsf(audioStream: true);
+        var wma = BuildAsf(true);
         string? stagedInput = null;
 
         bool Transcode(string inputPath, string outputPath, out string error)
@@ -146,7 +146,7 @@ public sealed class StandardAudioFormatSupportTests
         }
 
         var result = StandardAudioFormatSupport.ConvertWindowsMediaToWav(
-            BuildAsf(audioStream: false), "video", temp.Path, Transcode);
+            BuildAsf(false), "video", temp.Path, Transcode);
 
         Assert.True(result.Skipped);
         Assert.False(called);
@@ -169,7 +169,7 @@ public sealed class StandardAudioFormatSupportTests
         }
 
         var result = StandardAudioFormatSupport.ConvertWindowsMediaToWav(
-            BuildAsf(audioStream: true), "existing", temp.Path, FailAfterPartialWrite);
+            BuildAsf(true), "existing", temp.Path, FailAfterPartialWrite);
 
         Assert.False(result.Success);
         Assert.Equal("decode failed", result.ErrorMessage);
@@ -187,7 +187,7 @@ public sealed class StandardAudioFormatSupportTests
     {
         var path = FormatProbeTestHelper.CreateTempFile(
             extension,
-            wave ? BuildWave() : BuildAsf(audioStream: true));
+            wave ? BuildWave() : BuildAsf(true));
         try
         {
             var result = FormatProbe.ProbeAudio(path);
@@ -208,7 +208,7 @@ public sealed class StandardAudioFormatSupportTests
     {
         var path = FormatProbeTestHelper.CreateTempFile(
             extension,
-            wave ? "RIFF-invalid-WAVE"u8.ToArray() : BuildAsf(audioStream: false));
+            wave ? "RIFF-invalid-WAVE"u8.ToArray() : BuildAsf(false));
         try
         {
             var result = FormatProbe.ProbeAudio(path);
@@ -306,7 +306,7 @@ public sealed class StandardAudioFormatSupportTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Texture.Psp;
 using NeversoftMultitool.Core.Formats.Texture.RenderWare;
 
 namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
@@ -50,8 +51,8 @@ public static class Ps2TexFile
             // PSP IMG uses the same GE payload under version 2 (Remix) and
             // version 4 (Project 8). Known build words distinguish both from
             // the PS2 formats that reuse those version numbers.
-            if (Psp.PspImgFile.IsPspImg(data))
-                return Psp.PspImgFile.Parse(data);
+            if (PspImgFile.IsPspImg(data))
+                return PspImgFile.Parse(data);
 
             // Version 4 is shared between THUG TEX dictionaries and THAW IMG files.
             if (version == 4 && IsThawImg(data))

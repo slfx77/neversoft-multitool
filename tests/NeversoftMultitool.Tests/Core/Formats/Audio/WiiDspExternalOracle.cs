@@ -18,6 +18,7 @@ internal static class WiiDspExternalOracle
 {
     private const string ExecutableSha256 =
         "29DF08C557ADA8269C92A6ABFE3886AD2F65849B0B26BA78A0819B363BBC5B85";
+
     private static readonly TimeSpan DecodeTimeout = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(5);
 
@@ -26,7 +27,8 @@ internal static class WiiDspExternalOracle
         TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
         var configured = Environment.GetEnvironmentVariable("NMT_VGMSTREAM_PATH");
         if (string.IsNullOrEmpty(configured))
-            Assert.Skip("Set NMT_VGMSTREAM_PATH to the pinned vgmstream r2117 executable; see tools/vendor/vgmstream/README.md.");
+            Assert.Skip(
+                "Set NMT_VGMSTREAM_PATH to the pinned vgmstream r2117 executable; see tools/vendor/vgmstream/README.md.");
 
         Assert.False(string.IsNullOrWhiteSpace(configured), "NMT_VGMSTREAM_PATH is not a valid executable path.");
         var executable = Path.GetFullPath(configured!);
@@ -89,8 +91,8 @@ internal static class WiiDspExternalOracle
         process.Exited += exitHandler;
         var stdout = new DiagnosticBuffer();
         var stderr = new DiagnosticBuffer();
-        Task stdoutDrain = Task.CompletedTask;
-        Task stderrDrain = Task.CompletedTask;
+        var stdoutDrain = Task.CompletedTask;
+        var stderrDrain = Task.CompletedTask;
         StreamReader? stdoutReader = null;
         StreamReader? stderrReader = null;
         var started = false;
@@ -121,11 +123,12 @@ internal static class WiiDspExternalOracle
                 $"vgmstream exited with {process.ExitCode}.\nstdout:\n{stdout.GetText()}\nstderr:\n{stderr.GetText()}");
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested
-                                                   && !testCancellation.IsCancellationRequested
-                                                   && deadline.IsCancellationRequested)
+                                                    && !testCancellation.IsCancellationRequested
+                                                    && deadline.IsCancellationRequested)
         {
             throw new TimeoutException(
-                $"vgmstream exceeded the two-minute test timeout.\nstdout:\n{stdout.GetText()}\nstderr:\n{stderr.GetText()}", ex);
+                $"vgmstream exceeded the two-minute test timeout.\nstdout:\n{stdout.GetText()}\nstderr:\n{stderr.GetText()}",
+                ex);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -141,11 +144,13 @@ internal static class WiiDspExternalOracle
                     // A pinned DSP decode does not launch other tools. Kill only an owned
                     // live tree; never chase an orphan using an already-reusable numeric PID.
                     if (!process.HasExited)
-                        process.Kill(entireProcessTree: true);
+                        process.Kill(true);
                     else
                         exited.TrySetResult();
                 }
-                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException) { }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+                {
+                }
             }
 
             ClosePipe(stdoutReader);
@@ -153,8 +158,15 @@ internal static class WiiDspExternalOracle
             // Share one five-second cleanup budget between the process and both drains.
             // Cancellation/closing our read ends also bounds inherited-writer pipe hangs.
             var cleanup = Task.WhenAll(started ? exited.Task : Task.CompletedTask, stdoutDrain, stderrDrain);
-            try { await cleanup.WaitAsync(CleanupTimeout).ConfigureAwait(false); }
-            catch { ObserveLaterFault(cleanup); }
+            try
+            {
+                await cleanup.WaitAsync(CleanupTimeout).ConfigureAwait(false);
+            }
+            catch
+            {
+                ObserveLaterFault(cleanup);
+            }
+
             ObserveLaterFault(stdoutDrain);
             ObserveLaterFault(stderrDrain);
             process.Exited -= exitHandler;
@@ -176,14 +188,21 @@ internal static class WiiDspExternalOracle
 
     private static void ClosePipe(StreamReader? reader)
     {
-        try { reader?.Dispose(); }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
+        try
+        {
+            reader?.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+        }
     }
 
-    private static void ObserveLaterFault(Task task) =>
+    private static void ObserveLaterFault(Task task)
+    {
         _ = task.ContinueWith(completed => { _ = completed.Exception; }, CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
+    }
 
     private sealed class DiagnosticBuffer
     {

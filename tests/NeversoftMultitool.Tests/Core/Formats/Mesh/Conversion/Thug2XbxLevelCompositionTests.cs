@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
@@ -12,6 +11,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
 {
     private const string XboxBuild =
         "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+
     private const string WindowsBuild =
         "Tony Hawks Underground 2 (2004-10-4, Windows - Final)";
 
@@ -103,7 +103,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
             Assert.Equal(
                 Path.GetFileName(owner.Composition.CollisionPath),
                 companionName,
-                ignoreCase: true);
+                true);
             Assert.NotNull(collision);
             collisionBytes += new FileInfo(owner.Composition.CollisionPath!).Length;
             collisionObjects += collision!.Objects.Length;
@@ -210,7 +210,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
             var metadata = Assert.Single(
                 document.NativeMetadata.OfType<Thug2XbxLevelCompositionMetadata>());
             Assert.Equal(
-                Path.GetFileName(owner.Path), metadata.LevelSceneName, ignoreCase: true);
+                Path.GetFileName(owner.Path), metadata.LevelSceneName, true);
             Assert.Equal(owner.Composition.IsNetworkVariant, metadata.IsNetworkVariant);
             var skyMeshes = document.Meshes.Where(static mesh =>
                 mesh.Name.StartsWith("sky__", StringComparison.Ordinal)).ToArray();
@@ -233,14 +233,14 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
             && !owner.Composition.IsNetworkVariant
             && owner.Composition.ManifestEntry.LevelName == "AP");
         var representativeSource = new FileSystemAssetSource(representative.Path);
-        var plain = parser.Parse(Request(representativeSource, includeCollision: false));
+        var plain = parser.Parse(Request(representativeSource, false));
         Assert.False(FilesEqual(
             representative.Composition.LevelTexturePath,
             representative.Composition.SkyTexturePath));
         var withUnrelatedExplicitTexture = parser.Parse(Request(
             representativeSource,
-            includeCollision: false,
-            texturePath: representative.Composition.SkyTexturePath));
+            false,
+            representative.Composition.SkyTexturePath));
         var exporter = new GltfModelExporter();
         var (plainGlb, plainGlbTriangles) = exporter.BuildGlbBytes(plain);
         var (overrideGlb, overrideGlbTriangles) =
@@ -248,7 +248,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
         Assert.Equal(plainGlbTriangles, overrideGlbTriangles);
         Assert.Equal(plainGlb, overrideGlb);
 
-        var overlaid = parser.Parse(Request(representativeSource, includeCollision: true));
+        var overlaid = parser.Parse(Request(representativeSource, true));
         var overlay = Assert.Single(
             overlaid.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         Assert.True(overlay.TriangleCount > 0);
@@ -257,7 +257,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
         const float scale = 0.25f;
         var scaled = parser.Parse(Request(
             representativeSource,
-            includeCollision: true,
+            true,
             worldzoneScale: scale));
         AssertScaledBounds(
             Bounds(overlaid, "level__"), Bounds(scaled, "level__"), scale);
@@ -367,7 +367,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
         var looseCollision = Path.Combine(temp.Path, "loose", "AP_Sky.col.xbx");
         Copy(owner.Composition.SkyScenePath, looseScene);
         Copy(Path.ChangeExtension(
-            owner.Composition.SkyScenePath[..^".scn.xbx".Length], ".col.xbx"),
+                owner.Composition.SkyScenePath[..^".scn.xbx".Length], ".col.xbx"),
             looseCollision);
         var looseSource = new FileSystemAssetSource(looseScene);
         Assert.False(Thug2XbxLevelManifest.IsCanonicalSceneCandidate(looseSource));
@@ -410,32 +410,39 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
     private static Dictionary<string, Owner> ByLevel(
         IEnumerable<Owner> owners,
         Thug2XbxLevelManifest.Layout layout,
-        bool isNetwork) =>
-        owners.Where(owner =>
+        bool isNetwork)
+    {
+        return owners.Where(owner =>
                 owner.Composition.SourceLayout == layout
                 && owner.Composition.IsNetworkVariant == isNetwork)
             .ToDictionary(
                 static owner => owner.Composition.ManifestEntry.LevelName,
                 StringComparer.OrdinalIgnoreCase);
+    }
 
-    private static bool FilesEqual(string left, string right) =>
-        File.ReadAllBytes(left).AsSpan().SequenceEqual(File.ReadAllBytes(right));
+    private static bool FilesEqual(string left, string right)
+    {
+        return File.ReadAllBytes(left).AsSpan().SequenceEqual(File.ReadAllBytes(right));
+    }
 
     private static MeshImportRequest Request(
         FileSystemAssetSource source,
         bool includeCollision,
         string? texturePath = null,
-        float worldzoneScale = 1f) => new()
+        float worldzoneScale = 1f)
     {
-        Source = source,
-        FileName = source.EntryName,
-        OutputStem = "AP",
-        SourceKind = ModelSourceKind.XbxScene,
-        TexturePath = texturePath,
-        IncludeCollisionOverlay = includeCollision,
-        WorldzoneScale = worldzoneScale,
-        CancellationToken = TestContext.Current.CancellationToken
-    };
+        return new MeshImportRequest
+        {
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "AP",
+            SourceKind = ModelSourceKind.XbxScene,
+            TexturePath = texturePath,
+            IncludeCollisionOverlay = includeCollision,
+            WorldzoneScale = worldzoneScale,
+            CancellationToken = TestContext.Current.CancellationToken
+        };
+    }
 
     private static (Vector3 Min, Vector3 Max) Bounds(
         ModelDocument document,
@@ -482,14 +489,16 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
     }
 
     private static (int Materials, int Meshes, int Nodes, int Metadata, int Triangles)
-        Snapshot(ModelDocument document) =>
-        (
+        Snapshot(ModelDocument document)
+    {
+        return (
             document.Materials.Count,
             document.Meshes.Count,
             document.Nodes.Count,
             document.NativeMetadata.Count,
             document.TriangleCount
         );
+    }
 
     private static void Copy(string source, string destination)
     {
@@ -517,7 +526,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
         {
             try
             {
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
             }
             catch
             {

@@ -16,22 +16,6 @@ internal static class BuildTreeCompanionLocator
 {
     private static readonly string[] SceneArchiveExtensions = [".pre", ".prx", ".prd", ".prf", ".prg"];
 
-    private enum BuildTreeProbeStatus
-    {
-        Missing,
-        Found,
-        Conflict
-    }
-
-    private readonly record struct BuildTreeProbeResult(
-        BuildTreeProbeStatus Status,
-        byte[]? Bytes = null)
-    {
-        public static BuildTreeProbeResult Missing => new(BuildTreeProbeStatus.Missing);
-        public static BuildTreeProbeResult Conflict => new(BuildTreeProbeStatus.Conflict);
-        public static BuildTreeProbeResult Found(byte[] bytes) => new(BuildTreeProbeStatus.Found, bytes);
-    }
-
     public static byte[]? TryReadTextureCompanion(
         AssetSource source, string stem, IReadOnlyList<string> extensions)
     {
@@ -206,6 +190,26 @@ internal static class BuildTreeCompanionLocator
         catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException)
         {
             return null;
+        }
+    }
+
+    private enum BuildTreeProbeStatus
+    {
+        Missing,
+        Found,
+        Conflict
+    }
+
+    private readonly record struct BuildTreeProbeResult(
+        BuildTreeProbeStatus Status,
+        byte[]? Bytes = null)
+    {
+        public static BuildTreeProbeResult Missing => new(BuildTreeProbeStatus.Missing);
+        public static BuildTreeProbeResult Conflict => new(BuildTreeProbeStatus.Conflict);
+
+        public static BuildTreeProbeResult Found(byte[] bytes)
+        {
+            return new BuildTreeProbeResult(BuildTreeProbeStatus.Found, bytes);
         }
     }
 }

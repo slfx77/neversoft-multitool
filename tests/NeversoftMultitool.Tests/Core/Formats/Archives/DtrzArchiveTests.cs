@@ -115,8 +115,10 @@ public class DtrzArchiveTests
             var progress = new List<(int, int)>();
             DtrzArchive.ExtractFiles(path, output, (current, total) => progress.Add((current, total)),
                 TestContext.Current.CancellationToken);
-            Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(output, "game_data", "boards", "First.BMP")));
-            Assert.Equal(new byte[] { 4, 5 }, File.ReadAllBytes(Path.Combine(output, "game_data", "boards", "second.bmp")));
+            Assert.Equal(new byte[] { 1, 2, 3 },
+                File.ReadAllBytes(Path.Combine(output, "game_data", "boards", "First.BMP")));
+            Assert.Equal(new byte[] { 4, 5 },
+                File.ReadAllBytes(Path.Combine(output, "game_data", "boards", "second.bmp")));
             Assert.Equal(new[] { (1, 2), (2, 2) }, progress);
         });
     }
@@ -193,8 +195,6 @@ public class DtrzArchiveTests
         Assert.Throws<InvalidDataException>(() => DtrzArchive.GetFileList(data));
     }
 
-    private sealed record Fixture(byte[] Data, int AttributesOffset, int LocationsOffset, int PayloadOffset);
-
     private static Fixture Build(params (string Name, byte[] Data)[] entries)
     {
         var compressed = entries.Select(entry =>
@@ -216,6 +216,7 @@ public class DtrzArchiveTests
             writer.Write(Encoding.ASCII.GetBytes(entry.Name));
             writer.Write((byte)0);
         }
+
         writer.Write("boards\0"u8);
         var attributesOffset = (int)output.Position;
         for (var i = 0; i < entries.Length; i++)
@@ -224,6 +225,7 @@ public class DtrzArchiveTests
             writer.Write((ushort)i);
             writer.Write(ushort.MaxValue);
         }
+
         writer.Write((ushort)1);
         writer.Write((ushort)entries.Length);
         var locationsOffset = (int)output.Position;
@@ -237,6 +239,7 @@ public class DtrzArchiveTests
             writer.Write(8u);
             offset += compressed[i].Length;
         }
+
         foreach (var data in compressed)
             writer.Write(data);
         return new Fixture(output.ToArray(), attributesOffset, locationsOffset, payloadOffset);
@@ -246,7 +249,15 @@ public class DtrzArchiveTests
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-dtrz-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        try { action(root); }
-        finally { Directory.Delete(root, true); }
+        try
+        {
+            action(root);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
+
+    private sealed record Fixture(byte[] Data, int AttributesOffset, int LocationsOffset, int PayloadOffset);
 }

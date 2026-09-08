@@ -63,7 +63,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             variantCompanions.BankCompanionName,
             out var resolution,
             TestContext.Current.CancellationToken));
-        Assert.Equal("L1A2_O.psx", resolution.BankCompanionName, ignoreCase: true);
+        Assert.Equal("L1A2_O.psx", resolution.BankCompanionName, true);
         Assert.Equal(2, resolution.Trigger.VersionMajor);
         Assert.Equal(1, resolution.Trigger.VersionMinor);
         Assert.NotEmpty(resolution.BankBytes);
@@ -111,8 +111,8 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         Assert.SkipWhen(path == null, "Spider-Man Windows L1A2a_G.psx is unavailable");
 
         var parser = new MeshModelParser();
-        var main = Parse(parser, path!, includeLevelObjects: false);
-        var composed = Parse(parser, path!, includeLevelObjects: true);
+        var main = Parse(parser, path!, false);
+        var composed = Parse(parser, path!, true);
         var skyMeshes = SkyMeshes(composed);
         var skyTriangles = TriangleCount(skyMeshes);
 
@@ -146,7 +146,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         var alternateBankPath = Find("L1A2_O.psx");
         Assert.SkipWhen(
             mainPath == null || triggerPath == null || textureLibraryPath == null
-                             || alternateBankPath == null,
+            || alternateBankPath == null,
             "Spider-Man Windows L1A2a main/TRG/library/bank fixtures are unavailable");
 
         using var temp = new TempDirectory();
@@ -156,14 +156,14 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         Copy(textureLibraryPath!, Path.Combine(temp.Path, "L1A2a_L.psx"));
 
         var parser = new MeshModelParser();
-        var missing = Parse(parser, copiedMain, includeLevelObjects: true);
+        var missing = Parse(parser, copiedMain, true);
         Assert.Equal(4_437, missing.TriangleCount);
         Assert.Empty(SkyMeshes(missing));
         Assert.Single(missing.NativeMetadata.OfType<PsxSkyBackdropMetadata>());
 
         File.WriteAllBytes(Path.Combine(temp.Path, "L1A2_O.psx"),
             [0x06, 0x00, 0x00, 0x00]);
-        var malformed = Parse(parser, copiedMain, includeLevelObjects: true);
+        var malformed = Parse(parser, copiedMain, true);
         Assert.Equal(missing.TriangleCount, malformed.TriangleCount);
         Assert.Equal(
             missing.Meshes.Select(static mesh => mesh.Name),
@@ -199,7 +199,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         var ambiguous = Parse(
             parser,
             new ArchiveAssetSource(backend, mainEntry!),
-            includeLevelObjects: true);
+            true);
         Assert.Equal(missing.TriangleCount, ambiguous.TriangleCount);
         Assert.Empty(SkyMeshes(ambiguous));
         Assert.Single(ambiguous.NativeMetadata.OfType<PsxSkyBackdropMetadata>());
@@ -240,7 +240,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         }
 
         Assert.Equal(67, authored.Count);
-        Assert.Equal("zArt_G.psx", Path.GetFileName(Assert.Single(residue)), ignoreCase: true);
+        Assert.Equal("zArt_G.psx", Path.GetFileName(Assert.Single(residue)), true);
 
         long mainTriangles = 0;
         long skyTriangles = 0;
@@ -252,8 +252,8 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         foreach (var path in authored)
         {
             TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
-            var main = Parse(parser, path, includeLevelObjects: false);
-            var composed = Parse(parser, path, includeLevelObjects: true);
+            var main = Parse(parser, path, false);
+            var composed = Parse(parser, path, true);
             var skies = SkyMeshes(composed);
 
             mainTriangles += main.TriangleCount;
@@ -301,8 +301,8 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         var zArtSource = new FileSystemAssetSource(zArtPath);
         Assert.False(MeshCompanionResolver.TryResolvePsxInlineCollisionLevel(
             zArtSource, zArtSource.EntryName, out _));
-        var zArtMain = Parse(parser, zArtPath, includeLevelObjects: false);
-        var zArtWithObjects = Parse(parser, zArtPath, includeLevelObjects: true);
+        var zArtMain = Parse(parser, zArtPath, false);
+        var zArtWithObjects = Parse(parser, zArtPath, true);
         Assert.Equal(442, zArtMain.TriangleCount);
         Assert.Equal(474, zArtWithObjects.TriangleCount);
         Assert.Empty(SkyMeshes(zArtWithObjects));
@@ -390,8 +390,8 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
             var source = new FileSystemAssetSource(item.Path);
             var ordinary = Parse(
-                parser, new CompanionOnlyAssetSource(source), includeLevelObjects: true);
-            var composed = Parse(parser, source, includeLevelObjects: true);
+                parser, new CompanionOnlyAssetSource(source), true);
+            var composed = Parse(parser, source, true);
             var ordinarySky = SkyMeshes(ordinary);
             var composedSky = SkyMeshes(composed);
             var meshDelta = composedSky.Length - ordinarySky.Length;
@@ -416,9 +416,9 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             var composedGlb = ModelRoot.ReadGLB(new MemoryStream(glbBytes));
             Assert.Equal(3, composedGlb.LogicalMeshes.Count - ordinaryGlb.LogicalMeshes.Count);
             Assert.Equal(3, composedGlb.LogicalMeshes.Count(static mesh =>
-                mesh.Name?.StartsWith("sky__", StringComparison.Ordinal) == true)
-                - ordinaryGlb.LogicalMeshes.Count(static mesh =>
-                    mesh.Name?.StartsWith("sky__", StringComparison.Ordinal) == true));
+                                mesh.Name?.StartsWith("sky__", StringComparison.Ordinal) == true)
+                            - ordinaryGlb.LogicalMeshes.Count(static mesh =>
+                                mesh.Name?.StartsWith("sky__", StringComparison.Ordinal) == true));
             activations.Add(
                 $"{item.Build}|{item.FileName.ToUpperInvariant()}|+{meshDelta} meshes|+{triangleDelta} triangles");
         }
@@ -466,14 +466,18 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         });
     }
 
-    private static ModelMesh[] SkyMeshes(ModelDocument document) =>
-        document.Meshes
+    private static ModelMesh[] SkyMeshes(ModelDocument document)
+    {
+        return document.Meshes
             .Where(static mesh => mesh.Name.StartsWith("sky__", StringComparison.Ordinal))
             .ToArray();
+    }
 
-    private static int TriangleCount(IEnumerable<ModelMesh> meshes) =>
-        meshes.Sum(static mesh =>
+    private static int TriangleCount(IEnumerable<ModelMesh> meshes)
+    {
+        return meshes.Sum(static mesh =>
             mesh.Primitives.Sum(static primitive => primitive.TriangleCount));
+    }
 
     private static void Copy(string source, string destination)
     {
@@ -510,16 +514,29 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
     {
         public override string DisplayName => source.DisplayName;
         public override string EntryName => source.EntryName;
-        public override byte[] ReadBytes() => source.ReadBytes();
-        public override bool CompanionExists(string nameWithExtension) =>
-            source.CompanionExists(nameWithExtension);
-        public override byte[]? TryReadCompanion(string nameWithExtension) =>
-            source.TryReadCompanion(nameWithExtension);
+
+        public override byte[] ReadBytes()
+        {
+            return source.ReadBytes();
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return source.CompanionExists(nameWithExtension);
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return source.TryReadCompanion(nameWithExtension);
+        }
+
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) =>
-            source.TryReadCompanion(stem, extensions, subdirs);
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return source.TryReadCompanion(stem, extensions, subdirs);
+        }
     }
 
     private sealed class TempDirectory : IDisposable
@@ -535,7 +552,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         {
             try
             {
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
             }
             catch
             {

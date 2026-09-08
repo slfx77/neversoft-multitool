@@ -13,6 +13,26 @@ internal sealed class OperationCoordinator : IDisposable
     private bool _disposed;
     private long _latestGeneration;
 
+    public void Dispose()
+    {
+        OperationLease? current;
+        lock (_sync)
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            _latestGeneration = unchecked(_latestGeneration + 1);
+            current = _current;
+            current?.MarkCancellationRequested();
+            _current = null;
+        }
+
+        // Do not dispose the source here. The operation may still read its
+        // Token while unwinding and will dispose the source from Complete().
+        current?.DispatchCancellation();
+    }
+
     /// <summary>
     ///     Installs a new current operation and requests cancellation of the
     ///     previous one without disposing resources that its worker still uses.
@@ -54,26 +74,6 @@ internal sealed class OperationCoordinator : IDisposable
         // callbacks while holding the coordinator ownership lock.
         current?.DispatchCancellation();
         return current;
-    }
-
-    public void Dispose()
-    {
-        OperationLease? current;
-        lock (_sync)
-        {
-            if (_disposed)
-                return;
-
-            _disposed = true;
-            _latestGeneration = unchecked(_latestGeneration + 1);
-            current = _current;
-            current?.MarkCancellationRequested();
-            _current = null;
-        }
-
-        // Do not dispose the source here. The operation may still read its
-        // Token while unwinding and will dispose the source from Complete().
-        current?.DispatchCancellation();
     }
 
     private bool TryApply(OperationLease operation, Action mutation)
@@ -130,10 +130,10 @@ internal sealed class OperationCoordinator : IDisposable
     internal sealed class OperationLease
     {
         private readonly OperationCoordinator _owner;
-        private readonly object _sourceSync = new();
         private readonly CancellationTokenSource _source = new();
-        private int _completionStarted;
+        private readonly object _sourceSync = new();
         private int _cancellationRequested;
+        private int _completionStarted;
         private bool _sourceDisposed;
 
         internal OperationLease(OperationCoordinator owner, long generation)
@@ -156,11 +156,21 @@ internal sealed class OperationCoordinator : IDisposable
         }
 
         /// <summary>
+        ///     True as soon as the coordinator accepts cancellation intent,
+        ///     before callbacks on the token source are dispatched.
+        /// </summary>
+        internal bool CancellationRequested =>
+            Volatile.Read(ref _cancellationRequested) != 0;
+
+        /// <summary>
         ///     Applies a progress or status mutation only while this remains the
         ///     active operation in the newest generation. Dispatcher callbacks
         ///     arriving after completion are rejected even if no replacement ran.
         /// </summary>
-        public bool TryApply(Action mutation) => _owner.TryApply(this, mutation);
+        public bool TryApply(Action mutation)
+        {
+            return _owner.TryApply(this, mutation);
+        }
 
         /// <summary>
         ///     Applies a successful terminal mutation only while this lease is
@@ -183,20 +193,18 @@ internal sealed class OperationCoordinator : IDisposable
         }
 
         /// <summary>
-        ///     True as soon as the coordinator accepts cancellation intent,
-        ///     before callbacks on the token source are dispatched.
-        /// </summary>
-        internal bool CancellationRequested =>
-            Volatile.Read(ref _cancellationRequested) != 0;
-
-        /// <summary>
         ///     Ends this operation. The optional shared-surface teardown runs only
         ///     when this lease is still the active owner.
         /// </summary>
-        public bool Complete(Action? whenCurrent = null) => _owner.Complete(this, whenCurrent);
+        public bool Complete(Action? whenCurrent = null)
+        {
+            return _owner.Complete(this, whenCurrent);
+        }
 
-        internal void MarkCancellationRequested() =>
+        internal void MarkCancellationRequested()
+        {
             Interlocked.Exchange(ref _cancellationRequested, 1);
+        }
 
         internal void DispatchCancellation()
         {
@@ -213,8 +221,10 @@ internal sealed class OperationCoordinator : IDisposable
             }
         }
 
-        internal bool TryBeginCompletion() =>
-            Interlocked.Exchange(ref _completionStarted, 1) == 0;
+        internal bool TryBeginCompletion()
+        {
+            return Interlocked.Exchange(ref _completionStarted, 1) == 0;
+        }
 
         internal void DisposeSource()
         {

@@ -132,13 +132,14 @@ internal static partial class CollisionOverlayResolver
                 cancellationToken.ThrowIfCancellationRequested();
                 var before = CountDocumentTriangles(document);
                 CollisionGeometryWriter.PopulateCollision(document, component.Scene,
-                    asOverlay: true, cancellationToken: cancellationToken);
+                    true, cancellationToken: cancellationToken);
                 var added = CountDocumentTriangles(document) - before;
                 if (added <= 0)
                 {
                     mutation.Value.Restore(document);
                     return false;
                 }
+
                 document.NativeMetadata.Add(new CollisionOverlayRenderMetadata(
                     component.CompanionName, component.Scene.Objects.Length, added));
                 document.NativeMetadata.Add(new Thps4Ps2CollisionOverlayMetadata(
@@ -146,6 +147,7 @@ internal static partial class CollisionOverlayResolver
                     component.OwnerName, component.CompanionName,
                     component.IsDictionary, component.MatchedRenderObjects));
             }
+
             cancellationToken.ThrowIfCancellationRequested();
             return true;
         }
@@ -186,8 +188,9 @@ internal static partial class CollisionOverlayResolver
             var documentLeaf = documentScene.Leaves[index];
             var sourceLeaf = sourceScene.Leaves[index];
             if (documentLeaf.Checksum != sourceLeaf.Checksum || documentLeaf.Flags != sourceLeaf.Flags
-                || documentLeaf.BoundingSphere != sourceLeaf.BoundingSphere
-                || documentLeaf.Vertices.Length != sourceLeaf.Vertices.Length)
+                                                             || documentLeaf.BoundingSphere != sourceLeaf.BoundingSphere
+                                                             || documentLeaf.Vertices.Length !=
+                                                             sourceLeaf.Vertices.Length)
                 return false;
             for (var vertex = 0; vertex < sourceLeaf.Vertices.Length; vertex++)
             {
@@ -197,6 +200,7 @@ internal static partial class CollisionOverlayResolver
                     return false;
             }
         }
+
         return true;
     }
 }

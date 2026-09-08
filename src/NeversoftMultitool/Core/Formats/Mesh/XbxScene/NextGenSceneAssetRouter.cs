@@ -1,5 +1,3 @@
-using NeversoftMultitool.Core.Formats;
-
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 /// <summary>
@@ -43,9 +41,9 @@ internal static class NextGenSceneAssetRouter
             return new NextGenSceneAssetRoute(
                 NextGenSceneFile.ParseThawXenSkin(fileName, data),
                 "Xbox 360 (THAW)",
-                IsExactThawXenSkin: true,
-                IsExactLaterXenSkin: false,
-                IsExactLaterPs3Skin: false);
+                true,
+                false,
+                false);
         }
 
         if (!usesThawLayout && NextGenSceneFile.IsThawXenSkinFileName(fileName))
@@ -55,12 +53,12 @@ internal static class NextGenSceneAssetRouter
                 return new NextGenSceneAssetRoute(
                     NextGenSceneFile.ParseLaterXenSkin(fileName, data),
                     "Xbox 360 (Project 8/Proving Ground)",
-                    IsExactThawXenSkin: false,
-                    IsExactLaterXenSkin: true,
-                    IsExactLaterPs3Skin: false);
+                    false,
+                    true,
+                    false);
             }
             catch (Exception ex) when (ex is InvalidDataException or ArgumentException
-                                       or OverflowException or IndexOutOfRangeException)
+                                           or OverflowException or IndexOutOfRangeException)
             {
                 // Continue into the rigid reader. This is intentionally not a
                 // native-skin verdict and therefore cannot authorize a later rig.
@@ -85,12 +83,12 @@ internal static class NextGenSceneAssetRouter
                 return new NextGenSceneAssetRoute(
                     NextGenSceneFile.ParseLaterPs3Skin(fileName, data, vram),
                     "PS3 (Project 8)",
-                    IsExactThawXenSkin: false,
-                    IsExactLaterXenSkin: false,
-                    IsExactLaterPs3Skin: true);
+                    false,
+                    false,
+                    true);
             }
             catch (Exception ex) when (ex is InvalidDataException or ArgumentException
-                                       or OverflowException or IndexOutOfRangeException)
+                                           or OverflowException or IndexOutOfRangeException)
             {
                 // Preserve the recoverable rigid viewer for malformed P8 skins.
                 // PG PS3 still reaches its explicit unreadable-topology refusal.
@@ -104,9 +102,9 @@ internal static class NextGenSceneAssetRouter
                 : usesThawLayout
                     ? "Xbox 360 (THAW)"
                     : "Xbox 360 (Project 8/Proving Ground)",
-            IsExactThawXenSkin: false,
-            IsExactLaterXenSkin: false,
-            IsExactLaterPs3Skin: false);
+            false,
+            false,
+            false);
     }
 
     private static string GetEntryBasename(string name)
@@ -116,10 +114,3 @@ internal static class NextGenSceneAssetRouter
         return separator < 0 ? normalized : normalized[(separator + 1)..];
     }
 }
-
-internal sealed record NextGenSceneAssetRoute(
-    XbxScene Scene,
-    string DisplayFormat,
-    bool IsExactThawXenSkin,
-    bool IsExactLaterXenSkin,
-    bool IsExactLaterPs3Skin);

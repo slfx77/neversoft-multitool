@@ -3,40 +3,11 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace NeversoftMultitool.Core.Formats.Texture.Nds;
 
-/// <summary>Nintendo DS GX texture formats, as encoded in TEXIMAGE_PARAM bits 26-28.</summary>
-public enum NdsTextureFormat
-{
-    None = 0,
-    A3I5 = 1,
-    Palette4 = 2,
-    Palette16 = 3,
-    Palette256 = 4,
-    Compressed4X4 = 5,
-    A5I3 = 6,
-    Direct16 = 7
-}
-
-/// <summary>One texture in a bank: its pixel-file id, its GX parameters, and its palette.</summary>
-public sealed record NdsTextureEntry(
-    uint PixelId,
-    int PixelBytes,
-    uint TexImageParam,
-    NdsTextureFormat Format,
-    int Width,
-    int Height,
-    bool Color0Transparent,
-    ushort[] Palette)
-{
-    /// <summary>The name the loader composes for this texture's pixel file.</summary>
-    public string PixelFileName => $".\\{PixelId:x8}.texture.bin";
-}
-
 /// <summary>
 ///     Vicarious Visions DS texture bank — how the Tony Hawk DS carts store their
 ///     art. A bank holds the METADATA and PALETTES for a set of textures; each
 ///     texture's texels live in a separate GOB file the loader names
 ///     <c>.\%08x.texture.bin</c> from the record's id.
-///
 ///     Layout, transcribed from the ARM9 fix-up routine (Sk8land
 ///     <c>FUN_020bf6b0</c> @ <c>0x020BF6B0</c>), which walks the records and
 ///     patches the runtime pointers:
@@ -57,11 +28,9 @@ public sealed record NdsTextureEntry(
 ///         +12 u32 dataPtr         // patched to paletteData + dataOffset
 ///     palette data                // BGR555
 ///     </code>
-///
 ///     The fix-up binds texture <c>i</c> to palette record <c>i</c> — the two
 ///     counts are equal in every shipped bank, and the second is what places the
 ///     data section at <c>8 + textureCount*28 + paletteCount*16</c>.
-///
 ///     Detection is structural rather than a magic (there isn't one): every record
 ///     must satisfy <c>width * height * bpp / 8 == pixelBytes</c> computed from its
 ///     own TEXIMAGE_PARAM bits. Across the three carts that admits 217 banks and
@@ -99,7 +68,6 @@ public static class NdsTextureBank
     /// <summary>
     ///     Parses a bank and confirms it against the container it came from: every
     ///     record's texel blob must exist AND be exactly the declared length.
-    ///
     ///     The size identity alone is a strong filter but not a perfect one — on
     ///     Sk8land it admits three files whose records reference a blob of the wrong
     ///     length — so the container check is what separates a real bank from a
@@ -179,7 +147,6 @@ public static class NdsTextureBank
 
     /// <summary>
     ///     Palette for texture <paramref name="index" />.
-    ///
     ///     Two details here are easy to get wrong and both were, first time round.
     ///     The record's offset is counted in <b>u16 ENTRIES, not bytes</b> — the
     ///     ARM9 fix-up adds it to a <c>ushort*</c>, so it scales by two — and the

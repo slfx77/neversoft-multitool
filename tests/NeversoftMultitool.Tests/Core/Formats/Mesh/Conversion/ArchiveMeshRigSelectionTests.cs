@@ -47,9 +47,9 @@ public sealed class ArchiveMeshRigSelectionTests(TestPaths paths)
         Assert.Equal(File.ReadAllBytes(looseSkeletonPath!), archiveSkeletonBytes);
         Assert.Equal(4, archiveSkeleton.Bones.Length);
 
-        var direct = ParsePigeon(skinPath!, looseSkeletonPath, preparedSkeleton: null);
+        var direct = ParsePigeon(skinPath!, looseSkeletonPath, null);
         var fromArchive = ParsePigeon(
-            skinPath!, skeletonPath: null, preparedSkeleton: archiveSkeleton);
+            skinPath!, null, archiveSkeleton);
         var exporter = new GltfModelExporter();
         var (directGlb, directTriangles) = exporter.BuildGlbBytes(direct);
         var (archiveGlb, archiveTriangles) = exporter.BuildGlbBytes(fromArchive);

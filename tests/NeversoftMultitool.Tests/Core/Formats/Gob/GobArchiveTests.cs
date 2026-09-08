@@ -12,7 +12,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gob;
 ///     pair round-trips through both codecs and a multi-chunk chain, the parser's
 ///     rejection gates hold, and the three shipped Tony Hawk DS carts rebuild every
 ///     one of their files at exactly the size the index declares.
-///
 ///     That last check is the real proof of the format. The index's declared size, the
 ///     per-chunk seed-0 Adler over the stored bytes, and the compressed chunks' own
 ///     trailers are three independent statements about the same bytes — a misparse
@@ -154,8 +153,7 @@ public sealed class GobArchiveTests(TestPaths paths)
         var (gfc, gob) = BuildSyntheticPair();
         var index = GobArchive.ReadIndex(gfc, gob.Length);
         gob[(int)index.Chunks[0].Offset] ^= 0xFF;
-        var ex = Assert.Throws<InvalidDataException>(
-            () => GobArchive.ReadFile(index, 0, GobArchive.CreateReader(gob)));
+        var ex = Assert.Throws<InvalidDataException>(() => GobArchive.ReadFile(index, 0, GobArchive.CreateReader(gob)));
         Assert.Contains("checksum", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 

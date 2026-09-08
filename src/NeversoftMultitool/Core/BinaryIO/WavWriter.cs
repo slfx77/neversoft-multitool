@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace NeversoftMultitool.Core.BinaryIO;
 
 public static class WavWriter
@@ -18,7 +20,7 @@ public static class WavWriter
         if (sampleFrames > (uint.MaxValue - 36L) / blockAlign)
             throw new ArgumentOutOfRangeException(nameof(sampleFrames), "PCM payload exceeds the WAV RIFF size limit.");
         var dataBytes = sampleFrames * blockAlign;
-        using var writer = new BinaryWriter(destination, System.Text.Encoding.UTF8, leaveOpen: true);
+        using var writer = new BinaryWriter(destination, Encoding.UTF8, true);
         writer.Write("RIFF"u8);
         writer.Write((uint)(36 + dataBytes));
         writer.Write("WAVEfmt "u8);
@@ -81,7 +83,7 @@ public static class WavWriter
                 $"which exceeds the WAV 16-bit field.");
         }
 
-        var byteRate = (long)sampleRate * blockAlign;
+        var byteRate = sampleRate * blockAlign;
         if (byteRate > uint.MaxValue)
         {
             throw new ArgumentOutOfRangeException(
@@ -163,12 +165,3 @@ public static class WavWriter
         writer.Write(wavLoop.PlayCount);
     }
 }
-
-/// <summary>
-///     One RIFF <c>smpl</c> forward-loop descriptor. The end is inclusive and
-///     a play count of zero denotes an infinite loop.
-/// </summary>
-public readonly record struct Pcm16WavLoop(
-    uint StartSampleFrame,
-    uint EndSampleFrameInclusive,
-    uint PlayCount);

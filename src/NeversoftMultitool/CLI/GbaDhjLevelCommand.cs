@@ -185,12 +185,14 @@ public static class GbaDhjLevelCommand
         ModelDocument document,
         string outputDir,
         string stem,
-        CancellationToken cancellationToken) =>
-        ModelExportService.Export(document, new MeshExportRequest
+        CancellationToken cancellationToken)
+    {
+        return ModelExportService.Export(document, new MeshExportRequest
         {
             OutputDirectory = outputDir,
             OutputStem = stem,
             Format = MeshOutputFormat.Glb,
             CancellationToken = cancellationToken
         });
+    }
 }

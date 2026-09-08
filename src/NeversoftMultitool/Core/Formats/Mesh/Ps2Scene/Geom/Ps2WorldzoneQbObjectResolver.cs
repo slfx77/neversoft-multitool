@@ -814,14 +814,23 @@ internal static class Ps2WorldzoneQbObjectResolver
     }
 
     private interface IValue;
+
     private sealed record NameValue(uint Checksum) : IValue;
+
     private sealed record VectorValue(Vector3 Vector) : IValue;
+
     private sealed record PairValue(Vector2 Pair) : IValue;
+
     private sealed record IntegerValue(int Integer) : IValue;
+
     private sealed record FloatValue(float Float) : IValue;
+
     private sealed record StringValue(string String) : IValue;
+
     private sealed record ArrayValue(IReadOnlyList<IValue> Items) : IValue;
+
     private sealed record StructValue(IReadOnlyList<StructMember> Members) : IValue;
+
     private readonly record struct StructMember(uint? Key, IValue? Value, uint? BareName);
 
     private sealed record ResolvedStruct(

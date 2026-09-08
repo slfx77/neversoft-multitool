@@ -30,7 +30,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
     [Fact]
     public void Probe_StrictRawMp3ReportsAuthoredLayoutAndTimeline()
     {
-        var data = BuildMp3(frameCount: 3, channelMode: 3);
+        var data = BuildMp3(3, 3);
         var probe = LatePlatformAudio.Probe("voice.wav.ps3", data);
 
         Assert.NotNull(probe);
@@ -39,7 +39,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         Assert.Equal(1, probe.Channels);
         Assert.Equal(3, probe.FrameOrPacketCount);
         Assert.Equal(3456, probe.TimelineSampleCount);
-        Assert.Equal(3456d / 44_100d, probe.DurationSeconds!.Value, precision: 12);
+        Assert.Equal(3456d / 44_100d, probe.DurationSeconds!.Value, 12);
         Assert.Equal(probe.DurationSeconds, AudioDurationProbe.Probe("PS3 MP3", data));
 
         Assert.Null(LatePlatformAudio.Probe("voice.mp3", data));
@@ -60,7 +60,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
     [Fact]
     public void Probe_StrictXma1ValidatesRiffPacketsAndSeekTable()
     {
-        var data = BuildXma(sampleRate: 48_000, channels: 2, packetCount: 2);
+        var data = BuildXma(48_000, 2, 2);
         var probe = LatePlatformAudio.Probe("effect.wav.xen", data);
 
         Assert.NotNull(probe);
@@ -71,8 +71,10 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         Assert.Null(probe.DurationSeconds);
         Assert.Null(AudioDurationProbe.Probe("XMA1", data));
 
-        static void Reject(byte[] bytes) =>
+        static void Reject(byte[] bytes)
+        {
             Assert.Null(LatePlatformAudio.Probe("effect.wav.xen", bytes));
+        }
 
         var malformed = (byte[])data.Clone();
         BinaryPrimitives.WriteUInt16LittleEndian(malformed.AsSpan(20), 1);
@@ -109,7 +111,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         var ima = LatePlatformAudio.Probe("effect.wav.ps3", imaData);
         Assert.NotNull(ima);
         Assert.Equal("IMA ADPCM", ima.CodecName);
-        Assert.Equal(64d / 48_000d, ima.DurationSeconds!.Value, precision: 12);
+        Assert.Equal(64d / 48_000d, ima.DurationSeconds!.Value, 12);
         Assert.Equal(ima.DurationSeconds, AudioDurationProbe.Probe("PS3 FSB3", imaData));
 
         imaData[24 + 80 + 2] = 89; // IMA step-table index is 0..88.
@@ -172,6 +174,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         var destination = Path.Combine(temp.Path, "effect.wav");
         var original = BuildWave(48_000, 2);
         File.WriteAllBytes(destination, original);
+
         bool Fail(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
         {
             File.WriteAllBytes(outputPath, "partial"u8.ToArray());
@@ -346,6 +349,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
             BinaryPrimitives.WriteUInt32LittleEndian(
                 data.AsSpan(seekOffset + 16 + packet * 4), (uint)(packet * 512));
         }
+
         return data;
     }
 
@@ -354,12 +358,12 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         var payload = BuildMp3();
         var encodedSize = (payload.Length + 15) & ~15;
         var data = BuildPs3FsbHeader(
-            headerSize: 88,
-            decodedSamples: 3456,
+            88,
+            3456,
             encodedSize,
-            sampleRate: 44_100,
-            channels: 1,
-            mode: 0x00000220);
+            44_100,
+            1,
+            0x00000220);
         payload.CopyTo(data.AsSpan(24 + 88));
         return data;
     }
@@ -368,12 +372,12 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
     {
         const int encodedSize = 36;
         return BuildPs3FsbHeader(
-            headerSize: 80,
-            decodedSamples: 64,
+            80,
+            64,
             encodedSize,
-            sampleRate: 48_000,
-            channels: 1,
-            mode: 0x00400020);
+            48_000,
+            1,
+            0x00400020);
     }
 
     private static byte[] BuildPs3FsbHeader(
@@ -434,6 +438,9 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
 
         public string Path => _owned.Path;
 
-        public void Dispose() => _owned.Dispose();
+        public void Dispose()
+        {
+            _owned.Dispose();
+        }
     }
 }

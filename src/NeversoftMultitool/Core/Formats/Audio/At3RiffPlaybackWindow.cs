@@ -45,7 +45,7 @@ internal sealed record At3RiffPlaybackWindow(
         if (!At3Decoder.IsAt3(header))
             return null;
 
-        string? problem = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) + 8L == input.Length
+        var problem = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) + 8L == input.Length
             ? null
             : "RIFF size does not match the complete input";
         var recognized = false;
@@ -66,6 +66,7 @@ internal sealed record At3RiffPlaybackWindow(
                 problem ??= "incomplete chunk header";
                 break;
             }
+
             input.ReadExactly(chunk);
             var size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
             var available = input.Length - input.Position;
@@ -125,6 +126,7 @@ internal sealed record At3RiffPlaybackWindow(
                 problem ??= "chunk payload or padding extends past the input";
                 break;
             }
+
             input.Position = next;
         }
 
@@ -138,12 +140,14 @@ internal sealed record At3RiffPlaybackWindow(
         {
             throw Invalid("fmt, fact and data must be unique and complete");
         }
+
         var formatSpan = format.AsSpan();
         if (BinaryPrimitives.ReadUInt16LittleEndian(formatSpan[16..]) != 34
             || BinaryPrimitives.ReadUInt16LittleEndian(formatSpan[18..]) != SamplesPerEncodedBlock)
         {
             throw Invalid("unproved fmt extension or encoded sample-block size");
         }
+
         var rate = BinaryPrimitives.ReadUInt32LittleEndian(formatSpan[4..]);
         var channels = BinaryPrimitives.ReadUInt16LittleEndian(formatSpan[2..]);
         var blockAlignment = BinaryPrimitives.ReadUInt16LittleEndian(formatSpan[12..]);
@@ -153,6 +157,7 @@ internal sealed record At3RiffPlaybackWindow(
         {
             throw Invalid("invalid authored rate, channels, blocks, or positive fact window");
         }
+
         var capacity = (long)(dataSize / blockAlignment) * SamplesPerEncodedBlock;
         var firstValid = (long)firstOffset + DecoderDelay;
         var endPadding = capacity - firstValid - sampleCount;
@@ -174,6 +179,7 @@ internal sealed record At3RiffPlaybackWindow(
             {
                 throw Invalid("unproved forward loop or loop outside the authored window");
             }
+
             // Runtime adds DecoderDelay to raw loop positions, so it cancels
             // against the output origin. Do NOT subtract FirstValidSample.
             loop = new Pcm16WavLoop(rawStart - firstOffset, rawEnd - firstOffset,
@@ -183,11 +189,12 @@ internal sealed record At3RiffPlaybackWindow(
         var pcmBlockAlignment = (long)channels * sizeof(short);
         var outputBytes = sampleCount * pcmBlockAlignment;
         if (pcmBlockAlignment > ushort.MaxValue || rate * pcmBlockAlignment > uint.MaxValue
-            || capacity * pcmBlockAlignment + 36 > uint.MaxValue
-            || outputBytes + 36 + (loop == null ? 0 : 68) > uint.MaxValue)
+                                                || capacity * pcmBlockAlignment + 36 > uint.MaxValue
+                                                || outputBytes + 36 + (loop == null ? 0 : 68) > uint.MaxValue)
         {
             throw Invalid("decoded PCM cannot be represented by a RIFF PCM16 WAV");
         }
+
         return new At3RiffPlaybackWindow((int)rate, channels, blockAlignment,
             capacity, sampleCount, firstOffset, loop);
     }
@@ -195,7 +202,7 @@ internal sealed record At3RiffPlaybackWindow(
     internal AudioPcmTranscoder WrapTranscoder(AudioPcmTranscoder transcoder)
     {
         ArgumentNullException.ThrowIfNull(transcoder);
-        return (string input, string output, out string error, CancellationToken cancellationToken) =>
+        return (input, output, out error, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             var success = transcoder(input, output, out error, cancellationToken);
@@ -207,15 +214,17 @@ internal sealed record At3RiffPlaybackWindow(
                 error = "ATRAC3+ decoder did not produce a complete authored-layout PCM16 WAV";
                 return false;
             }
+
             using (var raw = File.OpenRead(output))
             {
                 var (_, length) = FindPcmData(raw, cancellationToken);
-                if (length / (long)(Channels * sizeof(short)) != EncodedSampleCapacity)
+                if (length / (Channels * sizeof(short)) != EncodedSampleCapacity)
                 {
                     error = "ATRAC3+ decoder PCM frame count does not match the full encoded capacity";
                     return false;
                 }
             }
+
             TrimStagedWave(output, cancellationToken);
             error = "";
             return true;
@@ -234,7 +243,7 @@ internal sealed record At3RiffPlaybackWindow(
             {
                 var (dataOffset, _) = FindPcmData(raw, cancellationToken);
                 var pcmBlockAlignment = Channels * sizeof(short);
-                var dataBytes = checked((uint)((long)FactSampleCount * pcmBlockAlignment));
+                var dataBytes = checked((uint)(FactSampleCount * pcmBlockAlignment));
                 writer.Write("RIFF"u8);
                 writer.Write(checked(36u + dataBytes + (Loop == null ? 0u : 68u)));
                 writer.Write("WAVEfmt "u8);
@@ -259,11 +268,13 @@ internal sealed record At3RiffPlaybackWindow(
                     writer.Write(buffer.AsSpan(0, count));
                     remaining -= count;
                 }
+
                 if (Loop is { } loop)
                     WriteLoop(writer, loop);
             }
+
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(trimmedPath, stagedPath, overwrite: true);
+            File.Move(trimmedPath, stagedPath, true);
         }
         finally
         {
@@ -315,9 +326,12 @@ internal sealed record At3RiffPlaybackWindow(
                 return (stream.Position, size);
             stream.Position += (long)size + (size & 1u);
         }
+
         throw Invalid("validated decoder WAV lost its data chunk");
     }
 
-    private static InvalidDataException Invalid(string reason) =>
-        new($"Malformed ATRAC3+ playback window: {reason}");
+    private static InvalidDataException Invalid(string reason)
+    {
+        return new InvalidDataException($"Malformed ATRAC3+ playback window: {reason}");
+    }
 }

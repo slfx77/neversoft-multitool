@@ -5,12 +5,11 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 
 /// <summary>
 ///     Bounded parser for the THPS2X frontend <c>.ANIM</c> format.
-///
 ///     The 193-file shipped corpus establishes this balanced-forest grammar:
 ///     <code>
 ///     "Anm\0" u32(version=1) f32(duration) u32(rootCount)
 ///     Node[rootCount]
-///
+/// 
 ///     Node :=
 ///       u8(0xA1) u16(nameBytes) ascii[nameBytes]
 ///       f32 baseValues[12]
@@ -18,7 +17,7 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 ///       Key[keyCount]
 ///       Node[children, while next byte is 0xA1]
 ///       u16(closingNameBytes) ascii[closingNameBytes]
-///
+/// 
 ///     Key := f32 values[9] u16 rawUnknown f32 trailingValue
 ///     </code>
 ///     The closing name terminates the current node, which makes nesting
@@ -31,6 +30,7 @@ internal static class Thps2XFrontendAnimFile
     internal const int HeaderSize = 16;
     internal const int KeySize = 42;
     internal const int MaxDepth = 64;
+
     /// <summary>
     ///     Keeps a closing-string length byte disjoint from the 0xA1 child marker.
     ///     Shipped names reach 21 bytes and closing names reach 29 bytes.

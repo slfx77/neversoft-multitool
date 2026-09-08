@@ -4,9 +4,6 @@ using NeversoftMultitool.Core.Formats.Video;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-internal delegate bool AudioPcmTranscoder(
-    string inputPath, string outputPath, out string error, CancellationToken cancellationToken);
-
 /// <summary>
 ///     Shared fail-closed ffmpeg bridge for single-stream compressed audio.
 ///     Inputs staged from archives use unguessable names, decoder output is
@@ -121,6 +118,7 @@ internal static class StrictFfmpegAudioConverter
                     throw new InvalidDataException(
                         $"ffmpeg produced no playable PCM16 WAV with the authored {formatName} audio layout");
                 }
+
                 cancellationToken.ThrowIfCancellationRequested();
             }, cancellationToken);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
@@ -135,7 +133,7 @@ internal static class StrictFfmpegAudioConverter
     internal static bool RunFfmpeg(
         string inputPath, string outputPath, out string error, CancellationToken cancellationToken = default)
     {
-        return RunFfmpegCore(inputPath, outputPath, failOnDecodeError: false, out error, cancellationToken);
+        return RunFfmpegCore(inputPath, outputPath, false, out error, cancellationToken);
     }
 
     /// <summary>
@@ -145,7 +143,7 @@ internal static class StrictFfmpegAudioConverter
     internal static bool RunFfmpegWithXError(
         string inputPath, string outputPath, out string error, CancellationToken cancellationToken = default)
     {
-        return RunFfmpegCore(inputPath, outputPath, failOnDecodeError: true, out error, cancellationToken);
+        return RunFfmpegCore(inputPath, outputPath, true, out error, cancellationToken);
     }
 
     private static bool RunFfmpegCore(
@@ -173,6 +171,7 @@ internal static class StrictFfmpegAudioConverter
                 error = "";
                 return true;
             }
+
             error = string.IsNullOrWhiteSpace(result.StandardError)
                 ? $"ffmpeg exited with code {result.ExitCode}"
                 : result.StandardError.Trim();
@@ -235,6 +234,7 @@ internal static class StrictFfmpegAudioConverter
             if (!buffer.AsSpan(0, length).SequenceEqual(data.AsSpan(offset, length))) return;
             offset += length;
         }
+
         throw new InvalidDataException("output path is byte-identical to the protected compressed audio input");
     }
 

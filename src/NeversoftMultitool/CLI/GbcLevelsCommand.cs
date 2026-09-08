@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gbc;
 using SixLabors.ImageSharp;
@@ -17,22 +16,14 @@ public static class GbcLevelsCommand
     {
         var input = new Argument<string>("input") { Description = "Verified Tony Hawk GBC cartridge" };
         var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
-        var command = new Command("gbc-levels", "Export initial GBC level backgrounds and native sources; THPS3 also includes collision diagnostics");
+        var command = new Command("gbc-levels",
+            "Export initial GBC level backgrounds and native sources; THPS3 also includes collision diagnostics");
         command.Arguments.Add(input);
         command.Options.Add(output);
-        command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output), token)));
+        command.SetAction((result, token) =>
+            Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output), token)));
         return command;
     }
-
-    internal sealed record Raster(int LevelIndex, string Kind, string Path, int Width, int Height,
-        string RgbaSha256, string PngSha256);
-    internal sealed record Artifact(string Path, string Kind, int? LevelIndex, int? StreamSlot,
-        int Bytes, string Sha256);
-    internal sealed record Manifest(int SchemaVersion, string SourceName, string SourceSha256,
-        string TitleId, GbcCartridgeHeader Header, string Scope, string RasterPolicy, string CollisionPolicy,
-        string DictionaryExtentPolicy, IReadOnlyList<GbcThps3LevelCatalog.Level> Levels,
-        GbcThps3LevelCatalog.Source CollisionMasks, GbcThps3LevelCatalog.Source CollisionDiagnosticPalette,
-        IReadOnlyList<Raster> Rasters, IReadOnlyList<Artifact> Artifacts);
 
     internal static int Execute(string input, string? outputDirectory, CancellationToken token = default)
     {
@@ -40,7 +31,8 @@ public static class GbcLevelsCommand
         try
         {
             using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (source.Length is not (1048576 or 2097152)) throw new InvalidDataException("Unsupported GBC cartridge extent");
+            if (source.Length is not (1048576 or 2097152))
+                throw new InvalidDataException("Unsupported GBC cartridge extent");
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
             var header = GbcCartridgeHeader.Read(rom);
@@ -65,20 +57,25 @@ public static class GbcLevelsCommand
                     () => catalog.ReadVisualDictionary(index));
                 Add(stem + "/collision-dictionary-prefix.bin", "collisionDictionaryRequiredPrefix", index, null,
                     () => catalog.ReadCollisionDictionary(index));
-                Add(stem + "/setup.bin", "nativeSetupAndConditionalPlacements", index, null, () => catalog.ReadSetup(index));
+                Add(stem + "/setup.bin", "nativeSetupAndConditionalPlacements", index, null,
+                    () => catalog.ReadSetup(index));
                 Add(stem + "/visual-map-u16le.bin", "logicalVisualMapLittleEndian", index, null,
                     () => LittleEndian(catalog.ReadVisualMap(index)));
-                Add(stem + "/collision-map-u8.bin", "logicalCollisionMap", index, null, () => catalog.ReadCollisionMap(index));
+                Add(stem + "/collision-map-u8.bin", "logicalCollisionMap", index, null,
+                    () => catalog.ReadCollisionMap(index));
                 foreach (var stream in level.Streams)
                 {
                     var slot = stream.Slot;
-                    Add($"{stem}/stream_{slot}.stored.bin", "storedStream", index, slot, () => catalog.ReadStoredStream(index, slot));
+                    Add($"{stem}/stream_{slot}.stored.bin", "storedStream", index, slot,
+                        () => catalog.ReadStoredStream(index, slot));
                     Add($"{stem}/stream_{slot}.decoded.bin", "decodedStreamIncludingPadding", index, slot,
                         () => catalog.ReadDecodedStream(index, slot));
                 }
+
                 AddRaster(index, false, stem + "/background.png");
                 AddRaster(index, true, stem + "/collision-diagnostic.png");
             }
+
             Add("shared/collision-masks-2bpp.bin", "nativeCollisionMaskTiles", null, null, catalog.ReadCollisionMasks);
             Add("shared/collision-diagnostic-palette-rgb555.bin", "nativeCollisionDiagnosticPalette", null, null,
                 catalog.ReadCollisionDiagnosticPalette);
@@ -100,15 +97,18 @@ public static class GbcLevelsCommand
                 if (total > 32 * 1024 * 1024) throw new InvalidDataException("GBC level export exceeds 32 MiB");
                 materialized.Add((item.Path, bytes));
             }
+
             foreach (var item in materialized)
             {
                 token.ThrowIfCancellationRequested();
                 sources.RejectAliases(item.Path);
             }
+
             foreach (var item in materialized)
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
-            AnsiConsole.MarkupLine($"Exported [green]{catalog.Levels.Count}[/] initial GBC level backgrounds and collision diagnostics to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(
+                $"Exported [green]{catalog.Levels.Count}[/] initial GBC level backgrounds and collision diagnostics to [green]{Markup.Escape(root)}[/]");
             return 0;
 
             void AddRaster(int index, bool collision, string path)
@@ -117,13 +117,15 @@ public static class GbcLevelsCommand
                 Add(path, kind, index, null, () =>
                 {
                     token.ThrowIfCancellationRequested();
-                    using var image = collision ? catalog.RenderCollisionDiagnostic(index, token) : catalog.RenderBackground(index, token);
+                    using var image = collision
+                        ? catalog.RenderCollisionDiagnostic(index, token)
+                        : catalog.RenderBackground(index, token);
                     var rgba = new byte[image.Width * image.Height * 4];
                     image.CopyPixelDataTo(rgba);
                     using var encoded = new MemoryStream();
                     image.SaveAsPng(encoded);
                     var png = encoded.ToArray();
-                    rasters.Add(new(index, kind, path, image.Width, image.Height, Hash(rgba), Hash(png)));
+                    rasters.Add(new Raster(index, kind, path, image.Width, image.Height, Hash(rgba), Hash(png)));
                     return png;
                 });
             }
@@ -134,17 +136,20 @@ public static class GbcLevelsCommand
                 if (!destinations.Add(path)) throw new InvalidDataException("Duplicate GBC level output");
                 if (Directory.Exists(path)) throw new InvalidDataException("GBC level destination is a directory");
                 for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
-                    if (File.Exists(parent)) throw new InvalidDataException("GBC level destination parent is a file");
+                    if (File.Exists(parent))
+                        throw new InvalidDataException("GBC level destination parent is a file");
                 sources.RejectAliases(path);
                 planned.Add((path, () =>
                 {
                     var bytes = content();
-                    if (kind != "manifest") artifacts.Add(new(relative, kind, index, slot, bytes.Length, Hash(bytes)));
+                    if (kind != "manifest")
+                        artifacts.Add(new Artifact(relative, kind, index, slot, bytes.Length, Hash(bytes)));
                     return bytes;
                 }));
             }
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
+                                       or UnauthorizedAccessException or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -173,9 +178,41 @@ public static class GbcLevelsCommand
         }
     }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-}
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
-[JsonSerializable(typeof(GbcLevelsCommand.Manifest))]
-internal sealed partial class GbcLevelsJsonContext : JsonSerializerContext;
+    internal sealed record Raster(
+        int LevelIndex,
+        string Kind,
+        string Path,
+        int Width,
+        int Height,
+        string RgbaSha256,
+        string PngSha256);
+
+    internal sealed record Artifact(
+        string Path,
+        string Kind,
+        int? LevelIndex,
+        int? StreamSlot,
+        int Bytes,
+        string Sha256);
+
+    internal sealed record Manifest(
+        int SchemaVersion,
+        string SourceName,
+        string SourceSha256,
+        string TitleId,
+        GbcCartridgeHeader Header,
+        string Scope,
+        string RasterPolicy,
+        string CollisionPolicy,
+        string DictionaryExtentPolicy,
+        IReadOnlyList<GbcThps3LevelCatalog.Level> Levels,
+        GbcThps3LevelCatalog.Source CollisionMasks,
+        GbcThps3LevelCatalog.Source CollisionDiagnosticPalette,
+        IReadOnlyList<Raster> Rasters,
+        IReadOnlyList<Artifact> Artifacts);
+}

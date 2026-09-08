@@ -37,9 +37,9 @@ public sealed class PsxN64ShellTailBoundaryTests
     ///     carved corpus actually contains.
     /// </summary>
     [Theory]
-    [InlineData(0u, 0)]   // 36 shells: no textures at all
-    [InlineData(1u, 4)]   // the mesh count, which is only a coincidence
-    [InlineData(3u, 12)]  // 18 shells: more textures than meshes
+    [InlineData(0u, 0)] // 36 shells: no textures at all
+    [InlineData(1u, 4)] // the mesh count, which is only a coincidence
+    [InlineData(3u, 12)] // 18 shells: more textures than meshes
     public void Parse_AcceptsAnyTextureCountAndPadsTheStrippedValues(
         uint textureCount, int expectedValueBytes)
     {

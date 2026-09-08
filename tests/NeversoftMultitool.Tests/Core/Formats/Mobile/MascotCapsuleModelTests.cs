@@ -1,7 +1,6 @@
 using System.Numerics;
-using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Tests.Helpers;
+using NeversoftMultitool.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -44,17 +43,17 @@ public sealed class MascotCapsuleModelTests
         var source = MascotModelFixture.Build();
         var model = MascotCapsuleModel.Parse(source);
         foreach (var change in new (int Bit, int Width, int Value)[]
-        {
-            (8 * 8, 16, 65535), (14 * 8, 16, 0), (22 * 8, 16, 2), (30 * 8, 16, 0),
-            (model.VertexOffset * 8, 8, 63),
-            (model.NormalOffset * 8 + 7, 3, 7),
-            (model.PolygonOffset * 8 + 8, 8, 17),
-            (model.Polygons[0].BitOffset, 8, 8),
-            (model.Polygons[0].BitOffset + 8, 3, 4),
-            ((model.Bones[0].Offset + 2) * 8, 16, -2),
-            ((model.Bones[1].Offset + 2) * 8, 16, 1),
-            (model.Bones[1].Offset * 8, 16, 3)
-        })
+                 {
+                     (8 * 8, 16, 65535), (14 * 8, 16, 0), (22 * 8, 16, 2), (30 * 8, 16, 0),
+                     (model.VertexOffset * 8, 8, 63),
+                     (model.NormalOffset * 8 + 7, 3, 7),
+                     (model.PolygonOffset * 8 + 8, 8, 17),
+                     (model.Polygons[0].BitOffset, 8, 8),
+                     (model.Polygons[0].BitOffset + 8, 3, 4),
+                     ((model.Bones[0].Offset + 2) * 8, 16, -2),
+                     ((model.Bones[1].Offset + 2) * 8, 16, 1),
+                     (model.Bones[1].Offset * 8, 16, 3)
+                 })
             Assert.Throws<InvalidDataException>(() => MascotCapsuleModel.Parse(
                 MascotModelFixture.ReplaceBits(source, change.Bit, change.Width, change.Value)));
     }
@@ -82,7 +81,11 @@ public sealed class MascotCapsuleModelTests
         var model = MascotCapsuleModel.Parse(MascotModelFixture.Build());
         var document = MascotCapsuleGeometryWriter.BuildDocument(model, "textured", texture);
         Assert.Equal(2, document.Textures.Count);
-        Assert.All(document.Textures, value => { Assert.True(value.NearestFilter); Assert.Equal(ModelTextureWrap.ClampToEdge, value.WrapU); });
+        Assert.All(document.Textures, value =>
+        {
+            Assert.True(value.NearestFilter);
+            Assert.Equal(ModelTextureWrap.ClampToEdge, value.WrapU);
+        });
         var quad = document.Meshes.Single(mesh => mesh.Name.EndsWith("0011")).Primitives.Single();
         Assert.Equal(new Vector2(1, 1), quad.Vertices[3].TexCoord); // No half-texel vertex offset.
     }

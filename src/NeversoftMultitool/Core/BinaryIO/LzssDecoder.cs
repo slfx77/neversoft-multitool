@@ -17,8 +17,10 @@ public static class LzssDecoder
     /// <param name="compressed">The compressed input bytes.</param>
     /// <param name="decompressedSize">Expected output size in bytes.</param>
     /// <returns>Decompressed byte array of exactly <paramref name="decompressedSize" /> bytes.</returns>
-    public static byte[] Decode(ReadOnlySpan<byte> compressed, int decompressedSize) =>
-        Decode(compressed, decompressedSize, out _);
+    public static byte[] Decode(ReadOnlySpan<byte> compressed, int decompressedSize)
+    {
+        return Decode(compressed, decompressedSize, out _);
+    }
 
     /// <summary>
     ///     Decompresses LZSS-encoded data and reports how many input bytes the

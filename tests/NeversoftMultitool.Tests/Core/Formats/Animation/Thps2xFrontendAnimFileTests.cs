@@ -13,19 +13,18 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
     [Fact]
     public void Parse_NestedForest_PreservesRawFieldsAndConsumesExactBytes()
     {
-        var child = Node("child", "screen", rawUnknown32: 0x01020304);
+        var child = Node("child", "screen", 0x01020304);
         var root = Node(
             "root",
             "screen",
-            rawUnknown32: 0xDEADBEEF,
-            keys:
+            0xDEADBEEF,
             [
                 new SyntheticKey(
                     Enumerable.Range(1, 9).Select(static value => (float)value).ToArray(),
                     0xBEEF,
                     -2.5f)
             ],
-            children: [child]);
+            [child]);
         var secondRoot = Node("second", "other");
         var data = BuildFile(3.5f, root, secondRoot);
 
@@ -114,8 +113,7 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
         for (var i = 0; i < Thps2XFrontendAnimFile.MaxDepth; i++)
             node = Node($"node{i}", "close", children: [node]);
 
-        var ex = Assert.Throws<InvalidDataException>(
-            () => Thps2XFrontendAnimFile.Parse(BuildFile(1f, node)));
+        var ex = Assert.Throws<InvalidDataException>(() => Thps2XFrontendAnimFile.Parse(BuildFile(1f, node)));
         Assert.Contains("nesting exceeds", ex.Message, StringComparison.Ordinal);
     }
 
@@ -135,8 +133,8 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
     public void JsonExporter_IsDeterministicAndKeepsUncertainValuesRaw()
     {
         var data = BuildFile(2f,
-            Node("root", "screen", rawUnknown32: 0xDEADBEEF,
-                keys: [new SyntheticKey(new float[9], 0xBEEF, 1.25f)]));
+            Node("root", "screen", 0xDEADBEEF,
+                [new SyntheticKey(new float[9], 0xBEEF, 1.25f)]));
         var animation = Thps2XFrontendAnimFile.Parse(data);
 
         var first = Thps2XFrontendAnimJsonExporter.Serialize("TitleBG.ANIM", animation);
@@ -177,7 +175,7 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -196,13 +194,13 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
                 Thps2XFrontendAnimCommand.GetOutputPath(singleFile, singleFile, outputRoot));
 
             var outside = Path.Combine(tempRoot, "outside", "escape.ANIM");
-            var ex = Assert.Throws<InvalidOperationException>(
-                () => Thps2XFrontendAnimCommand.GetOutputPath(inputRoot, outside, outputRoot));
+            var ex = Assert.Throws<InvalidOperationException>(() =>
+                Thps2XFrontendAnimCommand.GetOutputPath(inputRoot, outside, outputRoot));
             Assert.Contains("outside input root", ex.Message, StringComparison.Ordinal);
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -327,7 +325,7 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
     private static byte[] BuildFile(float duration, params SyntheticNode[] roots)
     {
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
         writer.Write("Anm\0"u8);
         writer.Write(Thps2XFrontendAnimFile.SupportedVersion);
         writer.Write(duration);

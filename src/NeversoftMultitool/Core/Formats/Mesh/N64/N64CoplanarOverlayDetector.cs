@@ -4,23 +4,6 @@ using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.N64;
 
-/// <summary>Identifies one triangle instance: the placing object plus its index within the node.</summary>
-internal readonly record struct N64TriangleInstanceKey(int ObjectIndex, int TriangleIndex);
-
-/// <summary>A flagged triangle's per-plane group and its draw rank within that group.</summary>
-internal readonly record struct N64CoplanarOverlayAssignment(int GroupId, int DrawRank);
-
-/// <summary>
-///     One triangle offered to the detector, already in export space. The
-///     ROM-facing overload builds these from a shell plus its placements; the
-///     synthetic overload lets tests supply them directly.
-/// </summary>
-internal sealed record N64OverlayCandidateSource(
-    N64TriangleInstanceKey Key,
-    Vector3[] Points,
-    int TextureSlot,
-    ushort FaceFlags);
-
 /// <summary>
 ///     Finds N64 decals authored exactly on the surface they mark.
 ///     <para>
@@ -82,18 +65,6 @@ internal static class N64CoplanarOverlayDetector
     ///     whose bucket exceeds 64, so that cap would drop the reported defect.
     /// </summary>
     private const int MaximumBucketSize = 20000;
-
-    private readonly record struct PlaneKey(int X, int Y, int Z, int Distance);
-
-    private sealed record Candidate(
-        N64TriangleInstanceKey Key,
-        Vector3[] Points,
-        int TextureSlot,
-        ushort FaceFlags,
-        float Area,
-        Vector3 Min,
-        Vector3 Max,
-        bool NormalFlipped);
 
     private static readonly Dictionary<N64TriangleInstanceKey, N64CoplanarOverlayAssignment> Empty = [];
 
@@ -348,4 +319,16 @@ internal static class N64CoplanarOverlayDetector
 
         return ranks;
     }
+
+    private readonly record struct PlaneKey(int X, int Y, int Z, int Distance);
+
+    private sealed record Candidate(
+        N64TriangleInstanceKey Key,
+        Vector3[] Points,
+        int TextureSlot,
+        ushort FaceFlags,
+        float Area,
+        Vector3 Min,
+        Vector3 Max,
+        bool NormalFlipped);
 }

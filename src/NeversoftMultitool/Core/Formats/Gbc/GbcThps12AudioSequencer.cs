@@ -3,34 +3,43 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 /// <summary>Bounded source state sequencer. Register writes have order, not timestamps or PCM.</summary>
 public sealed partial class GbcThps12AudioSequencer
 {
+    public enum EffectRequestResult
+    {
+        Accepted,
+        RejectedWhileActive
+    }
+
+    public enum PendingPhase
+    {
+        FrameCheck,
+        RateCheck
+    }
+
+    public enum WorkPhase
+    {
+        Initialize,
+        Frame,
+        Rate
+    }
+
     public const int NativeStateBytes = 0x120;
-    public enum PendingPhase { FrameCheck, RateCheck }
-    public enum WorkPhase { Initialize, Frame, Rate }
-    public enum EffectRequestResult { Accepted, RejectedWhileActive }
-    public sealed record ExecutionBounds(int MaxCommands = 250000, int MaxModulationJumps = 256,
-        int MaxPhases = 4096, int MaxRegisterWrites = 65536);
-    public sealed record Snapshot(string RomSha256, int MappedBank, int SelectedBank, byte SelectedMusic,
-        PendingPhase NextPhase, ulong WriteOrdinal, IReadOnlyList<byte> NativeBytes);
-    public sealed record RegisterWrite(ulong Ordinal, WorkPhase Phase, int Bank, ushort Register,
-        byte Value, int? Channel, bool IsMusic, ushort HandlerAddress, ushort? CommandAddress);
-    public sealed record DrainResult(Snapshot State, IReadOnlyList<RegisterWrite> Writes, int Phases, bool Drained);
+    private readonly Dictionary<int, byte[]> _banks;
 
     private readonly GbcThps12AudioCatalog _catalog;
-    private readonly Dictionary<int, byte[]> _banks;
-    private readonly byte[] _state = new byte[NativeStateBytes];
     private readonly int _delta;
+    private readonly byte[] _state = new byte[NativeStateBytes];
+    private ExecutionBounds _bounds = new();
+    private int? _channel;
+    private ushort? _commandAddress;
+    private int _commands, _phases;
     private int _mappedBank, _selectedBank;
-    private byte _selectedMusic;
+    private bool _music;
     private PendingPhase _nextPhase;
     private ulong _ordinal;
-    private List<RegisterWrite> _writes = [];
-    private ExecutionBounds _bounds = new();
+    private byte _selectedMusic;
     private CancellationToken _token;
-    private int _commands, _phases;
     private WorkPhase _workPhase;
-    private int? _channel;
-    private bool _music;
-    private ushort? _commandAddress;
+    private List<RegisterWrite> _writes = [];
 
     private GbcThps12AudioSequencer(GbcThps12AudioCatalog catalog, int bank)
     {
@@ -43,6 +52,7 @@ public sealed partial class GbcThps12AudioSequencer
     }
 
     public IReadOnlyList<RegisterWrite> InitialRegisterWrites { get; private set; } = Array.Empty<RegisterWrite>();
+
     public static GbcThps12AudioSequencer CreateCold(GbcThps12AudioCatalog catalog, int initialBank = 1)
     {
         var result = new GbcThps12AudioSequencer(catalog, initialBank);
@@ -53,8 +63,9 @@ public sealed partial class GbcThps12AudioSequencer
     public static GbcThps12AudioSequencer Restore(GbcThps12AudioCatalog catalog, int mappedBank,
         ReadOnlySpan<byte> nativeState, int? selectedBank = null, byte selectedMusic = 0)
     {
-        if (nativeState.Length != NativeStateBytes) throw new ArgumentException("Expected all 288 native driver bytes", nameof(nativeState));
-        return Restore(catalog, new(catalog.RomSha256, mappedBank, selectedBank ?? mappedBank, selectedMusic,
+        if (nativeState.Length != NativeStateBytes)
+            throw new ArgumentException("Expected all 288 native driver bytes", nameof(nativeState));
+        return Restore(catalog, new Snapshot(catalog.RomSha256, mappedBank, selectedBank ?? mappedBank, selectedMusic,
             PendingPhase.FrameCheck, 0, Array.AsReadOnly(nativeState.ToArray())));
     }
 
@@ -62,15 +73,19 @@ public sealed partial class GbcThps12AudioSequencer
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes?.Count != NativeStateBytes
-            || !Enum.IsDefined(snapshot.NextPhase)) throw new InvalidDataException("Incompatible audio state snapshot");
+                                                    || !Enum.IsDefined(snapshot.NextPhase))
+            throw new InvalidDataException("Incompatible audio state snapshot");
         var result = new GbcThps12AudioSequencer(catalog, snapshot.MappedBank);
         result.RequireBank(snapshot.SelectedBank);
         result.ApplySnapshot(snapshot);
         return result;
     }
 
-    public Snapshot CaptureState() => new(_catalog.RomSha256, _mappedBank, _selectedBank, _selectedMusic,
-        _nextPhase, _ordinal, Array.AsReadOnly((byte[])_state.Clone()));
+    public Snapshot CaptureState()
+    {
+        return new Snapshot(_catalog.RomSha256, _mappedBank, _selectedBank, _selectedMusic,
+            _nextPhase, _ordinal, Array.AsReadOnly((byte[])_state.Clone()));
+    }
 
     public void SelectMusic(int slot)
     {
@@ -101,8 +116,10 @@ public sealed partial class GbcThps12AudioSequencer
         _mappedBank = _selectedBank;
     }
 
-    public DrainResult InvokeNativeInitialize(ExecutionBounds? bounds = null, CancellationToken cancellationToken = default)
-        => Execute(bounds, cancellationToken, () =>
+    public DrainResult InvokeNativeInitialize(ExecutionBounds? bounds = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Execute(bounds, cancellationToken, () =>
         {
             _workPhase = WorkPhase.Initialize;
             _channel = null;
@@ -121,17 +138,30 @@ public sealed partial class GbcThps12AudioSequencer
             _nextPhase = PendingPhase.FrameCheck;
             return true;
         });
+    }
 
     public DrainResult StepPendingPhase(ExecutionBounds? bounds = null, CancellationToken cancellationToken = default)
-        => Execute(bounds, cancellationToken, () => !RunNextPhase());
+    {
+        return Execute(bounds, cancellationToken, () => !RunNextPhase());
+    }
 
     public DrainResult DrainPendingWork(ExecutionBounds? bounds = null, CancellationToken cancellationToken = default)
-        => Execute(bounds, cancellationToken, () => { while (RunNextPhase()) { } return true; });
+    {
+        return Execute(bounds, cancellationToken, () =>
+        {
+            while (RunNextPhase())
+            {
+            }
+
+            return true;
+        });
+    }
 
     private DrainResult Execute(ExecutionBounds? bounds, CancellationToken token, Func<bool> run)
     {
-        bounds ??= new();
-        if (bounds.MaxCommands < 1 || bounds.MaxModulationJumps < 1 || bounds.MaxPhases < 1 || bounds.MaxRegisterWrites < 1)
+        bounds ??= new ExecutionBounds();
+        if (bounds.MaxCommands < 1 || bounds.MaxModulationJumps < 1 || bounds.MaxPhases < 1 ||
+            bounds.MaxRegisterWrites < 1)
             throw new ArgumentOutOfRangeException(nameof(bounds));
         var checkpoint = CaptureState();
         _bounds = bounds;
@@ -142,7 +172,7 @@ public sealed partial class GbcThps12AudioSequencer
         {
             token.ThrowIfCancellationRequested();
             var drained = run();
-            return new(CaptureState(), _writes.AsReadOnly(), _phases, drained);
+            return new DrainResult(CaptureState(), _writes.AsReadOnly(), _phases, drained);
         }
         catch
         {
@@ -168,11 +198,13 @@ public sealed partial class GbcThps12AudioSequencer
                 return true;
             }
         }
+
         if (_state[0x13] == 0)
         {
             _nextPhase = PendingPhase.FrameCheck;
             return false;
         }
+
         CountPhase();
         _state[0x13]--;
         _workPhase = WorkPhase.Rate;
@@ -181,7 +213,11 @@ public sealed partial class GbcThps12AudioSequencer
         return true;
     }
 
-    private void CountPhase() { if (++_phases > _bounds.MaxPhases) throw Invalid("Pending-phase bound exceeded"); }
+    private void CountPhase()
+    {
+        if (++_phases > _bounds.MaxPhases) throw Invalid("Pending-phase bound exceeded");
+    }
+
     private void FramePass()
     {
         if ((_state[0] & 0x80) == 0)
@@ -190,14 +226,18 @@ public sealed partial class GbcThps12AudioSequencer
             _state[0] |= 0x80;
             ConsumeEffects(_state[0]);
         }
+
         if ((_state[2] & 0x80) == 0)
         {
             var selector = _state[2];
             _state[2] |= 0x80;
             ConsumeEffects(selector);
         }
+
         _state[7] = _state[0x16] = 0;
-        for (var i = 0; i < 4; i++) if (_state[8 + i * 2] == 0) Sequence(Effect(i));
+        for (var i = 0; i < 4; i++)
+            if (_state[8 + i * 2] == 0)
+                Sequence(Effect(i));
         for (var i = 0; i < 4; i++) ChannelFrame(Effect(i), i, false, true);
         if (_state[0] == 0x80)
         {
@@ -207,6 +247,7 @@ public sealed partial class GbcThps12AudioSequencer
             _state[7] = _state[6];
             for (var i = 0; i < 4; i++) ChannelFrame(Music(i), i, true, (_state[Effect(i)] & 0x80) == 0);
         }
+
         _channel = null;
         _music = false;
         Emit(0xFF25, _state[0x14], 0x4199);
@@ -227,7 +268,9 @@ public sealed partial class GbcThps12AudioSequencer
     private void RatePass()
     {
         _state[0x16] = 0;
-        for (var i = 0; i < 4; i++) if (Rate(8 + i * 2)) Sequence(Effect(i));
+        for (var i = 0; i < 4; i++)
+            if (Rate(8 + i * 2))
+                Sequence(Effect(i));
         if (_state[0] != 0x80 || !Rate(0x10)) return;
         _state[0x16] = 1;
         for (var i = 0; i < 4; i++) Sequence(Music(i));
@@ -245,11 +288,12 @@ public sealed partial class GbcThps12AudioSequencer
     private void ConsumeEffects(int selector)
     {
         var rate = Descriptor(0x4D48 + _delta, selector, Effect(0));
-        for (var i = 0; i < 4; i++) if ((_state[0x15] & (8 >> i)) != 0)
-        {
-            _state[8 + i * 2] = rate;
-            _state[9 + i * 2] = 0;
-        }
+        for (var i = 0; i < 4; i++)
+            if ((_state[0x15] & (8 >> i)) != 0)
+            {
+                _state[8 + i * 2] = rate;
+                _state[9 + i * 2] = 0;
+            }
     }
 
     private void ConsumeMusic()
@@ -281,12 +325,15 @@ public sealed partial class GbcThps12AudioSequencer
                 if ((_state[at] & 0x80) != 0) Stop(at);
                 continue;
             }
+
             RequireRom(address);
             _state[at] = 0x90;
-            foreach (var field in new[] { 1, 2, 9, 0xD, 0x13, 0x14, 0x17, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0x20 }) _state[at + field] = 0;
+            foreach (var field in new[] { 1, 2, 9, 0xD, 0x13, 0x14, 0x17, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0x20 })
+                _state[at + field] = 0;
             PutWord(at + 3, address);
             _state[0x15] |= 1;
         }
+
         return rate;
     }
 
@@ -324,20 +371,72 @@ public sealed partial class GbcThps12AudioSequencer
                 changed = true;
             }
         }
-        if (changed) for (var i = 0; i < 4; i++) if ((_state[Music(i)] & 0xC0) == 0x80) _state[Music(i)] |= 0x10;
+
+        if (changed)
+            for (var i = 0; i < 4; i++)
+                if ((_state[Music(i)] & 0xC0) == 0x80)
+                    _state[Music(i)] |= 0x10;
     }
 
-    private static int Effect(int index) => 0x18 + index * 0x21;
-    private static int Music(int index) => 0x9C + index * 0x21;
-    private void Put(int at, int value) => _state[at] = unchecked((byte)value);
-    private int Word(int at) => _state[at] | _state[at + 1] << 8;
-    private void PutWord(int at, int value) { Put(at, value); Put(at + 1, value >> 8); }
-    private byte Rom(int address) { RequireRom(address); return _banks[_mappedBank][address - 0x4000]; }
-    private int RomWord(int address) => Rom(address) | Rom(address + 1) << 8;
-    private void RequireRom(int address) { if (address is < 0x4000 or >= 0x8000) throw Invalid($"Source address {address:X4} leaves the mapped audio bank"); }
-    private void RequireBank(int bank) { if (!_banks.ContainsKey(bank)) throw new ArgumentOutOfRangeException(nameof(bank)); }
-    private static int RotateLeft(int value, int amount) => ((value << amount) | (value >> (8 - amount))) & 255;
-    private InvalidDataException Invalid(string message) => new($"{message}; ROM={_catalog.RomSha256}, bank={_mappedBank}, command={_commandAddress:X4}");
+    private static int Effect(int index)
+    {
+        return 0x18 + index * 0x21;
+    }
+
+    private static int Music(int index)
+    {
+        return 0x9C + index * 0x21;
+    }
+
+    private void Put(int at, int value)
+    {
+        _state[at] = unchecked((byte)value);
+    }
+
+    private int Word(int at)
+    {
+        return _state[at] | _state[at + 1] << 8;
+    }
+
+    private void PutWord(int at, int value)
+    {
+        Put(at, value);
+        Put(at + 1, value >> 8);
+    }
+
+    private byte Rom(int address)
+    {
+        RequireRom(address);
+        return _banks[_mappedBank][address - 0x4000];
+    }
+
+    private int RomWord(int address)
+    {
+        return Rom(address) | Rom(address + 1) << 8;
+    }
+
+    private void RequireRom(int address)
+    {
+        if (address is < 0x4000 or >= 0x8000)
+            throw Invalid($"Source address {address:X4} leaves the mapped audio bank");
+    }
+
+    private void RequireBank(int bank)
+    {
+        if (!_banks.ContainsKey(bank)) throw new ArgumentOutOfRangeException(nameof(bank));
+    }
+
+    private static int RotateLeft(int value, int amount)
+    {
+        return ((value << amount) | (value >> (8 - amount))) & 255;
+    }
+
+    private InvalidDataException Invalid(string message)
+    {
+        return new InvalidDataException(
+            $"{message}; ROM={_catalog.RomSha256}, bank={_mappedBank}, command={_commandAddress:X4}");
+    }
+
     private void ApplySnapshot(Snapshot snapshot)
     {
         for (var i = 0; i < NativeStateBytes; i++) _state[i] = snapshot.NativeBytes[i];
@@ -347,10 +446,39 @@ public sealed partial class GbcThps12AudioSequencer
         _nextPhase = snapshot.NextPhase;
         _ordinal = snapshot.WriteOrdinal;
     }
+
     private void Emit(int register, int value, int handler)
     {
         if (_writes.Count >= _bounds.MaxRegisterWrites) throw Invalid("Register-write bound exceeded");
-        _writes.Add(new(++_ordinal, _workPhase, _mappedBank, (ushort)register, unchecked((byte)value),
+        _writes.Add(new RegisterWrite(++_ordinal, _workPhase, _mappedBank, (ushort)register, unchecked((byte)value),
             _channel, _music, (ushort)(handler == 0x4004 ? handler : handler + _delta), _commandAddress));
     }
+
+    public sealed record ExecutionBounds(
+        int MaxCommands = 250000,
+        int MaxModulationJumps = 256,
+        int MaxPhases = 4096,
+        int MaxRegisterWrites = 65536);
+
+    public sealed record Snapshot(
+        string RomSha256,
+        int MappedBank,
+        int SelectedBank,
+        byte SelectedMusic,
+        PendingPhase NextPhase,
+        ulong WriteOrdinal,
+        IReadOnlyList<byte> NativeBytes);
+
+    public sealed record RegisterWrite(
+        ulong Ordinal,
+        WorkPhase Phase,
+        int Bank,
+        ushort Register,
+        byte Value,
+        int? Channel,
+        bool IsMusic,
+        ushort HandlerAddress,
+        ushort? CommandAddress);
+
+    public sealed record DrainResult(Snapshot State, IReadOnlyList<RegisterWrite> Writes, int Phases, bool Drained);
 }

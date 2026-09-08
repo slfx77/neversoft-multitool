@@ -1,13 +1,17 @@
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class MascotModelCommandTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "mascot-model-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+    }
 
     [Fact]
     public void StaticTexturedExportProducesGlbAndFullReflectionFreeManifest()
@@ -47,9 +51,12 @@ public sealed class MascotModelCommandTests : IDisposable
         Assert.Equal(2, root.GetProperty("exportTriangles").GetInt32());
         var omitted = Assert.Single(root.GetProperty("omittedCoincidentTriangles").EnumerateArray());
         Assert.Equal(0, omitted.GetProperty("sourcePolygonIndex").GetInt32());
-        Assert.Equal(new[] { 0, 1, 2 }, omitted.GetProperty("corners").EnumerateArray().Select(value => value.GetInt32()));
-        Assert.Equal(new[] { 0, 1, 1 }, omitted.GetProperty("sourceVertexIndices").EnumerateArray().Select(value => value.GetInt32()));
-        Assert.Equal(new[] { 0, 1, 1 }, root.GetProperty("polygons")[0].GetProperty("indices").EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(new[] { 0, 1, 2 },
+            omitted.GetProperty("corners").EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(new[] { 0, 1, 1 },
+            omitted.GetProperty("sourceVertexIndices").EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(new[] { 0, 1, 1 },
+            root.GetProperty("polygons")[0].GetProperty("indices").EnumerateArray().Select(value => value.GetInt32()));
         Assert.Equal(source, File.ReadAllBytes(input));
     }
 
@@ -66,7 +73,8 @@ public sealed class MascotModelCommandTests : IDisposable
     [Fact]
     public void InvalidLaterModelLeavesEarlierModelUnwritten()
     {
-        Source("a.mbac", MascotModelFixture.Build()); Source("z.mbac", [0]);
+        Source("a.mbac", MascotModelFixture.Build());
+        Source("z.mbac", [0]);
         var output = Path.Combine(_root, "export");
         Assert.Equal(1, MascotModelCommand.Execute(Path.Combine(_root, "source"), output));
         Assert.False(Directory.Exists(output));
@@ -75,7 +83,8 @@ public sealed class MascotModelCommandTests : IDisposable
     [Fact]
     public void CancellationAndBatchTextureAmbiguityProduceNoOutputs()
     {
-        var input = Source("a.mbac", MascotModelFixture.Build()); Source("b.mbac", MascotModelFixture.Build());
+        var input = Source("a.mbac", MascotModelFixture.Build());
+        Source("b.mbac", MascotModelFixture.Build());
         var texture = Source("texture.bmp", MascotModelFixture.Bmp());
         var output = Path.Combine(_root, "export");
         Assert.Equal(1, MascotModelCommand.Execute(input, output, token: new CancellationToken(true)));
@@ -85,11 +94,10 @@ public sealed class MascotModelCommandTests : IDisposable
 
     private string Source(string name, byte[] data)
     {
-        var directory = Path.Combine(_root, "source"); Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, name); File.WriteAllBytes(path, data); return path;
-    }
-    public void Dispose()
-    {
-        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        var directory = Path.Combine(_root, "source");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, name);
+        File.WriteAllBytes(path, data);
+        return path;
     }
 }

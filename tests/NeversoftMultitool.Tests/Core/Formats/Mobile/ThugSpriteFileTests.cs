@@ -92,9 +92,16 @@ public sealed class ThugSpriteFileTests
             case "paletteIndex": fixture.Spr[2] = 128; break;
             case "dimensions": fixture.Anm[10] = 255; break;
             case "sheetRectangle": fixture.Anm[15] = 255; break;
-            case "jump": fixture.Anm[24] = 0xFF; fixture.Anm[25] = 0; break;
-            case "transfer": fixture.Anm[24] = 0xFE; fixture.Anm[25] = 127; break;
+            case "jump":
+                fixture.Anm[24] = 0xFF;
+                fixture.Anm[25] = 0;
+                break;
+            case "transfer":
+                fixture.Anm[24] = 0xFE;
+                fixture.Anm[25] = 127;
+                break;
         }
+
         Assert.Throws<InvalidDataException>(() => fixture.Parse());
     }
 
@@ -114,7 +121,8 @@ public sealed class ThugSpriteFileTests
         Write16(expanded, 0, 32_768);
         // Otherwise structurally valid: the additional four-byte records are
         // ordinary sprite-zero commands. Java would reject the array length.
-        Assert.Throws<InvalidDataException>(() => ThugSpriteFile.Parse(expanded, fixture.Spr, fixture.Pal, fixture.Png));
+        Assert.Throws<InvalidDataException>(() =>
+            ThugSpriteFile.Parse(expanded, fixture.Spr, fixture.Pal, fixture.Png));
     }
 
     [Fact]
@@ -126,7 +134,9 @@ public sealed class ThugSpriteFileTests
     }
 
     private static (int? Sprite, int X, int Y, bool Flip) State(ThugAnimationFrame frame)
-        => (frame.SpriteIndex, frame.X, frame.Y, frame.FlipHorizontal);
+    {
+        return (frame.SpriteIndex, frame.X, frame.Y, frame.FlipHorizontal);
+    }
 
     private static Fixture Create(byte[] commands, int[]? starts = null)
     {
@@ -137,7 +147,8 @@ public sealed class ThugSpriteFileTests
         Write16(anm, 4, 14);
         Write16(anm, 6, commandStart);
         new byte[] { 0, 0, 2, 1, 0, 0, 128, 0, 0, 2, 1, 0, 0, 1 }.CopyTo(anm, 8);
-        for (var index = 0; index < starts.Length; index++) Write16(anm, 22 + index * 2, commandStart + starts[index] * 4);
+        for (var index = 0; index < starts.Length; index++)
+            Write16(anm, 22 + index * 2, commandStart + starts[index] * 4);
         commands.CopyTo(anm, 8 + commandStart);
         var pal = new byte[514];
         Write16(pal, 0, 512);
@@ -148,10 +159,15 @@ public sealed class ThugSpriteFileTests
     }
 
     private static void Write16(byte[] data, int offset, int value)
-        => BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset, 2), checked((ushort)value));
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset, 2), checked((ushort)value));
+    }
 
     private sealed record Fixture(byte[] Anm, byte[] Spr, byte[] Pal, byte[] Png)
     {
-        public ThugSpriteFile Parse() => ThugSpriteFile.Parse(Anm, Spr, Pal, Png);
+        public ThugSpriteFile Parse()
+        {
+            return ThugSpriteFile.Parse(Anm, Spr, Pal, Png);
+        }
     }
 }

@@ -74,8 +74,10 @@ public sealed class StandardMidiFileTests
     [InlineData("00903C4000FF0100003D4000FF2F00")]
     [InlineData("00903C4000F001F7003D4000FF2F00")]
     [InlineData("00903C4000F700003D4000FF2F00")]
-    public void MetaAndBothSysExFormsCancelRunningStatus(string hex) =>
+    public void MetaAndBothSysExFormsCancelRunningStatus(string hex)
+    {
         Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(File(0, 480, Convert.FromHexString(hex))));
+    }
 
     [Fact]
     public void HeaderExtensionsUnknownChunksAndMetaExtensionsAreRetained()
@@ -83,8 +85,12 @@ public sealed class StandardMidiFileTests
         var source = File(0, 480, Convert.FromHexString("00FF510407A1209900FF7F03AABBCC00FF2F00"));
         using var output = new MemoryStream();
         output.Write(source.AsSpan(0, 4));
-        Write32(output, 8); output.Write(source.AsSpan(8, 6)); output.Write([0xca, 0xfe]);
-        output.Write("JUNK"u8); Write32(output, 3); output.Write([1, 2, 3]);
+        Write32(output, 8);
+        output.Write(source.AsSpan(8, 6));
+        output.Write([0xca, 0xfe]);
+        output.Write("JUNK"u8);
+        Write32(output, 3);
+        output.Write([1, 2, 3]);
         output.Write(source.AsSpan(14)); // Alien chunks have no even-byte padding.
         var file = StandardMidiFile.Parse(output.ToArray());
         Assert.Equal(new byte[] { 0xca, 0xfe }, file.HeaderExtension);
@@ -102,8 +108,10 @@ public sealed class StandardMidiFileTests
     [InlineData("8080808000903C4000FF2F00")]
     [InlineData("00903C8000FF2F00")]
     [InlineData("00F10000FF2F00")]
-    public void InvalidEventBoundariesAndValuesFail(string hex) =>
+    public void InvalidEventBoundariesAndValuesFail(string hex)
+    {
         Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(File(0, 480, Convert.FromHexString(hex))));
+    }
 
     [Fact]
     public void EveryTruncationAndAnIncompleteTrailingChunkFails()
@@ -124,14 +132,16 @@ public sealed class StandardMidiFileTests
         source = File(1, 480, Convert.FromHexString("00FF2F00"));
         BinaryPrimitives.WriteUInt16BigEndian(source.AsSpan(10), 257);
         Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(source));
-        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(File(0, 1, Convert.FromHexString("FFFFFF7FFF2F00"))));
+        Assert.Throws<InvalidDataException>(() =>
+            StandardMidiFile.Parse(File(0, 1, Convert.FromHexString("FFFFFF7FFF2F00"))));
         Assert.Throws<OperationCanceledException>(() => StandardMidiFile.Parse([], new CancellationToken(true)));
     }
 
     internal static byte[] File(int format, int division, params byte[][] tracks)
     {
         using var stream = new MemoryStream();
-        stream.Write("MThd"u8); Write32(stream, 6);
+        stream.Write("MThd"u8);
+        Write32(stream, 6);
         Span<byte> header = stackalloc byte[6];
         BinaryPrimitives.WriteUInt16BigEndian(header, (ushort)format);
         BinaryPrimitives.WriteUInt16BigEndian(header[2..], (ushort)tracks.Length);
@@ -139,14 +149,18 @@ public sealed class StandardMidiFileTests
         stream.Write(header);
         foreach (var track in tracks)
         {
-            stream.Write("MTrk"u8); Write32(stream, track.Length); stream.Write(track);
+            stream.Write("MTrk"u8);
+            Write32(stream, track.Length);
+            stream.Write(track);
         }
+
         return stream.ToArray();
     }
 
     private static void Write32(Stream stream, int value)
     {
         Span<byte> bytes = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(bytes, value); stream.Write(bytes);
+        BinaryPrimitives.WriteInt32BigEndian(bytes, value);
+        stream.Write(bytes);
     }
 }

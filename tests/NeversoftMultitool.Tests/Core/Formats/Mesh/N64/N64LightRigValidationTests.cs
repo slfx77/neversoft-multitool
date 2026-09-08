@@ -9,7 +9,7 @@ public sealed class N64LightRigValidationTests
     [Fact]
     public void TryParse_ValidRigBody_ReturnsRig()
     {
-        var rig = N64LightRig.TryParse(BuildBoot(secondaryLightColourPad: 0));
+        var rig = N64LightRig.TryParse(BuildBoot(0));
 
         Assert.NotNull(rig);
         Assert.Equal(-Vector3.UnitY, rig!.Direction);
@@ -18,7 +18,7 @@ public sealed class N64LightRigValidationTests
     [Fact]
     public void TryParse_NonzeroSecondaryLightColourPad_ReturnsNull()
     {
-        var rig = N64LightRig.TryParse(BuildBoot(secondaryLightColourPad: 0x5A));
+        var rig = N64LightRig.TryParse(BuildBoot(0x5A));
 
         Assert.Null(rig);
     }
@@ -27,7 +27,7 @@ public sealed class N64LightRigValidationTests
     public void TryParse_WrappingAmbientPointer_ReturnsNull()
     {
         const int displayListOffset = 24;
-        var boot = BuildBoot(secondaryLightColourPad: 0);
+        var boot = BuildBoot(0);
         WriteWord(boot, displayListOffset + 12, 0);
         WriteWord(boot, displayListOffset + 20, 0xFFFF_FFF8);
 

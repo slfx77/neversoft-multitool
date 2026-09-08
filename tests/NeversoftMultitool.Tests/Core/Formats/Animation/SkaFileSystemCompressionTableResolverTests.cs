@@ -12,7 +12,7 @@ public sealed class SkaFileSystemCompressionTableResolverTests
 
         Assert.Null(SkaFileSystemCompressionTableResolver.TryResolve(fixture.AssetPath));
 
-        fixture.WritePair(fixture.NearTableDirectory, qValue: 123, tValue: 456);
+        fixture.WritePair(fixture.NearTableDirectory, 123, 456);
         var table = SkaFileSystemCompressionTableResolver.TryResolve(fixture.AssetPath);
 
         Assert.NotNull(table);
@@ -24,12 +24,12 @@ public sealed class SkaFileSystemCompressionTableResolverTests
     public void PartialNearOwner_BlocksAncestorPairAndIsRetriedAfterRepair()
     {
         using var fixture = new ResolverFixture();
-        fixture.WritePair(fixture.FarTableDirectory, qValue: 11, tValue: 22);
-        fixture.WriteTable(fixture.NearTableDirectory, "standardkeyQ.bin", value: 33);
+        fixture.WritePair(fixture.FarTableDirectory, 11, 22);
+        fixture.WriteTable(fixture.NearTableDirectory, "standardkeyQ.bin", 33);
 
         Assert.Null(SkaFileSystemCompressionTableResolver.TryResolve(fixture.AssetPath));
 
-        fixture.WriteTable(fixture.NearTableDirectory, "standardkeyT.bin", value: 44);
+        fixture.WriteTable(fixture.NearTableDirectory, "standardkeyT.bin", 44);
         var repaired = SkaFileSystemCompressionTableResolver.TryResolve(fixture.AssetPath);
 
         Assert.NotNull(repaired);
@@ -41,7 +41,7 @@ public sealed class SkaFileSystemCompressionTableResolverTests
     public void SuccessfulPair_IsReloadedWhenContentChangesButMetadataDoesNot()
     {
         using var fixture = new ResolverFixture();
-        fixture.WritePair(fixture.NearTableDirectory, qValue: 10, tValue: 20);
+        fixture.WritePair(fixture.NearTableDirectory, 10, 20);
 
         var first = SkaFileSystemCompressionTableResolver.TryResolve(fixture.AssetPath);
         Assert.NotNull(first);
@@ -52,7 +52,7 @@ public sealed class SkaFileSystemCompressionTableResolverTests
         var qPath = fixture.WriteTable(
             fixture.NearTableDirectory,
             "standardkeyQ.bin",
-            value: 30);
+            30);
         File.SetLastWriteTimeUtc(qPath, originalWriteTime);
 
         var changed = SkaFileSystemCompressionTableResolver.TryResolve(fixture.AssetPath);
@@ -81,6 +81,12 @@ public sealed class SkaFileSystemCompressionTableResolverTests
         internal string NearTableDirectory { get; }
         internal string FarTableDirectory { get; }
 
+        public void Dispose()
+        {
+            if (Directory.Exists(_root))
+                Directory.Delete(_root, true);
+        }
+
         internal void WritePair(string directory, short qValue, short tValue)
         {
             WriteTable(directory, "standardkeyQ.bin", qValue);
@@ -95,12 +101,6 @@ public sealed class SkaFileSystemCompressionTableResolverTests
             var path = Path.Combine(directory, name);
             File.WriteAllBytes(path, data);
             return path;
-        }
-
-        public void Dispose()
-        {
-            if (Directory.Exists(_root))
-                Directory.Delete(_root, recursive: true);
         }
     }
 }

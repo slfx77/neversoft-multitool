@@ -10,9 +10,12 @@ namespace NeversoftMultitool.Tests.CLI;
 public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper output)
 {
     [CorpusTheory]
-    [InlineData("thps1", "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)", "Tony Hawk's Pro Skater (USA).z64", 178, 178, 0)]
-    [InlineData("thps2", "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)", "Tony Hawk's Pro Skater 2 (USA).z64", 993, 911, 82)]
-    [InlineData("thps3", "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)", "Tony Hawk's Pro Skater 3 (USA).z64", 758, 696, 62)]
+    [InlineData("thps1", "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)", "Tony Hawk's Pro Skater (USA).z64", 178,
+        178, 0)]
+    [InlineData("thps2", "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)", "Tony Hawk's Pro Skater 2 (USA).z64", 993,
+        911, 82)]
+    [InlineData("thps3", "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)", "Tony Hawk's Pro Skater 3 (USA).z64", 758,
+        696, 62)]
     [InlineData("spiderman", "Spider-Man (2000-11-21, N64 - Final)", "Spider-Man (USA).z64", 2923, 2690, 233)]
     public void FullRomExport_WritesEveryPlayableReferenceWithCompleteWavAndCatalogIdentity(
         string game, string build, string romName, int expectedRows, int expectedWritten, int expectedUnavailable)
@@ -64,11 +67,13 @@ public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper
             Assert.Equal(entry.IsPlayable, File.Exists(wavPath));
             if (entry.IsPlayable) AssertWav(wavPath, entry);
         }
+
         Assert.Equal(expectedWritten, Directory.GetFiles(destination, "*.wav", SearchOption.AllDirectories).Length);
         Assert.Empty(Directory.GetFiles(destination, ".*.tmp", SearchOption.AllDirectories));
         using var source = File.OpenRead(romPath!);
         Assert.Equal(catalog.Identity.RomSha256, Convert.ToHexString(SHA256.HashData(source)));
-        output.WriteLine($"Verified {expectedWritten} complete WAVs; {expectedUnavailable} unavailable rows; source SHA unchanged.");
+        output.WriteLine(
+            $"Verified {expectedWritten} complete WAVs; {expectedUnavailable} unavailable rows; source SHA unchanged.");
     }
 
     private static string FindRepositoryTestOutput()
@@ -81,6 +86,7 @@ public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
                 return Path.Combine(directory.FullName, "TestOutput");
         }
+
         throw new DirectoryNotFoundException("Could not locate repository solution for retained N64 audio exports.");
     }
 
@@ -89,7 +95,7 @@ public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper
         using var stream = File.OpenRead(path);
         using var reader = new BinaryReader(stream, Encoding.ASCII);
         Assert.Equal("RIFF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
-        Assert.Equal(stream.Length - 8, (long)reader.ReadUInt32());
+        Assert.Equal(stream.Length - 8, reader.ReadUInt32());
         Assert.Equal("WAVE", Encoding.ASCII.GetString(reader.ReadBytes(4)));
         var formatCount = 0;
         var dataCount = 0;
@@ -116,7 +122,7 @@ public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper
                     break;
                 case "data":
                     dataCount++;
-                    Assert.Equal((long)entry.OutputSampleFrameCount * entry.ChannelCount * 2, (long)size);
+                    Assert.Equal((long)entry.OutputSampleFrameCount * entry.ChannelCount * 2, size);
                     Assert.True(size > 0);
                     break;
                 case "smpl":
@@ -129,7 +135,7 @@ public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper
                     Assert.Equal(0u, reader.ReadUInt32());
                     var loopStart = reader.ReadUInt32();
                     var loopEnd = reader.ReadUInt32();
-                    Assert.InRange((long)loopEnd, loopStart, entry.OutputSampleFrameCount - 1L);
+                    Assert.InRange(loopEnd, loopStart, entry.OutputSampleFrameCount - 1L);
                     Assert.Equal(0u, reader.ReadUInt32());
                     Assert.Equal(0u, reader.ReadUInt32());
                     break;
@@ -137,9 +143,11 @@ public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper
                     Assert.Fail($"Unexpected generated WAV chunk {kind}");
                     break;
             }
+
             stream.Position = checked(end + (size & 1));
             Assert.True(stream.Position <= stream.Length);
         }
+
         Assert.Equal(stream.Length, stream.Position);
         Assert.Equal(1, formatCount);
         Assert.Equal(1, dataCount);

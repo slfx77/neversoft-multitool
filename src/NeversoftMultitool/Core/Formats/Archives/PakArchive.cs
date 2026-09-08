@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Text;
+using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -144,30 +146,6 @@ public static class PakArchive
     }
 
     /// <summary>
-    ///     Parsing context beyond byte order. Xenon (.pak.xen) and PS3 (.pak.ps3)
-    ///     archives are big-endian but keep the LE companion semantics
-    ///     (header-relative offsets with the pab-overrun fallback — measured on all
-    ///     three X360 builds and on P8 PS3's self-contained raw tables) rather than
-    ///     the GC raw-offset residency flag, and their generated entry names carry
-    ///     the matching platform suffix. <see cref="BeSourceSuffix" /> is null for
-    ///     the GC default.
-    /// </summary>
-    private readonly record struct PakContext(bool BigEndian, string? BeSourceSuffix)
-    {
-        public bool Xenon => BeSourceSuffix != null;
-
-        public string BePlatformSuffix => BeSourceSuffix ?? ".ngc";
-    }
-
-    /// <summary>Whole-file wrapper codec on X360 archives.</summary>
-    internal enum PakWrapperCodec
-    {
-        None,
-        Deflate,
-        Lzss
-    }
-
-    /// <summary>
     ///     The big-endian platform suffix implied by a source path/entry name:
     ///     ".xen" (X360) or ".ps3", else null for the GameCube default.
     /// </summary>
@@ -195,7 +173,7 @@ public static class PakArchive
         if (TryInflate(raw, out var inflated) && IsPakTable(inflated))
             return (inflated, PakWrapperCodec.Deflate);
 
-        var lzss = BinaryIO.LzssDecoder.DecodeToEnd(raw);
+        var lzss = LzssDecoder.DecodeToEnd(raw);
         if (IsPakTable(lzss))
             return (lzss, PakWrapperCodec.Lzss);
 
@@ -237,7 +215,7 @@ public static class PakArchive
                 throw new InvalidDataException(
                     "PAK companion .pab did not inflate with the archive's deflate wrapper.");
             case PakWrapperCodec.Lzss:
-                return BinaryIO.LzssDecoder.DecodeToEnd(rawPab);
+                return LzssDecoder.DecodeToEnd(rawPab);
             default:
                 return rawPab;
         }
@@ -247,9 +225,9 @@ public static class PakArchive
     {
         try
         {
-            using var input = new MemoryStream(raw, writable: false);
-            using var deflate = new System.IO.Compression.DeflateStream(
-                input, System.IO.Compression.CompressionMode.Decompress);
+            using var input = new MemoryStream(raw, false);
+            using var deflate = new DeflateStream(
+                input, CompressionMode.Decompress);
             using var output = new MemoryStream();
             deflate.CopyTo(output);
             inflated = output.ToArray();
@@ -906,5 +884,29 @@ public static class PakArchive
 
         var identifier = nameCrc != 0 ? $"{nameCrc:X8}" : $"{offset:X8}";
         return (identifier + extension, "");
+    }
+
+    /// <summary>
+    ///     Parsing context beyond byte order. Xenon (.pak.xen) and PS3 (.pak.ps3)
+    ///     archives are big-endian but keep the LE companion semantics
+    ///     (header-relative offsets with the pab-overrun fallback — measured on all
+    ///     three X360 builds and on P8 PS3's self-contained raw tables) rather than
+    ///     the GC raw-offset residency flag, and their generated entry names carry
+    ///     the matching platform suffix. <see cref="BeSourceSuffix" /> is null for
+    ///     the GC default.
+    /// </summary>
+    private readonly record struct PakContext(bool BigEndian, string? BeSourceSuffix)
+    {
+        public bool Xenon => BeSourceSuffix != null;
+
+        public string BePlatformSuffix => BeSourceSuffix ?? ".ngc";
+    }
+
+    /// <summary>Whole-file wrapper codec on X360 archives.</summary>
+    internal enum PakWrapperCodec
+    {
+        None,
+        Deflate,
+        Lzss
     }
 }

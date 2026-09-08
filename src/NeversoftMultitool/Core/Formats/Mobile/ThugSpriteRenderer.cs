@@ -22,6 +22,7 @@ public static class ThugSpriteRenderer
             right = Math.Max(right, x + sprite.Width);
             bottom = Math.Max(bottom, y + sprite.Height);
         }
+
         var width = checked(right - left);
         var height = checked(bottom - top);
         if ((long)width * height > 4 * 1024 * 1024)
@@ -47,8 +48,7 @@ public static class ThugSpriteRenderer
             sprite.Pixels.AsSpan((y * sprite.Width + sourceX) * 4, 4)
                 .CopyTo(output.AsSpan(((top + y) * canvas.Width + left + x) * 4, 4));
         }
+
         return output;
     }
 }
-
-public sealed record ThugAnimationCanvas(int Left, int Top, int Width, int Height);

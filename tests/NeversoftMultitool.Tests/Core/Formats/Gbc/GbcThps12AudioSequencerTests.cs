@@ -18,7 +18,8 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         Assert.Equal(sequel ? (byte)0 : (byte)0x5A, state[5]);
         Assert.Equal(sequel ? (byte)0 : (byte)0x5A, state[287]);
         Assert.Equal(new byte[] { 0x80, 0x80, 0x80, 0x80 }, state.Take(4));
-        Assert.Equal(new ushort[] { 0xFF12, 0xFF17, 0xFF1C, 0xFF21, 0xFF25, 0xFF24, 0xFF26 }, result.Writes.Select(write => write.Register));
+        Assert.Equal(new ushort[] { 0xFF12, 0xFF17, 0xFF1C, 0xFF21, 0xFF25, 0xFF24, 0xFF26 },
+            result.Writes.Select(write => write.Register));
     }
 
     [Fact]
@@ -74,6 +75,7 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
             seed[at + 7] = 0x34;
             seed[at + 8] = 0x56;
         }
+
         var sequencer = GbcThps12AudioSequencer.Restore(catalog, 1, seed);
         sequencer.SelectMusic(2);
         sequencer.EnqueueVBlank();
@@ -101,6 +103,7 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
             Assert.Equal(expected.Item1, result.State.NativeBytes[0x12]);
             Assert.Equal(expected.Item2, result.State.NativeBytes[0x13]);
         }
+
         Assert.True(sequencer.StepPendingPhase().Drained);
         var bytes = sequencer.CaptureState().NativeBytes.ToArray();
         bytes[0x12] = 0xFF;
@@ -121,11 +124,14 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         sequencer.RequestEffect(1);
         sequencer.EnqueueVBlank();
         var before = sequencer.CaptureState();
-        Assert.Throws<InvalidDataException>(() => sequencer.DrainPendingWork(new(MaxRegisterWrites: 1)));
+        Assert.Throws<InvalidDataException>(() =>
+            sequencer.DrainPendingWork(new GbcThps12AudioSequencer.ExecutionBounds(MaxRegisterWrites: 1)));
         EqualState(before, sequencer.CaptureState());
-        Assert.Throws<InvalidDataException>(() => sequencer.DrainPendingWork(new(MaxPhases: 1)));
+        Assert.Throws<InvalidDataException>(() =>
+            sequencer.DrainPendingWork(new GbcThps12AudioSequencer.ExecutionBounds(MaxPhases: 1)));
         EqualState(before, sequencer.CaptureState());
-        Assert.Throws<OperationCanceledException>(() => sequencer.DrainPendingWork(cancellationToken: new(true)));
+        Assert.Throws<OperationCanceledException>(() =>
+            sequencer.DrainPendingWork(cancellationToken: new CancellationToken(true)));
         EqualState(before, sequencer.CaptureState());
         var malformed = GbcThps12AudioSequencer.CreateCold(catalog).CaptureState().NativeBytes.ToArray();
         malformed[0x18] = 0x80;
@@ -171,13 +177,17 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.RequestEffect(32));
         Assert.Throws<ArgumentOutOfRangeException>(() => GbcThps12AudioSequencer.Restore(catalog, 8, new byte[288]));
         Assert.Throws<ArgumentException>(() => GbcThps12AudioSequencer.Restore(catalog, 1, new byte[287]));
-        Assert.Throws<InvalidDataException>(() => GbcThps12AudioSequencer.Restore(catalog, sequencer.CaptureState() with { RomSha256 = "wrong" }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.DrainPendingWork(new(MaxCommands: 0)));
+        Assert.Throws<InvalidDataException>(() =>
+            GbcThps12AudioSequencer.Restore(catalog, sequencer.CaptureState() with { RomSha256 = "wrong" }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            sequencer.DrainPendingWork(new GbcThps12AudioSequencer.ExecutionBounds(0)));
     }
 
     private GbcThps12AudioCatalog Catalog(bool sequel)
     {
-        var path = paths.FindSampleFile(sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
+        var path = paths.FindSampleFile(
+            sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)",
+            "game.gbc");
         Assert.SkipWhen(path == null, "GBC cartridge not available");
         return GbcThps12AudioCatalog.Load(File.ReadAllBytes(path!));
     }

@@ -9,7 +9,7 @@ public sealed class XbxSceneVertexBlockValidationTests
     [Fact]
     public void Parse_NegativeLinkCount_ThrowsInvalidData()
     {
-        var data = BuildMinimalScene(linkCount: -1);
+        var data = BuildMinimalScene(-1);
 
         Assert.True(XbxSceneFile.IsXbxScene(data));
         var exception = Assert.Throws<InvalidDataException>(() => XbxSceneFile.Parse(data));
@@ -20,7 +20,7 @@ public sealed class XbxSceneVertexBlockValidationTests
     [Fact]
     public void Parse_ZeroLinkCount_ReturnsEmptyScene()
     {
-        var scene = XbxSceneFile.Parse(BuildMinimalScene(linkCount: 0));
+        var scene = XbxSceneFile.Parse(BuildMinimalScene(0));
 
         Assert.Empty(scene.Materials);
         Assert.Empty(scene.Sectors);
@@ -30,7 +30,7 @@ public sealed class XbxSceneVertexBlockValidationTests
     [Fact]
     public void Parse_DeclaredVertexStrideSpanCannotExceedVertexBlock()
     {
-        var data = BuildSingleVertexScene(blockBytes: 19);
+        var data = BuildSingleVertexScene(19);
 
         var exception = Assert.Throws<InvalidDataException>(() => XbxSceneFile.Parse(data));
 
@@ -41,7 +41,7 @@ public sealed class XbxSceneVertexBlockValidationTests
     [Fact]
     public void Parse_ExactVertexBlockDecodesVertex()
     {
-        var scene = XbxSceneFile.Parse(BuildSingleVertexScene(blockBytes: 20));
+        var scene = XbxSceneFile.Parse(BuildSingleVertexScene(20));
 
         var sector = Assert.Single(scene.Sectors);
         var mesh = Assert.Single(sector.Meshes);

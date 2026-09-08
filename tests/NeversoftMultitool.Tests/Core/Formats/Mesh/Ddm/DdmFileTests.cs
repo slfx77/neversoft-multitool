@@ -83,7 +83,7 @@ public sealed class DdmFileTests
         WriteUInt32(data, 0, 1);
         WriteUInt32(data, 4, (uint)data.Length);
         WriteUInt32(data, 8, 1);
-        WriteUInt32(data, FileHeaderSize, (uint)ObjectOffset);
+        WriteUInt32(data, FileHeaderSize, ObjectOffset);
         WriteUInt32(data, FileHeaderSize + 4, (uint)declaredObjectSize);
         return data;
     }

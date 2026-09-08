@@ -59,6 +59,7 @@ public static partial class WadArchive
                     result.Add(matches[0]);
             }
         }
+
         if (result.Count == 0)
             throw new FileNotFoundException($"Companion HED file not found: {GetHedPath(wadPath)}");
         cancellationToken.ThrowIfCancellationRequested();
@@ -72,8 +73,9 @@ public static partial class WadArchive
         {
             return GetHedPaths(wadPath).Count > 0;
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException
-                                   or NotSupportedException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException)
         {
             return false;
         }
@@ -106,6 +108,7 @@ public static partial class WadArchive
                         throw InvalidLanguageIndex(indexName, "empty table or data after terminator");
                     break;
                 }
+
                 RequireIndexBytes(stream, sizeof(uint), indexName);
                 var size = reader.ReadUInt32();
                 if ((sector & 0xFF000000) != 0 || (size & 0x80000000) != 0 || size == 0)
@@ -121,6 +124,7 @@ public static partial class WadArchive
                     if (reader.ReadByte() != 0)
                         throw InvalidLanguageIndex(indexName, "nonzero name alignment padding");
                 }
+
                 var range = (offset, (long)size);
                 if (!localNames.Add(name) || !localRanges.Add(range))
                     throw InvalidLanguageIndex(indexName, "duplicate name or range inside one selector");
@@ -160,6 +164,7 @@ public static partial class WadArchive
                 WadIndexNames = entry.IndexNames.ToArray()
             });
         }
+
         cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
@@ -181,6 +186,7 @@ public static partial class WadArchive
                 throw InvalidLanguageIndex(indexName, "non-ASCII or overlong entry name");
             bytes.Add(value);
         }
+
         var normalized = Encoding.ASCII.GetString(bytes.ToArray()).Replace('\\', '/');
         if (!normalized.StartsWith("/streams/", StringComparison.OrdinalIgnoreCase))
             throw InvalidLanguageIndex(indexName, "entry is not an authored /streams/ path");
@@ -195,6 +201,7 @@ public static partial class WadArchive
                 throw InvalidLanguageIndex(indexName, "unsafe or ambiguous entry path");
             }
         }
+
         if (Path.GetExtension(normalized).Length != 0)
             throw InvalidLanguageIndex(indexName, "entry is not an extensionless stream");
         return normalized;
@@ -210,9 +217,9 @@ public static partial class WadArchive
                device.Equals("CLOCK$", StringComparison.OrdinalIgnoreCase) ||
                device.Equals("CONIN$", StringComparison.OrdinalIgnoreCase) ||
                device.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase) ||
-               device.Length == 4 && device[3] is >= '1' and <= '9' &&
-               (device.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
-                device.StartsWith("LPT", StringComparison.OrdinalIgnoreCase));
+               (device.Length == 4 && device[3] is >= '1' and <= '9' &&
+                (device.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+                 device.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)));
     }
 
     private static void RequireIndexBytes(Stream stream, int count, string indexName)
@@ -221,8 +228,10 @@ public static partial class WadArchive
             throw InvalidLanguageIndex(indexName, "truncated record or missing terminator");
     }
 
-    private static InvalidDataException InvalidLanguageIndex(string indexName, string reason) =>
-        new($"Invalid language HED '{indexName}': {reason}");
+    private static InvalidDataException InvalidLanguageIndex(string indexName, string reason)
+    {
+        return new InvalidDataException($"Invalid language HED '{indexName}': {reason}");
+    }
 
     private sealed class IndexedStream(string name, long offset, long size, string indexName)
     {

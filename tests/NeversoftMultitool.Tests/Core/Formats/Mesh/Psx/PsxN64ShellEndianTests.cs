@@ -48,18 +48,6 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
             { "Spider-Man (2000-11-21, N64 - Final)", "Spider-Man (USA).z64" }
         };
 
-    /// <summary>
-    ///     The retired path: reverse every 4-byte word, zero-pad the stripped
-    ///     texture-hash tail, parse little-endian, then correct the mesh index
-    ///     from the half of the word the swap moved it to.
-    /// </summary>
-    /// <summary>
-    ///     The swap path's shell plus the mesh indices it corrected by hand.
-    ///     They are returned separately because the production property is
-    ///     init-only now that nothing patches it after the fact.
-    /// </summary>
-    private sealed record SwapPathResult(PsxMeshFile Shell, ushort[] MeshIndices);
-
     private static SwapPathResult? ParseByWordSwap(byte[] data)
     {
         var swapped = SwapWords(data);
@@ -126,7 +114,7 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
         if (objectCount == 0)
             return false;
 
-        var meshCountOffset = (long)HeaderFixedSize + (long)objectCount * ObjectRecordSize;
+        var meshCountOffset = HeaderFixedSize + (long)objectCount * ObjectRecordSize;
         if (meshCountOffset + 4 > swapped.Length)
             return false;
 
@@ -347,4 +335,16 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
             Assert.Equal(raw, shell.Objects[i].MeshIndex);
         }
     }
+
+    /// <summary>
+    ///     The retired path: reverse every 4-byte word, zero-pad the stripped
+    ///     texture-hash tail, parse little-endian, then correct the mesh index
+    ///     from the half of the word the swap moved it to.
+    /// </summary>
+    /// <summary>
+    ///     The swap path's shell plus the mesh indices it corrected by hand.
+    ///     They are returned separately because the production property is
+    ///     init-only now that nothing patches it after the fact.
+    /// </summary>
+    private sealed record SwapPathResult(PsxMeshFile Shell, ushort[] MeshIndices);
 }

@@ -307,10 +307,10 @@ internal static class PsxSkinnedGeometryWriter
         // MULTIPLIED into the authored albedo, so bake exactly that and carry
         // it in the packet colours.
         var bakeEngineLight = isPs1 && engineLight != null
-                              && PsxGeometryHelpers.IsEngineLitFace(psxFile.Version, mesh, face);
+                                    && PsxGeometryHelpers.IsEngineLitFace(psxFile.Version, mesh, face);
         var (c0, c1, c2, c3) = PsxGeometryHelpers.ComputePsxFaceColors(
             psxFile.Version, mesh, face, psxFile.GouraudPalette,
-            neutralizeLitFaces: !bakeEngineLight);
+            !bakeEngineLight);
         c0 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c0);
         c1 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c1);
         c2 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c2);

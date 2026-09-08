@@ -392,16 +392,20 @@ internal static class GlbModelLoader
         for (var i = 0; i < nodes.Length; i++)
         {
             var parent = model.LogicalNodes[nodes[i]].VisualParent;
-            if (pose.Parents[i] < 0 ? parent != null && nodes.Contains(parent.LogicalIndex)
-                : parent?.LogicalIndex != nodes[pose.Parents[i]])
+            if (pose.Parents[i] < 0
+                    ? parent != null && nodes.Contains(parent.LogicalIndex)
+                    : parent?.LogicalIndex != nodes[pose.Parents[i]])
                 throw new InvalidDataException("PSP native pose does not match the emitted node hierarchy.");
         }
+
         var matrices = pose.Evaluate(time);
-        return nodes.Select((node, index) => (node, matrix: matrices[index])).ToDictionary(pair => pair.node, pair => pair.matrix);
+        return nodes.Select((node, index) => (node, matrix: matrices[index]))
+            .ToDictionary(pair => pair.node, pair => pair.matrix);
     }
 
     private static Matrix4x4 GetWorldTransform(
-        Node node, Animation? animation = null, float time = 0f, IReadOnlyDictionary<int, Matrix4x4>? nativeLocals = null)
+        Node node, Animation? animation = null, float time = 0f,
+        IReadOnlyDictionary<int, Matrix4x4>? nativeLocals = null)
     {
         var transform = GetLocalTransform(node, animation, time, nativeLocals);
         var current = node.VisualParent;

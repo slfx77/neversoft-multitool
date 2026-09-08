@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.CommandLine;
+using System.Numerics;
 using System.Text;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Rendering;
@@ -24,7 +25,7 @@ public sealed class GlbRenderCameraOptionTests
         File.WriteAllBytes(input, BuildEmptySceneGlb());
 
         var pose = new ViewPose(
-            new System.Numerics.Vector3(-24942.67f, 237.78f, -7054.67f),
+            new Vector3(-24942.67f, 237.78f, -7054.67f),
             180f, -5.13f, 45f, 61, 37);
 
         var exitCode = Invoke([input, "-o", output, .. pose.ToArguments().Split(' ')]);
@@ -102,7 +103,7 @@ public sealed class GlbRenderCameraOptionTests
     public void ProbeWithoutACamera_IsRejected()
     {
         Assert.False(GlbRenderCommand.TryCreateProbeRequest(
-            probe: true, probeAt: null, pose: null, out var request, out var error));
+            true, null, null, out var request, out var error));
         Assert.Null(request);
         Assert.Contains("--camera-eye", error);
     }
@@ -110,10 +111,10 @@ public sealed class GlbRenderCameraOptionTests
     [Fact]
     public void ProbeDefaultsToTheCentreOfTheFrame()
     {
-        var pose = new ViewPose(System.Numerics.Vector3.Zero, 0f, 0f, 45f, 800, 600);
+        var pose = new ViewPose(Vector3.Zero, 0f, 0f, 45f, 800, 600);
 
         Assert.True(GlbRenderCommand.TryCreateProbeRequest(
-            probe: true, probeAt: null, pose, out var request, out var error));
+            true, null, pose, out var request, out var error));
 
         Assert.Null(error);
         Assert.Equal(new ProbeRequest(400, 300), request);
@@ -124,10 +125,10 @@ public sealed class GlbRenderCameraOptionTests
     [InlineData(" 0 , 0 ", 0, 0)]
     public void ProbeAt_ReadsExplicitPixels(string text, int x, int y)
     {
-        var pose = new ViewPose(System.Numerics.Vector3.Zero, 0f, 0f, 45f, 800, 600);
+        var pose = new ViewPose(Vector3.Zero, 0f, 0f, 45f, 800, 600);
 
         Assert.True(GlbRenderCommand.TryCreateProbeRequest(
-            probe: false, probeAt: text, pose, out var request, out _));
+            false, text, pose, out var request, out _));
 
         Assert.Equal(new ProbeRequest(x, y), request);
     }
@@ -139,10 +140,10 @@ public sealed class GlbRenderCameraOptionTests
     [InlineData("-1,300")]
     public void ProbeAt_OutsideTheFrameOrMalformed_IsRejected(string text)
     {
-        var pose = new ViewPose(System.Numerics.Vector3.Zero, 0f, 0f, 45f, 800, 600);
+        var pose = new ViewPose(Vector3.Zero, 0f, 0f, 45f, 800, 600);
 
         Assert.False(GlbRenderCommand.TryCreateProbeRequest(
-            probe: false, probeAt: text, pose, out _, out var error));
+            false, text, pose, out _, out var error));
         Assert.NotNull(error);
     }
 
@@ -184,7 +185,7 @@ public sealed class GlbRenderCameraOptionTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

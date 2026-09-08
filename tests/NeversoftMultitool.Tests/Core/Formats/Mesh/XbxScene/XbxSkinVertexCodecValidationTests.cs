@@ -1,3 +1,4 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
@@ -36,7 +37,7 @@ public class XbxSkinVertexCodecValidationTests
     private static MemoryStream BuildSkinningData(ushort storedIndex)
     {
         var stream = new MemoryStream();
-        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
             writer.Write(0u);
             writer.Write(storedIndex);

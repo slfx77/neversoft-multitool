@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
@@ -52,6 +53,34 @@ public sealed class TricksFile
     /// </summary>
     private const int PlausibleSlotBound = 512;
 
+    /// <summary>
+    ///     Fewest tricks a credible table may hold. The smallest shipped one
+    ///     carries 121, so this keeps a wide margin while excluding incidental
+    ///     runs in unrelated data — an N64 render bank yields eight
+    ///     "tricks" all named <c>aaaaaaaa</c>, which clears every other gate.
+    /// </summary>
+    private const int MinimumTricks = 32;
+
+    /// <summary>
+    ///     Retail record widths, indexed by opcode. Opcodes at or above the
+    ///     table's length take the dispatcher's default of one byte.
+    /// </summary>
+    private const string RetailKinds =
+        "13111111133s133733311315331313131313333333371333111131357v311313333337155313413" +
+        "9s323321132";
+
+    /// <summary>
+    ///     Prototype record widths, from the matched decomp's own
+    ///     <c>Trick_Skip</c>. Held separately rather than derived from
+    ///     <see cref="RetailKinds" />: the halfword opcode does make every
+    ///     shared width exactly one larger, but <c>0x17</c> genuinely changed
+    ///     class between the builds (4 bytes here, 5 in retail), so deriving one
+    ///     table from the other would mis-size it.
+    /// </summary>
+    private const string PrototypeKinds =
+        "24222222244s244844422424442424242424444444482444222242468v42242444444826622222222" +
+        "2222222222";
+
     public required IReadOnlyList<TrickEntry> Tricks { get; init; }
 
     public required TricksDialect Dialect { get; init; }
@@ -104,7 +133,7 @@ public sealed class TricksFile
                 {
                     Tricks = tricks,
                     Dialect = dialect,
-                    BigEndianOperands = bigEndian,
+                    BigEndianOperands = bigEndian
                 };
             }
         }
@@ -160,14 +189,6 @@ public sealed class TricksFile
         // in anything else, so half is a wide margin rather than a tuned value.
         return carryingSlots * 2 >= tricks.Count && names.Count * 2 >= tricks.Count;
     }
-
-    /// <summary>
-    ///     Fewest tricks a credible table may hold. The smallest shipped one
-    ///     carries 121, so this keeps a wide margin while excluding incidental
-    ///     runs in unrelated data — an N64 render bank yields eight
-    ///     "tricks" all named <c>aaaaaaaa</c>, which clears every other gate.
-    /// </summary>
-    private const int MinimumTricks = 32;
 
     private static (int Plausible, int Terminated) Score(List<TrickEntry> tricks)
     {
@@ -251,13 +272,13 @@ public sealed class TricksFile
             var start = offset + width;
             var end = start;
             while (end < data.Length && data[end] is >= 0x20 and <= 0x7E
-                   && end - start <= MaxNameLength)
+                                     && end - start <= MaxNameLength)
                 end++;
 
             if (end - start < MinNameLength || end >= data.Length || data[end] != 0)
                 continue;
 
-            anchors.Add((offset, System.Text.Encoding.ASCII.GetString(data[start..end])));
+            anchors.Add((offset, Encoding.ASCII.GetString(data[start..end])));
         }
 
         return anchors;
@@ -340,14 +361,6 @@ public sealed class TricksFile
         return alignment > 1 ? (end + alignment - 1) / alignment * alignment : end;
     }
 
-    /// <summary>
-    ///     Retail record widths, indexed by opcode. Opcodes at or above the
-    ///     table's length take the dispatcher's default of one byte.
-    /// </summary>
-    private const string RetailKinds =
-        "13111111133s133733311315331313131313333333371333111131357v311313333337155313413" +
-        "9s323321132";
-
     private static OpcodeKind RetailKind(int opcode)
     {
         if (opcode < 0 || opcode >= RetailKinds.Length) return OpcodeKind.Size1;
@@ -361,21 +374,9 @@ public sealed class TricksFile
             '9' => OpcodeKind.PayloadThenString,
             's' => OpcodeKind.String,
             'v' => OpcodeKind.CountedOperands,
-            _ => OpcodeKind.Size1,
+            _ => OpcodeKind.Size1
         };
     }
-
-    /// <summary>
-    ///     Prototype record widths, from the matched decomp's own
-    ///     <c>Trick_Skip</c>. Held separately rather than derived from
-    ///     <see cref="RetailKinds" />: the halfword opcode does make every
-    ///     shared width exactly one larger, but <c>0x17</c> genuinely changed
-    ///     class between the builds (4 bytes here, 5 in retail), so deriving one
-    ///     table from the other would mis-size it.
-    /// </summary>
-    private const string PrototypeKinds =
-        "24222222244s244844422424442424242424444444482444222242468v42242444444826622222222" +
-        "2222222222";
 
     private static OpcodeKind PrototypeKind(int opcode)
     {
@@ -387,7 +388,7 @@ public sealed class TricksFile
             '8' => OpcodeKind.Size8,
             's' => OpcodeKind.String,
             'v' => OpcodeKind.CountedOperands,
-            _ => OpcodeKind.Size2,
+            _ => OpcodeKind.Size2
         };
     }
 
@@ -407,25 +408,6 @@ public sealed class TricksFile
         Size8 = 8,
         String = -1,
         PayloadThenString = -2,
-        CountedOperands = -3,
+        CountedOperands = -3
     }
-}
-
-/// <summary>One trick: its name and the animation slots its script plays.</summary>
-/// <param name="Terminated">
-///     Whether the record walk reached this trick's <c>0x07</c> terminator. False
-///     means the opcode table desynchronised, which is how a mis-sized record
-///     announces itself.
-/// </param>
-public readonly record struct TrickEntry(
-    string Name, IReadOnlyList<int> AnimationIds, bool Terminated);
-
-/// <summary>Which encoding a <c>tricks.bin</c> uses for opcodes.</summary>
-public enum TricksDialect
-{
-    /// <summary>Retail: 1-byte opcode, unaligned 16-bit operands.</summary>
-    ByteOpcode,
-
-    /// <summary>2000-3-29 THPS2 prototype: 16-bit opcode, 2-byte aligned.</summary>
-    HalfwordOpcode,
 }

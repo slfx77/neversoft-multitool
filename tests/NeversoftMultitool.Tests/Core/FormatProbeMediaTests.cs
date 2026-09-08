@@ -304,7 +304,7 @@ public sealed class FormatProbeMediaTests
     [Fact]
     public void ProbeVideo_StrIncompleteFirstFrame_Unsupported()
     {
-        var tempFile = FormatProbeTestHelper.CreateTempFile(".str", BuildStrSector(chunkCount: 2));
+        var tempFile = FormatProbeTestHelper.CreateTempFile(".str", BuildStrSector(2));
         try
         {
             var result = FormatProbe.ProbeVideo(tempFile);

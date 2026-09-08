@@ -23,21 +23,35 @@ internal readonly struct AudioPreviewCacheKey : IEquatable<AudioPreviewCacheKey>
     public int SampleRate { get; }
     public string? RenderProfile { get; }
 
-    public bool Equals(AudioPreviewCacheKey other) =>
-        ReferenceEquals(_parentIdentity, other._parentIdentity)
-        && SampleIndex == other.SampleIndex
-        && SampleRate == other.SampleRate
-        && RenderProfile == other.RenderProfile;
+    public bool Equals(AudioPreviewCacheKey other)
+    {
+        return ReferenceEquals(_parentIdentity, other._parentIdentity)
+               && SampleIndex == other.SampleIndex
+               && SampleRate == other.SampleRate
+               && RenderProfile == other.RenderProfile;
+    }
 
-    public override bool Equals(object? obj) => obj is AudioPreviewCacheKey other && Equals(other);
+    public override bool Equals(object? obj)
+    {
+        return obj is AudioPreviewCacheKey other && Equals(other);
+    }
 
-    public override int GetHashCode() =>
-        HashCode.Combine(
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(
             _parentIdentity is null ? 0 : RuntimeHelpers.GetHashCode(_parentIdentity),
             SampleIndex,
             SampleRate,
             RenderProfile);
+    }
 
-    public static bool operator ==(AudioPreviewCacheKey left, AudioPreviewCacheKey right) => left.Equals(right);
-    public static bool operator !=(AudioPreviewCacheKey left, AudioPreviewCacheKey right) => !left.Equals(right);
+    public static bool operator ==(AudioPreviewCacheKey left, AudioPreviewCacheKey right)
+    {
+        return left.Equals(right);
+    }
+
+    public static bool operator !=(AudioPreviewCacheKey left, AudioPreviewCacheKey right)
+    {
+        return !left.Equals(right);
+    }
 }

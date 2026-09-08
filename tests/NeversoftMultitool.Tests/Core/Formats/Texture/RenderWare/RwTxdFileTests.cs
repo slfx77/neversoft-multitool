@@ -8,7 +8,7 @@ public sealed class RwTxdFileTests
     [Fact]
     public void Parse_DeclaredTextureWithoutChildHeader_FailsExplicitly()
     {
-        var result = RwTxdFile.Parse(CreateDictionary(textureCount: 1));
+        var result = RwTxdFile.Parse(CreateDictionary(1));
 
         Assert.False(result.Success);
         Assert.Equal(
@@ -19,7 +19,7 @@ public sealed class RwTxdFileTests
     [Fact]
     public void Parse_EmptyDictionary_Succeeds()
     {
-        var result = RwTxdFile.Parse(CreateDictionary(textureCount: 0));
+        var result = RwTxdFile.Parse(CreateDictionary(0));
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Empty(result.Textures);
@@ -28,7 +28,7 @@ public sealed class RwTxdFileTests
     [Fact]
     public void Parse_StructPayloadCrossingDictionaryBoundary_FailsExplicitly()
     {
-        var data = CreateDictionary(textureCount: 0);
+        var data = CreateDictionary(0);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 15);
 
         var result = RwTxdFile.Parse(data);

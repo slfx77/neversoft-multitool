@@ -8,19 +8,22 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     contract every GBA rider in this codebase uses: each pose frame stores the
 ///     animated part's complete vertex set, so the clip's distinct poses become
 ///     the mesh's targets and its frames a weights track.
-///
-///     <para>This generation's clips index the pose pool <b>directly</b> — there
-///     is no tick→frame remap, and the table is an exact contiguous partition of
-///     the pool. Clips are anonymous (no tricks.bin dispatcher), so names are
-///     <c>anim_N</c>.</para>
-///
-///     <para>The static parts translate but do not rotate: the five bytes beside
-///     each translation are undecoded (see <see cref="GbaS3dModel" />), so a clip
-///     moves them to the right place with the wrong orientation.</para>
-///
-///     <para><see cref="FramesPerSecond" /> is an explicit export policy — one
-///     pose per hardware frame (59.7275 Hz, kept exact as 60). No loop or
-///     transition rule is decoded and none is emitted.</para>
+///     <para>
+///         This generation's clips index the pose pool <b>directly</b> — there
+///         is no tick→frame remap, and the table is an exact contiguous partition of
+///         the pool. Clips are anonymous (no tricks.bin dispatcher), so names are
+///         <c>anim_N</c>.
+///     </para>
+///     <para>
+///         The static parts translate but do not rotate: the five bytes beside
+///         each translation are undecoded (see <see cref="GbaS3dModel" />), so a clip
+///         moves them to the right place with the wrong orientation.
+///     </para>
+///     <para>
+///         <see cref="FramesPerSecond" /> is an explicit export policy — one
+///         pose per hardware frame (59.7275 Hz, kept exact as 60). No loop or
+///         transition rule is decoded and none is emitted.
+///     </para>
 /// </summary>
 internal static class GbaS3dAnimatedWriter
 {
@@ -84,7 +87,7 @@ internal static class GbaS3dAnimatedWriter
 
         var name = ClipName(clipIndex);
         GbaS3dGeometryWriter.Populate(document, native,
-            morphTargets: targetFrames.Count == 0
+            targetFrames.Count == 0
                 ? null
                 : new GbaMorphTargets([.. targetFrames], [.. deltas], name));
 
@@ -114,5 +117,8 @@ internal static class GbaS3dAnimatedWriter
         return true;
     }
 
-    public static string ClipName(int clipIndex) => $"anim_{clipIndex}";
+    public static string ClipName(int clipIndex)
+    {
+        return $"anim_{clipIndex}";
+    }
 }

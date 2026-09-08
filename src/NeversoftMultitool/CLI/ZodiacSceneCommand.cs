@@ -14,9 +14,12 @@ public static class ZodiacSceneCommand
 {
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "THSL.dat, one scene .lvc, or its decoded .bin bank" };
-        var output = new Option<string?>("-o", "--output") { Description = "Output directory for scene PNGs and manifest" };
-        var planes = new Option<bool>("--planes") { Description = "Also export each source map plane as a separate PNG" };
+        var input = new Argument<string>("input")
+            { Description = "THSL.dat, one scene .lvc, or its decoded .bin bank" };
+        var output = new Option<string?>("-o", "--output")
+            { Description = "Output directory for scene PNGs and manifest" };
+        var planes = new Option<bool>("--planes")
+            { Description = "Also export each source map plane as a separate PNG" };
         var command = new Command("zodiac-scene", "Render Zodiac THPS4 baked scene art to PNG with source metadata");
         command.Arguments.Add(input);
         command.Options.Add(output);
@@ -34,8 +37,10 @@ public static class ZodiacSceneCommand
         {
             var source = File.ReadAllBytes(input);
             var entries = ZodiacArchive.IsArchive(source.AsSpan())
-                ? ZodiacArchive.GetFileList(source).Where(entry => entry.Name.EndsWith(".lvc", StringComparison.OrdinalIgnoreCase)
-                    && entry.Name.ToLowerInvariant() is not ("modldata.lvc" or "textures.lvc" or "sndefx.lvc" or "peddata.lvc")).ToArray()
+                ? ZodiacArchive.GetFileList(source).Where(entry =>
+                    entry.Name.EndsWith(".lvc", StringComparison.OrdinalIgnoreCase)
+                    && entry.Name.ToLowerInvariant() is not ("modldata.lvc" or "textures.lvc" or "sndefx.lvc"
+                        or "peddata.lvc")).ToArray()
                 : [new ArchiveEntry { Name = Path.GetFileName(input), Offset = 0, Size = source.Length }];
             if (entries.Length == 0)
                 throw new InvalidDataException("The Zodiac archive has no scene members");
@@ -47,7 +52,10 @@ public static class ZodiacSceneCommand
                 var bank = data.Length > 0 && data[0] == 0x70 ? ZodiacLvc.Decompress(data, token) : data.ToArray();
                 scenes.Add((entry, ZodiacScene.Parse(bank, token)));
             }
-            var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", Path.GetFileNameWithoutExtension(input) + "-zodiac-scenes"));
+
+            var root = Path.GetFullPath(outputDirectory ??
+                                        Path.Combine("TestOutput",
+                                            Path.GetFileNameWithoutExtension(input) + "-zodiac-scenes"));
             var outputs = new List<(string Path, ZodiacScene.Scene Scene, int? Plane)>();
             var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (entry, scene) in scenes)
@@ -58,6 +66,7 @@ public static class ZodiacSceneCommand
                     foreach (var plane in scene.Planes)
                         AddOutput(stem + $"-plane-{plane.Index:D2}.png", scene, plane.Index);
             }
+
             var manifestPath = Path.Combine(root, "zodiac-scene-manifest.json");
             SourceSafeOutputFile.RejectSourceAliases(manifestPath, input);
             if (!unique.Add(manifestPath))
@@ -71,10 +80,13 @@ public static class ZodiacSceneCommand
                 SourceSafeOutputFile.WriteTransactionally(output.Path, [input],
                     temporary => File.WriteAllBytes(temporary, png), token);
             }
+
             SourceSafeOutputFile.WriteTransactionally(manifestPath, [input],
                 temporary => File.WriteAllBytes(temporary, manifest), token);
-            AnsiConsole.MarkupLine($"Rendered [green]{scenes.Count}[/] Zodiac scenes to [green]{Markup.Escape(root)}[/]");
-            AnsiConsole.MarkupLine("[grey]These are authored two-dimensional tile surfaces. Runtime model placements, collision, occlusion and sky bindings remain separate work.[/]");
+            AnsiConsole.MarkupLine(
+                $"Rendered [green]{scenes.Count}[/] Zodiac scenes to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(
+                "[grey]These are authored two-dimensional tile surfaces. Runtime model placements, collision, occlusion and sky bindings remain separate work.[/]");
             return 0;
 
             void AddOutput(string relative, ZodiacScene.Scene scene, int? plane)
@@ -87,7 +99,7 @@ public static class ZodiacSceneCommand
             }
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
-                                      or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -105,7 +117,8 @@ public static class ZodiacSceneCommand
             writer.WriteString("source", Path.GetFileName(input));
             writer.WriteString("sourceSha256", Hash(source));
             writer.WriteString("representation", "Authored two-dimensional tile surface in image coordinates");
-            writer.WriteString("limitations", "Runtime model placement, collision/occlusion, world projection and sky bindings are not supplied by this reader");
+            writer.WriteString("limitations",
+                "Runtime model placement, collision/occlusion, world projection and sky bindings are not supplied by this reader");
             writer.WriteStartArray("scenes");
             foreach (var (entry, scene) in scenes)
             {
@@ -129,7 +142,8 @@ public static class ZodiacSceneCommand
                 writer.WriteNumber("paletteOffset", scene.PaletteOffset);
                 writer.WriteNumber("metatileOffset", scene.MetatileOffset);
                 writer.WriteNumber("metatileCount", scene.MetatileCount);
-                writer.WriteString("metatileReferenceLayout", "u32 LE: bits 0..29 tile index, bit30 horizontal flip, bit31 vertical flip");
+                writer.WriteString("metatileReferenceLayout",
+                    "u32 LE: bits 0..29 tile index, bit30 horizontal flip, bit31 vertical flip");
                 writer.WriteStartArray("planes");
                 foreach (var plane in scene.Planes)
                 {
@@ -146,14 +160,20 @@ public static class ZodiacSceneCommand
                     writer.WriteBoolean("pngExported", planes);
                     writer.WriteEndObject();
                 }
+
                 writer.WriteEndArray();
                 writer.WriteEndObject();
             }
+
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
+
         return stream.ToArray();
     }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

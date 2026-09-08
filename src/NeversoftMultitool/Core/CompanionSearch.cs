@@ -187,6 +187,7 @@ public static class CompanionSearch
             if (File.Exists(candidate))
                 return candidate;
         }
+
         if (OperatingSystem.IsWindows())
             return null;
 

@@ -1,5 +1,4 @@
 using NeversoftMultitool.Core.Formats.Rle;
-using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Tiff;
 using SixLabors.ImageSharp.PixelFormats;

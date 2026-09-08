@@ -12,7 +12,6 @@ namespace NeversoftMultitool.Core.Formats.Texture.Gba;
 ///     enough to cover the indices the image uses (a full 256-colour palette is 512
 ///     bytes; reduced-palette art — e.g. the two-tone studio logo — ships a shorter
 ///     one, which is why nearest-preceding-that-fits, not nearest-512, is the rule).
-///
 ///     A screen is stored in one of two pixel orders and the engine mixes them, so
 ///     the layout is decided per image by <see cref="ScoreLayout" />: <b>linear</b>
 ///     framebuffer order (mode-4 bitmap backgrounds) versus <b>tiled</b> 8×8 order
@@ -20,7 +19,6 @@ namespace NeversoftMultitool.Core.Formats.Texture.Gba;
 ///     minimises horizontal neighbour deltas — the wrong reading interleaves tile
 ///     rows into every scanline and reads as high-frequency streaking (the same
 ///     "pick the layout that stays continuous" test the .fnt nibble-order picker uses).
-///
 ///     Verified against Tony Hawk's Pro Skater 2 (GBA): 13 screens — 7 linear
 ///     (the Activision / Vicarious Visions logos, the legal screen, the title, both
 ///     competition-invite cards, the Rooftops art) and 6 tiled menu backdrops.
@@ -29,24 +27,17 @@ namespace NeversoftMultitool.Core.Formats.Texture.Gba;
 /// </summary>
 public static class GbaRomImages
 {
-    public const int ScreenWidth = 240;
-    public const int ScreenHeight = 160;
-    private const int ScreenPixels = ScreenWidth * ScreenHeight; // 38400
-    private const int TilesWide = ScreenWidth / 8;               // 30
-    private const int MaxPaletteBytes = 512;                     // 256 × 15-bit
-
     public enum ImageLayout
     {
         Linear,
         Tiled
     }
 
-    public readonly record struct GbaScreenImage(
-        int RomOffset, int PaletteOffset, int PaletteColors, ImageLayout Layout, byte[] Rgba)
-    {
-        /// <summary>A stable, offset-derived name (the assets are anonymous in the ROM).</summary>
-        public string Name => $"gba_image_{RomOffset:X8}";
-    }
+    public const int ScreenWidth = 240;
+    public const int ScreenHeight = 160;
+    private const int ScreenPixels = ScreenWidth * ScreenHeight; // 38400
+    private const int TilesWide = ScreenWidth / 8; // 30
+    private const int MaxPaletteBytes = 512; // 256 × 15-bit
 
     /// <summary>
     ///     Segments the ROM into non-overlapping BIOS-LZ77 streams and returns every
@@ -105,7 +96,7 @@ public static class GbaRomImages
             if (index < colors)
             {
                 var c = palette[index * 2] | (palette[index * 2 + 1] << 8);
-                rgba[o] = Expand5((c) & 0x1F);
+                rgba[o] = Expand5(c & 0x1F);
                 rgba[o + 1] = Expand5((c >> 5) & 0x1F);
                 rgba[o + 2] = Expand5((c >> 10) & 0x1F);
             }
@@ -139,8 +130,8 @@ public static class GbaRomImages
 
     private static int TiledByteIndex(int x, int y)
     {
-        var tile = (y / 8) * TilesWide + (x / 8);
-        return tile * 64 + (y % 8) * 8 + (x % 8);
+        var tile = y / 8 * TilesWide + x / 8;
+        return tile * 64 + y % 8 * 8 + x % 8;
     }
 
     private static (int Offset, byte[] Data)? NearestPrecedingPalette(
@@ -167,5 +158,19 @@ public static class GbaRomImages
         return max;
     }
 
-    private static byte Expand5(int v) => (byte)((v << 3) | (v >> 2));
+    private static byte Expand5(int v)
+    {
+        return (byte)((v << 3) | (v >> 2));
+    }
+
+    public readonly record struct GbaScreenImage(
+        int RomOffset,
+        int PaletteOffset,
+        int PaletteColors,
+        ImageLayout Layout,
+        byte[] Rgba)
+    {
+        /// <summary>A stable, offset-derived name (the assets are anonymous in the ROM).</summary>
+        public string Name => $"gba_image_{RomOffset:X8}";
+    }
 }

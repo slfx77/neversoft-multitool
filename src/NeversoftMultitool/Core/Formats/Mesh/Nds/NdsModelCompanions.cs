@@ -1,5 +1,4 @@
 using NeversoftMultitool.Core.Formats.Animation;
-using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
 
@@ -10,12 +9,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 ///     an <see cref="AssetSource" /> — the shape a GUI row or the generic
 ///     <c>mesh</c> command works in, where there is one entry in hand rather than a
 ///     whole container to index.
-///
 ///     The binding is the one the loader spells: a model set is keyed by <c>idA</c>,
 ///     its texture bank is <c>.\&lt;idA&gt;.textureinfo.bin</c>, and each bank record
 ///     names its pixels <c>.\&lt;pixelId&gt;.texture.bin</c>. So the companions are
 ///     fetched by name and nothing is inferred.
-///
 ///     What this deliberately does NOT do is the GX-state join
 ///     (<see cref="NdsTextureBankResolver" />). That needs every bank in the
 ///     container at once, which an <see cref="AssetSource" /> cannot enumerate, and
@@ -40,7 +37,7 @@ public static class NdsModelCompanions
             bankData = source.TryReadCompanion(NdsModelSet.TextureBankName(idA)[2..]);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException
-                                   or EndOfStreamException or NotSupportedException)
+                                       or EndOfStreamException or NotSupportedException)
         {
             return null;
         }
@@ -69,13 +66,11 @@ public static class NdsModelCompanions
     /// <summary>
     ///     The model's clips. The three carts spell animation two different ways and
     ///     both are read here.
-    ///
     ///     Sk8land names an indexed library
     ///     <c>.\&lt;idA&gt;.&lt;idB&gt;.&lt;n&gt;.animation.bin</c>, CONTIGUOUS from 0,
     ///     so enumeration is asking for the next one until it is not there — no
     ///     container index, and a hole cannot silently truncate a library because
     ///     there are none.
-    ///
     ///     Downhill Jam and Proving Ground give a model ONE clip under a single
     ///     opaque id, and that id is not derivable from anything the model itself
     ///     carries: those ids hash onto no authored name and coincide with no
@@ -99,7 +94,7 @@ public static class NdsModelCompanions
                 data = source.TryReadCompanion(NdsModelSet.ClipName(idA, idB, n)[2..]);
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException
-                                       or EndOfStreamException or NotSupportedException)
+                                           or EndOfStreamException or NotSupportedException)
             {
                 break;
             }
@@ -134,7 +129,7 @@ public static class NdsModelCompanions
             data = source.TryReadCompanion($"{animationId:x8}.animation.bin");
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException
-                                   or EndOfStreamException or NotSupportedException)
+                                       or EndOfStreamException or NotSupportedException)
         {
             return [];
         }

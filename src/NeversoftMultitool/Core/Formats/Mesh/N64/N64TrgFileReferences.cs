@@ -40,46 +40,6 @@ internal static class N64TrgFileReferences
     /// </summary>
     private static readonly string[] BankSuffixes = ["_o2", "2o", "o2", "_o"];
 
-    /// <summary>
-    ///     Orders names the way the slot run does: LOWERCASE, then ordinal.
-    ///     <para>
-    ///         The distinction from <see cref="StringComparer.OrdinalIgnoreCase" />
-    ///         is load-bearing and cost four slots per level when it was wrong.
-    ///         OrdinalIgnoreCase compares UPPERCASED, so a letter (<c>L</c>,
-    ///         0x4C) sorts before <c>_</c> (0x5F) and <c>skdownl2</c> lands ahead
-    ///         of <c>skdown_2</c>. Lowercased, <c>_</c> (0x5F) precedes <c>l</c>
-    ///         (0x6C) and the order matches the run — verified against THPS1's
-    ///         skdown and skschl families, whose <c>_l</c> and <c>l2</c>
-    ///         libraries are exactly the pair that swaps.
-    ///     </para>
-    /// </summary>
-    private sealed class LowercaseOrdinalComparer : IComparer<string>
-    {
-        internal static readonly LowercaseOrdinalComparer Instance = new();
-
-        public int Compare(string? x, string? y)
-        {
-            return string.CompareOrdinal(x?.ToLowerInvariant(), y?.ToLowerInvariant());
-        }
-    }
-
-    /// <summary>
-    ///     <paramref name="Family" /> is the level's own files, sorted the way
-    ///     the slot run orders them (lowercased, then ordinal — see
-    ///     <c>LowercaseOrdinalComparer</c>; this is NOT OrdinalIgnoreCase).
-    ///     <paramref name="BankName" /> is empty when the script names no bank,
-    ///     which is a faithful answer rather than a failure — THPS3's four
-    ///     <c>sked</c> park-editor triggers name none, exactly as the PS1 ships
-    ///     no <c>sked&lt;N&gt;_o</c>.
-    /// </summary>
-    internal readonly record struct FileSet(
-        string BankName,
-        IReadOnlyList<string> Family,
-        IReadOnlyList<string> Outsiders)
-    {
-        internal bool HasFamily => Family.Count > 0;
-    }
-
     internal static FileSet Collect(TrgFile trg)
     {
         var names = new SortedSet<string>(LowercaseOrdinalComparer.Instance);
@@ -122,8 +82,7 @@ internal static class N64TrgFileReferences
     /// </summary>
     internal static string LevelStem(string bankName)
     {
-        var suffix = BankSuffixes.FirstOrDefault(
-            s => bankName.EndsWith(s, StringComparison.OrdinalIgnoreCase));
+        var suffix = BankSuffixes.FirstOrDefault(s => bankName.EndsWith(s, StringComparison.OrdinalIgnoreCase));
         return suffix == null ? bankName : bankName[..^suffix.Length];
     }
 
@@ -136,5 +95,45 @@ internal static class N64TrgFileReferences
     {
         return text.Length > 0
                && !text.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Orders names the way the slot run does: LOWERCASE, then ordinal.
+    ///     <para>
+    ///         The distinction from <see cref="StringComparer.OrdinalIgnoreCase" />
+    ///         is load-bearing and cost four slots per level when it was wrong.
+    ///         OrdinalIgnoreCase compares UPPERCASED, so a letter (<c>L</c>,
+    ///         0x4C) sorts before <c>_</c> (0x5F) and <c>skdownl2</c> lands ahead
+    ///         of <c>skdown_2</c>. Lowercased, <c>_</c> (0x5F) precedes <c>l</c>
+    ///         (0x6C) and the order matches the run — verified against THPS1's
+    ///         skdown and skschl families, whose <c>_l</c> and <c>l2</c>
+    ///         libraries are exactly the pair that swaps.
+    ///     </para>
+    /// </summary>
+    private sealed class LowercaseOrdinalComparer : IComparer<string>
+    {
+        internal static readonly LowercaseOrdinalComparer Instance = new();
+
+        public int Compare(string? x, string? y)
+        {
+            return string.CompareOrdinal(x?.ToLowerInvariant(), y?.ToLowerInvariant());
+        }
+    }
+
+    /// <summary>
+    ///     <paramref name="Family" /> is the level's own files, sorted the way
+    ///     the slot run orders them (lowercased, then ordinal — see
+    ///     <c>LowercaseOrdinalComparer</c>; this is NOT OrdinalIgnoreCase).
+    ///     <paramref name="BankName" /> is empty when the script names no bank,
+    ///     which is a faithful answer rather than a failure — THPS3's four
+    ///     <c>sked</c> park-editor triggers name none, exactly as the PS1 ships
+    ///     no <c>sked&lt;N&gt;_o</c>.
+    /// </summary>
+    internal readonly record struct FileSet(
+        string BankName,
+        IReadOnlyList<string> Family,
+        IReadOnlyList<string> Outsiders)
+    {
+        internal bool HasFamily => Family.Count > 0;
     }
 }
