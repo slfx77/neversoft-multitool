@@ -4,7 +4,7 @@ using NeversoftMultitool.Core.Formats.Texture;
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>Verified THPS4 J2ME authored backgrounds and normal rider placement.</summary>
-public sealed class Thps4J2meSceneFile
+public sealed class Thps4J2MeSceneFile
 {
     public const int Width = 176;
     public const int Height = 208;
@@ -26,8 +26,8 @@ public sealed class Thps4J2meSceneFile
         ("b.class", "2a0e46c1f0344f1c79f3d2117372344cd14b5f4541d14274b3202d359e7a724b")
     ];
 
-    private Thps4J2meSceneFile(byte[][] backgrounds, Thps4J2meSpriteFile[] riders,
-        IReadOnlyList<Thps4J2meSceneSource> sources)
+    private Thps4J2MeSceneFile(byte[][] backgrounds, Thps4J2MeSpriteFile[] riders,
+        IReadOnlyList<Thps4J2MeSceneSource> sources)
     {
         Backgrounds = backgrounds;
         Riders = riders;
@@ -35,35 +35,35 @@ public sealed class Thps4J2meSceneFile
     }
 
     private byte[][] Backgrounds { get; }
-    private Thps4J2meSpriteFile[] Riders { get; }
-    public IReadOnlyList<Thps4J2meSceneSource> Sources { get; }
+    private Thps4J2MeSpriteFile[] Riders { get; }
+    public IReadOnlyList<Thps4J2MeSceneSource> Sources { get; }
     public static IReadOnlyList<string> BackgroundNames { get; } = Array.AsReadOnly(new[] { "alc", "cal" });
 
-    public static IReadOnlyList<Thps4J2meDrawSlot> DrawSlots { get; } = Array.AsReadOnly(new[]
+    public static IReadOnlyList<Thps4J2MeDrawSlot> DrawSlots { get; } = Array.AsReadOnly(new[]
     {
-        new Thps4J2meDrawSlot(0, "tl", "normal rider", "0", "80", "false", "0", "facing=0",
+        new Thps4J2MeDrawSlot(0, "tl", "normal rider", "0", "80", "false", "0", "facing=0",
             "i controller; later anchor includes BOX offsets and (30,39)"),
-        new Thps4J2meDrawSlot(1, "tr", "normal rider", "0", "80", "true", "0", "facing=1",
+        new Thps4J2MeDrawSlot(1, "tr", "normal rider", "0", "80", "true", "0", "facing=1",
             "i controller; later anchor includes BOX offsets and (30,39)"),
-        new Thps4J2meDrawSlot(2, "hl", "HUD", "0", "H-33", "true", "0", "constructor",
+        new Thps4J2MeDrawSlot(2, "hl", "HUD", "0", "H-33", "true", "0", "constructor",
             "HUD placement remains separate from level artwork"),
-        new Thps4J2meDrawSlot(3, "hr", "HUD", "W-88", "H-33", "true", "0", "constructor",
+        new Thps4J2MeDrawSlot(3, "hr", "HUD", "W-88", "H-33", "true", "0", "constructor",
             "HUD placement remains separate from level artwork"),
-        new Thps4J2meDrawSlot(4, "uib", "UI", "8", "42+17*menuSelection", "false", "0", "runtime menu state",
+        new Thps4J2MeDrawSlot(4, "uib", "UI", "8", "42+17*menuSelection", "false", "0", "runtime menu state",
             "selection is not inferred"),
-        new Thps4J2meDrawSlot(5, "hb", "balance meter", "(W-34)/2", "(H-14)/2", "false", "0", "runtime balance state",
+        new Thps4J2MeDrawSlot(5, "hb", "balance meter", "(W-34)/2", "(H-14)/2", "false", "0", "runtime balance state",
             "i controller; constructor coordinates only"),
-        new Thps4J2meDrawSlot(6, "vb", "balance meter", "(W-9)/2", "(H-33)/2", "false", "0", "runtime balance state",
+        new Thps4J2MeDrawSlot(6, "vb", "balance meter", "(W-9)/2", "(H-33)/2", "false", "0", "runtime balance state",
             "i controller; constructor coordinates only"),
-        new Thps4J2meDrawSlot(7, "sc", "UI", "0", "0", "!THPS4.B", "aY", "runtime mode",
+        new Thps4J2MeDrawSlot(7, "sc", "UI", "0", "0", "!THPS4.B", "aY", "runtime mode",
             "constructor frame and visibility depend on runtime state"),
-        new Thps4J2meDrawSlot(8, "ss<selected+1>l", "special rider", "0", "80", "false", "0", "selected special/facing",
+        new Thps4J2MeDrawSlot(8, "ss<selected+1>l", "special rider", "0", "80", "false", "0", "selected special/facing",
             "seven special BOX sets are damaged; no repair or animation validity is inferred"),
-        new Thps4J2meDrawSlot(9, "ss<selected+1>r", "special rider", "0", "80", "false", "0", "selected special/facing",
+        new Thps4J2MeDrawSlot(9, "ss<selected+1>r", "special rider", "0", "80", "false", "0", "selected special/facing",
             "seven special BOX sets are damaged; no repair or animation validity is inferred")
     });
 
-    public static Thps4J2meSceneFile Read(string directory, CancellationToken token = default)
+    public static Thps4J2MeSceneFile Read(string directory, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         if (!Directory.Exists(directory))
@@ -80,7 +80,7 @@ public sealed class Thps4J2meSceneFile
             }
         }
 
-        var sources = new List<Thps4J2meSceneSource>();
+        var sources = new List<Thps4J2MeSceneSource>();
 
         byte[] Read(string name)
         {
@@ -96,7 +96,7 @@ public sealed class Thps4J2meSceneFile
             }
 
             var data = File.ReadAllBytes(path);
-            sources.Add(new Thps4J2meSceneSource(name, data.Length, Hash(data)));
+            sources.Add(new Thps4J2MeSceneSource(name, data.Length, Hash(data)));
             return data;
         }
 
@@ -110,12 +110,12 @@ public sealed class Thps4J2meSceneFile
         }
 
         var backgrounds = BackgroundNames.Select(name => DecodeBackground(Read(name + ".png"))).ToArray();
-        var riders = new[] { "tl", "tr" }.Select(stem => Thps4J2meSpriteFile.Parse(
+        var riders = new[] { "tl", "tr" }.Select(stem => Thps4J2MeSpriteFile.Parse(
             Read(stem + ".box"), Read(stem + ".seq"), Read(stem + ".png"), 25, 29)).ToArray();
-        return new Thps4J2meSceneFile(backgrounds, riders, sources);
+        return new Thps4J2MeSceneFile(backgrounds, riders, sources);
     }
 
-    public Thps4J2meScenePreview Render(int sceneIndex, int facing = 1, int sequence = 1, int step = 0,
+    public Thps4J2MeScenePreview Render(int sceneIndex, int facing = 1, int sequence = 1, int step = 0,
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -149,7 +149,7 @@ public sealed class Thps4J2meSceneFile
         return pixels;
     }
 
-    internal static Thps4J2meScenePreview Compose(byte[] background, Thps4J2meSpriteFile bank,
+    internal static Thps4J2MeScenePreview Compose(byte[] background, Thps4J2MeSpriteFile bank,
         int sequence, int step, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -196,7 +196,7 @@ public sealed class Thps4J2meSceneFile
             }
         }
 
-        return new Thps4J2meScenePreview(0, "", 1, sequence, step, animation.Frames.ToArray(), sprite.Index,
+        return new Thps4J2MeScenePreview(0, "", 1, sequence, step, animation.Frames.ToArray(), sprite.Index,
             sprite.SourceX, sprite.X, sprite.Y, x, y, sprite.Width, sprite.Height,
             (byte[])background.Clone(), rider, composite);
     }

@@ -116,7 +116,7 @@ public static class ArchiveFileSystem
                 ArchiveAssetType.Ddx => DdxArchive.GetFileList(path),
                 ArchiveAssetType.Bon => BonArchive.GetFileList(path),
                 ArchiveAssetType.Zip => QZipArchive.GetFileList(path),
-                ArchiveAssetType.J2meResource => J2meResourceArchive.GetFileList(path),
+                ArchiveAssetType.J2meResource => J2MeResourceArchive.GetFileList(path),
                 ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(path),
                 ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(path),
                 ArchiveAssetType.Cut => CutArchive.GetFileList(path),
@@ -209,7 +209,7 @@ public static class ArchiveFileSystem
                 ArchiveAssetType.Pkr => PkrArchive.GetFileList(data),
                 ArchiveAssetType.Pak => PakArchive.GetFileList(data, companionData != null, entryName),
                 ArchiveAssetType.Sdat => SdatArchive.BuildFileList(data),
-                ArchiveAssetType.J2meResource => J2meResourceArchive.GetFileList(data),
+                ArchiveAssetType.J2meResource => J2MeResourceArchive.GetFileList(data),
                 ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(data),
                 ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(data),
                 _ => throw new InvalidOperationException()

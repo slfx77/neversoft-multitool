@@ -153,7 +153,7 @@ public static class TrgCommand
 
     private static string[] PlanOutputPaths(
         string inputRoot,
-        IReadOnlyList<string> files,
+        string[] files,
         string outputRoot)
     {
         var inputIsDirectory = Directory.Exists(inputRoot);
@@ -170,7 +170,7 @@ public static class TrgCommand
             })
             .ToArray();
 
-        var paths = new string[files.Count];
+        var paths = new string[files.Length];
         foreach (var directoryGroup in candidates.GroupBy(
                      static candidate => candidate.RelativeDirectory,
                      StringComparer.Ordinal))

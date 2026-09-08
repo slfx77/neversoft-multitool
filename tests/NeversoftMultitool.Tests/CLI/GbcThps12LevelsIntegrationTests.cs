@@ -30,7 +30,7 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
             Assert.Equal(Hash(rom), manifest.RootElement.GetProperty("sourceSha256").GetString());
             Assert.Equal(title == 1 ? "thps-gbc" : "thps2-gbc",
                 manifest.RootElement.GetProperty("titleId").GetString());
-            var sources = GbcLevel2dSource.LoadLevels(rom);
+            var sources = GbcLevel2DSource.LoadLevels(rom);
             Assert.Equal(count, sources.Count);
             foreach (var raster in rasters.EnumerateArray())
             {

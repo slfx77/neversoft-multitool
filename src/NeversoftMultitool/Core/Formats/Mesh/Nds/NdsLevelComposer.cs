@@ -226,7 +226,7 @@ public static class NdsLevelComposer
 
     private static bool TryReadOptionalSky(
         IArchiveFileSystem container,
-        IReadOnlyCollection<(uint IdB, ArchiveEntry Entry)> members,
+        List<(uint IdB, ArchiveEntry Entry)> members,
         CancellationToken cancellationToken,
         out IReadOnlyList<ParsedSkyPiece> parsed)
     {

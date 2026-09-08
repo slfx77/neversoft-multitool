@@ -145,7 +145,7 @@ public sealed class NdsModelSetManifest
         return count == members.Count ? count : 0;
     }
 
-    private static IReadOnlyList<NdsManifestPiece> ReadPieces(
+    private static List<NdsManifestPiece> ReadPieces(
         byte[] data, int at, int stride, int count, IReadOnlyDictionary<int, string> names)
     {
         var words = stride / 4;
@@ -190,7 +190,7 @@ public sealed class NdsModelSetManifest
     ///     come out in ascending order, which is what the index is for, and which an
     ///     array read one entry too long or too short does not satisfy.
     /// </summary>
-    private static IReadOnlyDictionary<int, string> ReadNames(
+    private static Dictionary<int, string> ReadNames(
         byte[] data, uint virtualBase, int at, int stride, int count)
     {
         var empty = new Dictionary<int, string>();

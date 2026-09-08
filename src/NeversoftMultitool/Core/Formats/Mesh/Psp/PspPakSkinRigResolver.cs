@@ -324,7 +324,7 @@ internal static class PspPakSkinRigResolver
     }
 
     private static bool TryReadEdge(
-        IReadOnlyList<QbToken> tokens, Dictionary<uint, ValueRange> fields, uint modelField,
+        List<QbToken> tokens, Dictionary<uint, ValueRange> fields, uint modelField,
         bool relativeModel, out Declaration edge)
     {
         edge = default;
@@ -340,7 +340,7 @@ internal static class PspPakSkinRigResolver
     }
 
     private static bool TryReadModelKey(
-        IReadOnlyList<QbToken> tokens, Dictionary<uint, ValueRange> fields, uint modelField,
+        List<QbToken> tokens, Dictionary<uint, ValueRange> fields, uint modelField,
         bool relativeModel, out uint skinKey)
     {
         skinKey = 0;
@@ -367,7 +367,7 @@ internal static class PspPakSkinRigResolver
     }
 
     private static bool TryReadFields(
-        IReadOnlyList<QbToken> tokens, int start, out Dictionary<uint, ValueRange> fields)
+        List<QbToken> tokens, int start, out Dictionary<uint, ValueRange> fields)
     {
         fields = [];
         if (start < 0 || start >= tokens.Count || tokens[start].Type != QbTokenType.StartStruct
@@ -398,7 +398,7 @@ internal static class PspPakSkinRigResolver
         return true;
     }
 
-    private static bool TryValueEnd(IReadOnlyList<QbToken> tokens, int start, out int end)
+    private static bool TryValueEnd(List<QbToken> tokens, int start, out int end)
     {
         end = start;
         if (start < 0 || start >= tokens.Count)

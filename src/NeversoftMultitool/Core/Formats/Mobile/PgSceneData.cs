@@ -249,7 +249,7 @@ public sealed class PgSceneData
         };
     }
 
-    private static IReadOnlyList<PgDefinitionGroup> ReadDefinitions(byte[] data)
+    private static List<PgDefinitionGroup> ReadDefinitions(byte[] data)
     {
         Require(data, 0, 12);
         var starts = Enumerable.Range(0, 6).Select(i => U16(data, i * 2)).ToArray();
@@ -327,7 +327,7 @@ public sealed class PgSceneData
         return result;
     }
 
-    private static IReadOnlyList<PgPlacement> ReadPlacements(byte[] data, PgDefinitionGroup group,
+    private static List<PgPlacement> ReadPlacements(byte[] data, PgDefinitionGroup group,
         CancellationToken token)
     {
         var result = new List<PgPlacement>();

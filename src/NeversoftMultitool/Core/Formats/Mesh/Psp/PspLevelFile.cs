@@ -530,9 +530,9 @@ public sealed class PspLevelFile
 
     private static void ValidateMipCommands(
         GeState state,
-        IReadOnlyList<bool> pointersSeen,
-        IReadOnlyList<bool> widthsSeen,
-        IReadOnlyList<bool> sizesSeen,
+        bool[] pointersSeen,
+        bool[] widthsSeen,
+        bool[] sizesSeen,
         int listStart)
     {
         if (state.PixelFormat is not 4 and not 5 || state.MipCount is < 1 or > 4
@@ -681,7 +681,7 @@ public sealed class PspLevelFile
         byte[] data,
         Header h,
         Layout layout,
-        IReadOnlyDictionary<int, int> listStartToMaterial,
+        Dictionary<int, int> listStartToMaterial,
         IReadOnlyList<MaterialDescriptor> materials,
         List<XbxMesh>? meshes,
         bool buildScene)
@@ -1111,11 +1111,11 @@ public sealed class PspLevelFile
         private bool _hasMaterial;
         private uint _materialChecksum;
 
-        public void AddStrip(uint materialChecksum, IReadOnlyList<XbxVertex> strip)
+        public void AddStrip(uint materialChecksum, XbxVertex[] strip)
         {
             if (_hasMaterial
                 && (_materialChecksum != materialChecksum
-                    || _vertices.Count + strip.Count > MaxVerticesPerMesh))
+                    || _vertices.Count + strip.Length > MaxVerticesPerMesh))
             {
                 Finish();
             }
@@ -1124,7 +1124,7 @@ public sealed class PspLevelFile
             _materialChecksum = materialChecksum;
             var first = _vertices.Count;
             _vertices.AddRange(strip);
-            for (var i = 2; i < strip.Count; i++)
+            for (var i = 2; i < strip.Length; i++)
             {
                 var a = checked((ushort)(first + i - 2));
                 var b = checked((ushort)(first + i - 1));

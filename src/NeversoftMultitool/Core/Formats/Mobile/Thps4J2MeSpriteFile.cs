@@ -3,10 +3,10 @@ using NeversoftMultitool.Core.Formats.Texture;
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>Down2Mobile THPS4 BOX bounds, SEQ frame lists and horizontal PNG cells.</summary>
-public sealed class Thps4J2meSpriteFile
+public sealed class Thps4J2MeSpriteFile
 {
-    private Thps4J2meSpriteFile(int cellWidth, int cellHeight, byte[] starts,
-        IReadOnlyList<Thps4J2meSprite> sprites, IReadOnlyList<Thps4J2meAnimation> animations)
+    private Thps4J2MeSpriteFile(int cellWidth, int cellHeight, byte[] starts,
+        IReadOnlyList<Thps4J2MeSprite> sprites, IReadOnlyList<Thps4J2MeAnimation> animations)
     {
         CellWidth = cellWidth;
         CellHeight = cellHeight;
@@ -18,10 +18,10 @@ public sealed class Thps4J2meSpriteFile
     public int CellWidth { get; }
     public int CellHeight { get; }
     public IReadOnlyList<byte> RawStarts { get; }
-    public IReadOnlyList<Thps4J2meSprite> Sprites { get; }
-    public IReadOnlyList<Thps4J2meAnimation> Animations { get; }
+    public IReadOnlyList<Thps4J2MeSprite> Sprites { get; }
+    public IReadOnlyList<Thps4J2MeAnimation> Animations { get; }
 
-    public static Thps4J2meSpriteFile Read(AssetSource source)
+    public static Thps4J2MeSpriteFile Read(AssetSource source)
     {
         var stem = Path.GetFileNameWithoutExtension(source.EntryName);
         var (width, height) = GetCellSize(stem);
@@ -52,7 +52,7 @@ public sealed class Thps4J2meSpriteFile
         };
     }
 
-    public static Thps4J2meSpriteFile Parse(byte[] box, byte[] seq, byte[] png, int cellWidth, int cellHeight)
+    public static Thps4J2MeSpriteFile Parse(byte[] box, byte[] seq, byte[] png, int cellWidth, int cellHeight)
     {
         ArgumentNullException.ThrowIfNull(box);
         ArgumentNullException.ThrowIfNull(seq);
@@ -80,7 +80,7 @@ public sealed class Thps4J2meSpriteFile
             throw new InvalidDataException("THPS4 sprite records exceed the verified single-row sheet layout.");
         }
 
-        var sprites = new List<Thps4J2meSprite>(box[0]);
+        var sprites = new List<Thps4J2MeSprite>(box[0]);
         for (var index = 0; index < box[0]; index++)
         {
             var offset = 1 + index * 4;
@@ -102,7 +102,7 @@ public sealed class Thps4J2meSpriteFile
                     .CopyTo(pixels.AsSpan(row * width * 4));
             }
 
-            sprites.Add(new Thps4J2meSprite(index, x, y, width, height, sourceX, pixels));
+            sprites.Add(new Thps4J2MeSprite(index, x, y, width, height, sourceX, pixels));
         }
 
         if (seq.Length < 3 || seq[0] < 2 || seq.Length < seq[0] + 1)
@@ -120,7 +120,7 @@ public sealed class Thps4J2meSpriteFile
         // reads frame data sequentially; offsets are not arbitrary seek targets.
         lengths[^1] = lengths[^2];
         var cursor = 1 + starts.Length;
-        var animations = new List<Thps4J2meAnimation>(starts.Length);
+        var animations = new List<Thps4J2MeAnimation>(starts.Length);
         for (var index = 0; index < starts.Length; index++)
         {
             var length = lengths[index];
@@ -141,7 +141,7 @@ public sealed class Thps4J2meSpriteFile
                 frames[tick] = frame;
             }
 
-            animations.Add(new Thps4J2meAnimation(index, frames));
+            animations.Add(new Thps4J2MeAnimation(index, frames));
         }
 
         if (cursor != seq.Length)
@@ -149,19 +149,19 @@ public sealed class Thps4J2meSpriteFile
             throw new InvalidDataException("THPS4 SEQ has bytes beyond the loader's final sequence.");
         }
 
-        return new Thps4J2meSpriteFile(cellWidth, cellHeight, starts, sprites, animations);
+        return new Thps4J2MeSpriteFile(cellWidth, cellHeight, starts, sprites, animations);
     }
 
-    public Thps4J2meCanvas GetCanvas(Thps4J2meAnimation animation)
+    public Thps4J2MeCanvas GetCanvas(Thps4J2MeAnimation animation)
     {
         var frames = animation.Frames.Select(index => Sprites[index]).ToArray();
         var left = frames.Min(frame => frame.X);
         var top = frames.Min(frame => frame.Y);
-        return new Thps4J2meCanvas(left, top, frames.Max(frame => frame.X + frame.Width) - left,
+        return new Thps4J2MeCanvas(left, top, frames.Max(frame => frame.X + frame.Width) - left,
             frames.Max(frame => frame.Y + frame.Height) - top);
     }
 
-    public byte[] RenderFrame(int spriteIndex, Thps4J2meCanvas canvas)
+    public byte[] RenderFrame(int spriteIndex, Thps4J2MeCanvas canvas)
     {
         if (spriteIndex < 0 || spriteIndex >= Sprites.Count)
         {

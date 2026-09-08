@@ -122,11 +122,11 @@ public sealed class PgSceneSourceTests(TestPaths paths)
             Assert.False(actual.IsKnownOriginalPackage);
             Assert.Equal((12, 82), (actual.Data.Areas.Count, actual.Resources.Count));
             const string extraBundle = "res255.raw";
-            Assert.True(J2meResourceArchive.IsResourceFileName(extraBundle));
+            Assert.True(J2MeResourceArchive.IsResourceFileName(extraBundle));
             var duplicate = Repack(input, directory, "duplicate.jar", entries =>
             {
                 var bundle = entries["res.raw"];
-                Assert.True(J2meResourceArchive.IsArchive(bundle));
+                Assert.True(J2MeResourceArchive.IsArchive(bundle));
                 entries.Add(extraBundle, bundle);
             });
             Assert.Contains("duplicated",

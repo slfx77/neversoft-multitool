@@ -529,7 +529,7 @@ internal static partial class AudioConverterTabOperations
         return children;
     }
 
-    private static IReadOnlyDictionary<int, long?> EnumerateDecodedFrames(string bankFormat, byte[] bankData)
+    private static Dictionary<int, long?> EnumerateDecodedFrames(string bankFormat, byte[] bankData)
     {
         return bankFormat switch
         {

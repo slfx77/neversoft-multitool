@@ -41,7 +41,7 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///         painted here.
 ///     </para>
 /// </summary>
-public static class GbaS3dRiderTexturePage
+public static class GbaS3DRiderTexturePage
 {
     /// <summary>The OBJ palette entry part 0's first colour lands on.</summary>
     public const int PaletteSeed = 160;

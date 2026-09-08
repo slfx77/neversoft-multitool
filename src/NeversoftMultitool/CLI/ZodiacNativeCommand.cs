@@ -411,7 +411,7 @@ public static class ZodiacNativeCommand
         return bytes;
     }
 
-    private static IReadOnlyList<string> CollectSources(IEnumerable<string?> selectedPaths, CancellationToken token)
+    private static string[] CollectSources(IEnumerable<string?> selectedPaths, CancellationToken token)
     {
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directories = selectedPaths.Where(path => path != null)

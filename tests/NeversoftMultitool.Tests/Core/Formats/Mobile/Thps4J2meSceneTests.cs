@@ -13,7 +13,7 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
         var rgba = new byte[] { 10, 0, 0, 255, 20, 0, 0, 255, 30, 0, 0, 255, 40, 0, 0, 255 };
         var bank = SyntheticBank(-38, -85, 2, 2, rgba);
         var background = new byte[176 * 208 * 4];
-        var preview = Thps4J2meSceneFile.Compose(background, bank, 1, 0);
+        var preview = Thps4J2MeSceneFile.Compose(background, bank, 1, 0);
         Assert.Equal((-1, -1), (preview.DrawX, preview.DrawY));
         Assert.Equal(new byte[] { 40, 0, 0, 255 }, preview.Rider[..4]);
         Assert.Equal(preview.Rider, preview.Composite);
@@ -32,7 +32,7 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
             background[at + 3] = 255;
         }
 
-        var preview = Thps4J2meSceneFile.Compose(background, bank, 0, 0);
+        var preview = Thps4J2MeSceneFile.Compose(background, bank, 0, 0);
         var atPixel = (84 * 176 + 37) * 4;
         Assert.Equal(new byte[] { 100, 0, 50, 255 }, preview.Composite[atPixel..(atPixel + 4)]);
         Assert.Equal(new byte[] { 17, 19, 23, 0 }, preview.Rider[(atPixel + 4)..(atPixel + 8)]);
@@ -45,18 +45,18 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
     {
         var bank = SyntheticBank(0, 0, 1, 1, [1, 2, 3, 255]);
         var background = new byte[176 * 208 * 4];
-        Assert.Throws<ArgumentOutOfRangeException>(() => Thps4J2meSceneFile.Compose(background, bank, -1, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Thps4J2meSceneFile.Compose(background, bank, 0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Thps4J2MeSceneFile.Compose(background, bank, -1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Thps4J2MeSceneFile.Compose(background, bank, 0, 1));
         Assert.Throws<InvalidDataException>(() =>
-            Thps4J2meSceneFile.DecodeBackground(ImageWriter.WritePngToMemory(1, 1, [1, 2, 3, 255])));
+            Thps4J2MeSceneFile.DecodeBackground(ImageWriter.WritePngToMemory(1, 1, [1, 2, 3, 255])));
         Assert.Throws<OperationCanceledException>(() =>
-            Thps4J2meSceneFile.Compose(background, bank, 0, 0, new CancellationToken(true)));
+            Thps4J2MeSceneFile.Compose(background, bank, 0, 0, new CancellationToken(true)));
     }
 
     [Fact]
     public void ConstructorSlotsKeepHudExpressionsAndInvertedScVisibility()
     {
-        var slots = Thps4J2meSceneFile.DrawSlots;
+        var slots = Thps4J2MeSceneFile.DrawSlots;
         Assert.Equal(Enumerable.Range(0, 10), slots.Select(slot => slot.Index));
         Assert.Equal(new[] { "tl", "tr", "hl", "hr", "uib", "hb", "vb", "sc", "ss<selected+1>l", "ss<selected+1>r" },
             slots.Select(slot => slot.Asset));
@@ -69,7 +69,7 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
     [CorpusFact]
     public void BothBackgroundsDefaultAndAlternatePosesMatchIndependentPillowReferences()
     {
-        var file = Thps4J2meSceneFile.Read(CorpusDirectory(paths), TestContext.Current.CancellationToken);
+        var file = Thps4J2MeSceneFile.Read(CorpusDirectory(paths), TestContext.Current.CancellationToken);
         Assert.Equal(15, file.Sources.Count);
         Assert.Equal("c0acaceefa370e3d23801f03f77c3cf0602341f653e2b976d7944ffd14f4523e",
             Hash(file.Render(0).Composite));
@@ -101,9 +101,9 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
         return Path.Combine(root!, variant.GetProperty("outputPath").GetString()!, "Contents");
     }
 
-    private static Thps4J2meSpriteFile SyntheticBank(sbyte x, sbyte y, byte width, byte height, byte[] pixels)
+    private static Thps4J2MeSpriteFile SyntheticBank(sbyte x, sbyte y, byte width, byte height, byte[] pixels)
     {
-        return Thps4J2meSpriteFile.Parse([1, unchecked((byte)x), unchecked((byte)y), width, height],
+        return Thps4J2MeSpriteFile.Parse([1, unchecked((byte)x), unchecked((byte)y), width, height],
             [2, 3, 4, 0, 0], ImageWriter.WritePngToMemory(width, height, pixels), width, height);
     }
 

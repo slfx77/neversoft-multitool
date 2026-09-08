@@ -90,7 +90,7 @@ internal static class AudioProcessRunner
         }
         finally
         {
-            ioCancellation.Cancel();
+            await ioCancellation.CancelAsync().ConfigureAwait(false);
             if (started)
             {
                 try

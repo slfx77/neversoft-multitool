@@ -986,7 +986,7 @@ internal static class Thug2Ps2LevelManifest
     }
 
     private static bool TryFindContainerEnd(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         out int end)
     {
@@ -1033,7 +1033,7 @@ internal static class Thug2Ps2LevelManifest
         return false;
     }
 
-    private static int SkipLineTerminators(IReadOnlyList<QbToken> tokens, int index)
+    private static int SkipLineTerminators(List<QbToken> tokens, int index)
     {
         while (index < tokens.Count && IsLineTerminator(tokens[index].Type))
         {

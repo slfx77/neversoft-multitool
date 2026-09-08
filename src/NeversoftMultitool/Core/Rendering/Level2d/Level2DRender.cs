@@ -5,4 +5,4 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 ///     Wraps the producer's buffer rather than copying it — a level's art runs to
 ///     millions of pixels (the THPS2 GBA Hangar alone is 2064x1344).
 /// </remarks>
-public readonly record struct Level2dRender(int Width, int Height, byte[] Rgba);
+public readonly record struct Level2DRender(int Width, int Height, byte[] Rgba);

@@ -28,14 +28,14 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
     {
         var file = SmallFile([2, 3, 5, 0, 1, 1, 0]);
         var canvas = file.GetCanvas(file.Animations[0]);
-        Assert.Equal(new Thps4J2meCanvas(-2, -1, 5, 6), canvas);
+        Assert.Equal(new Thps4J2MeCanvas(-2, -1, 5, 6), canvas);
         var pixels = file.RenderFrame(1, canvas);
         Assert.Equal(3, pixels[12]);
         Assert.Equal(4, pixels[16]);
         Assert.Equal(255, pixels[15]);
         Assert.Equal(0, pixels[3]);
         Assert.Throws<ArgumentOutOfRangeException>(() => file.RenderFrame(2, canvas));
-        Assert.Throws<ArgumentException>(() => file.RenderFrame(0, new Thps4J2meCanvas(0, 0, 1, 1)));
+        Assert.Throws<ArgumentException>(() => file.RenderFrame(0, new Thps4J2MeCanvas(0, 0, 1, 1)));
     }
 
     [Theory]
@@ -54,13 +54,13 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
     {
         var box = SmallBox();
         var seq = new byte[] { 2, 3, 5, 0, 1, 1, 0 };
-        Assert.Throws<InvalidDataException>(() => Thps4J2meSpriteFile.Parse(box[..^1], seq, SmallPng(), 2, 2));
-        Assert.Throws<InvalidDataException>(() => Thps4J2meSpriteFile.Parse([.. box, 13, 10], seq, SmallPng(), 2, 2));
+        Assert.Throws<InvalidDataException>(() => Thps4J2MeSpriteFile.Parse(box[..^1], seq, SmallPng(), 2, 2));
+        Assert.Throws<InvalidDataException>(() => Thps4J2MeSpriteFile.Parse([.. box, 13, 10], seq, SmallPng(), 2, 2));
         box[7] = 3; // Last frame now extends one pixel past the PNG.
-        Assert.Throws<InvalidDataException>(() => Thps4J2meSpriteFile.Parse(box, seq, SmallPng(), 2, 2));
+        Assert.Throws<InvalidDataException>(() => Thps4J2MeSpriteFile.Parse(box, seq, SmallPng(), 2, 2));
         box[7] = 255;
-        Assert.Throws<InvalidDataException>(() => Thps4J2meSpriteFile.Parse(box, seq, SmallPng(), 2, 2));
-        Assert.Throws<NotSupportedException>(() => Thps4J2meSpriteFile.GetCellSize("unrelated"));
+        Assert.Throws<InvalidDataException>(() => Thps4J2MeSpriteFile.Parse(box, seq, SmallPng(), 2, 2));
+        Assert.Throws<NotSupportedException>(() => Thps4J2MeSpriteFile.GetCellSize("unrelated"));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
             File.WriteAllBytes(Path.Combine(root, "TL.PNG"), png);
             File.WriteAllBytes(Path.Combine(root, "tr.box"), [2, 0]);
             var output = Path.Combine(root, "export");
-            Assert.Equal(1, Thps4J2meSpriteCommand.Execute(root, output, TestContext.Current.CancellationToken));
+            Assert.Equal(1, Thps4J2MeSpriteCommand.Execute(root, output, TestContext.Current.CancellationToken));
             Assert.Equal(6, Directory.GetFiles(output, "*.png", SearchOption.AllDirectories).Length);
             using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "tl", "sprites.json")));
             Assert.Equal(25, manifest.RootElement.GetProperty("cellWidth").GetInt32());
@@ -114,12 +114,12 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
             var source = new FileSystemAssetSource(Path.Combine(directory, stem + ".box"));
             if (set.GetProperty("status").GetString() != "valid")
             {
-                Assert.Throws<InvalidDataException>(() => Thps4J2meSpriteFile.Read(source));
+                Assert.Throws<InvalidDataException>(() => Thps4J2MeSpriteFile.Read(source));
                 bad++;
                 continue;
             }
 
-            var file = Thps4J2meSpriteFile.Read(source);
+            var file = Thps4J2MeSpriteFile.Read(source);
             using var spriteHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (var sprite in file.Sprites) spriteHash.AppendData(sprite.Pixels);
             Assert.Equal(set.GetProperty("spriteRgbaSha256").GetString(),
@@ -134,7 +134,7 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
                 var bounds = expected.GetProperty("bounds").EnumerateArray().Select(value => value.GetInt32())
                     .ToArray();
                 var canvas = file.GetCanvas(animation);
-                Assert.Equal(new Thps4J2meCanvas(bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]),
+                Assert.Equal(new Thps4J2MeCanvas(bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]),
                     canvas);
                 foreach (var frame in animation.Frames) animationHash.AppendData(file.RenderFrame(frame, canvas));
             }
@@ -147,9 +147,9 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
         Assert.Equal((7, 7), (good, bad));
     }
 
-    private static Thps4J2meSpriteFile SmallFile(byte[] seq)
+    private static Thps4J2MeSpriteFile SmallFile(byte[] seq)
     {
-        return Thps4J2meSpriteFile.Parse(SmallBox(), seq, SmallPng(), 2, 2);
+        return Thps4J2MeSpriteFile.Parse(SmallBox(), seq, SmallPng(), 2, 2);
     }
 
     private static byte[] SmallBox()

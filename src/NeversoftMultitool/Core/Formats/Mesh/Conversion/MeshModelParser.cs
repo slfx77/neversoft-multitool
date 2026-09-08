@@ -439,7 +439,7 @@ public sealed class MeshModelParser : IModelParser
             return ParseGbaThps4Model(request, record, rom);
         }
 
-        if (record.Length == GbaS3dModel.HeaderSize)
+        if (record.Length == GbaS3DModel.HeaderSize)
         {
             return ParseGbaS3dModel(request, record, rom);
         }
@@ -527,13 +527,13 @@ public sealed class MeshModelParser : IModelParser
     /// </summary>
     private static ModelDocument ParseGbaS3dModel(MeshImportRequest request, byte[] record, byte[] rom)
     {
-        var native = new GbaS3dNativeSource(record, rom);
+        var native = new GbaS3DNativeSource(record, rom);
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.GbaModel, native);
 
         var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;
-        if (clip < 0 || !GbaS3dAnimatedWriter.TryPopulate(document, native, clip))
+        if (clip < 0 || !GbaS3DAnimatedWriter.TryPopulate(document, native, clip))
         {
-            GbaS3dGeometryWriter.Populate(document, native);
+            GbaS3DGeometryWriter.Populate(document, native);
         }
 
         return document;

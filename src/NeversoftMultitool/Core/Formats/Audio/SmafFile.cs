@@ -189,7 +189,7 @@ public sealed class SmafFile
             (p[3] >> 3) & 7, algorithm, p[4] & 3, p[4], operators);
     }
 
-    private static IReadOnlyList<Event> ReadEvents(ReadOnlySpan<byte> data, int offset, ref int total,
+    private static List<Event> ReadEvents(ReadOnlySpan<byte> data, int offset, ref int total,
         CancellationToken token)
     {
         var reader = new EventReader(data, offset);
@@ -310,7 +310,7 @@ public sealed class SmafFile
         throw Invalid("Missing end-of-sequence marker");
     }
 
-    private static IReadOnlyList<Chunk> ReadChunks(ReadOnlySpan<byte> data, int at, int end, CancellationToken token)
+    private static List<Chunk> ReadChunks(ReadOnlySpan<byte> data, int at, int end, CancellationToken token)
     {
         var chunks = new List<Chunk>();
         while (at < end)

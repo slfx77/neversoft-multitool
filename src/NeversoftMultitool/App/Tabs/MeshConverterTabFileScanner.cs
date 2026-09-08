@@ -791,8 +791,8 @@ internal static class MeshConverterTabFileScanner
                    objectCount: GbaThps4RiderModel.MaxParts, meshCount: 1)
                // THUG / THUG2 / Sk8land: the S3D header itself is the record.
                ?? ScanGbaRecord(
-                   source, displayPath, rootDir, GbaS3dModel.HeaderSize, "GBA Character",
-                   objectCount: GbaS3dModel.MaxParts, meshCount: 1);
+                   source, displayPath, rootDir, GbaS3DModel.HeaderSize, "GBA Character",
+                   objectCount: GbaS3DModel.MaxParts, meshCount: 1);
     }
 
     private static MeshFileEntry? ScanGbaRecord(

@@ -443,7 +443,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     }
 
     private static void DiscardUnpublishedAudioScan(
-        IReadOnlyList<ArchiveAssetBackend> openedBackends, AudioScanResult? scan)
+        List<ArchiveAssetBackend> openedBackends, AudioScanResult? scan)
     {
         if (scan != null)
         {
@@ -1091,7 +1091,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         if (previousPreviewCts != null)
         {
             _previewCts = null;
-            previousPreviewCts.Cancel();
+            await previousPreviewCts.CancelAsync();
             previousPreviewCts.Dispose();
         }
 

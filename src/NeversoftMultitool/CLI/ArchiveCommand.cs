@@ -193,10 +193,10 @@ public static class ArchiveCommand
                         filesExtracted = ExtractMobile(input, output, "JAR", verbose, JarArchive.GetFileList,
                             JarArchive.ExtractFiles, cancellationToken);
                         break;
-                    case ".raw" when J2meResourceArchive.IsArchive(input):
+                    case ".raw" when J2MeResourceArchive.IsArchive(input):
                         filesExtracted = ExtractMobile(input, output, "J2ME resources", verbose,
-                            J2meResourceArchive.GetFileList,
-                            J2meResourceArchive.ExtractFiles, cancellationToken);
+                            J2MeResourceArchive.GetFileList,
+                            J2MeResourceArchive.ExtractFiles, cancellationToken);
                         break;
                     case ".dat" when ZodiacArchive.IsArchive(input):
                         filesExtracted = ExtractMobile(input, output, "Zodiac THSL", verbose, ZodiacArchive.GetFileList,

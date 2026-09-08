@@ -133,7 +133,7 @@ internal static class BlendJointLocalBinding
         }
     }
 
-    private static void ValidatePlacement(ModelDocument document, IReadOnlySet<int> markedMeshes)
+    private static void ValidatePlacement(ModelDocument document, HashSet<int> markedMeshes)
     {
         var parents = new List<int>?[document.Nodes.Count];
         var pending = new Queue<int>();
@@ -219,7 +219,7 @@ internal static class BlendJointLocalBinding
     }
 
     private static void ValidateAnimations(
-        ModelDocument document, IReadOnlySet<int> markedSkeletons, IReadOnlySet<int> markedMeshes)
+        ModelDocument document, HashSet<int> markedSkeletons, HashSet<int> markedMeshes)
     {
         foreach (var animation in document.Animations)
         {

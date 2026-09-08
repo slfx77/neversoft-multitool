@@ -514,8 +514,8 @@ internal static class PspLevelCompositionManifest
         return matches == 1;
     }
 
-    private static IReadOnlyList<LoadSceneCall> ReadLoadSceneCalls(
-        IReadOnlyList<QbToken> tokens,
+    private static List<LoadSceneCall> ReadLoadSceneCalls(
+        List<QbToken> tokens,
         int start,
         int end)
     {
@@ -562,7 +562,7 @@ internal static class PspLevelCompositionManifest
     }
 
     private static bool HasPspStreamingGuard(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         int skyCall)
     {
@@ -599,7 +599,7 @@ internal static class PspLevelCompositionManifest
     }
 
     private static bool ContainsName(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         int end,
         uint checksum)
@@ -616,7 +616,7 @@ internal static class PspLevelCompositionManifest
     }
 
     private static bool TryGetScriptRange(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         QbItem item,
         out int start,
         out int end)
@@ -632,7 +632,7 @@ internal static class PspLevelCompositionManifest
     }
 
     private static bool TryFindEndScript(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         out int end)
     {
@@ -660,7 +660,7 @@ internal static class PspLevelCompositionManifest
     }
 
     private static bool TryFindContainerEnd(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         out int end)
     {
@@ -717,7 +717,7 @@ internal static class PspLevelCompositionManifest
         return false;
     }
 
-    private static int FindLineEnd(IReadOnlyList<QbToken> tokens, int start, int limit)
+    private static int FindLineEnd(List<QbToken> tokens, int start, int limit)
     {
         for (var index = start; index <= limit; index++)
         {

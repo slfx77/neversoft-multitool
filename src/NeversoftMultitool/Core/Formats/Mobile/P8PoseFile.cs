@@ -351,7 +351,7 @@ public sealed class P8PoseFile
     }
 
     private static P8PoseLevel ReadLevel(byte[] bytes, int level, int resourceId,
-        IReadOnlyDictionary<int, P8PoseClip> clips, ref int records, CancellationToken token)
+        Dictionary<int, P8PoseClip> clips, ref int records, CancellationToken token)
     {
         var header = new Cursor(bytes);
         var duration = header.Word() * 50;

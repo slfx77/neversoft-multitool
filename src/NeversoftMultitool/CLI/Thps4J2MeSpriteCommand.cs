@@ -8,7 +8,7 @@ using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
-public static class Thps4J2meSpriteCommand
+public static class Thps4J2MeSpriteCommand
 {
     public static Command Create()
     {
@@ -51,22 +51,22 @@ public static class Thps4J2meSpriteCommand
                 };
             });
             var sources = SourceSafeOutputFile.PrepareSources(protectedPaths.Where(File.Exists), token);
-            var reports = new List<Thps4J2meSpriteReport>();
+            var reports = new List<Thps4J2MeSpriteReport>();
             var spriteCount = 0;
             var animationCount = 0;
             foreach (var path in paths)
             {
                 token.ThrowIfCancellationRequested();
                 var stem = Path.GetFileNameWithoutExtension(path);
-                Thps4J2meSpriteFile file;
+                Thps4J2MeSpriteFile file;
                 try
                 {
-                    file = Thps4J2meSpriteFile.Read(new FileSystemAssetSource(path));
+                    file = Thps4J2MeSpriteFile.Read(new FileSystemAssetSource(path));
                 }
                 catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException
                                                or ArgumentException)
                 {
-                    reports.Add(new Thps4J2meSpriteReport(stem, "invalid", 0, 0, ex.Message));
+                    reports.Add(new Thps4J2MeSpriteReport(stem, "invalid", 0, 0, ex.Message));
                     AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(stem)}:[/] {Markup.Escape(ex.Message)}");
                     continue;
                 }
@@ -79,7 +79,7 @@ public static class Thps4J2meSpriteCommand
                     spriteCount++;
                 }
 
-                var animations = new List<Thps4J2meExportAnimation>();
+                var animations = new List<Thps4J2MeExportAnimation>();
                 foreach (var animation in file.Animations)
                 {
                     var canvas = file.GetCanvas(animation);
@@ -91,7 +91,7 @@ public static class Thps4J2meSpriteCommand
                             canvas.Width, canvas.Height, file.RenderFrame(animation.Frames[tick], canvas));
                     }
 
-                    animations.Add(new Thps4J2meExportAnimation(animation.Index, animation.Frames, canvas));
+                    animations.Add(new Thps4J2MeExportAnimation(animation.Index, animation.Frames, canvas));
                     animationCount++;
                 }
 
@@ -106,19 +106,19 @@ public static class Thps4J2meSpriteCommand
                             $"THPS4 J2ME companion {stem + extension} disappeared during export.")));
                 }
 
-                var manifest = new Thps4J2meSpriteManifest(Path.GetFullPath(path), sourceHashes, file.CellWidth,
+                var manifest = new Thps4J2MeSpriteManifest(Path.GetFullPath(path), sourceHashes, file.CellWidth,
                     file.CellHeight,
                     file.RawStarts, file.Sprites, animations,
                     "One image per authored sequence step; caller-controlled forward/reverse/loop behavior and native timing are not assigned here.",
                     "BOX x/y are draw offsets relative to the object anchor. The fixed viewport translation (30,39), background restoration and gameplay are excluded.");
                 WriteText(Path.Combine(directory, "sprites.json"),
-                    JsonSerializer.Serialize(manifest, Thps4J2meSpriteJsonContext.Default.Thps4J2meSpriteManifest));
+                    JsonSerializer.Serialize(manifest, Thps4J2MeSpriteJsonContext.Default.Thps4J2MeSpriteManifest));
                 reports.Add(
-                    new Thps4J2meSpriteReport(stem, "exported", file.Sprites.Count, file.Animations.Count, null));
+                    new Thps4J2MeSpriteReport(stem, "exported", file.Sprites.Count, file.Animations.Count, null));
             }
 
             WriteText(Path.Combine(output, "export.json"),
-                JsonSerializer.Serialize(reports, Thps4J2meSpriteJsonContext.Default.ListThps4J2meSpriteReport));
+                JsonSerializer.Serialize(reports, Thps4J2MeSpriteJsonContext.Default.ListThps4J2MeSpriteReport));
             var failures = reports.Count(report => report.Status != "exported");
             AnsiConsole.MarkupLine(
                 $"Exported [green]{spriteCount}[/] sprites and [green]{animationCount}[/] sequences; [yellow]{failures}[/] invalid sets.");

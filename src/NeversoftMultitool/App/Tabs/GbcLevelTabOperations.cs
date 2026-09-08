@@ -58,12 +58,12 @@ internal static class GbcLevelTabOperations
             }
 
             var rom = source.ReadBytes();
-            if (!GbcLevel2dSource.IsSupported(rom))
+            if (!GbcLevel2DSource.IsSupported(rom))
             {
                 return [];
             }
 
-            var levels = GbcLevel2dSource.LoadLevels(rom, token);
+            var levels = GbcLevel2DSource.LoadLevels(rom, token);
             var parent = string.IsNullOrEmpty(rootDir) ? displayPath : Path.GetRelativePath(rootDir, displayPath);
             return levels.Select(level => new MeshFileEntry
             {

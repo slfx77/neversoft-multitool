@@ -13,7 +13,7 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 ///     <see cref="GbaLevelImages.RenderColourSurface" /> alone, which is how the
 ///     level was authored and what the game actually draws.
 /// </remarks>
-public sealed class GbaLevel2dSource : ILevel2dSource
+public sealed class GbaLevel2DSource : ILevel2DSource
 {
     private static readonly Level2dLayer[] AllLayers =
         [Level2dLayer.Art, Level2dLayer.CollisionHeightfield, Level2dLayer.CollisionOverArt];
@@ -27,7 +27,7 @@ public sealed class GbaLevel2dSource : ILevel2dSource
     private readonly GbaThps3LevelArt.Thps3Level? _thps3;
     private readonly int _trueRecordOffset;
 
-    private GbaLevel2dSource(
+    private GbaLevel2DSource(
         byte[] rom, int trueRecordOffset, string displayName,
         GbaLaterLevelArt.LaterLevel? later = null,
         GbaThps3LevelArt.Thps3Level? thps3 = null)
@@ -44,7 +44,7 @@ public sealed class GbaLevel2dSource : ILevel2dSource
 
     public string DisplayName { get; }
 
-    public Level2dRender? Render(Level2dLayer layer)
+    public Level2DRender? Render(Level2dLayer layer)
     {
         return layer switch
         {
@@ -71,7 +71,7 @@ public sealed class GbaLevel2dSource : ILevel2dSource
     ///     <see cref="GbaLevelCarver.FindRecordOffset" /> returns the FIRST match: it
     ///     does not prove the record occurs only once, and this does not claim it does.
     /// </remarks>
-    public static GbaLevel2dSource? TryCreate(byte[] record, byte[] rom, string entryFileName)
+    public static GbaLevel2DSource? TryCreate(byte[] record, byte[] rom, string entryFileName)
     {
         // THPS3's complete visible-art record is 0x70 bytes. Bind it against the
         // structurally located table so coincidental byte matches cannot route.
@@ -90,7 +90,7 @@ public sealed class GbaLevel2dSource : ILevel2dSource
                     continue;
                 }
 
-                return new GbaLevel2dSource(rom, offset, $"level{level.Index}", thps3: level);
+                return new GbaLevel2DSource(rom, offset, $"level{level.Index}", thps3: level);
             }
 
             return null;
@@ -113,7 +113,7 @@ public sealed class GbaLevel2dSource : ILevel2dSource
                     continue;
                 }
 
-                return new GbaLevel2dSource(
+                return new GbaLevel2DSource(
                     rom, level.LevelRecordOffset, $"level{level.Index}", level);
             }
 
@@ -140,7 +140,7 @@ public sealed class GbaLevel2dSource : ILevel2dSource
             break;
         }
 
-        return new GbaLevel2dSource(rom, trueRecord, name);
+        return new GbaLevel2DSource(rom, trueRecord, name);
     }
 
     /// <summary>
@@ -154,14 +154,14 @@ public sealed class GbaLevel2dSource : ILevel2dSource
         return new GbaLevelImages.GbaLevel((uint)(0x08000000 + _trueRecordOffset + 0x144), 0, 0, 0);
     }
 
-    private Level2dRender? RenderArt()
+    private Level2DRender? RenderArt()
     {
         if (_thps3 is { } thps3)
         {
             var thps3Art = GbaThps3LevelArt.RenderColourSurface(_rom, thps3);
             return thps3Art == null
                 ? null
-                : new Level2dRender(thps3Art.Value.Width, thps3Art.Value.Height, thps3Art.Value.Rgba);
+                : new Level2DRender(thps3Art.Value.Width, thps3Art.Value.Height, thps3Art.Value.Rgba);
         }
 
         if (_later is { } later)
@@ -169,14 +169,14 @@ public sealed class GbaLevel2dSource : ILevel2dSource
             var laterArt = GbaLaterLevelArt.RenderColourSurface(_rom, later);
             return laterArt == null
                 ? null
-                : new Level2dRender(laterArt.Value.Width, laterArt.Value.Height, laterArt.Value.Rgba);
+                : new Level2DRender(laterArt.Value.Width, laterArt.Value.Height, laterArt.Value.Rgba);
         }
 
         var art = GbaLevelImages.RenderColourSurface(_rom, ScanLevel());
-        return art == null ? null : new Level2dRender(art.Value.Width, art.Value.Height, art.Value.Rgba);
+        return art == null ? null : new Level2DRender(art.Value.Width, art.Value.Height, art.Value.Rgba);
     }
 
-    private Level2dRender? RenderOverlay()
+    private Level2DRender? RenderOverlay()
     {
         // THPS3 and the later games have no decoded stored art origin yet. Their
         // collision layer remains independently useful (with THPS3's documented
@@ -197,7 +197,7 @@ public sealed class GbaLevel2dSource : ILevel2dSource
             _rom, _trueRecordOffset, art.Value.Width, art.Value.Height, art.Value.Rgba));
     }
 
-    private Level2dRender? RenderCollision()
+    private Level2DRender? RenderCollision()
     {
         return Wrap(
             _thps3 is { } thps3
@@ -207,10 +207,10 @@ public sealed class GbaLevel2dSource : ILevel2dSource
                     : GbaCollisionRenderer.Render(_rom, _trueRecordOffset));
     }
 
-    private static Level2dRender? Wrap(GbaCollisionRenderer.GbaCollisionRender? render)
+    private static Level2DRender? Wrap(GbaCollisionRenderer.GbaCollisionRender? render)
     {
         return render == null
             ? null
-            : new Level2dRender(render.Value.Width, render.Value.Height, render.Value.Rgba);
+            : new Level2DRender(render.Value.Width, render.Value.Height, render.Value.Rgba);
     }
 }

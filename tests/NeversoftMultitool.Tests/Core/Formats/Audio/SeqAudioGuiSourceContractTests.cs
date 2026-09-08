@@ -204,7 +204,7 @@ public sealed class SeqAudioGuiSourceContractTests
     public void PreviewReplacement_StopsThePreviousPlayerAndGuardsSuccessfulPublication()
     {
         var preview = Method(ReadApp("AudioConverterTab.xaml.cs"), "private async Task LoadAudioPreview(");
-        AssertBefore(preview, "previousPreviewCts.Cancel()", "var cts = new CancellationTokenSource()");
+        AssertBefore(preview, "previousPreviewCts.CancelAsync()", "var cts = new CancellationTokenSource()");
         AssertBefore(preview, "StopPlayback()", "await Task.Run(");
         AssertBefore(preview, "PreviewErrorText.Visibility = Visibility.Collapsed", "await Task.Run(");
         AssertBefore(preview, "PlayPauseButton.IsEnabled = false", "await Task.Run(");

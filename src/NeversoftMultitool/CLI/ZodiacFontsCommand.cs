@@ -150,7 +150,7 @@ public static class ZodiacFontsCommand
         }
     }
 
-    private static IReadOnlyList<string> CollectSources(IEnumerable<string> inputs, CancellationToken token)
+    private static string[] CollectSources(IEnumerable<string> inputs, CancellationToken token)
     {
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long bytes = 0;

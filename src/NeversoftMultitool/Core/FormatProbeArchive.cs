@@ -25,7 +25,7 @@ internal static class FormatProbeArchive
             ".pak" => ProbePakArchive(filePath),
             ".apk" => ProbePakArchive(filePath),
             ".jar" => ProbeMobileArchive(JarArchive.IsJar(filePath), "JAR package"),
-            ".raw" => ProbeMobileArchive(J2meResourceArchive.IsArchive(filePath), "J2ME resource bundle"),
+            ".raw" => ProbeMobileArchive(J2MeResourceArchive.IsArchive(filePath), "J2ME resource bundle"),
             ".dat" => ProbeMobileArchive(ZodiacArchive.IsArchive(filePath), "Zodiac THSL archive"),
             ".0" => ProbeMobileArchive(JamdatArchive.IsArchive(filePath), "JAMDAT split bundle"),
             ".dz" => ProbeMobileArchive(DtrzArchive.IsArchive(filePath), "N-Gage DTRZ archive"),

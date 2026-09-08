@@ -42,7 +42,7 @@ internal sealed class AudioConverterTabConversionController : IDisposable
         var previousCts = _cts;
         if (previousCts != null)
         {
-            previousCts.Cancel();
+            await previousCts.CancelAsync();
         }
 
         var cts = new CancellationTokenSource();

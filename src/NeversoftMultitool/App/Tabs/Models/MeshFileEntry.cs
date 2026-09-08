@@ -146,7 +146,7 @@ public class MeshFileEntry : BaseFileEntry
     internal bool IsN64Model => Format == "N64";
     internal bool IsGbaLevel => Format == "GBA Level";
     internal bool IsGbcLevel => GbcLevelSource != null;
-    internal GbcLevel2dSource? GbcLevelSource { get; init; }
+    internal GbcLevel2DSource? GbcLevelSource { get; init; }
     internal bool IsGbaModel => Format == "GBA Character";
     internal bool IsNdsGeometry => Format == "DS";
 

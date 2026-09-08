@@ -300,7 +300,7 @@ internal static class Ps2WorldzoneGeometryWriter
     private static List<(Vector3 Position, Quaternion Rotation)> SeatQbPlacementsOnFloor(
         Ps2GeomScene scene,
         List<(Vector3 Position, Quaternion Rotation)> placements,
-        IReadOnlyList<(Vector3 A, Vector3 B, Vector3 C)> floorTriangles)
+        List<(Vector3 A, Vector3 B, Vector3 C)> floorTriangles)
     {
         if (floorTriangles.Count == 0 || placements.Count == 0)
         {
