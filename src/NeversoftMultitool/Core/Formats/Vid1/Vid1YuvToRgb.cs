@@ -35,7 +35,9 @@ internal static class Vid1YuvToRgb
         ValidateDimensions(width, height);
 
         if (rgb.Length < width * height * 3)
+        {
             throw new ArgumentException("RGB destination is too small", nameof(rgb));
+        }
 
         var chromaWidth = (width + 1) >> 1;
 
@@ -73,7 +75,9 @@ internal static class Vid1YuvToRgb
                 }
 
                 if (!hasSecondRow)
+                {
                     continue;
+                }
 
                 WriteRgbPixel(rgb, rgbRow1 + x * 3, YContribution[lumaPlane[lumaRow1 + x]], redBias, greenBias,
                     blueBias);
@@ -100,7 +104,9 @@ internal static class Vid1YuvToRgb
         ValidateDimensions(width, height);
 
         if (bgra.Length < width * height * 4)
+        {
             throw new ArgumentException("BGRA destination is too small", nameof(bgra));
+        }
 
         var chromaWidth = (width + 1) >> 1;
 
@@ -138,7 +144,9 @@ internal static class Vid1YuvToRgb
                 }
 
                 if (!hasSecondRow)
+                {
                     continue;
+                }
 
                 WriteBgraPixel(bgra, bgraRow1 + x * 4, YContribution[lumaPlane[lumaRow1 + x]], redBias, greenBias,
                     blueBias);
@@ -167,7 +175,9 @@ internal static class Vid1YuvToRgb
     {
         var table = new int[256];
         for (var i = 0; i < table.Length; i++)
+        {
             table[i] = transform(i);
+        }
 
         return table;
     }
@@ -192,7 +202,9 @@ internal static class Vid1YuvToRgb
     private static byte ClampByte(int value)
     {
         if ((uint)value <= byte.MaxValue)
+        {
             return (byte)value;
+        }
 
         return value < 0 ? byte.MinValue : byte.MaxValue;
     }

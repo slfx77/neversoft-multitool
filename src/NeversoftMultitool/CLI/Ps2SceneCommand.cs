@@ -98,7 +98,10 @@ public static class Ps2SceneCommand
             var worldzoneTimeOfDayText = parseResult.GetValue(worldzoneTimeOfDayOption);
             var worldzoneScale = parseResult.GetValue(worldzoneScaleOption);
             if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
+            {
                 return Task.FromResult(1);
+            }
+
             var blenderHelper = parseResult.GetValue(blenderHelperOption);
 
             if (worldzone)
@@ -192,14 +195,18 @@ public static class Ps2SceneCommand
                 worldzoneScale: coordinateScale);
 
             if (result.OutputPaths.Count == 0)
+            {
                 throw new InvalidDataException("Mesh export produced no output.");
+            }
 
             stopwatch.Stop();
 
             if (verbose && result.OutputPaths.Count > 0)
             {
                 foreach (var path in result.OutputPaths)
+                {
                     AnsiConsole.MarkupLine($"  wrote [green]{Markup.Escape(path)}[/]");
+                }
             }
 
             AnsiConsole.MarkupLine(
@@ -276,7 +283,10 @@ public static class Ps2SceneCommand
                 $"Found [green]{files.Count}[/] files " +
                 $"([green]{supported.Count}[/] supported, [yellow]{unsupported.Count}[/] unsupported)");
             foreach (var (fileName, reason) in unsupported)
+            {
                 AnsiConsole.MarkupLine($"  [yellow]\u26a0[/] {Markup.Escape(fileName)}: {Markup.Escape(reason)}");
+            }
+
             files = supported;
         }
 

@@ -138,9 +138,14 @@ public static class DiscImageArchive
         // that needs no common key, so a Wii disc is recognized even when the key
         // to actually decrypt it is not yet provisioned.
         if (WiiDisc.IsWii(stream))
+        {
             return true;
+        }
+
         if (GcmFileSystem.IsGcm(stream))
+        {
             return true;
+        }
 
         using var source = new IsoSectorSource(stream);
         return Iso9660FileSystem.HasVolumeDescriptor(source) ||
@@ -183,7 +188,9 @@ public static class DiscImageArchive
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (stream.Length < RawSectorSize)
+        {
             return false;
+        }
 
         Span<byte> head = stackalloc byte[12];
         stream.ReadExactly(head);
@@ -352,7 +359,9 @@ public static class DiscImageArchive
             {
                 var track = cue.Tracks[index];
                 if (!track.IsAudio || track.FileLength <= 0)
+                {
                     continue;
+                }
 
                 // Skip the in-file pregap; INDEX 01 marks where audio begins.
                 var startByte = track.Index01Frames * track.SectorSize;
@@ -379,7 +388,9 @@ public static class DiscImageArchive
 
                 var sectors = (endByte - startByte) / track.SectorSize;
                 if (sectors <= 0)
+                {
                     continue;
+                }
 
                 AudioTracks.Add((track.Number,
                     new DiscTrackRegion(0, sectors, track.FilePath, startByte, track.SectorSize, true)));
@@ -393,7 +404,9 @@ public static class DiscImageArchive
             {
                 number++;
                 if (region.IsAudio)
+                {
                     AudioTracks.Add((number, region));
+                }
             }
         }
 

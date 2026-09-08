@@ -33,8 +33,10 @@ public static class DdxArchive
     private static List<ArchiveEntry> ReadFileList(Stream stream)
     {
         if (stream.Length < HeaderSize)
+        {
             throw new InvalidDataException(
                 $"DDX header is truncated ({stream.Length} bytes, expected at least {HeaderSize})");
+        }
 
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
@@ -46,13 +48,21 @@ public static class DdxArchive
 
         var tableEnd = HeaderSize + (long)entryCount * TocEntrySize;
         if (tableEnd > stream.Length)
+        {
             throw new InvalidDataException(
                 $"DDX table for {entryCount} entries ends at {tableEnd}, past file length {stream.Length}");
+        }
+
         if (entryCount > int.MaxValue)
+        {
             throw new InvalidDataException($"DDX entry count {entryCount} exceeds the supported range");
+        }
+
         if (dataOffset < tableEnd || dataOffset > stream.Length)
+        {
             throw new InvalidDataException(
                 $"DDX data offset {dataOffset} is outside the bounded data region {tableEnd}..{stream.Length}");
+        }
 
         var entries = new List<ArchiveEntry>((int)entryCount);
 
@@ -65,8 +75,10 @@ public static class DdxArchive
 
             var offset = (long)dataOffset + relativeOffset;
             if (offset < dataOffset || offset > stream.Length || size > stream.Length - offset)
+            {
                 throw new InvalidDataException(
                     $"DDX entry {i} payload [{offset}, {offset + size}) is outside file length {stream.Length}");
+            }
 
             entries.Add(new ArchiveEntry
             {
@@ -147,7 +159,9 @@ public static class DdxArchive
             var exportPath = exportPaths[i];
             var exportDir = Path.GetDirectoryName(exportPath);
             if (!string.IsNullOrEmpty(exportDir))
+            {
                 Directory.CreateDirectory(exportDir);
+            }
 
             var data = new byte[entry.Size];
             stream.ReadExactly(data);

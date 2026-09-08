@@ -48,7 +48,9 @@ public static class NdsCollisionWriter
             var b = ToGltf(collision.Vertices[face.V1]);
             var c = ToGltf(collision.Vertices[face.V2]);
             if (!ModelDocumentGeometryAdapter.IsDegenerate(a, b, c))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -65,7 +67,9 @@ public static class NdsCollisionWriter
         CancellationToken cancellationToken = default)
     {
         if (!CanPopulateOverlay(collision, cancellationToken))
+        {
             return 0;
+        }
 
         var before = document.Meshes
             .SelectMany(static mesh => mesh.Primitives)
@@ -180,7 +184,9 @@ public static class NdsCollisionWriter
         }
 
         if (indices.Count == 0)
+        {
             return;
+        }
 
         var materialIndex = document.Materials.Count;
         document.Materials.Add(new RenderMaterial

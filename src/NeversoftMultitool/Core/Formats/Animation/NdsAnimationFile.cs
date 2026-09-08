@@ -68,7 +68,9 @@ public sealed class NdsAnimationFile
     {
         file = null;
         if (data.Length < 24)
+        {
             return false;
+        }
 
         // Downhill Jam and Proving Ground wrap the same clip in a `comp` container,
         // which shifts the header one word: the magic takes slot 0 and the four
@@ -85,17 +87,23 @@ public sealed class NdsAnimationFile
         var frames = BinaryPrimitives.ReadInt32LittleEndian(data[head..]);
         var counts = new int[3];
         for (var i = 0; i < 3; i++)
+        {
             counts[i] = BinaryPrimitives.ReadInt32LittleEndian(data[(head + 4 + i * 4)..]);
+        }
 
         var total = counts[0] + counts[1] + counts[2];
         if (frames <= 0 || total <= 0 || total > 4096 || 20 + total * 4 > data.Length)
+        {
             return false;
+        }
 
         var tableEnd = isComp
             ? BinaryPrimitives.ReadInt32LittleEndian(data[20..])
             : BinaryPrimitives.ReadInt32LittleEndian(data[16..]);
         if (tableEnd != 20 + total * 4)
+        {
             return false;
+        }
 
         var channels = new NdsAnimationKey[3][][];
         var at = 20;
@@ -108,7 +116,10 @@ public sealed class NdsAnimationFile
                 var offset = BinaryPrimitives.ReadInt32LittleEndian(data[at..]);
                 var keys = ReadChannel(data, offset, frames, keySize);
                 if (keys == null)
+                {
                     return false;
+                }
+
                 channels[kind][c] = keys;
             }
         }
@@ -121,7 +132,9 @@ public sealed class NdsAnimationFile
         ReadOnlySpan<byte> data, int offset, int clipFrames, int expectedKeySize)
     {
         if (offset < 20 || offset + 16 > data.Length)
+        {
             return null;
+        }
 
         int frames = BinaryPrimitives.ReadUInt16LittleEndian(data[offset..]);
         int keyCount = BinaryPrimitives.ReadUInt16LittleEndian(data[(offset + 2)..]);
@@ -129,10 +142,15 @@ public sealed class NdsAnimationFile
         var keysRel = BinaryPrimitives.ReadInt32LittleEndian(data[(offset + 12)..]);
 
         if (frames != clipFrames || keySize != expectedKeySize || keyCount == 0)
+        {
             return null;
+        }
+
         var keysAt = (long)offset + keysRel;
         if (keysRel < 16 || keysAt + (long)keyCount * keySize > data.Length)
+        {
             return null;
+        }
 
         var keys = new NdsAnimationKey[keyCount];
         for (var k = 0; k < keyCount; k++)
@@ -172,7 +190,10 @@ public sealed class NdsAnimationFile
         var qa = ToQuaternion(a);
         var qb = ToQuaternion(b);
         if (Quaternion.Dot(qa, qb) < 0)
+        {
             qb = new Quaternion(-qb.X, -qb.Y, -qb.Z, -qb.W);
+        }
+
         return Quaternion.Normalize(Quaternion.Lerp(qa, qb, t));
     }
 
@@ -200,11 +221,16 @@ public sealed class NdsAnimationFile
         NdsAnimationKey[] keys, float frame)
     {
         if (frame <= keys[0].Time)
+        {
             return (keys[0], keys[0], 0f);
+        }
+
         for (var i = 1; i < keys.Length; i++)
         {
             if (frame > keys[i].Time)
+            {
                 continue;
+            }
 
             // Flag bit 0 on the PREVIOUS key means HOLD: the runtime's key walk
             // (ITCM 0x01FFD3B4 and siblings) refuses to take the next key when
@@ -215,7 +241,9 @@ public sealed class NdsAnimationFile
             // next key's time the walk emits that key's own value regardless,
             // hence the strict comparison.
             if (frame < keys[i].Time && (keys[i - 1].Flag & 1) != 0)
+            {
                 return (keys[i - 1], keys[i - 1], 0f);
+            }
 
             var span = keys[i].Time - keys[i - 1].Time;
             var t = span <= 0 ? 0f : (frame - keys[i - 1].Time) / span;

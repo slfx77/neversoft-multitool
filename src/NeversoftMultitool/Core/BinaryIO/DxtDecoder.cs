@@ -20,7 +20,10 @@ public static class DxtDecoder
             for (var bx = 0; bx < blocksX; bx++)
             {
                 if (offset + 8 > data.Length)
+                {
                     throw new InvalidDataException("Truncated DXT1 block data.");
+                }
+
                 DecodeDxt1Block(
                     data.Slice(offset, 8), output, bx * 4, by * 4, width, height,
                     true);
@@ -43,7 +46,9 @@ public static class DxtDecoder
             for (var bx = 0; bx < blocksX; bx++)
             {
                 if (offset + 16 > data.Length)
+                {
                     throw new InvalidDataException("Truncated DXT3 block data.");
+                }
 
                 // 8 bytes explicit alpha + 8 bytes color block
                 DecodeExplicitAlphaBlock(data.Slice(offset, 8), output, bx * 4, by * 4, width, height);
@@ -69,7 +74,9 @@ public static class DxtDecoder
             for (var bx = 0; bx < blocksX; bx++)
             {
                 if (offset + 16 > data.Length)
+                {
                     throw new InvalidDataException("Truncated DXT5 block data.");
+                }
 
                 // 8 bytes alpha block + 8 bytes color block
                 DecodeAlphaBlock(data.Slice(offset, 8), output, bx * 4, by * 4, width, height);
@@ -141,7 +148,9 @@ public static class DxtDecoder
         var blocksY = ((long)height + 3) / 4;
         var requiredDataLength = blocksX * blocksY * bytesPerBlock;
         if (requiredDataLength > dataLength)
+        {
             throw new InvalidDataException($"Truncated {format} block data.");
+        }
 
         return (new byte[(int)(pixelCount * 4)], (int)blocksX, (int)blocksY);
     }
@@ -189,18 +198,28 @@ public static class DxtDecoder
         for (var y = 0; y < 4; y++)
         {
             var oy = py + y;
-            if (oy >= height) break;
+            if (oy >= height)
+            {
+                break;
+            }
+
             for (var x = 0; x < 4; x++)
             {
                 var ox = px + x;
-                if (ox >= width) continue;
+                if (ox >= width)
+                {
+                    continue;
+                }
+
                 var idx = (int)((lut >> (2 * (y * 4 + x))) & 0x03);
                 var dest = (oy * width + ox) * 4;
                 output[dest] = colors[idx * 4];
                 output[dest + 1] = colors[idx * 4 + 1];
                 output[dest + 2] = colors[idx * 4 + 2];
                 if (allowTransparentMode)
+                {
                     output[dest + 3] = colors[idx * 4 + 3];
+                }
                 // BC2/BC3 alpha is written by its separate alpha block.
             }
         }
@@ -213,13 +232,20 @@ public static class DxtDecoder
         for (var y = 0; y < 4; y++)
         {
             var oy = py + y;
-            if (oy >= height) break;
+            if (oy >= height)
+            {
+                break;
+            }
             // Each row = 2 bytes = 8 nibbles for 4 pixels
             var rowBits = BinaryPrimitives.ReadUInt16LittleEndian(block[(y * 2)..]);
             for (var x = 0; x < 4; x++)
             {
                 var ox = px + x;
-                if (ox >= width) continue;
+                if (ox >= width)
+                {
+                    continue;
+                }
+
                 var alpha4 = (rowBits >> (x * 4)) & 0x0F;
                 var dest = (oy * width + ox) * 4;
                 output[dest + 3] = (byte)((alpha4 << 4) | alpha4); // expand 4-bit to 8-bit
@@ -263,11 +289,19 @@ public static class DxtDecoder
         for (var y = 0; y < 4; y++)
         {
             var oy = py + y;
-            if (oy >= height) break;
+            if (oy >= height)
+            {
+                break;
+            }
+
             for (var x = 0; x < 4; x++)
             {
                 var ox = px + x;
-                if (ox >= width) continue;
+                if (ox >= width)
+                {
+                    continue;
+                }
+
                 var bitIndex = 3 * (y * 4 + x);
                 var idx = (int)((bits >> bitIndex) & 0x07);
                 var dest = (oy * width + ox) * 4;
@@ -309,11 +343,19 @@ public static class DxtDecoder
         for (var y = 0; y < 4; y++)
         {
             var outputY = py + y;
-            if (outputY >= height) break;
+            if (outputY >= height)
+            {
+                break;
+            }
+
             for (var x = 0; x < 4; x++)
             {
                 var outputX = px + x;
-                if (outputX >= width) continue;
+                if (outputX >= width)
+                {
+                    continue;
+                }
+
                 var selector = (int)((bits >> (3 * (y * 4 + x))) & 7);
                 output[(outputY * width + outputX) * 4 + channel] = values[selector];
             }

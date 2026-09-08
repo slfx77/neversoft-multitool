@@ -15,9 +15,15 @@ internal static class PsxAnimExportRunner
     private static string FormatSkeletonMode(bool flatSkeleton, IReadOnlySet<int>? flatBoneFilter)
     {
         if (flatSkeleton)
+        {
             return "flat";
+        }
+
         if (flatBoneFilter is { Count: > 0 } filter)
+        {
             return $"partial-flat({string.Join(",", filter.Order())})";
+        }
+
         return "hier";
     }
 
@@ -166,7 +172,9 @@ internal static class PsxAnimExportRunner
                 TrickNameLocator.ForBank(bank.Source, bank.AnimFile.Entries.Count));
             cancellationToken.ThrowIfCancellationRequested();
             if (selected.Count == 0)
+            {
                 continue;
+            }
 
             var decodeResult = PsxAnimationBank.Decode(
                 bank, targetBoneCount, selected, remap, opts.OneShot);
@@ -192,7 +200,10 @@ internal static class PsxAnimExportRunner
         var outputPath = output ?? DeriveOutputPath(input);
         var outputDir = Path.GetDirectoryName(outputPath);
         if (string.IsNullOrEmpty(outputDir))
+        {
             outputDir = ".";
+        }
+
         var outputStem = Path.GetFileNameWithoutExtension(outputPath);
 
         var document = new MeshModelParser().Parse(new MeshImportRequest

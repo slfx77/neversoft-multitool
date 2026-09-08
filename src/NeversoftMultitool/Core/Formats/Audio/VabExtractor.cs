@@ -44,7 +44,10 @@ public static class VabExtractor
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
         var layout = ReadLayout(reader);
-        if (layout == null) return [];
+        if (layout == null)
+        {
+            return [];
+        }
 
         var results = new List<VabSampleInfo>();
         var sampleOffset = layout.VagDataOffset + layout.VagSizes[0];
@@ -52,11 +55,15 @@ public static class VabExtractor
         {
             var size = layout.VagSizes[v];
             if (size <= 0)
+            {
                 continue;
+            }
 
             long? decodedFrameCount = null;
             if (IsDataRangeWithinStream(sampleOffset, size, stream.Length))
+            {
                 decodedFrameCount = CountDecodedSamples(stream, sampleOffset, size);
+            }
 
             results.Add(new VabSampleInfo(
                 v,
@@ -119,22 +126,34 @@ public static class VabExtractor
         var layout = ReadLayout(reader);
         if (layout == null || sampleIndex < 1 || sampleIndex > layout.Header.VagCount ||
             sampleIndex >= VagSizeTableEntries)
+        {
             return null;
+        }
 
         var size = layout.VagSizes[sampleIndex];
-        if (size <= 0) return null;
+        if (size <= 0)
+        {
+            return null;
+        }
 
         var currentOffset = layout.VagDataOffset;
         for (var v = 0; v < sampleIndex; v++)
+        {
             currentOffset += layout.VagSizes[v];
+        }
 
         if (!IsDataRangeWithinStream(currentOffset, size, stream.Length))
+        {
             return null;
+        }
 
         stream.Position = currentOffset;
         var vagData = reader.ReadBytes(size);
         var pcm = SpuAdpcm.Decode(vagData);
-        if (pcm.Length == 0) return null;
+        if (pcm.Length == 0)
+        {
+            return null;
+        }
 
         var wavPath = Path.Combine(outputDir, $"{stem}_{sampleIndex:D3}.wav");
         var resolvedSampleRate = sampleRate > 0 ? sampleRate : GetSuggestedSampleRate(layout, sampleIndex);
@@ -178,14 +197,18 @@ public static class VabExtractor
 
         var layout = ReadLayout(reader);
         if (layout == null)
+        {
             return new AudioConvertResult { ErrorMessage = "Invalid VAB header (missing pBAV magic)" };
+        }
 
         var preflightOffset = layout.VagDataOffset;
         for (var v = 0; v < VagSizeTableEntries; v++)
         {
             var size = layout.VagSizes[v];
             if (size <= 0)
+            {
                 continue;
+            }
 
             if (v > 0 && v <= layout.Header.VagCount &&
                 !IsDataRangeWithinStream(preflightOffset, size, stream.Length))
@@ -208,7 +231,9 @@ public static class VabExtractor
         {
             var size = layout.VagSizes[v];
             if (size <= 0)
+            {
                 continue;
+            }
 
             if (v > 0 && v <= layout.Header.VagCount)
             {
@@ -243,7 +268,9 @@ public static class VabExtractor
     {
         var header = ReadHeader(reader);
         if (header == null)
+        {
             return null;
+        }
 
         var programToneCounts = ReadProgramToneCounts(reader, header.ProgramCount);
         var toneMap = ReadToneMap(reader, header.ProgramCount, header.VagCount, programToneCounts);
@@ -282,14 +309,20 @@ public static class VabExtractor
             {
                 var toneBytes = reader.ReadBytes(ToneEntrySize);
                 if (toneBytes.Length < ToneEntrySize)
+                {
                     return [];
+                }
 
                 if (toneIndex >= toneCount)
+                {
                     continue;
+                }
 
                 var vagIndex = BinaryPrimitives.ReadInt16LittleEndian(toneBytes.AsSpan(22, 2));
                 if (vagIndex <= 0 || vagIndex > vagCount)
+                {
                     continue;
+                }
 
                 var center = toneBytes[4];
                 var shift = toneBytes[5];
@@ -317,7 +350,9 @@ public static class VabExtractor
     {
         var vagSizes = new int[VagSizeTableEntries];
         for (var i = 0; i < VagSizeTableEntries; i++)
+        {
             vagSizes[i] = reader.ReadUInt16() * 8;
+        }
 
         return vagSizes;
     }
@@ -340,11 +375,15 @@ public static class VabExtractor
     private static VabHeader? ReadHeader(BinaryReader reader)
     {
         if (reader.BaseStream.Length < HeaderSize)
+        {
             return null;
+        }
 
         var magic = reader.ReadUInt32();
         if (magic != 0x56414270) // "pBAV" in little-endian
+        {
             return null;
+        }
 
         var version = reader.ReadUInt32();
         reader.ReadUInt32(); // vabId

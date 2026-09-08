@@ -107,7 +107,10 @@ public static class RleCommand
                 {
                     var plannedOutput = Path.GetDirectoryName(outputFile);
                     if (!string.IsNullOrEmpty(plannedOutput))
+                    {
                         Directory.CreateDirectory(plannedOutput);
+                    }
+
                     levelsWritten = BitmapFile.SavePngWithMipLevels(result, data, filename, outputFile);
                 }
 

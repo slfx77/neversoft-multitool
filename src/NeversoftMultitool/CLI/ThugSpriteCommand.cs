@@ -40,7 +40,11 @@ public static class ThugSpriteCommand
             foreach (var sprite in file.Sprites)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (sprite.Width == 0 || sprite.Height == 0) continue;
+                if (sprite.Width == 0 || sprite.Height == 0)
+                {
+                    continue;
+                }
+
                 ImageWriter.WritePng(Path.Combine(output, "sprites", $"sprite_{sprite.Index:D3}.png"), sprite.Width,
                     sprite.Height, sprite.Pixels);
                 spriteCount++;

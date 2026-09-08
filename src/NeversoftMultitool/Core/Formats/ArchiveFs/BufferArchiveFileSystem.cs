@@ -35,8 +35,10 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
     public override byte[] ReadEntry(ArchiveEntry entry)
     {
         if (entry.Size > int.MaxValue)
+        {
             throw new InvalidDataException(
                 $"{DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
+        }
 
         var data = GetBuffer();
         var storedSize = checked((int)ArchiveEntryDecoder.GetStoredSize(Type, entry));
@@ -60,9 +62,11 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
         }
 
         if (!IsRangeWithin(position, storedSize, source.LongLength))
+        {
             throw new InvalidDataException(
                 $"{DisplayPath}::{entry.FullName}: data range starting at {position} with length {storedSize} " +
                 $"is outside the container (length {source.Length}).");
+        }
 
         var stored = new byte[storedSize];
         Array.Copy(source, position, stored, 0, storedSize);
@@ -74,7 +78,9 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
         lock (_bufferLock)
         {
             if (_buffer.TryGetTarget(out var data))
+            {
                 return data;
+            }
 
             data = _reload();
             _buffer = new WeakReference<byte[]>(data);
@@ -85,15 +91,21 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
     private byte[]? GetCompanion()
     {
         if (_companion == null)
+        {
             return null;
+        }
 
         lock (_bufferLock)
         {
             if (_companion.TryGetTarget(out var data))
+            {
                 return data;
+            }
 
             if (_reloadCompanion == null)
+            {
                 return null;
+            }
 
             data = _reloadCompanion();
             _companion = new WeakReference<byte[]>(data);

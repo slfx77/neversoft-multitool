@@ -37,11 +37,16 @@ public static class GobArchive
         {
             var indexPath = GetIndexPath(gobPath);
             if (!File.Exists(indexPath) || !File.Exists(gobPath))
+            {
                 return false;
+            }
 
             using var stream = File.OpenRead(indexPath);
             if (stream.Length < GobIndex.HeaderSize)
+            {
                 return false;
+            }
+
             var header = new byte[GobIndex.HeaderSize];
             stream.ReadExactly(header);
             var expected = GobIndex.GetExpectedIndexLength(header, out var gobLength);
@@ -68,9 +73,12 @@ public static class GobArchive
     {
         var indexPath = GetIndexPath(gobPath);
         if (!File.Exists(indexPath))
+        {
             throw new InvalidDataException(
                 $"GOB data file '{Path.GetFileName(gobPath)}' has no companion index " +
                 $"'{Path.GetFileName(indexPath)}'.");
+        }
+
         return ReadIndex(File.ReadAllBytes(indexPath), new FileInfo(gobPath).Length);
     }
 
@@ -79,8 +87,11 @@ public static class GobArchive
     {
         var index = GobIndex.Parse(indexData);
         if (index.GobLength != gobLength)
+        {
             throw new InvalidDataException(
                 $"GOB index describes a {index.GobLength}-byte data file, but the companion is {gobLength} bytes.");
+        }
+
         return index;
     }
 
@@ -146,7 +157,9 @@ public static class GobArchive
     {
         var file = index.Files[fileIndex];
         if (file.FirstChunk == GobIndex.NoChunk)
+        {
             return null;
+        }
 
         try
         {
@@ -175,7 +188,9 @@ public static class GobArchive
         var file = index.Files[fileIndex];
         var what = $"GOB file {fileIndex} (0x{file.NameCrc:x8})";
         if (file.UncompressedSize > int.MaxValue)
+        {
             throw new InvalidDataException($"{what}: {file.UncompressedSize} bytes exceeds the 2 GB entry limit.");
+        }
 
         var result = new byte[file.UncompressedSize];
         var written = 0;
@@ -190,8 +205,11 @@ public static class GobArchive
         }
 
         if (written != result.Length)
+        {
             throw new InvalidDataException(
                 $"{what}: chain produced {written} bytes but the index declares {result.Length}.");
+        }
+
         return result;
     }
 
@@ -227,15 +245,21 @@ public static class GobArchive
         return (offset, destination) =>
         {
             if (offset < 0 || destination.Length > length - offset)
+            {
                 throw new InvalidDataException(
                     $"GOB chunk range [{offset}, {offset + destination.Length}) is outside the " +
                     $"{length}-byte data file.");
+            }
+
             var read = 0;
             while (read < destination.Length)
             {
                 var n = RandomAccess.Read(handle, destination[read..], offset + read);
                 if (n == 0)
+                {
                     throw new EndOfStreamException("Unexpected end of GOB data file.");
+                }
+
                 read += n;
             }
         };
@@ -247,9 +271,12 @@ public static class GobArchive
         return (offset, destination) =>
         {
             if (offset < 0 || destination.Length > data.LongLength - offset)
+            {
                 throw new InvalidDataException(
                     $"GOB chunk range [{offset}, {offset + destination.Length}) is outside the " +
                     $"{data.LongLength}-byte data file.");
+            }
+
             data.AsSpan((int)offset, destination.Length).CopyTo(destination);
         };
     }

@@ -14,12 +14,16 @@ internal static class Vid1SpriteWarp
 
         context.ResetSpriteWarp();
         if (frame.PreambleClass != 3)
+        {
             return;
+        }
 
         context.SpritePointCount = Math.Clamp(frame.SpritePointCount ?? 0, 0, 3);
         context.SpriteWarpAccuracy = Math.Clamp(frame.SpriteWarpAccuracy ?? 0, 0, 3);
         if (context.SpritePointCount <= 0)
+        {
             return;
+        }
 
         ComputeWarpParameters(context, frame.SpriteTrajectoryDeltas);
     }
@@ -28,7 +32,9 @@ internal static class Vid1SpriteWarp
     {
         Span<int> delta = stackalloc int[8];
         if (deltas is { Length: > 0 })
+        {
             deltas.AsSpan(0, Math.Min(deltas.Length, delta.Length)).CopyTo(delta);
+        }
 
         var width = context.Width;
         var pointCount = context.SpritePointCount;
@@ -38,7 +44,9 @@ internal static class Vid1SpriteWarp
         if (width > 1)
         {
             while (1 << widthBits < width)
+            {
                 widthBits++;
+            }
         }
 
         var scale = 2 << accuracy;

@@ -23,7 +23,9 @@ public static class CutsceneWeightMapFile
         CutsceneWeightMapPlatform platform)
     {
         if (platform is not CutsceneWeightMapPlatform.Ps2 and not CutsceneWeightMapPlatform.Xbox)
+        {
             throw new ArgumentOutOfRangeException(nameof(platform), platform, "Unsupported WGT platform");
+        }
 
         if (data.Length < HeaderSize)
         {
@@ -44,7 +46,9 @@ public static class CutsceneWeightMapFile
 
         var vertexCount = BinaryPrimitives.ReadInt32LittleEndian(data[4..]);
         if (vertexCount < 0)
+        {
             throw new InvalidDataException($"WGT vertex count is negative: {vertexCount}");
+        }
 
         var expectedSize = checked(HeaderSize + checked((long)vertexCount * serializedBytesPerVertex));
         if (data.Length != expectedSize)

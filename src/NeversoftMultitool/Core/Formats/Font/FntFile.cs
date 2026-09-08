@@ -78,7 +78,9 @@ public sealed class FntFile
     public static FntFile Parse(ReadOnlySpan<byte> data)
     {
         if (TryParse(data, out var font))
+        {
             return font;
+        }
 
         throw new InvalidDataException(
             "Not a Neversoft bitmap font: no glyph table and pixel run consumes the file exactly.");
@@ -88,7 +90,9 @@ public sealed class FntFile
     public static bool TryParse(ReadOnlySpan<byte> data, out FntFile font)
     {
         if (TryParseLayout(data, FntLayout.PalettedWithAdvance, out font))
+        {
             return true;
+        }
 
         return TryParseLayout(data, FntLayout.CompactWithoutPalette, out font);
     }
@@ -104,7 +108,9 @@ public sealed class FntFile
     {
         font = null!;
         if (!Measure(data, layout, out var records))
+        {
             return false;
+        }
 
         var recordSize = RecordSize(layout);
         var glyphCount = records.Length;
@@ -158,18 +164,24 @@ public sealed class FntFile
     {
         records = [];
         if (data.Length < 4)
+        {
             return false;
+        }
 
         var glyphCount = BinaryPrimitives.ReadUInt32LittleEndian(data);
         if (glyphCount == 0 || glyphCount > MaxGlyphCount)
+        {
             return false;
+        }
 
         var recordSize = RecordSize(layout);
         var count = (int)glyphCount;
         var tableEnd = 4L + (long)recordSize * count;
         var pixelStart = tableEnd + (layout == FntLayout.PalettedWithAdvance ? PaletteByteCount : 0);
         if (pixelStart > data.Length)
+        {
             return false;
+        }
 
         var parsed = new GlyphRecord[count];
         var total = pixelStart;
@@ -184,18 +196,27 @@ public sealed class FntFile
                 : 0;
 
             if (widthUnits == 0 || widthUnits > MaxDimensionUnits)
+            {
                 return false;
+            }
+
             if (height <= 0 || height > MaxDimensionUnits)
+            {
                 return false;
+            }
 
             parsed[i] = new GlyphRecord((int)widthUnits, height, baseline, advance);
             total += GlyphByteLength((int)widthUnits, height);
             if (total > data.Length)
+            {
                 return false;
+            }
         }
 
         if (total != data.Length)
+        {
             return false;
+        }
 
         records = parsed;
         return true;

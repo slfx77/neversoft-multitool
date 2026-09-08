@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Gba;
@@ -51,7 +51,10 @@ public static class GbaLevelCarver
         // The Nintendo logo's first words gate real GBA ROMs cheaply.
         if (rom.Length < 0xC0 || rom[0x04] != 0x24 || rom[0x05] != 0xFF
             || rom[0x06] != 0xAE || rom[0x07] != 0x51)
+        {
             return false;
+        }
+
         return GbaLevelImages.FindLevels(rom).Count > 0
                || GbaThps3LevelArt.FindLevels(rom).Count > 0
                || GbaLaterLevelArt.FindLevels(rom).Count > 0;
@@ -119,8 +122,11 @@ public static class GbaLevelCarver
         {
             var named = new List<CarvedLevel>(thps3.Count);
             foreach (var level in thps3)
+            {
                 named.Add(new CarvedLevel(
                     level.Index, $"level{level.Index}", "", $"levels/{level.Index}_level{LevelSuffix}"));
+            }
+
             return named;
         }
 
@@ -131,8 +137,11 @@ public static class GbaLevelCarver
             // carve numbers them rather than inventing one.
             var named = new List<CarvedLevel>(later.Count);
             foreach (var level in later)
+            {
                 named.Add(new CarvedLevel(
                     level.Index, $"level{level.Index}", "", $"levels/{level.Index}_level{LevelSuffix}"));
+            }
+
             return named;
         }
 
@@ -157,7 +166,9 @@ public static class GbaLevelCarver
     {
         var result = new List<(string, byte[])>();
         if (!IsVvLevelRom(rom))
+        {
             return result;
+        }
 
         // THPS3: the older all-8bpp art record. The same 0x70-byte parent also
         // carries its collision-complex pointers, so one carved record routes both
@@ -170,7 +181,10 @@ public static class GbaLevelCarver
             {
                 var offset = thps3[i].LevelRecordOffset;
                 if (offset < 0 || offset + GbaThps3LevelArt.LevelRecordStride > rom.Length)
+                {
                     continue;
+                }
+
                 result.Add((carvedThps3[i].EntryName,
                     rom.AsSpan(offset, GbaThps3LevelArt.LevelRecordStride).ToArray()));
             }
@@ -201,7 +215,10 @@ public static class GbaLevelCarver
             {
                 var offset = later[i].ArtRecordOffset;
                 if (offset < 0 || offset + GbaLaterLevelArt.ArtRecordStride > rom.Length)
+                {
                     continue;
+                }
+
                 result.Add((carvedLater[i].EntryName,
                     rom.AsSpan(offset, GbaLaterLevelArt.ArtRecordStride).ToArray()));
             }
@@ -251,12 +268,15 @@ public static class GbaLevelCarver
         {
             var trueRecord = (int)(levels[i].RecordAddress - RomBase) - 0x144;
             if (trueRecord < 0 || trueRecord + LevelRecordSize > rom.Length)
+            {
                 continue;
+            }
+
             result.Add((carved[i].EntryName, rom.AsSpan(trueRecord, LevelRecordSize).ToArray()));
         }
 
-        // The 3D character models: one entry per roster character (the 0x4C record;
-        // the shared morph-target mesh + that character's colours resolve through
+        // The 3D character models: one entry per roster character (the 0x4C record.
+        // The shared morph-target mesh + that character's colours resolve through
         // the ROM companion — see GbaSkaterModel).
         var model = GbaSkaterModel.TryLocate(rom);
         if (model != null)
@@ -266,7 +286,10 @@ public static class GbaLevelCarver
                 var name = GbaSkaterModel.TryGetCharacterName(rom, model, i) ?? $"character{i}";
                 var record = model.CharacterTableOffset + i * GbaSkaterModel.CharacterRecordSize;
                 if (record + GbaSkaterModel.CharacterRecordSize > rom.Length)
+                {
                     continue;
+                }
+
                 result.Add(($"models/{i:D2}_{Slug(name)}.chr.gba",
                     rom.AsSpan(record, GbaSkaterModel.CharacterRecordSize).ToArray()));
             }
@@ -294,7 +317,10 @@ public static class GbaLevelCarver
             foreach (var level in GbaLaterLevelArt.FindLevels(rom))
             {
                 if (!rom.Slice(level.ArtRecordOffset, record.Length).SequenceEqual(record))
+                {
                     continue;
+                }
+
                 return level.LevelRecordOffset;
             }
 
@@ -306,7 +332,10 @@ public static class GbaLevelCarver
             foreach (var level in GbaThps3LevelArt.FindLevels(rom))
             {
                 if (!rom.Slice(level.LevelRecordOffset, record.Length).SequenceEqual(record))
+                {
                     continue;
+                }
+
                 return level.LevelRecordOffset;
             }
 
@@ -319,17 +348,26 @@ public static class GbaLevelCarver
     private static string? TryReadString(ReadOnlySpan<byte> rom, int pointerOffset)
     {
         if (pointerOffset < 0 || pointerOffset + 4 > rom.Length)
+        {
             return null;
+        }
+
         var address = (uint)(rom[pointerOffset] | (rom[pointerOffset + 1] << 8)
                                                 | (rom[pointerOffset + 2] << 16) | (rom[pointerOffset + 3] << 24));
         if (address < RomBase || address >= RomBase + (uint)rom.Length)
+        {
             return null;
+        }
+
         var start = (int)(address - RomBase);
         var end = start;
         while (end < rom.Length && rom[end] != 0 && end - start < 40)
         {
             if (rom[end] < 0x20 || rom[end] > 0x7E)
+            {
                 return null;
+            }
+
             end++;
         }
 
@@ -340,7 +378,10 @@ public static class GbaLevelCarver
     {
         var sb = new StringBuilder(name.Length);
         foreach (var c in name.ToLowerInvariant())
+        {
             sb.Append(char.IsAsciiLetterOrDigit(c) ? c : '_');
+        }
+
         return sb.ToString();
     }
 

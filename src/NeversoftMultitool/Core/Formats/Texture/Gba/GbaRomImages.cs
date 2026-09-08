@@ -54,9 +54,13 @@ public static class GbaRomImages
             if (rom[i] == 0x10 && GbaBiosLz77.TryDecompress(rom, i, out var payload, out var compLen))
             {
                 if (payload.Length == ScreenPixels)
+                {
                     bitmaps.Add((i, payload));
+                }
                 else if (payload.Length is >= 2 and <= MaxPaletteBytes && payload.Length % 2 == 0)
+                {
                     palettes.Add((i, payload));
+                }
                 // Skip the stream's own bytes: an overlapping 0x10 inside a valid
                 // stream is that stream's data, not a new asset.
                 i += (compLen + 3) & ~3;
@@ -72,7 +76,10 @@ public static class GbaRomImages
             var colorsNeeded = MaxIndex(data) + 1;
             var pal = NearestPrecedingPalette(palettes, offset, colorsNeeded);
             if (pal is null)
+            {
                 continue; // no palette large enough -> cannot be faithfully coloured
+            }
+
             var layout = ScoreLayout(data, ImageLayout.Linear) <= ScoreLayout(data, ImageLayout.Tiled)
                 ? ImageLayout.Linear
                 : ImageLayout.Tiled;
@@ -89,7 +96,8 @@ public static class GbaRomImages
         var colors = palette.Length / 2;
         var rgba = new byte[ScreenPixels * 4];
         for (var y = 0; y < ScreenHeight; y++)
-        for (var x = 0; x < ScreenWidth; x++)
+        {
+            for (var x = 0; x < ScreenWidth; x++)
         {
             var index = layout == ImageLayout.Linear ? image[y * ScreenWidth + x] : image[TiledByteIndex(x, y)];
             var o = (y * ScreenWidth + x) * 4;
@@ -102,6 +110,7 @@ public static class GbaRomImages
             }
 
             rgba[o + 3] = 0xFF;
+        }
         }
 
         return rgba;
@@ -141,9 +150,14 @@ public static class GbaRomImages
         foreach (var p in palettes)
         {
             if (p.Offset >= bitmapOffset || p.Data.Length / 2 < colorsNeeded)
+            {
                 continue;
+            }
+
             if (best is null || p.Offset > best.Value.Offset)
+            {
                 best = p;
+            }
         }
 
         return best;
@@ -153,8 +167,13 @@ public static class GbaRomImages
     {
         var max = 0;
         foreach (var b in data)
+        {
             if (b > max)
+            {
                 max = b;
+            }
+        }
+
         return max;
     }
 

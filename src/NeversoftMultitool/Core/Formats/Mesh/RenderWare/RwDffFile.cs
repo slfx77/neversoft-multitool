@@ -25,17 +25,28 @@ public static class RwDffFile
         var offset = 0;
         var (type, size, version) = ReadChunkHeader(data, ref offset);
         if (type != RW_CLUMP)
+        {
             throw new InvalidDataException($"Not an RW Clump (got 0x{type:X4})");
+        }
+
         if (size > data.Length - (long)offset)
+        {
             throw new InvalidDataException("RW Clump chunk exceeds the file length");
+        }
 
         var clumpEnd = offset + (int)size;
 
         // Struct child: numAtomics
         if (!TryReadStruct(data, ref offset, clumpEnd, out _, out var structSize))
+        {
             throw new InvalidDataException("Missing Clump Struct");
+        }
+
         if (structSize < sizeof(int) || structSize > clumpEnd - offset)
+        {
             throw new InvalidDataException("RW Clump Struct exceeds its parent chunk");
+        }
+
         _ = BitConverter.ToInt32(data, offset);
         offset += (int)structSize;
 
@@ -47,10 +58,15 @@ public static class RwDffFile
         while (offset < clumpEnd && offset + 12 <= data.Length)
         {
             if (!TryReadAnyChunk(data, ref offset, clumpEnd, out var childType, out var childSize))
+            {
                 break;
+            }
 
             var childEnd = offset + (int)childSize;
-            if (childEnd < offset || childEnd > data.Length) break;
+            if (childEnd < offset || childEnd > data.Length)
+            {
+                break;
+            }
 
             switch (childType)
             {
@@ -79,18 +95,26 @@ public static class RwDffFile
     /// <summary>Check if data starts with RW_CLUMP chunk type (0x0010).</summary>
     public static bool IsDffFile(byte[] data)
     {
-        if (data.Length < 12) return false;
+        if (data.Length < 12)
+        {
+            return false;
+        }
+
         return BitConverter.ToUInt32(data, 0) == RW_CLUMP;
     }
 
     private static RwFrame[] ParseFrameList(byte[] data, ref int offset, int endOffset)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return [];
+        }
 
         var numFrames = BitConverter.ToInt32(data, offset);
         if (numFrames <= 0 || numFrames > 10000)
+        {
             return [];
+        }
 
         var frames = new RwFrame[numFrames];
         var pos = offset + 4; // skip numFrames
@@ -98,7 +122,10 @@ public static class RwDffFile
         for (var i = 0; i < numFrames; i++)
         {
             // 3×3 rotation matrix (9 floats) + position (3 floats) + parentIndex(i32) + flags(i32) = 56 bytes
-            if (pos + 56 > data.Length) break;
+            if (pos + 56 > data.Length)
+            {
+                break;
+            }
 
             var m = new Matrix4x4();
             m.M11 = BitConverter.ToSingle(data, pos);
@@ -137,7 +164,10 @@ public static class RwDffFile
         for (var i = 0; i < numFrames && offset < endOffset; i++)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out _, out var cs))
+            {
                 break;
+            }
+
             offset += (int)cs;
         }
 
@@ -147,11 +177,15 @@ public static class RwDffFile
     private static RwGeometry[] ParseGeometryList(byte[] data, ref int offset, int endOffset, uint version)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return [];
+        }
 
         var numGeometries = BitConverter.ToInt32(data, offset);
         if (numGeometries <= 0 || numGeometries > 1000)
+        {
             return [];
+        }
 
         offset += (int)structSize;
 
@@ -159,11 +193,15 @@ public static class RwDffFile
         for (var i = 0; i < numGeometries && offset < endOffset; i++)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var gType, out var gSize))
+            {
                 break;
+            }
 
             var geomEnd = offset + (int)gSize;
             if (gType == RW_GEOMETRY)
+            {
                 geometries[i] = ParseGeometry(data, ref offset, geomEnd, version);
+            }
 
             offset = geomEnd;
         }
@@ -174,7 +212,9 @@ public static class RwDffFile
     private static RwGeometry ParseGeometry(byte[] data, ref int offset, int endOffset, uint version)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return EmptyGeometry();
+        }
 
         var pos = offset;
         var flags = BitConverter.ToUInt16(data, pos);
@@ -187,11 +227,15 @@ public static class RwDffFile
         // For version < 0x34000, UV count comes from flags, not texCountField
         int numUVSets = texCountField;
         if (version < 0x34000)
+        {
             numUVSets = (flags & GF_TEXTURED) != 0 ? 1 : 0;
+        }
 
         // Surface properties (ambient, specular, diffuse) for version < 0x34000
         if (version < 0x34000)
+        {
             pos += 12;
+        }
 
         // Prelit vertex colors
         RwVertexColor[]? colors = null;
@@ -220,7 +264,9 @@ public static class RwDffFile
 
             // Skip additional UV sets beyond the first
             for (var set = 1; set < numUVSets; set++)
+            {
                 pos += numVertices * 8;
+            }
         }
 
         // Triangles: (v2:u16, v1:u16, matId:u16, v3:u16) = 8 bytes each
@@ -245,7 +291,10 @@ public static class RwDffFile
 
         for (var mt = 0; mt < numMorphTargets; mt++)
         {
-            if (pos + 24 > data.Length) break;
+            if (pos + 24 > data.Length)
+            {
+                break;
+            }
 
             var bx = BitConverter.ToSingle(data, pos);
             var by = BitConverter.ToSingle(data, pos + 4);
@@ -256,7 +305,9 @@ public static class RwDffFile
             pos += 24;
 
             if (mt == 0)
+            {
                 boundingSphere = new Vector4(bx, by, bz, br);
+            }
 
             if (hasVerts)
             {
@@ -306,11 +357,15 @@ public static class RwDffFile
         while (offset < endOffset && offset + 12 <= data.Length)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var childSize))
+            {
                 break;
+            }
 
             var childEnd = offset + (int)childSize;
             if (childType == RW_MATERIAL_LIST)
+            {
                 materials = RwDffDataSections.ParseMaterialList(data, ref offset, childEnd);
+            }
 
             offset = childEnd;
         }
@@ -331,7 +386,9 @@ public static class RwDffFile
     private static RwAtomic ParseAtomic(byte[] data, ref int offset, int endOffset)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return new RwAtomic { FrameIndex = 0, GeometryIndex = 0, Flags = 0 };
+        }
 
         var frameIndex = BitConverter.ToInt32(data, offset);
         var geomIndex = BitConverter.ToInt32(data, offset + 4);
@@ -346,9 +403,15 @@ public static class RwDffFile
             while (offset < extEnd && offset + 12 <= data.Length)
             {
                 if (!TryReadAnyChunk(data, ref offset, extEnd, out var plgType, out var plgSize))
+                {
                     break;
+                }
+
                 if (plgType == RW_SKIN_PLG)
+                {
                     skinData = RwDffDataSections.ParseSkinPlg(data, offset, (int)plgSize);
+                }
+
                 offset += (int)plgSize;
             }
         }

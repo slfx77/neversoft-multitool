@@ -38,7 +38,9 @@ public static class GbaGaxCatalog
     public static IReadOnlyList<GbaGaxEntry> Enumerate(byte[] rom)
     {
         if (!IsSupported(rom))
+        {
             return [];
+        }
 
         var entries = new List<GbaGaxEntry>();
         var songs = SafeFindSongs(rom);
@@ -88,13 +90,17 @@ public static class GbaGaxCatalog
     {
         sampleRate = entry.SampleRate > 0 ? entry.SampleRate : GbaGaxAudio.DefaultSampleRate;
         if (!IsSupported(rom))
+        {
             return [];
+        }
 
         if (entry.Kind == GbaGaxEntryKind.Song)
         {
             var songs = SafeFindSongs(rom);
             if (entry.SongIndex < 0 || entry.SongIndex >= songs.Count)
+            {
                 return [];
+            }
 
             var header = songs[entry.SongIndex];
             var options = new GaxRenderer.Options
@@ -108,11 +114,17 @@ public static class GbaGaxCatalog
         foreach (var waveSet in SafeFindWaveSets(rom))
         {
             if (waveSet.Index != entry.BankIndex)
+            {
                 continue;
+            }
+
             foreach (var sample in waveSet.Samples)
             {
                 if (sample.Index != entry.SampleIndex)
+                {
                     continue;
+                }
+
                 sampleRate = GbaGaxAudio.DefaultSampleRate;
                 return GbaGaxAudio.DecodeToPcm16(GbaGaxAudio.GetSampleBytes(rom, sample), waveSet.Encoding);
             }
@@ -162,7 +174,10 @@ public static class GbaGaxCatalog
     private static int RequestedRate(GbaGaxMusic.GaxSongHeader header, int songIndex)
     {
         if (header.MixingRate > 0)
+        {
             return header.MixingRate;
+        }
+
         return songIndex == 0 ? GaxRenderer.TitleRateHz : GaxRenderer.DefaultRateHz;
     }
 

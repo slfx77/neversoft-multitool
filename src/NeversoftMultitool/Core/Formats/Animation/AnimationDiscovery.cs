@@ -59,14 +59,18 @@ internal static class AnimationDiscovery
         }
 
         if (IsPsxCharacter(skinSource))
+        {
             return FindForPsxCharacter(skinSource, ct);
+        }
 
         // A CUT can hold many unrelated equal-sized rigs. PSP ownership is
         // authored by CIF2 and numeric camera segments, never by track count.
         if (skinSource.EntryName.EndsWith(".skin.psp", StringComparison.OrdinalIgnoreCase))
+        {
             return skinSource is ArchiveAssetSource pspSource
                 ? PspCutAnimationCatalog.FindForCharacter(pspSource, skeletonBoneCount, ct)
                 : [];
+        }
 
         var fsPath = skinSource.FileSystemPath;
         if (fsPath == null)
@@ -88,7 +92,11 @@ internal static class AnimationDiscovery
             foreach (var subdir in AnimSubdirNames)
             {
                 var animRoot = Path.Combine(dir, subdir);
-                if (!Directory.Exists(animRoot)) continue;
+                if (!Directory.Exists(animRoot))
+                {
+                    continue;
+                }
+
                 AddFromDirectory(animRoot, skeletonBoneCount, seen, results, ct);
             }
 
@@ -114,9 +122,14 @@ internal static class AnimationDiscovery
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<AnimationProbe>();
         if (includePsxAnimationBanks)
+        {
             AddPsxBanksFromDirectory(root, skeletonBoneCount, targetCharacterSource, seen, results, ct);
+        }
         else
+        {
             AddFromDirectory(root, skeletonBoneCount, seen, results, ct);
+        }
+
         return results;
     }
 
@@ -141,16 +154,27 @@ internal static class AnimationDiscovery
             var source = new ArchiveAssetSource(backend, entry);
             if (includePsxAnimationBanks)
             {
-                if (!IsPsxAnimationBankFileName(entry.Name)) continue;
+                if (!IsPsxAnimationBankFileName(entry.Name))
+                {
+                    continue;
+                }
+
                 var remap = CreatePsxBoneRemap(source, targetCharacterSource, skeletonBoneCount);
                 results.AddRange(PsxAnimationBank.CreateProbes(
                     source, skeletonBoneCount, boneRemap: remap));
             }
             else
             {
-                if (!IsAnimFileName(entry.Name)) continue;
+                if (!IsAnimFileName(entry.Name))
+                {
+                    continue;
+                }
+
                 var probe = TryProbe(source, source.DisplayName, skeletonBoneCount);
-                if (probe != null) results.Add(probe);
+                if (probe != null)
+                {
+                    results.Add(probe);
+                }
             }
         }
 
@@ -228,7 +252,10 @@ internal static class AnimationDiscovery
             ct.ThrowIfCancellationRequested();
             var source = new ArchiveAssetSource(backend, entry);
             var probe = TryProbe(source, source.DisplayName, skeletonBoneCount);
-            if (probe != null) results.Add(probe);
+            if (probe != null)
+            {
+                results.Add(probe);
+            }
         }
 
         // No anims directory in this archive at all — probe every .ska* entry
@@ -270,7 +297,10 @@ internal static class AnimationDiscovery
         // prototype characters are flat supers with valid 0x2A/0x2C animation
         // chunks, while some large level files carry animation data for placed
         // objects. The parser's super classification distinguishes the two.
-        if (psxFile is not { IsSuperModel: true }) return [];
+        if (psxFile is not { IsSuperModel: true })
+        {
+            return [];
+        }
 
         var boneCount = psxFile.Objects.Count;
         var results = new List<AnimationProbe>();
@@ -299,8 +329,15 @@ internal static class AnimationDiscovery
                 foreach (var path in Directory.EnumerateFiles(dir, "*.psx"))
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (!seen.Add(Path.GetFullPath(path))) continue;
-                    if (!IsPsxBankCandidate(Path.GetFileNameWithoutExtension(path), charStem)) continue;
+                    if (!seen.Add(Path.GetFullPath(path)))
+                    {
+                        continue;
+                    }
+
+                    if (!IsPsxBankCandidate(Path.GetFileNameWithoutExtension(path), charStem))
+                    {
+                        continue;
+                    }
 
                     var bankSource = new FileSystemAssetSource(path);
                     var remap = CreatePsxBoneRemap(bankSource, skinSource, boneCount);
@@ -312,14 +349,27 @@ internal static class AnimationDiscovery
         }
 
         if (skinSource is not ArchiveAssetSource archiveSource)
+        {
             return;
+        }
 
         foreach (var entry in archiveSource.Backend.Entries)
         {
             ct.ThrowIfCancellationRequested();
-            if (!IsPsxAnimationBankFileName(entry.Name)) continue;
-            if (entry.Name.Equals(archiveSource.EntryName, StringComparison.OrdinalIgnoreCase)) continue;
-            if (!IsPsxBankCandidate(Path.GetFileNameWithoutExtension(entry.Name), charStem)) continue;
+            if (!IsPsxAnimationBankFileName(entry.Name))
+            {
+                continue;
+            }
+
+            if (entry.Name.Equals(archiveSource.EntryName, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!IsPsxBankCandidate(Path.GetFileNameWithoutExtension(entry.Name), charStem))
+            {
+                continue;
+            }
 
             var bankSource = new ArchiveAssetSource(archiveSource.Backend, entry);
             var remap = CreatePsxBoneRemap(bankSource, skinSource, boneCount);
@@ -335,7 +385,9 @@ internal static class AnimationDiscovery
     private static bool IsPsxBankCandidate(string bankStem, string charStem)
     {
         if (bankStem.Contains("anim", StringComparison.OrdinalIgnoreCase))
+        {
             return true;
+        }
 
         return PsxTextureProviderFactory.GetCompanionLibraryStems(charStem)
             .Any(candidate => candidate.Equals(bankStem, StringComparison.OrdinalIgnoreCase));
@@ -348,16 +400,30 @@ internal static class AnimationDiscovery
         List<AnimationProbe> results,
         CancellationToken ct)
     {
-        if (!Directory.Exists(root)) return;
+        if (!Directory.Exists(root))
+        {
+            return;
+        }
+
         foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
             ct.ThrowIfCancellationRequested();
-            if (!IsAnimFileName(path)) continue;
-            if (!seen.Add(Path.GetFullPath(path))) continue;
+            if (!IsAnimFileName(path))
+            {
+                continue;
+            }
+
+            if (!seen.Add(Path.GetFullPath(path)))
+            {
+                continue;
+            }
 
             var source = new FileSystemAssetSource(path);
             var probe = TryProbe(source, Path.GetFileName(path), skeletonBoneCount);
-            if (probe != null) results.Add(probe);
+            if (probe != null)
+            {
+                results.Add(probe);
+            }
         }
     }
 
@@ -369,12 +435,19 @@ internal static class AnimationDiscovery
         List<AnimationProbe> results,
         CancellationToken ct)
     {
-        if (!Directory.Exists(root)) return;
+        if (!Directory.Exists(root))
+        {
+            return;
+        }
+
         foreach (var path in Directory.EnumerateFiles(root, "*.psx", SearchOption.AllDirectories))
         {
             ct.ThrowIfCancellationRequested();
             var fullPath = Path.GetFullPath(path);
-            if (!seen.Add(fullPath)) continue;
+            if (!seen.Add(fullPath))
+            {
+                continue;
+            }
 
             var source = new FileSystemAssetSource(path);
             var remap = CreatePsxBoneRemap(source, targetCharacterSource, skeletonBoneCount);
@@ -389,7 +462,9 @@ internal static class AnimationDiscovery
         int? skeletonBoneCount)
     {
         if (targetCharacterSource == null || !skeletonBoneCount.HasValue)
+        {
             return null;
+        }
 
         return PsxAnimationBoneMap.TryCreate(
             source, targetCharacterSource, skeletonBoneCount.Value, out _);
@@ -404,7 +479,10 @@ internal static class AnimationDiscovery
             var probe = Thps4PcDatAnimationFile.IsCandidateFileName(displayName)
                 ? Thps4PcDatAnimationFile.TryProbeExact(data)
                 : SkaFile.TryProbe(data);
-            if (probe == null) return null;
+            if (probe == null)
+            {
+                return null;
+            }
 
             var boneCount = probe.BoneCount;
             if (source is ArchiveAssetSource archiveSource)
@@ -420,7 +498,10 @@ internal static class AnimationDiscovery
                     ? Thps4PcDatAnimationFile.ParseExact(data, table)
                     : SkaFile.ParseExportableCharacterAnimation(data, table);
                 if (animation == null)
+                {
                     return null;
+                }
+
                 boneCount = animation.BoneTracks.Length;
             }
 

@@ -52,9 +52,17 @@ public sealed class GbcThps2LevelCatalog
     public static GbcThps2LevelCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != 2097152) throw new InvalidDataException("Unsupported THPS2 GBC cartridge extent");
+        if (rom.Length != 2097152)
+        {
+            throw new InvalidDataException("Unsupported THPS2 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         SelectorTable[] tables =
         [
@@ -80,14 +88,24 @@ public sealed class GbcThps2LevelCatalog
             var group = snapshot[pair];
             var selector = snapshot[pair + 1];
             if (group > 1 || selector >= (group == 0 ? 3 : 4))
+            {
                 throw new InvalidDataException("THPS2 level selector is outside its source tables");
+            }
+
             var mapIndex = snapshot[0x1def + selector];
-            if (mapIndex != selector + 1) throw new InvalidDataException("Unexpected THPS2 scrolling map selector");
+            if (mapIndex != selector + 1)
+            {
+                throw new InvalidDataException("Unexpected THPS2 scrolling map selector");
+            }
+
             var descriptor = (group == 0 ? 0x22a3d : 0x22a5d) + mapIndex * 8;
             var raw = snapshot.AsSpan(descriptor, 8);
             int height = raw[0], width = raw[1];
             if (height != 2 || width is not (10 or 12 or 14 or 16 or 18))
+            {
                 throw new InvalidDataException("Unexpected THPS2 scrolling background dimensions");
+            }
+
             var grid = ReadRegion(snapshot, raw[4], U16(raw, 2), width * height);
             var gridData = snapshot.AsSpan(grid.RomOffset, grid.Bytes);
             var chunkCount = gridData.ToArray().Max() + 1;
@@ -121,7 +139,8 @@ public sealed class GbcThps2LevelCatalog
             tiles[index] = new byte[widthTiles * height * 32];
             attributes[index] = new byte[tiles[index].Length];
             for (var chunkY = 0; chunkY < height; chunkY++)
-            for (var chunkX = 0; chunkX < width; chunkX++)
+            {
+                for (var chunkX = 0; chunkX < width; chunkX++)
             {
                 var chunk = chunks[gridData[chunkY * width + chunkX]];
                 for (var cell = 0; cell < 256; cell++)
@@ -136,6 +155,7 @@ public sealed class GbcThps2LevelCatalog
                     }
                 }
             }
+            }
 
             var transferRow = (group == 0 ? 0x1dd3 : 0x1ddf) + selector * 4;
             var transferIndices = snapshot.AsSpan(transferRow, 4).ToArray().Where(value => value != 0)
@@ -145,7 +165,10 @@ public sealed class GbcThps2LevelCatalog
             var paletteSelector = (group == 0 ? 0x1dfa : 0x1e00) + selector * 2;
             int paletteIndex = snapshot[paletteSelector], objectPaletteIndex = snapshot[paletteSelector + 1];
             if (paletteIndex is < 3 or >= 42 || objectPaletteIndex != 2)
+            {
                 throw new InvalidDataException("Unexpected THPS2 scrolling palette selector");
+            }
+
             var palettePointer = 0x10728 + paletteIndex * 2;
             var palette = new PaletteOwner(paletteIndex, paletteSelector, palettePointer,
                 ReadRegion(snapshot, 4, U16(snapshot, palettePointer), 64), objectPaletteIndex);
@@ -230,7 +253,11 @@ public sealed class GbcThps2LevelCatalog
     public byte[] ReadChunk(int index, int chunkIndex)
     {
         var chunks = GetLevel(index).Chunks;
-        if ((uint)chunkIndex >= (uint)chunks.Count) throw new ArgumentOutOfRangeException(nameof(chunkIndex));
+        if ((uint)chunkIndex >= (uint)chunks.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(chunkIndex));
+        }
+
         return ReadSource(chunks[chunkIndex].Source);
     }
 
@@ -238,7 +265,11 @@ public sealed class GbcThps2LevelCatalog
     public byte[] ReadTransferSource(int index, int order)
     {
         var uploads = GetLevel(index).Uploads;
-        if ((uint)order >= (uint)uploads.Count) throw new ArgumentOutOfRangeException(nameof(order));
+        if ((uint)order >= (uint)uploads.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(order));
+        }
+
         return ReadSource(uploads[order].Source);
     }
 
@@ -246,13 +277,20 @@ public sealed class GbcThps2LevelCatalog
     {
         var actual = ReadRegion(_rom, source.Bank, source.Address, source.Bytes);
         if (actual != source)
+        {
             throw new ArgumentException("Source metadata does not match this cartridge", nameof(source));
+        }
+
         return _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
     }
 
     private Level GetLevel(int index)
     {
-        if ((uint)index >= LevelCount) throw new ArgumentOutOfRangeException(nameof(index));
+        if ((uint)index >= LevelCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         return Levels[index];
     }
 
@@ -264,7 +302,11 @@ public sealed class GbcThps2LevelCatalog
     private static NullDescriptor Null(byte[] rom, int group, int offset)
     {
         var hex = Convert.ToHexStringLower(rom.AsSpan(offset, 8));
-        if (hex != "0101000001000001") throw new InvalidDataException("Unexpected THPS2 null scrolling descriptor");
+        if (hex != "0101000001000001")
+        {
+            throw new InvalidDataException("Unexpected THPS2 null scrolling descriptor");
+        }
+
         return new NullDescriptor(group, 0, RegionAt(rom, offset, 8), hex);
     }
 
@@ -285,22 +327,36 @@ public sealed class GbcThps2LevelCatalog
         if (bank >= 128 || size <= 0 || (bank == 0
                 ? address >= 0x4000 || address + (long)size > 0x4000
                 : address < 0x4000 || address + (long)size > 0x8000))
+        {
             throw new InvalidDataException("THPS2 source exceeds its ROM bank bounds");
+        }
+
         var offset = bank == 0 ? address : bank * 16384 + address - 0x4000;
         return new Source(bank, address, offset, size, Hash(rom.AsSpan(offset, size)));
     }
 
     private static Upload ReadUpload(byte[] rom, int order, int index)
     {
-        if ((uint)index >= 119) throw new InvalidDataException("THPS2 transfer selector exceeds its table");
+        if ((uint)index >= 119)
+        {
+            throw new InvalidDataException("THPS2 transfer selector exceeds its table");
+        }
+
         var descriptor = 0x1f1ec + index * 6;
         var raw = rom.AsSpan(descriptor, 6);
         var size = raw[0] * 16;
         var destination = U16(raw, 4);
         if (destination < 0x8000 || destination + size > 0x9800)
+        {
             throw new InvalidDataException("THPS2 level graphics upload exceeds the tile allocation");
+        }
+
         var source = ReadRegion(rom, (byte)(raw[1] & 127), U16(raw, 2), size);
-        if (source.Bank == 0) throw new InvalidDataException("THPS2 level transfer has an unexpected source bank");
+        if (source.Bank == 0)
+        {
+            throw new InvalidDataException("THPS2 level transfer has an unexpected source bank");
+        }
+
         return new Upload(order, index, descriptor, Convert.ToHexStringLower(raw), source, raw[1] >> 7, destination);
     }
 
@@ -308,17 +364,29 @@ public sealed class GbcThps2LevelCatalog
     {
         var owners = Enumerable.Repeat(-1, 16384).ToArray();
         foreach (var upload in uploads)
+        {
             Array.Fill(owners, upload.TransferIndex, upload.VramBank * 8192 + upload.VramAddress - 0x8000,
                 upload.Source.Bytes);
+        }
+
         var referenced = new SortedSet<int>();
         for (var cell = 0; cell < tiles.Length; cell++)
         {
             var at = ((attributes[cell] & 8) != 0 ? 8192 : 0) + 4096 + unchecked((sbyte)tiles[cell]) * 16;
             var owner = owners[at];
-            if (owner < 0) throw new InvalidDataException("THPS2 scrolling tile has no source owner");
+            if (owner < 0)
+            {
+                throw new InvalidDataException("THPS2 scrolling tile has no source owner");
+            }
+
             for (var part = 1; part < 16; part++)
+            {
                 if (owners[at + part] != owner)
+                {
                     throw new InvalidDataException("THPS2 scrolling tile has incomplete source ownership");
+                }
+            }
+
             referenced.Add(owner);
         }
 

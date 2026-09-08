@@ -34,7 +34,10 @@ public static class PgAnimationCommand
             "Export a selected Proving Ground authored action timeline and timed sprites");
         command.Arguments.Add(input);
         foreach (var option in new Option[] { output, area, node, speed, milliseconds, viewport, cameraX, cameraY })
+        {
             command.Options.Add(option);
+        }
+
         command.SetAction((result, token) =>
         {
             try
@@ -56,10 +59,17 @@ public static class PgAnimationCommand
 
     internal static int[] ParseMilliseconds(string text)
     {
-        if (text.Length > 65_536) throw new InvalidDataException("Path-time argument exceeds its bounded size");
+        if (text.Length > 65_536)
+        {
+            throw new InvalidDataException("Path-time argument exceeds its bounded size");
+        }
+
         var parts = text.Split(',', StringSplitOptions.TrimEntries);
         if (parts.Length is < 1 or > PgAnimationTimeline.MaximumSamples)
+        {
             throw new InvalidDataException("Select 1–4,096 path times");
+        }
+
         return parts.Select(part => int.Parse(part, NumberStyles.None, CultureInfo.InvariantCulture)).ToArray();
     }
 
@@ -75,13 +85,19 @@ public static class PgAnimationCommand
                 limits.MaximumManifestBytes is < 1 or > 64L * 1024 * 1024 ||
                 limits.MaximumRetainedCellPixels is < 1 or > 16_777_216 ||
                 limits.MaximumPngBytes is < 1 or > 128L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Only lower PG animation output limits may be selected");
+            }
+
             input = Path.GetFullPath(input);
             output = Path.GetFullPath(output);
             using var original = OpenSource(input, out var sourceHash, token);
             var file = PgAnimationFile.Read(input, token);
             if (file.Body.Data.Package != sourceHash)
+            {
                 throw new InvalidDataException("Held original and parsed graph/body snapshots disagree");
+            }
+
             var timeline = PgAnimationTimeline.Create(file.Graph, file.Body.Data, selected.Area, selected.Node,
                 selected.Speed, selected.Milliseconds, token);
             selected = selected with
@@ -108,17 +124,30 @@ public static class PgAnimationCommand
                 // Undefined source intervals reject the complete selected export before any output.
                 var plan = PgPoseRenderer.Plan(file.Body, state, selected.Viewport, token);
                 if (plan.Pose.Phase != sample.NormalizedPhase)
+                {
                     throw new InvalidDataException("Native clock and evaluator phases disagree");
+                }
+
                 pixels = checked(pixels + (long)plan.View.Width * plan.View.Height);
-                foreach (var draw in plan.Draws) work = checked(work + (long)draw.Width * draw.Height);
+                foreach (var draw in plan.Draws)
+                {
+                    work = checked(work + (long)draw.Width * draw.Height);
+                }
+
                 retainedCellPixels = checked(retainedCellPixels + plan.RetainedCellPixels);
                 // Each plan owns bounded, validated snapshots independently of viewport clipping.
                 if (retainedCellPixels > limits.MaximumRetainedCellPixels)
+                {
                     throw new InvalidDataException(
                         "Complete timeline exceeds the aggregate retained-cell-pixel budget");
+                }
+
                 if (pixels > limits.MaximumPixels || work > limits.MaximumRasterWork)
+                {
                     throw new InvalidDataException(
                         "Complete timeline exceeds the aggregate image-pixel or raster-work budget");
+                }
+
                 plans.Add(plan);
             }
 
@@ -135,7 +164,10 @@ public static class PgAnimationCommand
                 token.ThrowIfCancellationRequested();
                 pngBytes = checked(pngBytes + encoded.Length);
                 if (pngBytes > limits.MaximumPngBytes)
+                {
                     throw new InvalidDataException("Complete timeline exceeds the encoded PNG byte budget");
+                }
+
                 images.Add(encoded);
                 frames.Add(new PgAnimationFrame(i, names[i], Hash(rgba), plans[i]));
             }
@@ -196,7 +228,11 @@ public static class PgAnimationCommand
         try
         {
             const int maximum = 16 * 1024 * 1024;
-            if (stream.Length > maximum) throw new InvalidDataException("Original PG JAR exceeds 16 MiB");
+            if (stream.Length > maximum)
+            {
+                throw new InvalidDataException("Original PG JAR exceeds 16 MiB");
+            }
+
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var buffer = new byte[65_536];
             long total = 0;
@@ -204,14 +240,25 @@ public static class PgAnimationCommand
             {
                 token.ThrowIfCancellationRequested();
                 var count = stream.Read(buffer);
-                if (count == 0) break;
+                if (count == 0)
+                {
+                    break;
+                }
+
                 total += count;
-                if (total > maximum) throw new InvalidDataException("Original PG JAR grew beyond 16 MiB");
+                if (total > maximum)
+                {
+                    throw new InvalidDataException("Original PG JAR grew beyond 16 MiB");
+                }
+
                 hash.AppendData(buffer.AsSpan(0, count));
             }
 
             if (total != stream.Length)
+            {
                 throw new InvalidDataException("Original PG JAR changed during its bounded hash");
+            }
+
             token.ThrowIfCancellationRequested();
             sourceHash = Convert.ToHexStringLower(hash.GetHashAndReset());
             stream.Position = 0;
@@ -237,7 +284,9 @@ public static class PgAnimationCommand
             originals.Add(path);
             total = checked(total + new FileInfo(path).Length);
             if (originals.Count > 4096 || total > 256L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Adjacent PG source inventory exceeds 4,096 files or 256 MiB");
+            }
         }
 
         return SourceSafeOutputFile.PrepareSources(originals, token);
@@ -270,14 +319,21 @@ public static class PgAnimationCommand
         {
             token.ThrowIfCancellationRequested();
             if (Length + buffer.Length > limit)
+            {
                 throw new InvalidDataException("PG animation manifest exceeds its byte budget");
+            }
+
             base.Write(buffer);
         }
 
         public override void Write(byte[] buffer, int offset, int count)
         {
             token.ThrowIfCancellationRequested();
-            if (Length + count > limit) throw new InvalidDataException("PG animation manifest exceeds its byte budget");
+            if (Length + count > limit)
+            {
+                throw new InvalidDataException("PG animation manifest exceeds its byte budget");
+            }
+
             base.Write(buffer, offset, count);
         }
     }

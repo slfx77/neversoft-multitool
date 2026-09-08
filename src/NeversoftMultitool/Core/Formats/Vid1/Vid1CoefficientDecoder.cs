@@ -265,17 +265,26 @@ internal static class Vid1CoefficientDecoder
             int last, run, level;
 
             if (useBundleB)
+            {
                 DecodeBundleBToken(reader, out last, out run, out level);
+            }
             else
+            {
                 DecodeBundleAToken(reader, out last, out run, out level);
+            }
 
             coefficientIndex += run;
             if (coefficientIndex < 64)
+            {
                 output[scanTable[coefficientIndex]] = (short)level;
+            }
+
             coefficientIndex++;
 
             if (last != 0)
+            {
                 return;
+            }
         }
     }
 
@@ -294,17 +303,26 @@ internal static class Vid1CoefficientDecoder
         {
             int last, run, level;
             if (useBundleB)
+            {
                 DecodeInterBundleBToken(reader, out last, out run, out level);
+            }
             else
+            {
                 DecodeInterBundleAToken(reader, out last, out run, out level);
+            }
 
             coefficientIndex += run;
             if (coefficientIndex < 64)
+            {
                 output[scanTable[coefficientIndex]] = (short)level;
+            }
+
             coefficientIndex++;
 
             if (last != 0)
+            {
                 return;
+            }
         }
     }
 
@@ -315,7 +333,10 @@ internal static class Vid1CoefficientDecoder
         {
             var idx = (peek >> 5) - 0x10;
             if (idx < 0 || idx >= primary.Length)
+            {
                 throw new InvalidDataException($"VLC prefix 0x{peek:X} out of primary table bounds");
+            }
+
             return primary[idx];
         }
 
@@ -323,7 +344,10 @@ internal static class Vid1CoefficientDecoder
         {
             var idx = (peek >> 2) - 0x20;
             if (idx < 0 || idx >= secondary.Length)
+            {
                 throw new InvalidDataException($"VLC prefix 0x{peek:X} out of secondary table bounds");
+            }
+
             return secondary[idx];
         }
 
@@ -338,7 +362,10 @@ internal static class Vid1CoefficientDecoder
 
         var tertiaryIndex = peek - 8;
         if (tertiaryIndex >= tertiary.Length)
+        {
             throw new InvalidDataException($"VLC prefix 0x{peek:X} out of tertiary table bounds");
+        }
+
         return tertiary[tertiaryIndex];
     }
 
@@ -353,7 +380,11 @@ internal static class Vid1CoefficientDecoder
             last = (token >> 16) & 1;
             run = (token >> 8) & 0xFF;
             level = token & 0xFF;
-            if (reader.ReadBits(1) != 0) level = -level;
+            if (reader.ReadBits(1) != 0)
+            {
+                level = -level;
+            }
+
             return;
         }
 
@@ -366,7 +397,11 @@ internal static class Vid1CoefficientDecoder
             reader.SkipBits(1);
             level = reader.ReadBits(12);
             reader.SkipBits(1);
-            if ((level & 0x800) != 0) level |= unchecked((int)0xFFFFF000);
+            if ((level & 0x800) != 0)
+            {
+                level |= unchecked((int)0xFFFFF000);
+            }
+
             return;
         }
 
@@ -390,7 +425,10 @@ internal static class Vid1CoefficientDecoder
             run += 1 + (levelIdx < Correction256.Length ? Correction256[levelIdx] : 0);
         }
 
-        if (reader.ReadBits(1) != 0) level = -level;
+        if (reader.ReadBits(1) != 0)
+        {
+            level = -level;
+        }
     }
 
     private static void DecodeBundleBToken(Vid1BitReader reader, out int last, out int run, out int level)
@@ -404,7 +442,11 @@ internal static class Vid1CoefficientDecoder
             last = (token >> 16) & 1;
             run = (token >> 8) & 0xFF;
             level = token & 0xFF;
-            if (reader.ReadBits(1) != 0) level = -level;
+            if (reader.ReadBits(1) != 0)
+            {
+                level = -level;
+            }
+
             return;
         }
 
@@ -417,7 +459,11 @@ internal static class Vid1CoefficientDecoder
             reader.SkipBits(1);
             level = reader.ReadBits(12);
             reader.SkipBits(1);
-            if ((level & 0x800) != 0) level |= unchecked((int)0xFFFFF000);
+            if ((level & 0x800) != 0)
+            {
+                level |= unchecked((int)0xFFFFF000);
+            }
+
             return;
         }
 
@@ -441,7 +487,10 @@ internal static class Vid1CoefficientDecoder
             run += 1 + (levelIdx < Correction256.Length ? Correction256[levelIdx] : 0);
         }
 
-        if (reader.ReadBits(1) != 0) level = -level;
+        if (reader.ReadBits(1) != 0)
+        {
+            level = -level;
+        }
     }
 
     private static void DecodeInterBundleBToken(Vid1BitReader reader, out int last, out int run, out int level)
@@ -455,7 +504,11 @@ internal static class Vid1CoefficientDecoder
             last = (token >> 12) & 1;
             run = (token >> 4) & 0xFF;
             level = token & 0xF;
-            if (reader.ReadBits(1) != 0) level = -level;
+            if (reader.ReadBits(1) != 0)
+            {
+                level = -level;
+            }
+
             return;
         }
 
@@ -468,7 +521,11 @@ internal static class Vid1CoefficientDecoder
             reader.SkipBits(1);
             level = reader.ReadBits(12);
             reader.SkipBits(1);
-            if ((level & 0x800) != 0) level |= unchecked((int)0xFFFFF000);
+            if ((level & 0x800) != 0)
+            {
+                level |= unchecked((int)0xFFFFF000);
+            }
+
             return;
         }
 
@@ -492,7 +549,10 @@ internal static class Vid1CoefficientDecoder
             run += 1 + (levelIdx < Correction256.Length ? Correction256[levelIdx] : 0);
         }
 
-        if (reader.ReadBits(1) != 0) level = -level;
+        if (reader.ReadBits(1) != 0)
+        {
+            level = -level;
+        }
     }
 
     private static void DecodeInterBundleAToken(Vid1BitReader reader, out int last, out int run, out int level)
@@ -506,7 +566,11 @@ internal static class Vid1CoefficientDecoder
             last = (token >> 12) & 1;
             run = (token >> 4) & 0xFF;
             level = token & 0xF;
-            if (reader.ReadBits(1) != 0) level = -level;
+            if (reader.ReadBits(1) != 0)
+            {
+                level = -level;
+            }
+
             return;
         }
 
@@ -519,7 +583,11 @@ internal static class Vid1CoefficientDecoder
             reader.SkipBits(1);
             level = reader.ReadBits(12);
             reader.SkipBits(1);
-            if ((level & 0x800) != 0) level |= unchecked((int)0xFFFFF000);
+            if ((level & 0x800) != 0)
+            {
+                level |= unchecked((int)0xFFFFF000);
+            }
+
             return;
         }
 
@@ -543,6 +611,9 @@ internal static class Vid1CoefficientDecoder
             run += 1 + (levelIdx < Correction256.Length ? Correction256[levelIdx] : 0);
         }
 
-        if (reader.ReadBits(1) != 0) level = -level;
+        if (reader.ReadBits(1) != 0)
+        {
+            level = -level;
+        }
     }
 }

@@ -23,7 +23,10 @@ public sealed class ThawSpriteFile
         int maximumPixels, CancellationToken token = default)
     {
         if (maximumFrames is <= 0 or > 40_000 || maximumPixels is <= 0 or > 16 * 1024 * 1024)
+        {
             throw new ArgumentOutOfRangeException(nameof(maximumFrames));
+        }
+
         var graph = new ThawAssetGraph(graphs);
         var banks = new List<ThawSpriteBank>();
         long frames = 0, pixels = 0;
@@ -32,16 +35,27 @@ public sealed class ThawSpriteFile
             foreach (var node in graphs[member].Nodes)
             {
                 token.ThrowIfCancellationRequested();
-                if (node.Type != 10) continue;
+                if (node.Type != 10)
+                {
+                    continue;
+                }
+
                 var binding = new ThawGraphNodeBinding(member, node.Index);
                 var tableBinding = graph.Reference(binding, "s.m") ?? throw Invalid("Sprite bank has no frame table");
                 var imageBinding = graph.Reference(binding, "s.b") ?? throw Invalid("Sprite bank has no image");
                 var table = graph.Node(tableBinding);
                 if (table.Type != 11 || table.IntegerValues is not { } values || values.Length % 8 != 0)
+                {
                     throw Invalid("Sprite bank requires the exact type-11 eight-short frame table");
+                }
+
                 var image = graph.Image(imageBinding);
                 frames += values.Length / 8;
-                if (frames > maximumFrames) throw Invalid("Sprite frame count exceeds the aggregate budget");
+                if (frames > maximumFrames)
+                {
+                    throw Invalid("Sprite frame count exceeds the aggregate budget");
+                }
+
                 var decoded = new List<ThawSpriteFrame>();
                 for (var offset = 0; offset < values.Length; offset += 8)
                 {
@@ -52,9 +66,16 @@ public sealed class ThawSpriteFile
                     if (frame.SourceX < 0 || frame.SourceY < 0 || frame.Width < 0 || frame.Height < 0 ||
                         (long)frame.SourceX + frame.Width > image.Width ||
                         (long)frame.SourceY + frame.Height > image.Height)
+                    {
                         throw Invalid("Sprite source rectangle extends beyond its image");
+                    }
+
                     pixels += (long)frame.Width * frame.Height;
-                    if (pixels > maximumPixels) throw Invalid("Sprite frame pixels exceed the aggregate budget");
+                    if (pixels > maximumPixels)
+                    {
+                        throw Invalid("Sprite frame pixels exceed the aggregate budget");
+                    }
+
                     decoded.Add(frame);
                 }
 
@@ -69,7 +90,11 @@ public sealed class ThawSpriteFile
     {
         token.ThrowIfCancellationRequested();
         var bank = Banks.FirstOrDefault(item => item.Binding == bankBinding) ?? throw Invalid("Unknown sprite bank");
-        if ((uint)frameIndex >= bank.Frames.Count) throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        if ((uint)frameIndex >= bank.Frames.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        }
+
         var frame = bank.Frames[frameIndex];
         var image = _graph.Image(bank.Image);
         var pixels = new byte[checked(frame.Width * frame.Height * 4)];

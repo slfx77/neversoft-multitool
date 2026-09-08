@@ -57,7 +57,9 @@ public static class ArchiveTypeDetector
         // A supported final extension is the outer container. Compound scanning
         // is only for platform suffixes such as .pak.ps2 and .zip.wpc.
         if (ArchiveExtensions.Contains(finalExtension))
+        {
             return finalExtension;
+        }
 
         // Check the immediately preceding extension for platform-qualified
         // archives (e.g. .pak.ps2, .zip.wpc).
@@ -65,7 +67,9 @@ public static class ArchiveTypeDetector
             Path.GetFileNameWithoutExtension(filePath)).ToLowerInvariant();
         if (ArchiveExtensions.Contains(precedingExtension) &&
             precedingExtension is not (".jar" or ".raw" or ".dat" or ".0" or ".dz"))
+        {
             return precedingExtension;
+        }
 
         return finalExtension;
     }
@@ -167,7 +171,9 @@ public static class ArchiveTypeDetector
     {
         var ext = GetArchiveExtension(entryName);
         if (!NestedArchiveExtensions.Contains(ext))
+        {
             return null;
+        }
 
         return ext switch
         {

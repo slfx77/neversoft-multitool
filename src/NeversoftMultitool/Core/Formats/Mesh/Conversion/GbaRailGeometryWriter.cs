@@ -61,17 +61,24 @@ internal static class GbaRailGeometryWriter
             {
                 var placements = GbaRailTable.PlacementsInCell(rom, table, grid, gx, gy);
                 if (placements.Count == 0)
+                {
                     continue;
+                }
+
                 cells++;
 
                 var shape = grid.CellAt(gx, gy).Shape;
                 foreach (var placement in placements)
+                {
                     pieces += AddPlacement(vertices, indices, placement, shape, gx, gy, scale);
+                }
             }
         }
 
         if (pieces == 0)
+        {
             return 0;
+        }
 
         var name = MeshPrefix + "grind";
         var mesh = new ModelMesh { Name = name };
@@ -118,7 +125,10 @@ internal static class GbaRailGeometryWriter
         for (var i = 0; i < PiecesPerCell; i++)
         {
             if (points[i] == points[i + 1])
+            {
                 continue;
+            }
+
             AddBar(vertices, indices, points[i], points[i + 1], (float)(RailRadius * scale));
             pieces++;
         }

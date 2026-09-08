@@ -10,14 +10,20 @@ internal static class Ps2GeomMdlBatchScanner
         for (var i = 0; i < data.Length - 7; i += 4)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(i)) != 0x01000101)
+            {
                 continue;
+            }
 
             var next = i + 4;
             if (next + 4 > data.Length)
+            {
                 continue;
+            }
 
             if ((data[next + 3] & 0x7F) == 0x6C && data[next + 2] == 1)
+            {
                 return i;
+            }
         }
 
         return -1;
@@ -61,7 +67,9 @@ internal static class Ps2GeomMdlBatchScanner
     {
         const int DmaPrefixSize = 12; // 8-byte DMA tag + inline OFFSET code
         if (vifStart != 0x2C || data.Length is not (1328 or 1696 or 1920 or 2192 or 2832 or 2944))
+        {
             return [];
+        }
 
         var ranges = new List<(int Start, int End)>();
         var dmaStarts = new List<int>();
@@ -74,7 +82,9 @@ internal static class Ps2GeomMdlBatchScanner
             // each bounded walk equivalent to ExtractVerticesFromDma.
             var chainRanges = FindMscalBatchRanges(data, dmaStart + 8, dmaEnd);
             if (chainRanges.Count == 0)
+            {
                 return [];
+            }
 
             dmaStarts.Add(dmaStart);
             triangleCounts.Add(CountRenderableTriangles(data, chainRanges));
@@ -84,7 +94,9 @@ internal static class Ps2GeomMdlBatchScanner
 
         var declaredGeometryLength = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(0x10));
         if ((long)declaredGeometryLength + 0x10 != dmaStart)
+        {
             return [];
+        }
 
         return MatchesProvenCompactLayout(data.Length, dmaStarts, triangleCounts) ? ranges : [];
     }
@@ -120,7 +132,9 @@ internal static class Ps2GeomMdlBatchScanner
             for (var i = 2; i < vertices.Length; i++)
             {
                 if (vertices[i].IsStripRestart)
+                {
                     continue;
+                }
 
                 var a = vertices[i - 2].Position;
                 var b = vertices[i - 1].Position;
@@ -133,7 +147,9 @@ internal static class Ps2GeomMdlBatchScanner
                 }
 
                 if (Vector3.Cross(b - a, c - a).LengthSquared() > DegenerateEpsilon)
+                {
                     triangleCount++;
+                }
             }
         }
 
@@ -144,13 +160,17 @@ internal static class Ps2GeomMdlBatchScanner
     {
         dmaEnd = 0;
         if (dmaStart < 0 || dmaStart + 20 > data.Length)
+        {
             return false;
+        }
 
         var tag = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(dmaStart));
         var qwc = tag & 0xFFFF;
         var tagId = (tag >> 28) & 0x7;
         if (qwc == 0 || tagId != 6)
+        {
             return false;
+        }
 
         if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(dmaStart + 8)) != 0x02000000 ||
             BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(dmaStart + 12)) != 0x01000101)
@@ -161,11 +181,15 @@ internal static class Ps2GeomMdlBatchScanner
         // The setup immediately after the inline tag must be the standard
         // UNPACK V4_32 NUM=1 GIF-tag upload used by object MDLs.
         if ((data[dmaStart + 19] & 0x7F) != 0x6C || data[dmaStart + 18] != 1)
+        {
             return false;
+        }
 
         var end = (long)dmaStart + 16 + ((long)qwc << 4);
         if (end > data.Length)
+        {
             return false;
+        }
 
         dmaEnd = (int)end;
         return true;
@@ -183,22 +207,30 @@ internal static class Ps2GeomMdlBatchScanner
         for (var i = vifStart; i + 8 <= vifEnd && i + 8 <= data.Length; i += 4)
         {
             if (IsLikelyMdlMeshBatchStart(data, i, vifEnd))
+            {
                 starts.Add(i);
+            }
         }
 
         var ranges = new List<(int Start, int End)>();
         if (starts.Count == 0)
+        {
             return ranges;
+        }
 
         if (starts[0] > vifStart)
+        {
             ranges.Add((vifStart, starts[0]));
+        }
 
         for (var i = 0; i < starts.Count; i++)
         {
             var start = starts[i];
             var end = i + 1 < starts.Count ? starts[i + 1] : vifEnd;
             if (end > start)
+            {
                 ranges.Add((start, end));
+            }
         }
 
         return ranges;
@@ -260,7 +292,9 @@ internal static class Ps2GeomMdlBatchScanner
             {
                 var ctx = TryExtractRegistersFromV332(data, pCode, num, batchEnd);
                 if (ctx is { HasRegisters: true })
+                {
                     lastCtx = ctx;
+                }
             }
 
             pCode = Ps2GeomVifVertexDecoder.VifNextCode(data, pCode, batchEnd);
@@ -283,7 +317,9 @@ internal static class Ps2GeomMdlBatchScanner
         {
             var off = regDataStart + i * 12;
             if (off + 12 > batchEnd || off + 12 > data.Length)
+            {
                 return null;
+            }
 
             var lo32 = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(off));
             var hi32 = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(off + 4));
@@ -368,14 +404,20 @@ internal static class Ps2GeomMdlBatchScanner
     private static bool IsLikelyMdlMeshBatchStart(byte[] data, int offset, int end)
     {
         if (offset + 8 > data.Length || offset + 8 > end)
+        {
             return false;
+        }
 
         // Signature: STCYCL (0x01) followed by UNPACK-V4_32 NUM=1 (0x6C ~ GIF tag upload).
         if ((data[offset + 3] & 0x7F) != 0x01)
+        {
             return false;
+        }
 
         if ((data[offset + 7] & 0x7F) != 0x6C || data[offset + 6] != 1)
+        {
             return false;
+        }
 
         // Either a full setup batch (STMOD-gated position UNPACK + other attribs + MSCAL)
         // or a minimal continuation sub-chunk (STMOD=1 + V4_32/V4_16 position UNPACK
@@ -390,13 +432,17 @@ internal static class Ps2GeomMdlBatchScanner
             var op = cmd & 0x7F;
 
             if (op == 0x01 && !sawPosition)
+            {
                 return false;
+            }
 
             if (op == 0x05 && data[pCode] == 1)
             {
                 var next = Ps2GeomVifVertexDecoder.VifNextCode(data, pCode, end);
                 if (next + 4 > data.Length)
+                {
                     return false;
+                }
 
                 var nextCmd = data[next + 3];
                 if ((nextCmd & 0x60) == 0x60 && (nextCmd & 0x7E) == 0x6C)
@@ -411,10 +457,14 @@ internal static class Ps2GeomMdlBatchScanner
             }
 
             if ((cmd & 0x60) == 0x60)
+            {
                 sawAnyUnpack = true;
+            }
 
             if (op == 0x14)
+            {
                 return sawAnyUnpack;
+            }
 
             pCode = Ps2GeomVifVertexDecoder.VifNextCode(data, pCode, end);
         }

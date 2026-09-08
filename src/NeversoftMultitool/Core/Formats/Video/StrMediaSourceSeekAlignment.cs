@@ -11,15 +11,14 @@ internal static class StrMediaSourceSeekAlignment
         int audioByteLength)
     {
         if (!double.IsFinite(frameRate) || frameRate <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(frameRate));
-        if (frameCount <= 0)
-            throw new ArgumentOutOfRangeException(nameof(frameCount));
-        if (audioSampleRate <= 0)
-            throw new ArgumentOutOfRangeException(nameof(audioSampleRate));
-        if (audioChannels <= 0)
-            throw new ArgumentOutOfRangeException(nameof(audioChannels));
-        if (audioByteLength < 0)
-            throw new ArgumentOutOfRangeException(nameof(audioByteLength));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameCount);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(audioSampleRate);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(audioChannels);
+        ArgumentOutOfRangeException.ThrowIfNegative(audioByteLength);
 
         var requestedFrame = Math.Floor(requestedPosition.TotalSeconds * frameRate);
         var frameIndex = requestedFrame <= 0
@@ -36,7 +35,10 @@ internal static class StrMediaSourceSeekAlignment
         // complete PCM frame before the actual video-frame boundary.
         var firstSampleFrame = Math.Ceiling(actualPosition.TotalSeconds * audioSampleRate);
         if (TimeSpan.FromSeconds(firstSampleFrame / audioSampleRate) < actualPosition)
+        {
             firstSampleFrame++;
+        }
+
         var requestedAudioBytes = firstSampleFrame * bytesPerSampleFrame;
         var audioByteOffset = requestedAudioBytes >= completeAudioBytes
             ? completeAudioBytes

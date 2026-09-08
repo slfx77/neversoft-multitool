@@ -75,7 +75,9 @@ public sealed class WiiPartitionStream : Stream
     private byte[] DecryptCluster(long clusterIndex)
     {
         if (clusterIndex == _cachedCluster)
+        {
             return _decrypted;
+        }
 
         var physical = _dataOffset + clusterIndex * ClusterSize;
         _disc.Position = physical;
@@ -123,7 +125,9 @@ public sealed class WiiPartitionStream : Stream
         {
             _aes.Dispose();
             if (_ownsDisc)
+            {
                 _disc.Dispose();
+            }
         }
 
         base.Dispose(disposing);

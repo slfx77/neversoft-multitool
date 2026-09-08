@@ -26,7 +26,10 @@ public static class CompanionSearch
     {
         // 1. Same directory
         var match = TryMatchInDir(startDir, stem, extensions);
-        if (match != null) return match;
+        if (match != null)
+        {
+            return match;
+        }
 
         // 2. Sibling known directories at parent level (e.g., ../TEX/, ../SKE/)
         var parent = Path.GetDirectoryName(startDir);
@@ -35,10 +38,16 @@ public static class CompanionSearch
             foreach (var dirName in knownDirNames)
             {
                 var sibling = FindDirectory(parent, dirName);
-                if (sibling == null) continue;
+                if (sibling == null)
+                {
+                    continue;
+                }
 
                 match = TryMatchInDir(sibling, stem, extensions);
-                if (match != null) return match;
+                if (match != null)
+                {
+                    return match;
+                }
             }
         }
 
@@ -51,10 +60,16 @@ public static class CompanionSearch
             foreach (var dirName in knownDirNames)
             {
                 var candidateDir = FindDirectory(ancestor, dirName);
-                if (candidateDir == null) continue;
+                if (candidateDir == null)
+                {
+                    continue;
+                }
 
                 match = TryMatchInDir(candidateDir, stem, extensions);
-                if (match != null) return match;
+                if (match != null)
+                {
+                    return match;
+                }
             }
 
             ancestor = Path.GetDirectoryName(ancestor);
@@ -69,7 +84,9 @@ public static class CompanionSearch
     public static List<string> FindAllByExtension(string rootDir, ReadOnlySpan<string> extensions)
     {
         if (!Directory.Exists(rootDir))
+        {
             return [];
+        }
 
         var extList = new string[extensions.Length];
         extensions.CopyTo(extList);
@@ -96,7 +113,10 @@ public static class CompanionSearch
         foreach (var filePath in filePaths)
         {
             var dir = Path.GetDirectoryName(filePath);
-            if (dir == null) continue;
+            if (dir == null)
+            {
+                continue;
+            }
 
             if (commonRoot == null)
             {
@@ -112,7 +132,10 @@ public static class CompanionSearch
             }
         }
 
-        if (commonRoot == null) return null;
+        if (commonRoot == null)
+        {
+            return null;
+        }
 
         // Widen: walk up from common root, looking for a directory that contains
         // game-layout landmark subdirectories. This handles the case where input
@@ -122,10 +145,16 @@ public static class CompanionSearch
         for (var depth = 0; depth < 3; depth++)
         {
             if (IsGameRoot(candidate))
+            {
                 return candidate;
+            }
 
             var parent = Path.GetDirectoryName(candidate);
-            if (parent == null || parent == candidate) break;
+            if (parent == null || parent == candidate)
+            {
+                break;
+            }
+
             candidate = parent;
         }
 
@@ -145,10 +174,14 @@ public static class CompanionSearch
     internal static bool IsSameOrDescendant(string ancestor, string path, StringComparison comparison)
     {
         if (!path.StartsWith(ancestor, comparison))
+        {
             return false;
+        }
 
         if (path.Length == ancestor.Length || Path.EndsInDirectorySeparator(ancestor))
+        {
             return true;
+        }
 
         var boundary = path[ancestor.Length];
         return boundary == Path.DirectorySeparatorChar || boundary == Path.AltDirectorySeparatorChar;
@@ -170,8 +203,14 @@ public static class CompanionSearch
         foreach (var landmark in landmarks)
         {
             if (Directory.Exists(Path.Combine(dir, landmark)))
+            {
                 matchCount++;
-            if (matchCount >= 2) return true;
+            }
+
+            if (matchCount >= 2)
+            {
+                return true;
+            }
         }
 
         return false;
@@ -179,17 +218,24 @@ public static class CompanionSearch
 
     private static string? TryMatchInDir(string dir, string stem, ReadOnlySpan<string> extensions)
     {
-        if (!Directory.Exists(dir)) return null;
+        if (!Directory.Exists(dir))
+        {
+            return null;
+        }
 
         foreach (var ext in extensions)
         {
             var candidate = Path.Combine(dir, stem + ext);
             if (File.Exists(candidate))
+            {
                 return candidate;
+            }
         }
 
         if (OperatingSystem.IsWindows())
+        {
             return null;
+        }
 
         string[] files;
         try
@@ -218,12 +264,17 @@ public static class CompanionSearch
                 }
 
                 if (match != null)
+                {
                     return null;
+                }
+
                 match = file;
             }
 
             if (match != null)
+            {
                 return match;
+            }
         }
 
         return null;
@@ -233,11 +284,19 @@ public static class CompanionSearch
     {
         var exact = Path.Combine(parent, name);
         if (Directory.Exists(exact))
+        {
             return exact;
+        }
+
         if (OperatingSystem.IsWindows())
+        {
             return null;
+        }
+
         if (!Directory.Exists(parent))
+        {
             return null;
+        }
 
         string? match = null;
         try
@@ -251,7 +310,10 @@ public static class CompanionSearch
                 }
 
                 if (match != null)
+                {
                     return null;
+                }
+
                 match = directory;
             }
         }

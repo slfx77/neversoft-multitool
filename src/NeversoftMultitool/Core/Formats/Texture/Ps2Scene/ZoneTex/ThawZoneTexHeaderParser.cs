@@ -10,7 +10,9 @@ internal static class ThawZoneTexHeaderParser
     {
         var firstGif = ThawZoneTexFile.FindFirstGifAdBlock(data);
         if (firstGif < HeaderEntrySize)
+        {
             return [];
+        }
 
         var entries = new List<ThawZoneTexFile.ZoneTexHeaderEntry>();
         var entryBase = 0x40;

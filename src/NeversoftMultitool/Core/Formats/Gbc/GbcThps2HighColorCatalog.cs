@@ -67,9 +67,17 @@ public sealed class GbcThps2HighColorCatalog
     public static GbcThps2HighColorCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != RomBytes) throw new InvalidDataException("Unsupported THPS2 high-color cartridge extent");
+        if (rom.Length != RomBytes)
+        {
+            throw new InvalidDataException("Unsupported THPS2 high-color cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS2 high-color cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS2 high-color cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         Verify(snapshot, 0x181AC, "0e045a5b5c2d246a35");
         Verify(snapshot, 0x64000, "217f40");
@@ -79,8 +87,12 @@ public sealed class GbcThps2HighColorCatalog
         Verify(snapshot, 0x359D, "214f43f9");
         Verify(snapshot, 0x35E9, "3e84bb20c2");
         for (var row = 0; row < 18; row++)
+        {
             if (U16(snapshot, 0x6405B + row * 2) != row * 32)
+            {
                 throw new InvalidDataException("THPS2 title row destination differs from its source shape");
+            }
+        }
 
         var transfers = new[] { 90, 91, 92 }.Select(index => ReadTransfer(snapshot, index)).ToArray();
         var vram = new byte[16384];
@@ -100,18 +112,27 @@ public sealed class GbcThps2HighColorCatalog
             token.ThrowIfCancellationRequested();
             var attribute = snapshot[AttributeOffset + index];
             if ((attribute & 0xF0) != 0)
+            {
                 throw new InvalidDataException("Unexpected THPS2 title flip or priority attribute");
+            }
+
             var address = TileOffset(snapshot[MapOffset + index], attribute);
             var owner = owners[address];
             if (owner < 0 || owners.AsSpan(address, 16).ContainsAnyExcept(owner))
+            {
                 throw new InvalidDataException("THPS2 title tile lacks a complete source upload owner");
+            }
+
             ownerCounts[owner] = ownerCounts.GetValueOrDefault(owner) + 1;
             uniqueTiles.Add(address);
         }
 
         if (uniqueTiles.Count != 360 || ownerCounts.GetValueOrDefault(90) != 128 ||
             ownerCounts.GetValueOrDefault(91) != 128 || ownerCounts.GetValueOrDefault(92) != 104)
+        {
             throw new InvalidDataException("THPS2 title tile ownership differs from its source census");
+        }
+
         transfers = transfers.Select(transfer => transfer with { ReferencedTileCount = ownerCounts[transfer.Index] })
             .ToArray();
 
@@ -129,7 +150,11 @@ public sealed class GbcThps2HighColorCatalog
         var pointer = 0x10728 + paletteIndex * 2;
         var paletteAddress = U16(snapshot, pointer);
         var promptCount = snapshot[0x3637];
-        if (promptCount != 9) throw new InvalidDataException("THPS2 title prompt extent differs from its source count");
+        if (promptCount != 9)
+        {
+            throw new InvalidDataException("THPS2 title prompt extent differs from its source count");
+        }
+
         var prompt = new PromptSource(Region(snapshot, 0x3637, 1 + promptCount * 4, "count plus authored OBJ records"),
             promptCount, 8, 16, 0x90, 0x34, paletteIndex, pointer,
             Region(snapshot, RomOffset(4, paletteAddress, 64), 64, "OBJ palette18"), ReadTransfer(snapshot, 45),
@@ -156,9 +181,12 @@ public sealed class GbcThps2HighColorCatalog
             // ordinary planar 2bpp; only the source palette schedule is special.
             var decoded = new byte[360 * 64];
             for (var cell = 0; cell < 360; cell++)
+            {
                 GbcGraphics.DecodeTile(
                     _vram.AsSpan(TileOffset(_rom[MapOffset + cell], _rom[AttributeOffset + cell]), 16),
                     decoded.AsSpan(cell * 64, 64));
+            }
+
             for (var y = 0; y < Height; y++)
             {
                 token.ThrowIfCancellationRequested();
@@ -250,7 +278,10 @@ public sealed class GbcThps2HighColorCatalog
         var address = U16(descriptor, 2);
         var destination = U16(descriptor, 4);
         if (destination < 0x8000 || destination + size > 0x9800 || destination % 16 != 0)
+        {
             throw new InvalidDataException("THPS2 title upload is outside native tile VRAM");
+        }
+
         var start = RomOffset(bank, address, size);
         return new Transfer(index, offset, Convert.ToHexStringLower(descriptor), bank, address, start, size,
             descriptor[1] >> 7, destination, Hash(rom.AsSpan(start, size)), 0);
@@ -259,14 +290,19 @@ public sealed class GbcThps2HighColorCatalog
     private static int RomOffset(byte bank, int address, int bytes)
     {
         if (bank is 0 or >= 128 || address < 0x4000 || bytes <= 0 || address > 0x8000 - bytes)
+        {
             throw new InvalidDataException("THPS2 high-color source crosses its selected ROM bank");
+        }
+
         return bank * 16384 + address - 0x4000;
     }
 
     private static void Verify(byte[] rom, int offset, string hex)
     {
         if (!rom.AsSpan(offset, hex.Length / 2).SequenceEqual(Convert.FromHexString(hex)))
+        {
             throw new InvalidDataException("THPS2 high-color source consumer differs from its verified binding");
+        }
     }
 
     private static ushort U16(ReadOnlySpan<byte> data, int offset)

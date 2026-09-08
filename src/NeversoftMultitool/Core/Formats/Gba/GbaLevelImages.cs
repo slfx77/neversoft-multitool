@@ -79,7 +79,9 @@ public static class GbaLevelImages
         var levels = new List<GbaLevel>();
         var tableStart = LocateTable(rom);
         if (tableStart < 0)
+        {
             return levels;
+        }
 
         var seen = new HashSet<(uint, uint)>();
         for (var rec = tableStart; rec + 0x10 <= rom.Length; rec += LevelRecordStride)
@@ -87,11 +89,15 @@ public static class GbaLevelImages
             var objectList = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(rec + 4, 4));
             var elementLib = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(rec + 8, 4));
             if (!IsRomPointer(objectList) || !TryElementCount(rom, elementLib, out var elementCount))
+            {
                 break; // the table ends at the first record that doesn't validate
+            }
 
             if (seen.Add((objectList, elementLib)))
+            {
                 levels.Add(new GbaLevel(
                     RomBase + (uint)rec, objectList, elementLib, elementCount));
+            }
         }
 
         return levels;
@@ -101,11 +107,16 @@ public static class GbaLevelImages
     public static GbaLevelBitmap? RenderLevel(ReadOnlySpan<byte> rom, GbaLevel level)
     {
         if (!GbaBiosLz77.TryDecompress(rom, (int)(level.ElementLibraryAddress - RomBase), out var elements, out _))
+        {
             return null;
+        }
+
         var elementCount = elements.Length / ElementBytes;
         var objects = ReadObjects(rom, level.ObjectListAddress);
         if (objects.Count == 0)
+        {
             return null;
+        }
 
         int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
         foreach (var o in objects)
@@ -119,7 +130,9 @@ public static class GbaLevelImages
         var width = maxX - minX + TileSize + 8;
         var height = maxY - minY + TileSize + 8;
         if (width is <= 0 or > MaxImageDimension || height is <= 0 or > MaxImageDimension)
+        {
             return null;
+        }
 
         var coverage = new byte[width * height];
         foreach (var o in objects)
@@ -130,7 +143,9 @@ public static class GbaLevelImages
             var cellCount = o.GridWidth * rows;
             var gridOffset = (int)(o.GridPtr - RomBase);
             if (gridOffset < 0 || gridOffset + cellCount * 2 > rom.Length)
+            {
                 continue;
+            }
 
             for (var r = 0; r < rows; r++)
             {
@@ -139,7 +154,10 @@ public static class GbaLevelImages
                     int v = BinaryPrimitives.ReadInt16LittleEndian(
                         rom.Slice(gridOffset + (r * o.GridWidth + c) * 2, 2));
                     if (v <= 0 || v >= elementCount)
+                    {
                         continue;
+                    }
+
                     BlitElement(coverage, width, height, elements, v, originX + c * TileSize, originY + r * TileSize);
                 }
             }
@@ -177,38 +195,57 @@ public static class GbaLevelImages
     {
         var palette = TryGetPalette(rom, level);
         if (palette is null)
+        {
             return null;
+        }
 
         var rec = (int)(level.RecordAddress - RomBase);
         if (rec + ColourDimsDelta < 0 || rec + PaletteFieldDelta + 4 > rom.Length)
+        {
             return null;
+        }
 
         // +0x24/+0x26 are the level size in 8×8 tiles; the maps are half that in metatiles.
         int tilesWide = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(rec + ColourDimsDelta, 2));
         int tilesHigh = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(rec + ColourDimsDelta + 2, 2));
         if (tilesWide <= 0 || tilesHigh <= 0 || tilesWide % 2 != 0 || tilesHigh % 2 != 0)
+        {
             return null;
+        }
+
         var mapWide = tilesWide / 2;
         var mapHigh = tilesHigh / 2;
         var imageW = tilesWide * 8;
         var imageH = tilesHigh * 8;
         if (imageW is <= 0 or > MaxImageDimension || imageH is <= 0 or > MaxImageDimension)
+        {
             return null;
+        }
 
         int tileCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(rec + TileCountDelta, 2));
         int metaCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(rec + MetaCountDelta, 2));
         var poolAddress = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(rec + TilePoolPtrDelta, 4));
         var metaAddress = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(rec + MetaTablePtrDelta, 4));
         if (tileCount <= 0 || metaCount <= 0 || !IsRomPointer(poolAddress) || !IsRomPointer(metaAddress))
+        {
             return null;
+        }
+
         var poolOffset = (int)(poolAddress - RomBase);
         if (poolOffset < 0 || poolOffset + tileCount * TileBytes > rom.Length)
+        {
             return null;
+        }
 
         if (!GbaBiosLz77.TryDecompress(rom, (int)(metaAddress - RomBase), out var metaTable, out _))
+        {
             return null;
+        }
+
         if (metaTable.Length != metaCount * MetaBytes)
+        {
             return null;
+        }
 
         var rgba = new byte[imageW * imageH * 4];
         for (var i = 0; i < imageW * imageH; i++)
@@ -225,17 +262,28 @@ public static class GbaLevelImages
         {
             var planeAddress = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(rec + planeDelta, 4));
             if (!IsRomPointer(planeAddress))
+            {
                 continue;
+            }
+
             if (!GbaBiosLz77.TryDecompress(rom, (int)(planeAddress - RomBase), out var map, out _))
+            {
                 continue;
+            }
+
             if (map.Length != mapWide * mapHigh * 2)
+            {
                 continue;
+            }
 
             for (var cell = 0; cell < mapWide * mapHigh; cell++)
             {
                 int metaIndex = BinaryPrimitives.ReadUInt16LittleEndian(map.AsSpan(cell * 2, 2));
                 if (metaIndex >= metaCount)
+                {
                     continue;
+                }
+
                 var px = cell % mapWide * 16;
                 var py = cell / mapWide * 16;
                 // Four 8×8 tiles per metatile, row-major within the 2×2 block.
@@ -244,7 +292,10 @@ public static class GbaLevelImages
                     int tileIndex = BinaryPrimitives.ReadUInt16LittleEndian(
                         metaTable.AsSpan(metaIndex * MetaBytes + quad * 2, 2));
                     if (tileIndex == 0 || tileIndex >= tileCount) // 0 = fully transparent tile
+                    {
                         continue;
+                    }
+
                     BlitTile(
                         rgba, imageW, rom, poolOffset + tileIndex * TileBytes, palette,
                         px + quad % 2 * 8, py + quad / 2 * 8);
@@ -264,7 +315,10 @@ public static class GbaLevelImages
             {
                 var index = rom[tileOffset + r * 8 + c];
                 if (index == 0) // palette index 0 is the transparent key
+                {
                     continue;
+                }
+
                 var o = ((py + r) * imageW + px + c) * 4;
                 rgba[o] = palette[index * 4];
                 rgba[o + 1] = palette[index * 4 + 1];
@@ -286,14 +340,25 @@ public static class GbaLevelImages
     {
         var pointerOffset = (int)(level.RecordAddress - RomBase) + PaletteFieldDelta;
         if (pointerOffset < 0 || pointerOffset + 4 > rom.Length)
+        {
             return null;
+        }
+
         var paletteAddress = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(pointerOffset, 4));
         if (!IsRomPointer(paletteAddress))
+        {
             return null;
+        }
+
         if (!GbaBiosLz77.TryDecompress(rom, (int)(paletteAddress - RomBase), out var raw, out _))
+        {
             return null;
+        }
+
         if (raw.Length != PaletteColors * 2)
+        {
             return null;
+        }
 
         var rgba = new byte[PaletteColors * 4];
         for (var i = 0; i < PaletteColors; i++)
@@ -341,7 +406,9 @@ public static class GbaLevelImages
             // The list ends at the first record that isn't a valid object (a zero
             // terminator, or a degenerate/out-of-ROM record).
             if (!IsRomPointer(gridPtr) || maxX <= minX || maxY <= minY || gridWidth is <= 0 or > 4096)
+            {
                 break;
+            }
 
             objects.Add(new GbaObject(minX, minY, maxX, maxY, gridPtr, gridWidth));
             off += ObjectStride;
@@ -358,18 +425,29 @@ public static class GbaLevelImages
         {
             var yy = py + ry;
             if (yy < 0 || yy >= height)
+            {
                 continue;
+            }
+
             var word = BinaryPrimitives.ReadUInt32LittleEndian(elements.AsSpan(baseOffset + ry * 4, 4));
             if (word == 0)
+            {
                 continue;
+            }
+
             var rowBase = yy * width;
             for (var cx = 0; cx < TileSize; cx++)
             {
                 if (((word >> cx) & 1) == 0)
+                {
                     continue;
+                }
+
                 var xx = px + cx;
                 if (xx >= 0 && xx < width)
+                {
                     coverage[rowBase + xx] = 1;
+                }
             }
         }
     }
@@ -385,9 +463,14 @@ public static class GbaLevelImages
         {
             var ok = true;
             for (var k = 0; k < 4 && ok; k++)
+            {
                 ok = IsLevelRecord(rom, off + k * LevelRecordStride);
+            }
+
             if (ok)
+            {
                 return off;
+            }
         }
 
         return -1;
@@ -400,19 +483,26 @@ public static class GbaLevelImages
         var elemOffset = (int)(elementLib - RomBase);
         if (!IsRomPointer(objectList) || !IsRomPointer(elementLib)
                                       || elemOffset >= rom.Length || rom[elemOffset] != 0x10)
+        {
             return false;
+        }
 
         // The object list must open on a real object (valid bbox + in-ROM grid).
         var objOffset = (int)(objectList - RomBase);
         if (objOffset < 0 || objOffset + ObjectStride > rom.Length)
+        {
             return false;
+        }
+
         var minX = BinaryPrimitives.ReadInt32LittleEndian(rom.Slice(objOffset, 4));
         var minY = BinaryPrimitives.ReadInt32LittleEndian(rom.Slice(objOffset + 4, 4));
         var maxX = BinaryPrimitives.ReadInt32LittleEndian(rom.Slice(objOffset + 8, 4));
         var maxY = BinaryPrimitives.ReadInt32LittleEndian(rom.Slice(objOffset + 12, 4));
         var gridPtr = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(objOffset + 0x10, 4));
         if (maxX <= minX || maxY <= minY || !IsRomPointer(gridPtr))
+        {
             return false;
+        }
 
         return TryElementCount(rom, elementLib, out _);
     }
@@ -421,11 +511,20 @@ public static class GbaLevelImages
     {
         count = 0;
         if (!IsRomPointer(elementLib))
+        {
             return false;
+        }
+
         if (!GbaBiosLz77.TryDecompress(rom, (int)(elementLib - RomBase), out var payload, out _))
+        {
             return false;
+        }
+
         if (payload.Length == 0 || payload.Length % ElementBytes != 0)
+        {
             return false;
+        }
+
         count = payload.Length / ElementBytes;
         return true;
     }

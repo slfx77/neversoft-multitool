@@ -52,7 +52,10 @@ public static class JarArchive
     internal static List<ArchiveEntry> GetFileList(ZipArchive archive)
     {
         if (archive.Entries.Count > MaximumEntries)
+        {
             throw new InvalidDataException("JAR exceeds the 100,000 entry limit.");
+        }
+
         var paths = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         List<ArchiveEntry> result = [];
         long expanded = 0;
@@ -60,21 +63,41 @@ public static class JarArchive
         {
             var entry = archive.Entries[index];
             if (entry.Length > MaximumEntryBytes || entry.Length > MaximumExpandedBytes - expanded)
+            {
                 throw new InvalidDataException("JAR exceeds the 64 MiB member or 512 MiB expansion limit.");
+            }
+
             expanded += entry.Length;
             var path = entry.FullName.Replace('\\', '/');
             var directory = path.EndsWith('/');
-            if (directory) path = path[..^1];
+            if (directory)
+            {
+                path = path[..^1];
+            }
+
             ValidateName(path);
             var unixType = (entry.ExternalAttributes >> 16) & 0xF000;
             if (unixType is not (0 or 0x8000 or 0x4000) ||
                 (entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0)
+            {
                 throw new InvalidDataException($"JAR contains a special filesystem entry: {path}");
+            }
+
             if (directory && entry.Length != 0)
+            {
                 throw new InvalidDataException($"JAR directory contains data: {path}");
+            }
+
             if (!paths.TryAdd(path, directory))
+            {
                 throw new InvalidDataException($"Duplicate JAR destination: {path}");
-            if (directory) continue;
+            }
+
+            if (directory)
+            {
+                continue;
+            }
+
             var slash = path.LastIndexOf('/');
             result.Add(new ArchiveEntry
             {
@@ -92,23 +115,34 @@ public static class JarArchive
             for (var slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
             {
                 if (paths.TryGetValue(path[..slash], out var isDirectory) && !isDirectory)
+                {
                     throw new InvalidDataException($"JAR file is also used as a directory: {path[..slash]}");
+                }
             }
         }
 
         if (!paths.TryGetValue("META-INF/MANIFEST.MF", out var manifestDirectory) || manifestDirectory)
+        {
             throw new InvalidDataException("JAR has no META-INF/MANIFEST.MF file.");
+        }
+
         return result;
     }
 
     internal static byte[] ReadEntry(ZipArchive archive, ArchiveEntry entry, CancellationToken token = default)
     {
         if (entry.Offset < 0 || entry.Offset >= archive.Entries.Count)
+        {
             throw new InvalidDataException("JAR member ordinal is outside the central directory.");
+        }
+
         var member = archive.Entries[(int)entry.Offset];
         if (member.FullName.Replace('\\', '/') != entry.FullName || member.Length != entry.Size ||
             member.Crc32 != entry.Crc || member.Length > MaximumEntryBytes)
+        {
             throw new InvalidDataException("JAR member does not match its central-directory entry.");
+        }
+
         var bytes = new byte[(int)member.Length];
         using var input = member.Open();
         var offset = 0;
@@ -116,13 +150,20 @@ public static class JarArchive
         {
             token.ThrowIfCancellationRequested();
             var count = input.Read(bytes, offset, Math.Min(81920, bytes.Length - offset));
-            if (count == 0) throw new InvalidDataException($"Truncated JAR member: {entry.FullName}");
+            if (count == 0)
+            {
+                throw new InvalidDataException($"Truncated JAR member: {entry.FullName}");
+            }
+
             offset += count;
         }
 
         token.ThrowIfCancellationRequested();
         if (input.ReadByte() != -1 || Crc32.HashToUInt32(bytes) != member.Crc32)
+        {
             throw new InvalidDataException($"JAR member failed length/CRC validation: {entry.FullName}");
+        }
+
         return bytes;
     }
 
@@ -161,7 +202,9 @@ public static class JarArchive
             if (segment.Length is 0 or > 255 || segment is "." or ".." ||
                 segment.EndsWith(' ') || segment.EndsWith('.') ||
                 segment.Any(character => char.IsControl(character) || "<>:\"|?*".Contains(character)))
+            {
                 throw new InvalidDataException($"Unsafe JAR member path: {path}");
+            }
         }
 
         _ = ArchiveExtractionPath.GetContainedPath(Path.GetTempPath(), path, "JAR member");
@@ -174,8 +217,10 @@ public static class JarArchive
              current = current is DirectoryInfo directory ? directory.Parent : new FileInfo(current.FullName).Directory)
         {
             if (current.Exists && (current.Attributes & FileAttributes.ReparsePoint) != 0)
+            {
                 throw new InvalidDataException(
                     $"Refusing JAR extraction through a filesystem link: {current.FullName}");
+            }
         }
     }
 }

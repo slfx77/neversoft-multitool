@@ -38,7 +38,10 @@ internal static class StrPreviewFrameDecoder
     {
         var bgra = new byte[checked(pixelCount * 4)];
         for (var i = 3; i < bgra.Length; i += 4)
+        {
             bgra[i] = 0xFF;
+        }
+
         return bgra;
     }
 }

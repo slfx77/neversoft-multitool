@@ -38,7 +38,9 @@ public static class FntOutput
         var manifest = FntJsonExporter.Serialize(sourceFile, font, atlas, atlasFileName, characterMapMode);
 
         if (!string.IsNullOrEmpty(outputDirectory))
+        {
             Directory.CreateDirectory(outputDirectory);
+        }
 
         ImageWriter.WritePng(atlasPath, atlas.Width, atlas.Height, atlas.Rgba);
         File.WriteAllText(manifestPath, manifest);

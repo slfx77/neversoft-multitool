@@ -69,7 +69,9 @@ internal static class PsxPlacedTrafficResolver
             var initiallyCreated =
                 node.BaddyFlags!.Contains(CreateAtLevelStartFlag);
             if (!initiallyCreated && !directlyPulsedNodes.Contains(node.Index))
+            {
                 continue;
+            }
 
             var roadNodeIndex = node.Links[0];
             if (!nodesByIndex.TryGetValue(roadNodeIndex, out var roadNode)
@@ -98,7 +100,9 @@ internal static class PsxPlacedTrafficResolver
             }
 
             if (trafficSource == null)
+            {
                 continue;
+            }
 
             placements.Add(new PsxPlacedTrafficPlacement(
                 node.Index,
@@ -149,7 +153,9 @@ internal static class PsxPlacedTrafficResolver
     private static bool HasOnePulseSend(List<TrgCommand>? commands)
     {
         if (commands == null)
+        {
             return false;
+        }
 
         bool? sendsOnePulse = null;
         foreach (var command in commands)
@@ -174,7 +180,10 @@ internal static class PsxPlacedTrafficResolver
     {
         var result = new Dictionary<int, TrgNode>(nodes.Count);
         foreach (var node in nodes)
+        {
             result.TryAdd(node.Index, node);
+        }
+
         return result;
     }
 
@@ -183,7 +192,9 @@ internal static class PsxPlacedTrafficResolver
         int subType)
     {
         if (!TryGetPrimaryCompanionName(subType, out var companionName))
+        {
             return null;
+        }
 
         byte[]? bytes;
         try
@@ -212,7 +223,9 @@ internal static class PsxPlacedTrafficResolver
         }
 
         if (bytes == null)
+        {
             return null;
+        }
 
         try
         {
@@ -243,11 +256,15 @@ internal static class PsxPlacedTrafficResolver
                 [new PsxAnimationBankSelection(0, "anim_0")],
                 oneShot: false);
             if (decoded.Animations.Count != 1)
+            {
                 return null;
+            }
 
             var animation = decoded.Animations[0].Animation;
             if (animation.BoneCount != meshFile.Objects.Count)
+            {
                 return null;
+            }
 
             return new PsxPlacedTrafficSource(
                 companionName,
@@ -319,7 +336,9 @@ internal static class PsxPlacedTrafficResolver
         TrgPosition? nextRoadPosition)
     {
         if (nextRoadPosition is not { } next)
+        {
             return null;
+        }
 
         var direction = new Vector3(
             next.RawX - roadPosition.RawX,
@@ -327,7 +346,9 @@ internal static class PsxPlacedTrafficResolver
             next.RawZ - roadPosition.RawZ);
         var lengthSquared = direction.LengthSquared();
         if (lengthSquared <= 0f)
+        {
             return null;
+        }
 
         direction /= MathF.Sqrt(lengthSquared);
         var yaw = MathF.Atan2(-direction.X, -direction.Z);

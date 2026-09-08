@@ -26,7 +26,9 @@ public static class NgcColJsonExporter
         var json = Serialize(sourceFile, scene);
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         File.WriteAllText(outputPath, json);
     }

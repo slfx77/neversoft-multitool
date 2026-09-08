@@ -91,29 +91,44 @@ public static class GbaMusicCommand
         for (var i = 0; i < headers.Count; i++)
         {
             if (song >= 0 && i != song)
+            {
                 continue;
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             // GAX 2/3 store the requested rate per song. GAX 1.99 does not, so its
             // two THPS2 call-site values remain the generation-specific fallback.
             int requestedRate;
             if (headers[i].MixingRate > 0)
+            {
                 requestedRate = headers[i].MixingRate;
+            }
             else if (i == 0)
+            {
                 requestedRate = GaxRenderer.TitleRateHz;
+            }
             else
+            {
                 requestedRate = GaxRenderer.DefaultRateHz;
+            }
+
             var options = new GaxRenderer.Options { RequestedRateHz = requestedRate };
             var pcm = GaxRenderer.RenderSong(rom, headers[i], options, out var sampleRate);
             if (pcm.Length == 0)
+            {
                 continue;
+            }
+
             var path = Path.Combine(dir, $"song_{i:D2}.wav");
             WavWriter.WritePcm16(path, sampleRate, 1, pcm);
             rendered++;
             if (verbose)
+            {
                 AnsiConsole.MarkupLine(
                     $"  song_{i:D2}.wav  hdr 0x{headers[i].Address:X8}  {headers[i].ChannelCount} ch  "
                     + $"{headers[i].OrderLength} patterns  {headers[i].Layout}  "
                     + $"{pcm.Length / sampleRate}s @ {sampleRate} Hz");
+            }
         }
 
         AnsiConsole.MarkupLine($"Rendered [green]{rendered}[/] songs to [green]{Markup.Escape(dir)}[/]");

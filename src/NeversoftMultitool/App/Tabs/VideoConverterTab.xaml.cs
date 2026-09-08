@@ -101,7 +101,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
     {
         var path = await FolderPickerHelper.PickFolderAsync();
         if (path == null)
+        {
             return;
+        }
 
         _inputDir = path;
         InputPathText.Text = _inputDir;
@@ -117,7 +119,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
                 .ToList());
 
         foreach (var entry in entries)
+        {
             _items.Add(entry);
+        }
 
         UpdateUiState();
         StartBackgroundProbe();
@@ -126,12 +130,18 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _inputDir = Path.GetDirectoryName(path) ?? "";
         InputPathText.Text = path;
         if (_inputDir.Length > 0)
+        {
             DefaultOutputToInput(_inputDir);
+        }
+
         _previewController.ClearPreview();
         _items.Clear();
 
@@ -153,14 +163,20 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
             foreach (var archiveEntry in backend.Entries)
             {
                 var source = new ArchiveAssetSource(backend, archiveEntry);
-                if (!VideoConverterTabOperations.IsVideoFile(source)) continue;
+                if (!VideoConverterTabOperations.IsVideoFile(source))
+                {
+                    continue;
+                }
+
                 entries.Add(VideoConverterTabOperations.CreateEntryForArchiveEntry(backend, archiveEntry));
             }
 
             DispatcherQueue.TryEnqueue(() =>
             {
                 foreach (var entry in entries.OrderBy(en => en.RelativePath, StringComparer.OrdinalIgnoreCase))
+                {
                     _items.Add(entry);
+                }
 
                 MainWindow.Instance?.SetStatus(entries.Count == 0
                     ? $"{archiveName}: no video entries."
@@ -175,7 +191,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
     {
         var path = await FolderPickerHelper.PickFolderAsync();
         if (path == null)
+        {
             return;
+        }
 
         _outputDir = path;
         _outputManuallySet = true;
@@ -186,7 +204,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
     private void DefaultOutputToInput(string dir)
     {
         if (_outputManuallySet)
+        {
             return;
+        }
 
         _outputDir = dir;
         OutputPathText.Text = dir;
@@ -210,9 +230,14 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
             foreach (var entry in entries)
             {
                 if (token.IsCancellationRequested)
+                {
                     return;
+                }
+
                 if (entry.Source.FileSystemPath is not { } filePath)
+                {
                     continue;
+                }
 
                 var (duration, resolution) = VideoConverterTabOperations.ProbeFile(filePath);
                 DispatcherQueue.TryEnqueue(() =>
@@ -238,7 +263,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
     {
         var isChecked = CheckAllBox.IsChecked == true;
         foreach (var entry in _items)
+        {
             entry.IsChecked = isChecked;
+        }
     }
 
     private async void ConvertButton_Click(object sender, RoutedEventArgs e)
@@ -290,7 +317,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
         // Applying the persisted value at startup must not write it back.
         if (!_suppressVolumeEvents)
+        {
             _persistVolume?.Invoke();
+        }
     }
 
     private void VideoZoomCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -303,7 +332,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         // SelectedIndex="0" raises SelectionChanged during InitializeComponent,
         // before the later-declared elements (and the controller) exist.
         if (VideoScroller is null || VideoPlayer is null || _previewController is null)
+        {
             return;
+        }
 
         if (IsVideoActualSize && _previewController.NaturalVideoSize is { } size)
         {
@@ -333,7 +364,10 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
     private void VideoHost_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (!IsVideoActualSize) return;
+        if (!IsVideoActualSize)
+        {
+            return;
+        }
 
         _videoDragging = true;
         _videoDragStart = e.GetCurrentPoint(VideoScroller).Position;
@@ -345,7 +379,10 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
     private void VideoHost_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!_videoDragging) return;
+        if (!_videoDragging)
+        {
+            return;
+        }
 
         var pos = e.GetCurrentPoint(VideoScroller).Position;
         VideoScroller.ChangeView(
@@ -358,7 +395,11 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
     private void VideoHost_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (!_videoDragging) return;
+        if (!_videoDragging)
+        {
+            return;
+        }
+
         _videoDragging = false;
         VideoHost.ReleasePointerCaptures();
     }

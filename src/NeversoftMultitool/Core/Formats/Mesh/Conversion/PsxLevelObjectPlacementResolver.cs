@@ -51,7 +51,9 @@ internal static class PsxLevelObjectPlacementResolver
         PsxMeshFile objectBank)
     {
         if (!TryGetLevelStem(geometryFileName, out var levelStem))
+        {
             return EmptyPlacements;
+        }
 
         return Resolve(TryLoadTriggerCompanion(source, levelStem), objectBank);
     }
@@ -62,7 +64,9 @@ internal static class PsxLevelObjectPlacementResolver
         bool applyTriggerOverlay = true)
     {
         if (objectBank.Objects.Count == 0)
+        {
             return EmptyPlacements;
+        }
 
         // Base layer: every renderable bank object at its stored position.
         var placements = new Dictionary<int, List<PsxLevelObjectPlacement>>();
@@ -71,7 +75,9 @@ internal static class PsxLevelObjectPlacementResolver
         {
             var obj = objectBank.Objects[objectIndex];
             if (obj.MeshIndex >= objectBank.Meshes.Count)
+            {
                 continue;
+            }
 
             var worldPosition = PsxMeshSemantics.GetObjectOffset(objectBank, obj);
             bankWorldPositions[objectIndex] = worldPosition;
@@ -95,7 +101,9 @@ internal static class PsxLevelObjectPlacementResolver
         // level bounds at the same node scale. The applyTriggerOverlay flag is the
         // per-caller knob (see MeshCompanionResolver.PsxLevelCompanions).
         if (trg != null && applyTriggerOverlay)
+        {
             OverlayTriggerInstances(trg, objectBank, placements, bankWorldPositions);
+        }
 
         return placements.ToDictionary(
             static pair => pair.Key,
@@ -146,16 +154,22 @@ internal static class PsxLevelObjectPlacementResolver
         foreach (var node in trg.Nodes)
         {
             if (node is not { SubType: PlatformSubType, Script: not null })
+            {
                 continue;
+            }
 
             var facts = AnalyzePlatformScript(node.Script);
             if (!facts.HasWhatIfConditional || facts.SelectedChecksum == 0)
+            {
                 continue;
+            }
 
             var displayOffByDefault = facts.HasUnconditionalDisplayOff
                                       && !facts.HasDisplayOnOutsideWhatIf;
             if (facts.SelectedUnderWhatIf || displayOffByDefault)
+            {
                 (gated ??= []).Add(node.Index);
+            }
         }
 
         return gated ?? EmptyNodeIndices;
@@ -175,11 +189,15 @@ internal static class PsxLevelObjectPlacementResolver
             {
                 triggerBytes = source.TryReadCompanion(companionName);
                 if (triggerBytes != null)
+                {
                     break;
+                }
             }
 
             if (triggerBytes == null)
+            {
                 return null;
+            }
 
             using var stream = new MemoryStream(triggerBytes, false);
             using var reader = new BinaryReader(stream);
@@ -212,8 +230,10 @@ internal static class PsxLevelObjectPlacementResolver
     {
         var nativePosition = GetNodeWorldPosition(position, translationDivisor);
         if (terrain != null && pickupHoverWorldUnits is { } hover)
+        {
             nativePosition = PsxGroundSnap.SnapPickupToGround(
                 terrain, nativePosition, translationDivisor, hover);
+        }
 
         return Matrix4x4.CreateTranslation(PsxMeshSemantics.ToGltfPosition(nativePosition));
     }
@@ -242,7 +262,9 @@ internal static class PsxLevelObjectPlacementResolver
         {
             var meshIndex = objectBank.Objects[objectIndex].MeshIndex;
             if (meshIndex >= objectBank.MeshNameHashes.Length)
+            {
                 continue;
+            }
 
             var hash = objectBank.MeshNameHashes[meshIndex];
             if (!objectIndicesByHash.TryGetValue(hash, out var indices))
@@ -261,7 +283,9 @@ internal static class PsxLevelObjectPlacementResolver
             if (node.AlternateModelChecksums != null)
             {
                 foreach (var alternate in node.AlternateModelChecksums)
+                {
                     alternateStateChecksums.Add(alternate);
+                }
             }
 
             var checksum = GetNodeModelChecksum(node);
@@ -296,14 +320,21 @@ internal static class PsxLevelObjectPlacementResolver
                 var bankSlot = objectPlacements.FindIndex(static placement =>
                     placement.TriggerNodeIndex == BankInstanceNodeIndex);
                 if (bankSlot >= 0)
+                {
                     objectPlacements[bankSlot] = nodePlacement;
+                }
                 else
+                {
                     objectPlacements.Add(nodePlacement);
+                }
+
                 continue;
             }
 
             if (!placements.TryGetValue(objectIndices[0], out var rePlacements))
+            {
                 continue;
+            }
 
             rePlacements.Add(nodePlacement);
         }
@@ -335,11 +366,15 @@ internal static class PsxLevelObjectPlacementResolver
             foreach (var objectIndex in objectIndices)
             {
                 if (!placements.TryGetValue(objectIndex, out var objectPlacements))
+                {
                     continue;
+                }
 
                 objectPlacements.RemoveAll(static placement => placement.TriggerNodeIndex == BankInstanceNodeIndex);
                 if (objectPlacements.Count == 0)
+                {
                     placements.Remove(objectIndex);
+                }
             }
         }
     }
@@ -354,7 +389,9 @@ internal static class PsxLevelObjectPlacementResolver
     private static uint GetNodeModelChecksum(TrgNode node)
     {
         if (node is { SubType: PlatformSubType, Script: not null })
+        {
             return FindAuthoredDefaultChecksum(node.Script);
+        }
 
         return node.ModelChecksum ?? 0;
     }
@@ -364,7 +401,9 @@ internal static class PsxLevelObjectPlacementResolver
         float translationDivisor)
     {
         if (!float.IsFinite(translationDivisor) || translationDivisor <= 0f)
+        {
             translationDivisor = 1f;
+        }
 
         return new Vector3(
             position.RawX / translationDivisor,
@@ -419,7 +458,10 @@ internal static class PsxLevelObjectPlacementResolver
             case string text:
                 var span = text.AsSpan();
                 if (span.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                {
                     span = span[2..];
+                }
+
                 return uint.TryParse(
                     span,
                     NumberStyles.AllowHexSpecifier,
@@ -479,7 +521,10 @@ internal static class PsxLevelObjectPlacementResolver
                     if (openers.Count > 0)
                     {
                         if (openers[^1] == WhatIfConditionalOpcode)
+                        {
                             whatIfOpenCount--;
+                        }
+
                         openers.RemoveAt(openers.Count - 1);
                     }
 
@@ -502,12 +547,16 @@ internal static class PsxLevelObjectPlacementResolver
             if (openers.Count == 0)
             {
                 if (unconditionalChecksum == 0)
+                {
                     unconditionalChecksum = checksum;
+                }
             }
             else if (whatIfOpenCount == 0)
             {
                 if (defaultConditionalChecksum == 0)
+                {
                     defaultConditionalChecksum = checksum;
+                }
             }
             else if (whatIfChecksum == 0)
             {

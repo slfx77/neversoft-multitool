@@ -63,11 +63,16 @@ public sealed class GbcThps2SpriteSequencer
         token.ThrowIfCancellationRequested();
         bounds ??= new ExecutionBounds();
         if (bounds.MaxCommands is < 1 or > 4096 || bounds.MaxSourceRecordBytes is < 1 or > 16384)
+        {
             throw new ArgumentOutOfRangeException(nameof(bounds));
+        }
         // The original caller skips phase0; do not call its interpreter on a
         // stopped object, or manufacture a continuation from the retained PC.
         if (_state[18] is not (1 or 2))
+        {
             throw new InvalidDataException("A native THPS2 script call requires initialized phase1 or active phase2");
+        }
+
         var state = (byte[])_state.Clone();
         var ordinal = _ordinal;
         var visits = new List<CommandVisit>();
@@ -76,7 +81,10 @@ public sealed class GbcThps2SpriteSequencer
         {
             var selector = state[19];
             if (selector >= _catalog.ScriptRoots.Count || _catalog.ScriptRoots[selector].IsNull)
+            {
                 throw new InvalidDataException("THPS2 script selector has no source-owned program");
+            }
+
             Consume(2);
             state[18] = 2;
             Put(state, 19, _catalog.ScriptRoots[selector].Address);
@@ -88,9 +96,15 @@ public sealed class GbcThps2SpriteSequencer
         {
             token.ThrowIfCancellationRequested();
             if (visits.Count >= bounds.MaxCommands)
+            {
                 throw new InvalidDataException("THPS2 sprite call exceeds its command budget");
+            }
+
             if (!_commands.TryGetValue(pc, out var command))
+            {
                 throw new InvalidDataException("THPS2 sprite PC is not a registered source command");
+            }
+
             var raw = command.Bytes;
             Consume(raw.Length);
             var current = pc;
@@ -131,8 +145,15 @@ public sealed class GbcThps2SpriteSequencer
                     break;
                 case 0x22:
                 case 0x48:
-                    if (raw[0] == 0x48) state[33] = unchecked((byte)(state[4] - 1));
-                    if (raw[1] == 0xFF) state[28] = 0;
+                    if (raw[0] == 0x48)
+                    {
+                        state[33] = unchecked((byte)(state[4] - 1));
+                    }
+
+                    if (raw[1] == 0xFF)
+                    {
+                        state[28] = 0;
+                    }
                     else
                     {
                         state[27] = raw[1];
@@ -141,7 +162,10 @@ public sealed class GbcThps2SpriteSequencer
 
                     break;
                 case 0x2E:
-                    if (state[40] == raw[1]) outcome = "sameRequestFastPath";
+                    if (state[40] == raw[1])
+                    {
+                        outcome = "sameRequestFastPath";
+                    }
                     else if ((state[39] & 3) != 0)
                     {
                         Put(state, 19, current);
@@ -165,7 +189,10 @@ public sealed class GbcThps2SpriteSequencer
                         Put(state, 19, current);
                         outcome = reason = "artBusy";
                     }
-                    else state[41] = raw[1];
+                    else
+                    {
+                        state[41] = raw[1];
+                    }
 
                     break;
                 default:
@@ -173,9 +200,16 @@ public sealed class GbcThps2SpriteSequencer
             }
 
             if (ordinal == ulong.MaxValue)
+            {
                 throw new InvalidDataException("THPS2 sprite command ordinal overflow");
+            }
+
             visits.Add(new CommandVisit(ordinal++, current, raw[0], command.Source.Name, outcome, sound));
-            if (reason is null) continue;
+            if (reason is null)
+            {
+                continue;
+            }
+
             token.ThrowIfCancellationRequested();
             _state = state;
             _ordinal = ordinal;
@@ -187,7 +221,10 @@ public sealed class GbcThps2SpriteSequencer
             // Budget complete visited source records, including retained wait
             // operands; this count is not a hardware memory-read trace.
             if (count > bounds.MaxSourceRecordBytes - reads)
+            {
                 throw new InvalidDataException("THPS2 sprite call exceeds its source-byte budget");
+            }
+
             reads += count;
         }
     }
@@ -195,7 +232,10 @@ public sealed class GbcThps2SpriteSequencer
     private static byte[] CopyState(ReadOnlySpan<byte> state)
     {
         if (state.Length != NativeContractBytes)
+        {
             throw new ArgumentException("THPS2 sprite state requires all43 object/art-contract bytes", nameof(state));
+        }
+
         return state.ToArray();
     }
 

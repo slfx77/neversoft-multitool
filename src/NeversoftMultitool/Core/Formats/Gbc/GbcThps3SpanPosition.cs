@@ -40,10 +40,16 @@ public sealed class GbcThps3SpanPosition
     {
         token.ThrowIfCancellationRequested();
         if (rom.Length != SupportedRomBytes)
+        {
             throw new InvalidDataException("THPS3 span math requires the verified 1 MiB cartridge");
+        }
+
         var snapshot = rom.ToArray();
         if (Hash(snapshot) != SupportedSha256)
+        {
             throw new InvalidDataException("Unsupported THPS3 span-math cartridge hash");
+        }
+
         token.ThrowIfCancellationRequested();
         return new GbcThps3SpanPosition(snapshot);
     }
@@ -69,8 +75,15 @@ public sealed class GbcThps3SpanPosition
     {
         token.ThrowIfCancellationRequested();
         if (span is not (32 or 48 or 72))
+        {
             throw new ArgumentOutOfRangeException(nameof(span), "Span must belong to an authored larger-class family");
-        if (orientation > 1) throw new ArgumentOutOfRangeException(nameof(orientation));
+        }
+
+        if (orientation > 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(orientation));
+        }
+
         var dx = unchecked((ushort)(worldX - anchorX));
         var dy = unchecked((ushort)(worldY - 13 - anchorY));
         var negativeX = (dx & 0x8000) != 0;
@@ -96,8 +109,14 @@ public sealed class GbcThps3SpanPosition
         Source? source = null;
         byte? value = null;
         ushort angle;
-        if (x == 0) angle = 512;
-        else if (y == 0) angle = (ushort)(negativeX ? 768 : 256);
+        if (x == 0)
+        {
+            angle = 512;
+        }
+        else if (y == 0)
+        {
+            angle = (ushort)(negativeX ? 768 : 256);
+        }
         else
         {
             var offset = (x - 1) * 128 + y - 1;
@@ -119,8 +138,11 @@ public sealed class GbcThps3SpanPosition
     {
         token.ThrowIfCancellationRequested();
         if (anchor != GbcThps3Collision.ReconstructAnchor(anchor.Class, anchor.InputX, anchor.InputY))
+        {
             throw new ArgumentException("Anchor fields differ from the original class/local reconstruction",
                 nameof(anchor));
+        }
+
         return Evaluate(worldX, worldY, anchor.BC, anchor.DE, anchor.Span, anchor.Orientation, token);
     }
 

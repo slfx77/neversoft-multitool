@@ -17,13 +17,21 @@ public sealed partial class ThawGraphFile
                 case 11:
                 case 21:
                     var count = Count(Compact(), "short array");
-                    if (node.Type == 11) count = Count(checked(count * 8), "glyph short array");
+                    if (node.Type == 11)
+                    {
+                        count = Count(checked(count * 8), "glyph short array");
+                    }
+
                     ReserveIntegers(count);
                     node.IntegerValues = Enumerable.Range(0, count).Select(_ => (int)Compact()).ToArray();
                     break;
                 case 9:
                     var length = Count(Compact(), "font lookup allocation");
-                    if (length == 0) throw Invalid("Font lookup allocation is empty");
+                    if (length == 0)
+                    {
+                        throw Invalid("Font lookup allocation is empty");
+                    }
+
                     ReserveIntegers(length);
                     node.IntegerValues = new int[length];
                     node.IntegerValues[0] = Compact(); // Remaining native short[] elements start at zero.
@@ -83,7 +91,11 @@ public sealed partial class ThawGraphFile
                     Boolean("k.d");
                     Int("k.f");
                     var events = Count(Short("k.count"), "event list");
-                    for (var index = 0; index < events; index++) Reference($"k.c[{index}]", -1);
+                    for (var index = 0; index < events; index++)
+                    {
+                        Reference($"k.c[{index}]", -1);
+                    }
+
                     break;
                 case 20:
                     Reference("e.b", -1);
@@ -99,7 +111,11 @@ public sealed partial class ThawGraphFile
 
             void Add(ThawGraphNativeField field)
             {
-                if (++_nativeFields > MaximumNodes) throw Invalid("Native field budget exceeded");
+                if (++_nativeFields > MaximumNodes)
+                {
+                    throw Invalid("Native field budget exceeded");
+                }
+
                 fields.Add(field);
             }
 
@@ -156,7 +172,10 @@ public sealed partial class ThawGraphFile
                 Boolean("h.h");
                 SignedByte("h.by");
                 var children = Count(Short("h.childCount"), "container children");
-                for (var index = 0; index < children; index++) Reference($"h.children[{index}]", -58);
+                for (var index = 0; index < children; index++)
+                {
+                    Reference($"h.children[{index}]", -58);
+                }
             }
 
             void ImageObject()
@@ -179,7 +198,10 @@ public sealed partial class ThawGraphFile
                 Boolean("h.q");
                 Boolean("h.bJ");
                 var children = Count(Int("h.ag"), "overlay children");
-                for (var index = 0; index < children; index++) Reference($"h.ba[{index}]", -58);
+                for (var index = 0; index < children; index++)
+                {
+                    Reference($"h.ba[{index}]", -58);
+                }
             }
         }
     }

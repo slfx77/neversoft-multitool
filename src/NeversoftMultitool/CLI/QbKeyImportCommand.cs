@@ -67,9 +67,13 @@ internal static class QbKeyImportCommand
         {
             var hash = QbKey.Hash(name);
             if (QbKey.TryResolve(hash) != null)
+            {
                 knownCount++;
+            }
             else
+            {
                 newMappings.TryAdd(hash, name);
+            }
         }
 
         AnsiConsole.MarkupLine(
@@ -93,7 +97,10 @@ internal static class QbKeyImportCommand
         {
             var allMappings = new Dictionary<string, uint>();
             foreach (var name in names)
+            {
                 allMappings.TryAdd(name, QbKey.Hash(name));
+            }
+
             QbKeyCrossRefCommand.ExportMappings(export, allMappings, null);
         }
 
@@ -111,9 +118,14 @@ internal static class QbKeyImportCommand
         {
             var hash = QbKey.Hash(name);
             if (textureHashes.Contains(hash))
+            {
                 textureMatches.Add((name, hash));
+            }
+
             if (meshHashes.Contains(hash))
+            {
                 meshMatches.Add((name, hash));
+            }
         }
 
         AnsiConsole.MarkupLine(
@@ -127,7 +139,10 @@ internal static class QbKeyImportCommand
 
     private static void DisplayImportMatchTable(string pool, List<(string Name, uint Hash)> matches)
     {
-        if (matches.Count == 0) return;
+        if (matches.Count == 0)
+        {
+            return;
+        }
 
         AnsiConsole.WriteLine();
         AnsiConsole.MarkupLine($"[bold]{pool} Matches ({matches.Count}):[/]");

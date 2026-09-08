@@ -105,9 +105,14 @@ public sealed record N64SoundToolsBank(
                 $"PTR descriptor pointer {i}");
             Require(offset % 16 == 0, $"PTR descriptor {i} is not 16-byte aligned");
             if (i == 0)
+            {
                 Require(offset == PointerHeaderSize, "PTR first descriptor does not start at 0x30");
+            }
             else
+            {
                 Require(offset > descriptorOffsets[i - 1], "PTR descriptor pointers are not strictly ascending");
+            }
+
             descriptorOffsets[i] = offset;
         }
 
@@ -271,7 +276,10 @@ public sealed record N64SoundToolsBank(
         foreach (var wave in waves)
         {
             if (wave.Loop is not { } loop)
+            {
                 continue;
+            }
+
             var capacity = (long)(wave.WaveLength / 9) * 16;
             Require(loop.Start < loop.End,
                 $"PTR descriptor {wave.Index} loop range is empty or reversed");
@@ -295,7 +303,9 @@ public sealed record N64SoundToolsBank(
                 $"PTR descriptor {i} wave length is not a whole number of 9-byte ADPCM frames");
             var end = (long)wave.WaveBase + wave.WaveLength;
             if (i + 1 < waves.Count)
+            {
                 expectedBase = Align16(end);
+            }
         }
     }
 
@@ -369,7 +379,9 @@ public sealed record N64SoundToolsBank(
         foreach (var value in data)
         {
             if (value != 0)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -378,6 +390,8 @@ public sealed record N64SoundToolsBank(
     private static void Require(bool condition, string message)
     {
         if (!condition)
+        {
             throw new InvalidDataException(message);
+        }
     }
 }

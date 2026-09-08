@@ -26,7 +26,9 @@ internal static class ThawPs2ReplayVertexDecoder
         float positionScale = DefaultPositionScale)
     {
         if (count <= 0 || positionUnpack is null)
+        {
             return [];
+        }
 
         var sources = new ReplayVertexSource[count];
         for (var i = 0; i < count; i++)
@@ -107,7 +109,9 @@ internal static class ThawPs2ReplayVertexDecoder
         float positionScale = DefaultPositionScale)
     {
         if (count <= 0)
+        {
             return [];
+        }
 
         var sources = new ReplayVertexSource[count];
         for (var i = 0; i < count; i++)
@@ -188,14 +192,18 @@ internal static class ThawPs2ReplayVertexDecoder
     internal static ReplayEmittedVertex[] BuildEmittedVertices(IReadOnlyList<ReplayVertexSource> vertexSources)
     {
         if (vertexSources.Count == 0)
+        {
             return [];
+        }
 
         var emitted = new List<ReplayEmittedVertex>(vertexSources.Count * 2);
         for (var i = 0; i < vertexSources.Count; i++)
         {
             var source = vertexSources[i];
             if (!source.HasUv)
+            {
                 continue;
+            }
 
             emitted.Add(new ReplayEmittedVertex
             {

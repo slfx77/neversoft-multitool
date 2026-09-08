@@ -29,16 +29,28 @@ public static class GbcTextureOutput
         var paths = catalog.Entries.Select(entry =>
             ArchiveExtractionPath.GetContainedPath(directory, entry.RelativePngPath, "GBC images")).ToArray();
         if (paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Length)
+        {
             throw new InvalidDataException("Duplicate GBC image output");
+        }
+
         foreach (var path in paths)
         {
             token.ThrowIfCancellationRequested();
             for (var parent = Path.GetDirectoryName(Path.GetFullPath(path));
                  parent != null;
                  parent = Path.GetDirectoryName(parent))
+            {
                 if (File.Exists(parent))
+                {
                     throw new InvalidDataException("GBC image output parent is a file");
-            if (Directory.Exists(path)) throw new InvalidDataException("GBC image output file is a directory");
+                }
+            }
+
+            if (Directory.Exists(path))
+            {
+                throw new InvalidDataException("GBC image output file is a directory");
+            }
+
             sources.RejectAliases(path);
         }
 
@@ -51,7 +63,11 @@ public static class GbcTextureOutput
             using var stream = new MemoryStream();
             image.SaveAsPng(stream);
             total += stream.Length;
-            if (total > MaximumPngBytes) throw new InvalidDataException("GBC image PNG batch exceeds 32 MiB");
+            if (total > MaximumPngBytes)
+            {
+                throw new InvalidDataException("GBC image PNG batch exceeds 32 MiB");
+            }
+
             encoded[index] = stream.ToArray();
         }
 

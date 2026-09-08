@@ -51,31 +51,43 @@ public sealed class SwavFile
     public static SwavFile Parse(ReadOnlySpan<byte> data)
     {
         if (!IsSwav(data))
+        {
             throw new InvalidDataException("Not a SWAV wave (missing the SWAV magic).");
+        }
 
         var headerSize = BinaryPrimitives.ReadUInt16LittleEndian(data[12..]);
         if (headerSize < FileHeaderSize || headerSize + 8 > data.Length)
+        {
             throw new InvalidDataException($"SWAV header size {headerSize} is outside the file.");
+        }
 
         var block = data[headerSize..];
         if (!block[..4].SequenceEqual("DATA"u8))
+        {
             throw new InvalidDataException("SWAV is missing its DATA block.");
+        }
 
         var blockSize = BinaryPrimitives.ReadUInt32LittleEndian(block[4..]);
         if (blockSize < 8 + WaveInfoSize || headerSize + blockSize > (uint)data.Length)
+        {
             throw new InvalidDataException($"SWAV DATA block size {blockSize} is outside the file.");
+        }
 
         var info = block[8..];
         var waveType = (NitroWaveType)info[0];
         if (waveType is not (NitroWaveType.Pcm8 or NitroWaveType.Pcm16 or NitroWaveType.Adpcm))
+        {
             throw new InvalidDataException($"SWAV wave type {info[0]} is not one of PCM8/PCM16/ADPCM.");
+        }
 
         var loops = info[1] != 0;
         var sampleRate = BinaryPrimitives.ReadUInt16LittleEndian(info[2..]);
         var loopStart = BinaryPrimitives.ReadUInt16LittleEndian(info[6..]);
         var loopLength = BinaryPrimitives.ReadUInt32LittleEndian(info[8..]);
         if (sampleRate == 0)
+        {
             throw new InvalidDataException("SWAV declares a zero sample rate.");
+        }
 
         var payload = block[(8 + WaveInfoSize)..(int)blockSize];
 
@@ -107,16 +119,22 @@ public sealed class SwavFile
             {
                 var samples = new short[payload.Length];
                 for (var i = 0; i < payload.Length; i++)
-                    samples[i] = (short)((sbyte)payload[i] << 8);
-                return samples;
+                    {
+                        samples[i] = (short)((sbyte)payload[i] << 8);
+                    }
+
+                    return samples;
             }
 
             case NitroWaveType.Pcm16:
             {
                 var samples = new short[payload.Length / 2];
                 for (var i = 0; i < samples.Length; i++)
-                    samples[i] = BinaryPrimitives.ReadInt16LittleEndian(payload[(i * 2)..]);
-                return samples;
+                    {
+                        samples[i] = BinaryPrimitives.ReadInt16LittleEndian(payload[(i * 2)..]);
+                    }
+
+                    return samples;
             }
 
             default:

@@ -29,7 +29,9 @@ internal static class SkaNextGenParser
     {
         probe = null;
         if (!TryReadLayout(data, out var layout))
+        {
             return false;
+        }
 
         probe = new SkaProbeResult(layout.Duration, layout.NumBones);
         return true;
@@ -50,7 +52,9 @@ internal static class SkaNextGenParser
     internal static SkaAnimation Parse(ReadOnlySpan<byte> data, SkaCompressTable? compressTable)
     {
         if (!TryReadLayout(data, out var layout))
+        {
             throw new InvalidDataException("Next-gen SKA: invalid wrapper, header, or section table");
+        }
 
         var qSizes = ReadTrackSizes(data, layout.QSizesOffset, layout.NumBones);
         var tSizes = ReadTrackSizes(data, layout.TSizesOffset, layout.NumBones);
@@ -159,7 +163,9 @@ internal static class SkaNextGenParser
             if ((header & 0x4000) == 0)
             {
                 if (!hiResTimestamp)
+                {
                     timestamp = header & 0x7FFF;
+                }
 
                 if (compact)
                 {
@@ -181,7 +187,9 @@ internal static class SkaNextGenParser
             else if ((header & 0x3800) == 0)
             {
                 if (!hiResTimestamp)
+                {
                     timestamp = header & 0x07FF;
+                }
 
                 EnsureTrackBytes(offset, end, 1, "Q lookup index");
                 var index = data[offset++];
@@ -198,7 +206,9 @@ internal static class SkaNextGenParser
             else
             {
                 if (!hiResTimestamp)
+                {
                     timestamp = header & 0x07FF;
+                }
 
                 x = ReadQComponent(
                     data, ref offset, end, (header & 0x2000) != 0,
@@ -233,7 +243,10 @@ internal static class SkaNextGenParser
         }
 
         if (offset != end)
+        {
             throw new InvalidDataException("Next-gen SKA Q track did not consume its size-table entry");
+        }
+
         return keys.ToArray();
     }
 
@@ -286,7 +299,9 @@ internal static class SkaNextGenParser
     {
         ValidateTrackRange(data.Length, offset, end, "T");
         if (headerSize == PgHeaderSize)
+        {
             return DecodePgTTrack(data, ref offset, end);
+        }
 
         var keys = new List<SkaTranslationKey>();
 
@@ -330,7 +345,10 @@ internal static class SkaNextGenParser
                 var y = ReadF32(data, offset + 4);
                 var z = ReadF32(data, offset + 8);
                 if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+                {
                     throw new InvalidDataException("Next-gen SKA T key contains a non-finite component");
+                }
+
                 translation = new Vector3(x, y, z);
                 offset += 12;
             }
@@ -339,7 +357,10 @@ internal static class SkaNextGenParser
         }
 
         if (offset != end)
+        {
             throw new InvalidDataException("Next-gen SKA T track did not consume its size-table entry");
+        }
+
         return keys.ToArray();
     }
 
@@ -392,7 +413,10 @@ internal static class SkaNextGenParser
             var y = ReadF32(data, offset + 8);
             var z = ReadF32(data, offset + 12);
             if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+            {
                 throw new InvalidDataException("Next-gen PG SKA T key contains a non-finite component");
+            }
+
             keys[keyIndex] = new SkaTranslationKey(timestamp / 60f, new Vector3(x, y, z));
         }
 
@@ -406,7 +430,9 @@ internal static class SkaNextGenParser
         int[] tSizes)
     {
         if ((layout.Flags & FlagSingleFrameVectors) != 0)
+        {
             return ParseSingleFramePlatformTracks(data, layout, qSizes, tSizes);
+        }
 
         var tracks = new SkaBoneTrack[layout.NumBones];
         var qOffset = layout.QDataOffset;
@@ -430,7 +456,10 @@ internal static class SkaNextGenParser
                 var y = ReadF32(data, qOffset + 8);
                 var z = ReadF32(data, qOffset + 12);
                 if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+                {
                     throw new InvalidDataException("Next-gen SKA platform Q key contains a non-finite component");
+                }
+
                 rotations[keyIndex] = new SkaRotationKey(
                     (timestamp & 0x7FFF) / 60f,
                     SkaFile.ReconstructQuat(
@@ -445,7 +474,10 @@ internal static class SkaNextGenParser
                 var y = ReadF32(data, tOffset + 8);
                 var z = ReadF32(data, tOffset + 12);
                 if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+                {
                     throw new InvalidDataException("Next-gen SKA platform T key contains a non-finite component");
+                }
+
                 translations[keyIndex] = new SkaTranslationKey(
                     (timestamp & 0x7FFF) / 60f,
                     new Vector3(x, y, z));
@@ -546,7 +578,9 @@ internal static class SkaNextGenParser
         {
             var namesEnd = offset + 4L * layout.NumBones;
             if (namesEnd > data.Length)
+            {
                 throw new InvalidDataException("Next-gen SKA bone-name table overruns file");
+            }
 
             for (var bone = 0; bone < tracks.Length; bone++, offset += 4)
             {
@@ -567,8 +601,11 @@ internal static class SkaNextGenParser
             EnsureFileBytes(data.Length, offset, 4, "partial-animation bone count");
             var originalBoneCount = ReadU32(data, offset);
             if (originalBoneCount == 0 || originalBoneCount > 4096)
+            {
                 throw new InvalidDataException(
                     $"Next-gen SKA partial animation has implausible original bone count {originalBoneCount}");
+            }
+
             offset += 4;
 
             var maskWords = checked((int)((originalBoneCount + 31) / 32));
@@ -592,7 +629,10 @@ internal static class SkaNextGenParser
             var type = ReadU32(data, offset + 4);
             var size = ReadU32(data, offset + 8);
             if (size < 12 || (size & 3) != 0 || size > int.MaxValue)
+            {
                 throw new InvalidDataException($"Next-gen SKA custom key {i} has invalid size {size}");
+            }
+
             EnsureFileBytes(data.Length, offset, (int)size, $"custom key {i}");
             if ((type == 1 || type == 4) && size != 16)
             {
@@ -627,7 +667,10 @@ internal static class SkaNextGenParser
     {
         var sizes = new int[count];
         for (var i = 0; i < sizes.Length; i++)
+        {
             sizes[i] = ReadU16(data, offset + 2 * i);
+        }
+
         return sizes;
     }
 
@@ -635,7 +678,9 @@ internal static class SkaNextGenParser
     {
         layout = default;
         if (data.Length < WrapperSize + P8HeaderSize)
+        {
             return false;
+        }
 
         if (ReadU32(data, 0) != 0 ||
             ReadU32(data, 4) != MissingOffset ||
@@ -673,7 +718,9 @@ internal static class SkaNextGenParser
             for (var i = 0; i < 8; i++)
             {
                 if (!float.IsFinite(ReadF32(data, WrapperSize + 0x10 + 4 * i)))
+                {
                     return false;
+                }
             }
         }
 
@@ -692,11 +739,16 @@ internal static class SkaNextGenParser
 
         var duration = ReadF32(data, WrapperSize + 8);
         if (!float.IsFinite(duration) || duration < 0)
+        {
             return false;
+        }
 
         var numBones = data[WrapperSize + 0x0D];
         if (numBones == 0)
+        {
             return false;
+        }
+
         var numQKeys = ReadU16(data, WrapperSize + 0x0E);
         var countTail = WrapperSize + headerSize - 0x18;
         var numTKeys = ReadU16(data, countTail);
@@ -706,7 +758,9 @@ internal static class SkaNextGenParser
         if (numCustomKeys == 0)
         {
             if (customDataWord != MissingOffset)
+            {
                 return false;
+            }
         }
         else
         {
@@ -752,7 +806,9 @@ internal static class SkaNextGenParser
         }
 
         if (qBytes > tDataOffset - qDataOffset || tBytes > qSizesOffset - tDataOffset)
+        {
             return false;
+        }
 
         if (!IsAllZero(data.Slice(qDataOffset + (int)qBytes, tDataOffset - qDataOffset - (int)qBytes)) ||
             !IsAllZero(data.Slice(tDataOffset + (int)tBytes, qSizesOffset - tDataOffset - (int)tBytes)) ||
@@ -788,7 +844,10 @@ internal static class SkaNextGenParser
     {
         var aligned = checked((offset + alignment - 1) & ~(alignment - 1));
         if (aligned > data.Length)
+        {
             throw new InvalidDataException($"Next-gen SKA {context} overruns file");
+        }
+
         RequireZeroBytes(data, offset, aligned, context);
         return aligned;
     }
@@ -797,14 +856,21 @@ internal static class SkaNextGenParser
         ReadOnlySpan<byte> data, int start, int end, string context)
     {
         if (start < 0 || end < start || end > data.Length || !IsAllZero(data[start..end]))
+        {
             throw new InvalidDataException($"Next-gen SKA {context} is nonzero or out of bounds");
+        }
     }
 
     private static bool IsAllZero(ReadOnlySpan<byte> data)
     {
         foreach (var value in data)
+        {
             if (value != 0)
+            {
                 return false;
+            }
+        }
+
         return true;
     }
 
@@ -829,7 +895,9 @@ internal static class SkaNextGenParser
     private static void EnsureFileBytes(int dataLength, int offset, int count, string context)
     {
         if (offset < 0 || count < 0 || offset > dataLength - count)
+        {
             throw new InvalidDataException($"Next-gen SKA {context} overruns file");
+        }
     }
 
     private static ushort ReadU16(ReadOnlySpan<byte> data, int offset)

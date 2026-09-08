@@ -41,9 +41,14 @@ internal static class Ps2SkeletonDefaultPose
             {
                 var track = defaultAnim.BoneTracks[i];
                 if (track.RotationKeys.Length > 0)
+                {
                     rotation = Quaternion.Normalize(track.RotationKeys[0].Rotation);
+                }
+
                 if (track.TranslationKeys.Length > 0)
+                {
                     translation = track.TranslationKeys[0].Translation;
+                }
             }
 
             enriched[i] = new Ps2Bone

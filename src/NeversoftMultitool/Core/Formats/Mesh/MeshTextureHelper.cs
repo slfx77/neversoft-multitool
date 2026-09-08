@@ -19,7 +19,9 @@ internal static class MeshTextureHelper
     {
         var dirs = new List<string>();
         if (string.IsNullOrEmpty(texturePath))
+        {
             return dirs;
+        }
 
         // DDX extraction creates subdirectories matching DDM name (e.g. textures/skware/)
         if (!string.IsNullOrEmpty(ddmName))
@@ -27,16 +29,22 @@ internal static class MeshTextureHelper
             // DDX archive extraction nests: DDX/<name>/<name>/*.DDS
             var nestedDir = Path.Combine(texturePath, ddmName, ddmName);
             if (Directory.Exists(nestedDir))
+            {
                 dirs.Add(nestedDir);
+            }
 
             var subDir = Path.Combine(texturePath, ddmName);
             if (Directory.Exists(subDir))
+            {
                 dirs.Add(subDir);
+            }
         }
 
         // Also search the root texture directory
         if (Directory.Exists(texturePath))
+        {
             dirs.Add(texturePath);
+        }
 
         return dirs;
     }
@@ -47,19 +55,25 @@ internal static class MeshTextureHelper
     internal static Dictionary<string, byte[]>? LoadDdxTextures(string? ddxPath, string levelName)
     {
         if (string.IsNullOrEmpty(ddxPath) || !Directory.Exists(ddxPath))
+        {
             return null;
+        }
 
         var result = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
 
         // Try level DDX
         var levelDdx = FindCompanionFile(ddxPath, levelName, ".ddx");
         if (levelDdx != null)
+        {
             MergeDdxEntries(result, DdxArchive.ReadAllEntries(levelDdx));
+        }
 
         // Try objects DDX
         var objectsDdx = FindCompanionFile(ddxPath, levelName + "_o", ".ddx");
         if (objectsDdx != null)
+        {
             MergeDdxEntries(result, DdxArchive.ReadAllEntries(objectsDdx));
+        }
 
         return result.Count > 0 ? result : null;
     }
@@ -95,7 +109,9 @@ internal static class MeshTextureHelper
             var ddsFiles = Directory.GetFiles(dir, textureName + ".dds",
                 new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive });
             if (ddsFiles.Length > 0)
+            {
                 return DecodeDdsToPng(ddsFiles[0]);
+            }
         }
 
         return null;
@@ -115,7 +131,9 @@ internal static class MeshTextureHelper
                     for (var x = 0; x < row.Length; x++)
                     {
                         if (row[x].A >= 255)
+                        {
                             continue;
+                        }
 
                         hasAlpha = true;
                         break;
@@ -237,7 +255,9 @@ internal static class MeshTextureHelper
         var (hasMagenta, hasExistingAlpha) = ScanForColorKey(img);
 
         if (!hasMagenta)
+        {
             return (pngBytes, hasExistingAlpha);
+        }
 
         // Conversion pass: compute alpha from distance to magenta (255, 0, 255).
         // Manhattan distance: dist = (255 - R) + G + (255 - B).
@@ -255,9 +275,13 @@ internal static class MeshTextureHelper
                     alpha = Math.Min(alpha, pixel.A);
 
                     if (alpha == 0)
+                    {
                         pixel = new Rgba32(0, 0, 0, 0);
+                    }
                     else
+                    {
                         pixel = new Rgba32(pixel.R, pixel.G, pixel.B, (byte)alpha);
+                    }
                 }
             }
         });
@@ -281,7 +305,9 @@ internal static class MeshTextureHelper
         using var image = Image.Load<Rgba32>(pngBytes);
         using var mask = Image.Load<Rgba32>(maskImageBytes);
         if (image.Width != mask.Width || image.Height != mask.Height)
+        {
             return (pngBytes, false);
+        }
 
         var maskPixels = new Rgba32[mask.Width * mask.Height];
         mask.CopyPixelDataTo(maskPixels);
@@ -296,7 +322,9 @@ internal static class MeshTextureHelper
                 {
                     var key = maskRow[x];
                     if (key.R != 255 || key.G != 0 || key.B != 255)
+                    {
                         continue;
+                    }
 
                     row[x] = new Rgba32(0, 0, 0, 0);
                     applied = true;
@@ -305,7 +333,9 @@ internal static class MeshTextureHelper
         });
 
         if (!applied)
+        {
             return (pngBytes, false);
+        }
 
         using var ms = new MemoryStream();
         image.SaveAsPng(ms);
@@ -376,7 +406,9 @@ internal static class MeshTextureHelper
     private static void MergeDdxEntries(Dictionary<string, byte[]> target, Dictionary<string, byte[]> source)
     {
         foreach (var (name, bytes) in source)
+        {
             target.TryAdd(name, bytes);
+        }
     }
 
     /// <summary>

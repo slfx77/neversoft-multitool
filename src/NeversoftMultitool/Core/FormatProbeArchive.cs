@@ -95,7 +95,9 @@ internal static class FormatProbeArchive
         }
 
         if (bytesRead < CompressedPreHeaderSize)
+        {
             return FileTooSmall();
+        }
 
         var version = BinaryProbeReader.ReadUInt32(header, 4);
         return version switch
@@ -130,10 +132,14 @@ internal static class FormatProbeArchive
     private static FormatProbe.FormatProbeResult ProbePreArchive(string filePath)
     {
         if (!BinaryProbeReader.TryReadHeader(filePath, 8, out var header, out var bytesRead))
+        {
             return HeaderReadFailure();
+        }
 
         if (bytesRead < 8)
+        {
             return FileTooSmall();
+        }
 
         var version = BinaryProbeReader.ReadUInt32(header, 4);
         return version switch
@@ -147,10 +153,14 @@ internal static class FormatProbeArchive
     private static FormatProbe.FormatProbeResult ProbeBonArchive(string filePath)
     {
         if (!BinaryProbeReader.TryReadHeader(filePath, 8, out var header, out var bytesRead))
+        {
             return HeaderReadFailure();
+        }
 
         if (bytesRead < 8)
+        {
             return FileTooSmall();
+        }
 
         if (header[0] != (byte)'B' || header[1] != (byte)'o' || header[2] != (byte)'n' || header[3] != 0)
         {

@@ -181,7 +181,10 @@ internal static class Vid1MacroblockDecoder
                 var dcSize = Vid1IntraDc.DecodeSize(vlcReader, isLuma);
                 var dcValue = dcSize == 0 ? 0 : Vid1IntraDc.DecodeValue(vlcReader, dcSize);
                 if (dcSize > 8)
+                {
                     flagReader.SkipBits(1);
+                }
+
                 quant[0] = (short)dcValue;
                 startIndex = 1;
             }
@@ -206,9 +209,13 @@ internal static class Vid1MacroblockDecoder
             }
 
             if (useIntraDequant)
+            {
                 Vid1Dequant.DequantIntra(dequant, quant, ctx.CurrentQuantizer, dcScale, ctx.IntraMatrix);
+            }
             else
+            {
                 Vid1Dequant.DequantInter(dequant, quant, ctx.CurrentQuantizer, dcScale);
+            }
 
             Vid1Idct.Transform(dequant);
 
@@ -244,7 +251,9 @@ internal static class Vid1MacroblockDecoder
             effectiveBlockFlags);
 
         if (fieldPrediction)
+        {
             PredictFieldMotionMacroblock(ctx, mbX, mbY);
+        }
 
         var cbp = control.ControlWord & 0x3F;
         Span<short> quant = stackalloc short[64];
@@ -257,18 +266,28 @@ internal static class Vid1MacroblockDecoder
 
             var isCoded = (cbp & (1 << (5 - block))) != 0;
             if (isCoded)
+            {
                 Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, ZigzagScan, quant);
+            }
 
             if (ctx.UseIntraDequant)
+            {
                 Vid1Dequant.DequantInterResidual(dequant, quant, ctx.CurrentQuantizer, ctx.InterMatrix);
+            }
             else
+            {
                 Vid1Dequant.DequantInterResidual(dequant, quant, ctx.CurrentQuantizer);
+            }
 
             Vid1Idct.Transform(dequant);
             if (fieldPrediction)
+            {
                 AddResidualToWarpedBlock(ctx, dequant, mbX, mbY, block);
+            }
             else
+            {
                 WriteMotionBlockToPlane(ctx, dequant, mbX, mbY, block, control.MacroblockType);
+            }
         }
     }
 
@@ -286,7 +305,9 @@ internal static class Vid1MacroblockDecoder
 
         var cbp = control.ControlWord < 0 ? 0 : control.ControlWord & 0x3F;
         if (cbp == 0)
+        {
             return;
+        }
 
         Span<short> quant = stackalloc short[64];
         Span<short> dequant = stackalloc short[64];
@@ -294,16 +315,22 @@ internal static class Vid1MacroblockDecoder
         {
             var isCoded = (cbp & (1 << (5 - block))) != 0;
             if (!isCoded)
+            {
                 continue;
+            }
 
             quant.Clear();
             dequant.Clear();
             Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, ZigzagScan, quant);
 
             if (ctx.UseIntraDequant)
+            {
                 Vid1Dequant.DequantInterResidual(dequant, quant, ctx.CurrentQuantizer, ctx.InterMatrix);
+            }
             else
+            {
                 Vid1Dequant.DequantInterResidual(dequant, quant, ctx.CurrentQuantizer);
+            }
 
             Vid1Idct.Transform(dequant);
             AddResidualToWarpedBlock(ctx, dequant, mbX, mbY, block);
@@ -744,12 +771,25 @@ internal static class Vid1MacroblockDecoder
         var topRight = TryGetMotionPredictorCandidate(ctx, mbX, mbY, subBlock, 2, out var topRightX, out var topRightY);
 
         var count = 0;
-        if (left) count++;
-        if (top) count++;
-        if (topRight) count++;
+        if (left)
+        {
+            count++;
+        }
+
+        if (top)
+        {
+            count++;
+        }
+
+        if (topRight)
+        {
+            count++;
+        }
 
         if (count == 0)
+        {
             return;
+        }
 
         if (count == 1)
         {
@@ -884,7 +924,9 @@ internal static class Vid1MacroblockDecoder
         }
 
         if ((uint)candidateMbX >= (uint)ctx.MbCols || (uint)candidateMbY >= (uint)ctx.MbRows)
+        {
             return false;
+        }
 
         var candidateBase = GetMbStateOffset(ctx, candidateMbX, candidateMbY);
         if ((ctx.MbState[candidateBase + MbFlagsOffset] & 0x08) == 0)
@@ -916,15 +958,23 @@ internal static class Vid1MacroblockDecoder
 
         var mvX = predictorX + Vid1VlcDecoder.DecodeMvDelta(reader, fCode);
         if (mvX < min)
+        {
             mvX += wrap;
+        }
         else if (mvX > max)
+        {
             mvX -= wrap;
+        }
 
         var mvY = predictorY + Vid1VlcDecoder.DecodeMvDelta(reader, fCode);
         if (mvY < min)
+        {
             mvY += wrap;
+        }
         else if (mvY > max)
+        {
             mvY -= wrap;
+        }
 
         WriteInt32(state, offset, mvX);
         WriteInt32(state, offset + 4, mvY);
@@ -991,7 +1041,9 @@ internal static class Vid1MacroblockDecoder
     private static bool ShouldApplyA878Prediction(string predictionMode, bool isIntraMacroblock, int blockIndex)
     {
         if (!isIntraMacroblock)
+        {
             return false;
+        }
 
         return predictionMode switch
         {
@@ -1038,11 +1090,20 @@ internal static class Vid1MacroblockDecoder
     private static int Median3(int a, int b, int c)
     {
         if (a > b)
+        {
             (a, b) = (b, a);
+        }
+
         if (b > c)
+        {
             (b, c) = (c, b);
+        }
+
         if (a > b)
+        {
             (a, b) = (b, a);
+        }
+
         return b;
     }
 
@@ -1055,11 +1116,15 @@ internal static class Vid1MacroblockDecoder
     {
         var chromaX = mvX >> 1;
         if ((mvX & 3) != 0)
+        {
             chromaX |= 1;
+        }
 
         var chromaY = mvY >> 1;
         if ((mvY & 6) != 0)
+        {
             chromaY |= 2;
+        }
 
         return (chromaX, chromaY);
     }
@@ -1067,7 +1132,9 @@ internal static class Vid1MacroblockDecoder
     internal static int RoundFourMotionChroma(int value)
     {
         if (value == 0)
+        {
             return 0;
+        }
 
         var magnitude = Math.Abs(value);
         var rounded = FourMotionChromaMvRoundingTable[magnitude & 0xF] + (magnitude >> 4) * 2;
@@ -1088,14 +1155,34 @@ internal static class Vid1MacroblockDecoder
     {
         if (isLuma)
         {
-            if (qp is >= 1 and <= 4) return 8;
-            if (qp is >= 5 and <= 8) return 2 * qp;
-            if (qp is >= 9 and <= 24) return qp + 8;
+            if (qp is >= 1 and <= 4)
+            {
+                return 8;
+            }
+
+            if (qp is >= 5 and <= 8)
+            {
+                return 2 * qp;
+            }
+
+            if (qp is >= 9 and <= 24)
+            {
+                return qp + 8;
+            }
+
             return 2 * qp - 16;
         }
 
-        if (qp is >= 1 and <= 4) return 8;
-        if (qp is >= 5 and <= 24) return (qp + 13) / 2;
+        if (qp is >= 1 and <= 4)
+        {
+            return 8;
+        }
+
+        if (qp is >= 5 and <= 24)
+        {
+            return (qp + 13) / 2;
+        }
+
         return qp - 6;
     }
 }

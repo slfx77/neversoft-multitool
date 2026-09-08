@@ -18,29 +18,47 @@ public sealed class MascotCapsuleActionTable
     {
         token.ThrowIfCancellationRequested();
         if (data.Length is < 50 or > MaximumBytes || !data.StartsWith("MT\u0005\0"u8))
+        {
             throw Invalid("Expected a bounded MTRA v5 resource");
+        }
+
         var reader = new Reader(data, token);
         reader.Skip(4);
         var actionCount = reader.U16();
         var boneCount = reader.U16();
         if (actionCount is < 1 or > 256 || boneCount is < 1 or > 256)
+        {
             throw Invalid("Action or bone count exceeds the supported profile");
+        }
+
         var counts = new ushort[8];
-        for (var i = 0; i < counts.Length; i++) counts[i] = reader.U16();
+        for (var i = 0; i < counts.Length; i++)
+        {
+            counts[i] = reader.U16();
+        }
+
         var declaredSize = reader.U32();
         var actualCounts = new int[8];
         var actions = new Action[actionCount];
         for (var actionId = 0; actionId < actionCount; actionId++)
         {
             var frameCount = reader.U16();
-            if (frameCount == 0) throw Invalid("Action has no source frames");
+            if (frameCount == 0)
+            {
+                throw Invalid("Action has no source frames");
+            }
+
             var bones = new Bone[boneCount];
             for (var boneId = 0; boneId < boneCount; boneId++)
             {
                 token.ThrowIfCancellationRequested();
                 var offset = reader.Position;
                 var type = reader.U8();
-                if (type > 6) throw Invalid("Unsupported bone action type");
+                if (type > 6)
+                {
+                    throw Invalid("Unsupported bone action type");
+                }
+
                 actualCounts[type]++;
                 short[]? affine = null, constant = null;
                 short? constantRoll = null;
@@ -84,7 +102,10 @@ public sealed class MascotCapsuleActionTable
                 var frame = reader.U16();
                 var mask = reader.U32();
                 if (frame <= previous || frame > frameCount)
+                {
                     throw Invalid("Pattern frames are unordered or outside the action");
+                }
+
                 dynamic[index] = new PatternKey(frame, mask);
                 previous = frame;
             }
@@ -93,9 +114,15 @@ public sealed class MascotCapsuleActionTable
         }
 
         if (!counts.Select(value => (int)value).SequenceEqual(actualCounts))
+        {
             throw Invalid("Declared transform counts disagree with the action records");
+        }
+
         if (data.Length - reader.Position != 20)
+        {
             throw Invalid("Action records must end at the twenty-byte opaque footer");
+        }
+
         return new MascotCapsuleActionTable
         {
             BoneCount = boneCount, DeclaredDataSize = declaredSize,
@@ -109,8 +136,11 @@ public sealed class MascotCapsuleActionTable
     {
         if ((uint)actionIndex >= Actions.Length || !double.IsFinite(frame) || frame < 0 ||
             frame > Actions[actionIndex].FrameCount)
+        {
             throw new ArgumentOutOfRangeException(nameof(frame),
                 "Select an action and source frame within its inclusive range.");
+        }
+
         return Actions[actionIndex].Bones.Select(bone => EvaluateBone(bone, frame)).ToArray();
     }
 
@@ -118,10 +148,17 @@ public sealed class MascotCapsuleActionTable
     {
         if ((uint)actionIndex >= Actions.Length || !double.IsFinite(frame) || frame < 0 ||
             frame > Actions[actionIndex].FrameCount)
+        {
             throw new ArgumentOutOfRangeException(nameof(frame));
+        }
+
         foreach (var key in Actions[actionIndex].DynamicPatterns)
         {
-            if (key.Frame > Math.Floor(frame)) break;
+            if (key.Frame > Math.Floor(frame))
+            {
+                break;
+            }
+
             initialMask = key.Mask;
         }
 
@@ -138,11 +175,17 @@ public sealed class MascotCapsuleActionTable
                 m[2] / 4096f, m[6] / 4096f, m[10] / 4096f, 0, m[3], m[7], m[11], 1);
         }
 
-        if (bone.Type == 1) return Matrix4x4.Identity;
+        if (bone.Type == 1)
+        {
+            return Matrix4x4.Identity;
+        }
+
         var direction = Interpolate(bone.RotationAxis!, frame);
         Matrix4x4 rotation;
-        if (direction.X == 0 && direction.Y == 0)
+        if (direction.X.Equals(0f) && direction.Y.Equals(0f))
+        {
             rotation = direction.Z < 0 ? Matrix4x4.CreateScale(1, -1, -1) : Matrix4x4.Identity;
+        }
         else
         {
             // Acos(normalized Z) loses a small authored tilt when float32
@@ -156,7 +199,11 @@ public sealed class MascotCapsuleActionTable
 
         var roll = bone.Roll != null ? Interpolate(bone.Roll, frame).X : bone.RollConstant ?? 0;
         rotation = Matrix4x4.CreateRotationZ(roll * (MathF.PI / 2048)) * rotation;
-        if (bone.Scale != null) rotation = Matrix4x4.CreateScale(Interpolate(bone.Scale, frame) / 4096) * rotation;
+        if (bone.Scale != null)
+        {
+            rotation = Matrix4x4.CreateScale(Interpolate(bone.Scale, frame) / 4096) * rotation;
+        }
+
         var translation = bone.Translation != null ? Interpolate(bone.Translation, frame) :
             bone.TranslationConstant is { } c ? new Vector3(c[0], c[1], c[2]) : Vector3.Zero;
         rotation.Translation = translation;
@@ -171,14 +218,24 @@ public sealed class MascotCapsuleActionTable
                 key.Values.Length > 2 ? key.Values[2] : 0);
         }
 
-        if (frame >= keys[^1].Frame) return Value(keys[^1]);
+        if (frame >= keys[^1].Frame)
+        {
+            return Value(keys[^1]);
+        }
+
         var low = 0;
         var high = keys.Length - 1;
         while (low + 1 < high)
         {
             var middle = (low + high) / 2;
-            if (keys[middle].Frame <= frame) low = middle;
-            else high = middle;
+            if (keys[middle].Frame <= frame)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle;
+            }
         }
 
         var first = keys[low];
@@ -219,7 +276,10 @@ public sealed class MascotCapsuleActionTable
         {
             _token.ThrowIfCancellationRequested();
             // All typed fields must end before the retained footer.
-            if (count < 0 || count > _data.Length - 20 - Position) throw Invalid("Truncated action field");
+            if (count < 0 || count > _data.Length - 20 - Position)
+            {
+                throw Invalid("Truncated action field");
+            }
         }
 
         public void Skip(int count)
@@ -259,7 +319,11 @@ public sealed class MascotCapsuleActionTable
         {
             Require(checked(count * 2));
             var values = new short[count];
-            for (var i = 0; i < count; i++) values[i] = I16();
+            for (var i = 0; i < count; i++)
+            {
+                values[i] = I16();
+            }
+
             return values;
         }
 
@@ -267,7 +331,10 @@ public sealed class MascotCapsuleActionTable
         {
             var count = U16();
             if (count == 0 || (_keys += count) > 1_000_000)
+            {
                 throw Invalid("Empty animation track or key budget exceeded");
+            }
+
             Require(checked(count * (components + 1) * 2));
             var keys = new Key[count];
             var previous = -1;
@@ -275,7 +342,10 @@ public sealed class MascotCapsuleActionTable
             {
                 var frame = U16();
                 if (frame <= previous || frame > lastFrame || (i == 0 && frame != 0))
+                {
                     throw Invalid("Track keys must start at zero and increase within the inclusive action range");
+                }
+
                 keys[i] = new Key(frame, Shorts(components));
                 previous = frame;
             }

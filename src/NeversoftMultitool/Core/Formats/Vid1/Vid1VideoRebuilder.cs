@@ -29,7 +29,9 @@ internal static class Vid1VideoRebuilder
                 var arguments =
                     $"-y -f lavfi -i \"color=c=black:s={width}x{height}:r={fps}:d=1\" -an -c:v mpeg4 -q:v 2 -f m4v \"{tempPath}\"";
                 if (!Vid1VideoConverter.TryRunProcess(ffmpegPath, arguments, out _, out error))
+                {
                     return false;
+                }
 
                 var data = File.ReadAllBytes(tempPath);
                 var startCodeOffset = FindBytes(data, VopStartCode);
@@ -63,15 +65,21 @@ internal static class Vid1VideoRebuilder
         foreach (var frame in file.Frames)
         {
             if (frame.IsPartial || frame.CodedPayload.Length == 0)
+            {
                 continue;
+            }
 
             var plan = GetDeterministicFramePlan(file.Variant, frame);
             if (plan is null)
+            {
                 continue;
+            }
 
             var resolvedPlan = plan.Value;
             if (resolvedPlan.PayloadOffsetBytes >= frame.CodedPayload.Length)
+            {
                 continue;
+            }
 
             var payload = frame.CodedPayload.AsSpan(resolvedPlan.PayloadOffsetBytes).ToArray();
             var writer = new Vid1BitWriter();
@@ -122,7 +130,9 @@ internal static class Vid1VideoRebuilder
     private static Vid1DeterministicFramePlan SelectAtviPlan(Vid1VideoFrame frame)
     {
         if (frame.HasSpecialCallerGate)
+        {
             return new Vid1DeterministicFramePlan(500, 0);
+        }
 
         return SelectFallbackPlan(frame);
     }
@@ -151,15 +161,22 @@ internal static class Vid1VideoRebuilder
         writer.WriteFlag(true);
 
         if (vopType is 1 or 3)
+        {
             writer.WriteFlag(false);
+        }
 
         writer.WriteBits((uint)(intraDcThresholdIndex & 0x7), 3);
         writer.WriteBits((uint)Math.Clamp(quantizer, 1, 0x1F), 5);
 
         if (vopType is 1 or 2 or 3)
+        {
             writer.WriteBits((uint)Math.Clamp(forwardCode ?? 1, 1, 0x7), 3);
+        }
+
         if (vopType == 2)
+        {
             writer.WriteBits((uint)Math.Clamp(backwardCode ?? 1, 1, 0x7), 3);
+        }
 
         writer.AlignToNextByte();
     }
@@ -167,7 +184,9 @@ internal static class Vid1VideoRebuilder
     private static int FindBytes(byte[] haystack, byte[] needle)
     {
         if (needle.Length == 0 || haystack.Length < needle.Length)
+        {
             return -1;
+        }
 
         for (var i = 0; i <= haystack.Length - needle.Length; i++)
         {
@@ -175,14 +194,18 @@ internal static class Vid1VideoRebuilder
             for (var j = 0; j < needle.Length; j++)
             {
                 if (haystack[i + j] == needle[j])
+                {
                     continue;
+                }
 
                 found = false;
                 break;
             }
 
             if (found)
+            {
                 return i;
+            }
         }
 
         return -1;
@@ -197,7 +220,9 @@ internal static class Vid1VideoRebuilder
         public void WriteBits(uint value, int bitCount)
         {
             for (var bitIndex = bitCount - 1; bitIndex >= 0; bitIndex--)
+            {
                 _bits.Add((byte)((value >> bitIndex) & 1));
+            }
         }
 
         public void WriteFlag(bool value)
@@ -208,7 +233,9 @@ internal static class Vid1VideoRebuilder
         public void AlignToNextByte()
         {
             while ((_bits.Count & 7) != 0)
+            {
                 _bits.Add(0);
+            }
         }
 
         public byte[] ToBytes()
@@ -218,7 +245,9 @@ internal static class Vid1VideoRebuilder
             for (var index = 0; index < _bits.Count; index++)
             {
                 if (_bits[index] == 0)
+                {
                     continue;
+                }
 
                 output[index >> 3] |= (byte)(1 << (7 - (index & 7)));
             }

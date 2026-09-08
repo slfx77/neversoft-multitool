@@ -176,19 +176,26 @@ internal static class MdecTables
         {
             var totalBits = bits + 1; // +1 for sign bit
             var shift = VlcBits - totalBits;
-            if (shift < 0) continue;
+            if (shift < 0)
+            {
+                continue;
+            }
 
             var baseIndex = (int)(code << (shift + 1));
             var count = 1 << shift;
 
             // Sign = 0 -> positive level
             for (var i = 0; i < count; i++)
+            {
                 table[baseIndex | i] = new VlcEntry((byte)totalBits, (byte)run, (short)level, false, false);
+            }
 
             // Sign = 1 -> negative level
             baseIndex |= count; // set the sign bit position
             for (var i = 0; i < count; i++)
+            {
                 table[baseIndex | i] = new VlcEntry((byte)totalBits, (byte)run, (short)-level, false, false);
+            }
         }
 
         InitEndOfBlockEntries(table);
@@ -206,7 +213,9 @@ internal static class MdecTables
         var baseIndex = 0b10 << shift;
         var count = 1 << shift;
         for (var i = 0; i < count; i++)
+        {
             table[baseIndex | i] = new VlcEntry(2, 0, 0, false, true);
+        }
     }
 
     /// <summary>
@@ -219,7 +228,9 @@ internal static class MdecTables
         var baseIndex = 0b000001 << shift;
         var count = 1 << shift;
         for (var i = 0; i < count; i++)
+        {
             table[baseIndex | i] = new VlcEntry(6, 0, 0, true, false);
+        }
     }
 
     internal readonly struct VlcEntry(byte bitLength, byte run, short level, bool isEscape, bool isEndOfBlock)

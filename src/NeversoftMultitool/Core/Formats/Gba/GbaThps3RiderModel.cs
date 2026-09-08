@@ -105,22 +105,33 @@ public static class GbaThps3RiderModel
         {
             if (!TryReadRecord(rom, offset, out var first) || !first.Animated || first.Compressed
                 || first.ClipTableOffset < 0)
+            {
                 continue;
+            }
             // A run start: the record before must not itself be a record.
             if (offset >= DirectoryRecordSize && TryReadRecord(rom, offset - DirectoryRecordSize, out _))
+            {
                 continue;
+            }
 
             var records = new List<Record> { first };
             for (var next = offset + DirectoryRecordSize;
                  TryReadRecord(rom, next, out var record);
                  next += DirectoryRecordSize)
+            {
                 records.Add(record);
+            }
+
             if (records.Count < 2)
+            {
                 continue;
+            }
 
             var model = TryClose(rom, offset, records);
             if (model != null)
+            {
                 return model;
+            }
         }
 
         return null;
@@ -174,10 +185,13 @@ public static class GbaThps3RiderModel
         var clips = new List<Clip>(model.ClipCount);
         var table = model.Rider.ClipTableOffset;
         for (var i = 0; i < model.ClipCount; i++)
+        {
             clips.Add(new Clip(
                 i,
                 BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(table + i * 4, 2)),
                 BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(table + i * 4 + 2, 2))));
+        }
+
         return clips;
     }
 
@@ -192,7 +206,10 @@ public static class GbaThps3RiderModel
     {
         var frames = new int[clip.TickCount];
         for (var t = 0; t < frames.Length; t++)
+        {
             frames[t] = FrameForTick(rom, model, clip.TickStart + t);
+        }
+
         return frames;
     }
 
@@ -208,14 +225,20 @@ public static class GbaThps3RiderModel
         ReadOnlySpan<byte> rom, Record record)
     {
         if (record.Animated)
+        {
             return null;
+        }
+
         ReadOnlySpan<byte> bank;
         if (record.Compressed)
         {
             // The directory states this bank, so even a one-frame 28-byte record
             // (record 5) is a real stream, below the content scanners' floor.
             if (!GbaBiosLz77.TryDecompress(rom, record.BankStart, out var payload, out _, 1))
+            {
                 return null;
+            }
+
             bank = payload;
         }
         else
@@ -224,7 +247,10 @@ public static class GbaThps3RiderModel
         }
 
         if (bank.Length == 0 || bank.Length % record.FrameStride != 0)
+        {
             return null;
+        }
+
         var part0 = ReadTriples(bank, 4, record.Part0Verts);
         var part1 = ReadTriples(bank, 4 + 3 * Ceil4(record.Part0Verts), record.Part1Verts);
         return (bank.Length / record.FrameStride, part0, part1);
@@ -236,7 +262,10 @@ public static class GbaThps3RiderModel
         var deckBytes = 3 * Ceil4(rider.Part1Verts);
         var poolBytes = rider.BankEnd - rider.BankStart - deckBytes;
         if (poolBytes <= 0 || poolBytes % rider.FrameStride != 0)
+        {
             return null;
+        }
+
         var frameCount = poolBytes / rider.FrameStride;
 
         // The tick→frame remap fills the gap between the rider's bank end and the
@@ -245,14 +274,22 @@ public static class GbaThps3RiderModel
         foreach (var record in records)
         {
             if (record.MeshOffset > rider.BankEnd)
+            {
                 regionEnd = Math.Min(regionEnd, record.MeshOffset);
+            }
         }
 
         if (regionEnd == int.MaxValue)
+        {
             return null;
+        }
+
         var regionBytes = regionEnd - rider.BankEnd;
         if (regionBytes <= 0 || regionBytes % 4 != 0)
+        {
             return null;
+        }
+
         var remapCapacity = regionBytes / 2;
 
         // Clip entries run until one leaves the remap; (0,0) entries are
@@ -264,18 +301,26 @@ public static class GbaThps3RiderModel
             int start = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(at, 2));
             int count = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(at + 2, 2));
             if (start + count > remapCapacity)
+            {
                 break;
+            }
+
             maxEnd = Math.Max(maxEnd, start + count);
             clipCount++;
         }
 
         // Closure: the furthest tick, aligned to 4 bytes, IS the region.
         if (clipCount == 0 || ((maxEnd * 2 + 3) & ~3) != regionBytes)
+        {
             return null;
+        }
+
         for (var tick = 0; tick < maxEnd; tick++)
         {
             if (BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(rider.BankEnd + tick * 2, 2)) >= frameCount)
+            {
                 return null;
+            }
         }
 
         return new ModelInfo(
@@ -291,7 +336,10 @@ public static class GbaThps3RiderModel
     {
         record = default;
         if (offset < 0 || offset + DirectoryRecordSize > rom.Length)
+        {
             return false;
+        }
+
         var mesh = ReadU32(rom, offset);
         var bankStart = ReadU32(rom, offset + 4);
         var bankEnd = ReadU32(rom, offset + 8);
@@ -299,24 +347,39 @@ public static class GbaThps3RiderModel
         var compressed = ReadU32(rom, offset + 16);
         if (compressed > 1 || !InRom(rom, mesh) || !InRom(rom, bankStart) || !InRom(rom, bankEnd)
             || mesh >= bankStart || bankStart >= bankEnd)
+        {
             return false;
+        }
+
         if (clipTable != 0 && !InRom(rom, clipTable))
+        {
             return false;
+        }
 
         var meshOffset = (int)(mesh - RomBase);
         if (meshOffset + MeshHeaderSize > rom.Length)
+        {
             return false;
+        }
+
         var stride = (int)ReadU32(rom, meshOffset);
         int v0 = rom[meshOffset + 4], v1 = rom[meshOffset + 5], f0 = rom[meshOffset + 6], f1 = rom[meshOffset + 7];
         if (v0 == 0 || f0 == 0 || stride <= 0 || ReadU32(rom, meshOffset + 8) != mesh + 0xC)
+        {
             return false;
+        }
 
         var animated = stride == FrameHeaderSize + 3 * Ceil4(v0);
         var isStatic = stride == 4 + 3 * Ceil4(v0) + 3 * Ceil4(v1);
         if (!animated && !isStatic)
+        {
             return false;
+        }
+
         if ((long)meshOffset + MeshHeaderSize + (long)FaceRecordSize * (f0 + f1) != bankStart - RomBase)
+        {
             return false;
+        }
 
         record = new Record(
             offset, meshOffset, (int)(bankStart - RomBase), (int)(bankEnd - RomBase),
@@ -329,7 +392,10 @@ public static class GbaThps3RiderModel
     {
         var result = new sbyte[count][];
         for (var i = 0; i < count; i++)
+        {
             result[i] = [(sbyte)data[offset + i * 3], (sbyte)data[offset + i * 3 + 1], (sbyte)data[offset + i * 3 + 2]];
+        }
+
         return result;
     }
 

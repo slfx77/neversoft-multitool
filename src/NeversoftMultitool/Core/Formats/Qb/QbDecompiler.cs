@@ -52,7 +52,11 @@ public static class QbDecompiler
     /// </summary>
     private static bool NeedsWordSeparator(StringBuilder sb)
     {
-        if (sb.Length == 0) return false;
+        if (sb.Length == 0)
+        {
+            return false;
+        }
+
         var last = sb[^1];
         // No space needed after whitespace, opening brackets/parens, or operators that already include space
         return last != ' ' && last != '\t' && last != '\n' && last != '\r'
@@ -66,7 +70,9 @@ public static class QbDecompiler
     private static void WordSpace(StringBuilder sb)
     {
         if (NeedsWordSeparator(sb))
+        {
             sb.Append(' ');
+        }
     }
 
     private static int EmitToken(QbFile file, List<QbToken> tokens, int i, StringBuilder sb, ref int indent)
@@ -366,7 +372,10 @@ public static class QbDecompiler
                     _ => "Random"
                 });
                 if (t.RandomItemCount > 0)
+                {
                     sb.Append($"({t.RandomItemCount})");
+                }
+
                 indent++;
                 break;
 
@@ -385,7 +394,9 @@ public static class QbDecompiler
         if (sb.Length == 0 || sb[^1] == '\n')
         {
             for (var i = 0; i < level; i++)
+            {
                 sb.Append('\t');
+            }
         }
     }
 

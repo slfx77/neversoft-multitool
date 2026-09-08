@@ -45,11 +45,15 @@ public static class GbaThps3LevelArt
     {
         var result = new List<Thps3Level>();
         if (!HasThps3GameCode(rom))
+        {
             return result;
+        }
 
         var table = LocateTable(rom);
         if (table < 0)
+        {
             return result;
+        }
 
         for (var i = 0; i < ExpectedLevelCount; i++)
         {
@@ -68,14 +72,18 @@ public static class GbaThps3LevelArt
     {
         var record = level.LevelRecordOffset;
         if (!LooksLikeRecord(rom, record))
+        {
             return null;
+        }
 
         var tileCount = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(record + 0x04, 4));
         var tilePool = PointerToOffset(rom, record + 0x08);
         var metatileTable = PointerToOffset(rom, record + 0x0C);
         var palette = TryGetPalette(rom, level);
         if (tilePool < 0 || metatileTable < 0 || palette == null)
+        {
             return null;
+        }
 
         var planes = new List<Plane>(MaxPlanes);
         var maxMetatile = -1;
@@ -84,24 +92,38 @@ public static class GbaThps3LevelArt
             var pointerSite = record + 0x10 + i * 4;
             var address = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(pointerSite, 4));
             if (address == 0)
+            {
                 continue;
+            }
+
             var planeOffset = PointerToOffset(rom, pointerSite);
             var plane = ReadPlane(rom, planeOffset);
             if (plane == null)
+            {
                 return null;
+            }
+
             foreach (var metatile in plane.Value.Metatiles)
+            {
                 maxMetatile = Math.Max(maxMetatile, metatile);
+            }
+
             planes.Add(plane.Value);
         }
 
         if (planes.Count == 0 || maxMetatile < 0
                               || metatileTable + (long)(maxMetatile + 1) * MetatileBytes > rom.Length)
+        {
             return null;
+        }
 
         var width = level.PixelWidth;
         var height = level.PixelHeight;
         if (width is <= 0 or > MaxImageDimension || height is <= 0 or > MaxImageDimension)
+        {
             return null;
+        }
+
         var rgba = new byte[width * height * 4];
         for (var pixel = 0; pixel < width * height; pixel++)
         {
@@ -114,25 +136,33 @@ public static class GbaThps3LevelArt
         foreach (var plane in planes)
         {
             for (var y = 0; y < plane.Height; y++)
-            for (var x = 0; x < plane.Width; x++)
+            {
+                for (var x = 0; x < plane.Width; x++)
             {
                 var metatile = plane.Metatiles[y * plane.Width + x];
                 if ((long)metatile * MetatileBytes + MetatileBytes
                     > (long)(maxMetatile + 1) * MetatileBytes)
-                    return null;
-                for (var quad = 0; quad < 4; quad++)
+                    {
+                        return null;
+                    }
+
+                    for (var quad = 0; quad < 4; quad++)
                 {
                     var tileRef = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(
                         metatileTable + metatile * MetatileBytes + quad * 2, 2));
                     var tile = tileRef & 0x3FFF;
                     if (tile >= tileCount)
-                        return null;
-                    BlitTile(
+                        {
+                            return null;
+                        }
+
+                        BlitTile(
                         rom, tilePool, tile, (tileRef & 0x4000) != 0, (tileRef & 0x8000) != 0,
                         x * MetatilePixels + quad % 2 * TilePixels,
                         y * MetatilePixels + quad / 2 * TilePixels,
                         palette, rgba, width, height);
                 }
+            }
             }
         }
 
@@ -144,7 +174,10 @@ public static class GbaThps3LevelArt
     {
         var paletteOffset = PointerToOffset(rom, level.LevelRecordOffset + 0x20);
         if (paletteOffset < 0 || paletteOffset + PaletteBytes > rom.Length)
+        {
             return null;
+        }
+
         var rgba = new byte[PaletteColours * 4];
         for (var i = 0; i < PaletteColours; i++)
         {
@@ -164,18 +197,26 @@ public static class GbaThps3LevelArt
         for (var offset = 0; offset <= last; offset += 4)
         {
             if (!LooksLikeRecord(rom, offset))
+            {
                 continue;
+            }
+
             var all = true;
             for (var i = 1; i < ExpectedLevelCount; i++)
             {
                 if (LooksLikeRecord(rom, offset + i * LevelRecordStride))
+                {
                     continue;
+                }
+
                 all = false;
                 break;
             }
 
             if (all)
+            {
                 return offset;
+            }
         }
 
         return -1;
@@ -184,15 +225,24 @@ public static class GbaThps3LevelArt
     private static bool LooksLikeRecord(ReadOnlySpan<byte> rom, int record)
     {
         if (record < 0 || record + LevelRecordStride > rom.Length)
+        {
             return false;
+        }
+
         var tilesWide = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(record, 2));
         var tilesHigh = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(record + 2, 2));
         if (tilesWide is < 32 or > MaxImageDimension / TilePixels
             || tilesHigh is < 32 or > MaxImageDimension / TilePixels)
+        {
             return false;
+        }
+
         var tileCount = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(record + 0x04, 4));
         if (tileCount is 0 or > 0x4000)
+        {
             return false;
+        }
+
         var tilePool = PointerToOffset(rom, record + 0x08);
         var metatiles = PointerToOffset(rom, record + 0x0C);
         var firstPlane = PointerToOffset(rom, record + 0x10);
@@ -200,9 +250,15 @@ public static class GbaThps3LevelArt
         if (tilePool < 0 || metatiles < 0 || firstPlane < 0 || palette < 0
             || palette + PaletteBytes != tilePool
             || tilePool + tileCount * TileBytes > rom.Length)
+        {
             return false;
+        }
+
         if (firstPlane + 4 > rom.Length)
+        {
             return false;
+        }
+
         var mapWidth = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(firstPlane, 2));
         var mapHeight = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(firstPlane + 2, 2));
         return mapWidth * MetatilePixels == tilesWide * TilePixels
@@ -212,29 +268,44 @@ public static class GbaThps3LevelArt
     private static Plane? ReadPlane(ReadOnlySpan<byte> rom, int offset)
     {
         if (offset < 0 || offset + 4 > rom.Length)
+        {
             return null;
+        }
+
         var width = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset, 2));
         var height = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 2, 2));
         if (width == 0 || height == 0
                        || width > MaxImageDimension / MetatilePixels + 1
                        || height > MaxImageDimension / MetatilePixels + 1)
+        {
             return null;
+        }
+
         var streamBaseLong = (long)offset + 4 + (long)height * 4;
         if (streamBaseLong > rom.Length || (long)width * height > int.MaxValue)
+        {
             return null;
+        }
+
         var values = new ushort[width * height];
         for (var y = 0; y < height; y++)
         {
             var rowWords = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset + 4 + y * 4, 4));
             var cursorLong = streamBaseLong + rowWords * 2L;
             if (cursorLong < streamBaseLong || cursorLong + 2 > rom.Length)
+            {
                 return null;
+            }
+
             var cursor = (int)cursorLong;
             var x = 0;
             while (x < width)
             {
                 if (cursor + 2 > rom.Length)
+                {
                     return null;
+                }
+
                 var command = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(cursor, 2));
                 cursor += 2;
                 var kind = command >> 14;
@@ -246,11 +317,17 @@ public static class GbaThps3LevelArt
 
                 var count = command & 0x3FFF;
                 if (count == 0 || count > width - x)
+                {
                     return null;
+                }
+
                 if (kind == 2)
                 {
                     if (cursor + 2 > rom.Length)
+                    {
                         return null;
+                    }
+
                     var value = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(cursor, 2));
                     cursor += 2;
                     values.AsSpan(y * width + x, count).Fill(value);
@@ -259,10 +336,16 @@ public static class GbaThps3LevelArt
                 {
                     var bytes = count * 2;
                     if (cursor + bytes > rom.Length)
+                    {
                         return null;
+                    }
+
                     for (var i = 0; i < count; i++)
+                    {
                         values[y * width + x + i] = BinaryPrimitives.ReadUInt16LittleEndian(
                             rom.Slice(cursor + i * 2, 2));
+                    }
+
                     cursor += bytes;
                 }
 
@@ -282,17 +365,26 @@ public static class GbaThps3LevelArt
         {
             var destY = top + y;
             if (destY < 0 || destY >= height)
+            {
                 continue;
+            }
+
             var sourceY = flipY ? TilePixels - 1 - y : y;
             for (var x = 0; x < TilePixels; x++)
             {
                 var destX = left + x;
                 if (destX < 0 || destX >= width)
+                {
                     continue;
+                }
+
                 var sourceX = flipX ? TilePixels - 1 - x : x;
                 var paletteIndex = rom[tileOffset + sourceY * TilePixels + sourceX];
                 if (paletteIndex == 0)
+                {
                     continue;
+                }
+
                 var dest = (destY * width + destX) * 4;
                 rgba[dest] = palette[paletteIndex * 4];
                 rgba[dest + 1] = palette[paletteIndex * 4 + 1];
@@ -305,7 +397,10 @@ public static class GbaThps3LevelArt
     private static int PointerToOffset(ReadOnlySpan<byte> rom, int pointerSite)
     {
         if (pointerSite < 0 || pointerSite + 4 > rom.Length)
+        {
             return -1;
+        }
+
         var address = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(pointerSite, 4));
         return address >= RomBase && address < RomBase + (uint)rom.Length
             ? (int)(address - RomBase)

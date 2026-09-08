@@ -62,7 +62,9 @@ public sealed class TrgFile
     private static bool DetectBigEndian(Stream stream)
     {
         if (!stream.CanSeek)
+        {
             return false;
+        }
 
         var origin = stream.Position;
         Span<byte> head = stackalloc byte[4];
@@ -75,8 +77,10 @@ public sealed class TrgFile
     {
         var magic = reader.ReadUInt32();
         if (magic != Magic)
+        {
             throw new InvalidDataException(
                 $"Invalid TRG magic: 0x{magic:X8} (expected 0x{Magic:X8})");
+        }
 
         // One u32 carrying major in its low half and minor in its high half,
         // for the same reason the PSX header's version/magic word is: a PS1
@@ -89,14 +93,21 @@ public sealed class TrgFile
         var versionMinor = (ushort)(versionWord >> 16);
 
         if (versionMajor != 2)
+        {
             throw new InvalidDataException(
                 $"Unsupported TRG version: {versionMajor}.{versionMinor} (expected 2.x)");
+        }
 
         var nodeCountValue = reader.ReadUInt32();
         if (nodeCountValue < 1)
+        {
             throw new InvalidDataException("TRG file has no nodes");
+        }
+
         if (nodeCountValue > int.MaxValue)
+        {
             throw new InvalidDataException($"TRG node count is too large: {nodeCountValue}");
+        }
 
         var fileLength = reader.BaseStream.Length;
         var offsetTableStart = reader.BaseStream.Position;
@@ -142,7 +153,9 @@ public sealed class TrgFile
             // treating the first alias as a zero-sized corrupt node.
             var runEnd = runStart + 1;
             while (runEnd < nodeCount && offsets[runEnd] == offsets[runStart])
+            {
                 runEnd++;
+            }
 
             var nodeSizeValue = runEnd < nodeCount
                 ? offsets[runEnd] - (long)offsets[runStart]

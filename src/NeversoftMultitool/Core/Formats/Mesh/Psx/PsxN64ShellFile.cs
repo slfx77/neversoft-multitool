@@ -72,7 +72,10 @@ public static class PsxN64ShellFile
     public static bool IsN64Shell(ReadOnlySpan<byte> data)
     {
         if (data.Length < HeaderFixedSize)
+        {
             return false;
+        }
+
         var head = BinaryPrimitives.ReadUInt32BigEndian(data);
         return head is 0x0002_0003 or 0x0002_0004 or 0x0002_0006;
     }
@@ -86,10 +89,14 @@ public static class PsxN64ShellFile
     public static PsxMeshFile? Parse(byte[] data)
     {
         if (!IsN64Shell(data))
+        {
             return null;
+        }
 
         if (!TryMeasureTail(data, out var padding))
+        {
             return null;
+        }
 
         var buffer = data;
         if (padding > 0)
@@ -127,41 +134,58 @@ public static class PsxN64ShellFile
     {
         padding = 0;
         if (data.Length < HeaderFixedSize)
+        {
             return false;
+        }
 
         var metaTopValue = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4));
         if (metaTopValue > int.MaxValue)
+        {
             return false;
+        }
+
         var metaTop = (int)metaTopValue;
 
         var objectCount = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(8));
         if (objectCount == 0)
+        {
             return false;
+        }
 
         // 36 bytes per object plus the mesh-count word must be present.
         var meshCountOffset = HeaderFixedSize + (long)objectCount * ObjectRecordSize;
         if (meshCountOffset + 4 > data.Length)
+        {
             return false;
+        }
 
         var meshCount = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan((int)meshCountOffset));
         if (meshCount is 0 or > MaxMeshCount)
+        {
             return false;
+        }
 
         var metadataMinimum = meshCountOffset + sizeof(uint);
         if (metaTop < metadataMinimum || metaTop > data.Length - sizeof(uint))
+        {
             return false;
+        }
 
         var cursor = metaTop;
         var taggedChunkCount = 0;
         while (true)
         {
             if (cursor > data.Length - sizeof(uint))
+            {
                 return false;
+            }
 
             var tag = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor));
             cursor += sizeof(uint);
             if (tag == uint.MaxValue)
+            {
                 break;
+            }
 
             if (taggedChunkCount++ >= MaxTaggedChunks
                 || cursor > data.Length - sizeof(uint))
@@ -173,7 +197,10 @@ public static class PsxN64ShellFile
             cursor += sizeof(uint);
             var chunkEnd = cursor + length;
             if (chunkEnd > data.Length)
+            {
                 return false;
+            }
+
             cursor = (int)chunkEnd;
         }
 
@@ -184,7 +211,9 @@ public static class PsxN64ShellFile
         // non-empty shells across the four ROMs is truncated inside them — so a
         // buffer too short to hold them is not a shell we understand.
         if (textureCountOffset > data.Length)
+        {
             return false;
+        }
 
         if (textureCountOffset + sizeof(uint) > data.Length)
         {
@@ -195,7 +224,9 @@ public static class PsxN64ShellFile
             // of real bytes plus padding, then let the zero padding supply the
             // zero count the reader consumed before this measurement existed.
             if (textureCountOffset != data.Length)
+            {
                 return false;
+            }
 
             padding = sizeof(uint);
             return true;
@@ -209,7 +240,9 @@ public static class PsxN64ShellFile
         var textureCount = BinaryPrimitives.ReadUInt32BigEndian(
             data.AsSpan((int)textureCountOffset));
         if (textureCount > MaxTextureHashCount)
+        {
             return false;
+        }
 
         var textureValuesOffset = textureCountOffset + sizeof(uint);
         var physicalTextureBytes = data.Length - textureValuesOffset;

@@ -38,17 +38,23 @@ internal static class PsxPlacedCoplanarOverlayResolver
         IReadOnlySet<int>? excludedLevelObjectIndices = null)
     {
         if (placements.Count == 0 || level.Objects.Count == 0 || bank.Objects.Count == 0)
+        {
             return Empty;
+        }
 
         var scope = new ScopeBuilder();
         for (var objectIndex = 0; objectIndex < level.Objects.Count; objectIndex++)
         {
             if (excludedLevelObjectIndices?.Contains(objectIndex) == true)
+            {
                 continue;
+            }
 
             var obj = level.Objects[objectIndex];
             if (obj.MeshIndex >= level.Meshes.Count)
+            {
                 continue;
+            }
 
             var transform = Matrix4x4.CreateTranslation(
                 PsxMeshSemantics.ToGltfPosition(PsxMeshSemantics.GetObjectOffset(level, obj)));
@@ -73,7 +79,9 @@ internal static class PsxPlacedCoplanarOverlayResolver
 
             var obj = bank.Objects[objectIndex];
             if (obj.MeshIndex >= bank.Meshes.Count)
+            {
                 continue;
+            }
 
             foreach (var uniquePlacement in DistinctTransforms(objectPlacements))
             {
@@ -94,7 +102,9 @@ internal static class PsxPlacedCoplanarOverlayResolver
         }
 
         if (bankInstances == 0)
+        {
             return Empty;
+        }
 
         var assembled = scope.Build(level.Version);
         var selected = new Dictionary<(int SyntheticObjectIndex, int FaceIndex),
@@ -103,12 +113,16 @@ internal static class PsxPlacedCoplanarOverlayResolver
         foreach (var diagnostic in PsxCoplanarOverlayDetector.DiagnosePairs(assembled))
         {
             if (diagnostic.Overlay is not { } overlay)
+            {
                 continue;
+            }
 
             var first = scope.Instances[diagnostic.First.ObjectIndex];
             var second = scope.Instances[diagnostic.Second.ObjectIndex];
             if (first.Layer == second.Layer)
+            {
                 continue;
+            }
 
             var levelKey = first.Layer == ScopeLayer.Level
                 ? diagnostic.First
@@ -131,7 +145,9 @@ internal static class PsxPlacedCoplanarOverlayResolver
             }
 
             if (overlayInstance.Layer != ScopeLayer.Bank)
+            {
                 continue;
+            }
 
             var selectedKey = (overlay.ObjectIndex, overlay.FaceIndex);
             if (!selected.TryGetValue(selectedKey, out var pairs))
@@ -259,9 +275,14 @@ internal static class PsxPlacedCoplanarOverlayResolver
             ScopeInstance instance)
         {
             if (source.Faces.Count == 0)
+            {
                 return true;
+            }
+
             if (_meshes.Count >= ushort.MaxValue)
+            {
                 return false;
+            }
 
             var spriteResolver = PsxSpriteVertexResolver.TryCreate(source);
             var vertices = new List<PsxVertex>(source.Vertices.Count);
@@ -414,7 +435,9 @@ internal static class PsxPlacedCoplanarOverlayResolver
         private uint GetTextureWibbleIdentity(PsxTextureWibble? wibble)
         {
             if (wibble == null)
+            {
                 return 0;
+            }
 
             if (!_textureWibbleIds.TryGetValue(wibble, out var identity))
             {
@@ -464,9 +487,14 @@ internal static class PsxPlacedCoplanarOverlayResolver
             public bool Equals(PsxTextureWibble? first, PsxTextureWibble? second)
             {
                 if (ReferenceEquals(first, second))
+                {
                     return true;
+                }
+
                 if (first == null || second == null)
+                {
                     return false;
+                }
 
                 return first.UVelocity == second.UVelocity
                        && first.VVelocity == second.VVelocity
@@ -487,7 +515,10 @@ internal static class PsxPlacedCoplanarOverlayResolver
                 hash.Add(value.ZeroVAmplitudes);
                 hash.Add(value.UsesFaceTextureCoordinates);
                 foreach (var vertex in value.Vertices)
+                {
                     hash.Add(vertex);
+                }
+
                 return hash.ToHashCode();
             }
         }

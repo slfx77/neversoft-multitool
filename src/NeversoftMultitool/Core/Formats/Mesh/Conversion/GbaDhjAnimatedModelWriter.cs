@@ -95,11 +95,15 @@ internal static class GbaDhjAnimatedModelWriter
         string name)
     {
         if ((uint)clipIndex >= (uint)library.ClipCount)
+        {
             return null;
+        }
 
         var frameCount = library.ClipFrameCounts[clipIndex];
         if (frameCount < 1)
+        {
             return null;
+        }
 
         var vertices = GbaDhjModel.ReadVertices(rom, model);
         var basePose = GbaDhjModel.ReadPoseFrame(rom, library, clipIndex, 0);
@@ -123,7 +127,9 @@ internal static class GbaDhjAnimatedModelWriter
                 GbaDhjModel.ReadPoseFrame(rom, library, clipIndex, frame)));
             var delta = Subtract(posed, baseVertices);
             if (delta.All(static d => d == Vector3.Zero))
+            {
                 continue; // this record poses the rider exactly as the base does
+            }
 
             var key = PoseKey(delta);
             if (!targetOfPose.TryGetValue(key, out var target))
@@ -147,7 +153,9 @@ internal static class GbaDhjAnimatedModelWriter
         // A clip that never leaves its own frame 0 has no motion to express: the
         // document is the rider in that pose, with no animation.
         if (frames.Count == 0 || document.Meshes.Count == 0)
+        {
             return document;
+        }
 
         // One target fully applied per key, with all-zero weights showing the base
         // pose. The traced render path reads a single pose record and transforms
@@ -160,7 +168,9 @@ internal static class GbaDhjAnimatedModelWriter
         {
             times[frame] = frame / PoseRecordsPerSecond;
             if (targetOfFrame.TryGetValue(frame, out var target))
+            {
                 weights[frame * frames.Count + target] = 1f;
+            }
         }
 
         document.Animations.Add(new ModelAnimation
@@ -191,7 +201,10 @@ internal static class GbaDhjAnimatedModelWriter
     {
         var result = new Vector3[posedVertices.Length];
         for (var i = 0; i < result.Length; i++)
+        {
             result[i] = GbaDhjModelGeometryWriter.ToGlb(posedVertices[i]);
+        }
+
         return result;
     }
 
@@ -199,7 +212,10 @@ internal static class GbaDhjAnimatedModelWriter
     {
         var delta = new Vector3[pose.Length];
         for (var i = 0; i < pose.Length; i++)
+        {
             delta[i] = pose[i] - basePose[i];
+        }
+
         return delta;
     }
 

@@ -17,7 +17,10 @@ public static class DhjSceneGeometryWriter
     {
         token.ThrowIfCancellationRequested();
         if (track.Cells.Sum(cell => (long)cell.Models.Length) > MaximumPlacements)
+        {
             throw new InvalidDataException("DHJ scene exceeds 4,096 authored placements");
+        }
+
         var bytes = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
         var models = new Dictionary<(string Member, bool Action), ModelSource>();
         var textures =
@@ -35,9 +38,14 @@ public static class DhjSceneGeometryWriter
         var instances = new List<Instance>();
 
         // Read every authored binding, including definitions that are not placed.
-        foreach (var binding in track.Models) Local(binding, true);
+        foreach (var binding in track.Models)
+        {
+            Local(binding, true);
+        }
+
         foreach (var cell in track.Cells)
-        foreach (var placement in cell.Models)
+        {
+            foreach (var placement in cell.Models)
         {
             token.ThrowIfCancellationRequested();
             var binding = track.Models[placement.Index];
@@ -48,21 +56,32 @@ public static class DhjSceneGeometryWriter
             var label = $"placement_{index:D4}_{Path.GetFileNameWithoutExtension(binding.Model)}";
             var mesh = new ModelMesh { Name = label };
             foreach (var sourceMesh in asset.Document.Meshes)
-            foreach (var primitive in sourceMesh.Primitives)
+                {
+                    foreach (var primitive in sourceMesh.Primitives)
             {
                 vertexBudget += primitive.Vertices.Length;
                 if (vertexBudget > MaximumVertices)
-                    throw new InvalidDataException("DHJ scene exceeds two million expanded vertices");
-                var transformed = new ModelVertex[primitive.Vertices.Length];
+                        {
+                            throw new InvalidDataException("DHJ scene exceeds two million expanded vertices");
+                        }
+
+                        var transformed = new ModelVertex[primitive.Vertices.Length];
                 for (var vertex = 0; vertex < transformed.Length; vertex++)
                 {
-                    if ((vertex & 1023) == 0) token.ThrowIfCancellationRequested();
-                    var source = primitive.Vertices[vertex];
+                    if ((vertex & 1023) == 0)
+                            {
+                                token.ThrowIfCancellationRequested();
+                            }
+
+                            var source = primitive.Vertices[vertex];
                     var position = Vector3.Transform(source.Position, world);
                     var normal = Vector3.TransformNormal(source.Normal, world);
                     if (!Finite(position) || !Finite(normal))
-                        throw new InvalidDataException("Nonfinite DHJ world geometry");
-                    normal = normal.LengthSquared() > 0 ? Vector3.Normalize(normal) : Vector3.UnitZ;
+                            {
+                                throw new InvalidDataException("Nonfinite DHJ world geometry");
+                            }
+
+                            normal = normal.LengthSquared() > 0 ? Vector3.Normalize(normal) : Vector3.UnitZ;
                     transformed[vertex] = source with { Position = position, Normal = normal };
                 }
 
@@ -73,12 +92,14 @@ public static class DhjSceneGeometryWriter
                     MaterialIndex = Material(binding.Texture, asset.Document, primitive.MaterialIndex)
                 });
             }
+                }
 
-            ModelDocumentGeometryAdapter.AddMeshNode(scene, label, mesh);
+                ModelDocumentGeometryAdapter.AddMeshNode(scene, label, mesh);
             scene.TriangleCount += asset.Document.TriangleCount;
             instances.Add(new Instance(index, label, cell.Xy, placement, binding, asset.Mask,
                 asset.Source.Action != null,
                 Matrix(world), asset.Document.TriangleCount, FindOmitted(asset.Source, asset.Mask, world, token)));
+        }
         }
 
         // f.class constructs Figure directly, without an ActionTable. The
@@ -87,7 +108,10 @@ public static class DhjSceneGeometryWriter
         var skyAsset = Local(track.Sky, false);
         ChargeSourceWork(skyAsset.Source);
         foreach (var primitive in skyAsset.Document.Meshes.SelectMany(mesh => mesh.Primitives))
+        {
             primitive.NativeMetadata.Add(new PsxSkyRenderMetadata());
+        }
+
         var skyOmitted = FindOmitted(skyAsset.Source, 0, Matrix4x4.Identity, token);
         return new Result(scene, skyAsset.Document, models.Values.ToArray(),
             textures.Values.Select(value => value.Source).ToArray(),
@@ -101,16 +125,26 @@ public static class DhjSceneGeometryWriter
                 data = load(member);
                 if (data != null)
                 {
-                    if (data.Length > 4 * 1024 * 1024) throw new InvalidDataException("DHJ member exceeds four MiB");
+                    if (data.Length > 4 * 1024 * 1024)
+                    {
+                        throw new InvalidDataException("DHJ member exceeds four MiB");
+                    }
+
                     loadedBytes += data.Length;
                     if (loadedBytes > 32L * 1024 * 1024)
+                    {
                         throw new InvalidDataException("DHJ scene resources exceed 32 MiB");
+                    }
                 }
 
                 bytes.Add(member, data);
             }
 
-            if (data == null && !optional) throw new FileNotFoundException("Missing authored DHJ scene member", member);
+            if (data == null && !optional)
+            {
+                throw new FileNotFoundException("Missing authored DHJ scene member", member);
+            }
+
             return data;
         }
 
@@ -119,14 +153,20 @@ public static class DhjSceneGeometryWriter
             token.ThrowIfCancellationRequested();
             sourceWorkBudget += (long)source.Data.Vertices.Length + source.Data.Polygons.Length;
             if (sourceWorkBudget > MaximumSourceWork)
+            {
                 throw new InvalidDataException(
                     "DHJ transformed-source vertex/polygon work exceeds two million records");
+            }
         }
 
         (ModelDocument Document, ModelSource Source, uint Mask) Local(DhjTrackFile.Binding binding, bool action)
         {
             var key = (binding.Model, binding.Texture, action);
-            if (local.TryGetValue(key, out var cached)) return cached;
+            if (local.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
             if (!models.TryGetValue((binding.Model, action), out var source))
             {
                 var modelBytes = Read(binding.Model)!;
@@ -140,7 +180,9 @@ public static class DhjSceneGeometryWriter
                         (long)(bone.Translation?.Length ?? 0) + (bone.Scale?.Length ?? 0) +
                         (bone.RotationAxis?.Length ?? 0) + (bone.Roll?.Length ?? 0)));
                     if (actionKeyBudget > 100_000)
+                    {
                         throw new InvalidDataException("DHJ scene action metadata exceeds 100,000 keys");
+                    }
                 }
 
                 source = new ModelSource(binding.Model, Hash(modelBytes), model,
@@ -161,7 +203,10 @@ public static class DhjSceneGeometryWriter
             // selected mask hides polygons; their raw records enter the manifest.
             vertexBudget += source.Data.Polygons.Sum(polygon => (long)polygon.Indices.Length);
             if (vertexBudget > MaximumVertices)
+            {
                 throw new InvalidDataException("DHJ source and placed vertex budget exceeded");
+            }
+
             ChargeSourceWork(source);
             var document = source.Action == null
                 ? MascotCapsuleGeometryWriter.BuildDocument(source.Data,
@@ -177,7 +222,11 @@ public static class DhjSceneGeometryWriter
         {
             var source = document.Materials[sourceIndex];
             var key = (textureMember, source.Name);
-            if (materialSlots.TryGetValue(key, out var slot)) return slot;
+            if (materialSlots.TryGetValue(key, out var slot))
+            {
+                return slot;
+            }
+
             int? texture = null;
             if (source.TextureIndex is { } sourceTexture)
             {
@@ -225,7 +274,11 @@ public static class DhjSceneGeometryWriter
             var bone = model.Bones[index];
             for (var vertex = bone.VertexStart; vertex < bone.VertexStart + bone.VertexCount; vertex++)
             {
-                if ((vertex & 255) == 0) token.ThrowIfCancellationRequested();
+                if ((vertex & 255) == 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                }
+
                 positions[vertex] =
                     Vector3.Transform(Vector3.Transform(model.Vertices[vertex].ToVector3(), matrices[index]), world);
             }
@@ -234,18 +287,31 @@ public static class DhjSceneGeometryWriter
         var omitted = new List<OmittedTriangle>();
         for (var polygonIndex = 0; polygonIndex < model.Polygons.Length; polygonIndex++)
         {
-            if ((polygonIndex & 255) == 0) token.ThrowIfCancellationRequested();
+            if ((polygonIndex & 255) == 0)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+
             var polygon = model.Polygons[polygonIndex];
-            if (!MascotCapsuleGeometryWriter.IsPatternVisible(polygon.PatternIndex, mask)) continue;
+            if (!MascotCapsuleGeometryWriter.IsPatternVisible(polygon.PatternIndex, mask))
+            {
+                continue;
+            }
+
             Check([0, 1, 2]);
-            if (polygon.Indices.Length == 4) Check([2, 1, 3]);
+            if (polygon.Indices.Length == 4)
+            {
+                Check([2, 1, 3]);
+            }
 
             void Check(int[] corners)
             {
                 var ids = corners.Select(corner => polygon.Indices[corner]).ToArray();
                 if (positions[ids[0]] == positions[ids[1]] || positions[ids[1]] == positions[ids[2]] ||
                     positions[ids[2]] == positions[ids[0]])
+                {
                     omitted.Add(new OmittedTriangle(polygonIndex, corners, ids));
+                }
             }
         }
 

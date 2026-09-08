@@ -36,7 +36,9 @@ public static class SpuStereoMusicStream
     public static bool IsStereoMusic(ReadOnlySpan<byte> data)
     {
         if (data.Length < ChunkSize * 2 * MinPairs)
+        {
             return false;
+        }
 
         var pairs = Math.Min(data.Length / (ChunkSize * 2), DetectionPairBudget);
         var (left, right) = SplitChannels(data[..(pairs * ChunkSize * 2)]);
@@ -73,13 +75,17 @@ public static class SpuStereoMusicStream
     {
         var partialBytes = data.Length % SpuAdpcm.BlockSize;
         if (partialBytes == 0)
+        {
             return;
+        }
 
         var completeBytes = data.Length - partialBytes;
         for (var offset = 0; offset < completeBytes; offset += SpuAdpcm.BlockSize)
         {
             if ((data[offset + 1] & SpuAdpcm.FlagEnd) != 0)
+            {
                 return;
+            }
         }
 
         throw new InvalidDataException(
@@ -120,9 +126,14 @@ public static class SpuStereoMusicStream
         }
 
         if (leftTail > 0)
+        {
             data.Slice(fullPairs * pairSize, leftTail).CopyTo(left.AsSpan(fullPairs * ChunkSize));
+        }
+
         if (rightTail > 0)
+        {
             data.Slice(fullPairs * pairSize + ChunkSize, rightTail).CopyTo(right.AsSpan(fullPairs * ChunkSize));
+        }
 
         return (left, right);
     }
@@ -136,7 +147,10 @@ public static class SpuStereoMusicStream
             long sum = 0;
             var start = w * EnvelopeWindow;
             for (var i = 0; i < EnvelopeWindow; i++)
+            {
                 sum += Math.Abs((int)samples[start + i]);
+            }
+
             envelope[w] = sum / (double)EnvelopeWindow;
         }
 
@@ -147,7 +161,9 @@ public static class SpuStereoMusicStream
     {
         var n = Math.Min(a.Length, b.Length);
         if (n < 8)
+        {
             return 0.0;
+        }
 
         double meanA = 0, meanB = 0;
         for (var i = 0; i < n; i++)

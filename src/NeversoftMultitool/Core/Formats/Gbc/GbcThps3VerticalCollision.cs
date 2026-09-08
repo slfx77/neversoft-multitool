@@ -17,7 +17,11 @@ public sealed partial class GbcThps3Collision
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (maximumSteps is < 1 or > 4096) throw new ArgumentOutOfRangeException(nameof(maximumSteps));
+        if (maximumSteps is < 1 or > 4096)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximumSteps));
+        }
+
         var x = unchecked((ushort)(worldX - 64));
         var y = (ushort)(unchecked((ushort)(worldY - 64)) & 0xFFF8);
         SearchFlags flags = default;
@@ -56,12 +60,20 @@ public sealed partial class GbcThps3Collision
 
         while (true)
         {
-            if (value is 1 or 9) return Finish(true, 0x80);
+            if (value is 1 or 9)
+            {
+                return Finish(true, 0x80);
+            }
+
             ReserveStep();
             var column = TestColumn(value, x, y, token);
             steps.Add(new VerticalStep(steps.Count, Column: column));
             y = column.DE;
-            if (column.Hit) return Finish(true, 0);
+            if (column.Hit)
+            {
+                return Finish(true, 0);
+            }
+
             value = QueryNext();
             // Original 668C jumps to 6676, bypassing the >=10 early return.
             // A later large class therefore enters its native mask directly.
@@ -82,7 +94,9 @@ public sealed partial class GbcThps3Collision
         {
             token.ThrowIfCancellationRequested();
             if (steps.Count >= maximumSteps)
+            {
                 throw new InvalidDataException("THPS3 vertical collision search exceeds its lookup/mask budget");
+            }
         }
 
         VerticalResult Finish(bool normal, byte zeroAndSubtract)

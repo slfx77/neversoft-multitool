@@ -108,7 +108,9 @@ internal static class PsxLibraryLookup
         }
 
         for (var i = 0; i < textureCount; i++)
+        {
             reader.ReadBytes(4);
+        }
 
         return FindAndDecodeTexture(
             reader,
@@ -149,7 +151,9 @@ internal static class PsxLibraryLookup
         }
 
         for (var i = 0; i < textureCount; i++)
+        {
             reader.ReadBytes(4);
+        }
 
         return FindAndDecodeTexture(
             reader,
@@ -181,7 +185,9 @@ internal static class PsxLibraryLookup
     {
         var magic = reader.ReadBytes(4);
         if (!PsxLibrary.IsValidMagic(magic))
+        {
             return [];
+        }
 
         PsxLibrary.SkipModelData(reader);
         var texNames = PsxLibrary.ReadTextureInfo(reader);
@@ -190,7 +196,9 @@ internal static class PsxLibraryLookup
 
         var textureCount = ReadTextureCount(reader);
         for (var i = 0; i < textureCount; i++)
+        {
             reader.ReadBytes(4);
+        }
 
         var results = new List<(PsxTextureHeader, uint)>((int)textureCount);
         for (var i = 0; i < textureCount; i++)
@@ -208,7 +216,9 @@ internal static class PsxLibraryLookup
     {
         var textureCount = reader.ReadUInt32();
         if (textureCount != 0xFFFFFFFF)
+        {
             return textureCount;
+        }
 
         var detailCount = reader.ReadUInt32();
         reader.ReadBytes((int)detailCount * 36);
@@ -286,25 +296,35 @@ internal static class PsxLibraryLookup
         bool allowMissingFinalAlignment)
     {
         if (header.PalSize == 16)
+        {
             return Ps1TextureDecoder.Extract4BitTexture(
                 reader,
                 header,
                 palette4Bit,
                 preserveRuntimeSemiTransparency,
                 allowMissingFinalAlignment);
+        }
+
         if (header.PalSize == 256)
+        {
             return Ps1TextureDecoder.Extract8BitTexture(
                 reader,
                 header,
                 palette8Bit,
                 preserveRuntimeSemiTransparency,
                 allowMissingFinalAlignment);
+        }
+
         if (header.PalSize != 65536)
+        {
             return null;
+        }
 
         var textureBuffer = PvrTextureDecoder.Extract16BitTexture(reader, header);
         if (textureBuffer == null)
+        {
             return null;
+        }
 
         return ColorHelpers.Convert16BitTextureToRgba(
             header.PixelFormat,
@@ -343,7 +363,10 @@ internal static class PsxLibraryLookup
             ? streamLength - header.TextureOffset
             : 0;
         if (isFinalTexture && padding != 0 && available == payloadLength - padding)
+        {
             payloadLength = available;
+        }
+
         if (header.TextureOffset < 0 || header.TextureOffset > streamLength || payloadLength > available)
         {
             throw new InvalidDataException(
@@ -356,7 +379,9 @@ internal static class PsxLibraryLookup
     private static int GetPaddingAmount(PsxTextureHeader header, long paddedWidth)
     {
         if (header.Height % 2 != 0)
+        {
             return paddedWidth % 4 != 0 ? 2 : 0;
+        }
 
         return 0;
     }

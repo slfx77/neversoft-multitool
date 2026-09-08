@@ -21,7 +21,10 @@ internal static class Ps2SceneGeometryWriter
         var materialMap = new Dictionary<uint, int>();
         var nativeMaterials = new Dictionary<uint, Ps2Material>();
         foreach (var material in scene.Materials)
+        {
             nativeMaterials.TryAdd(material.Checksum, material);
+        }
+
         for (var i = 0; i < scene.Materials.Count && i < document.Materials.Count; i++)
         {
             materialMap[scene.Materials[i].Checksum] = i;
@@ -58,14 +61,18 @@ internal static class Ps2SceneGeometryWriter
             foreach (var nativeMesh in group.Meshes)
             {
                 if (nativeMesh.Vertices.Length < 3)
+                {
                     continue;
+                }
 
                 if (!materialMap.TryGetValue(nativeMesh.MaterialChecksum, out var materialIndex))
+                {
                     materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
                     {
                         Name = ModelDocumentGeometryAdapter.ResolveQbName(nativeMesh.MaterialChecksum,
                             $"mat_{nativeMesh.MaterialChecksum:X8}")
                     });
+                }
 
                 if (!dedupByMaterial.TryGetValue(nativeMesh.MaterialChecksum, out var dedup))
                 {
@@ -89,12 +96,16 @@ internal static class Ps2SceneGeometryWriter
                     skeletonIndex,
                     orientToStoredNormals);
                 if (skinnedMesh == null)
+                {
                     ModelDocumentGeometryAdapter.AddMeshNode(document, groupName, mesh);
+                }
             }
         }
 
         if (skinnedMesh != null)
+        {
             ModelDocumentGeometryAdapter.AddMeshNode(document, skinnedMesh.Name, skinnedMesh);
+        }
 
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
     }
@@ -156,7 +167,9 @@ internal static class Ps2SceneGeometryWriter
         CancellationToken cancellationToken)
     {
         if (materialStartIndex < 0 || materialStartIndex > document.Materials.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(materialStartIndex));
+        }
 
         var prefix = namePrefix ?? string.Empty;
         for (var leafIndex = 0; leafIndex < scene.Leaves.Count; leafIndex++)
@@ -164,7 +177,9 @@ internal static class Ps2SceneGeometryWriter
             cancellationToken.ThrowIfCancellationRequested();
             var leaf = scene.Leaves[leafIndex];
             if (leaf.Vertices.Length < 3)
+            {
                 continue;
+            }
 
             var materialIndex = materialStartIndex + leafIndex < document.Materials.Count
                 ? materialStartIndex + leafIndex
@@ -186,7 +201,10 @@ internal static class Ps2SceneGeometryWriter
                 preserveVertexAlpha,
                 false);
             if (primitive != null && primitiveMetadata != null)
+            {
                 primitive.NativeMetadata.Add(primitiveMetadata);
+            }
+
             ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh);
         }
 
@@ -234,7 +252,9 @@ internal static class Ps2SceneGeometryWriter
             }
 
             if (localIndex < 2)
+            {
                 continue;
+            }
 
             int aIdx, bIdx;
             if (((localIndex + parityBias) & 1) == 0)
@@ -255,13 +275,17 @@ internal static class Ps2SceneGeometryWriter
             var cPos = sourceVertices[cIdx].Position;
 
             if (ModelDocumentGeometryAdapter.IsDegenerate(aPos, bPos, cPos))
+            {
                 continue;
+            }
 
             if (dedup is not null)
             {
                 var key = ModelDocumentGeometryAdapter.SortedTriangleKey(aPos, bPos, cPos);
                 if (!dedup.Add(key))
+                {
                     continue;
+                }
             }
 
             var faceNormal = Vector3.Cross(bPos - aPos, cPos - aPos);
@@ -319,7 +343,10 @@ internal static class Ps2SceneGeometryWriter
     private static ModelBoneInfluences MakePs2SkinInfluence(Ps2Vertex vertex)
     {
         if (!vertex.HasSkinData)
+        {
             return ModelBoneInfluences.Single(0);
+        }
+
         return new ModelBoneInfluences(
             vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, 0,
             vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, 0f);
@@ -359,7 +386,9 @@ internal static class Ps2SceneGeometryWriter
     internal static bool ShouldPreservePs2GeomVertexAlpha(Ps2GeomLeaf leaf, string alphaMode)
     {
         if (!string.Equals(alphaMode, "BLEND", StringComparison.Ordinal))
+        {
             return true;
+        }
 
         var alphaBlend = (byte)(leaf.DmaAlpha1 & 0xFF);
         return Ps2GeomRenderSemantics.BlendUsesSourceAlpha(alphaBlend);

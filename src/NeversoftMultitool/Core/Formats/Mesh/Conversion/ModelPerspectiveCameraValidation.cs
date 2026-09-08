@@ -10,7 +10,9 @@ internal static class ModelPerspectiveCameraValidation
     public static bool IsValid(ModelDocument document, ModelPerspectiveCamera camera)
     {
         if ((uint)camera.SkeletonIndex >= (uint)document.Skeletons.Count)
+        {
             return false;
+        }
 
         var skeleton = document.Skeletons[camera.SkeletonIndex];
         return (uint)camera.BoneIndex < (uint)skeleton.Bones.Count && IsValidProjection(camera);

@@ -41,13 +41,17 @@ public static class Thug2PcSndDecoder
             }
 
             if (!TryDescribe(data, out var info, out var sampleCount, out var error))
+            {
                 return new AudioConvertResult { ErrorMessage = error };
+            }
 
             var pcm = Thug2PcSndCodec.Decode(
                 data.AsSpan(info.DataOffset, info.DataLength),
                 sampleCount);
             if (pcm.Length == 0)
+            {
                 return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
+            }
 
             WavWriter.WritePcm16(Path.Combine(outputDir, $"{stem}.wav"), info.SampleRate, 1, pcm);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
@@ -86,7 +90,9 @@ public static class Thug2PcSndDecoder
     public static Thug2PcSndProbeResult? Probe(byte[] data)
     {
         if (!TryDescribe(data, out var info, out var sampleCount, out _))
+        {
             return null;
+        }
 
         return new Thug2PcSndProbeResult(
             info.SampleRate,

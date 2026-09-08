@@ -111,14 +111,20 @@ public sealed class NdsGeometryFile
     {
         file = null;
         if (data.Length < HeaderSize)
+        {
             return false;
+        }
 
         var header = new uint[HeaderWords];
         for (var i = 0; i < HeaderWords; i++)
+        {
             header[i] = BinaryPrimitives.ReadUInt32LittleEndian(data[(i * 4)..]);
+        }
 
         if (header[0] != Version || header[15] != HeaderSize)
+        {
             return false;
+        }
 
         // The display list start is stored, not derived. w19 counts from 76 rather
         // than from the end of the header, which reads oddly but is exact across the
@@ -127,20 +133,27 @@ public sealed class NdsGeometryFile
         var subObjectCount = (long)header[16];
         var tableAt = start - subObjectCount * 4;
         if (tableAt < HeaderSize || start > data.Length || subObjectCount > data.Length / 4)
+        {
             return false;
+        }
 
         var offsets = new int[subObjectCount];
         for (var i = 0; i < subObjectCount; i++)
         {
             var value = BinaryPrimitives.ReadUInt32LittleEndian(data[(int)(tableAt + i * 4)..]);
             if (value > data.Length)
+            {
                 return false;
+            }
+
             offsets[i] = (int)value;
         }
 
         var end = subObjectCount > 0 ? offsets[0] : (long)header[18];
         if (end > data.Length || end < start)
+        {
             return false;
+        }
 
         file = new NdsGeometryFile(header, (int)start, (int)end, offsets);
         file.SubObjects = ReadSubObjects(data, file);
@@ -164,9 +177,14 @@ public sealed class NdsGeometryFile
     {
         var joints = file.JointCount;
         if (joints == 0)
+        {
             return [];
+        }
+
         if (HeaderSize + joints * 4L > file.DisplayListStart)
+        {
             return [];
+        }
 
         var result = new NdsJointRecord[joints];
         for (var j = 0; j < joints; j++)
@@ -179,12 +197,16 @@ public sealed class NdsGeometryFile
             }
 
             if (offset < 0 || offset + 4 > data.Length)
+            {
                 return [];
+            }
 
             int count = BinaryPrimitives.ReadUInt16LittleEndian(data[offset..]);
             int flags = BinaryPrimitives.ReadUInt16LittleEndian(data[(offset + 2)..]);
             if (offset + 4 + count * 4 > data.Length)
+            {
                 return [];
+            }
 
             var targets = new int[count];
             for (var i = 0; i < count; i++)
@@ -192,7 +214,10 @@ public sealed class NdsGeometryFile
                 var relative = BinaryPrimitives.ReadInt32LittleEndian(data[(offset + 4 + i * 4)..]);
                 var target = offset + relative;
                 if (target < file.DisplayListStart || target + 4 > file.DisplayListEnd)
+                {
                     return [];
+                }
+
                 targets[i] = target;
             }
 
@@ -225,12 +250,16 @@ public sealed class NdsGeometryFile
         foreach (var offset in file.SubObjectOffsets)
         {
             if (offset < 0 || offset + 12 > data.Length)
+            {
                 return [];
+            }
 
             var index = BinaryPrimitives.ReadUInt32LittleEndian(data[(offset + 4)..]);
             var count = BinaryPrimitives.ReadUInt32LittleEndian(data[(offset + 8)..]);
             if (count > (data.Length - offset) / 4)
+            {
                 return [];
+            }
 
             var sites = new int[count];
             for (var i = 0; i < count; i++)
@@ -238,7 +267,10 @@ public sealed class NdsGeometryFile
                 var relative = BinaryPrimitives.ReadInt32LittleEndian(data[(offset + 12 + i * 4)..]);
                 var site = offset + relative;
                 if (site < file.DisplayListStart || site + 4 > file.DisplayListEnd)
+                {
                     return [];
+                }
+
                 sites[i] = site;
             }
 

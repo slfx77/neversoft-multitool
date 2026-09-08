@@ -170,7 +170,10 @@ public static class PsxLibrary
         {
             // Mipmapped: decode all levels for DDS, use main surface for PNG
             var mipChain = PvrTextureDecoder.Extract16BitTextureWithMips(reader, header);
-            if (mipChain == null) return null;
+            if (mipChain == null)
+            {
+                return null;
+            }
 
             if (output.WriteDds)
             {
@@ -192,7 +195,10 @@ public static class PsxLibrary
 
         // Non-mipmapped: single surface DDS
         var textureBuffer = PvrTextureDecoder.Extract16BitTexture(reader, header);
-        if (textureBuffer == null) return null;
+        if (textureBuffer == null)
+        {
+            return null;
+        }
 
         if (output.WriteDds)
         {
@@ -449,9 +455,20 @@ public static class PsxLibrary
     /// </summary>
     public static string DescribePaletteType(PsxTextureHeader header)
     {
-        if (header.PalSize == 16) return "4-bit (PS1)";
-        if (header.PalSize == 256) return "8-bit (PS1)";
-        if (header.PalSize != 65536) return $"Unknown ({header.PalSize})";
+        if (header.PalSize == 16)
+        {
+            return "4-bit (PS1)";
+        }
+
+        if (header.PalSize == 256)
+        {
+            return "8-bit (PS1)";
+        }
+
+        if (header.PalSize != 65536)
+        {
+            return $"Unknown ({header.PalSize})";
+        }
 
         var colorFormat = ColorHelpers.Get16BppColorFormat(header.PixelFormat);
         var colorName = colorFormat switch

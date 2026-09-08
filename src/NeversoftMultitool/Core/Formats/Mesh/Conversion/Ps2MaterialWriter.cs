@@ -81,7 +81,9 @@ internal static class Ps2MaterialWriter
 
         var fixedOpacity = material.FixedBlendOpacity;
         if (fixedOpacity.HasValue && fixedOpacity.Value >= Ps2SceneRenderSemantics.FixBlendOpaqueThreshold / 128f)
+        {
             return;
+        }
 
         // Dest-alpha blend (C = Ad): glTF has no destination alpha. Opaque base
         // passes write A=128 so Ad resolves to 1.0 and the layer reduces to Cs —
@@ -120,7 +122,9 @@ internal static class Ps2MaterialWriter
 
         renderMaterial.AlphaMode = ModelAlphaMode.Blend;
         if (fixedOpacity.HasValue)
+        {
             renderMaterial.BaseColor = new Vector4(1f, 1f, 1f, fixedOpacity.Value);
+        }
     }
 
     internal static void ApplyPs2GeomMaterial(
@@ -169,7 +173,9 @@ internal static class Ps2MaterialWriter
             // override, which skips classification here — re-derive the
             // bimodal flag so the cutoff rule below still sees it.
             if (alphaModeOverride != null)
+            {
                 ClassifyPs2GeomEffectiveAlphaMode(leaf, pngBytes, useTextureAlphaMode, out bimodalTextureMask);
+            }
 
             renderMaterial.AlphaMode = ModelAlphaMode.Mask;
             // Guard: MASK can be reached via texture classification while the
@@ -222,7 +228,9 @@ internal static class Ps2MaterialWriter
         }
 
         if (Ps2GeomDestinationAlphaSynthesis.ShouldFallbackToSourceAlphaBlend(leaf))
+        {
             return "BLEND";
+        }
 
         var alphaMode = Ps2GeomRenderSemantics.ClassifyWorldzoneAlphaMode(leaf);
         var alphaBlend = (byte)(leaf.DmaAlpha1 & 0xFF);
@@ -291,7 +299,9 @@ internal static class Ps2MaterialWriter
         var cField = (alphaBlend >> 4) & 0x03;
         var dField = (alphaBlend >> 6) & 0x03;
         if (aField != 0 || bField != 1 || cField != 2 || dField != 1)
+        {
             return;
+        }
 
         var opacity = Math.Clamp(((alpha >> 32) & 0xFF) / 128f, 0f, 1f);
         renderMaterial.BaseColor = new Vector4(

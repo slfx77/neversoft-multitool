@@ -47,7 +47,9 @@ internal static class SkaArchiveCompressionTableResolver
     private static string GetDirectory(string directory, string name)
     {
         if (!string.IsNullOrEmpty(directory))
+        {
             return directory.Replace('\\', '/').Trim('/');
+        }
 
         var normalized = name.Replace('\\', '/');
         var separator = normalized.LastIndexOf('/');
@@ -89,7 +91,9 @@ internal static class SkaArchiveCompressionTableResolver
             {
                 var basename = GetBasename(entry.Name);
                 if (!tableBasenames.Contains(basename))
+                {
                     continue;
+                }
 
                 var directory = GetDirectory(entry.Directory, entry.Name);
                 if (!_entriesByDirectory.TryGetValue(directory, out var entriesByName))
@@ -127,7 +131,9 @@ internal static class SkaArchiveCompressionTableResolver
         private SkaCompressionTableResolution ResolveCore(string directory)
         {
             if (!_entriesByDirectory.TryGetValue(directory, out var entriesByName))
+            {
                 return SkaCompressionTableResolution.Absent;
+            }
 
             (ArchiveEntry Q, ArchiveEntry T)? selected = null;
             var sawTableArtifact = false;
@@ -138,11 +144,15 @@ internal static class SkaArchiveCompressionTableResolver
                 var qCount = qMatches?.Count ?? 0;
                 var tCount = tMatches?.Count ?? 0;
                 if (qCount == 0 && tCount == 0)
+                {
                     continue;
+                }
 
                 sawTableArtifact = true;
                 if (qCount != 1 || tCount != 1 || selected is not null)
+                {
                     return SkaCompressionTableResolution.InvalidOrAmbiguous;
+                }
 
                 selected = (qMatches![0], tMatches![0]);
             }

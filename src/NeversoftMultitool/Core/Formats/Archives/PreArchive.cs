@@ -32,8 +32,10 @@ public static class PreArchive
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
         if (stream.Length < HeaderSize)
+        {
             throw new InvalidDataException(
                 $"Plain PRE header is truncated: expected {HeaderSize} bytes, found {stream.Length}.");
+        }
 
         var entryCount = reader.ReadUInt32();
 
@@ -57,8 +59,10 @@ public static class PreArchive
 
         var maximumEntryCount = (stream.Length - HeaderSize) / MinimumEntrySize;
         if (entryCount > int.MaxValue || entryCount > maximumEntryCount)
+        {
             throw new InvalidDataException(
                 $"Plain PRE entry count {entryCount} cannot fit in {stream.Length} bytes.");
+        }
 
         var entries = new List<ArchiveEntry>((int)entryCount);
 
@@ -118,7 +122,9 @@ public static class PreArchive
             var exportPath = exportPaths[i];
             var exportDir = Path.GetDirectoryName(exportPath);
             if (!string.IsNullOrEmpty(exportDir))
+            {
                 Directory.CreateDirectory(exportDir);
+            }
 
             var data = new byte[entry.Size];
             stream.ReadExactly(data);
@@ -146,7 +152,9 @@ public static class PreArchive
         {
             var b = reader.ReadByte();
             if (b == 0)
+            {
                 return Encoding.ASCII.GetString(bytes.ToArray());
+            }
 
             bytes.Add(b);
         }
@@ -157,6 +165,8 @@ public static class PreArchive
     private static void EnsureAvailable(Stream stream, long byteCount, string context)
     {
         if (stream.Position > stream.Length || byteCount > stream.Length - stream.Position)
+        {
             throw new InvalidDataException($"Plain PRE {context} extends past the end of the archive.");
+        }
     }
 }

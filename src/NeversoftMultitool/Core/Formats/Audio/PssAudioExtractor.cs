@@ -41,7 +41,9 @@ public static class PssAudioExtractor
     private static PssAudioProbeResult? Probe(Stream stream)
     {
         if (!TryReadAdsStream(stream, out var adsStream, out _))
+        {
             return null;
+        }
 
         var duration = GetDurationSeconds(adsStream);
         if (adsStream.Codec is Pcm16Codec or Pcm16CodecVariant or PsxAdpcmCodec or PsxAdpcmCodecVariant &&
@@ -109,10 +111,14 @@ public static class PssAudioExtractor
         try
         {
             if (!TryReadAdsStream(stream, out var adsStream, out error))
+            {
                 return false;
+            }
 
             if (!TryDecodeAdsStream(adsStream, out var pcmSamples, out error))
+            {
                 return false;
+            }
 
             WavWriter.WritePcm16(outputPath, adsStream.SampleRate, adsStream.Channels, pcmSamples);
             return true;
@@ -137,22 +143,32 @@ public static class PssAudioExtractor
             while (TryReadNextPacket(stream, out var streamId, out var packet))
             {
                 if (streamId != PrivateStream1Id)
+                {
                     continue;
+                }
 
                 if (!TryFindPrivateAudioPayload(packet, out var candidateStreamId, out var payload))
+                {
                     continue;
+                }
 
                 if (audioStreamId == null)
+                {
                     audioStreamId = candidateStreamId;
+                }
 
                 if (candidateStreamId != audioStreamId.Value)
+                {
                     continue;
+                }
 
                 if (!sawAdsHeader)
                 {
                     var adsOffset = payload.IndexOf("SShd"u8);
                     if (adsOffset < 0)
+                    {
                         continue;
+                    }
 
                     adsBytes.Write(payload[adsOffset..]);
                     sawAdsHeader = true;
@@ -170,7 +186,9 @@ public static class PssAudioExtractor
             }
 
             if (!TryParseAdsStream(adsBytes.ToArray(), out adsStream, out error))
+            {
                 return false;
+            }
 
             error = "";
             return true;
@@ -282,7 +300,9 @@ public static class PssAudioExtractor
     {
         var bodySpan = body.Span;
         if (channels == 1 || interleave <= 0)
+        {
             return ConvertLittleEndianPcmToShorts(bodySpan);
+        }
 
         var samples = new List<short>(bodySpan.Length / 2);
         // TryReadAdsStream proves this product is positive and representable
@@ -299,14 +319,18 @@ public static class PssAudioExtractor
                 {
                     var position = frameBase + channel * interleave + sampleOffset;
                     if (position + 1 >= bodySpan.Length)
+                    {
                         continue;
+                    }
 
                     samples.Add(BinaryPrimitives.ReadInt16LittleEndian(bodySpan.Slice(position, 2)));
                     wroteSample = true;
                 }
 
                 if (!wroteSample)
+                {
                     break;
+                }
             }
         }
 
@@ -344,7 +368,9 @@ public static class PssAudioExtractor
     private static double? GetDurationSeconds(AdsStream adsStream)
     {
         if (adsStream.SampleRate <= 0 || adsStream.Channels <= 0)
+        {
             return null;
+        }
 
         double? frames = adsStream.Codec switch
         {
@@ -375,11 +401,15 @@ public static class PssAudioExtractor
     {
         var bodyLength = body.Length;
         if (channels == 1 || interleave <= 0)
+        {
             return bodyLength / sizeof(short);
+        }
 
         var frameSize = (long)channels * interleave;
         if (frameSize <= 0)
+        {
             return 0;
+        }
 
         long samples = 0;
         for (long frameBase = 0; frameBase < bodyLength; frameBase += frameSize)
@@ -391,14 +421,18 @@ public static class PssAudioExtractor
                 {
                     var position = frameBase + (long)channel * interleave + sampleOffset;
                     if (position + 1 >= bodyLength)
+                    {
                         continue;
+                    }
 
                     samples++;
                     wroteSample = true;
                 }
 
                 if (!wroteSample)
+                {
                     break;
+                }
             }
         }
 
@@ -409,7 +443,9 @@ public static class PssAudioExtractor
     {
         var bodySpan = body.Span;
         if (channels <= 1 || interleave <= 0)
+        {
             return [bodySpan.ToArray()];
+        }
 
         var perChannel = Enumerable.Range(0, channels)
             .Select(_ => new MemoryStream())
@@ -424,7 +460,9 @@ public static class PssAudioExtractor
             {
                 var blockStart = frameBase + channel * interleave;
                 if (blockStart >= bodySpan.Length)
+                {
                     continue;
+                }
 
                 var blockLength = Math.Min(interleave, bodySpan.Length - blockStart);
                 perChannel[channel].Write(bodySpan.Slice(blockStart, blockLength));
@@ -440,7 +478,9 @@ public static class PssAudioExtractor
         var samples = new short[sampleCount];
 
         for (var i = 0; i < sampleCount; i++)
+        {
             samples[i] = BinaryPrimitives.ReadInt16LittleEndian(data.Slice(i * 2, 2));
+        }
 
         return samples;
     }
@@ -455,10 +495,14 @@ public static class PssAudioExtractor
         {
             var candidate = packet[i];
             if (candidate is < 0xA0 or > 0xAF)
+            {
                 continue;
+            }
 
             if (packet[i + 1] != 0x00 || packet[i + 2] != 0x00)
+            {
                 continue;
+            }
 
             audioStreamId = candidate;
             payload = packet.AsSpan(i + 3);
@@ -481,7 +525,10 @@ public static class PssAudioExtractor
             {
                 case PackHeaderId:
                     if (!TrySkipPackHeader(stream))
+                    {
                         return false;
+                    }
+
                     continue;
 
                 case ProgramStreamMapId:
@@ -490,14 +537,18 @@ public static class PssAudioExtractor
                 {
                     var packetLength = ReadUInt16BigEndian(stream);
                     if (packetLength < 0)
-                        return false;
+                        {
+                            return false;
+                        }
 
-                    packet = new byte[packetLength];
+                        packet = new byte[packetLength];
                     var bytesRead = stream.Read(packet, 0, packetLength);
                     if (bytesRead != packetLength)
-                        return false;
+                        {
+                            return false;
+                        }
 
-                    return true;
+                        return true;
                 }
 
                 default:
@@ -512,7 +563,9 @@ public static class PssAudioExtractor
     {
         Span<byte> header = stackalloc byte[10];
         if (stream.Read(header) != header.Length)
+        {
             return false;
+        }
 
         var stuffingLength = header[9] & 0x07;
         return SkipBytes(stream, stuffingLength);
@@ -527,15 +580,21 @@ public static class PssAudioExtractor
         {
             var nextByte = stream.ReadByte();
             if (nextByte < 0)
+            {
                 return false;
+            }
 
             state = ((state << 8) | (nextByte & 0xFF)) & 0x00FFFFFF;
             if (state != StartCodePrefix)
+            {
                 continue;
+            }
 
             var id = stream.ReadByte();
             if (id < 0)
+            {
                 return false;
+            }
 
             streamId = (byte)id;
             return true;
@@ -552,12 +611,16 @@ public static class PssAudioExtractor
     private static bool SkipBytes(Stream stream, int bytesToSkip)
     {
         if (bytesToSkip <= 0)
+        {
             return true;
+        }
 
         if (stream.CanSeek)
         {
             if (stream.Position + bytesToSkip > stream.Length)
+            {
                 return false;
+            }
 
             stream.Position += bytesToSkip;
             return true;
@@ -569,7 +632,9 @@ public static class PssAudioExtractor
         {
             var read = stream.Read(buffer[..Math.Min(buffer.Length, remaining)]);
             if (read <= 0)
+            {
                 return false;
+            }
 
             remaining -= read;
         }

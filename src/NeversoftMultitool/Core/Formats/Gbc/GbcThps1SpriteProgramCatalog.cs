@@ -52,7 +52,10 @@ public sealed class GbcThps1SpriteProgramCatalog
         Dispatcher = Register(0, 0x2C7C, 0x2F5B - 0x2C7C);
         var roots = Enumerable.Range(0, SelectorCount).Select(i => Word(rom, RootTable.RomOffset + i * 2)).ToArray();
         if (roots.Count(value => value == 0) != 1 || roots.Where(value => value != 0).Min() != 0x5529)
+        {
             throw new InvalidDataException("THPS1 program root extent differs");
+        }
+
         _commands = [];
         var pending = new Stack<ushort>(roots.Where(value => value != 0));
         var edges = new List<Edge>();
@@ -60,23 +63,49 @@ public sealed class GbcThps1SpriteProgramCatalog
         while (pending.TryPop(out var pc))
         {
             token.ThrowIfCancellationRequested();
-            if (_commands.ContainsKey(pc)) continue;
+            if (_commands.ContainsKey(pc))
+            {
+                continue;
+            }
+
             if (pc is < 0x5529 or >= 0x5BD6)
+            {
                 throw new InvalidDataException("THPS1 program target is outside source ownership");
+            }
+
             var opcode = rom[0x4000 + pc];
-            if ((opcode & 1) != 0 || opcode >= 72) throw new InvalidDataException("Invalid THPS1 program opcode");
+            if ((opcode & 1) != 0 || opcode >= 72)
+            {
+                throw new InvalidDataException("Invalid THPS1 program opcode");
+            }
+
             var (name, operands) = CommandTypes[opcode / 2];
             var end = pc + operands + 1;
-            if (end > 0x5BD6) throw new InvalidDataException("THPS1 source command crosses its region");
+            if (end > 0x5BD6)
+            {
+                throw new InvalidDataException("THPS1 source command crosses its region");
+            }
+
             for (var at = pc; at < end; at++)
             {
-                if (owned[at - 0x5529]) throw new InvalidDataException("THPS1 source commands overlap");
+                if (owned[at - 0x5529])
+                {
+                    throw new InvalidDataException("THPS1 source commands overlap");
+                }
+
                 owned[at - 0x5529] = true;
             }
 
             _commands.Add(pc, new Command(pc, opcode, name, Register(2, pc, operands + 1)));
-            if (opcode is 4 or 8) AddEdge(Word(rom, 0x4001 + pc));
-            if (opcode is not (0 or 6 or 8 or 14)) AddEdge((ushort)end);
+            if (opcode is 4 or 8)
+            {
+                AddEdge(Word(rom, 0x4001 + pc));
+            }
+
+            if (opcode is not (0 or 6 or 8 or 14))
+            {
+                AddEdge((ushort)end);
+            }
 
             void AddEdge(ushort target)
             {
@@ -86,13 +115,19 @@ public sealed class GbcThps1SpriteProgramCatalog
         }
 
         if (_commands.Count != CommandCount || owned.Any(value => !value))
+        {
             throw new InvalidDataException("THPS1 program union does not exactly cover its source region");
+        }
+
         Commands = Array.AsReadOnly(_commands.Values.OrderBy(command => command.Address).ToArray());
         StaticEdges = edges.OrderBy(edge => edge.Source).ThenBy(edge => edge.Target).ToList().AsReadOnly();
         Handlers = Array.AsReadOnly(CommandTypes.Select((type, i) =>
         {
             if (Word(rom, DispatchTable.RomOffset + i * 2) != HandlerAddresses[i])
+            {
                 throw new InvalidDataException("THPS1 dispatch handler differs");
+            }
+
             return new Handler((byte)(i * 2), type.Name, type.Operands, HandlerAddresses[i],
                 Commands.Any(c => c.Opcode == i * 2));
         }).ToArray());
@@ -100,7 +135,10 @@ public sealed class GbcThps1SpriteProgramCatalog
         {
             var pointer = Register(2, 0x5479 + index * 2, 2);
             if (address == 0)
+            {
                 return new Program(index, pointer, address, "null", Array.Empty<ushort>(), Array.Empty<LoopEdge>());
+            }
+
             var pc = address;
             ushort? loopStart = null, returnPointer = null;
             byte? loopCount = null;
@@ -111,8 +149,15 @@ public sealed class GbcThps1SpriteProgramCatalog
             {
                 token.ThrowIfCancellationRequested();
                 if (seen.Count >= 100000)
+                {
                     throw new InvalidDataException("THPS1 structural control walk exceeds its bound");
-                if (!seen.Add((pc, loopStart, loopCount, returnPointer))) return Finish("repeatedControlState");
+                }
+
+                if (!seen.Add((pc, loopStart, loopCount, returnPointer)))
+                {
+                    return Finish("repeatedControlState");
+                }
+
                 var command = GetCommand(pc);
                 var raw = ReadSource(command.Source);
                 visits.Add(pc);
@@ -126,7 +171,11 @@ public sealed class GbcThps1SpriteProgramCatalog
                         next = Word(raw, 1);
                         break;
                     case 6:
-                        if (returnPointer is null) return Finish("unknownReturnPointer");
+                        if (returnPointer is null)
+                        {
+                            return Finish("unknownReturnPointer");
+                        }
+
                         next = returnPointer.Value;
                         break;
                     case 8: next = Word(raw, 1); break;
@@ -135,9 +184,17 @@ public sealed class GbcThps1SpriteProgramCatalog
                         loopStart = next;
                         break;
                     case 12:
-                        if (loopStart is null || loopCount is null) return Finish("unknownLoopPointer");
+                        if (loopStart is null || loopCount is null)
+                        {
+                            return Finish("unknownLoopPointer");
+                        }
+
                         loopCount = unchecked((byte)(loopCount.Value - 1));
-                        if (loopCount != 0) next = loopStart.Value;
+                        if (loopCount != 0)
+                        {
+                            next = loopStart.Value;
+                        }
+
                         dynamicEdges.Add(new LoopEdge(pc, next, loopCount.Value));
                         break;
                 }
@@ -180,10 +237,17 @@ public sealed class GbcThps1SpriteProgramCatalog
     public static GbcThps1SpriteProgramCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != 1048576) throw new InvalidDataException("Unsupported THPS1 cartridge size");
+        if (rom.Length != 1048576)
+        {
+            throw new InvalidDataException("Unsupported THPS1 cartridge size");
+        }
+
         var copy = rom.ToArray();
         if (!GbcThps1SpriteCatalog.IsSupported(copy))
+        {
             throw new InvalidDataException("Unverified THPS1 cartridge identity");
+        }
+
         return new GbcThps1SpriteProgramCatalog(copy, token);
     }
 

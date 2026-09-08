@@ -12,12 +12,17 @@ internal static class ThawPs2ReplayTraceFormatter
         {
             var batch = batches[i];
             if (i > 0)
+            {
                 sb.AppendLine();
+            }
 
             sb.Append("BATCH ").Append(i);
             sb.Append(" setup=").Append(batch.SetupIndex);
             if (batch.IsPreambleBatch)
+            {
                 sb.Append(" PREAMBLE");
+            }
+
             sb.AppendLine();
 
             sb.Append("  first=0x").Append(batch.FirstCommandOffset.ToString("X6"));
@@ -42,7 +47,10 @@ internal static class ThawPs2ReplayTraceFormatter
             sb.Append("  minWrite=").Append(snapshot.MinWrittenAddress);
             sb.Append(" maxWrite=").Append(snapshot.MaxWrittenAddress);
             if (snapshot.MinWriteWindowStart >= 0)
+            {
                 sb.Append(" minWindowStart=").Append(snapshot.MinWriteWindowStart);
+            }
+
             sb.AppendLine();
 
             var parser = snapshot.ParserTag;
@@ -56,7 +64,9 @@ internal static class ThawPs2ReplayTraceFormatter
             {
                 sb.AppendLine("  context:");
                 foreach (var contextWrite in batch.ContextWrites)
+                {
                     AppendContextWrite(sb, contextWrite);
+                }
             }
 
             if (snapshot.XtopWindow.Length > 0)
@@ -104,7 +114,9 @@ internal static class ThawPs2ReplayTraceFormatter
             {
                 sb.AppendLine("  commands:");
                 foreach (var command in batch.CommandTrace)
+                {
                     sb.Append("    ").AppendLine(FormatCommand(command));
+                }
             }
         }
 
@@ -139,7 +151,9 @@ internal static class ThawPs2ReplayTraceFormatter
     private static string FormatUnpack(VifReplayCommandTrace command)
     {
         if (command.Unpack is null)
+        {
             return $"[0x{command.CommandOffset:X6}] UNPACK";
+        }
 
         var unpack = command.Unpack;
         var format = GetFormatName(unpack.Vn, unpack.Vl);

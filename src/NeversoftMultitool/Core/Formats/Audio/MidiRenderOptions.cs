@@ -13,7 +13,11 @@ internal sealed record MidiRenderOptions(string? LibraryPath, string? SoundFontP
 
     private static string Identity(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return "unconfigured";
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return "unconfigured";
+        }
+
         try
         {
             var file = new FileInfo(path);

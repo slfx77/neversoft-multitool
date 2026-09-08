@@ -103,17 +103,23 @@ public static class NdsTextureBank
     {
         entries = null;
         if (data.Length < HeaderSize + TextureRecordSize)
+        {
             return false;
+        }
 
         var textureCount = BinaryPrimitives.ReadUInt16LittleEndian(data);
         var paletteCount = BinaryPrimitives.ReadUInt16LittleEndian(data[2..]);
         if (textureCount is 0 or > MaxCount || paletteCount > MaxCount)
+        {
             return false;
+        }
 
         var paletteBase = HeaderSize + textureCount * TextureRecordSize;
         var dataBase = paletteBase + paletteCount * PaletteRecordSize;
         if (dataBase > data.Length)
+        {
             return false;
+        }
 
         var result = new List<NdsTextureEntry>(textureCount);
         for (var i = 0; i < textureCount; i++)
@@ -126,14 +132,18 @@ public static class NdsTextureBank
             var format = (NdsTextureFormat)((param >> 26) & 7);
             var bpp = BitsPerTexel(format);
             if (bpp == 0)
+            {
                 return false;
+            }
 
             var width = 8 << (int)((param >> 20) & 7);
             var height = 8 << (int)((param >> 23) & 7);
 
             // The identity that stands in for a magic number.
             if ((long)width * height * bpp / 8 != pixelBytes)
+            {
                 return false;
+            }
 
             var palette = ReadPalette(data, paletteBase, dataBase, paletteCount, i);
             result.Add(new NdsTextureEntry(
@@ -159,21 +169,30 @@ public static class NdsTextureBank
         ReadOnlySpan<byte> data, int paletteBase, int dataBase, int paletteCount, int index)
     {
         if (index >= paletteCount)
+        {
             return [];
+        }
 
         var entryOffset = BinaryPrimitives.ReadUInt32LittleEndian(
             data[(paletteBase + index * PaletteRecordSize + 4)..]);
         var at = dataBase + (long)entryOffset * 2;
         if (at < dataBase || at + 4 > data.Length)
+        {
             return [];
+        }
 
         var count = BinaryPrimitives.ReadUInt32LittleEndian(data[(int)at..]);
         if (count > 256 || at + 4 + (long)count * 2 > data.Length)
+        {
             return [];
+        }
 
         var palette = new ushort[count];
         for (var i = 0; i < count; i++)
+        {
             palette[i] = BinaryPrimitives.ReadUInt16LittleEndian(data[(int)(at + 4 + i * 2)..]);
+        }
+
         return palette;
     }
 }

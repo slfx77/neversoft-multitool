@@ -38,7 +38,10 @@ public static class MascotModelCommand
             "Export Mascot Capsule MBAC models or explicit MTRA poses in source model coordinates");
         command.Arguments.Add(input);
         foreach (var option in new Option[] { output, texture, mask, action, actionIndex, frame })
+        {
             command.Options.Add(option);
+        }
+
         command.SetAction((result, token) =>
         {
             var actionPath = result.GetValue(action);
@@ -62,26 +65,41 @@ public static class MascotModelCommand
             output = Path.GetFullPath(output);
             var directory = Directory.Exists(input) ? input : Path.GetDirectoryName(input)!;
             if (!Directory.Exists(directory) || (!Directory.Exists(input) && !File.Exists(input)))
+            {
                 throw new FileNotFoundException("Expected an MBAC file or extracted model directory", input);
+            }
+
             var sources = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Take(16_385).ToArray();
             if (sources.Length > 16_384 || sources.Sum(path => new FileInfo(path).Length) > 256L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Mascot source inventory exceeds 16,384 files or 256 MiB");
+            }
+
             var files = Directory.Exists(input)
                 ? sources.Where(path => Path.GetExtension(path).Equals(".mbac", StringComparison.OrdinalIgnoreCase))
                     .Order(StringComparer.Ordinal).ToArray()
                 : [input];
             if (files.Length is 0 or > 4096 ||
                 files.Any(path => new FileInfo(path).Length > MascotCapsuleModel.MaximumFileSize))
+            {
                 throw new InvalidDataException("Expected 1–4,096 MBAC files, each at most 4 MiB");
+            }
+
             if (textureInput != null && files.Length != 1)
+            {
                 throw new ArgumentException("--texture is an explicit binding for exactly one model");
+            }
+
             byte[]? textureBytes = null;
             MascotCapsuleTexture? texture = null;
             if (textureInput != null)
             {
                 textureInput = Path.GetFullPath(textureInput);
                 if (new FileInfo(textureInput).Length > 4 * 1024 * 1024)
+                {
                     throw new InvalidDataException("Mascot texture exceeds 4 MiB");
+                }
+
                 textureBytes = File.ReadAllBytes(textureInput);
                 texture = MascotCapsuleTexture.Parse(textureBytes);
             }
@@ -90,12 +108,21 @@ public static class MascotModelCommand
             if (pose != null)
             {
                 if (string.IsNullOrWhiteSpace(pose.ActionPath))
+                {
                     throw new ArgumentException("--frame and --action-index require an explicit --action MTRA file");
+                }
+
                 if (files.Length != 1)
+                {
                     throw new ArgumentException("--action is an explicit binding for exactly one model");
+                }
+
                 pose = pose with { ActionPath = Path.GetFullPath(pose.ActionPath) };
                 if (new FileInfo(pose.ActionPath).Length > MascotCapsuleActionTable.MaximumBytes)
+                {
                     throw new InvalidDataException("MTRA resource exceeds 4 MiB");
+                }
+
                 var actionBytes = File.ReadAllBytes(pose.ActionPath);
                 var table = MascotCapsuleActionTable.Parse(actionBytes, token);
                 table.PatternAt(pose.ActionIndex, pose.Frame,
@@ -128,7 +155,10 @@ public static class MascotModelCommand
                         Path.GetFileNameWithoutExtension(file), texture, patternMask, token);
                 var (bytes, triangles) = ModelExportService.BuildGlbBytes(document);
                 if (bytes == null || bytes.Length == 0)
+                {
                     throw new InvalidDataException($"Selected pattern mask yields no exportable geometry: {relative}");
+                }
+
                 using var glbStream = new MemoryStream(bytes);
                 var saved = ModelRoot.ReadGLB(glbStream);
                 var exportedTriangles = saved.LogicalMeshes.SelectMany(mesh => mesh.Primitives)
@@ -139,8 +169,11 @@ public static class MascotModelCommand
                         poseInput.Options.Frame));
                 var omitted = FindCoincidentTriangles(model, selectedMask, transforms);
                 if (exportedTriangles + omitted.Count != triangles)
+                {
                     throw new InvalidDataException(
                         $"GLB triangle loss is not explained by coincident positions: {relative}");
+                }
+
                 Add(stem + ".glb", bytes);
                 Add(stem + ".json", Manifest(relative, data, model, selectedMask, triangles, exportedTriangles, omitted,
                     bytes, textureInput, textureBytes, texture, poseInput));
@@ -154,8 +187,11 @@ public static class MascotModelCommand
             }
 
             foreach (var item in planned)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, protectedSources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
+            }
+
             AnsiConsole.MarkupLine($"Exported [green]{files.Length}[/] Mascot models ({totalTriangles:N0} triangles).");
             AnsiConsole.MarkupLine("[grey]Source model coordinates; " +
                                    (poseInput == null ? "stored static pose" : "explicit MTRA source-frame pose") +
@@ -167,10 +203,16 @@ public static class MascotModelCommand
             {
                 var path = ArchiveExtractionPath.GetContainedPath(output, relative, "Mascot model export");
                 if (!destinations.Add(path))
+                {
                     throw new InvalidDataException("Mascot outputs resolve to duplicate destinations");
+                }
+
                 plannedBytes += bytes.Length;
                 if (plannedBytes > 512L * 1024 * 1024)
+                {
                     throw new InvalidDataException("Mascot export batch exceeds 512 MiB");
+                }
+
                 planned.Add((path, bytes));
             }
         }
@@ -194,16 +236,25 @@ public static class MascotModelCommand
         {
             var bone = model.Bones[index];
             for (var vertex = bone.VertexStart; vertex < bone.VertexStart + bone.VertexCount; vertex++)
+            {
                 positions[vertex] = Vector3.Transform(model.Vertices[vertex].ToVector3(), transforms[index]);
+            }
         }
 
         var result = new List<(int PolygonIndex, int[] Corners, int[] VertexIndices)>();
         for (var index = 0; index < model.Polygons.Length; index++)
         {
             var polygon = model.Polygons[index];
-            if (!MascotCapsuleGeometryWriter.IsPatternVisible(polygon.PatternIndex, mask)) continue;
+            if (!MascotCapsuleGeometryWriter.IsPatternVisible(polygon.PatternIndex, mask))
+            {
+                continue;
+            }
+
             Add([0, 1, 2]);
-            if (polygon.Indices.Length == 4) Add([2, 1, 3]);
+            if (polygon.Indices.Length == 4)
+            {
+                Add([2, 1, 3]);
+            }
 
             void Add(int[] corners)
             {
@@ -211,7 +262,10 @@ public static class MascotModelCommand
                 var a = positions[ids[0]];
                 var b = positions[ids[1]];
                 var c = positions[ids[2]];
-                if (a == b || b == c || c == a) result.Add((index, corners, ids));
+                if (a == b || b == c || c == a)
+                {
+                    result.Add((index, corners, ids));
+                }
             }
         }
 
@@ -253,7 +307,11 @@ public static class MascotModelCommand
             w.WriteString("coordinates", pose == null
                 ? "Original local-model coordinates; parent x stored bone, no action or track transform"
                 : "Original local-model coordinates; parent x stored bone x action at the explicit source frame, no track transform");
-            if (pose != null) WritePose(w, pose);
+            if (pose != null)
+            {
+                WritePose(w, pose);
+            }
+
             w.WriteString("materialPolicy",
                 "Double-sided and palette-index-zero key preserved. Half blend uses alpha 0.5; add/subtract use ordinary alpha blend. Native lighting, specular and Effect3D are not reproduced.");
             w.WriteString("uvPolicy",
@@ -356,7 +414,11 @@ public static class MascotModelCommand
             void Array(string name, IEnumerable<int> values)
             {
                 w.WriteStartArray(name);
-                foreach (var value in values) w.WriteNumberValue(value);
+                foreach (var value in values)
+                {
+                    w.WriteNumberValue(value);
+                }
+
                 w.WriteEndArray();
             }
 
@@ -409,8 +471,15 @@ public static class MascotModelCommand
                 w.WriteNumber("type", bone.Type);
                 Values("affineRaw", bone.AffineRaw?.Select(value => (int)value));
                 Values("translationConstant", bone.TranslationConstant?.Select(value => (int)value));
-                if (bone.RollConstant is { } roll) w.WriteNumber("rollConstant", roll);
-                else w.WriteNull("rollConstant");
+                if (bone.RollConstant is { } roll)
+                {
+                    w.WriteNumber("rollConstant", roll);
+                }
+                else
+                {
+                    w.WriteNull("rollConstant");
+                }
+
                 Keys("translation", bone.Translation);
                 Keys("scale", bone.Scale);
                 Keys("rotationAxis", bone.RotationAxis);
@@ -444,7 +513,11 @@ public static class MascotModelCommand
             }
 
             w.WriteStartArray(name);
-            foreach (var value in values) w.WriteNumberValue(value);
+            foreach (var value in values)
+            {
+                w.WriteNumberValue(value);
+            }
+
             w.WriteEndArray();
         }
 

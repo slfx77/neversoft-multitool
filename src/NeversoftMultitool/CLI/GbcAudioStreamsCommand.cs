@@ -43,10 +43,16 @@ public static class GbcAudioStreamsCommand
         try
         {
             if (stream.HasValue && (uint)stream.Value >= GbcThps3AudioCatalog.StreamCount)
+            {
                 throw new ArgumentOutOfRangeException(nameof(stream), "Stream must be 0..7");
+            }
+
             using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (source.Length != GbcThps3AudioCatalog.SupportedRomBytes)
+            {
                 throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+            }
+
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
             var catalog = GbcThps3AudioCatalog.Load(rom, token);
@@ -63,12 +69,15 @@ public static class GbcAudioStreamsCommand
             }
 
             foreach (var index in selected)
+            {
                 names.AddRange(new[]
                     {
                         "descriptor.bin", "wave-ram-blocks.bin", "u4-memory-order.bin", "final-state.bin",
                         "timer-events.json"
                     }
                     .Select(name => $"stream_{index:D2}/{name}"));
+            }
+
             names.Add("gbc-audio-streams-manifest.json");
             var destinations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             // Preflight the entire plan, including the last manifest, before materializing or publishing.
@@ -77,12 +86,23 @@ public static class GbcAudioStreamsCommand
                 token.ThrowIfCancellationRequested();
                 var path = ArchiveExtractionPath.GetContainedPath(root, name, "GBC audio streams");
                 if (!destinations.TryAdd(name, path))
+                {
                     throw new InvalidDataException("Duplicate GBC audio stream output");
+                }
+
                 if (Directory.Exists(path))
+                {
                     throw new InvalidDataException("GBC audio stream destination is a directory");
+                }
+
                 for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+                {
                     if (File.Exists(parent))
+                    {
                         throw new InvalidDataException("GBC audio stream destination parent is a file");
+                    }
+                }
+
                 sources.RejectAliases(path);
             }
 
@@ -107,7 +127,10 @@ public static class GbcAudioStreamsCommand
                 var initial = Metadata(machine.CaptureState());
                 var request = machine.RequestStream(index, InitialNr51, Budget(), token);
                 if (!request.Accepted)
+                {
                     throw new InvalidDataException("Cold THPS3 wave request was unexpectedly rejected");
+                }
+
                 eventCount += request.Writes.Count;
                 var steps = new List<TimerStep>(descriptor.Blocks);
                 for (var block = 0; block < descriptor.Blocks; block++)
@@ -115,7 +138,10 @@ public static class GbcAudioStreamsCommand
                     var service = machine.ServiceTimer(InterruptedBank, true, Budget(), token);
                     if (!service.Copied || service.Block == null || service.Block.StreamIndex != index
                         || service.Block.BlockIndex != block || service.FinalBlock != (block == descriptor.Blocks - 1))
+                    {
                         throw new InvalidDataException("THPS3 wave timer diverged from its verified source extent");
+                    }
+
                     eventCount += service.Writes.Count;
                     blockCount++;
                     steps.Add(new TimerStep(block, service.FinalBlock, service.RestoredBank, service.Block,
@@ -150,8 +176,11 @@ public static class GbcAudioStreamsCommand
             }
 
             foreach (var item in materialized)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{selected.Length}[/] THPS3 packed wave resources and [green]{eventCount}[/] untimed register events to [green]{Markup.Escape(root)}[/]");
             return 0;
@@ -159,7 +188,11 @@ public static class GbcAudioStreamsCommand
             GbcThps3WaveStream.ExecutionBounds Budget()
             {
                 var remaining = MaximumEvents - eventCount;
-                if (remaining < 1) throw new InvalidDataException("GBC audio stream export exceeds 65,536 events");
+                if (remaining < 1)
+                {
+                    throw new InvalidDataException("GBC audio stream export exceeds 65,536 events");
+                }
+
                 return new GbcThps3WaveStream.ExecutionBounds(Math.Min(24, remaining));
             }
 
@@ -167,7 +200,10 @@ public static class GbcAudioStreamsCommand
             {
                 token.ThrowIfCancellationRequested();
                 if (bytes.Length > MaximumOutputBytes - total)
+                {
                     throw new InvalidDataException("GBC audio stream export exceeds 32 MiB");
+                }
+
                 total += bytes.Length;
                 materialized.Add((destinations[name], bytes));
                 artifacts.Add(new Artifact(name, bytes.Length, Hash(bytes)));
@@ -203,7 +239,10 @@ public static class GbcAudioStreamsCommand
             token.ThrowIfCancellationRequested();
             total += new FileInfo(path).Length;
             if (++count > 4096 || total > 128 * 1024 * 1024)
+            {
                 throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+            }
+
             yield return path;
         }
     }
@@ -292,7 +331,9 @@ public static class GbcAudioStreamsCommand
         private void Require(int count)
         {
             if (Position > maximumBytes - (long)count)
+            {
                 throw new InvalidDataException("GBC audio stream export exceeds 32 MiB");
+            }
         }
     }
 }

@@ -59,17 +59,23 @@ internal sealed class GsTextureOracleComparer(
     {
         var audit = dump.Audit;
         if (audit.Source is not ("vram" or "image_upload"))
+        {
             return;
+        }
 
         var checksum = audit.SourceChecksum ?? resolveChecksum(ParseHex(audit.Tex0));
         if (checksum == 0)
+        {
             return;
+        }
 
         // One row per unique dump key; repeated resolutions of the same state
         // would only duplicate the identical comparison.
         var key = audit.Key;
         if (rows.ContainsKey(key))
+        {
             return;
+        }
 
         rows[key] = Compare(checksum, audit, dump.Rgba);
     }
@@ -87,7 +93,9 @@ internal sealed class GsTextureOracleComparer(
             {
                 var members = group.ToList();
                 if (members.Count <= 1)
+                {
                     return members;
+                }
 
                 var best = members
                     .Where(static row => row.RgbMae >= 0)
@@ -242,12 +250,16 @@ internal sealed class GsTextureOracleComparer(
         foreach (var entry in catalogEntries)
         {
             if (!seen.Add(entry.Checksum))
+            {
                 continue;
+            }
 
             var width = 1 << (int)((entry.Tex0 >> 26) & 0xF);
             var height = 1 << (int)((entry.Tex0 >> 30) & 0xF);
             if (width != audit.TextureWidth || height != audit.TextureHeight)
+            {
                 continue;
+            }
 
             var candidate = ResolveCatalogPixels(entry.Checksum);
             if (candidate == null ||
@@ -258,7 +270,9 @@ internal sealed class GsTextureOracleComparer(
             }
 
             if (!TryExtractRegion(candidate.Value, audit, out var candidateRegion))
+            {
                 continue;
+            }
 
             var (rgb, _) = ComputeMae(candidateRegion, normalizedDump);
             if (rgb < bestMae)
@@ -274,18 +288,29 @@ internal sealed class GsTextureOracleComparer(
     private static string Classify(double rgbMae, double alphaMae)
     {
         if (rgbMae <= MatchMae && alphaMae <= MatchMae)
+        {
             return ClassificationMatch;
+        }
+
         if (rgbMae <= QuantizationMae && alphaMae <= QuantizationMae)
+        {
             return ClassificationQuantizationOnly;
+        }
+
         if (rgbMae <= QuantizationMae && alphaMae > AlphaProtocolMae)
+        {
             return ClassificationAlphaProtocolDiff;
+        }
+
         return ClassificationDivergent;
     }
 
     private (byte[] Rgba, int Width, int Height)? ResolveCatalogPixels(uint checksum)
     {
         if (catalogCache.TryGetValue(checksum, out var cached))
+        {
             return cached;
+        }
 
         (byte[] Rgba, int Width, int Height)? result = null;
         var pngBytes = catalogResolver(checksum);
@@ -340,7 +365,9 @@ internal sealed class GsTextureOracleComparer(
     {
         var debugDir = Environment.GetEnvironmentVariable("GSORACLE_DEBUG_DIR");
         if (string.IsNullOrWhiteSpace(debugDir))
+        {
             return;
+        }
 
         Directory.CreateDirectory(debugDir);
         var stem = $"{checksum:X8}_{classification}_{audit.Width}x{audit.Height}_{audit.ContentHash:X8}";
@@ -380,7 +407,9 @@ internal sealed class GsTextureOracleComparer(
     {
         var pixels = Math.Min(expected.Length, actual.Length) / 4;
         if (pixels == 0)
+        {
             return (255, 255);
+        }
 
         long rgb = 0;
         long alpha = 0;

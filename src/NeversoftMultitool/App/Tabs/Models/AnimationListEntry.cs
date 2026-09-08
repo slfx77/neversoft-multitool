@@ -36,7 +36,11 @@ internal sealed class AnimationListEntry : INotifyPropertyChanged
         get => _isChecked;
         set
         {
-            if (_isChecked == value) return;
+            if (_isChecked == value)
+            {
+                return;
+            }
+
             _isChecked = value;
             OnPropertyChanged();
         }
@@ -47,7 +51,11 @@ internal sealed class AnimationListEntry : INotifyPropertyChanged
         get => _isActive;
         set
         {
-            if (_isActive == value) return;
+            if (_isActive == value)
+            {
+                return;
+            }
+
             _isActive = value;
             OnPropertyChanged();
         }

@@ -111,7 +111,9 @@ public static class GbaThps4RiderModel
     {
         ArgumentNullException.ThrowIfNull(data);
         if (index < 0 || !HasTag(data))
+        {
             return null;
+        }
 
         // Bound all arithmetic before passing the payload to the common model
         // validator, whose original callers supplied ROM-derived section bounds.
@@ -125,7 +127,10 @@ public static class GbaThps4RiderModel
             || clips > 0x10000 || remap < HeaderSize || pose < HeaderSize || pose >= remap
             || remap + 2UL * ticks != clipTable
             || ((clipTable + 4UL * clips + 3) & ~3UL) != (ulong)data.Length)
+        {
             return null;
+        }
+
         for (var part = 0; part < MaxParts; part++)
         {
             var staticOffset = ReadU32(data, (10 + part) * 4);
@@ -133,19 +138,26 @@ public static class GbaThps4RiderModel
             if (frameOffset > stride || staticOffset > pose
                                      || (staticOffset != 0 && (staticOffset < HeaderSize
                                                                || staticOffset + 3UL * data[16 + part] > pose)))
+            {
                 return null;
+            }
         }
 
         var extra = ReadU32(data, 72);
         if (extra > data.Length)
+        {
             return null;
+        }
+
         for (var clip = 0; clip < clips; clip++)
         {
             var at = (int)clipTable + clip * 4;
             var first = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(at, 2));
             var count = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(at + 2, 2));
             if ((uint)first + count > ticks)
+            {
                 return null;
+            }
         }
 
         return TryClose(index, sourceOffset, compressed, data);
@@ -161,10 +173,14 @@ public static class GbaThps4RiderModel
         for (var offset = 0; offset + DirectoryRecordSize <= rom.Length; offset += 4)
         {
             if (TryReadPayload(rom, offset) == null)
+            {
                 continue;
+            }
             // A run start: the record before must not itself resolve.
             if (offset >= DirectoryRecordSize && TryReadPayload(rom, offset - DirectoryRecordSize) != null)
+            {
                 continue;
+            }
 
             var models = new List<ModelInfo>();
             var index = 0;
@@ -172,7 +188,10 @@ public static class GbaThps4RiderModel
             {
                 var payload = TryReadPayload(rom, at);
                 if (payload == null)
+                {
                     break;
+                }
+
                 var model = TryClose(index, ReadU32(rom, at), ReadU32(rom, at + 4) == 1, payload);
                 if (model == null)
                 {
@@ -184,7 +203,9 @@ public static class GbaThps4RiderModel
             }
 
             if (models.Count >= 2)
+            {
                 return new Complex(offset, models);
+            }
         }
 
         return null;
@@ -226,12 +247,15 @@ public static class GbaThps4RiderModel
             : model.PoseOffset + frame * model.FrameStride + info.FrameOffset;
         var result = new sbyte[info.VertexCount][];
         for (var i = 0; i < info.VertexCount; i++)
+        {
             result[i] =
             [
                 (sbyte)model.Data[offset + i * 3],
                 (sbyte)model.Data[offset + i * 3 + 1],
                 (sbyte)model.Data[offset + i * 3 + 2]
             ];
+        }
+
         return result;
     }
 
@@ -243,7 +267,10 @@ public static class GbaThps4RiderModel
     {
         var info = model.Parts[part];
         if (part == 0 || !info.IsStatic)
+        {
             return null;
+        }
+
         var at = model.PoseOffset + frame * model.FrameStride + info.FrameOffset;
         return new RigidPose(
             (sbyte)model.Data[at], (sbyte)model.Data[at + 1], (sbyte)model.Data[at + 2],
@@ -264,10 +291,13 @@ public static class GbaThps4RiderModel
     {
         var clips = new List<Clip>(model.ClipCount);
         for (var i = 0; i < model.ClipCount; i++)
+        {
             clips.Add(new Clip(
                 i,
                 BinaryPrimitives.ReadUInt16LittleEndian(model.Data.AsSpan(model.ClipTableOffset + i * 4, 2)),
                 BinaryPrimitives.ReadUInt16LittleEndian(model.Data.AsSpan(model.ClipTableOffset + i * 4 + 2, 2))));
+        }
+
         return clips;
     }
 
@@ -282,18 +312,26 @@ public static class GbaThps4RiderModel
     {
         var frames = new int[clip.TickCount];
         for (var t = 0; t < frames.Length; t++)
+        {
             frames[t] = FrameForTick(model, clip.TickStart + t);
+        }
+
         return frames;
     }
 
     private static byte[]? TryReadPayload(ReadOnlySpan<byte> rom, int recordOffset)
     {
         if (recordOffset < 0 || recordOffset + DirectoryRecordSize > rom.Length)
+        {
             return null;
+        }
+
         var pointer = ReadU32(rom, recordOffset);
         var flag = ReadU32(rom, recordOffset + 4);
         if (flag > 1 || pointer < RomBase || pointer >= RomBase + (uint)rom.Length)
+        {
             return null;
+        }
 
         var offset = (int)(pointer - RomBase);
         if (flag == 1)
@@ -307,7 +345,9 @@ public static class GbaThps4RiderModel
         }
 
         if (offset + HeaderSize > rom.Length || !HasTag(rom[offset..]))
+        {
             return null;
+        }
 
         // A raw model is bounded by its own section table, not by the end of ROM.
         var length = RawLength(rom[offset..]);
@@ -325,14 +365,20 @@ public static class GbaThps4RiderModel
         var clipTable = (int)ReadU32(data, 7 * 4);
         var clipCount = (int)ReadU32(data, 3 * 4);
         if (clipTable <= 0 || clipCount < 0 || clipCount > 0x10000)
+        {
             return 0;
+        }
+
         return (clipTable + clipCount * 4 + 3) & ~3;
     }
 
     private static ModelInfo? TryClose(int index, uint pointer, bool compressed, byte[] data)
     {
         if (data.Length < HeaderSize)
+        {
             return null;
+        }
+
         var stride = (int)ReadU32(data, 1 * 4);
         var tickCount = (int)ReadU32(data, 2 * 4);
         var clipCount = (int)ReadU32(data, 3 * 4);
@@ -344,11 +390,19 @@ public static class GbaThps4RiderModel
         // The face bank is always the word after the header, and the clip table
         // sits exactly past the remap. Both hold in all six models.
         if (faceBank != HeaderSize || remap + 2 * tickCount != clipTable)
+        {
             return null;
+        }
+
         if (stride <= 0 || tickCount <= 0 || clipCount < 0 || pose <= 0 || pose >= remap)
+        {
             return null;
+        }
+
         if (clipTable + clipCount * 4 > data.Length || remap + 2 * tickCount > data.Length)
+        {
             return null;
+        }
 
         var parts = new List<Part>();
         var frameCursor = FrameHeaderSize;
@@ -361,14 +415,19 @@ public static class GbaThps4RiderModel
             {
                 // An absent part must be absent everywhere.
                 if (faceCount != 0 || ReadU32(data, (10 + i) * 4) != 0 || ReadU32(data, (14 + i) * 4) != 0)
+                {
                     return null;
+                }
+
                 continue;
             }
 
             var staticOffset = (int)ReadU32(data, (10 + i) * 4);
             var frameOffset = (int)ReadU32(data, (14 + i) * 4);
             if (frameOffset != frameCursor)
+            {
                 return null; // the header must state the layout the sizes imply
+            }
 
             var bytes = i == 0
                 ? 3 * Ceil4(vertexCount)
@@ -381,12 +440,20 @@ public static class GbaThps4RiderModel
         }
 
         if (parts.Count == 0 || parts[0].IsStatic || predictedStride != stride)
+        {
             return null;
+        }
+
         if ((remap - pose) % stride != 0)
+        {
             return null;
+        }
+
         var frameCount = (remap - pose) / stride;
         if (frameCount <= 0)
+        {
             return null;
+        }
 
         // Every face slice must index exactly its own part's vertices, end to end.
         var offset = faceBank;
@@ -394,23 +461,35 @@ public static class GbaThps4RiderModel
         foreach (var part in parts)
         {
             if (offset + part.FaceCount * FaceRecordSize > data.Length)
+            {
                 return null;
+            }
+
             var seen = new bool[part.VertexCount];
             for (var i = 0; i < part.FaceCount; i++)
             {
                 var at = offset + i * FaceRecordSize;
                 if (data[at + 3] != 0)
+                {
                     return null; // byte 3 is the renderer's sort link; zero on disc
+                }
+
                 foreach (var corner in (ReadOnlySpan<byte>)[data[at], data[at + 1], data[at + 2]])
                 {
                     if (corner >= part.VertexCount)
+                    {
                         return null;
+                    }
+
                     seen[corner] = true;
                 }
             }
 
             if (Array.IndexOf(seen, false) >= 0)
+            {
                 return null;
+            }
+
             offset += part.FaceCount * FaceRecordSize;
         }
 
@@ -421,15 +500,22 @@ public static class GbaThps4RiderModel
             .DefaultIfEmpty(pose)
             .Min();
         if ((bankEnd - faceBank) % FaceRecordSize != 0)
+        {
             return null;
+        }
+
         physicalFaces = (bankEnd - faceBank) / FaceRecordSize;
         if (physicalFaces < parts.Sum(p => p.FaceCount))
+        {
             return null;
+        }
 
         for (var tick = 0; tick < tickCount; tick++)
         {
             if (BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(remap + tick * 2, 2)) >= frameCount)
+            {
                 return null;
+            }
         }
 
         return new ModelInfo(

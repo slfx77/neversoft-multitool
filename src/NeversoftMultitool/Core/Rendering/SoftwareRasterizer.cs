@@ -32,17 +32,23 @@ internal static class SoftwareRasterizer
         var maxPy = Math.Min(height - 1, (int)MathF.Ceiling(MathF.Max(tri.Sy0, MathF.Max(tri.Sy1, tri.Sy2))));
 
         if (minPx > maxPx || minPy > maxPy)
+        {
             return;
+        }
 
         // Edge function denominator — sign indicates winding
         var denom = (tri.Sy1 - tri.Sy2) * (tri.Sx0 - tri.Sx2) +
                     (tri.Sx2 - tri.Sx1) * (tri.Sy0 - tri.Sy2);
         if (MathF.Abs(denom) < 0.0001f)
+        {
             return; // Degenerate
+        }
 
         var isBackFacing = denom > 0;
         if (isBackFacing && !tri.IsDoubleSided)
+        {
             return;
+        }
 
         var invDenom = 1f / denom;
 
@@ -61,13 +67,17 @@ internal static class SoftwareRasterizer
                 var w2 = 1f - w0 - w1;
 
                 if (w0 < 0 || w1 < 0 || w2 < 0)
+                {
                     continue;
+                }
 
                 // Depth test
                 var z = tri.Z0 * w0 + tri.Z1 * w1 + tri.Z2 * w2;
                 var idx = py * width + px;
                 if (z <= depthBuffer[idx])
+                {
                     continue;
+                }
 
                 var prevDepth = depthBuffer[idx];
                 depthBuffer[idx] = z;
@@ -108,7 +118,9 @@ internal static class SoftwareRasterizer
                 RenderSubmesh? submesh = null;
 
                 if (submeshes != null && tri.SubmeshIndex < submeshes.Count)
+                {
                     submesh = submeshes[tri.SubmeshIndex];
+                }
 
                 if (submesh?.TextureData != null)
                 {
@@ -134,9 +146,14 @@ internal static class SoftwareRasterizer
                 // sampled texture, material factor, and vertex color.
                 var effectiveAlpha = texA / 255f;
                 if (submesh != null)
+                {
                     effectiveAlpha *= submesh.BaseColorA;
+                }
+
                 if (tri.HasVertexColors)
+                {
                     effectiveAlpha *= tri.A0 * w0 + tri.A1 * w1 + tri.A2 * w2;
+                }
 
                 if (submesh is { AlphaMode: 1 } && effectiveAlpha < submesh.AlphaCutoff)
                 {
@@ -226,7 +243,11 @@ internal static class SoftwareRasterizer
         // Diffuse with wrap lighting
         const float wrap = 0.25f;
         var rawNdotL = nx * LightDir.X + ny * LightDir.Y + nz * LightDir.Z;
-        if (twoSided) rawNdotL = MathF.Abs(rawNdotL);
+        if (twoSided)
+        {
+            rawNdotL = MathF.Abs(rawNdotL);
+        }
+
         var ndotL = MathF.Max(0, (rawNdotL + wrap) / (1f + wrap));
 
         // Fresnel rim light

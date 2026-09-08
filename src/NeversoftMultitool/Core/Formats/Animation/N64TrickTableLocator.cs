@@ -63,7 +63,9 @@ internal static class N64TrickTableLocator
     public static IReadOnlyDictionary<int, string> ForBundle(AssetSource bundleSource, int slotCount)
     {
         if (slotCount <= 0)
+        {
             return EmptyNames;
+        }
 
         var tricks = Locate(bundleSource);
         return tricks == null
@@ -107,9 +109,15 @@ internal static class N64TrickTableLocator
         foreach (var data in candidates)
         {
             if (TryParse(data) is not { } tricks)
+            {
                 continue;
+            }
+
             if (found != null)
+            {
                 return null;
+            }
+
             found = tricks;
         }
 
@@ -169,9 +177,14 @@ internal static class N64TrickTableLocator
         for (var i = 0; i + 1 < data.Length; i++)
         {
             if (data[i] != 0x0B || data[i + 1] is < 0x20 or > 0x7E)
+            {
                 continue;
+            }
+
             if (++found >= MinimumNameRecords)
+            {
                 return true;
+            }
         }
 
         return false;

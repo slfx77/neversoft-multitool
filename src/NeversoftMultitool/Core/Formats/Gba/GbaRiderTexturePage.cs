@@ -85,7 +85,10 @@ public static class GbaRiderTexturePage
     {
         var total = PaletteSeed;
         for (var i = 0; i < paletteIndex; i++)
+        {
             total += (int)ReadU32(rom, PaletteSizeTable - (int)RomBase + i * 4);
+        }
+
         return total;
     }
 
@@ -125,7 +128,10 @@ public static class GbaRiderTexturePage
             }
 
             if (partId > 32 || !IsRomPointer(rom, art) || !IsRomPointer(rom, palette) || palette >= art)
+            {
                 return null;
+            }
+
             entries.Add((partId, art, palette));
             at += ListRecordBytes;
         }
@@ -141,7 +147,9 @@ public static class GbaRiderTexturePage
     {
         var list = TryReadList(rom, partListAddress, out _);
         if (list == null || list.Count == 0)
+        {
             return null;
+        }
 
         var layout = ReadLayout(rom);
         var indices = new byte[GbaRiderPage.Size * GbaRiderPage.Size];
@@ -151,24 +159,37 @@ public static class GbaRiderTexturePage
         foreach (var (partId, art, paletteAt) in list)
         {
             if (partId >= layout.Count)
+            {
                 continue;
+            }
+
             var (x, y, w, h, paletteIndex) = layout[partId];
             var pixels = TryReadPartPixels(rom, art);
             if (pixels == null)
+            {
                 continue;
+            }
 
             var rows = Math.Min(h, pixels.Length / w);
             if (rows < 2)
+            {
                 continue;
+            }
 
             var basePalette = PaletteBase(rom, paletteIndex);
             var colours = ReadColours(rom, paletteAt, art);
             for (var i = 0; i < colours.Count && basePalette + i < palette.Length; i++)
+            {
                 palette[basePalette + i] = colours[i];
+            }
 
             for (var j = 0; j < rows; j++)
-            for (var i = 0; i < w; i++)
-                indices[(y + j) * GbaRiderPage.Size + x + i] = (byte)(basePalette + pixels[j * w + i]);
+            {
+                for (var i = 0; i < w; i++)
+                {
+                    indices[(y + j) * GbaRiderPage.Size + x + i] = (byte)(basePalette + pixels[j * w + i]);
+                }
+            }
 
             parts.Add(new GbaRiderPart(partId, x, y, w, rows, basePalette, colours, pixels));
         }
@@ -198,7 +219,9 @@ public static class GbaRiderTexturePage
     {
         var at = (int)(art - RomBase);
         if (at < 0 || at + 4 > rom.Length)
+        {
             return null;
+        }
 
         var header = ReadU32(rom, at);
         var kind = header & 0xFF;
@@ -212,7 +235,9 @@ public static class GbaRiderTexturePage
         }
 
         if (kind != 0x00 || size < 8 || at + size > rom.Length)
+        {
             return null;
+        }
 
         var bytes = size - 4;
         var pixels = new byte[bytes * 2];
@@ -235,7 +260,10 @@ public static class GbaRiderTexturePage
         var at = (int)(paletteAt - RomBase);
         var colours = new ushort[count];
         for (var i = 0; i < count; i++)
+        {
             colours[i] = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(at + i * 2, 2));
+        }
+
         return colours;
     }
 

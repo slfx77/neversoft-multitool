@@ -14,7 +14,9 @@ internal static class NgcCollisionGeometryWriter
         float positionScale = 1f)
     {
         if (!float.IsFinite(positionScale) || positionScale <= 0f)
+        {
             throw new ArgumentOutOfRangeException(nameof(positionScale));
+        }
 
         var materialIndex = document.Materials.Count;
         document.Materials.Add(new RenderMaterial

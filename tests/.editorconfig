@@ -1,0 +1,54 @@
+# Analyzer configuration for the test project.
+#
+# src/.editorconfig is `root = true`, so nothing under src/ reaches this tree and
+# the tests were being analysed with no configuration at all. That is why the test
+# project reported several thousand more warnings than the code it exercises.
+#
+# This file deliberately carries only diagnostic severities: formatting is left to
+# the defaults so adding it cannot reformat the suite. `root` is not set, so a
+# future repository-level .editorconfig will still apply here.
+
+[*.cs]
+
+# Suppress CA1305: tests parse and format with invariant semantics on purpose,
+# for the same reason src/.editorconfig suppresses it.
+dotnet_diagnostic.CA1305.severity = none
+
+# The rules below are off for the same evidenced reasons as in src/.editorconfig;
+# see that file for the per-rule rationale. Repeated here because these two trees
+# share no configuration root.
+dotnet_diagnostic.S3973.severity = warning
+dotnet_diagnostic.S3358.severity = warning
+dotnet_diagnostic.S1244.severity = warning
+dotnet_diagnostic.S3267.severity = warning
+dotnet_diagnostic.S127.severity = warning
+# CA1822/S2325 want 94 constant-valued members made static. 31 of their 59 distinct
+# names appear as keys in the golden JSON manifests (SourceFrameDivisor in
+# DhjAnimationPoses.json, ExtentPolicy in GbcThps3Audio.json, RomSha256, ClockPolicy,
+# VramAddress, ...). System.Text.Json does not serialize static members, so applying
+# this rule would silently delete those fields from the manifests the tool publishes
+# and the golden files pin. The members are DTO surface, not micro-optimisable code.
+# CA1822 is scoped rather than disabled so it still runs where it cannot do that.
+dotnet_code_quality.CA1822.api_surface = private, internal
+dotnet_diagnostic.S2325.severity = none
+
+# S3218 asks for 31 nested-record members to be renamed because an outer type has a
+# member of the same name. 14 of those names are keys in the golden JSON manifests
+# (Index, Offset, Source, Model, RomOffset, TableSha256, ...), so renaming them would
+# change the published schema; the rest are the same construct -- a nested Level or
+# Palette record carrying its own Index next to the catalog's. Nesting a DTO inside
+# the type that produces it is the shape being described, not accidental shadowing.
+dotnet_diagnostic.S3218.severity = none
+
+dotnet_diagnostic.S101.severity = warning
+
+# CA1822 is scoped to non-public members. 94 of its 97 public hits are domain
+# members on catalog/service objects -- `catalog.RomSha256`, `ChannelStateStride`
+# -- that read as properties of the loaded instance. Making them static because
+# they happen not to touch a field today changes the public shape and forces it
+# back the first time one does. It still runs on private and internal members,
+# where it is a free win and cannot cascade.
+
+# S2325 is Sonar's duplicate of CA1822 and offers no api_surface control, so it
+# would re-report exactly the public members CA1822 is deliberately not flagging.
+

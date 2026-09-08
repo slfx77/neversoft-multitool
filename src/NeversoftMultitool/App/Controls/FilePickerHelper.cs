@@ -13,9 +13,14 @@ internal static class FilePickerHelper
     {
         var picker = new FileOpenPicker();
         foreach (var ext in extensions)
+        {
             picker.FileTypeFilter.Add(ext);
+        }
+
         if (picker.FileTypeFilter.Count == 0)
+        {
             picker.FileTypeFilter.Add("*");
+        }
 
         var hwnd = WindowNative.GetWindowHandle(MainWindow.Instance);
         InitializeWithWindow.Initialize(picker, hwnd);
@@ -36,7 +41,9 @@ internal static class FilePickerHelper
         ArgumentException.ThrowIfNullOrWhiteSpace(suggestedFileName);
         ArgumentNullException.ThrowIfNull(fileTypes);
         if (fileTypes.Length == 0)
+        {
             throw new ArgumentException("At least one file type is required.", nameof(fileTypes));
+        }
 
         var picker = new FileSavePicker
         {
@@ -46,7 +53,9 @@ internal static class FilePickerHelper
         foreach (var (description, extensions) in fileTypes)
         {
             if (extensions.Length == 0)
+            {
                 throw new ArgumentException("Each file type must have an extension.", nameof(fileTypes));
+            }
 
             picker.FileTypeChoices.Add(description, extensions);
         }

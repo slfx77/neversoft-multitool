@@ -9,7 +9,9 @@ internal static class RwDffDataSections
     public static RwMaterial[] ParseMaterialList(byte[] data, ref int offset, int endOffset)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return [];
+        }
 
         if (structSize < sizeof(int)
             || structSize > (long)endOffset - offset
@@ -20,11 +22,15 @@ internal static class RwDffDataSections
 
         var numMaterials = BitConverter.ToInt32(data, offset);
         if (numMaterials <= 0 || numMaterials > 1000)
+        {
             return [];
+        }
 
         var requiredStructSize = sizeof(int) + (long)numMaterials * sizeof(int);
         if (structSize < requiredStructSize)
+        {
             return [];
+        }
 
         offset += (int)structSize;
 
@@ -45,18 +51,26 @@ internal static class RwDffDataSections
                 }
 
                 if (!found)
+                {
                     break;
+                }
             }
 
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var materialType, out var materialSize))
+            {
                 break;
+            }
 
             var materialEnd = offset + (int)materialSize;
             if (materialEnd > data.Length)
+            {
                 break;
+            }
 
             if (materialType == RW_MATERIAL)
+            {
                 materials.Add(ParseMaterial(data, ref offset, materialEnd));
+            }
 
             offset = materialEnd;
         }
@@ -67,16 +81,22 @@ internal static class RwDffDataSections
     public static RwSkinData? ParseSkinPlg(byte[] data, int offset, int size)
     {
         if (offset < 0 || size < 8 || offset > data.Length - 8)
+        {
             return null;
+        }
 
         var numBones = BitConverter.ToInt32(data, offset);
         var numVerts = BitConverter.ToInt32(data, offset + 4);
         if (numBones <= 0 || numBones > 256 || numVerts <= 0)
+        {
             return null;
+        }
 
         var expectedSize = 8L + (long)numVerts * 4 + (long)numVerts * 16 + (long)numBones * 76;
         if (expectedSize > size || expectedSize > data.Length - (long)offset)
+        {
             return null;
+        }
 
         var pos = offset + 8;
         var boneIndices = new byte[numVerts * 4];
@@ -120,7 +140,9 @@ internal static class RwDffDataSections
     private static RwMaterial ParseMaterial(byte[] data, ref int offset, int endOffset)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return DefaultMaterial();
+        }
 
         var pos = offset + 4;
         var red = data[pos];
@@ -145,7 +167,9 @@ internal static class RwDffDataSections
             while (offset < endOffset && offset + 12 <= data.Length)
             {
                 if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var childSize))
+                {
                     break;
+                }
 
                 var childEnd = offset + (int)childSize;
                 if (childType == RW_TEXTURE)
@@ -176,7 +200,9 @@ internal static class RwDffDataSections
     private static (string? name, string? mask) ParseTexture(byte[] data, ref int offset, int endOffset)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return (null, null);
+        }
 
         offset += (int)structSize;
 
@@ -192,7 +218,10 @@ internal static class RwDffDataSections
         {
             mask = ReadNullTerminatedString(data, offset, (int)maskSize);
             if (string.IsNullOrEmpty(mask))
+            {
                 mask = null;
+            }
+
             offset += (int)maskSize;
         }
 

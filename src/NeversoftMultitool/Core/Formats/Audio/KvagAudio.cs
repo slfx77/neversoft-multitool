@@ -25,12 +25,19 @@ public static class KvagAudio
 
     public static Info? Probe(ReadOnlySpan<byte> data)
     {
-        if (data.Length <= 14 || !HasMagic(data)) return null;
+        if (data.Length <= 14 || !HasMagic(data))
+        {
+            return null;
+        }
+
         var size = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         var rate = BinaryPrimitives.ReadInt32LittleEndian(data[8..]);
         var stereo = BinaryPrimitives.ReadUInt16LittleEndian(data[12..]);
         if (size != data.Length - 14 || size > 64 * 1024 * 1024 || rate is < 1 or > 384000 || stereo > 1)
+        {
             return null;
+        }
+
         return new Info(rate, stereo + 1, (int)size);
     }
 
@@ -50,9 +57,21 @@ public static class KvagAudio
             var channel = i % info.Channels;
             var step = Steps[indices[channel]];
             var delta = step >> 3;
-            if ((nibble & 1) != 0) delta += step >> 2;
-            if ((nibble & 2) != 0) delta += step >> 1;
-            if ((nibble & 4) != 0) delta += step;
+            if ((nibble & 1) != 0)
+            {
+                delta += step >> 2;
+            }
+
+            if ((nibble & 2) != 0)
+            {
+                delta += step >> 1;
+            }
+
+            if ((nibble & 4) != 0)
+            {
+                delta += step;
+            }
+
             predictors[channel] = Math.Clamp(predictors[channel] + ((nibble & 8) != 0 ? -delta : delta),
                 short.MinValue, short.MaxValue);
             indices[channel] = Math.Clamp(indices[channel] + IndexDelta[nibble & 7], 0, 88);

@@ -64,8 +64,11 @@ public static class P8SceneCommand
         {
             if (level is < -1 or > 4 || width == 0 != (height == 0) ||
                 (width == 0 && (x != 0 || y != 0 || scale != 1)))
+            {
                 throw new InvalidDataException(
                     "Use a level index from -1 through 4; crop origin/scale requires both width and height.");
+            }
+
             var file = P8SceneFile.Read(input);
             var sources = SourceSafeOutputFile.PrepareSources([input], token);
             var selected = file.Levels.Where(item => level == -1 || item.Index == level).ToArray();
@@ -74,7 +77,10 @@ public static class P8SceneCommand
                 width == 0 ? P8SceneRenderer.Overview(bound) : new P8SceneView(x, y, width, height, scale)).ToArray();
             // Validate every render plan and source alias before creating output files.
             for (var index = 0; index < selected.Length; index++)
+            {
                 P8SceneRenderer.Preflight(file, selected[index], views[index]);
+            }
+
             var destinations = file.Images.Where(item => !item.Missing)
                 .Select(image => Path.Combine(output, image.FileName!)).ToList();
             destinations.AddRange(file.GeneratedSlopeImages.Select(image => Path.Combine(output, image.FileName)));
@@ -87,7 +93,11 @@ public static class P8SceneCommand
                     new[] { "backdrop.png", "scene.png", "scene.json" }.Select(name => Path.Combine(directory, name)));
             }
 
-            foreach (var destination in destinations) sources.RejectAliases(destination);
+            foreach (var destination in destinations)
+            {
+                sources.RejectAliases(destination);
+            }
+
             using var sourceStream = File.OpenRead(input);
             var sourceHash = Convert.ToHexStringLower(SHA256.HashData(sourceStream));
             foreach (var image in file.Images.Where(item => !item.Missing))
@@ -111,8 +121,11 @@ public static class P8SceneCommand
                 var directory = Path.Combine(output, $"level_{current.Index:D2}");
                 Png(Path.Combine(directory, "backdrop.png"), view.Width, view.Height, rendered.Backdrop);
                 for (var layer = 0; layer < rendered.Layers.Count; layer++)
+                {
                     Png(Path.Combine(directory, $"layer_{layer:D2}.png"), view.Width, view.Height,
                         rendered.Layers[layer]);
+                }
+
                 Png(Path.Combine(directory, "scene.png"), view.Width, view.Height, rendered.Composite);
                 var manifest = new P8SceneManifest(Path.GetFullPath(input), sourceHash, file.ResourceBase,
                     file.ViewportWidth, file.ViewportHeight, file.Projection, bounds[index], view, file.Scales,

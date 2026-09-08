@@ -21,7 +21,10 @@ internal sealed record GbaMorphTargets(int[] Frames, Vector3[][] DeltasByTarget,
             var source = DeltasByTarget[t];
             var deltas = new Vector3[sources.Count];
             for (var v = 0; v < sources.Count; v++)
+            {
                 deltas[v] = source[sources[v]];
+            }
+
             targets[t] = new ModelMorphTarget
             {
                 Name = $"{ClipName}_f{Frames[t]}",

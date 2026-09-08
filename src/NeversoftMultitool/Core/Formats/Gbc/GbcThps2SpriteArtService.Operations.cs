@@ -7,13 +7,23 @@ public sealed partial class GbcThps2SpriteArtService
         var native = work.State.Control;
         if ((native[40] & 1) == 0)
         {
-            if ((native[40] & 2) == 0) return "idle";
+            if ((native[40] & 2) == 0)
+            {
+                return "idle";
+            }
+
             Decode(work);
-            if (native[43] != 0) return "decoding";
+            if (native[43] != 0)
+            {
+                return "decoding";
+            }
         }
 
         if ((native[Q(0xC03A)] | native[Q(0xC056)] | native[Q(0xC02F)]) != 0)
+        {
             return "queueBlocked";
+        }
+
         native[40] &= 0xFE;
         native[60] = native[41];
         var binding = Resolve(work.State, native[41], native[42]);
@@ -49,7 +59,10 @@ public sealed partial class GbcThps2SpriteArtService
         else
         {
             if (record.TileCount != 32 || binding.Asset.Stored.Length != 512)
+            {
                 throw new InvalidDataException("Only registered512-byte skater art packets are supported");
+            }
+
             native[Q(0xC033)] = record.Bank;
             Put(native, Q(0xC034), 512);
             Put(native, Q(0xC036), 0x8000);
@@ -80,9 +93,16 @@ public sealed partial class GbcThps2SpriteArtService
         {
             var source = candidate.Record.StoredSource;
             if (source.Bank != native[55] || cursor < source.Address || cursor >= source.Address + source.Bytes ||
-                candidate.Record.DeclaredStoredBytes != Word(native, 51)) continue;
+                candidate.Record.DeclaredStoredBytes != Word(native, 51))
+            {
+                continue;
+            }
+
             if (selected is not null && selected.Record.StoredSource != source)
+            {
                 throw new InvalidDataException("Restored THPS2 decoder source is ambiguous");
+            }
+
             selected = candidate;
         }
 
@@ -93,9 +113,16 @@ public sealed partial class GbcThps2SpriteArtService
     private void Decode(Work work)
     {
         var native = work.State.Control;
-        if (native[43] == 0) return;
+        if (native[43] == 0)
+        {
+            return;
+        }
+
         if (native[43] > 3 || native[44] != 1)
+        {
             throw new InvalidDataException("THPS2 art service supports original decoder phases1..3 in mode1");
+        }
+
         var asset = DecoderAsset(native);
         if (native[43] == 1)
         {
@@ -106,7 +133,10 @@ public sealed partial class GbcThps2SpriteArtService
         if (native[43] == 2)
         {
             if (Word(native, 49) != 512)
+            {
                 throw new InvalidDataException("THPS2 art decoder requires a512-byte initial output length");
+            }
+
             work.Emit(0x32EB, 0xFF70, 2);
             Array.Clear(work.State.History, 0, 512); // Retain the other1536 history bytes.
             work.Emit(0x32FB, 0xFF70, 1);
@@ -118,7 +148,10 @@ public sealed partial class GbcThps2SpriteArtService
         }
 
         if (Word(native, 49) != 0xD200 || Word(native, 56) is < 0xD000 or >= 0xD200 || Word(native, 58) >= 2048)
+        {
             throw new InvalidDataException("Restored THPS2 art decoder has unsupported output/history pointers");
+        }
+
         work.Emit(0x332E, 0xFF70, 2);
         work.Bank(native[55]);
         var cursor = (int)Word(native, 53);
@@ -128,7 +161,11 @@ public sealed partial class GbcThps2SpriteArtService
         {
             work.Check();
             flags >>= 1;
-            if ((flags & 0x100) == 0) flags = 0xFF00 | ReadToken();
+            if ((flags & 0x100) == 0)
+            {
+                flags = 0xFF00 | ReadToken();
+            }
+
             if ((flags & 1) != 0)
             {
                 var value = ReadToken();
@@ -169,7 +206,10 @@ public sealed partial class GbcThps2SpriteArtService
             work.Read(1);
             var index = cursor - asset.Record.StoredSource.Address;
             if ((uint)index >= (uint)asset.Stored.Length)
+            {
                 throw new InvalidDataException("THPS2 decoder read exceeds its registered token extent");
+            }
+
             cursor++;
             return asset.Stored[index];
         }
@@ -179,7 +219,10 @@ public sealed partial class GbcThps2SpriteArtService
             work.DecodeByte();
             var destination = Word(native, 56);
             if (destination is < 0xD000 or >= 0xD200)
+            {
                 throw new InvalidDataException("THPS2 token exceeds the512-byte output boundary");
+            }
+
             var history = Word(native, 58);
             work.State.Output[destination - 0xD000] = value;
             work.State.History[history] = value;
@@ -192,16 +235,30 @@ public sealed partial class GbcThps2SpriteArtService
     private Packet ValidatePacket(byte marker, int count, ushort destination, ushort source, Ownership known)
     {
         if (count != 512 || destination != 0x8000)
+        {
             throw new InvalidDataException("THPS2 art transfer requires512 bytes at VRAM8000");
-        if (marker == 0x80 && source == 0xD000) return new Packet(marker, source, known, null);
+        }
+
+        if (marker == 0x80 && source == 0xD000)
+        {
+            return new Packet(marker, source, known, null);
+        }
+
         if (marker >= 0x80 || !_raw.TryGetValue((marker, source), out var raw))
+        {
             throw new InvalidDataException("THPS2 transfer does not reference registered raw art or bank2 D000");
+        }
+
         return new Packet(marker, source, known.Aliases.Count == 0 ? raw.Owner : known, raw.Asset);
     }
 
     private Packet QueuedPacket(State state, byte slot)
     {
-        if (slot > 1) throw new InvalidDataException("THPS2 art queue descriptor slot must be0 or1");
+        if (slot > 1)
+        {
+            throw new InvalidDataException("THPS2 art queue descriptor slot must be0 or1");
+        }
+
         var native = state.Control;
         var at = Q(0xC040) + slot * 7;
         return ValidatePacket(native[at], Word(native, at + 1), Word(native, at + 3), Word(native, at + 5),
@@ -212,22 +269,34 @@ public sealed partial class GbcThps2SpriteArtService
     {
         var native = work.State.Control;
         if (native[Q(0xC02F)] != 0)
+        {
             throw new InvalidDataException("Foreign THPS2 priority queue work is outside the art service");
+        }
+
         if (native[Q(0xC03A)] == 0)
         {
             if (native[Q(0xC050)] != 0 || (native[Q(0xC057)] & 3) != 0)
+            {
                 throw new InvalidDataException("Foreign THPS2 queue work is outside the art service");
+            }
+
             return "idle";
         }
 
         if (native[Q(0xC03A)] != 1 || native[Q(0xC03B)] != 0)
+        {
             throw new InvalidDataException("THPS2 preparation requires a queued art descriptor of type0");
+        }
+
         var slot = native[Q(0xC03C)];
         var packet = QueuedPacket(work.State, slot);
         if (native[Q(0xC03D)] != 0)
         {
             if (native[Q(0xC03D)] != 1 || native[Q(0xC03E)] != 0)
+            {
                 throw new InvalidDataException("THPS2 secondary header is not an owned type0 art request");
+            }
+
             _ = QueuedPacket(work.State, native[Q(0xC03F)]);
         }
 
@@ -246,7 +315,10 @@ public sealed partial class GbcThps2SpriteArtService
             native[Q(0xC03B)] = native[Q(0xC03E)];
             native[Q(0xC03A)] = 1;
         }
-        else native[Q(0xC03A)] = 0;
+        else
+        {
+            native[Q(0xC03A)] = 0;
+        }
 
         return "prepared";
     }
@@ -256,8 +328,11 @@ public sealed partial class GbcThps2SpriteArtService
         var native = work.State.Control;
         var flags = native[Q(0xC056)];
         if ((flags & 3) != 0 || (flags & 4) == 0)
+        {
             throw new InvalidDataException(
                 "THPS2 submission requires prepared art bit2 with no higher-priority foreign work; idle palette service is external");
+        }
+
         var packet = ValidatePacket(native[Q(0xC058)], native[Q(0xC059)] * 16,
             Word(native, Q(0xC05A)), Word(native, Q(0xC05C)), work.State.Prepared);
         byte[] payload;
@@ -289,7 +364,11 @@ public sealed partial class GbcThps2SpriteArtService
         work.Emit(dmaPc, 0xFF55, 31);
         work.Transfers.Add(new Transfer(dmaPc, packet.Source, native[113], native[114], native[115], payload,
             packet.Owner));
-        if (packet.Marker == 0x80) work.Emit(0x054E, 0xFF70, 1);
+        if (packet.Marker == 0x80)
+        {
+            work.Emit(0x054E, 0xFF70, 1);
+        }
+
         native[Q(0xC056)] = (byte)(flags & ~4);
         work.State.Submitted = packet.Owner;
         return "submitted";

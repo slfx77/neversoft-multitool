@@ -51,7 +51,10 @@ public static class ThugGameMidletSceneCommand
             token.ThrowIfCancellationRequested();
             var isDirectory = Directory.Exists(input);
             if (!isDirectory && !File.Exists(input))
+            {
                 throw new FileNotFoundException("THUG GameMIDlet scene input was not found.", input);
+            }
+
             var inputDirectory =
                 isDirectory ? Path.GetFullPath(input) : Path.GetDirectoryName(Path.GetFullPath(input))!;
             var inputs = isDirectory
@@ -64,8 +67,11 @@ public static class ThugGameMidletSceneCommand
                 var boxPath = Path.Combine(inputDirectory, "s.box");
                 var seqPath = Path.Combine(inputDirectory, "s.seq");
                 if (new FileInfo(boxPath).Length != 321 || new FileInfo(seqPath).Length > 65536)
+                {
                     throw new InvalidDataException(
                         "GameMIDlet viewport sprite companions exceed the verified format bounds.");
+                }
+
                 box = File.ReadAllBytes(boxPath);
                 seq = File.ReadAllBytes(seqPath);
             }
@@ -81,17 +87,27 @@ public static class ThugGameMidletSceneCommand
                 token.ThrowIfCancellationRequested();
                 inputBytes += new FileInfo(inputs[index]).Length;
                 if (inputBytes > 64 * 1024 * 1024)
+                {
                     throw new InvalidDataException("THUG GameMIDlet scene input batch exceeds 64 MiB.");
+                }
+
                 var bytes = File.ReadAllBytes(inputs[index]);
                 var scene = ThugGameMidletSceneFile.Parse(bytes);
                 decodedPixels += scene.ResourceFile.Resources.Sum(resource => (long)resource.Width * resource.Height);
                 if (decodedPixels > 16 * 1024 * 1024)
+                {
                     throw new InvalidDataException("THUG GameMIDlet scene images exceed sixteen megapixels in total.");
+                }
+
                 var directory = isDirectory ? Path.Combine(output, $"level_{index:D2}") : output;
                 var imageFiles = new Dictionary<int, string>();
                 foreach (var resource in scene.ResourceFile.Resources)
                 {
-                    if (resource.Png == null) continue;
+                    if (resource.Png == null)
+                    {
+                        continue;
+                    }
+
                     var relative = "images/" + ThugGameMidletCommand.ResourceName(resource);
                     imageFiles.Add(resource.Index, relative);
                     outputs.Add((Path.Combine(directory, relative), path => File.WriteAllBytes(path, resource.Png)));
@@ -109,8 +125,11 @@ public static class ThugGameMidletSceneCommand
                     {
                         var name = Path.GetFileNameWithoutExtension(inputs[index]);
                         if (name.Length != 2 || char.ToLowerInvariant(name[0]) != 'l' || name[1] is < '0' or > '6')
+                        {
                             throw new InvalidDataException(
                                 "A single rendered GameMIDlet level must retain its l0.bin–l6.bin filename.");
+                        }
+
                         level = name[1] - '0';
                     }
 
@@ -146,7 +165,10 @@ public static class ThugGameMidletSceneCommand
             }
 
             foreach (var item in outputs)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{inputs.Length}[/] GameMIDlet scene tables: [green]{objectCount}[/] authored placements and [green]{segmentCount}[/] background segments.");
             return 0;
@@ -155,7 +177,10 @@ public static class ThugGameMidletSceneCommand
             {
                 manifestBytes += json.Length;
                 if (manifestBytes > 64 * 1024 * 1024)
+                {
                     throw new InvalidDataException("THUG GameMIDlet scene JSON batch exceeds 64 MiB.");
+                }
+
                 outputs.Add((path, temporary => File.WriteAllBytes(temporary, json)));
             }
         }

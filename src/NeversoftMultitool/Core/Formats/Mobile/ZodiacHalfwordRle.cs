@@ -9,10 +9,16 @@ public static class ZodiacHalfwordRle
     {
         token.ThrowIfCancellationRequested();
         if (source.Length < 4 || source[0] != 0x50)
+        {
             throw new InvalidDataException("Missing Zodiac halfword-RLE header");
+        }
+
         var size = (int)(BinaryPrimitives.ReadUInt32LittleEndian(source) >> 8);
         if (size == 0 || size % 2 != 0)
+        {
             throw new InvalidDataException("Halfword-RLE output size must be positive and even");
+        }
+
         var output = new byte[size];
         var read = 4;
         var written = 0;
@@ -20,14 +26,20 @@ public static class ZodiacHalfwordRle
         {
             token.ThrowIfCancellationRequested();
             if (read >= source.Length)
+            {
                 throw new InvalidDataException("Truncated halfword-RLE opcode");
+            }
+
             var opcode = source[read++];
             var repeat = (opcode & 0x80) != 0;
             var count = repeat ? opcode & 0x7F : opcode + 1;
             var bytes = count * 2;
             var needed = repeat ? 2 : bytes;
             if (needed > source.Length - read || bytes > size - written)
+            {
                 throw new InvalidDataException("Truncated halfword-RLE operand or output overrun");
+            }
+
             if (repeat)
             {
                 for (var i = 0; i < count; i++)
@@ -48,7 +60,10 @@ public static class ZodiacHalfwordRle
         // Texture-bank resources are word-aligned; real alignment bytes are not
         // necessarily zero and are deliberately not interpreted as opcodes.
         if (((read + 3L) & ~3L) != source.Length)
+        {
             throw new InvalidDataException("Unexpected halfword-RLE trailing bytes");
+        }
+
         return output;
     }
 }

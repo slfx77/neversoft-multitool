@@ -26,9 +26,14 @@ public static class GbcThps3Compression
     {
         token.ThrowIfCancellationRequested();
         if (maximumOutputBytes is < 0 or > MaximumDecodedBytes)
+        {
             throw new ArgumentOutOfRangeException(nameof(maximumOutputBytes));
+        }
+
         if (source.Length is 0 or > MaximumSourceBytes)
+        {
             throw new InvalidDataException("THPS3 GBC source must be bounded to one nonempty 16 KiB ROM bank");
+        }
 
         var data = new byte[maximumOutputBytes];
         var at = 0;
@@ -81,7 +86,10 @@ public static class GbcThps3Compression
                 }
 
                 if (distance > written)
+                {
                     throw new InvalidDataException("THPS3 GBC copy requires bytes before the decoded output");
+                }
+
                 RequireOutput(written, length, maximumOutputBytes);
                 // The native forward byte loop permits distance < length.
                 for (var count = 0; count < length; count++)
@@ -96,14 +104,19 @@ public static class GbcThps3Compression
     private static byte ReadByte(ReadOnlySpan<byte> source, ref int at)
     {
         if ((uint)at >= (uint)source.Length)
+        {
             throw new InvalidDataException("Truncated THPS3 GBC compressed stream or missing end marker");
+        }
+
         return source[at++];
     }
 
     private static void RequireOutput(int written, int count, int maximum)
     {
         if (count > maximum - written)
+        {
             throw new InvalidDataException("THPS3 GBC decoded stream exceeds its destination bound");
+        }
     }
 
     public sealed record Result(

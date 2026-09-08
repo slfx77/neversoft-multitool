@@ -33,7 +33,11 @@ public static class CompressedPreArchive
     public static bool IsCompressedPre(string filePath)
     {
         using var stream = File.OpenRead(filePath);
-        if (stream.Length < HeaderSize) return false;
+        if (stream.Length < HeaderSize)
+        {
+            return false;
+        }
+
         using var reader = new BinaryReader(stream);
         reader.ReadInt32(); // totalFileSize
         var version = reader.ReadUInt32();
@@ -45,7 +49,11 @@ public static class CompressedPreArchive
     /// </summary>
     public static bool IsCompressedPre(ReadOnlySpan<byte> data)
     {
-        if (data.Length < HeaderSize) return false;
+        if (data.Length < HeaderSize)
+        {
+            return false;
+        }
+
         var version = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         return version is VersionV2 or VersionV3 or VersionV4;
     }
@@ -73,9 +81,11 @@ public static class CompressedPreArchive
         _ = reader.ReadInt32(); // totalFileSize (not needed for parsing)
         var version = reader.ReadUInt32();
         if (version is not VersionV2 and not VersionV3 and not VersionV4)
+        {
             throw new InvalidDataException(
                 $"Not a compressed PRE archive: version 0x{version:X8} " +
                 "(expected 0xABCD0002, 0xABCD0003, or 0xABCD0004)");
+        }
 
         var numEntries = reader.ReadInt32();
         if (version == VersionV4)
@@ -88,8 +98,10 @@ public static class CompressedPreArchive
         var hasChecksum = version is VersionV3 or VersionV4;
         var entryHeaderSize = hasChecksum ? 16 : 12;
         if (numEntries < 0 || numEntries > (stream.Length - stream.Position) / entryHeaderSize)
+        {
             throw new InvalidDataException(
                 $"Compressed PRE entry count {numEntries} cannot fit in {stream.Length} bytes.");
+        }
 
         var entries = new List<ArchiveEntry>(numEntries);
 
@@ -103,17 +115,27 @@ public static class CompressedPreArchive
             var checksum = hasChecksum ? reader.ReadUInt32() : 0u;
 
             if (dataSize < 0)
+            {
                 throw new InvalidDataException($"Compressed PRE entry {i} has negative data size {dataSize}.");
+            }
+
             if (compressedDataSize < 0)
+            {
                 throw new InvalidDataException(
                     $"Compressed PRE entry {i} has negative compressed size {compressedDataSize}.");
+            }
+
             if (nameSize < 0)
+            {
                 throw new InvalidDataException($"Compressed PRE entry {i} has negative name size {nameSize}.");
+            }
 
             EnsureAvailable(stream, nameSize, $"entry {i} name");
             var nameBytes = reader.ReadBytes(nameSize);
             if (nameBytes.Length != nameSize)
+            {
                 throw new InvalidDataException($"Compressed PRE entry {i} name is truncated.");
+            }
 
             var nullIndex = Array.IndexOf(nameBytes, (byte)0);
             var name = Encoding.ASCII.GetString(nameBytes, 0, nullIndex >= 0 ? nullIndex : nameBytes.Length);
@@ -157,7 +179,9 @@ public static class CompressedPreArchive
     private static void EnsureAvailable(Stream stream, long byteCount, string context)
     {
         if (stream.Position > stream.Length || byteCount < 0 || byteCount > stream.Length - stream.Position)
+        {
             throw new InvalidDataException($"Compressed PRE {context} extends past the end of the archive.");
+        }
     }
 
     public static void ExtractFiles(string prePath, string outputDir,
@@ -192,14 +216,20 @@ public static class CompressedPreArchive
 
             byte[] outputData;
             if (entry.IsCompressed)
+            {
                 outputData = LzssDecoder.Decode(rawData, (int)entry.Size);
+            }
             else
+            {
                 outputData = rawData;
+            }
 
             var exportPath = exportPaths[i];
             var exportDir = Path.GetDirectoryName(exportPath);
             if (!string.IsNullOrEmpty(exportDir))
+            {
                 Directory.CreateDirectory(exportDir);
+            }
 
             File.WriteAllBytes(exportPath, outputData);
 

@@ -26,9 +26,13 @@ internal static class Vid1Dequant
             }
 
             if (coeff > 0)
+            {
                 output[i] = Clamp(coeff * step + offset);
+            }
             else
+            {
                 output[i] = ClampNegativeMagnitude(-coeff * step + offset);
+            }
         }
     }
 
@@ -49,9 +53,13 @@ internal static class Vid1Dequant
 
             var scale = matrix[i] * qpByte;
             if (coeff > 0)
+            {
                 output[i] = (short)Math.Min((coeff * scale) >> 3, 0x7FF);
+            }
             else
+            {
                 output[i] = ClampNegativeMagnitude((-coeff * scale) >> 3);
+            }
         }
     }
 
@@ -71,9 +79,13 @@ internal static class Vid1Dequant
             }
 
             if (coeff > 0)
+            {
                 output[i] = Clamp(coeff * step + offset);
+            }
             else
+            {
                 output[i] = ClampNegativeMagnitude(-coeff * step + offset);
+            }
         }
     }
 
@@ -95,16 +107,22 @@ internal static class Vid1Dequant
             var scale = matrix[i] * qpByte;
             short value;
             if (coeff > 0)
+            {
                 value = Clamp(((coeff * 2 + 1) * scale) >> 4);
+            }
             else
+            {
                 value = ClampNegativeMagnitude(((-coeff * 2 + 1) * scale) >> 4);
+            }
 
             output[i] = value;
             parity ^= unchecked((ushort)value);
         }
 
         if ((parity & 1) == 0)
+        {
             output[63] ^= 1;
+        }
     }
 
     private static short Clamp(int value)

@@ -115,7 +115,9 @@ internal static class GbaDhjCourseGeometryWriter
     {
         var objects = GbaDhjCourse.ReadObjects(rom, course);
         if (objects.Length == 0)
+        {
             return;
+        }
 
         var mesh = new ModelMesh { Name = name + PlacedObjectNodeSuffix };
         foreach (var group in objects
@@ -132,7 +134,9 @@ internal static class GbaDhjCourseGeometryWriter
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
             foreach (var placed in group)
+            {
                 AddMarkerOctahedron(vertices, indices, ToGlb(placed));
+            }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, $"placed_object_type_{group.Key:D3}", material, vertices, indices);
@@ -298,7 +302,9 @@ internal static class GbaDhjCourseGeometryWriter
         string name)
     {
         if (materials.TryGetValue(pageIndex, out var existing))
+        {
             return existing;
+        }
 
         var page = GbaDhjCourse.ReadTexturePage(rom, course, pageIndex);
         var textureIndex = ModelDocumentGeometryAdapter.AddTexture(
@@ -329,9 +335,14 @@ internal static class GbaDhjCourseGeometryWriter
         string name)
     {
         if (materials.TryGetValue(paletteIndex, out var existing))
+        {
             return existing;
+        }
+
         if ((uint)paletteIndex >= GbaDhjCourse.PaletteColourCount)
+        {
             throw new InvalidDataException("Downhill Jam flat face selects an absent palette colour");
+        }
 
         var at = paletteIndex * 4;
         var material = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
@@ -361,7 +372,9 @@ internal static class GbaDhjCourseGeometryWriter
         // zip unequal arrays: course 6 diverges (661/635), so ordinal pairing
         // after that point is not structurally established.
         if (left.Length != right.Length || left.Length < 2)
+        {
             throw new InvalidDataException("Downhill Jam edge arrays cannot be paired safely");
+        }
 
         var vertices = new List<ModelVertex>();
         var indices = new List<int>();
@@ -388,8 +401,10 @@ internal static class GbaDhjCourseGeometryWriter
         foreach (var polyline in GbaDhjCourse.ReadCollisionPolylines(rom, course))
         {
             for (var i = 0; i < polyline.Points.Length - 1; i++)
+            {
                 AddViewerRibbonSegment(
                     vertices, indices, ToGlb(polyline.Points[i]), ToGlb(polyline.Points[i + 1]));
+            }
         }
 
         ModelDocumentGeometryAdapter.AddPrimitive(
@@ -412,7 +427,9 @@ internal static class GbaDhjCourseGeometryWriter
         void AddEdge(GbaDhjCourse.EdgePoint[] points)
         {
             for (var i = 0; i < points.Length - 1; i++)
+            {
                 AddViewerRibbonSegment(vertices, indices, ToGlb(points[i]), ToGlb(points[i + 1]));
+            }
         }
     }
 
@@ -424,12 +441,20 @@ internal static class GbaDhjCourseGeometryWriter
     {
         var direction = b - a;
         if (direction.LengthSquared() < 1e-8f)
+        {
             return;
+        }
+
         var side = Vector3.Cross(Vector3.UnitY, direction);
         if (side.LengthSquared() < 1e-8f)
+        {
             side = Vector3.UnitX;
+        }
         else
+        {
             side = Vector3.Normalize(side);
+        }
+
         side *= CollisionRibbonHalfWidth;
         AddQuad(vertices, indices, a - side, b - side, b + side, a + side);
     }

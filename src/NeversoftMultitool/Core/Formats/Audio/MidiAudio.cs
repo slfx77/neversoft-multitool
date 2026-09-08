@@ -16,8 +16,16 @@ internal static class MidiAudio
 
     public static bool IsCandidate(string path)
     {
-        if (Path.GetExtension(path).ToLowerInvariant() is ".mid" or ".midi") return true;
-        if (!MobileAudioFormatSupport.NeedsContentProbe(path)) return false;
+        if (Path.GetExtension(path).ToLowerInvariant() is ".mid" or ".midi")
+        {
+            return true;
+        }
+
+        if (!MobileAudioFormatSupport.NeedsContentProbe(path))
+        {
+            return false;
+        }
+
         try
         {
             using var input = File.OpenRead(path);
@@ -43,18 +51,27 @@ internal static class MidiAudio
         foreach (var directory in originals.Select(Path.GetDirectoryName).Distinct().ToArray())
         {
             token.ThrowIfCancellationRequested();
-            if (directory == null || !Directory.Exists(directory)) continue;
+            if (directory == null || !Directory.Exists(directory))
+            {
+                continue;
+            }
+
             foreach (var path in Directory.EnumerateFiles(directory))
             {
                 token.ThrowIfCancellationRequested();
                 originals.Add(path);
                 if (originals.Count > 16384)
+                {
                     throw new InvalidDataException("MIDI source protection exceeds 16,384 files.");
+                }
             }
         }
 
         if (originals.Sum(path => File.Exists(path) ? new FileInfo(path).Length : 0) > 512L * 1024 * 1024)
+        {
             throw new InvalidDataException("MIDI source protection inventory exceeds 512 MiB.");
+        }
+
         var prepared = TransactionalOutputFile.PrepareSources(originals, token);
         foreach (var output in outputs)
         {
@@ -73,26 +90,44 @@ internal static class MidiAudio
             token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(stem) || stem is "." or ".." || stem.IndexOfAny(['/', '\\', ':']) >= 0
                 || stem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
                 throw new ArgumentException("Output stem must be a file name without path components.", nameof(stem));
+            }
+
             options ??= MidiRenderOptions.FromSettings();
             if (string.IsNullOrWhiteSpace(options.LibraryPath) || string.IsNullOrWhiteSpace(options.SoundFontPath))
+            {
                 throw new NotSupportedException(
                     "Select a FluidSynth library and SoundFont in Settings, or supply --midi-library and --midi-soundfont to audio.");
+            }
+
             var library = Path.GetFullPath(options.LibraryPath);
             var font = Path.GetFullPath(options.SoundFontPath);
             if (source is ArchiveAssetSource archive && archive.Entry.Size > StandardMidiFile.MaximumBytes)
+            {
                 throw new InvalidDataException("MIDI input exceeds four MiB.");
+            }
+
             using var original = source.FileSystemPath is { } sourcePath ? File.OpenRead(sourcePath) : null;
             if (original?.Length > StandardMidiFile.MaximumBytes)
+            {
                 throw new InvalidDataException("MIDI input exceeds four MiB.");
+            }
+
             byte[] bytes;
             if (original != null)
             {
                 bytes = new byte[checked((int)original.Length)];
                 original.ReadExactly(bytes);
-                if (original.ReadByte() != -1) throw new InvalidDataException("MIDI source changed while reading.");
+                if (original.ReadByte() != -1)
+                {
+                    throw new InvalidDataException("MIDI source changed while reading.");
+                }
             }
-            else bytes = source.ReadBytes();
+            else
+            {
+                bytes = source.ReadBytes();
+            }
 
             var midi = StandardMidiFile.Parse(bytes, token);
             FluidSynthMidiRenderer.Validate(midi, sequenceIndex);
@@ -158,13 +193,20 @@ internal static class MidiAudio
         public override void Write(ReadOnlySpan<byte> buffer)
         {
             if (Length + buffer.Length > 128 * 1024 * 1024)
+            {
                 throw new InvalidDataException("MIDI manifest exceeds 128 MiB.");
+            }
+
             base.Write(buffer);
         }
 
         public override void Write(byte[] buffer, int offset, int count)
         {
-            if (Length + count > 128 * 1024 * 1024) throw new InvalidDataException("MIDI manifest exceeds 128 MiB.");
+            if (Length + count > 128 * 1024 * 1024)
+            {
+                throw new InvalidDataException("MIDI manifest exceeds 128 MiB.");
+            }
+
             base.Write(buffer, offset, count);
         }
     }

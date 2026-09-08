@@ -52,7 +52,11 @@ public sealed class NgcColBspNode
 
     public int CountLeaves()
     {
-        if (IsLeaf) return 1;
+        if (IsLeaf)
+        {
+            return 1;
+        }
+
         return (Less?.CountLeaves() ?? 0) + (Greater?.CountLeaves() ?? 0);
     }
 }

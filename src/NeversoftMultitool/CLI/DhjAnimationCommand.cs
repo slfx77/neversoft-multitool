@@ -61,7 +61,10 @@ public static class DhjAnimationCommand
             "Export Downhill Jam source-tick animation history and selected poses");
         command.Arguments.Add(input);
         foreach (var option in new Option[] { model, caller, ticks, first, last, mode, texture, mask, output })
+        {
             command.Options.Add(option);
+        }
+
         command.SetAction((result, token) =>
         {
             try
@@ -84,10 +87,17 @@ public static class DhjAnimationCommand
 
     internal static long[] ParseTicks(string text)
     {
-        if (text.Length > 65536) throw new InvalidDataException("Tick argument exceeds its bounded size");
+        if (text.Length > 65536)
+        {
+            throw new InvalidDataException("Tick argument exceeds its bounded size");
+        }
+
         var parts = text.Split(',', StringSplitOptions.TrimEntries);
         if (parts.Length is < 1 or > DhjAnimationTimeline.MaximumUpdates)
+        {
             throw new InvalidDataException("Expected 1–4,096 source ticks");
+        }
+
         return parts.Select(part => long.Parse(part, NumberStyles.None, CultureInfo.InvariantCulture)).ToArray();
     }
 
@@ -103,33 +113,52 @@ public static class DhjAnimationCommand
                                                                  or > 64L * 1024 * 1024
                                                              || limits.MaximumOutputBytes is < 1
                                                                  or > 512L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Only lower DHJ animation limits may be selected");
+            }
+
             input = Path.GetFullPath(input);
             output = Path.GetFullPath(output);
-            if (!Directory.Exists(input)) throw new DirectoryNotFoundException("Expected extracted DHJ Contents");
+            if (!Directory.Exists(input))
+            {
+                throw new DirectoryNotFoundException("Expected extracted DHJ Contents");
+            }
+
             var inventory = Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories).Take(16385).ToArray();
             if (inventory.Length > 16384 || inventory.Sum(path => new FileInfo(path).Length) > 256L * 1024 * 1024)
+            {
                 throw new InvalidDataException("DHJ source inventory exceeds 16,384 files or 256 MiB");
+            }
+
             var sourceClasses = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var source in SourceProfile)
             {
                 var bytes = Read(source.Key, 256 * 1024);
                 var hash = Hash(bytes);
                 if (hash != source.Value)
+                {
                     throw new InvalidDataException($"Unsupported DHJ timing source revision: {source.Key}");
+                }
+
                 sourceClasses.Add(source.Key, hash);
             }
 
             if (!selected.Model.EndsWith(".mbac", StringComparison.OrdinalIgnoreCase))
+            {
                 throw new InvalidDataException("Select an MBAC model");
+            }
+
             var modelBytes = Read(selected.Model, MascotCapsuleModel.MaximumFileSize);
             var actionMember = Path.ChangeExtension(selected.Model, ".mtra").Replace('\\', '/');
             var actionBytes = Read(actionMember, MascotCapsuleActionTable.MaximumBytes);
             var model = MascotCapsuleModel.Parse(modelBytes, token);
             var actions = MascotCapsuleActionTable.Parse(actionBytes, token);
             if (actions.Actions.Length != 1 || actions.BoneCount != model.Bones.Length)
+            {
                 throw new InvalidDataException(
                     "Native action0 requires a single action with exactly matching model bones");
+            }
+
             var timeline = DhjAnimationTimeline.Create(actions.Actions[0].FrameCount, selected.Caller, selected.Ticks,
                 selected.First, selected.Last, selected.Mode, token);
             byte[]? textureBytes = null;
@@ -142,9 +171,15 @@ public static class DhjAnimationCommand
 
             var distinct = timeline.Updates.Select(update => update.Frame).Distinct().Count();
             if ((long)distinct * (model.Vertices.Length + model.Polygons.Length) > limits.MaximumSourceWork)
+            {
                 throw new InvalidDataException("Selected poses exceed the aggregate source geometry work budget");
+            }
+
             if (texture != null && (long)distinct * texture.Width * texture.Height * 2 > limits.MaximumTexturePixels)
+            {
                 throw new InvalidDataException("Selected poses exceed the aggregate texture pixel budget");
+            }
+
             var protection = SourceSafeOutputFile.PrepareSources(inventory, token);
             var names = timeline.Updates.Select(update => $"pose_{update.Order:D4}.glb").Append("animation.json")
                 .ToArray();
@@ -170,7 +205,10 @@ public static class DhjAnimationCommand
                         Path.GetFileNameWithoutExtension(selected.Model), texture, selected.InitialPatternMask, token);
                     var (glb, submitted) = ModelExportService.BuildGlbBytes(document);
                     if (glb == null || glb.Length == 0)
+                    {
                         throw new InvalidDataException("Selected pose has no valid GLB carrier");
+                    }
+
                     using var stream = new MemoryStream(glb);
                     var saved = ModelRoot.ReadGLB(stream);
                     var triangles = saved.LogicalMeshes.SelectMany(mesh => mesh.Primitives)
@@ -178,7 +216,10 @@ public static class DhjAnimationCommand
                     var omitted = FindCoincident(model, mask,
                         model.BuildPosedBoneTransforms(actions.Evaluate(0, update.Frame)), token);
                     if (triangles + omitted.Count != submitted)
+                    {
                         throw new InvalidDataException("Unexplained geometry loss in a saved DHJ pose");
+                    }
+
                     pose = new DhjPoseOutput(glb, mask, submitted, triangles, omitted);
                     cache.Add(update.Frame, pose);
                 }
@@ -208,8 +249,11 @@ public static class DhjAnimationCommand
             }
 
             foreach (var item in outputs)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, protection,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{poses.Count}[/] DHJ source-tick poses with full update history; no playback rate inferred.");
             return 0;
@@ -219,17 +263,28 @@ public static class DhjAnimationCommand
                 token.ThrowIfCancellationRequested();
                 var path = ArchiveExtractionPath.GetContainedPath(input, relative, "DHJ animation source");
                 using var stream = File.OpenRead(path);
-                if (stream.Length > limit) throw new InvalidDataException($"Source exceeds bounded size: {relative}");
+                if (stream.Length > limit)
+                {
+                    throw new InvalidDataException($"Source exceeds bounded size: {relative}");
+                }
+
                 var data = new byte[checked((int)stream.Length)];
                 stream.ReadExactly(data);
-                if (stream.ReadByte() != -1) throw new InvalidDataException("Source changed while being read");
+                if (stream.ReadByte() != -1)
+                {
+                    throw new InvalidDataException("Source changed while being read");
+                }
+
                 return data;
             }
 
             void Add(string path, byte[] data)
             {
                 if (bytesPlanned > limits.MaximumOutputBytes - data.Length)
+                {
                     throw new InvalidDataException("Complete animation output exceeds the byte budget");
+                }
+
                 bytesPlanned += data.Length;
                 outputs.Add((path, data));
             }
@@ -255,7 +310,9 @@ public static class DhjAnimationCommand
             token.ThrowIfCancellationRequested();
             var bone = model.Bones[i];
             for (var v = bone.VertexStart; v < bone.VertexStart + bone.VertexCount; v++)
+            {
                 positions[v] = Vector3.Transform(model.Vertices[v].ToVector3(), transforms[i]);
+            }
         }
 
         var result = new List<DhjOmittedTriangle>();
@@ -263,16 +320,25 @@ public static class DhjAnimationCommand
         {
             token.ThrowIfCancellationRequested();
             var polygon = model.Polygons[i];
-            if (!MascotCapsuleGeometryWriter.IsPatternVisible(polygon.PatternIndex, mask)) continue;
+            if (!MascotCapsuleGeometryWriter.IsPatternVisible(polygon.PatternIndex, mask))
+            {
+                continue;
+            }
+
             Add([0, 1, 2]);
-            if (polygon.Indices.Length == 4) Add([2, 1, 3]);
+            if (polygon.Indices.Length == 4)
+            {
+                Add([2, 1, 3]);
+            }
 
             void Add(int[] corners)
             {
                 var ids = corners.Select(corner => polygon.Indices[corner]).ToArray();
                 if (positions[ids[0]] == positions[ids[1]] || positions[ids[1]] == positions[ids[2]] ||
                     positions[ids[2]] == positions[ids[0]])
+                {
                     result.Add(new DhjOmittedTriangle(i, corners, ids));
+                }
             }
         }
 
@@ -311,13 +377,20 @@ public static class DhjAnimationCommand
         public override void Write(ReadOnlySpan<byte> buffer)
         {
             if (Length + buffer.Length > 128L * 1024 * 1024)
+            {
                 throw new InvalidDataException("DHJ manifest exceeds 128 MiB");
+            }
+
             base.Write(buffer);
         }
 
         public override void Write(byte[] buffer, int offset, int count)
         {
-            if (Length + count > 128L * 1024 * 1024) throw new InvalidDataException("DHJ manifest exceeds 128 MiB");
+            if (Length + count > 128L * 1024 * 1024)
+            {
+                throw new InvalidDataException("DHJ manifest exceeds 128 MiB");
+            }
+
             base.Write(buffer, offset, count);
         }
     }

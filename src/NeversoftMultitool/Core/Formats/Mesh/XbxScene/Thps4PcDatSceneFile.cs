@@ -165,7 +165,9 @@ public static class Thps4PcDatSceneFile
         var passCount = (int)passCountRaw;
         var passes = new XbxPass[passCount];
         for (var pass = 0; pass < passes.Length; pass++)
+        {
             passes[pass] = ReadPass(reader, materialIndex, pass);
+        }
 
         return new XbxMaterial
         {
@@ -204,12 +206,16 @@ public static class Thps4PcDatSceneFile
         // The portable scene material does not expose those lighting terms,
         // but every component is still structurally validated.
         for (var component = 0; component < 9; component++)
+        {
             reader.ReadFiniteSingle($"{label} lighting component {component}");
+        }
 
         if ((flags & XbxMaterialFlags.UvWibble) != 0)
         {
             for (var component = 0; component < 8; component++)
+            {
                 reader.ReadFiniteSingle($"{label} UV-wibble component {component}");
+            }
         }
 
         if (passIndex == 0 && (flags & XbxMaterialFlags.VcWibble) != 0)
@@ -308,7 +314,9 @@ public static class Thps4PcDatSceneFile
 
         var vertices = new XbxVertex[vertexCount];
         for (var vertex = 0; vertex < vertices.Length; vertex++)
+        {
             vertices[vertex].Position = reader.ReadVector3($"{label} vertex {vertex} position");
+        }
 
         if ((flags & SectorHasNormals) != 0)
         {
@@ -370,7 +378,9 @@ public static class Thps4PcDatSceneFile
                     // remains finite while retaining exact stream framing.
                     var uv = reader.ReadSanitizedVector2($"{label} vertex {vertex} UV set {uvSet}");
                     if (uvSet == 0)
+                    {
                         vertices[vertex].TexCoord = uv;
+                    }
                 }
             }
         }
@@ -393,7 +403,9 @@ public static class Thps4PcDatSceneFile
         }
 
         if ((flags & SectorHasColorWibbles) != 0)
+        {
             reader.Skip(vertexCount, $"{label} vertex-color wibble indices");
+        }
 
         var meshes = new XbxMesh[meshCount];
         for (var meshIndex = 0; meshIndex < meshes.Length; meshIndex++)
@@ -456,7 +468,9 @@ public static class Thps4PcDatSceneFile
     {
         var countRaw = reader.ReadUInt32("hierarchy object count");
         if (countRaw > int.MaxValue)
+        {
             throw new InvalidDataException($"THPS4 PC scene hierarchy count {countRaw} is too large");
+        }
 
         var count = (int)countRaw;
         var requiredBytes = (long)count * 80;
@@ -588,7 +602,10 @@ public static class Thps4PcDatSceneFile
         {
             var value = ReadByte(field);
             if (value > 1)
+            {
                 throw new InvalidDataException($"THPS4 PC scene {field} is {value}, expected 0 or 1");
+            }
+
             return value != 0;
         }
 
@@ -622,7 +639,10 @@ public static class Thps4PcDatSceneFile
         {
             var value = ReadSingle(field);
             if (!float.IsFinite(value))
+            {
                 throw new InvalidDataException($"THPS4 PC scene {field} is not finite");
+            }
+
             return value;
         }
 
@@ -702,11 +722,16 @@ public static class Thps4PcDatSceneFile
             bool requireNonZero)
         {
             if (requireNonZero && raw == 0)
+            {
                 throw new InvalidDataException($"THPS4 PC scene {field} must be nonzero");
+            }
+
             if (raw > int.MaxValue)
+            {
                 throw new InvalidDataException($"THPS4 PC scene {field} {raw} is too large");
-            if (minimumRecordBytes <= 0)
-                throw new ArgumentOutOfRangeException(nameof(minimumRecordBytes));
+            }
+
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimumRecordBytes);
 
             var available = Remaining - reserveBytes;
             if (available < 0 || raw * minimumRecordBytes > available)

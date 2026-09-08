@@ -51,16 +51,27 @@ public sealed class GbcThps3SpriteClipCatalog
             for (var index = 0;; index++)
             {
                 token.ThrowIfCancellationRequested();
-                if (index >= 64) throw new InvalidDataException("Unbounded THPS3 controller table");
+                if (index >= 64)
+                {
+                    throw new InvalidDataException("Unbounded THPS3 controller table");
+                }
+
                 var offset = 0x4000 + address + index * 8;
                 var condition = U16(rom, offset);
-                if (condition == 0) break;
+                if (condition == 0)
+                {
+                    break;
+                }
+
                 rows.Add(new CallbackRecord(index, condition, Array.AsReadOnly(new[]
                     { U16(rom, offset + 2), U16(rom, offset + 4), U16(rom, offset + 6) })));
             }
 
             if (rows.Count != (address == 0x5602 ? 16 : 17))
+            {
                 throw new InvalidDataException("Unexpected controller table extent");
+            }
+
             callbackTables.Add(new CallbackTable(At(rom, 2, address, rows.Count * 8 + 2), rows.AsReadOnly()));
         }
 
@@ -88,7 +99,11 @@ public sealed class GbcThps3SpriteClipCatalog
             0x6048, 0x5498, 0x54AC, 0x54C0, 0x54D4, 0x54E8, 0x54FC, 0x5510, 0x553A, 0x553F, 0x5597,
             0x55A5, 0x55B3, 0x55C1, 0x55CF, 0x55DD, 0x55EB, 0x55F9
         ];
-        foreach (var pc in directOperands) AddOperandTable(pc, 0x11, "fixed388E or53F1 orientation operand");
+        foreach (var pc in directOperands)
+        {
+            AddOperandTable(pc, 0x11, "fixed388E or53F1 orientation operand");
+        }
+
         AddOperandTable(0x604B, 0x21, "6051 alternative orientation selected by D7A7 bit2");
         int[] pairedOperands =
         [
@@ -103,15 +118,26 @@ public sealed class GbcThps3SpriteClipCatalog
 
         int[] singlePhases = [0x54A1, 0x54B5, 0x54C9, 0x54DD, 0x54F1, 0x5505, 0x5519];
         int[] pairedPhases = [0x6176, 0x618D, 0x61A4, 0x61BB, 0x61D2, 0x61E9, 0x6200];
-        foreach (var pc in singlePhases) AddDescriptor(pc, 9);
-        foreach (var pc in pairedPhases) AddDescriptor(pc, 15);
+        foreach (var pc in singlePhases)
+        {
+            AddDescriptor(pc, 9);
+        }
+
+        foreach (var pc in pairedPhases)
+        {
+            AddDescriptor(pc, 15);
+        }
+
         foreach (var pc in new[] { 0x63B5, 0x63C0, 0x63CB, 0x63DD, 0x63E8, 0x63F3, 0x6405, 0x6410, 0x641B })
         {
             var (address, owner) = Operand(pc, 0x11, "immediate row ->DB52/54/56 ->6486/64D6/6568 ->388E");
             var offset = 0x4000 + pc;
             if (rom[offset + 3] != 0x7B || rom[offset + 4] != 0xEA || rom[offset + 7] != 0x7A ||
                 rom[offset + 8] != 0xEA || U16(rom, offset + 9) != U16(rom, offset + 5) + 1)
+            {
                 throw new InvalidDataException("Unexpected THPS3 RAM selector stores");
+            }
+
             AddTable(address, SelectorKind.Orientation, owner with { RamAddress = U16(rom, offset + 5) });
         }
 
@@ -139,7 +165,11 @@ public sealed class GbcThps3SpriteClipCatalog
         {
             token.ThrowIfCancellationRequested();
             var count = rom[Offset(5, address, 1)];
-            if (count == 0) throw new InvalidDataException("Zero-length THPS3 clip");
+            if (count == 0)
+            {
+                throw new InvalidDataException("Zero-length THPS3 clip");
+            }
+
             var source = At(rom, 5, address, 1 + count * 2);
             var frames = Enumerable.Range(0, count).Select(index => new FrameWord(index,
                 U16(rom, source.RomOffset + 1 + index * 2))).ToArray();
@@ -176,20 +206,31 @@ public sealed class GbcThps3SpriteClipCatalog
         if (_roots.Count != 9 || _tables.Count != 179 || _clips.Count != ClipCount ||
             _clips.Values.Sum(value => value.FrameCount) != FrameWordCount ||
             _clips.Values.Sum(value => value.Source.Bytes) != 10717)
+        {
             throw new InvalidDataException("THPS3 source clip census changed");
+        }
+
         var coverage = new bool[OwnedBankBytes];
         foreach (var source in _roots.Values.Select(value => value.Source)
                      .Concat(_tables.Values.Select(value => value.Source))
                      .Concat(_clips.Values.Select(value => value.Source)))
+        {
             for (var index = source.Address - 0x4000; index < source.Address - 0x4000 + source.Bytes; index++)
             {
                 if ((uint)index >= coverage.Length || coverage[index])
+                {
                     throw new InvalidDataException("Overlapping or unbounded THPS3 clip owners");
+                }
+
                 coverage[index] = true;
             }
+        }
 
         if (coverage.Any(value => !value) || rom.AsSpan(0x17015, 0xFEB).ContainsAnyExcept((byte)255))
+        {
             throw new InvalidDataException("THPS3 bank5 ownership boundary changed");
+        }
+
         Sources = Array.AsReadOnly(_sources.Keys.OrderBy(value => value.RomOffset).ThenBy(value => value.Bytes)
             .ToArray());
         token.ThrowIfCancellationRequested();
@@ -198,7 +239,11 @@ public sealed class GbcThps3SpriteClipCatalog
         {
             token.ThrowIfCancellationRequested();
             var source = At(rom, 2, pc, 3);
-            if (rom[source.RomOffset] != opcode) throw new InvalidDataException("Unexpected THPS3 selector operand");
+            if (rom[source.RomOffset] != opcode)
+            {
+                throw new InvalidDataException("Unexpected THPS3 selector operand");
+            }
+
             return (U16(rom, source.RomOffset + 1), new Owner(role, source));
         }
 
@@ -211,7 +256,10 @@ public sealed class GbcThps3SpriteClipCatalog
         void AddTable(ushort address, SelectorKind kind, Owner owner)
         {
             if (tableKinds.TryGetValue(address, out var old) && old != kind)
+            {
                 throw new InvalidDataException("Conflicting THPS3 selector kinds");
+            }
+
             tableKinds[address] = kind;
             AddOwner(tableOwners, address, owner);
             for (var index = 0; index < (kind == SelectorKind.Orientation ? 4 : 5); index++)
@@ -268,9 +316,17 @@ public sealed class GbcThps3SpriteClipCatalog
     public static GbcThps3SpriteClipCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != SupportedRomBytes) throw new InvalidDataException("Unsupported THPS3 cartridge extent");
+        if (rom.Length != SupportedRomBytes)
+        {
+            throw new InvalidDataException("Unsupported THPS3 cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS3 cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS3 cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         return new GbcThps3SpriteClipCatalog(snapshot, token);
     }
@@ -329,7 +385,10 @@ public sealed class GbcThps3SpriteClipCatalog
     {
         if (bank is < 0 or >= 64 || bytes < 1 || address < (bank == 0 ? 0 : 0x4000) ||
             address + bytes > (bank == 0 ? 0x4000 : 0x8000))
+        {
             throw new InvalidDataException("Invalid THPS3 source extent");
+        }
+
         return bank == 0 ? address : bank * 0x4000 + address - 0x4000;
     }
 
@@ -340,8 +399,16 @@ public sealed class GbcThps3SpriteClipCatalog
 
     private static void AddOwner(Dictionary<ushort, List<Owner>> owners, ushort address, Owner owner)
     {
-        if (!owners.TryGetValue(address, out var list)) owners.Add(address, list = []);
-        if (!list.Contains(owner)) list.Add(owner);
+        if (!owners.TryGetValue(address, out var list))
+        {
+            list = [];
+            owners.Add(address, list);
+        }
+
+        if (!list.Contains(owner))
+        {
+            list.Add(owner);
+        }
     }
 
     public sealed record Source(byte Bank, ushort Address, int RomOffset, int Bytes, string Sha256);

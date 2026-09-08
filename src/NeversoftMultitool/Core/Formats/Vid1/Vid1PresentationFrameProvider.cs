@@ -28,7 +28,9 @@ internal sealed class Vid1PresentationFrameProvider
             if (_decodeIndex >= _file.Frames.Count)
             {
                 if (_heldReferenceFrameIndex < 0 || _heldReferenceBuffer == null)
+                {
                     return null;
+                }
 
                 var heldBuffer = TakeHeldReferenceBuffer();
                 var frameIndex = _heldReferenceFrameIndex;
@@ -75,7 +77,9 @@ internal sealed class Vid1PresentationFrameProvider
     internal bool TryDecodeNextFrame(Span<byte> destination, out int frameIndex)
     {
         if (destination.Length < _frameByteLength)
+        {
             throw new ArgumentException($"Destination must be at least {_frameByteLength} bytes", nameof(destination));
+        }
 
         while (true)
         {

@@ -41,10 +41,14 @@ public static class Ps2TexFile
             // (4,210 of Remix's 5,450 .tex.psp; all 599 P8 PSP .tex.psp).
             // They are authored empties, not errors.
             if (data.Length == 4 && BitConverter.ToUInt32(data, 0) == 0)
+            {
                 return new Ps2TexResult([]);
+            }
 
             if (data.Length < 8)
+            {
                 return Ps2TexResult.Fail("File too small");
+            }
 
             var version = BitConverter.ToUInt32(data, 0);
 
@@ -52,11 +56,15 @@ public static class Ps2TexFile
             // version 4 (Project 8). Known build words distinguish both from
             // the PS2 formats that reuse those version numbers.
             if (PspImgFile.IsPspImg(data))
+            {
                 return PspImgFile.Parse(data);
+            }
 
             // Version 4 is shared between THUG TEX dictionaries and THAW IMG files.
             if (version == 4 && IsThawImg(data))
+            {
                 return ParseThawImg(data);
+            }
 
             return version switch
             {
@@ -86,12 +94,18 @@ public static class Ps2TexFile
     /// </summary>
     public static int SaveAllAsPng(Ps2TexResult result, string outputDir, string stem)
     {
-        if (!result.Success) return 0;
+        if (!result.Success)
+        {
+            return 0;
+        }
 
         var count = 0;
         foreach (var tex in result.Textures)
         {
-            if (tex.Pixels == null) continue;
+            if (tex.Pixels == null)
+            {
+                continue;
+            }
 
             var name = tex.Name ?? QbKey.QbKey.TryResolve(tex.Checksum) ?? $"{tex.Checksum:X8}";
             var path = Path.Combine(outputDir, stem, $"{name}.png");
@@ -119,7 +133,10 @@ public static class Ps2TexFile
     /// </summary>
     private static Ps2TexResult ParseThawImg(byte[] data)
     {
-        if (data.Length < 96) return Ps2TexResult.Fail("THAW IMG too small");
+        if (data.Length < 96)
+        {
+            return Ps2TexResult.Fail("THAW IMG too small");
+        }
 
         var checksum = BitConverter.ToUInt32(data, 0x04);
         var dataRegionSize = BitConverter.ToUInt32(data, 0x14);
@@ -134,7 +151,9 @@ public static class Ps2TexFile
         var cpsm = (uint)((tex0 >> 51) & 0xF);
 
         if (!Ps2TexPixelDecoder.IsValidPsm(psm))
+        {
             return Ps2TexResult.Fail($"Invalid PSM 0x{psm:X2} in THAW IMG TEX0");
+        }
 
         // Actual image dimensions from packed u16 pair at offset 0x48 (may be non-power-of-2)
         var origWidth = (int)BitConverter.ToUInt16(data, 0x48);
@@ -152,7 +171,9 @@ public static class Ps2TexFile
 
         var pixelOffset = 0x60 + (int)dataRegionSize;
         if (pixelOffset + pixelDataSize > data.Length)
+        {
             return Ps2TexResult.Fail($"Pixel data truncated: need {pixelOffset + pixelDataSize}, have {data.Length}");
+        }
 
         var texBytes = Math.Min(width * height * bpp / 8, (int)pixelDataSize);
         ReadOnlySpan<byte> texData = data.AsSpan(pixelOffset, texBytes);
@@ -170,7 +191,9 @@ public static class Ps2TexFile
 
         var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);
         if (pixels == null)
+        {
             return Ps2TexResult.Fail("Failed to decode THAW IMG pixel data");
+        }
 
         return new Ps2TexResult([new Ps2Texture(checksum, width, height, psm, cpsm, pixels)]);
     }
@@ -184,11 +207,15 @@ public static class Ps2TexFile
     {
         var origBytes = origW * origH * bpp / 8;
         if (origBytes == pixelDataSize)
+        {
             return (origW, origH);
+        }
 
         var vramBytes = vramW * vramH * bpp / 8;
         if (vramBytes == pixelDataSize)
+        {
             return (vramW, vramH);
+        }
 
         // Fallback: prefer orig if available
         return (origW > 0 ? origW : vramW, origH > 0 ? origH : vramH);
@@ -203,13 +230,17 @@ public static class Ps2TexFile
     private static byte[]? ReadThawClut(byte[] data, uint psm, uint clutGifFlag, uint dataRegionSize)
     {
         if (Ps2TexPixelDecoder.GetPaletteSize(psm) == 0 || clutGifFlag == 0)
+        {
             return null;
+        }
 
         // CLUT data sits between two 96-byte GIF blocks within the data region
         var paletteBytes = (int)dataRegionSize - 192;
         var paletteOffset = 0x60 + 96; // after first GIF A+D + IMAGE tag
         if (paletteBytes <= 0 || paletteOffset + paletteBytes > data.Length)
+        {
             return null;
+        }
 
         var clut = new byte[paletteBytes];
         Array.Copy(data, paletteOffset, clut, 0, paletteBytes);
@@ -218,7 +249,9 @@ public static class Ps2TexFile
         // TEX files store CLUTs in sequential order (engine swizzles before upload), but
         // THAW IMG files have pre-swizzled CLUTs for direct GIF transfer to VRAM.
         if (psm == Ps2TexPixelDecoder.PSMT8)
+        {
             UnswizzleClutCsm1(clut, paletteBytes / 256);
+        }
 
         return clut;
     }
@@ -237,9 +270,14 @@ public static class Ps2TexFile
                 var posA = (group * 32 + 8 + i) * entrySize;
                 var posB = (group * 32 + 16 + i) * entrySize;
                 if (posA + entrySize > clut.Length || posB + entrySize > clut.Length)
+                {
                     return;
+                }
+
                 for (var j = 0; j < entrySize; j++)
+                {
                     (clut[posA + j], clut[posB + j]) = (clut[posB + j], clut[posA + j]);
+                }
             }
         }
     }
@@ -258,7 +296,10 @@ public static class Ps2TexFile
         var startRow = srcH - origH; // image is at the bottom of the VRAM buffer
         var dst = new byte[dstStride * origH];
         for (var y = 0; y < origH; y++)
+        {
             src.Slice((startRow + y) * srcStride, dstStride).CopyTo(dst.AsSpan(y * dstStride, dstStride));
+        }
+
         return dst;
     }
 
@@ -268,17 +309,27 @@ public static class Ps2TexFile
     private static Ps2TexResult ParseTex(byte[] data, int version)
     {
         var offset = 4; // skip version
-        if (offset + 4 > data.Length) return Ps2TexResult.Fail("Truncated header");
+        if (offset + 4 > data.Length)
+        {
+            return Ps2TexResult.Fail("Truncated header");
+        }
 
         var numGroups = ReadU32(data, ref offset);
-        if (numGroups > 1000) return Ps2TexResult.Fail($"Invalid group count {numGroups}");
+        if (numGroups > 1000)
+        {
+            return Ps2TexResult.Fail($"Invalid group count {numGroups}");
+        }
 
         uint totalTextures = 0;
         if (version >= 3)
+        {
             totalTextures = ReadU32(data, ref offset); // informational when groups are present
+        }
 
         if (numGroups == 0 && totalTextures != 0)
+        {
             return Ps2TexResult.Fail($"Invalid total texture count {totalTextures} for zero groups");
+        }
 
         var textures = new List<Ps2Texture>();
 
@@ -286,25 +337,39 @@ public static class Ps2TexFile
         {
             var groupHeaderSize = version >= 4 ? 16 : 12;
             if (offset > data.Length - groupHeaderSize)
+            {
                 return Ps2TexResult.Fail($"Truncated group header at group {g}");
+            }
 
             ReadU32(data, ref offset); // groupChecksum
             if (version >= 2)
+            {
                 ReadU32(data, ref offset); // groupFlags
+            }
+
             if (version >= 4)
+            {
                 offset += 4; // skip groupPriority (float)
+            }
 
             var numTextures = ReadU32(data, ref offset);
-            if (numTextures > 10000) return Ps2TexResult.Fail($"Invalid texture count {numTextures} in group {g}");
+            if (numTextures > 10000)
+            {
+                return Ps2TexResult.Fail($"Invalid texture count {numTextures} in group {g}");
+            }
 
             for (var t = 0; t < numTextures; t++)
             {
                 var textureHeaderSize = version >= 5 ? 28 : 24;
                 if (offset > data.Length - textureHeaderSize)
+                {
                     return Ps2TexResult.Fail($"Truncated texture header at group {g}, texture {t}");
+                }
 
                 if (version >= 5)
+                {
                     ReadU32(data, ref offset); // per-texture flags
+                }
 
                 var checksum = ReadU32(data, ref offset);
                 var tw = ReadU32(data, ref offset);
@@ -312,10 +377,14 @@ public static class Ps2TexFile
 
                 // TW=0xFFFFFFFF means skip
                 if (tw == 0xFFFFFFFF)
+                {
                     continue;
+                }
 
                 if (tw > 11 || th > 11)
+                {
                     return Ps2TexResult.Fail($"Invalid dimensions TW={tw} TH={th}");
+                }
 
                 var psm = ReadU32(data, ref offset);
                 var cpsm = ReadU32(data, ref offset);
@@ -362,7 +431,10 @@ public static class Ps2TexFile
             {
                 var clutBpp = Ps2TexPixelDecoder.GetBitsPerPixel(cpsm);
                 var clutBytes = paletteSize * clutBpp / 8;
-                if (offset + clutBytes > data.Length) return null;
+                if (offset + clutBytes > data.Length)
+                {
+                    return null;
+                }
 
                 clut = new byte[clutBytes];
                 Array.Copy(data, offset, clut, 0, clutBytes);
@@ -379,7 +451,10 @@ public static class Ps2TexFile
             // Read mip level 0 only
             var bpp = Ps2TexPixelDecoder.GetBitsPerPixel(psm);
             var texBytes = width * height * bpp / 8;
-            if (offset + texBytes > data.Length) return null;
+            if (offset + texBytes > data.Length)
+            {
+                return null;
+            }
 
             ReadOnlySpan<byte> texData = data.AsSpan(offset, texBytes);
             offset += texBytes;
@@ -398,9 +473,13 @@ public static class Ps2TexFile
             if (gsSwizzled)
             {
                 if (psm == Ps2TexPixelDecoder.PSMT8)
+                {
                     texData = Ps2TexSwizzle.UnswizzlePsmt8(texData, width, height);
+                }
                 else if (psm == Ps2TexPixelDecoder.PSMT4)
+                {
                     texData = Ps2TexSwizzle.UnswizzlePsmt4(texData, width, height);
+                }
             }
 
             return Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);

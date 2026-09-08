@@ -44,7 +44,9 @@ public static class XboxPcmDecoder
             }
 
             if (!RiffWaveReader.TryRead(data, out var info))
+            {
                 return new AudioConvertResult { ErrorMessage = "Not a RIFF/WAVE container" };
+            }
 
             if (info.FormatTag != XboxImaAdpcm.FormatTag)
             {
@@ -55,7 +57,9 @@ public static class XboxPcmDecoder
             }
 
             if (info.Channels is not (1 or 2))
+            {
                 return new AudioConvertResult { ErrorMessage = $"Unsupported channel count {info.Channels}" };
+            }
 
             var expectedAlign = XboxImaAdpcm.BlockAlignPerChannel * info.Channels;
             if (info.BlockAlign != expectedAlign)
@@ -67,16 +71,22 @@ public static class XboxPcmDecoder
             }
 
             if (info.SampleRate <= 0)
+            {
                 return new AudioConvertResult { ErrorMessage = $"Invalid sample rate {info.SampleRate}" };
+            }
 
             // Whole blocks only, exactly as the engine does before submitting.
             var usable = info.DataLength - info.DataLength % info.BlockAlign;
             if (usable <= 0)
+            {
                 return new AudioConvertResult { ErrorMessage = "No complete ADPCM blocks" };
+            }
 
             var pcm = XboxImaAdpcm.Decode(data.AsSpan(info.DataOffset, usable), info.Channels);
             if (pcm.Length == 0)
+            {
                 return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
+            }
 
             WavWriter.WritePcm16(Path.Combine(outputDir, $"{stem}.wav"), info.SampleRate, info.Channels, pcm);
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
@@ -109,11 +119,15 @@ public static class XboxPcmDecoder
     private static XboxPcmProbeResult? Describe(in RiffWaveInfo info)
     {
         if (info.FormatTag != XboxImaAdpcm.FormatTag || info.SampleRate <= 0 || info.Channels is not (1 or 2))
+        {
             return null;
+        }
 
         var blockAlign = XboxImaAdpcm.BlockAlignPerChannel * info.Channels;
         if (info.BlockAlign != blockAlign || info.DataLength < blockAlign)
+        {
             return null;
+        }
 
         var blocks = info.DataLength / blockAlign;
         var frames = blocks * XboxImaAdpcm.SamplesPerBlock;

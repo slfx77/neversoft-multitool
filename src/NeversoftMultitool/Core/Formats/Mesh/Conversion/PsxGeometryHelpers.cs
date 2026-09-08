@@ -39,7 +39,9 @@ internal static class PsxGeometryHelpers
                          && version == 0x06
                          && mesh.UsesDynamicLighting;
         if (neutralize && IsEngineLitFace(version, mesh, face))
+        {
             return (Vector4.One, Vector4.One, Vector4.One, Vector4.One);
+        }
 
         return ComputePsxFaceColors(version, face, gouraudPalette);
     }
@@ -110,7 +112,9 @@ internal static class PsxGeometryHelpers
     internal static bool IsEngineLitFace(ushort version, PsxMesh mesh, PsxFace face)
     {
         if (version == 0x06)
+        {
             return mesh.UsesDynamicLighting;
+        }
 
         return mesh.UsesDynamicLighting && (face.Flags & 0x0004) != 0;
     }
@@ -212,11 +216,15 @@ internal static class PsxGeometryHelpers
         bool usesDisplayRgb)
     {
         if (index >= palette.Length)
+        {
             return Vector4.One;
+        }
 
         var color = palette[index];
         if (usesDisplayRgb)
+        {
             return color;
+        }
 
         const float ps1ModulationScale = 255f / 128f;
         return new Vector4(
@@ -251,7 +259,9 @@ internal static class PsxGeometryHelpers
             ? vertexIndex
             : face.NormalIndex;
         if (normalIndex >= mesh.Normals.Count)
+        {
             return Vector3.UnitY;
+        }
 
         var normal = mesh.Normals[(int)normalIndex];
         return ModelDocumentGeometryAdapter.NormalizeOrDefault(new Vector3(normal.X, -normal.Y, -normal.Z));
@@ -266,7 +276,9 @@ internal static class PsxGeometryHelpers
         int texHeight)
     {
         if (!face.IsTextured)
+        {
             return Vector2.Zero;
+        }
 
         // v6 (Spider-Man DC/PC port containers) stores UVs as u16/i16 pairs
         // in a fixed 512-texel normalized space instead of the PS1-era byte
@@ -276,7 +288,9 @@ internal static class PsxGeometryHelpers
         // correctly) — not a decomp-verified contract; the DC exe is SH-4,
         // outside the MIPS decomp toolkit.
         if (version == 0x06)
+        {
             return new Vector2(u / 512f, v / 512f);
+        }
 
         // PS1 UV bytes identify integer texels and the GPU samples them with
         // nearest-neighbour filtering. glTF UVs identify texel boundaries and
@@ -341,7 +355,9 @@ internal static class PsxGeometryHelpers
     internal static Vector4 ApplyPsxUntexturedBlend(PsxFace face, Vector4 color)
     {
         if ((face.IsTextured && face.TextureHash != 0) || !face.IsSemiTransparent)
+        {
             return color;
+        }
 
         var luminance = Math.Max(color.X, Math.Max(color.Y, color.Z));
         return face.BlendRate switch
@@ -399,7 +415,9 @@ internal static class PsxGeometryHelpers
         bool isTexturedModulation)
     {
         if (!isTexturedModulation)
+        {
             return color;
+        }
 
         const float modulationToByteScale = 128f / 255f;
         return new Vector4(
@@ -448,19 +466,25 @@ internal static class PsxGeometryHelpers
     {
         var key = (textureHash, semiTransparent, doubleSided, blendRate);
         if (materialCache.TryGetValue(key, out var existing))
+        {
             return existing;
+        }
 
         var name = textureHash == 0
             ? "untextured"
             : ModelDocumentGeometryAdapter.ResolveQbName(textureHash, $"tex_{textureHash:X8}");
         if (semiTransparent)
+        {
             name += $"__st{blendRate}";
+        }
         // Face ABR state can produce several different PNGs from the same
         // native texture. Keep the sidedness suffix on the material only so
         // otherwise-identical one/two-sided materials can share an image.
         var textureName = name;
         if (doubleSided)
+        {
             name += "__2sided";
+        }
 
         var alphaMode = semiTransparent ? ModelAlphaMode.Blend : ModelAlphaMode.Opaque;
         int? textureIndex = null;
@@ -506,9 +530,14 @@ internal static class PsxGeometryHelpers
                     textureHash,
                     distinguishChecksumVariantsByContent: true);
                 if (hasAlpha)
+                {
                     alphaMode = semiTransparent ? ModelAlphaMode.Blend : ModelAlphaMode.Mask;
+                }
+
                 if (ModelDocumentGeometryAdapter.TryExtractPngDimensions(processed) is { } dims)
+                {
                     textureDims[textureHash] = dims;
+                }
             }
         }
 
@@ -564,7 +593,9 @@ internal static class PsxGeometryHelpers
                         }
 
                         if (pixel.A != Ps1TextureDecoder.RuntimeSemiTransparencyAlpha)
+                        {
                             continue;
+                        }
 
                         var luminance = (pixel.R * 77 + pixel.G * 150 + pixel.B * 29) >> 8;
                         var maxChannel = Math.Max(pixel.R, Math.Max(pixel.G, pixel.B));
@@ -607,7 +638,9 @@ internal static class PsxGeometryHelpers
         // graduated wire edges). Full-coverage art (glass sheets, no holes)
         // keeps the 50% average bake.
         if (blendRate == 0 && HasAuthoredCutoutAlpha(image))
+        {
             return (pngBytes, false);
+        }
 
         var converted = blendRate switch
         {
@@ -632,9 +665,13 @@ internal static class PsxGeometryHelpers
                 for (var x = 0; x < row.Length; x++)
                 {
                     if (row[x].A == 0)
+                    {
                         hasHole = true;
+                    }
                     else
+                    {
                         hasVisible = true;
+                    }
                 }
             }
         });
@@ -655,7 +692,9 @@ internal static class PsxGeometryHelpers
                     hasOpaque |= row[x].A == Ps1TextureDecoder.RuntimeOpaqueAlpha;
                     hasStp |= row[x].A == Ps1TextureDecoder.RuntimeSemiTransparencyAlpha;
                     if (hasOpaque && hasStp)
+                    {
                         break;
+                    }
                 }
             }
         });
@@ -690,7 +729,9 @@ internal static class PsxGeometryHelpers
         });
 
         if (!foundRuntimeMarker)
+        {
             return (pngBytes, hasAlpha);
+        }
 
         using var stream = new MemoryStream();
         image.SaveAsPng(stream);

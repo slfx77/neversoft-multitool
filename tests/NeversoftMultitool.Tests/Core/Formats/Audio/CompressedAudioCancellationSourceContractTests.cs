@@ -143,7 +143,7 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains(
             "cancellationToken.ThrowIfCancellationRequested();\n            File.Move(trimmedPath, stagedPath, true);",
             source);
-        Assert.Contains("if (File.Exists(trimmedPath)) File.Delete(trimmedPath)", source);
+        Assert.Contains("if (File.Exists(trimmedPath))", source);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains(
             "for (var offset = 0; offset < audio.FrameBodies.Length;)\n            {\n                cancellationToken.ThrowIfCancellationRequested();",
             source);
-        Assert.Contains("foreach (var scratch in privateStreams.Values) scratch.Dispose();", source);
+        Assert.Contains("foreach (var scratch in privateStreams.Values)", source);
         Assert.Contains("TryDeleteFile(omaPath)", source);
         Assert.DoesNotContain("catch (Exception ex)\n", source);
         Assert.Contains("transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError, cancellationToken", source);

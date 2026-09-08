@@ -36,11 +36,15 @@ internal static class XbxSceneMaterialReader
         var specularPower = r.ReadSingle();
         var specularColor = Vector3.Zero;
         if (specularPower > 0)
+        {
             specularColor = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+        }
 
         var passes = new XbxPass[numPasses];
         for (var passIndex = 0; passIndex < numPasses; passIndex++)
+        {
             passes[passIndex] = ReadPass(r, passIndex);
+        }
 
         return new XbxMaterial
         {
@@ -79,14 +83,18 @@ internal static class XbxSceneMaterialReader
         var filteringMode = r.ReadUInt32();
 
         if ((flags & XbxMaterialFlags.UvWibble) != 0)
+        {
             r.BaseStream.Position += 32;
+        }
 
         if (passIndex == 0 && (flags & XbxMaterialFlags.VcWibble) != 0)
         {
             var numSeqs = r.ReadInt32();
             if (numSeqs < 0)
+            {
                 throw new InvalidDataException(
                     $"Xbox material VC-wibble sequence count {numSeqs} is invalid");
+            }
 
             for (var seq = 0; seq < numSeqs; seq++)
             {

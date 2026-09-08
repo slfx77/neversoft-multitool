@@ -31,7 +31,10 @@ public static class DtrzArchive
     public static bool IsArchive(ReadOnlySpan<byte> data)
     {
         if (data.Length < 9 || !data[..4].SequenceEqual("DTRZ"u8))
+        {
             return false;
+        }
+
         try
         {
             _ = GetFileList(data.ToArray());
@@ -88,12 +91,18 @@ public static class DtrzArchive
                 token.ThrowIfCancellationRequested();
                 var read = decoder.Read(data, position, Math.Min(81920, data.Length - position));
                 if (read == 0)
+                {
                     throw Invalid($"entry '{entry.Name}' decoded shorter than declared");
+                }
+
                 position += read;
             }
 
             if (decoder.ReadByte() != -1)
+            {
                 throw Invalid($"entry '{entry.Name}' decoded longer than declared");
+            }
+
             token.ThrowIfCancellationRequested();
             Directory.CreateDirectory(Path.GetDirectoryName(exportPaths[i])!);
             File.WriteAllBytes(exportPaths[i], data);
@@ -107,23 +116,36 @@ public static class DtrzArchive
         {
             using var reader = new BinaryReader(stream, Encoding.ASCII, true);
             if (stream.Length < 9 || reader.ReadUInt32() != 0x5a525444)
+            {
                 throw Invalid("missing DTRZ header");
+            }
+
             var fileCount = reader.ReadUInt16();
             var folderCount = reader.ReadUInt16();
             if (fileCount == 0 || folderCount == 0 || reader.ReadByte() != 0 ||
                 13L + fileCount * 23L + (folderCount - 1) > stream.Length)
+            {
                 throw Invalid("invalid counts or root folder marker");
+            }
 
             var names = new string[fileCount];
             for (var i = 0; i < fileCount; i++)
+            {
                 names[i] = ReadPath(reader);
+            }
+
             var folders = new string[folderCount];
             folders[0] = "";
             for (var i = 1; i < folderCount; i++)
+            {
                 folders[i] = ReadPath(reader);
+            }
+
             if (stream.Position > 16 * 1024 * 1024 ||
                 stream.Length - stream.Position < fileCount * 22L + 4)
+            {
                 throw Invalid("directory strings or tables exceed bounds");
+            }
 
             var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var i = 0; i < fileCount; i++)
@@ -132,14 +154,22 @@ public static class DtrzArchive
                 var index = reader.ReadUInt16();
                 var flags = reader.ReadUInt16();
                 if (folder >= folderCount || index != i || flags != ushort.MaxValue)
+                {
                     throw Invalid($"unsupported attributes at entry {i}");
+                }
+
                 names[i] = folder == 0 ? names[i] : folders[folder] + "/" + names[i];
                 if (!seenNames.Add(names[i]))
+                {
                     throw Invalid($"entry {i} repeats a filename");
+                }
             }
 
             if (reader.ReadUInt16() != 1 || reader.ReadUInt16() != fileCount)
+            {
                 throw Invalid("unsupported location table header");
+            }
+
             var dataStart = stream.Position + fileCount * 16L;
             var offsets = new long[fileCount + 1];
             offsets[^1] = stream.Length;
@@ -153,11 +183,15 @@ public static class DtrzArchive
                 var method = reader.ReadUInt32();
                 if (sizes[i] != secondSize || method != 8 || sizes[i] > MaxMemberBytes ||
                     (totalSize += sizes[i]) > MaxTotalBytes)
+                {
                     throw Invalid($"unsupported size or compression at entry {i}");
+                }
             }
 
             if (offsets[0] != dataStart)
+            {
                 throw Invalid("first payload does not follow the directory");
+            }
 
             var entries = new List<ArchiveEntry>(fileCount);
             Span<byte> header = stackalloc byte[10];
@@ -166,11 +200,17 @@ public static class DtrzArchive
                 var encodedSize = offsets[i + 1] - offsets[i];
                 if (offsets[i] < dataStart || offsets[i + 1] > stream.Length ||
                     encodedSize <= MemberHeader.Length || encodedSize > MaxMemberBytes)
+                {
                     throw Invalid($"entry {i} has an invalid payload range");
+                }
+
                 stream.Position = offsets[i];
                 stream.ReadExactly(header);
                 if (!header.SequenceEqual(MemberHeader))
+                {
                     throw Invalid($"entry {i} has an unsupported member header");
+                }
+
                 var separator = names[i].LastIndexOf('/');
                 entries.Add(new ArchiveEntry
                 {
@@ -194,7 +234,10 @@ public static class DtrzArchive
         while (bytes.Count < MaxStringBytes)
         {
             if (reader.BaseStream.Position >= 16 * 1024 * 1024)
+            {
                 throw Invalid("directory strings exceed metadata bounds");
+            }
+
             var value = reader.ReadByte();
             if (value == 0)
             {
@@ -203,12 +246,18 @@ public static class DtrzArchive
                                                                          component.IndexOfAny([
                                                                              ':', '*', '?', '"', '<', '>', '|'
                                                                          ]) >= 0))
+                {
                     throw Invalid("unsafe directory path");
+                }
+
                 return path;
             }
 
             if (value is < 32 or > 126)
+            {
                 throw Invalid("non-ASCII directory path");
+            }
+
             bytes.Add(value);
         }
 

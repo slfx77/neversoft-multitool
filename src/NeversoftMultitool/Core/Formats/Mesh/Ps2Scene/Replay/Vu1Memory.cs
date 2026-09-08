@@ -28,7 +28,10 @@ internal sealed class Vu1Memory
     {
         var window = new Vu1Qword[length];
         for (var i = 0; i < length; i++)
+        {
             window[i] = ReadQword(startAddress + i);
+        }
+
         return window;
     }
 

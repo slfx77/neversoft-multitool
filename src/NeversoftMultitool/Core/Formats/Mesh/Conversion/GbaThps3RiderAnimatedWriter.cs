@@ -39,11 +39,15 @@ internal static class GbaThps3RiderAnimatedWriter
         var rom = native.Rom;
         var model = GbaThps3RiderModel.TryLocate(rom);
         if (model == null)
+        {
             return false;
+        }
 
         var clips = GbaThps3RiderModel.ReadClips(rom, model);
         if (clipIndex < 0 || clipIndex >= clips.Count || clips[clipIndex].TickCount == 0)
+        {
             return false;
+        }
 
         var ticks = GbaThps3RiderModel.ClipFrames(rom, model, clips[clipIndex]);
         var basePose = GbaThps3RiderGeometryWriter.PoseOf(rom, model, 0);
@@ -67,7 +71,10 @@ internal static class GbaThps3RiderAnimatedWriter
             }
 
             if (!moved)
+            {
                 continue; // this frame IS the base pose
+            }
+
             var key = string.Join(';', delta.Select(static d => $"{d.X},{d.Y},{d.Z}"));
             if (!targetOfPose.TryGetValue(key, out var target))
             {
@@ -86,7 +93,9 @@ internal static class GbaThps3RiderAnimatedWriter
 
         // A clip that never leaves the base pose has no motion to express.
         if (frames.Count == 0)
+        {
             return true;
+        }
 
         // One target fully applied per tick: the engine draws a discrete pose per
         // tick, and interpolating between keys would only smooth slowed playback.
@@ -96,7 +105,9 @@ internal static class GbaThps3RiderAnimatedWriter
         {
             times[tick] = tick / TicksPerSecond;
             if (targetOfFrame.TryGetValue(ticks[tick], out var target))
+            {
                 weights[tick * frames.Count + target] = 1f;
+            }
         }
 
         document.Animations.Add(new ModelAnimation

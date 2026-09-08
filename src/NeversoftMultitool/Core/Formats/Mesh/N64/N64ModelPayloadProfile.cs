@@ -51,7 +51,9 @@ internal sealed record N64ModelPayloadProfile(
         Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
         SHA256.HashData(shellData, digest);
         if (!digest.SequenceEqual(SpiderMapShellDigest))
+        {
             return null;
+        }
 
         SHA256.HashData(renderBankData, digest);
         return digest.SequenceEqual(SpiderMapRenderBankDigest) ? SpiderMap : null;

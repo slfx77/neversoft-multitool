@@ -29,9 +29,11 @@ internal static class VideoConverterTabOperations
         var isTgr = OrdinalFileName.HasExtension(source.EntryName, ".tgr");
         var isSmo = OrdinalFileName.HasExtension(source.EntryName, ".smo");
         if (!isTgr && !isSmo)
+        {
             return FfmpegVideoFormats.HasVideoSuffix(source.EntryName)
                    || OrdinalFileName.HasExtension(source.EntryName, ".vid")
                    || OrdinalFileName.HasExtension(source.EntryName, ".str");
+        }
 
         try
         {
@@ -127,7 +129,9 @@ internal static class VideoConverterTabOperations
     public static bool IsStrVideoFile(string path)
     {
         if (!BinaryProbeReader.TryReadHeader(path, 16, out var header, out var bytesRead) || bytesRead < 16)
+        {
             return false;
+        }
 
         return !(header[0] == 'A' && header[1] == 'F' && header[2] == 'S' && header[3] == 0);
     }
@@ -175,16 +179,20 @@ internal static class VideoConverterTabOperations
         CancellationToken cancellationToken = default)
     {
         if (IsStrFormat(path))
+        {
             return outputStem == null
                 ? StrConverter.ConvertToMp4(path, outputDir, progress, cancellationToken)
                 : StrConverter.ConvertToMp4WithStem(
                     path, outputDir, outputStem, progress, cancellationToken);
+        }
 
         if (OrdinalFileName.HasExtension(path, ".vid"))
+        {
             return outputStem == null
                 ? Vid1VideoConverter.ConvertToMp4(path, outputDir, progress, cancellationToken)
                 : Vid1VideoConverter.ConvertToMp4WithStem(
                     path, outputDir, outputStem, progress, cancellationToken);
+        }
 
         return outputStem == null
             ? SfdConverter.ConvertToMp4(path, outputDir, progress, previewQuality, cancellationToken)
@@ -202,12 +210,14 @@ internal static class VideoConverterTabOperations
         // Filesystem-backed entries go through the existing path-based pipeline
         // (preserves PSS audio muxing + STR/VID codepaths).
         if (entry.Source.FileSystemPath is { } filePath)
+        {
             return ConvertFile(
                 filePath,
                 outputDir,
                 progress,
                 outputStem: outputStem,
                 cancellationToken: cancellationToken);
+        }
 
         // Archive-backed: for SFD, pipe bytes to ffmpeg stdin. For STR/VID, fall
         // back to a temp file since those converters need a seekable path for

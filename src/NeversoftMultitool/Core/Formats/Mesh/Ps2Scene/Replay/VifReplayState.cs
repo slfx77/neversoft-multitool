@@ -75,11 +75,15 @@ internal sealed class VifReplayState
             for (var i = 1; i < unpacks.Count; i++)
             {
                 if (unpacks[i].EffectiveAddress < minWritten)
+                {
                     minWritten = unpacks[i].EffectiveAddress;
+                }
 
                 var unpackMax = (unpacks[i].EndAddress - 1 + Vu1Memory.SizeQwords) % Vu1Memory.SizeQwords;
                 if (unpackMax > maxWritten)
+                {
                     maxWritten = unpackMax;
+                }
             }
 
             minWriteWindowStart = (minWritten - 2 + Vu1Memory.SizeQwords) % Vu1Memory.SizeQwords;

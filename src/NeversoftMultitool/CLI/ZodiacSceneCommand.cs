@@ -43,7 +43,10 @@ public static class ZodiacSceneCommand
                         or "peddata.lvc")).ToArray()
                 : [new ArchiveEntry { Name = Path.GetFileName(input), Offset = 0, Size = source.Length }];
             if (entries.Length == 0)
+            {
                 throw new InvalidDataException("The Zodiac archive has no scene members");
+            }
+
             var scenes = new List<(ArchiveEntry Entry, ZodiacScene.Scene Scene)>();
             foreach (var entry in entries)
             {
@@ -63,14 +66,21 @@ public static class ZodiacSceneCommand
                 var stem = Path.ChangeExtension(entry.FullName, null);
                 AddOutput(stem + ".png", scene, null);
                 if (separatePlanes)
+                {
                     foreach (var plane in scene.Planes)
+                    {
                         AddOutput(stem + $"-plane-{plane.Index:D2}.png", scene, plane.Index);
+                    }
+                }
             }
 
             var manifestPath = Path.Combine(root, "zodiac-scene-manifest.json");
             SourceSafeOutputFile.RejectSourceAliases(manifestPath, input);
             if (!unique.Add(manifestPath))
+            {
                 throw new InvalidDataException("Zodiac scene output collides with its manifest");
+            }
+
             var manifest = BuildManifest(input, source, scenes, separatePlanes);
             foreach (var output in outputs)
             {
@@ -93,7 +103,10 @@ public static class ZodiacSceneCommand
             {
                 var path = ArchiveExtractionPath.GetContainedPath(root, relative, "Zodiac scene");
                 if (!unique.Add(path))
+                {
                     throw new InvalidDataException("Zodiac scenes resolve to duplicate output paths");
+                }
+
                 SourceSafeOutputFile.RejectSourceAliases(path, input);
                 outputs.Add((path, scene, plane));
             }
@@ -149,7 +162,10 @@ public static class ZodiacSceneCommand
                 {
                     var map = new byte[plane.Metatiles.Length * 2];
                     for (var i = 0; i < plane.Metatiles.Length; i++)
+                    {
                         BinaryPrimitives.WriteUInt16LittleEndian(map.AsSpan(i * 2, 2), plane.Metatiles[i]);
+                    }
+
                     writer.WriteStartObject();
                     writer.WriteNumber("index", plane.Index);
                     writer.WriteNumber("offset", plane.Offset);

@@ -90,7 +90,7 @@ public static class StrCommand
 
         if (convertOverride == null)
         {
-            var ffmpegPath = SfdConverter.FindFfmpeg();
+            var ffmpegPath = SfdConverter.FindFfmpeg(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (ffmpegPath == null)
             {
@@ -182,7 +182,9 @@ public static class StrCommand
                 Span<byte> header = stackalloc byte[16];
                 using var stream = File.OpenRead(file);
                 if (stream.Read(header) < header.Length)
+                {
                     return false;
+                }
 
                 return !(header[0] == 'A' && header[1] == 'F' &&
                          header[2] == 'S' && header[3] == 0);

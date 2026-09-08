@@ -139,7 +139,9 @@ internal sealed partial class GsGifInterpreter
         pixels = new byte[options.Width * options.Height * 4];
 
         for (var i = 0; i < pixels.Length; i += 4)
+        {
             pixels[i + 3] = 255;
+        }
     }
 
     public static GsGifInterpretation Interpret(GsDumpFile dump, GsGifInterpretOptions options)
@@ -231,12 +233,17 @@ internal sealed partial class GsGifInterpreter
                 vsyncCount++;
                 currentVsync = vsyncCount;
                 if (options.MaxVsync.HasValue && vsyncCount >= options.MaxVsync.Value)
+                {
                     break;
+                }
+
                 continue;
             }
 
             if (packet.Kind != GsDumpPacketKind.Transfer)
+            {
                 continue;
+            }
 
             if (packet.Path is GsTransferPath.Path1Old or GsTransferPath.Path1New)
             {
@@ -250,7 +257,9 @@ internal sealed partial class GsGifInterpreter
         }
 
         if (activeImageTransfer is { BytesWritten: > 0 } transfer)
+        {
             NoteUnsupported($"image_transfer_incomplete_{transfer.BytesWritten}_of_{transfer.ExpectedBytes}");
+        }
 
         directPixels = SnapshotPrimaryFbpBuffer();
         DumpVramRegionsToSink();
@@ -261,9 +270,14 @@ internal sealed partial class GsGifInterpreter
     private void DumpFbpBuffersToSink()
     {
         if (options.DumpFbpBufferSink == null)
+        {
             return;
+        }
+
         foreach (var (fbp, fbw, psm, width, height, rgba) in renderTargetCache.Surfaces)
+        {
             options.DumpFbpBufferSink(fbp, fbw, psm, width, height, rgba);
+        }
     }
 
     /// <summary>
@@ -280,18 +294,24 @@ internal sealed partial class GsGifInterpreter
     {
         var output = new byte[options.Width * options.Height * 4];
         for (var i = 3; i < output.Length; i += 4)
+        {
             output[i] = 255;
+        }
 
         var primaryRow = renderAudit.FramebufferTargets.Values
             .Where(static row => row.PixelsWritten > 0)
             .OrderByDescending(static row => row.PixelsWritten)
             .FirstOrDefault();
         if (primaryRow == null)
+        {
             return output;
+        }
 
         if (!renderTargetCache.TryGetSurface(primaryRow.Fbp, primaryRow.Fbw, primaryRow.Psm,
                 out var rgba, out var width, out var height))
+        {
             return output;
+        }
 
         var copyW = Math.Min(width, options.Width);
         var copyH = Math.Min(height, options.Height);
@@ -308,7 +328,10 @@ internal sealed partial class GsGifInterpreter
     private void DumpVramRegionsToSink()
     {
         if (options.DumpVramRegions == null || options.DumpVramRegionSink == null)
+        {
             return;
+        }
+
         foreach (var (tbp, fbw, psm, w, h) in options.DumpVramRegions)
         {
             // ReadFramebufferRgbaRaw preserves real alpha for diagnostic comparison against
@@ -408,11 +431,15 @@ internal sealed partial class GsGifInterpreter
             var flg = (int)((tagLo >> 58) & 3);
             var nreg = (int)((tagLo >> 60) & 0xF);
             if (nreg == 0)
+            {
                 nreg = 16;
+            }
 
             gifAudit.GifTagCount++;
             if (pre)
+            {
                 SetPrim(prim);
+            }
 
             offset += 16;
             switch (flg)
@@ -497,7 +524,9 @@ internal sealed partial class GsGifInterpreter
     private void ProcessRegisterValue(int reg, ulong value, bool packed, ReadOnlySpan<byte> qword = default)
     {
         if (!packed)
+        {
             AddRegWrite(PackedRegisterNames.GetValueOrDefault(reg, $"?{reg:X}"));
+        }
 
         switch (reg)
         {
@@ -506,28 +535,48 @@ internal sealed partial class GsGifInterpreter
                 break;
             case 0x01:
                 if (packed && qword.Length >= 16)
+                {
                     SetPackedRgba(qword);
+                }
                 else
+                {
                     SetRgbaq(value);
+                }
+
                 break;
             case 0x02:
                 if (packed && qword.Length >= 12)
+                {
                     SetSt(qword);
+                }
                 else
+                {
                     SetSt(value);
+                }
+
                 break;
             case 0x03:
                 if (packed && qword.Length >= 8)
+                {
                     SetPackedUv(qword);
+                }
                 else
+                {
                     SetUv(value);
+                }
+
                 break;
             case 0x04:
             case 0x05:
                 if (packed && qword.Length >= 16)
+                {
                     ProcessPackedXyz(qword, reg == 0x04);
+                }
                 else
+                {
                     ProcessXyz(value, reg == 0x04);
+                }
+
                 break;
             case 0x0A:
                 SetFog(value);
@@ -539,9 +588,14 @@ internal sealed partial class GsGifInterpreter
                 // affects winding parity, but the triangle that would include it is suppressed
                 // (PCSX2 GIFRegHandlerXYZ3 / GIFPackedRegHandlerXYZ2 with adc=1).
                 if (packed && qword.Length >= 16)
+                {
                     ProcessPackedXyz(qword, reg == 0x0C, true);
+                }
                 else
+                {
                     ProcessXyz(value, reg == 0x0C, true);
+                }
+
                 break;
             case 0x06:
                 SetTex0(value, 0);
@@ -661,12 +715,18 @@ internal sealed partial class GsGifInterpreter
             case 0x4A:
                 state.Contexts[0].Fba = value;
                 if ((value & 1) != 0)
+                {
                     NoteUnsupported("framebuffer_alpha_write");
+                }
+
                 break;
             case 0x4B:
                 state.Contexts[1].Fba = value;
                 if ((value & 1) != 0)
+                {
                     NoteUnsupported("framebuffer_alpha_write");
+                }
+
                 break;
             case 0x4C:
                 state.Contexts[0].Frame = value;
@@ -747,7 +807,9 @@ internal sealed partial class GsGifInterpreter
         int maxY)
     {
         if (pixelsWritten <= 0)
+        {
             return;
+        }
 
         var row = GetFramebufferTargetRow(target);
         row.PixelsWritten += pixelsWritten;
@@ -845,19 +907,30 @@ internal sealed partial class GsGifInterpreter
         // it drew.
         drawSequence++;
         if (row.FirstDrawIndex < 0)
+        {
             row.FirstDrawIndex = drawSequence;
+        }
+
         row.LastDrawIndex = drawSequence;
 
         row.Draws++;
         if (missingTexture)
+        {
             row.MissingTextureDraws++;
+        }
 
         row.Bounds = MergeBounds(row.Bounds, minX, minY, maxX, maxY, 0);
         row.AddVertex(a);
         if (vertexCount > 1)
+        {
             row.AddVertex(b);
+        }
+
         if (vertexCount > 2)
+        {
             row.AddVertex(c);
+        }
+
         return row;
     }
 
@@ -912,13 +985,19 @@ internal sealed partial class GsGifInterpreter
         void AddTarget(GsFramebufferTarget target)
         {
             if (!IsFramebufferPsmSupported(target.Psm))
+            {
                 return;
+            }
 
             if (target.Fbw == 0)
+            {
                 return;
+            }
 
             if (seen.Add(MakeFramebufferKey(target)))
+            {
                 targets.Add(target);
+            }
         }
 
         if (renderAudit.PresentedFramebuffer)
@@ -931,7 +1010,9 @@ internal sealed partial class GsGifInterpreter
         }
 
         foreach (var row in renderAudit.FramebufferTargets.Values.Take(8))
+        {
             AddTarget(new GsFramebufferTarget(row.Fbp, row.Fbw, row.Psm, row.Fbmsk));
+        }
 
         var snapshots = new List<GsFramebufferSnapshot>(targets.Count);
         foreach (var target in targets)
@@ -954,7 +1035,9 @@ internal sealed partial class GsGifInterpreter
 
             var rgba = ReadFramebufferRgba(target.Fbp, target.Fbw, target.Psm, width, height);
             if (rgba == null)
+            {
                 continue;
+            }
 
             snapshots.Add(new GsFramebufferSnapshot(
                 MakeFramebufferKey(target),

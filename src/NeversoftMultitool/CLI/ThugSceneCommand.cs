@@ -44,7 +44,11 @@ public static class ThugSceneCommand
             var path = Directory.Exists(input) ? Path.Combine(input, "levels.lvl") : input;
             var file = ThugLevelFile.Read(new FileSystemAssetSource(path));
             // Preflight all animation bindings before writing any scene output.
-            foreach (var level in file.Levels) ThugLevelRenderer.ResolveObjects(file, level, tick);
+            foreach (var level in file.Levels)
+            {
+                ThugLevelRenderer.ResolveObjects(file, level, tick);
+            }
+
             foreach (var level in file.Levels)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -55,8 +59,11 @@ public static class ThugSceneCommand
                 ImageWriter.WritePng(Path.Combine(directory, "objects.png"), view.Width, view.Height, scene.Objects);
                 ImageWriter.WritePng(Path.Combine(directory, "scene.png"), view.Width, view.Height, scene.Composite);
                 if (level.Backdrop != null)
+                {
                     ImageWriter.WritePng(Path.Combine(directory, "backdrop.png"), view.Width, view.Height,
                         scene.Backdrop);
+                }
+
                 var manifest = new ThugSceneManifest(Path.GetFullPath(path), file.IsLevelPack, tick,
                     "Tick 0 is the first Screen.h(int) animation update, initialized from the object constructor. No FPS is encoded.",
                     view, level, file.ObjectTypes, scene.Poses, scene.DrawOrder, Limitations);

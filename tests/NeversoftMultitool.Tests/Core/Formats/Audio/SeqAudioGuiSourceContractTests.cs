@@ -161,9 +161,11 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.DoesNotContain("File.Exists", failure);
 
         var loading = Method(ReadApp("AudioConverterTab.xaml.cs"), "private async Task LoadAudioPreview(");
+        // The same guard appears inside the catch (16 spaces) and again after it
+        // (12 spaces); the indentation is what separates them.
         var ordinaryFailure = Between(loading, "catch (Exception ex)",
-            "\n            if (!IsCurrentPreview(item, cts, token)) return;");
-        AssertBefore(ordinaryFailure, "if (!IsCurrentPreview(item, cts, token)) return;",
+            "\n            if (!IsCurrentPreview(item, cts, token))");
+        AssertBefore(ordinaryFailure, "if (!IsCurrentPreview(item, cts, token))",
             "PreviewErrorText.Text = $\"Preview error: {ex.Message}\"");
         Assert.Contains("PreviewErrorText.Visibility = Visibility.Visible", ordinaryFailure);
         Assert.DoesNotContain("StartPlayback", ordinaryFailure);
@@ -184,7 +186,7 @@ public sealed class SeqAudioGuiSourceContractTests
                      "PlayPauseButton.IsEnabled = false", "StopButton.IsEnabled = false"
                  })
         {
-            AssertBefore(unsupported, "if (!IsCurrentPreview(item, cts, token)) return;", mutation);
+            AssertBefore(unsupported, "if (!IsCurrentPreview(item, cts, token))", mutation);
         }
 
         Assert.Contains("PreviewErrorText.Text = $\"Unsupported preview: {ex.Message}\"", unsupported);
@@ -208,11 +210,11 @@ public sealed class SeqAudioGuiSourceContractTests
         AssertBefore(preview, "PlayPauseButton.IsEnabled = false", "await Task.Run(");
         AssertBefore(preview, "StopButton.IsEnabled = false", "await Task.Run(");
         var afterFailure = preview[preview.IndexOf("catch (Exception ex)", StringComparison.Ordinal)..];
-        Assert.Contains("if (!IsCurrentPreview(item, cts, token)) return;\n            if (wavPath != null)\n" +
-                        "                _previewCache[cacheKey] = wavPath;", afterFailure);
+        AssertBefore(afterFailure, "if (!IsCurrentPreview(item, cts, token))", "if (wavPath != null)");
+        AssertBefore(afterFailure, "if (wavPath != null)", "_previewCache[cacheKey] = wavPath;");
         var afterCache =
             afterFailure[afterFailure.IndexOf("_previewCache[cacheKey] = wavPath;", StringComparison.Ordinal)..];
-        AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token)) return;", "StartPlayback(wavPath)");
+        AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token))", "StartPlayback(wavPath)");
     }
 
     [Fact]

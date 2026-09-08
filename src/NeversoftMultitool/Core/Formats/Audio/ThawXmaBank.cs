@@ -34,7 +34,9 @@ public static class ThawXmaBank
     public static bool HasSupportedFileName(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
+        {
             return false;
+        }
 
         var name = Path.GetFileName(path);
         return name.Equals("xma.wad", StringComparison.OrdinalIgnoreCase)
@@ -53,7 +55,9 @@ public static class ThawXmaBank
         {
             var indexPath = GetCompanionIndexPath(wadPath);
             if (!File.Exists(indexPath))
+            {
                 return null;
+            }
 
             using var wad = File.OpenRead(wadPath);
             return TryRead(wad, ReadIndexData(indexPath, cancellationToken), out var bank, cancellationToken)
@@ -112,7 +116,9 @@ public static class ThawXmaBank
         {
             var indexPath = GetCompanionIndexPath(wadPath);
             if (!File.Exists(indexPath))
+            {
                 return NotThisFormat("Matching XMA .dat index not found");
+            }
 
             using var wad = File.OpenRead(wadPath);
             return ExtractEncoded(
@@ -162,7 +168,9 @@ public static class ThawXmaBank
         {
             var indexPath = GetCompanionIndexPath(wadPath);
             if (!File.Exists(indexPath))
+            {
                 return NotThisFormat("Matching XMA .dat index not found");
+            }
 
             using var wad = File.OpenRead(wadPath);
             return ConvertToWav(
@@ -234,7 +242,9 @@ public static class ThawXmaBank
         {
             var indexPath = GetCompanionIndexPath(wadPath);
             if (!File.Exists(indexPath))
+            {
                 return null;
+            }
 
             using var wad = File.OpenRead(wadPath);
             return ConvertSingleToWav(
@@ -321,7 +331,9 @@ public static class ThawXmaBank
         try
         {
             if (!TryRead(wad, indexData, out var bank, cancellationToken))
+            {
                 return NotThisFormat("Not an exact THAW Xbox 360 XMA DAT/WAD pair");
+            }
 
             var bankDirectory = PrepareBankDirectory(outputStem, outputDirectory);
             Directory.CreateDirectory(bankDirectory);
@@ -371,7 +383,9 @@ public static class ThawXmaBank
         try
         {
             if (!TryRead(wad, indexData, out var bank, cancellationToken))
+            {
                 return NotThisFormat("Not an exact THAW Xbox 360 XMA DAT/WAD pair");
+            }
 
             var bankDirectory = PrepareBankDirectory(outputStem, outputDirectory);
             Directory.CreateDirectory(bankDirectory);
@@ -393,7 +407,10 @@ public static class ThawXmaBank
                     var decoded = transcoder(encodedPath, stagedOutputPath, out var error, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!decoded)
+                    {
                         return new AudioConvertResult { ErrorMessage = error, SamplesWritten = filesWritten };
+                    }
+
                     if (!XmaRiffAudio.IsPcm16WaveFile(
                             stagedOutputPath, sample.SampleRate, sample.Channels, cancellationToken))
                     {
@@ -555,7 +572,9 @@ public static class ThawXmaBank
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (sample.DataOffset != expectedOffset)
+            {
                 return false;
+            }
 
             wad.Position = sample.DataOffset;
             if (!TryReadExactly(wad, marker, cancellationToken)
@@ -571,7 +590,9 @@ public static class ThawXmaBank
         }
 
         if (expectedOffset != wad.Length)
+        {
             return false;
+        }
 
         bank = new ThawXmaBankInfo(indexData.Length, wad.Length, samples);
         return true;
@@ -662,7 +683,9 @@ public static class ThawXmaBank
                 .ToArray())
             .TrimEnd(' ', '.');
         if (string.IsNullOrWhiteSpace(cleaned) || cleaned is "." or "..")
+        {
             return "audio";
+        }
 
         return IsReservedDeviceName(cleaned) ? "_" + cleaned : cleaned;
     }
@@ -698,7 +721,10 @@ public static class ThawXmaBank
             var read = input.Read(buffer, 0, Math.Min(buffer.Length, remaining));
             cancellationToken.ThrowIfCancellationRequested();
             if (read == 0)
+            {
                 throw new EndOfStreamException("THAW XMA sample payload ended early");
+            }
+
             output.Write(buffer, 0, read);
             remaining -= read;
             cancellationToken.ThrowIfCancellationRequested();
@@ -715,7 +741,10 @@ public static class ThawXmaBank
             var read = stream.Read(destination.Slice(totalRead, Math.Min(81_920, destination.Length - totalRead)));
             cancellationToken.ThrowIfCancellationRequested();
             if (read == 0)
+            {
                 return false;
+            }
+
             totalRead += read;
         }
 
@@ -732,7 +761,9 @@ public static class ThawXmaBank
         try
         {
             if (File.Exists(path))
+            {
                 File.Delete(path);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

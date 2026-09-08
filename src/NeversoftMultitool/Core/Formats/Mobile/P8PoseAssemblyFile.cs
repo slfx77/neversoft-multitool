@@ -26,14 +26,25 @@ public sealed class P8PoseAssemblyFile
     {
         token.ThrowIfCancellationRequested();
         using var jar = ArchiveFileSystem.TryOpen(path);
-        if (jar?.Type != ArchiveAssetType.Jar) throw Invalid("Expected an original P8 JAR");
+        if (jar?.Type != ArchiveAssetType.Jar)
+        {
+            throw Invalid("Expected an original P8 JAR");
+        }
+
         var canvases = jar.Entries.Where(entry => entry.FullName == "a.class").ToArray();
         if (canvases.Length != 1 || canvases[0].Size > 2 * 1024 * 1024)
+        {
             throw Invalid("Canvas is absent, duplicated or too large");
+        }
+
         var hash = Convert.ToHexStringLower(SHA256.HashData(jar.ReadEntry(canvases[0])));
         var poseProfile = P8PoseSourceProfile.Find(hash);
         var profile = P8PoseAssemblySourceProfile.Find(hash);
-        if (profile.ResourceBase != poseProfile.ResourceBase) throw Invalid("Source resource profiles disagree");
+        if (profile.ResourceBase != poseProfile.ResourceBase)
+        {
+            throw Invalid("Source resource profiles disagree");
+        }
+
         int[] deltas = [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4];
         string[] kinds =
         [
@@ -51,21 +62,43 @@ public sealed class P8PoseAssemblyFile
             if (!entry.Name.StartsWith("res", StringComparison.Ordinal) ||
                 !entry.Name.EndsWith(".raw", StringComparison.Ordinal) ||
                 entry.Name.Length < 7 ||
-                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9')) continue;
+                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9'))
+            {
+                continue;
+            }
+
             if (entry.Size > 16 * 1024 * 1024 || (archiveBytes += entry.Size) > 16 * 1024 * 1024)
+            {
                 throw Invalid("Resource archives exceed the byte budget");
+            }
+
             using var archive = jar.TryOpenNested(entry);
-            if (archive?.Type != ArchiveAssetType.J2meResource) throw Invalid("Malformed resource archive");
+            if (archive?.Type != ArchiveAssetType.J2meResource)
+            {
+                throw Invalid("Malformed resource archive");
+            }
+
             foreach (var resource in archive.Entries)
             {
                 token.ThrowIfCancellationRequested();
                 if (resource.Name.Length < 12 || !int.TryParse(resource.Name.AsSpan(9, 3), out var id) ||
-                    id is < 0 or > 255 || !ids.Add(id)) throw Invalid("Resource IDs are invalid or duplicated");
+                    id is < 0 or > 255 || !ids.Add(id))
+                {
+                    throw Invalid("Resource IDs are invalid or duplicated");
+                }
+
                 var index = Array.IndexOf(deltas, id - profile.ResourceBase);
-                if (index == -1) continue;
+                if (index == -1)
+                {
+                    continue;
+                }
+
                 var maximum = deltas[index] is -6 or -5 or -1 ? 2 * 1024 * 1024 : 262144;
                 if (resource.Size > maximum || (retainedBytes += resource.Size) > 8 * 1024 * 1024)
+                {
                     throw Invalid("Selected resources exceed the byte budget");
+                }
+
                 var bytes = archive.ReadEntry(resource);
                 resources.Add(id, bytes);
                 provenance.Add(id, new P8AssemblyResource(id, kinds[index], entry.FullName, resource.Offset,
@@ -81,7 +114,11 @@ public sealed class P8PoseAssemblyFile
                 : throw Invalid($"Resource {profile.ResourceBase + delta} is missing");
         }
 
-        foreach (var delta in deltas) _ = Required(delta);
+        foreach (var delta in deltas)
+        {
+            _ = Required(delta);
+        }
+
         var poses = P8PoseFile.Parse(resources, profile.ResourceBase, poseProfile.AngleBitWidth, poseProfile.FrameBytes,
             token).Data;
         poses = poses with

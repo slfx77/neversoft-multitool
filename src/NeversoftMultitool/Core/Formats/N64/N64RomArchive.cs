@@ -47,7 +47,10 @@ public static class N64RomArchive
     {
         using var stream = File.OpenRead(path);
         if (stream.Length < 0x1000)
+        {
             return false;
+        }
+
         Span<byte> magic = stackalloc byte[4];
         stream.ReadExactly(magic);
         return BinaryPrimitives.ReadUInt32BigEndian(magic) == Z64Magic;
@@ -58,7 +61,10 @@ public static class N64RomArchive
     {
         using var stream = File.OpenRead(path);
         if (stream.Length < 4)
+        {
             return null;
+        }
+
         Span<byte> magic = stackalloc byte[4];
         stream.ReadExactly(magic);
         return BinaryPrimitives.ReadUInt32BigEndian(magic) switch
@@ -102,11 +108,15 @@ public static class N64RomArchive
     {
         var count = BinaryPrimitives.ReadInt32BigEndian(rom.AsSpan(position));
         if (count is < 1 or > MaxTableEntries)
+        {
             return null;
+        }
 
         var headerSize = 4 + 4 * (count + 1);
         if (position + headerSize > rom.Length)
+        {
             return null;
+        }
 
         var offsets = new int[count + 1];
         for (var k = 0; k <= count; k++)
@@ -121,7 +131,9 @@ public static class N64RomArchive
         }
 
         if (offsets[0] != headerSize)
+        {
             return null;
+        }
 
         var blocks = new List<(int Offset, int Length)>(count);
         var sawErz = false;
@@ -200,18 +212,24 @@ public static class N64RomArchive
         bootTable = default;
 
         if (FindBootTable(rom) is not { } boot || boot.Offset < 4)
+        {
             return false;
+        }
 
         var pointer = BinaryPrimitives.ReadUInt32BigEndian(rom.AsSpan(boot.Offset - 4));
         if (pointer >> 28 != 0xB)
+        {
             return false;
+        }
 
         var root = (int)(pointer & 0x0FFFFFFF);
         // Root tolerates pad bytes between the offset array and the first
         // child (THPS2 ships 4); children are strict.
         var rootOffsets = TryReadDirectory(rom, root, 16);
         if (rootOffsets == null || rootOffsets.Length - 1 > 64)
+        {
             return false;
+        }
 
         var result = new List<StreamGroup>();
         for (var g = 0; g < rootOffsets.Length - 1; g++)
@@ -219,7 +237,9 @@ public static class N64RomArchive
             var directory = root + rootOffsets[g];
             var offsets = TryReadDirectory(rom, directory, 0);
             if (offsets == null)
+            {
                 return false;
+            }
 
             var leaves = new List<(int Offset, int Length)>(offsets.Length - 1);
             var compressed = false;
@@ -251,7 +271,9 @@ public static class N64RomArchive
         for (var position = 0x1000; position + 12 <= rom.Length; position += 4)
         {
             if (TryReadTable(rom, position) is { } table)
+            {
                 return table;
+            }
         }
 
         return null;
@@ -266,13 +288,21 @@ public static class N64RomArchive
     private static int[]? TryReadDirectory(byte[] rom, int position, int slack)
     {
         if (position < 0 || position + 8 > rom.Length)
+        {
             return null;
+        }
+
         var count = BinaryPrimitives.ReadInt32BigEndian(rom.AsSpan(position));
         if (count is < 0 or > MaxTableEntries)
+        {
             return null;
+        }
+
         var headerSize = 4 + 4 * (count + 1);
         if (position + headerSize > rom.Length)
+        {
             return null;
+        }
 
         var offsets = new int[count + 1];
         for (var k = 0; k <= count; k++)
@@ -280,11 +310,16 @@ public static class N64RomArchive
             offsets[k] = BinaryPrimitives.ReadInt32BigEndian(rom.AsSpan(position + 4 + 4 * k));
             if ((k > 0 && offsets[k] < offsets[k - 1])
                 || offsets[k] > rom.Length - position)
+            {
                 return null;
+            }
         }
 
         if (offsets[0] < headerSize || offsets[0] > headerSize + slack)
+        {
             return null;
+        }
+
         return offsets;
     }
 

@@ -157,7 +157,10 @@ internal static class GsDumpAuditCsvReports
         for (var i = 0; i < values.Length; i++)
         {
             if (i != 0)
+            {
                 csv.Append(',');
+            }
+
             csv.Append(CsvValue(values[i]));
         }
 
@@ -177,7 +180,9 @@ internal static class GsDumpAuditCsvReports
         };
 
         if (!text.Contains(',') && !text.Contains('"') && !text.Contains('\n') && !text.Contains('\r'))
+        {
             return text;
+        }
 
         return "\"" + text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
     }

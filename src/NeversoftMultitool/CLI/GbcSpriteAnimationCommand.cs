@@ -62,13 +62,26 @@ public static class GbcSpriteAnimationCommand
         {
             var clipAddress = ParseAddress(clipText);
             if ((uint)context >= 5)
+            {
                 throw new ArgumentOutOfRangeException(nameof(context), "THPS3 context must be 0..4");
+            }
+
             if ((uint)rate > ushort.MaxValue)
+            {
                 throw new ArgumentOutOfRangeException(nameof(rate), "Rate must be 0..65535");
-            if (steps is < 1 or > MaximumSteps) throw new ArgumentOutOfRangeException(nameof(steps));
+            }
+
+            if (steps is < 1 or > MaximumSteps)
+            {
+                throw new ArgumentOutOfRangeException(nameof(steps));
+            }
+
             using var inputStream = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (inputStream.Length != GbcThps3SpriteClipCatalog.SupportedRomBytes)
+            {
                 throw new InvalidDataException("THPS3 sprite animation requires the verified 1 MiB cartridge");
+            }
+
             var rom = new byte[(int)inputStream.Length];
             inputStream.ReadExactly(rom);
             var clips = GbcThps3SpriteClipCatalog.Load(rom, token);
@@ -89,7 +102,10 @@ public static class GbcSpriteAnimationCommand
                 token.ThrowIfCancellationRequested();
                 if (!sourceFrames.TryGetValue(key.Frame, out var frame) || frame.Reference.Template is null ||
                     frame.Reference.Art is null)
+                {
                     throw new InvalidDataException("Selected clip frame has no source artwork in the requested group");
+                }
+
                 layouts.Add(key, sprites.GetLayout(context, key.Frame, key.Flip));
             }
 
@@ -99,10 +115,16 @@ public static class GbcSpriteAnimationCommand
             var bottom = layouts.Values.Max(layout => checked(layout.PixelOriginOffsetY + layout.PixelHeight));
             var canvas = new Canvas(right - left, bottom - top, left, top, -left, -top);
             if (canvas.Width is < 1 or > 512 || canvas.Height is < 1 or > 512)
+            {
                 throw new InvalidDataException("THPS3 animation union canvas exceeds 512x512");
+            }
+
             var rasterBytes = checked((long)canvas.Width * canvas.Height * 4 * keys.Length);
             if (rasterBytes > MaximumRasterBytes)
+            {
                 throw new InvalidDataException("THPS3 animation raster plan exceeds 128 MiB");
+            }
+
             var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-sprite-animation"));
             var sources =
                 SourceSafeOutputFile.PrepareSources(GbcAudioEventsCommand.AdjacentSources(input, token), token);
@@ -111,8 +133,16 @@ public static class GbcSpriteAnimationCommand
                      {
                          "clip.bin", "palette.rgb555.bin", "initial-state.bin", "initialized-state.bin",
                          "final-state.bin"
-                     }) Preflight(name);
-            foreach (var key in keys) Preflight(RasterPath(key.Frame, key.Flip));
+                     })
+            {
+                Preflight(name);
+            }
+
+            foreach (var key in keys)
+            {
+                Preflight(RasterPath(key.Frame, key.Flip));
+            }
+
             Preflight("gbc-sprite-animation-manifest.json");
             var files = new List<(string Path, byte[] Bytes)>();
             var artifacts = new List<Artifact>();
@@ -138,8 +168,11 @@ public static class GbcSpriteAnimationCommand
                 var x = layout.PixelOriginOffsetX - left;
                 var y = layout.PixelOriginOffsetY - top;
                 for (var row = 0; row < isolated.Height; row++)
+                {
                     small.AsSpan(row * isolated.Width * 4, isolated.Width * 4)
                         .CopyTo(rgba.AsSpan(((y + row) * canvas.Width + x) * 4));
+                }
+
                 using var image = Image.LoadPixelData<Rgba32>(rgba, canvas.Width, canvas.Height);
                 using var encoded = new MemoryStream();
                 image.SaveAsPng(encoded);
@@ -180,8 +213,11 @@ public static class GbcSpriteAnimationCommand
             }
 
             foreach (var file in files)
+            {
                 SourceSafeOutputFile.WriteTransactionally(file.Path, sources,
                     temporary => File.WriteAllBytes(temporary, file.Bytes), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{steps}[/] untimed THPS3 updates and [green]{keys.Length}[/] source rasters to [green]{Markup.Escape(root)}[/]");
             return 0;
@@ -190,11 +226,24 @@ public static class GbcSpriteAnimationCommand
             {
                 token.ThrowIfCancellationRequested();
                 var path = ArchiveExtractionPath.GetContainedPath(root, name, "THPS3 sprite animation");
-                if (!paths.TryAdd(name, path)) throw new InvalidDataException("Duplicate THPS3 animation output");
-                if (Directory.Exists(path)) throw new InvalidDataException("THPS3 animation output is a directory");
+                if (!paths.TryAdd(name, path))
+                {
+                    throw new InvalidDataException("Duplicate THPS3 animation output");
+                }
+
+                if (Directory.Exists(path))
+                {
+                    throw new InvalidDataException("THPS3 animation output is a directory");
+                }
+
                 for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+                {
                     if (File.Exists(parent))
+                    {
                         throw new InvalidDataException("THPS3 animation output parent is a file");
+                    }
+                }
+
                 sources.RejectAliases(path);
             }
 
@@ -202,10 +251,16 @@ public static class GbcSpriteAnimationCommand
             {
                 token.ThrowIfCancellationRequested();
                 if (bytes.Length > MaximumOutputBytes - total)
+                {
                     throw new InvalidDataException("THPS3 animation export exceeds 32 MiB");
+                }
+
                 total += bytes.Length;
                 files.Add((paths[name], bytes));
-                if (kind != "manifest") artifacts.Add(new Artifact(name, kind, bytes.Length, Hash(bytes)));
+                if (kind != "manifest")
+                {
+                    artifacts.Add(new Artifact(name, kind, bytes.Length, Hash(bytes)));
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
@@ -224,8 +279,11 @@ public static class GbcSpriteAnimationCommand
         if (!ushort.TryParse(hex ? value.AsSpan(2) : value.AsSpan(),
                 hex ? NumberStyles.AllowHexSpecifier : NumberStyles.None,
                 CultureInfo.InvariantCulture, out var address))
+        {
             throw new ArgumentException("Clip must be a 16-bit decimal or 0x-prefixed hexadecimal address",
                 nameof(text));
+        }
+
         return address;
     }
 

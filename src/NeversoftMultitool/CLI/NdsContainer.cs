@@ -15,17 +15,27 @@ internal static class NdsContainer
     {
         var direct = ArchiveFileSystem.TryOpen(input);
         if (direct == null)
+        {
             return null;
+        }
+
         if (direct.Type == ArchiveAssetType.Gob)
+        {
             return direct;
+        }
 
         foreach (var entry in direct.Entries)
         {
             if (!entry.Name.EndsWith(".gob", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             var nested = direct.TryOpenNested(entry);
             if (nested != null)
+            {
                 return new OwnedArchive(nested, direct);
+            }
         }
 
         direct.Dispose();

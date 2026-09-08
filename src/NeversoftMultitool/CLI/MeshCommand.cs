@@ -199,7 +199,10 @@ public static class MeshCommand
                     : null
             };
             if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
+            {
                 return Task.FromResult(1);
+            }
+
             var blenderHelperPath = parseResult.GetValue(blenderHelperOption);
 
             if (!float.IsFinite(scale) || scale <= 0f)
@@ -296,7 +299,9 @@ public static class MeshCommand
         var isSingleFile = File.Exists(input);
         var files = CollectInputFiles(input);
         if (files == null)
+        {
             return 1;
+        }
 
         var candidates = new List<MeshCandidate>();
         var skipped = new List<(string File, string Reason)>();
@@ -304,17 +309,24 @@ public static class MeshCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (TryDetect(file, psxPath, out var candidate, out var reason))
+            {
                 candidates.Add(candidate);
+            }
             else if (File.Exists(file))
+            {
                 skipped.Add((file, reason ?? "Unsupported mesh format"));
+            }
         }
 
         if (candidates.Count == 0)
         {
             AnsiConsole.MarkupLine("[yellow]No supported mesh files found.[/]");
             if (files.Count == 1 && skipped.Count == 1)
+            {
                 AnsiConsole.MarkupLine(
                     $"  {Markup.Escape(Path.GetFileName(skipped[0].File))}: {Markup.Escape(skipped[0].Reason)}");
+            }
+
             return isSingleFile ? 1 : 0;
         }
 
@@ -327,8 +339,10 @@ public static class MeshCommand
         if (verbose && skipped.Count > 0)
         {
             foreach (var (file, reason) in skipped)
+            {
                 AnsiConsole.MarkupLine(
                     $"  [yellow]skip[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(reason)}");
+            }
         }
 
         var stopwatch = Stopwatch.StartNew();
@@ -383,7 +397,9 @@ public static class MeshCommand
                     includeCollisionOverlay);
 
                 if (result.OutputPaths.Count == 0)
+                {
                     throw new InvalidDataException("Mesh export produced no output.");
+                }
 
                 converted++;
                 totalTriangles += result.Triangles;
@@ -651,7 +667,9 @@ public static class MeshCommand
                         exportStem);
 
                     if (result.OutputPaths.Count == 0)
+                    {
                         throw new InvalidDataException("Mesh export produced no output.");
+                    }
 
                     converted++;
                     totalTriangles += result.Triangles;
@@ -708,7 +726,9 @@ public static class MeshCommand
     private static List<string>? CollectInputFiles(string input)
     {
         if (File.Exists(input))
+        {
             return [input];
+        }
 
         if (!Directory.Exists(input))
         {

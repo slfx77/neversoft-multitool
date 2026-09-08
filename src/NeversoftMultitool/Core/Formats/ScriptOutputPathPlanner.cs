@@ -17,7 +17,9 @@ internal static class ScriptOutputPathPlanner
         ArgumentNullException.ThrowIfNull(inputs);
 
         if (inputs.Count == 0)
+        {
             return [];
+        }
 
         // Sort before choosing which alias keeps the historical name. Filesystem
         // enumeration order must not affect output ownership, but the returned
@@ -109,7 +111,9 @@ internal static class ScriptOutputPathPlanner
         var normalized = sourcePath.Replace('\\', '/');
         var archiveSeparator = normalized.LastIndexOf("::", StringComparison.Ordinal);
         if (archiveSeparator >= 0)
+        {
             normalized = normalized[(archiveSeparator + 2)..];
+        }
 
         var leaf = normalized[(normalized.LastIndexOf('/') + 1)..];
         var extensionSeparator = leaf.LastIndexOf('.');
@@ -155,7 +159,9 @@ internal static class ScriptOutputPathPlanner
         var desiredStem = stem + ordinalSuffix;
         var desiredName = desiredStem + extension;
         if (desiredName.Length <= MaxOutputNameCharacters)
+        {
             return desiredName;
+        }
 
         // Hash the complete desired leaf. A generated `name_2.q` and a natural
         // `name_2.q` therefore truncate identically, so preferred-name reservation
@@ -178,7 +184,9 @@ internal static class ScriptOutputPathPlanner
     private static string TruncateWithoutSplittingSurrogate(string value, int maxCharacters)
     {
         if (value.Length <= maxCharacters)
+        {
             return value;
+        }
 
         var length = maxCharacters;
         if (length > 0

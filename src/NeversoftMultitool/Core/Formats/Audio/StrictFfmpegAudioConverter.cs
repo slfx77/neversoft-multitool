@@ -110,7 +110,9 @@ internal static class StrictFfmpegAudioConverter
                 var decoded = transcoder(inputPath, stagedOutputPath, out var error, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!decoded)
+                {
                     throw new InvalidDataException(error);
+                }
 
                 if (!File.Exists(stagedOutputPath)
                     || !XmaRiffAudio.IsPcm16WaveFile(stagedOutputPath, sampleRate, channels, cancellationToken))
@@ -200,9 +202,15 @@ internal static class StrictFfmpegAudioConverter
                      "-y", "-nostdin", "-loglevel", "error", "-i", inputPath,
                      "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", "-f", "wav", outputPath
                  })
+        {
             startInfo.ArgumentList.Add(argument);
+        }
+
         if (failOnDecodeError)
+        {
             startInfo.ArgumentList.Insert(1, "-xerror");
+        }
+
         return startInfo;
     }
 
@@ -223,7 +231,11 @@ internal static class StrictFfmpegAudioConverter
     private static void RejectInputCopy(string outputPath, byte[] data, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!File.Exists(outputPath) || new FileInfo(outputPath).Length != data.LongLength) return;
+        if (!File.Exists(outputPath) || new FileInfo(outputPath).Length != data.LongLength)
+        {
+            return;
+        }
+
         using var existing = File.OpenRead(outputPath);
         var buffer = new byte[64 * 1024];
         for (var offset = 0; offset < data.Length;)
@@ -231,7 +243,11 @@ internal static class StrictFfmpegAudioConverter
             cancellationToken.ThrowIfCancellationRequested();
             var length = Math.Min(buffer.Length, data.Length - offset);
             existing.ReadExactly(buffer.AsSpan(0, length));
-            if (!buffer.AsSpan(0, length).SequenceEqual(data.AsSpan(offset, length))) return;
+            if (!buffer.AsSpan(0, length).SequenceEqual(data.AsSpan(offset, length)))
+            {
+                return;
+            }
+
             offset += length;
         }
 
@@ -241,12 +257,16 @@ internal static class StrictFfmpegAudioConverter
     private static void TryDelete(string? path)
     {
         if (string.IsNullOrEmpty(path))
+        {
             return;
+        }
 
         try
         {
             if (File.Exists(path))
+            {
                 File.Delete(path);
+            }
         }
         catch (IOException)
         {

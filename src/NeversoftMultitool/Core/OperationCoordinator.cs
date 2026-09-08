@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace NeversoftMultitool.Core;
 
 /// <summary>
@@ -19,7 +21,9 @@ internal sealed class OperationCoordinator : IDisposable
         lock (_sync)
         {
             if (_disposed)
+            {
                 return;
+            }
 
             _disposed = true;
             _latestGeneration = unchecked(_latestGeneration + 1);
@@ -43,8 +47,7 @@ internal sealed class OperationCoordinator : IDisposable
         OperationLease operation;
         lock (_sync)
         {
-            if (_disposed)
-                throw new ObjectDisposedException(nameof(OperationCoordinator));
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
             operation = new OperationLease(this, checked(++_latestGeneration));
             previous = _current;
@@ -100,7 +103,9 @@ internal sealed class OperationCoordinator : IDisposable
     private bool Complete(OperationLease operation, Action? whenCurrent)
     {
         if (!operation.TryBeginCompletion())
+        {
             return false;
+        }
 
         var wasCurrent = false;
         try
@@ -127,6 +132,11 @@ internal sealed class OperationCoordinator : IDisposable
     ///     Per-operation lifetime handle. The token source is intentionally
     ///     private: supersession may cancel it, but only Complete disposes it.
     /// </summary>
+    [SuppressMessage("Reliability", "CA1001",
+        Justification =
+            "The token source is owned for the lease's lifetime and disposed by Complete() under " +
+            "_sourceSync. The type is deliberately not IDisposable so a caller cannot dispose it " +
+            "with `using` while the operation is still running.")]
     internal sealed class OperationLease
     {
         private readonly OperationCoordinator _owner;
@@ -184,7 +194,9 @@ internal sealed class OperationCoordinator : IDisposable
             _owner.TryApply(this, () =>
             {
                 if (CancellationRequested)
+                {
                     return;
+                }
 
                 mutation();
                 applied = true;
@@ -215,7 +227,9 @@ internal sealed class OperationCoordinator : IDisposable
             lock (_sourceSync)
             {
                 if (_sourceDisposed || _source.IsCancellationRequested)
+                {
                     return;
+                }
 
                 _source.Cancel();
             }
@@ -231,7 +245,9 @@ internal sealed class OperationCoordinator : IDisposable
             lock (_sourceSync)
             {
                 if (_sourceDisposed)
+                {
                     return;
+                }
 
                 _sourceDisposed = true;
                 _source.Dispose();

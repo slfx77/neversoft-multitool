@@ -49,13 +49,22 @@ public static class GbcSpritesCommand
         try
         {
             if (frameIndex.HasValue && !contextIndex.HasValue)
+            {
                 throw new ArgumentException("--frame requires --context");
+            }
+
             if (contextIndex < 0 || frameIndex < 0 || clothingIndex < 0)
+            {
                 throw new ArgumentOutOfRangeException(nameof(contextIndex),
                     "Context/frame IDs and clothing must be nonnegative");
+            }
+
             using var inputStream = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (inputStream.Length is < 32768 or > GbcCartridgeHeader.MaximumRomBytes)
+            {
                 throw new InvalidDataException("GBC cartridge exceeds its 8 MiB bound");
+            }
+
             var rom = new byte[(int)inputStream.Length];
             inputStream.ReadExactly(rom);
             var header = GbcCartridgeHeader.Read(rom);
@@ -71,7 +80,11 @@ public static class GbcSpritesCommand
             var artifacts = new List<Artifact>();
             var planned = new List<(string Path, string Relative, string Kind, Func<byte[]> Content)>();
             var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var item in plan.Files) Add(item.Path, item.Kind, item.Content);
+            foreach (var item in plan.Files)
+            {
+                Add(item.Path, item.Kind, item.Content);
+            }
+
             Add("gbc-sprites-manifest.json", "manifest", () => JsonSerializer.SerializeToUtf8Bytes(
                 new Manifest(1, Path.GetFileName(input), Hash(rom), plan.TitleId, header, plan.Scope,
                     plan.RasterPolicy, plan.AnchorPolicy, plan.TimelinePolicy, selection,
@@ -85,9 +98,16 @@ public static class GbcSpritesCommand
                 token.ThrowIfCancellationRequested();
                 var bytes = item.Content();
                 total += bytes.Length;
-                if (total > MaximumOutputBytes) throw new InvalidDataException("GBC sprite export exceeds 128 MiB");
+                if (total > MaximumOutputBytes)
+                {
+                    throw new InvalidDataException("GBC sprite export exceeds 128 MiB");
+                }
+
                 if (item.Kind != "manifest")
+                {
                     artifacts.Add(new Artifact(item.Relative, item.Kind, bytes.Length, Hash(bytes)));
+                }
+
                 materialized.Add((item.Path, bytes));
             }
 
@@ -98,8 +118,11 @@ public static class GbcSpritesCommand
             }
 
             foreach (var item in materialized)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{plan.Rasters.Count}[/] authored GBC sprite frames and complete source metadata to [green]{Markup.Escape(root)}[/]");
             return 0;
@@ -107,11 +130,24 @@ public static class GbcSpritesCommand
             void Add(string relative, string kind, Func<byte[]> content)
             {
                 var path = ArchiveExtractionPath.GetContainedPath(root, relative, "GBC sprites");
-                if (!destinations.Add(path)) throw new InvalidDataException("Duplicate GBC sprite output");
-                if (Directory.Exists(path)) throw new InvalidDataException("GBC sprite destination is a directory");
+                if (!destinations.Add(path))
+                {
+                    throw new InvalidDataException("Duplicate GBC sprite output");
+                }
+
+                if (Directory.Exists(path))
+                {
+                    throw new InvalidDataException("GBC sprite destination is a directory");
+                }
+
                 for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+                {
                     if (File.Exists(parent))
+                    {
                         throw new InvalidDataException("GBC sprite destination parent is a file");
+                    }
+                }
+
                 sources.RejectAliases(path);
                 planned.Add((path, relative, kind, content));
             }
@@ -128,20 +164,41 @@ public static class GbcSpritesCommand
     {
         var catalog = GbcThps2SpriteCatalog.Load(rom, token);
         if ((uint)selection.ClothingIndex >= 3)
+        {
             throw new ArgumentOutOfRangeException(nameof(selection), "THPS2 clothing must be 0..2");
+        }
+
         if (selection.ContextIndex is { } selectedContext && (uint)selectedContext >= catalog.Contexts.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(selection), "THPS2 context must be 0..51");
+        }
+
         if (selection.FrameIndex is { } selectedFrame
             && (uint)selectedFrame >= catalog.Contexts[selection.ContextIndex!.Value].Frames.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(selection), "Frame ID exceeds the selected source context");
+        }
+
         var files = new List<Planned>();
         var raw = new SortedDictionary<(int Offset, int Bytes), GbcThps2SpriteCatalog.Source>();
         var decodedArt = new List<DecodedArtExport>();
         var palettes = new List<PaletteExport>();
         var rasters = new List<Raster>();
-        foreach (var table in catalog.SourceTables) Collect(table.Source);
-        foreach (var evidence in catalog.Evidence) Collect(evidence.Source);
-        foreach (var context in catalog.Contexts) Collect(context.ArtRootPointer);
+        foreach (var table in catalog.SourceTables)
+        {
+            Collect(table.Source);
+        }
+
+        foreach (var evidence in catalog.Evidence)
+        {
+            Collect(evidence.Source);
+        }
+
+        foreach (var context in catalog.Contexts)
+        {
+            Collect(context.ArtRootPointer);
+        }
+
         foreach (var table in catalog.ArtTables)
         {
             Collect(table.Source);
@@ -150,7 +207,11 @@ public static class GbcSpritesCommand
             {
                 Collect(record.Descriptor);
                 Collect(record.StoredSource);
-                if (record.CompressedHeader is { } header) Collect(header);
+                if (record.CompressedHeader is { } header)
+                {
+                    Collect(header);
+                }
+
                 var path = $"art/art_{record.Descriptor.RomOffset:x6}.2bpp.bin";
                 decodedArt.Add(new DecodedArtExport(record.Descriptor.RomOffset, path, 512, record.DecodedSha256));
                 files.Add(new Planned(path, "decodedArtPhysicalRecord",
@@ -162,10 +223,17 @@ public static class GbcSpritesCommand
         {
             Collect(table.RootPointer);
             Collect(table.Source);
-            foreach (var reference in table.References) Collect(reference.Pointer);
+            foreach (var reference in table.References)
+            {
+                Collect(reference.Pointer);
+            }
         }
 
-        foreach (var template in catalog.Templates) Collect(template.Source);
+        foreach (var template in catalog.Templates)
+        {
+            Collect(template.Source);
+        }
+
         foreach (var palette in catalog.Palettes)
         {
             Collect(palette.Skin);
@@ -177,10 +245,26 @@ public static class GbcSpritesCommand
                 () => catalog.ReadPalette(palette.CharacterIndex, palette.ClothingIndex)));
         }
 
-        foreach (var word in catalog.UnboundPaletteWords) Collect(word.Source);
-        foreach (var script in catalog.ScriptRoots) Collect(script.Pointer);
-        foreach (var command in catalog.ScriptCommands) Collect(command.Source);
-        foreach (var handler in catalog.CommandHandlers) Collect(handler.Pointer);
+        foreach (var word in catalog.UnboundPaletteWords)
+        {
+            Collect(word.Source);
+        }
+
+        foreach (var script in catalog.ScriptRoots)
+        {
+            Collect(script.Pointer);
+        }
+
+        foreach (var command in catalog.ScriptCommands)
+        {
+            Collect(command.Source);
+        }
+
+        foreach (var handler in catalog.CommandHandlers)
+        {
+            Collect(handler.Pointer);
+        }
+
         var rawSources = raw.Values.Select(source => new SourceExport(source.RomOffset, source.Bytes,
             $"raw/rom_{source.RomOffset:x6}_{source.Bytes:x4}.bin", source.Sha256)).ToArray();
         foreach (var source in raw.Values)
@@ -192,7 +276,8 @@ public static class GbcSpritesCommand
         var selectedCount = 0;
         foreach (var context in catalog.Contexts.Where(context =>
                      selection.ContextIndex is null || context.Index == selection.ContextIndex))
-        foreach (var frame in context.Frames.Where(frame =>
+        {
+            foreach (var frame in context.Frames.Where(frame =>
                      selection.FrameIndex is null || frame.Index == selection.FrameIndex))
         {
             var path = $"frames/{context.Name}/clothing_{selection.ClothingIndex}/{frame.Name}.png";
@@ -211,6 +296,7 @@ public static class GbcSpritesCommand
                     Hash(rgba), Hash(png), frame.Index));
                 return png;
             }));
+        }
         }
 
         var contexts = catalog.Contexts.Select(context => new Thps2Context(context.Index, context.Name,
@@ -240,7 +326,9 @@ public static class GbcSpritesCommand
         {
             if (!raw.TryAdd((source.RomOffset, source.Bytes), source)
                 && raw[(source.RomOffset, source.Bytes)] != source)
+            {
                 throw new InvalidDataException("Conflicting owners for a THPS2 source ROM region");
+            }
         }
     }
 
@@ -253,7 +341,10 @@ public static class GbcSpritesCommand
             token.ThrowIfCancellationRequested();
             total += new FileInfo(path).Length;
             if (++count > 4096 || total > 128 * 1024 * 1024)
+            {
                 throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+            }
+
             yield return path;
         }
     }

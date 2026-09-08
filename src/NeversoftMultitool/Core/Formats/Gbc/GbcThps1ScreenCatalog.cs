@@ -52,9 +52,17 @@ public sealed partial class GbcThps1ScreenCatalog
     public static GbcThps1ScreenCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != RomBytes) throw new InvalidDataException("Unsupported THPS1 GBC cartridge extent");
+        if (rom.Length != RomBytes)
+        {
+            throw new InvalidDataException("Unsupported THPS1 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS1 GBC cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS1 GBC cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         var maps = new Map[MapCount];
         var tiles = new byte[MapCount][];
@@ -77,11 +85,18 @@ public sealed partial class GbcThps1ScreenCatalog
                 continue;
             }
 
-            if (shape > 3) throw new InvalidDataException("THPS1 static map dimension selector is outside its table");
+            if (shape > 3)
+            {
+                throw new InvalidDataException("THPS1 static map dimension selector is outside its table");
+            }
+
             var dimensions = snapshot.AsSpan(0x1C591 + shape * 4, 4);
             int height = dimensions[0], width = dimensions[1], y = dimensions[2], x = dimensions[3];
             if (width == 0 || height == 0 || width % 2 != 0 || height % 2 != 0 || x + width > 32 || y + height > 32)
+            {
                 throw new InvalidDataException("THPS1 static map rectangle exceeds native tilemap bounds");
+            }
+
             var blocks = width * height / 4;
             var mapOffset = RomOffset(source[3], mapAddress, blocks * 2);
             var blockOffset = RomOffset(source[6], blockAddress, 8);
@@ -92,7 +107,11 @@ public sealed partial class GbcThps1ScreenCatalog
             {
                 var blockIndex = mapBytes[block] | (mapBytes[blocks + block] << 8);
                 var address = blockAddress + blockIndex * 8;
-                if (address > 0x8000 - 8) throw new InvalidDataException("THPS1 metatile crosses its ROM bank");
+                if (address > 0x8000 - 8)
+                {
+                    throw new InvalidDataException("THPS1 metatile crosses its ROM bank");
+                }
+
                 var data = snapshot.AsSpan(blockOffset + blockIndex * 8, 8);
                 for (var corner = 0; corner < 4; corner++)
                 {
@@ -120,8 +139,11 @@ public sealed partial class GbcThps1ScreenCatalog
             // contexts and prove the palette plus every referenced tile is equal
             // before representing them as one authored background.
             if (contexts.Any(context => context.ReferencedContentSha256 != contexts[0].ReferencedContentSha256))
+            {
                 throw new InvalidDataException(
                     "THPS1 map has materially different source contexts; explicit variants are required");
+            }
+
             var primary = bindings[0];
             var context = contexts[0];
             screens.Add(new Screen(group.Key, $"screen_{group.Key:D2}", primary.MapCommand, primary.TransferCommand,
@@ -140,11 +162,17 @@ public sealed partial class GbcThps1ScreenCatalog
         var map = Maps[mapIndex];
         var vram = new byte[16384];
         foreach (var transfer in screen.Transfers)
+        {
             _rom.AsSpan(transfer.RomOffset, transfer.Bytes)
                 .CopyTo(vram.AsSpan(transfer.VramBank * 8192 + transfer.VramAddress - 0x8000));
+        }
+
         var tiles = ReadTileIndices(mapIndex);
         for (var index = 0; index < tiles.Length; index++)
+        {
             tiles[index] = unchecked((byte)(tiles[index] + screen.TileNumberAddend));
+        }
+
         token.ThrowIfCancellationRequested();
         return GbcGraphics.RenderTilemap(vram, tiles, _attributes[mapIndex],
             _rom.AsSpan(screen.Palette.RomOffset, 64), map.WidthTiles, map.HeightTiles, false);
@@ -193,7 +221,10 @@ public sealed partial class GbcThps1ScreenCatalog
     private static Transfer ReadTransfer(byte[] rom, int index)
     {
         if (index is < 0 or >= TransferCount)
+        {
             throw new InvalidDataException("THPS1 transfer selector exceeds source table");
+        }
+
         var offset = TransferTable + index * 6;
         var source = rom.AsSpan(offset, 6);
         var size = source[0] * 16;
@@ -201,7 +232,10 @@ public sealed partial class GbcThps1ScreenCatalog
         var address = U16(source, 2);
         var destination = U16(source, 4);
         if (size == 0 || destination < 0x8000 || destination + size > 0x9800 || destination % 16 != 0)
+        {
             throw new InvalidDataException("THPS1 background transfer is outside the native tile range");
+        }
+
         var start = RomOffset(bank, address, size);
         return new Transfer(index, offset, Convert.ToHexStringLower(source), bank, address, start, size,
             source[1] >> 7, destination, Hash(rom.AsSpan(start, size)));
@@ -210,7 +244,10 @@ public sealed partial class GbcThps1ScreenCatalog
     private static int RomOffset(byte bank, int address, int bytes)
     {
         if (bank is 0 or >= 64 || address < 0x4000 || bytes <= 0 || address > 0x8000 - bytes)
+        {
             throw new InvalidDataException("THPS1 source range crosses its selected ROM bank");
+        }
+
         return bank * 16384 + address - 0x4000;
     }
 

@@ -34,7 +34,9 @@ internal sealed class SkaPoseEvaluator
         foreach (var track in animation.BoneTracks)
         {
             if (track.BoneIndex >= 0 && track.BoneIndex < _tracksByBoneIndex.Length)
+            {
                 _tracksByBoneIndex[track.BoneIndex] = track;
+            }
         }
     }
 
@@ -91,7 +93,9 @@ internal sealed class SkaPoseEvaluator
 
         var keys = track.RotationKeys;
         if (keys.Length == 1)
+        {
             return keys[0].Rotation;
+        }
 
         var (a, b, t) = FindBracket(keys, time, k => k.Time);
         return Quaternion.Normalize(Quaternion.Slerp(keys[a].Rotation, keys[b].Rotation, t));
@@ -126,11 +130,15 @@ internal sealed class SkaPoseEvaluator
         TKey[] keys, float time, Func<TKey, float> timeOf)
     {
         if (time <= timeOf(keys[0]))
+        {
             return (0, 0, 0f);
+        }
 
         var last = keys.Length - 1;
         if (time >= timeOf(keys[last]))
+        {
             return (last, last, 0f);
+        }
 
         for (var i = 1; i <= last; i++)
         {
@@ -150,10 +158,16 @@ internal sealed class SkaPoseEvaluator
     private static float WrapTime(float time, float duration)
     {
         if (duration <= 0f || !float.IsFinite(duration))
+        {
             return 0f;
+        }
+
         var wrapped = time % duration;
         if (wrapped < 0f)
+        {
             wrapped += duration;
+        }
+
         return wrapped;
     }
 }

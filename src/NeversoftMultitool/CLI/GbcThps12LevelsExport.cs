@@ -49,8 +49,11 @@ internal static partial class GbcThps12LevelsExport
         }
 
         foreach (var table in catalog.SelectorTables)
+        {
             batch.Add($"tables/{table.Role}.bin", "nativeSelectorTable", null, null,
                 () => catalog.ReadSource(table.Source));
+        }
+
         batch.Publish(rom, "thps2-gbc", GbcThps2LevelCatalog.RasterPolicy,
             GbcThps2LevelCatalog.DictionaryExtentPolicy,
             JsonSerializer.SerializeToElement(catalog, GbcThps2LevelsExportJsonContext.Default.GbcThps2LevelCatalog));
@@ -66,7 +69,10 @@ internal static partial class GbcThps12LevelsExport
             token.ThrowIfCancellationRequested();
             total += new FileInfo(path).Length;
             if (++count > 4096 || total > 128 * 1024 * 1024)
+            {
                 throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+            }
+
             yield return path;
         }
     }
@@ -112,18 +118,34 @@ internal static partial class GbcThps12LevelsExport
         {
             _token.ThrowIfCancellationRequested();
             var path = ArchiveExtractionPath.GetContainedPath(_root, relative, "GBC levels");
-            if (!_destinations.Add(path)) throw new InvalidDataException("Duplicate GBC level output");
-            if (Directory.Exists(path)) throw new InvalidDataException("GBC level destination is a directory");
+            if (!_destinations.Add(path))
+            {
+                throw new InvalidDataException("Duplicate GBC level output");
+            }
+
+            if (Directory.Exists(path))
+            {
+                throw new InvalidDataException("GBC level destination is a directory");
+            }
+
             for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+            {
                 if (File.Exists(parent))
+                {
                     throw new InvalidDataException("GBC level destination parent is a file");
+                }
+            }
+
             _sources.RejectAliases(path);
             _planned.Add((path, () =>
             {
                 var bytes = content();
                 if (kind != "manifest")
+                {
                     _artifacts.Add(
                         new GbcLevelsCommand.Artifact(relative, kind, index, slot, bytes.Length, Hash(bytes)));
+                }
+
                 return bytes;
             }));
         }
@@ -160,14 +182,25 @@ internal static partial class GbcThps12LevelsExport
                 _token.ThrowIfCancellationRequested();
                 var bytes = item.Content();
                 total += bytes.Length;
-                if (total > 32 * 1024 * 1024) throw new InvalidDataException("GBC level export exceeds 32 MiB");
+                if (total > 32 * 1024 * 1024)
+                {
+                    throw new InvalidDataException("GBC level export exceeds 32 MiB");
+                }
+
                 materialized.Add((item.Path, bytes));
             }
 
-            foreach (var item in materialized) _sources.RejectAliases(item.Path);
             foreach (var item in materialized)
+            {
+                _sources.RejectAliases(item.Path);
+            }
+
+            foreach (var item in materialized)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, _sources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), _token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{_rasters.Count}[/] initial GBC level backgrounds to [green]{Markup.Escape(_root)}[/]");
         }

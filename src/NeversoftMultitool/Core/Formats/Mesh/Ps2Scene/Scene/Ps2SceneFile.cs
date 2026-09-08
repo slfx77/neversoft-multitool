@@ -31,7 +31,11 @@ public static class Ps2SceneFile
 
     public static bool IsPs2Scene(byte[] data)
     {
-        if (data.Length < 12) return false;
+        if (data.Length < 12)
+        {
+            return false;
+        }
+
         var matVer = BitConverter.ToUInt32(data, 0);
         var meshVer = BitConverter.ToUInt32(data, 4);
         var vertVer = BitConverter.ToUInt32(data, 8);
@@ -59,24 +63,32 @@ public static class Ps2SceneFile
         // chains (bones pre-baked, lighting pre-computed). The matching .iskin.ps2 file
         // contains the same mesh in the standard parseable scene format.
         if (matVersion == 1)
+        {
             throw new InvalidDataException(
                 $"THUG2 pre-compiled VIF/DMA format (version {matVersion},{meshVersion},{vertVersion})" +
                 " — use matching .iskin.ps2 file instead");
+        }
 
         // Materials (per material.cpp LoadMaterials)
         var numMaterials = r.ReadInt32();
         var materials = new List<Ps2Material>(numMaterials);
         for (var i = 0; i < numMaterials; i++)
+        {
             materials.Add(ReadMaterial(r, matVersion));
+        }
 
         // Mesh groups (per scene.cpp LoadMeshGroup / mesh.cpp LoadVertices)
         var numGroups = r.ReadInt32();
         if (meshVersion >= 4)
+        {
             r.ReadInt32(); // TotalNumMeshes (unused by parser)
+        }
 
         var meshGroups = new List<Ps2MeshGroup>(numGroups);
         for (var i = 0; i < numGroups; i++)
+        {
             meshGroups.Add(ReadMeshGroup(r, meshVersion));
+        }
 
         return new Ps2Scene
         {
@@ -99,12 +111,16 @@ public static class Ps2SceneFile
         // mat_ver >= 5: flags read here (before texture checksum)
         uint flags = 0;
         if (matVer >= 5)
+        {
             flags = r.ReadUInt32();
+        }
 
         // Alpha reference (Aref)
         var alphaRef = 0;
         if (matVer >= 2)
+        {
             alphaRef = (matVer >= 3 ? r.ReadInt32() : r.ReadByte()) & 0xFF;
+        }
 
         // Texture checksum — with animated texture handling for mat_ver >= 5
         uint textureChecksum = 0;
@@ -112,7 +128,9 @@ public static class Ps2SceneFile
         {
             var numAnimTextures = r.ReadInt32();
             for (var i = 0; i < numAnimTextures; i++)
+            {
                 r.ReadUInt32(); // each texture checksum
+            }
         }
         else
         {
@@ -122,11 +140,15 @@ public static class Ps2SceneFile
         // Group checksum (mat_ver >= 3)
         uint groupChecksum = 0;
         if (matVer >= 3)
+        {
             groupChecksum = r.ReadUInt32();
+        }
 
         // mat_ver < 5: flags read here (after group checksum)
         if (matVer < 5)
+        {
             flags = r.ReadUInt32();
+        }
 
         // RegALPHA (u64) — GS blend equation register
         var regAlpha = r.ReadUInt64();
@@ -171,7 +193,9 @@ public static class Ps2SceneFile
             r.ReadUInt32(); // mmin
             r.ReadSingle(); // K (LOD bias)
             if (matVer <= 1)
+            {
                 r.ReadUInt32(); // L
+            }
         }
         else
         {
@@ -187,7 +211,9 @@ public static class Ps2SceneFile
 
         // THUG2 shader_id (mat_ver >= 6) — always 4 bytes, no conditional color data
         if (matVer >= 6)
+        {
             r.ReadUInt32();
+        }
 
         return new Ps2Material
         {
@@ -213,7 +239,9 @@ public static class Ps2SceneFile
 
         var meshes = new List<Ps2Mesh>(numMeshes);
         for (var m = 0; m < numMeshes; m++)
+        {
             meshes.Add(ReadMesh(r, meshVer));
+        }
 
         return new Ps2MeshGroup
         {
@@ -238,11 +266,16 @@ public static class Ps2SceneFile
             r.ReadUInt32(); // hierarchy data
             var numChildren = r.ReadInt32();
             if (numChildren < 0)
+            {
                 throw new InvalidDataException(
                     $"Mesh 0x{meshChecksum:X8} has invalid child count {numChildren}.");
+            }
 
             for (var c = 0; c < numChildren; c++)
+            {
                 r.ReadUInt32(); // child checksum
+            }
+
             r.BaseStream.Seek(16, SeekOrigin.Current); // bounding sphere (4 floats)
         }
 
@@ -263,17 +296,23 @@ public static class Ps2SceneFile
 
         // Pass (mesh_ver >= 5)
         if (meshVer >= 5)
+        {
             r.ReadUInt32();
+        }
 
         // MaterialName (mesh_ver >= 6)
         if (meshVer >= 6)
+        {
             r.ReadUInt32();
+        }
 
         // Vertices
         var numVertices = r.ReadInt32();
         if (numVertices < 0)
+        {
             throw new InvalidDataException(
                 $"Mesh 0x{meshChecksum:X8} has invalid vertex count {numVertices}.");
+        }
 
         var vertices = numVertices > 0
             ? ReadVertices(r, numVertices, meshFlags, meshVer)
@@ -312,9 +351,11 @@ public static class Ps2SceneFile
 
         var vertices = new Ps2Vertex[count];
         for (var i = 0; i < count; i++)
+        {
             vertices[i] = usePacked
                 ? ReadVertexPacked(r, hasTexture, hasColours, hasNormals)
                 : ReadVertexFloat(r, hasTexture, hasColours, hasNormals, isSkinned, meshVer);
+        }
 
         return vertices;
     }
@@ -425,7 +466,9 @@ public static class Ps2SceneFile
         // Normal — packed 2×sint16 (same as THUG non-skinned)
         float nx = 0, ny = 0, nz = 1;
         if (hasNormals)
+        {
             DecodePackedNormal(r, out nx, out ny, out nz);
+        }
 
         // Skin data — 2×sint16 weights + 4×uint8 bone indices
         // From THUG mesh.cpp VertexWeights(): w2 = 0x7FFF - w0 - w1 (3 bones max).
@@ -476,6 +519,8 @@ public static class Ps2SceneFile
 
         // LSB of nx encodes Z sign
         if ((nxRaw & 1) != 0)
+        {
             nz = -nz;
+        }
     }
 }

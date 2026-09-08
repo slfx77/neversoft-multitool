@@ -104,9 +104,11 @@ internal static class SkeletonAssetLoader
         ArgumentNullException.ThrowIfNull(data);
 
         if (!IsSkeletonFileName(entryName))
+        {
             throw new InvalidDataException(
                 $"'{entryName}' is not a supported skeleton file " +
                 "(.ske, .ske.ps2, .ske.ngc, .ske.xbx, .ske.xen, or .ske.ps3).");
+        }
 
         var isXen = entryName.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase);
         var isPs3 = entryName.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
@@ -114,10 +116,14 @@ internal static class SkeletonAssetLoader
             ? ThawSkeletonFile.IsExactBigEndianThawSkeleton(data)
             : ThawSkeletonFile.IsThawSkeleton(data);
         if (isThawSkeleton && !isPs3)
+        {
             return ThawSkeletonFile.Parse(data);
+        }
 
         if ((isXen || isPs3) && NextGenSkeletonFile.IsNextGenSkeleton(data))
+        {
             return NextGenSkeletonFile.Parse(data);
+        }
 
         // Platform suffixes are content-gated and never fall through to the
         // permissive legacy parser. Xbox 360 accepts THAW first and the later

@@ -116,7 +116,9 @@ internal static class MeshExportCliOptions
                     exportStem: stem);
 
                 if (result.OutputPaths.Count == 0)
+                {
                     throw new InvalidDataException("Mesh export produced no output.");
+                }
 
                 totalTriangles += result.Triangles;
                 converted++;
@@ -259,13 +261,17 @@ internal static class MeshExportCliOptions
     private static IReadOnlyList<int> GbaClipSelection(MeshAnimationExportOptions options, string file)
     {
         if (!options.IncludeAllGbaAnimations && options.GbaAnimationIndices is not { Count: > 0 })
+        {
             return [];
+        }
 
         var source = new FileSystemAssetSource(file);
         var rom = source.TryReadCompanion(GbaLevelCarver.RomEntryName);
         var clips = rom == null ? null : GbaRiderClips.TryList(rom, source.ReadBytes());
         if (clips == null)
+        {
             return [];
+        }
 
         // Only clips that really exist and really play: an out-of-range or
         // authored-empty index falls through to the ordinary static export
@@ -275,7 +281,10 @@ internal static class MeshExportCliOptions
             .Select(static clip => clip.Index)
             .ToHashSet();
         if (options.IncludeAllGbaAnimations)
+        {
             return [.. playable.Order()];
+        }
+
         return [.. options.GbaAnimationIndices!.Distinct().Where(playable.Contains)];
     }
 
@@ -364,7 +373,9 @@ internal static class MeshExportCliOptions
     public static bool ValidateFormat(string? value, out MeshOutputFormat format)
     {
         if (TryParseFormat(value, out format))
+        {
             return true;
+        }
 
         AnsiConsole.MarkupLine("[red]Error:[/] --format must be one of: glb, blend, both");
         return false;

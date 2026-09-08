@@ -25,12 +25,18 @@ internal static class GltfNormalSmoother
             {
                 var posAccessor = prim.GetVertexAccessor("POSITION");
                 var nrmAccessor = prim.GetVertexAccessor("NORMAL");
-                if (posAccessor == null || nrmAccessor == null) continue;
+                if (posAccessor == null || nrmAccessor == null)
+                {
+                    continue;
+                }
 
                 var positions = posAccessor.AsVector3Array();
                 var normals = nrmAccessor.AsVector3Array();
                 var count = positions.Count;
-                if (count == 0) continue;
+                if (count == 0)
+                {
+                    continue;
+                }
 
                 // Build map: quantized position → list of vertex indices
                 var posMap = new Dictionary<(int, int, int), List<int>>();
@@ -44,7 +50,11 @@ internal static class GltfNormalSmoother
                     );
 
                     ref var list = ref CollectionsMarshal.GetValueRefOrAddDefault(posMap, key, out var exists);
-                    if (!exists) list = [];
+                    if (!exists)
+                    {
+                        list = [];
+                    }
+
                     list!.Add(i);
                 }
 
@@ -52,27 +62,38 @@ internal static class GltfNormalSmoother
                 var modified = false;
                 foreach (var group in posMap.Values)
                 {
-                    if (group.Count <= 1) continue;
+                    if (group.Count <= 1)
+                    {
+                        continue;
+                    }
 
                     var sum = Vector3.Zero;
                     foreach (var idx in group)
+                    {
                         sum += normals[idx];
+                    }
 
                     var len = sum.Length();
                     if (len <= 0.001f)
+                    {
                         continue; // Opposing normals cancelled out — leave originals untouched
+                    }
 
                     sum /= len;
 
                     foreach (var idx in group)
+                    {
                         normals[idx] = sum;
+                    }
 
                     modified = true;
                 }
 
                 // Update accessor bounds after modification to avoid validation errors
                 if (modified)
+                {
                     nrmAccessor.UpdateBounds();
+                }
             }
         }
     }

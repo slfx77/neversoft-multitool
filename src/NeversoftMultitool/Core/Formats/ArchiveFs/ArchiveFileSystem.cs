@@ -25,29 +25,42 @@ public static class ArchiveFileSystem
     public static IArchiveFileSystem? TryOpen(string path)
     {
         if (!File.Exists(path))
+        {
             return null;
+        }
 
         var type = ArchiveTypeDetector.DetectAssetType(path);
         if (type == null)
+        {
             return null;
+        }
 
         if (type == ArchiveAssetType.N64)
+        {
             return TryOpenN64Rom(path);
+        }
 
         if (type == ArchiveAssetType.Gba)
+        {
             return TryOpenGbaRom(path);
+        }
 
         // GOB entries are chunk CHAINS, not byte ranges — its own filesystem owns
         // both the .gob handle and the companion .gfc index.
         if (type == ArchiveAssetType.Gob)
+        {
             return TryOpenGob(path);
+        }
 
         if (type is ArchiveAssetType.Jar or ArchiveAssetType.Jamdat)
         {
             try
             {
                 if (type == ArchiveAssetType.Jar)
+                {
                     return JarArchiveFileSystem.Open(path);
+                }
+
                 var data = JamdatArchive.ReadData(path);
                 return new BufferArchiveFileSystem(data, path, path, type.Value, 0,
                     JamdatArchive.GetFileList(data), null, () => JamdatArchive.ReadData(path), null, null);
@@ -122,7 +135,9 @@ public static class ArchiveFileSystem
         }
 
         if (type == ArchiveAssetType.Pre && entries.Count == 0)
+        {
             return null;
+        }
 
         var companionPath = type == ArchiveAssetType.Pak ? PakArchive.GetPabPath(path) : null;
         return new FileArchiveFileSystem(path, type.Value, entries, companionPath);
@@ -147,7 +162,9 @@ public static class ArchiveFileSystem
     {
         var type = ArchiveTypeDetector.DetectNestedAssetType(entryName, data);
         if (type == null)
+        {
             return null;
+        }
 
         if (type == ArchiveAssetType.Jar)
         {
@@ -167,7 +184,10 @@ public static class ArchiveFileSystem
         if (type == ArchiveAssetType.Gob)
         {
             if (companionData == null)
+            {
                 return null;
+            }
+
             try
             {
                 return GobArchiveFileSystem.Open(
@@ -202,7 +222,9 @@ public static class ArchiveFileSystem
         }
 
         if (entries.Count == 0)
+        {
             return null;
+        }
 
         return new BufferArchiveFileSystem(
             data, displayPath, containerPath, type.Value, nestingDepth, entries, parent,
@@ -246,7 +268,9 @@ public static class ArchiveFileSystem
         }
 
         if (!N64AssetCarver.TryCarve(rom, out var assets))
+        {
             return null;
+        }
 
         var entries = new List<ArchiveEntry>(assets.Count);
         var data = new List<byte[]>(assets.Count);
@@ -285,7 +309,9 @@ public static class ArchiveFileSystem
 
         var assets = GbaLevelCarver.Carve(rom);
         if (assets.Count == 0)
+        {
             return null;
+        }
 
         var entries = new List<ArchiveEntry>(assets.Count);
         var data = new List<byte[]>(assets.Count);

@@ -16,9 +16,14 @@ internal sealed class Vid1FrameContext
         ArgumentNullException.ThrowIfNull(intraMatrix);
         ArgumentNullException.ThrowIfNull(interMatrix);
         if (intraMatrix.Length != 64)
+        {
             throw new ArgumentException("intra quant matrix must have 64 entries", nameof(intraMatrix));
+        }
+
         if (interMatrix.Length != 64)
+        {
             throw new ArgumentException("inter quant matrix must have 64 entries", nameof(interMatrix));
+        }
 
         Width = width;
         Height = height;
@@ -245,6 +250,8 @@ internal sealed class Vid1FrameContext
         Buffer.BlockCopy(OutputCr, 0, ReferenceCr, 0, OutputCr.Length);
         Buffer.BlockCopy(MbState, 0, ReferenceMbState, 0, MbState.Length);
         if (stateWord.HasValue)
+        {
             ReferenceStateWord = stateWord.Value;
+        }
     }
 }

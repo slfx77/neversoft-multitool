@@ -27,30 +27,45 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
         if (command is not (0x17 or 0x1D or 0x1E or 0x21 or 0x22 or 0x57 or 0x5B or 0x9B
             or >= 0xA0 and <= 0xB1 or >= 0xB8 and <= 0xC9
             or 0xDB or 0xDF or 0xE0 or 0xE1))
+        {
             return;
+        }
 
         if (command is 0x17 or 0x1D or 0x1E or 0x21 or 0x22 && argument > 1)
+        {
             throw new InvalidDataException($"PSP GE boolean register {command:X2} is not zero/one");
+        }
         // LOADCLUT is an action even when its argument equals the previous
         // command. Later CLUTADDR writes do not change the already loaded bank.
         if (command == 0xC4)
         {
             if (argument is < 1 or > 32)
+            {
                 throw new InvalidDataException("PSP GE embedded palette load is outside 1..32 blocks");
+            }
+
             var pointer = Required(0xB0);
             var bytes = checked((int)argument * 32);
             CheckRange(pointer, bytes, textureBlobLength, "palette load");
             if (_loadedPalettePointer != pointer || _loadedPaletteBytes != bytes)
+            {
                 _textureDirty = true;
+            }
+
             _loadedPalettePointer = pointer;
             _loadedPaletteBytes = bytes;
         }
 
         if (_registers[command] == argument)
+        {
             return;
+        }
+
         _registers[command] = argument;
         if (command is >= 0xA0 and <= 0xB1 or >= 0xB8 and <= 0xBF or 0xC2 or 0xC3 or 0xC4 or 0xC5)
+        {
             _textureDirty = true;
+        }
     }
 
     public uint Resolve(ReadOnlySpan<byte> blob)
@@ -87,12 +102,17 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             _registers[0x57], _registers[0x5B]);
         var materialKey = new MaterialKey(checksum, info);
         if (_materialByKey.TryGetValue(materialKey, out var materialChecksum))
+        {
             return materialChecksum;
+        }
 
         materialChecksum = checked(MaterialBase + (uint)Materials.Count);
         var wrap = info.TextureWrap ?? 0;
         if ((wrap & 0xFFFEFE) != 0)
+        {
             throw new InvalidDataException($"PSP GE texture wrap 0x{wrap:X6} is unsupported");
+        }
+
         XbxPass[] passes = checksum == 0
             ? []
             :
@@ -123,16 +143,23 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
     {
         var format = Required(0xC3);
         if (format is not 4 and not 5)
+        {
             throw new InvalidDataException($"PSP GE embedded texture format {format} is not T4/T8");
+        }
+
         var mode = Required(0xC2);
         if ((mode & 0xFFFF) != 1 || mode >> 16 > 7)
+        {
             throw new InvalidDataException($"PSP GE embedded texture mode 0x{mode:X6} is unsupported");
+        }
         // All three supported executables establish C500FF03 before model
         // submission: RGBA8888, shift 0, mask FF, start 0. This is a runtime
         // contract, NOT the GE power-on register value. Do not accept a local
         // override as if it had those same palette semantics.
         if (_registers[0xC5] is { } clutMode && clutMode != 0xFF03)
+        {
             throw new InvalidDataException($"PSP GE embedded CLUT mode 0x{clutMode:X6} is unsupported");
+        }
 
         var palettePointer = _loadedPalettePointer
                              ?? throw new InvalidDataException("PSP GE texture-enabled draw has no loaded palette");
@@ -149,14 +176,17 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             // the GE buffer-width field from the serialized command.
             var serializedWidth = checked((int)(Required(0xA8 + mip) & 0x7FF));
             var pitchAlignment = format == 4 ? 32 : 16;
-            // GE ignores the sub-16-byte pitch bits, with a one-tile minimum;
-            // rounding UP would silently change row addresses for widths33/65.
+            // GE ignores the sub-16-byte pitch bits, with a one-tile minimum.
+            // Rounding UP would silently change row addresses for widths33/65.
             var bufferWidth = Math.Max(pitchAlignment, serializedWidth & ~(pitchAlignment - 1));
             var size = Required(0xB8 + mip);
             var widthExponent = (int)(size & 0xFF);
             var heightExponent = (int)((size >> 8) & 0xFF);
             if ((size & 0xFF0000) != 0 || widthExponent > 9 || heightExponent > 9)
+            {
                 throw new InvalidDataException("PSP GE embedded texture dimensions exceed the hardware range");
+            }
+
             if (mip == 0)
             {
                 baseWidthExponent = widthExponent;
@@ -164,12 +194,17 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             }
             else if (widthExponent != Math.Max(0, baseWidthExponent - mip)
                      || heightExponent != Math.Max(0, baseHeightExponent - mip))
+            {
                 throw new InvalidDataException("PSP GE embedded mip dimensions do not descend from mip zero");
+            }
 
             var width = 1 << widthExponent;
             var height = 1 << heightExponent;
             if (bufferWidth < width)
+            {
                 throw new InvalidDataException("PSP GE embedded texture buffer width is smaller than its image");
+            }
+
             var bpp = format == 4 ? 4 : 8;
             var rowBytes = checked(((bufferWidth * bpp + 7) / 8 + 15) & ~15);
             var logicalRowBytes = checked((width * bpp + 7) / 8);
@@ -197,15 +232,22 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             var rgba = buildPixels ? new byte[checked(level.Width * level.Height * 4)] : null;
             var packed = blob.Slice(checked((int)level.Pointer), level.EncodedBytes);
             for (var y = 0; y < level.Height; y++)
-            for (var x = 0; x < level.Width; x++)
+            {
+                for (var x = 0; x < level.Width; x++)
             {
                 var xByte = key.Format == 5 ? x : x / 2;
                 var value = packed[PspGeTextureDecoder.SwizzledByteOffset(xByte, y, level.RowBytes)];
                 var index = key.Format == 5 ? value : (value >> ((x & 1) * 4)) & 15;
                 if (index >= palette.Length / 4)
-                    throw new InvalidDataException($"PSP GE embedded mip {mip} index exceeds its loaded palette");
-                if (rgba != null)
-                    palette.Slice(index * 4, 4).CopyTo(rgba.AsSpan((y * level.Width + x) * 4, 4));
+                    {
+                        throw new InvalidDataException($"PSP GE embedded mip {mip} index exceeds its loaded palette");
+                    }
+
+                    if (rgba != null)
+                    {
+                        palette.Slice(index * 4, 4).CopyTo(rgba.AsSpan((y * level.Width + x) * 4, 4));
+                    }
+                }
             }
 
             mipLevels[mip] = new PspGeMeshTextureMip(level.Width, level.Height, rgba);
@@ -223,8 +265,10 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
     private static void CheckRange(uint pointer, int size, int length, string name)
     {
         if ((pointer & 15) != 0 || (ulong)pointer + (uint)size > (ulong)length)
+        {
             throw new InvalidDataException(
                 $"PSP GE embedded {name} is outside/aligned incorrectly in its texture blob");
+        }
     }
 
     private readonly record struct MaterialKey(uint TextureChecksum, PspGeMaterialInfo State);
@@ -247,7 +291,10 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             hash.Add(PalettePointer);
             hash.Add(PaletteBytes);
             foreach (var level in Levels)
+            {
                 hash.Add(level);
+            }
+
             return hash.ToHashCode();
         }
     }

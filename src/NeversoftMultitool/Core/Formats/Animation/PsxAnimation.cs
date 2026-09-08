@@ -90,7 +90,9 @@ public sealed class PsxAnimation
             : 1f;
 
         if (TryGetDirectRotation(boneIndex, frame, scale, out var directRotation))
+        {
             return directRotation;
+        }
 
         var rx = ToRotationRadians(Channels[boneIndex, 0, frame]) * scale;
         var ry = ToRotationRadians(Channels[boneIndex, 1, frame]) * scale;
@@ -137,7 +139,9 @@ public sealed class PsxAnimation
     public bool IsRotationAnimated(int boneIndex)
     {
         if (DirectRotations != null)
+        {
             return HasAnyDirectRotation(boneIndex);
+        }
 
         return HasAnyNonZero(boneIndex, 0, 3);
     }
@@ -160,7 +164,9 @@ public sealed class PsxAnimation
             for (var f = 0; f < FrameCount; f++)
             {
                 if (Channels[boneIndex, c, f] != 0)
+                {
                     return true;
+                }
             }
         }
 
@@ -171,12 +177,16 @@ public sealed class PsxAnimation
     {
         var direct = DirectRotations;
         if (direct == null || boneIndex < 0 || boneIndex >= direct.GetLength(0))
+        {
             return false;
+        }
 
         for (var frame = 0; frame < direct.GetLength(1); frame++)
         {
             if (!IsIdentityRotation(direct[boneIndex, frame]))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -201,7 +211,10 @@ public sealed class PsxAnimation
 
         rotation = NormalizeOrIdentity(direct[boneIndex, frame]);
         if (MathF.Abs(scale - 1f) > 0.0001f)
+        {
             rotation = NormalizeOrIdentity(Quaternion.Slerp(Quaternion.Identity, rotation, scale));
+        }
+
         return true;
     }
 

@@ -64,7 +64,9 @@ internal static class PsxSkyDomeClassifier
             trg,
             true);
         if (fromTrg != null)
+        {
             return fromTrg with { SkyColor = skyColor };
+        }
 
         var geometric = FindSkyObjectIndicesGeometric(levelMesh, bank);
         // The geometric fallback has no registration record, so it can assert no
@@ -99,11 +101,15 @@ internal static class PsxSkyDomeClassifier
         bool includeColocatedDistantBackdrops)
     {
         if (trg == null)
+        {
             return null;
+        }
 
         var checksumRanks = CollectBackgroundRegistrations(trg, out var anchor);
         if (checksumRanks.Count == 0)
+        {
             return null;
+        }
 
         HashSet<int>? indices = null;
         var layerOrder = new Dictionary<int, int>();
@@ -120,7 +126,9 @@ internal static class PsxSkyDomeClassifier
         }
 
         if (indices == null)
+        {
             return null;
+        }
 
         var claimed = includeColocatedDistantBackdrops
             ? ClaimColocatedDistantBackdrops(bank, indices)
@@ -136,7 +144,9 @@ internal static class PsxSkyDomeClassifier
         {
             var front = layerOrder.Count == 0 ? 0 : layerOrder.Values.Max() + 1;
             foreach (var objectIndex in claimed)
+            {
                 layerOrder[objectIndex] = front;
+            }
         }
 
         return new Result(indices, anchor, null, layerOrder);
@@ -165,7 +175,10 @@ internal static class PsxSkyDomeClassifier
     {
         var centroid = Vector3.Zero;
         foreach (var index in indices)
+        {
             centroid += PsxMeshSemantics.GetObjectOffset(bank, bank.Objects[index]);
+        }
+
         centroid /= indices.Count;
 
         var claimed = new List<int>();
@@ -181,7 +194,9 @@ internal static class PsxSkyDomeClassifier
 
             var position = PsxMeshSemantics.GetObjectOffset(bank, obj);
             if (Vector3.Distance(position, centroid) > SkyParkingClusterRadius)
+            {
                 continue;
+            }
 
             indices.Add(objectIndex);
             claimed.Add(objectIndex);
@@ -208,7 +223,9 @@ internal static class PsxSkyDomeClassifier
         foreach (var node in trg.Nodes)
         {
             if (node.Commands == null)
+            {
                 continue;
+            }
 
             var rank = 0;
             foreach (var command in node.Commands)
@@ -220,12 +237,17 @@ internal static class PsxSkyDomeClassifier
                 }
 
                 if (!checksumRanks.TryGetValue(checksum, out var existing) || rank < existing)
+                {
                     checksumRanks[checksum] = rank;
+                }
+
                 rank++;
             }
 
             if (rank > 0)
+            {
                 anchor ??= node.Position;
+            }
         }
 
         return checksumRanks;
@@ -248,7 +270,9 @@ internal static class PsxSkyDomeClassifier
     internal static uint? FindSkyColor(TrgFile? trg)
     {
         if (trg == null)
+        {
             return null;
+        }
 
         foreach (var node in trg.Nodes)
         {
@@ -266,7 +290,10 @@ internal static class PsxSkyDomeClassifier
                 }
 
                 if (r == 0xFFFF && gb == 0xFFFF)
+                {
                     return null;
+                }
+
                 return ((uint)(r & 0xFF) << 16) | (uint)((gb >> 8) << 8) | (uint)(gb & 0xFF);
             }
         }
@@ -294,7 +321,9 @@ internal static class PsxSkyDomeClassifier
     private static HashSet<int>? FindSkyObjectIndicesGeometric(PsxMeshFile levelMesh, PsxMeshFile bank)
     {
         if (!TryGetPlacedBounds(levelMesh, out var levelMin, out var levelMax))
+        {
             return null;
+        }
 
         var levelExtent = levelMax - levelMin;
         var levelCenter = (levelMin + levelMax) * 0.5f;
@@ -304,9 +333,14 @@ internal static class PsxSkyDomeClassifier
         {
             var obj = bank.Objects[objectIndex];
             if (obj.MeshIndex >= bank.Meshes.Count)
+            {
                 continue;
+            }
+
             if (!TryGetMeshBounds(bank.Meshes[obj.MeshIndex], out var min, out var max))
+            {
                 continue;
+            }
 
             var offset = PsxMeshSemantics.GetObjectOffset(bank, obj);
             min += offset;
@@ -328,7 +362,9 @@ internal static class PsxSkyDomeClassifier
             // A dome curves upward; an oversized flat sheet (water/ocean
             // plane) has near-zero Y extent and must keep normal depth.
             if (extent.Y < MathF.Max(extent.X, extent.Z) * SkyMinHeightToXzRatio)
+            {
                 continue;
+            }
 
             sky ??= [];
             sky.Add(objectIndex);
@@ -345,9 +381,14 @@ internal static class PsxSkyDomeClassifier
         foreach (var obj in file.Objects)
         {
             if (obj.MeshIndex >= file.Meshes.Count)
+            {
                 continue;
+            }
+
             if (!TryGetMeshBounds(file.Meshes[obj.MeshIndex], out var meshMin, out var meshMax))
+            {
                 continue;
+            }
 
             var offset = PsxMeshSemantics.GetObjectOffset(file, obj);
             min = Vector3.Min(min, meshMin + offset);
@@ -363,7 +404,9 @@ internal static class PsxSkyDomeClassifier
         min = new Vector3(float.MaxValue);
         max = new Vector3(float.MinValue);
         if (mesh.Vertices.Count == 0)
+        {
             return false;
+        }
 
         foreach (var vertex in mesh.Vertices)
         {

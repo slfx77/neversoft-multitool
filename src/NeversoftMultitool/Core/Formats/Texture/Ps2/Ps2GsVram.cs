@@ -116,7 +116,11 @@ internal sealed partial class Ps2GsVram
         {
             for (var x = 0; x < rrw; x++)
             {
-                if (srcOff + 4 > data.Length) return;
+                if (srcOff + 4 > data.Length)
+                {
+                    return;
+                }
+
                 var mappedOff = MapWordOffset(srcOff, data.Length);
                 var word = (uint)(data[mappedOff] | (data[mappedOff + 1] << 8) |
                                   (data[mappedOff + 2] << 16) | (data[mappedOff + 3] << 24));
@@ -195,7 +199,11 @@ internal sealed partial class Ps2GsVram
         {
             for (var x = 0; x < rrw; x++)
             {
-                if (srcOff + 2 > data.Length) return;
+                if (srcOff + 2 > data.Length)
+                {
+                    return;
+                }
+
                 var mappedOff = MapHalfwordOffset(srcOff, data.Length);
                 var halfword = (uint)(data[mappedOff] | (data[mappedOff + 1] << 8));
                 srcOff += 2;
@@ -206,9 +214,13 @@ internal sealed partial class Ps2GsVram
                 if (wordAddr < VramWords)
                 {
                     if (half == 0)
+                    {
                         _vram[wordAddr] = (_vram[wordAddr] & 0xFFFF0000) | halfword;
+                    }
                     else
+                    {
                         _vram[wordAddr] = (_vram[wordAddr] & 0x0000FFFF) | (halfword << 16);
+                    }
                 }
             }
         }
@@ -299,7 +311,9 @@ internal sealed partial class Ps2GsVram
         for (var y = 0; y < th; y++)
         {
             for (var x = 0; x < tw; x++)
+            {
                 output[y * tw + x] = ReadBytePSMT8(tbp, tbw, x, y);
+            }
         }
 
         return output;
@@ -331,7 +345,10 @@ internal sealed partial class Ps2GsVram
     {
         var output = ReadRectPSMCT32Core(cbp, cbw, width, height, true);
         for (var i = 3; i < output.Length; i += 4)
+        {
             output[i] = 0;
+        }
+
         return output;
     }
 
@@ -360,7 +377,9 @@ internal sealed partial class Ps2GsVram
     private int MapWordOffset(int srcOff, int dataLength)
     {
         if (_gifQwordWordOrder.IsIdentity)
+        {
             return srcOff;
+        }
 
         var qwordBase = srcOff & ~0xF;
         var wordIndex = (srcOff >> 2) & 0x3;
@@ -371,7 +390,9 @@ internal sealed partial class Ps2GsVram
     private int MapHalfwordOffset(int srcOff, int dataLength)
     {
         if (_gifQwordWordOrder.IsIdentity)
+        {
             return srcOff;
+        }
 
         var qwordBase = srcOff & ~0xF;
         var halfwordIndex = (srcOff >> 1) & 0x7;
@@ -453,9 +474,14 @@ internal sealed partial class Ps2GsVram
         foreach (var word in words)
         {
             if (off < output.Length)
+            {
                 output[off++] = (ushort)word;
+            }
+
             if (off < output.Length)
+            {
                 output[off++] = (ushort)(word >> 16);
+            }
         }
 
         return output;
@@ -473,10 +499,26 @@ internal sealed partial class Ps2GsVram
         {
             var srcOff = i * 4;
             uint word = 0;
-            if (srcOff < data.Length) word |= data[srcOff];
-            if (srcOff + 1 < data.Length) word |= (uint)data[srcOff + 1] << 8;
-            if (srcOff + 2 < data.Length) word |= (uint)data[srcOff + 2] << 16;
-            if (srcOff + 3 < data.Length) word |= (uint)data[srcOff + 3] << 24;
+            if (srcOff < data.Length)
+            {
+                word |= data[srcOff];
+            }
+
+            if (srcOff + 1 < data.Length)
+            {
+                word |= (uint)data[srcOff + 1] << 8;
+            }
+
+            if (srcOff + 2 < data.Length)
+            {
+                word |= (uint)data[srcOff + 2] << 16;
+            }
+
+            if (srcOff + 3 < data.Length)
+            {
+                word |= (uint)data[srcOff + 3] << 24;
+            }
+
             _vram[baseAddr + i] = word;
         }
     }

@@ -130,7 +130,10 @@ internal static class Vid1Idct
     {
         value += 0.5;
         if (value < 0.0)
+        {
             value -= 1.0;
+        }
+
         return (short)value;
     }
 }

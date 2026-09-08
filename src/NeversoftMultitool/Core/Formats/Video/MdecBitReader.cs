@@ -36,15 +36,24 @@ internal ref struct MdecBitReader
         // For aligned word at offset 0: high = data[1], low = data[0] -> big-endian read of LE data
         var alignedBase = byteOffset & ~1;
         if (alignedBase + 1 < _data.Length)
+        {
             return (ushort)((_data[alignedBase + 1] << 8) | _data[alignedBase]);
+        }
+
         if (alignedBase < _data.Length)
+        {
             return (ushort)(_data[alignedBase] & 0xFF);
+        }
+
         return 0;
     }
 
     public uint PeekBits(int count)
     {
-        if (BitsRead >= _totalBits) return 0;
+        if (BitsRead >= _totalBits)
+        {
+            return 0;
+        }
 
         // Build a 32-bit buffer from the current position
         var bytePos = BitsRead >> 3;
@@ -82,7 +91,10 @@ internal ref struct MdecBitReader
         // Sign-extend
         var signBit = 1 << (count - 1);
         if ((val & signBit) != 0)
+        {
             val |= ~((1 << count) - 1);
+        }
+
         return val;
     }
 

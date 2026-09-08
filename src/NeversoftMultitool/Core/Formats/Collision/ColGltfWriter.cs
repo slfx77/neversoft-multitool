@@ -25,7 +25,9 @@ public static class ColGltfWriter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         var (model, triangles) = Build(scene);
         if (triangles > 0)
@@ -52,14 +54,18 @@ public static class ColGltfWriter
         foreach (var obj in scene.Objects)
         {
             if (obj.Vertices.Length == 0 || obj.Faces.Length == 0)
+            {
                 continue;
+            }
 
             foreach (var face in obj.Faces)
             {
                 if (face.V0 >= obj.Vertices.Length ||
                     face.V1 >= obj.Vertices.Length ||
                     face.V2 >= obj.Vertices.Length)
+                {
                     continue;
+                }
 
                 var v0 = MakeVertex(obj, face.V0);
                 var v1 = MakeVertex(obj, face.V1);
@@ -71,7 +77,9 @@ public static class ColGltfWriter
         }
 
         if (totalTriangles > 0)
+        {
             gltfScene.AddRigidMesh(mesh, Matrix4x4.Identity);
+        }
 
         return (gltfScene.ToGltf2(), totalTriangles);
     }

@@ -19,20 +19,28 @@ internal static class ThawSkeletonDiscovery
     {
         var dir = Path.GetDirectoryName(skinFilePath);
         if (dir is null)
+        {
             return null;
+        }
 
         var direct = CompanionSearch.FindCompanion(dir, stem,
             [SkeletonExtensionPs2, SkeletonExtensionNgc, SkeletonExtensionCross],
             ["SKE", "Skeletons"]);
         if (direct != null)
+        {
             return direct;
+        }
 
         if (!isThawSkin)
+        {
             return null;
+        }
 
         var buildsRoot = FindBuildsRoot(skinFilePath);
         if (buildsRoot is null || !Directory.Exists(buildsRoot))
+        {
             return null;
+        }
 
         var skeletonIndex = SkeletonIndexCache.GetOrAdd(buildsRoot, BuildSkeletonIndex);
         foreach (var candidateStem in BuildCandidateStems(stem))
@@ -41,7 +49,9 @@ internal static class ThawSkeletonDiscovery
             {
                 var fileName = candidateStem + extension;
                 if (!skeletonIndex.TryGetValue(fileName, out var matches) || matches.Count == 0)
+                {
                     continue;
+                }
 
                 return matches
                     .OrderByDescending(path => ScoreCandidate(path, candidateStem, extension))
@@ -69,21 +79,27 @@ internal static class ThawSkeletonDiscovery
         {
             var matches = backend.FindAllByName(stem + extension);
             if (matches.Count == 0)
+            {
                 continue;
+            }
 
             var first = matches[0];
             var bytes = backend.ReadEntryBytes(first);
             for (var i = 1; i < matches.Count; i++)
             {
                 if (!bytes.AsSpan().SequenceEqual(backend.ReadEntryBytes(matches[i])))
+                {
                     return null;
+                }
             }
 
             return new Result(bytes, first.Name);
         }
 
         if (!isThawSkin)
+        {
             return null;
+        }
 
         var basenameToEntries = BuildArchiveIndex(archiveEntries);
 
@@ -93,7 +109,9 @@ internal static class ThawSkeletonDiscovery
             {
                 var basename = candidateStem + extension;
                 if (!basenameToEntries.TryGetValue(basename, out var matches) || matches.Count == 0)
+                {
                     continue;
+                }
 
                 var winner = matches
                     .OrderByDescending(entry => ScoreCandidate(entry.FullName, candidateStem, extension))
@@ -114,7 +132,9 @@ internal static class ThawSkeletonDiscovery
             if (!entry.Name.EndsWith(SkeletonExtensionCross, StringComparison.OrdinalIgnoreCase) &&
                 !entry.Name.EndsWith(SkeletonExtensionPs2, StringComparison.OrdinalIgnoreCase) &&
                 !entry.Name.EndsWith(SkeletonExtensionNgc, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             if (!index.TryGetValue(entry.Name, out var matches))
             {
@@ -160,54 +180,86 @@ internal static class ThawSkeletonDiscovery
         bool Yield(string candidate)
         {
             if (string.IsNullOrWhiteSpace(candidate))
+            {
                 return false;
+            }
+
             return yielded.Add(candidate);
         }
 
         if (Yield(stem))
+        {
             yield return stem;
+        }
 
         if (stem.EndsWith("_head", StringComparison.OrdinalIgnoreCase))
         {
             foreach (var prefix in HeadPrefixCandidates)
             {
                 if (!stem.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
                     continue;
+                }
 
                 var trimmed = stem[prefix.Length..];
                 if (Yield(trimmed))
+                {
                     yield return trimmed;
+                }
             }
         }
 
         foreach (var candidate in DefaultCandidateStems.Where(Yield))
+        {
             yield return candidate;
+        }
     }
 
     private static int ScoreCandidate(string path, string candidateStem, string extension)
     {
         var score = 0;
         if (extension.Equals(SkeletonExtensionPs2, StringComparison.OrdinalIgnoreCase))
+        {
             score += 1000;
+        }
+
         if (path.Contains("Tony Hawk's Underground 2", StringComparison.OrdinalIgnoreCase) &&
             path.Contains("PS2", StringComparison.OrdinalIgnoreCase))
+        {
             score += 300;
+        }
+
         if (path.Contains("Tony Hawk's Underground", StringComparison.OrdinalIgnoreCase) &&
             path.Contains("PS2", StringComparison.OrdinalIgnoreCase))
+        {
             score += 200;
+        }
+
         if (path.Contains("Tony Hawk's Pro Skater 4", StringComparison.OrdinalIgnoreCase) &&
             path.Contains("PS2", StringComparison.OrdinalIgnoreCase))
+        {
             score += 100;
+        }
+
         if (path.Contains($"{Path.DirectorySeparatorChar}Extracted{Path.DirectorySeparatorChar}",
                 StringComparison.OrdinalIgnoreCase))
+        {
             score += 40;
+        }
+
         if (path.Contains($"{Path.DirectorySeparatorChar}pre{Path.DirectorySeparatorChar}",
                 StringComparison.OrdinalIgnoreCase) ||
             path.Contains($"{Path.DirectorySeparatorChar}Pre{Path.DirectorySeparatorChar}",
                 StringComparison.OrdinalIgnoreCase))
+        {
             score -= 25;
+        }
+
         if (candidateStem.EndsWith("_head", StringComparison.OrdinalIgnoreCase))
+        {
             score += 50;
+        }
+
         return score;
     }
 
@@ -217,7 +269,9 @@ internal static class ThawSkeletonDiscovery
         while (current != null)
         {
             if (string.Equals(Path.GetFileName(current), "Builds", StringComparison.OrdinalIgnoreCase))
+            {
                 return current;
+            }
 
             current = Path.GetDirectoryName(current);
         }

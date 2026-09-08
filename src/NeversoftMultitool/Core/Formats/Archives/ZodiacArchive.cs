@@ -95,7 +95,10 @@ public static class ZodiacArchive
     private static List<ArchiveEntry> ReadEntries(Stream stream)
     {
         if (stream.Length < 4)
+        {
             throw Invalid("truncated count");
+        }
+
         Span<byte> header = stackalloc byte[4];
         stream.ReadExactly(header);
         var count = ReadCount(header, stream.Length);
@@ -110,7 +113,10 @@ public static class ZodiacArchive
         var count = ReadCount(data, fileLength);
         var tableLength = 4 + count * EntrySize;
         if (data.Length < tableLength)
+        {
             throw Invalid("truncated directory");
+        }
+
         var entries = new List<ArchiveEntry>(count);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long nextOffset = tableLength;
@@ -120,26 +126,44 @@ public static class ZodiacArchive
             var pathBytes = row[..64];
             var terminator = pathBytes.IndexOf((byte)0);
             if (terminator < 0)
+            {
                 throw Invalid($"entry {i} has no path terminator");
+            }
+
             for (var j = 0; j < pathBytes.Length; j++)
+            {
                 if (j < terminator ? pathBytes[j] is < 32 or > 126 : pathBytes[j] != 0)
+                {
                     throw Invalid($"entry {i} has invalid path bytes or padding");
+                }
+            }
 
             var path = Encoding.ASCII.GetString(pathBytes[..terminator]);
             if (!path.StartsWith(InstallationPrefix, StringComparison.OrdinalIgnoreCase))
+            {
                 throw Invalid($"entry {i} has an unknown installation prefix");
+            }
+
             var name = path[InstallationPrefix.Length..].Replace('\\', '/');
             if (name.Length == 0 || name.Split('/').Any(component =>
                     component is "" or "." or ".." || component.IndexOfAny([':', '*', '?', '"', '<', '>', '|']) >= 0))
+            {
                 throw Invalid($"entry {i} has an unsafe relative path");
+            }
+
             if (!names.Add(name))
+            {
                 throw Invalid($"entry {i} repeats a filename");
+            }
 
             // The word at +64 is a path-associated value, not a payload CRC.
             var offset = BinaryPrimitives.ReadUInt32LittleEndian(row[68..]);
             var size = BinaryPrimitives.ReadUInt32LittleEndian(row[72..]);
             if (offset != nextOffset || size > fileLength - nextOffset)
+            {
                 throw Invalid($"entry {i} has an invalid or noncontiguous payload range");
+            }
+
             var separator = name.LastIndexOf('/');
             entries.Add(new ArchiveEntry
             {
@@ -150,17 +174,26 @@ public static class ZodiacArchive
         }
 
         if (nextOffset != fileLength)
+        {
             throw Invalid("payload ranges do not end at EOF");
+        }
+
         return entries;
     }
 
     private static int ReadCount(ReadOnlySpan<byte> data, long fileLength)
     {
         if (data.Length < 4)
+        {
             throw Invalid("truncated count");
+        }
+
         var count = BinaryPrimitives.ReadUInt32LittleEndian(data);
         if (count is 0 or > MaxEntries || 4L + count * EntrySize > fileLength)
+        {
             throw Invalid("invalid directory count or truncated directory");
+        }
+
         return (int)count;
     }
 

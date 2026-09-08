@@ -128,11 +128,18 @@ internal static class GsDumpAuditRunner
                             Directory.CreateDirectory(saveDir);
                             string psmTag;
                             if (snapshot.Psm == Ps2TexPixelDecoder.PSMCT16 || snapshot.Psm == Ps2GsVram.PSMCT16S)
+                            {
                                 psmTag = "C_16";
+                            }
                             else if (snapshot.Psm == Ps2TexPixelDecoder.PSMCT24)
+                            {
                                 psmTag = "C_24";
+                            }
                             else
+                            {
                                 psmTag = "C_32";
+                            }
+
                             var fileName = $"{snapshot.DrawIndex:D5}_rt_{snapshot.Fbp:X5}_{psmTag}.png";
                             var path = Path.Combine(saveDir, fileName);
                             GsDumpAuditResolvers.SaveRgba(path, snapshot.Rgba, snapshot.Width, snapshot.Height);
@@ -195,7 +202,9 @@ internal static class GsDumpAuditRunner
                             // RGBA even when PNG dumping is disabled.
                             oracleComparer?.Add(dumpTexture);
                             if (options.JsonOnly)
+                            {
                                 return null;
+                            }
 
                             Directory.CreateDirectory(textureDumpDirectory);
                             var fileName =
@@ -293,9 +302,12 @@ internal static class GsDumpAuditRunner
         if (!options.JsonOnly)
         {
             if (embeddedScreenshotPath != null)
+            {
                 GsDumpAuditResolvers.SaveRgba(embeddedScreenshotPath,
                     GsDumpAuditResolvers.ConvertEmbeddedScreenshotToRgba(dump), dump.ScreenshotWidth,
                     dump.ScreenshotHeight);
+            }
+
             GsDumpAuditResolvers.SaveRgba(rawDirectRenderPath, interpretation.DirectPixels, dimensions.Width,
                 dimensions.Height);
             GsDumpAuditResolvers.SaveRgba(rawRenderPath, interpretation.Pixels, dimensions.Width, dimensions.Height);
@@ -313,7 +325,9 @@ internal static class GsDumpAuditRunner
             foreach (var snapshotAudit in interpretation.Render.FramebufferSnapshots)
             {
                 if (snapshotPaths.TryGetValue(snapshotAudit.Key, out var snapshotPath))
+                {
                     snapshotAudit.Path = snapshotPath;
+                }
             }
 
             GsDumpAuditCsvReports.SaveMaterialCsv(materialDumpPath, interpretation.Render.Materials);
@@ -418,7 +432,10 @@ internal static class GsDumpAuditRunner
     {
         var stem = Path.GetFileNameWithoutExtension(path);
         foreach (var c in Path.GetInvalidFileNameChars())
+        {
             stem = stem.Replace(c, '_');
+        }
+
         return stem;
     }
 
@@ -429,7 +446,10 @@ internal static class GsDumpAuditRunner
             .Replace('=', '-')
             .Replace("0x", "", StringComparison.OrdinalIgnoreCase);
         foreach (var c in Path.GetInvalidFileNameChars())
+        {
             suffix = suffix.Replace(c, '_');
+        }
+
         return suffix;
     }
 
@@ -455,7 +475,9 @@ internal static class GsDumpAuditRunner
         public GsResolvedTexture? ResolveTexture(ulong tex0)
         {
             if (cache.TryGetValue(tex0, out var cached))
+            {
                 return cached;
+            }
 
             var resolution = tex0Resolver(tex0, 0);
             if (resolution.Checksum == 0)
@@ -487,7 +509,9 @@ internal static class GsDumpAuditRunner
             {
                 var resolution = tex0Resolver(tex0, 0);
                 if (resolution.Checksum != 0)
+                {
                     resolved++;
+                }
 
                 if (rows.Count < 64)
                 {

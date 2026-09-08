@@ -75,38 +75,56 @@ public static class GbaThps3CollisionSurface
     {
         if (levelRecordOffset < 0
             || levelRecordOffset + GbaThps3LevelArt.LevelRecordStride > rom.Length)
+        {
             return null;
+        }
 
         var width = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(levelRecordOffset + DimensionsField, 2));
         var height = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(levelRecordOffset + DimensionsField + 2, 2));
         if (width is < 4 or > 128 || height is < 4 or > 128)
+        {
             return null;
+        }
 
         var cellGridOffset = PointerToOffset(rom, levelRecordOffset + CellGridField);
         var recordsOffset = PointerToOffset(rom, levelRecordOffset + CellRecordsField);
         var heightObjectsOffset = PointerToOffset(rom, levelRecordOffset + HeightObjectsField);
         if (cellGridOffset < 0 || recordsOffset < 0 || heightObjectsOffset < 0)
+        {
             return null;
+        }
 
         var cellCount = checked(width * height);
         var cellGridEnd = cellGridOffset + (long)cellCount * 2;
         if (cellGridEnd > recordsOffset || recordsOffset - cellGridEnd > 2
                                         || (heightObjectsOffset - recordsOffset) % CellBytes != 0)
+        {
             return null;
+        }
         // The sole alignment halfword in odd-sized grids is zero in the corpus.
         for (var offset = (int)cellGridEnd; offset < recordsOffset; offset++)
+        {
             if (rom[offset] != 0)
+            {
                 return null;
+            }
+        }
 
         var recordCount = (heightObjectsOffset - recordsOffset) / CellBytes;
         if (recordCount <= 0)
+        {
             return null;
+        }
+
         var cellRecordIndices = new int[cellCount];
         for (var i = 0; i < cellCount; i++)
         {
             var record = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(cellGridOffset + i * 2, 2));
             if (record >= recordCount)
+            {
                 return null;
+            }
+
             cellRecordIndices[i] = record;
         }
 
@@ -116,7 +134,10 @@ public static class GbaThps3CollisionSurface
         {
             var record = rom.Slice(recordsOffset + i * CellBytes, CellBytes);
             if (record[10] > 12)
+            {
                 return null;
+            }
+
             records[i] = record.ToArray();
             maxHeightObject = Math.Max(maxHeightObject,
                 BinaryPrimitives.ReadUInt16LittleEndian(record.Slice(4, 2)));
@@ -124,7 +145,10 @@ public static class GbaThps3CollisionSurface
 
         var heightObjectCount = maxHeightObject + 1;
         if (heightObjectsOffset + (long)heightObjectCount * HeightObjectBytes > rom.Length)
+        {
             return null;
+        }
+
         var heightObjects = new byte[heightObjectCount][];
         var accessors = new uint[heightObjectCount];
         for (var i = 0; i < heightObjectCount; i++)
@@ -136,7 +160,9 @@ public static class GbaThps3CollisionSurface
             {
                 var function = BinaryPrimitives.ReadUInt32LittleEndian(heightObject.Slice(slot * 4, 4));
                 if ((function & 1) == 0 || !IsRomPointer(rom, function & ~1u))
+                {
                     return null;
+                }
             }
 
             heightObjects[i] = heightObject.ToArray();
@@ -147,9 +173,14 @@ public static class GbaThps3CollisionSurface
         // record. This tight closure is a useful false-positive guard.
         var seenHeightObjects = new bool[heightObjectCount];
         foreach (var record in records)
+        {
             seenHeightObjects[BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(4, 2))] = true;
+        }
+
         if (seenHeightObjects.Any(seen => !seen))
+        {
             return null;
+        }
 
         // Composite objects (0x0800587C) dispatch through two ordinary 12-byte
         // records. Close those references and propagate runtime dependence so
@@ -159,11 +190,17 @@ public static class GbaThps3CollisionSurface
         for (var i = 0; i < heightObjectCount; i++)
         {
             if (accessors[i] != CompositeAccessor)
+            {
                 continue;
+            }
+
             var first = ReferencedRecordIndex(heightObjects[i], 0x14, recordsOffset, recordCount);
             var second = ReferencedRecordIndex(heightObjects[i], 0x18, recordsOffset, recordCount);
             if (first < 0 || second < 0)
+            {
                 return null;
+            }
+
             compositeChildren[i] = (
                 BinaryPrimitives.ReadUInt16LittleEndian(records[first].AsSpan(4, 2)),
                 BinaryPrimitives.ReadUInt16LittleEndian(records[second].AsSpan(4, 2)));
@@ -176,7 +213,10 @@ public static class GbaThps3CollisionSurface
         bool DependsOnRuntime(int index)
         {
             if (visit[index] == 2)
+            {
                 return runtimeDependent[index];
+            }
+
             if (visit[index] == 1)
             {
                 cyclic = true;
@@ -186,16 +226,24 @@ public static class GbaThps3CollisionSurface
             visit[index] = 1;
             var result = IsRuntimeDependentAccessor(accessors[index]);
             if (compositeChildren[index] is { } children)
+            {
                 result |= DependsOnRuntime(children.First) || DependsOnRuntime(children.Second);
+            }
+
             runtimeDependent[index] = result;
             visit[index] = 2;
             return result;
         }
 
         for (var i = 0; i < heightObjectCount; i++)
+        {
             _ = DependsOnRuntime(i);
+        }
+
         if (cyclic)
+        {
             return null;
+        }
 
         return new Grid(levelRecordOffset, width, height, cellRecordIndices,
             records, heightObjects, accessors, runtimeDependent);
@@ -226,14 +274,20 @@ public static class GbaThps3CollisionSurface
     {
         var product = delta * DiagonalScale;
         if (product < 0)
+        {
             product += 0x7FFF; // cartridge uses signed round-towards-zero correction
+        }
+
         return (product >> 15) + HalfCell;
     }
 
     private static int PointerToOffset(ReadOnlySpan<byte> rom, int pointerSite)
     {
         if (pointerSite < 0 || pointerSite + 4 > rom.Length)
+        {
             return -1;
+        }
+
         var address = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(pointerSite, 4));
         return IsRomPointer(rom, address) ? (int)(address - RomBase) : -1;
     }
@@ -246,11 +300,17 @@ public static class GbaThps3CollisionSurface
     {
         var address = BinaryPrimitives.ReadUInt32LittleEndian(heightObject.Slice(field, 4));
         if (address < RomBase)
+        {
             return -1;
+        }
+
         var offset = (long)address - RomBase;
         var delta = offset - recordsOffset;
         if (delta < 0 || delta % CellBytes != 0)
+        {
             return -1;
+        }
+
         var index = delta / CellBytes;
         return index < recordCount ? (int)index : -1;
     }
@@ -333,12 +393,16 @@ public static class GbaThps3CollisionSurface
         {
             ValidateCell(x, y);
             if (samples <= 0 || samples > 65)
+            {
                 throw new ArgumentOutOfRangeException(nameof(samples));
+            }
 
             var recordIndex = _cellRecordIndices[y * Width + x];
             var key = (recordIndex, samples);
             if (_cache.TryGetValue(key, out var cached))
+            {
                 return cached;
+            }
 
             var cell = CellAt(x, y);
             var heightObject = _heightObjects[cell.HeightObject];
@@ -405,8 +469,13 @@ public static class GbaThps3CollisionSurface
         {
             var samples = SampleCell(rom, x, y, 3);
             for (var i = 1; i < samples.Length; i++)
+            {
                 if (samples[i] != samples[0])
+                {
                     return true;
+                }
+            }
+
             return false;
         }
 
@@ -420,7 +489,9 @@ public static class GbaThps3CollisionSurface
         private void ValidateCell(int x, int y)
         {
             if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
+            {
                 throw new ArgumentOutOfRangeException($"collision cell ({x}, {y})");
+            }
         }
 
         private GbaThps3CollisionCell CellFromRecord(int recordIndex)

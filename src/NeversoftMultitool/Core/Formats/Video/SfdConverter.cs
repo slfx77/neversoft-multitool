@@ -59,7 +59,11 @@ public static partial class SfdConverter
     public static string? FindFfprobe(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!_searched) FindFfmpeg(cancellationToken);
+        if (!_searched)
+        {
+            FindFfmpeg(cancellationToken);
+        }
+
         return _ffprobePath;
     }
 
@@ -74,15 +78,21 @@ public static partial class SfdConverter
 
     public static SfdProbeResult? Probe(string inputPath, CancellationToken cancellationToken)
     {
-        if (cancellationToken.IsCancellationRequested) return null;
-        var ffprobe = FindFfprobe();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+
+        var ffprobe = FindFfprobe(cancellationToken);
         var isPss = Path.GetExtension(inputPath).Equals(".pss", StringComparison.OrdinalIgnoreCase);
         var pssAudio = isPss ? PssAudioExtractor.Probe(inputPath) : null;
         var psmfAudio = FfmpegVideoFormats.IsPsmf(inputPath)
-            ? PsmfAudioExtractor.Probe(inputPath)
+            ? PsmfAudioExtractor.Probe(inputPath, cancellationToken)
             : null;
         if (ffprobe == null)
+        {
             return null;
+        }
 
         return RunProbe(ffprobe, $"-v quiet -print_format json -show_format -show_streams \"{inputPath}\"",
             inputPath, pssAudio, psmfAudio, null, cancellationToken);
@@ -100,12 +110,19 @@ public static partial class SfdConverter
 
     public static SfdProbeResult? Probe(byte[] data, CancellationToken cancellationToken)
     {
-        if (cancellationToken.IsCancellationRequested) return null;
-        var ffprobe = FindFfprobe();
-        if (ffprobe == null) return null;
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+
+        var ffprobe = FindFfprobe(cancellationToken);
+        if (ffprobe == null)
+        {
+            return null;
+        }
 
         var psmfAudio = FfmpegVideoFormats.IsPsmf(data)
-            ? PsmfAudioExtractor.Probe(data)
+            ? PsmfAudioExtractor.Probe(data, cancellationToken)
             : null;
         return RunProbe(ffprobe, "-v quiet -print_format json -show_format -show_streams -i -",
             "<stdin>", null, psmfAudio, data, cancellationToken);
@@ -120,14 +137,14 @@ public static partial class SfdConverter
         TimeSpan? timeout = null)
     {
         return RunProbeAsync(ffprobe, arguments, inputPathLabel, pssAudio, psmfAudio,
-            stdinData, cancellationToken, timeout ?? TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            stdinData, timeout ?? TimeSpan.FromSeconds(10), cancellationToken).GetAwaiter().GetResult();
     }
 
     private static async Task<SfdProbeResult?> RunProbeAsync(
         string ffprobe, string arguments, string inputPathLabel,
         PssAudioExtractor.PssAudioProbeResult? pssAudio,
-        PsmfAudioProbeResult? psmfAudio, byte[]? stdinData,
-        CancellationToken cancellationToken, TimeSpan timeout)
+        PsmfAudioProbeResult? psmfAudio, byte[]? stdinData, TimeSpan timeout,
+        CancellationToken cancellationToken = default)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
@@ -149,7 +166,10 @@ public static partial class SfdConverter
             };
 
             started = process.Start();
-            if (!started) return null;
+            if (!started)
+            {
+                return null;
+            }
 
             // ffprobe can emit a complete JSON document before consuming all
             // input. Drain BOTH pipes while feeding stdin, and apply the same
@@ -162,7 +182,10 @@ public static partial class SfdConverter
             pendingIo = Task.WhenAll(stdout, stderr, input, process.WaitForExitAsync(deadline.Token));
             await pendingIo.WaitAsync(deadline.Token).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
-            if (process.ExitCode != 0) return null;
+            if (process.ExitCode != 0)
+            {
+                return null;
+            }
 
             return ParseProbeJson(
                 await stdout.ConfigureAwait(false),
@@ -184,7 +207,11 @@ public static partial class SfdConverter
             {
                 try
                 {
-                    if (!process.HasExited) process.Kill(true);
+                    if (!process.HasExited)
+                    {
+                        process.Kill(true);
+                    }
+
                     await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
@@ -233,6 +260,7 @@ public static partial class SfdConverter
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException)
             {
+                // The child already exited and closed the pipe; nothing to flush.
             }
         }
     }
@@ -295,14 +323,20 @@ public static partial class SfdConverter
         ArgumentNullException.ThrowIfNull(runFfmpeg);
 
         if (cancellationToken.IsCancellationRequested)
+        {
             return new SfdConvertResult { ErrorMessage = "Cancelled" };
+        }
 
         var ffmpeg = findFfmpeg();
         if (ffmpeg == null)
+        {
             return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
+        }
 
         if (outputStem != null && !VideoOutputStemPlanner.IsSafeOutputStem(outputStem))
+        {
             return new SfdConvertResult { ErrorMessage = "Output stem must be a safe file-name stem." };
+        }
 
         Directory.CreateDirectory(outputDir);
         var outputPath = Path.Combine(outputDir,
@@ -311,7 +345,10 @@ public static partial class SfdConverter
 
         var probeResult = probe(inputPath);
         if (cancellationToken.IsCancellationRequested)
+        {
             return new SfdConvertResult { ErrorMessage = "Cancelled" };
+        }
+
         var totalSeconds = probeResult?.Duration.TotalSeconds ?? 0;
         string? tempAudioPath = null;
 
@@ -355,16 +392,24 @@ public static partial class SfdConverter
                 progress,
                 cancellationToken);
             if (!result.Success)
+            {
                 return new SfdConvertResult { ErrorMessage = result.ErrorMessage };
+            }
 
             if (cancellationToken.IsCancellationRequested)
+            {
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
+            }
 
             if (!IsRecognizableMp4(stagedOutputPath))
+            {
                 return new SfdConvertResult { ErrorMessage = InvalidMp4OutputError };
+            }
 
             if (cancellationToken.IsCancellationRequested)
+            {
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
+            }
 
             File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
@@ -425,14 +470,20 @@ public static partial class SfdConverter
         ArgumentNullException.ThrowIfNull(runFfmpeg);
 
         if (cancellationToken.IsCancellationRequested)
+        {
             return new SfdConvertResult { ErrorMessage = "Cancelled" };
+        }
 
         var ffmpeg = findFfmpeg();
         if (ffmpeg == null)
+        {
             return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
+        }
 
         if (!VideoOutputStemPlanner.IsSafeOutputStem(stem))
+        {
             return new SfdConvertResult { ErrorMessage = "Output stem must be a safe file-name stem." };
+        }
 
         Directory.CreateDirectory(outputDir);
         var outputPath = Path.Combine(outputDir, stem + ".mp4");
@@ -440,7 +491,10 @@ public static partial class SfdConverter
 
         var probeResult = probe(data);
         if (cancellationToken.IsCancellationRequested)
+        {
             return new SfdConvertResult { ErrorMessage = "Cancelled" };
+        }
+
         var totalSeconds = probeResult?.Duration.TotalSeconds ?? 0;
         string? tempAudioPath = null;
 
@@ -475,16 +529,24 @@ public static partial class SfdConverter
                 cancellationToken,
                 data);
             if (!result.Success)
+            {
                 return new SfdConvertResult { ErrorMessage = result.ErrorMessage };
+            }
 
             if (cancellationToken.IsCancellationRequested)
+            {
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
+            }
 
             if (!IsRecognizableMp4(stagedOutputPath))
+            {
                 return new SfdConvertResult { ErrorMessage = InvalidMp4OutputError };
+            }
 
             if (cancellationToken.IsCancellationRequested)
+            {
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
+            }
 
             File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
@@ -633,7 +695,10 @@ public static partial class SfdConverter
             cancellationToken.ThrowIfCancellationRequested();
             var completionGrace = shutdownTimeout ?? TimeSpan.FromSeconds(30);
             if (completionGrace <= TimeSpan.Zero)
+            {
                 throw new ArgumentOutOfRangeException(nameof(shutdownTimeout));
+            }
+
             process.StartInfo = new ProcessStartInfo
             {
                 FileName = ffmpeg,
@@ -645,7 +710,9 @@ public static partial class SfdConverter
             };
             started = process.Start();
             if (!started)
+            {
                 return new SfdConvertResult { ErrorMessage = "ffmpeg could not be started" };
+            }
 
             var stderr = ReadConversionProgressAsync(
                 process.StandardError, totalSeconds, progress, ioCancellation.Token);
@@ -687,12 +754,17 @@ public static partial class SfdConverter
                 {
                     // PATH shims can own a native child. Kill only our process
                     // tree, and never let failed OS cleanup become another hang.
-                    if (!process.HasExited) process.Kill(true);
+                    if (!process.HasExited)
+                    {
+                        process.Kill(true);
+                    }
+
                     await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
                                                or TimeoutException or NotSupportedException)
                 {
+                    // The process is already gone or cannot be signalled; the caller reports the real failure.
                 }
             }
 
@@ -719,9 +791,17 @@ public static partial class SfdConverter
     {
         while (await stderr.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
         {
-            if (progress == null || totalSeconds <= 0) continue;
+            if (progress == null || totalSeconds <= 0)
+            {
+                continue;
+            }
+
             var match = TimePattern().Match(line);
-            if (!match.Success) continue;
+            if (!match.Success)
+            {
+                continue;
+            }
+
             var currentSeconds =
                 double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * 3600 +
                 double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) * 60 +
@@ -784,23 +864,37 @@ public static partial class SfdConverter
                                     double.TryParse(parts[0], CultureInfo.InvariantCulture, out var num) &&
                                     double.TryParse(parts[1], CultureInfo.InvariantCulture, out var den) &&
                                     den > 0)
+                                {
                                     frameRate = num / den;
+                                }
                             }
                         }
                     }
                     else if (codecType == "audio")
                     {
-                        if (stream.TryGetProperty("codec_name", out var cn)) audioCodec = cn.GetString();
+                        if (stream.TryGetProperty("codec_name", out var cn))
+                        {
+                            audioCodec = cn.GetString();
+                        }
+
                         if (stream.TryGetProperty("sample_rate", out var sr) &&
                             int.TryParse(sr.GetString(), CultureInfo.InvariantCulture, out var rate))
+                        {
                             audioSampleRate = rate;
-                        if (stream.TryGetProperty("channels", out var ch)) audioChannels = ch.GetInt32();
+                        }
+
+                        if (stream.TryGetProperty("channels", out var ch))
+                        {
+                            audioChannels = ch.GetInt32();
+                        }
                     }
                 }
             }
 
             if (!hasUsableVideo)
+            {
                 return null;
+            }
 
             if (audioCodec == null && pssAudio != null)
             {
@@ -850,7 +944,9 @@ public static partial class SfdConverter
         {
             var info = new FileInfo(path);
             if (!info.Exists || info.Length < 16)
+            {
                 return false;
+            }
 
             Span<byte> header = stackalloc byte[16];
             using var stream = new FileStream(
@@ -881,7 +977,9 @@ public static partial class SfdConverter
         try
         {
             if (!string.IsNullOrWhiteSpace(path))
+            {
                 File.Delete(path);
+            }
         }
         catch
         {
@@ -895,7 +993,9 @@ public static partial class SfdConverter
         try
         {
             if (Directory.Exists(path))
+            {
                 Directory.Delete(path, true);
+            }
         }
         catch
         {

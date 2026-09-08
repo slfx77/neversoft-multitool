@@ -52,14 +52,18 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
     public override byte[] ReadEntry(ArchiveEntry entry)
     {
         if (entry.Size > int.MaxValue)
+        {
             throw new InvalidDataException(
                 $"{DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
+        }
 
         // THUG-era WAD NO_WAD flag: the entry references an external loose file,
         // not data inside this WAD.
         if (Type == ArchiveAssetType.Wad && entry.IsCompressed && !string.IsNullOrEmpty(entry.Directory))
+        {
             throw new InvalidDataException(
                 $"{DisplayPath}::{entry.FullName}: NO_WAD entry (data ships as a loose file, not in the WAD).");
+        }
 
         var storedSize = checked((int)ArchiveEntryDecoder.GetStoredSize(Type, entry));
 
@@ -87,9 +91,11 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         }
 
         if (!IsRangeWithin(position, storedSize, sourceLength))
+        {
             throw new InvalidDataException(
                 $"{DisplayPath}::{entry.FullName}: data range starting at {position} with length {storedSize} " +
                 $"is outside the container (length {sourceLength}).");
+        }
 
         var stored = new byte[storedSize];
         var read = 0;
@@ -97,7 +103,10 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         {
             var n = RandomAccess.Read(handle, stored.AsSpan(read), position + read);
             if (n == 0)
+            {
                 throw new EndOfStreamException($"{DisplayPath}::{entry.FullName}: unexpected end of container.");
+            }
+
             read += n;
         }
 

@@ -24,9 +24,17 @@ public static class InfospaceImageBank
     public static string GetOutputDirectory(string outputRoot, string relativePath, bool createSubdirectories = true)
     {
         var parts = relativePath.Replace('\\', '/').Split("::");
-        if (parts.Length > 1) parts[0] = Path.GetFileName(parts[0]);
+        if (parts.Length > 1)
+        {
+            parts[0] = Path.GetFileName(parts[0]);
+        }
+
         var path = string.Join('/', parts);
-        if (!createSubdirectories) path = Path.GetFileName(path);
+        if (!createSubdirectories)
+        {
+            path = Path.GetFileName(path);
+        }
+
         return ArchiveExtractionPath.GetContainedPath(outputRoot, path + "_images", "Packed image output");
     }
 
@@ -68,19 +76,31 @@ public static class InfospaceImageBank
     public static IReadOnlyList<ImageRecord> Read(ReadOnlySpan<byte> data)
     {
         if (data.IsEmpty || data.Length > MaximumBankBytes)
+        {
             throw new InvalidDataException("Packed image bank is empty or exceeds 64 MiB.");
+        }
+
         var images = new List<ImageRecord>();
         var offset = 0;
         var remainingPixels = MaximumBankPixels;
         while (offset < data.Length)
         {
             if (images.Count >= 4096)
+            {
                 throw new InvalidDataException("Packed image bank exceeds 4,096 physical records.");
+            }
+
             if (data.Length - offset < 2)
+            {
                 throw new InvalidDataException("Packed image record length is truncated.");
+            }
+
             var length = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
             if (length == 0 || length > data.Length - offset - 2)
+            {
                 throw new InvalidDataException("Packed image record exceeds the bank bounds.");
+            }
+
             var image = DecodeImage(data.Slice(offset + 2, length), offset, remainingPixels);
             images.Add(image);
             remainingPixels -= image.Width * image.Height;
@@ -108,15 +128,26 @@ public static class InfospaceImageBank
     public static ImageRecord DecodeImage(ReadOnlySpan<byte> data, int sourceOffset = 0,
         int maximumPixels = MaximumBankPixels)
     {
-        if (data.Length < 8) throw new InvalidDataException("Packed image header is truncated.");
+        if (data.Length < 8)
+        {
+            throw new InvalidDataException("Packed image header is truncated.");
+        }
+
         var width = BinaryPrimitives.ReadUInt16BigEndian(data);
         var height = BinaryPrimitives.ReadUInt16BigEndian(data[2..]);
         var count = (long)width * height;
         if (width is 0 or > 2048 || height is 0 or > 2048 || count > 1024 * 1024 || count > maximumPixels)
+        {
             throw new InvalidDataException("Packed image dimensions exceed the decoded-pixel bounds.");
+        }
+
         var colors = data[4] + 1;
         var position = 5 + colors * 3;
-        if (position > data.Length) throw new InvalidDataException("Packed image palette is truncated.");
+        if (position > data.Length)
+        {
+            throw new InvalidDataException("Packed image palette is truncated.");
+        }
+
         var palette = data.Slice(5, colors * 3);
         var indices = new byte[(int)count];
         var output = 0;
@@ -152,7 +183,10 @@ public static class InfospaceImageBank
                 encoding = $"packed-lsb-{bits}";
                 var length = (indices.Length * bits + 7) / 8;
                 if (length > data.Length - position)
+                {
                     throw new InvalidDataException("Packed image indices are truncated.");
+                }
+
                 for (var pixel = 0; pixel < indices.Length; pixel++)
                 {
                     var index = (data[position + pixel * bits / 8] >> (pixel * bits % 8)) & ((1 << bits) - 1);
@@ -164,7 +198,9 @@ public static class InfospaceImageBank
         }
 
         if (position != data.Length)
+        {
             throw new InvalidDataException("Packed image record has trailing bytes.");
+        }
 
         // Both games emit a one-entry PNG tRNS chunk only when palette[0] is
         // exactly FF00FF. Equal colours in other palette slots stay opaque.
@@ -182,14 +218,21 @@ public static class InfospaceImageBank
 
     private static byte ReadByte(ReadOnlySpan<byte> data, ref int position)
     {
-        if (position >= data.Length) throw new InvalidDataException("Packed image pixels are truncated.");
+        if (position >= data.Length)
+        {
+            throw new InvalidDataException("Packed image pixels are truncated.");
+        }
+
         return data[position++];
     }
 
     private static void WriteRun(Span<byte> indices, ref int position, int index, int length, int colors)
     {
         if (index >= colors || length > indices.Length - position)
+        {
             throw new InvalidDataException("Packed image palette index or pixel run is out of range.");
+        }
+
         indices.Slice(position, length).Fill((byte)index);
         position += length;
     }

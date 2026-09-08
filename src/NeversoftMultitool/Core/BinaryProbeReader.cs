@@ -56,7 +56,9 @@ internal static class BinaryProbeReader
         {
             var read = stream.Read(header, bytesRead, header.Length - bytesRead);
             if (read == 0)
+            {
                 break;
+            }
 
             bytesRead += read;
         }

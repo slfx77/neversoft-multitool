@@ -31,7 +31,11 @@ public static class Thps4J2meSceneCommand
         var command = new Command("thps4-j2me-scene",
             "Export THPS4 J2ME authored scenes and inspect normal rider poses");
         command.Arguments.Add(input);
-        foreach (var option in new Option[] { output, scene, facing, sequence, step }) command.Options.Add(option);
+        foreach (var option in new Option[] { output, scene, facing, sequence, step })
+        {
+            command.Options.Add(option);
+        }
+
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
             result.GetValue(scene), result.GetValue(facing), result.GetValue(sequence), result.GetValue(step), token)));
         return command;
@@ -45,11 +49,17 @@ public static class Thps4J2meSceneCommand
             token.ThrowIfCancellationRequested();
             var directory = Path.GetFullPath(input);
             if (!Directory.Exists(directory))
+            {
                 throw new DirectoryNotFoundException("Expected the THPS4 J2ME Contents directory.");
+            }
+
             var sourcePaths = Directory.GetFiles(directory, "*", SearchOption.AllDirectories)
                 .Order(StringComparer.Ordinal).ToArray();
             if (sourcePaths.Length > 512 || sourcePaths.Sum(path => new FileInfo(path).Length) > 64 * 1024 * 1024)
+            {
                 throw new InvalidDataException("THPS4 scene source batch exceeds 512 files or 64 MiB.");
+            }
+
             var protectedSources = SourceSafeOutputFile.PrepareSources(sourcePaths, token);
             var file = Thps4J2meSceneFile.Read(directory, token);
             var indices = sceneIndex.HasValue ? new[] { sceneIndex.Value } : [0, 1];
@@ -62,8 +72,10 @@ public static class Thps4J2meSceneCommand
                          {
                              ("background", preview.Background), ("rider", preview.Rider), ("scene", preview.Composite)
                          })
+                {
                     outputs.Add((Path.Combine(output, name, layer + ".png"), ImageWriter.WritePngToMemory(
                         Thps4J2meSceneFile.Width, Thps4J2meSceneFile.Height, pixels)));
+                }
             }
 
             outputs.Add((Path.Combine(output, "scene.json"), Manifest(file, previews, directory, sourcePaths, token)));
@@ -76,8 +88,11 @@ public static class Thps4J2meSceneCommand
             }
 
             foreach (var item in outputs)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, protectedSources,
                     path => File.WriteAllBytes(path, item.Data), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{previews.Length}[/] authored THPS4 J2ME scenes with separate background and rider layers.");
             AnsiConsole.MarkupLine(
@@ -177,7 +192,11 @@ public static class Thps4J2meSceneCommand
                 Pair("spriteSize", preview.SpriteWidth, preview.SpriteHeight);
                 Pair("drawPosition", preview.DrawX, preview.DrawY);
                 w.WriteStartArray("sequenceFrames");
-                foreach (var frame in preview.SequenceFrames) w.WriteNumberValue(frame);
+                foreach (var frame in preview.SequenceFrames)
+                {
+                    w.WriteNumberValue(frame);
+                }
+
                 w.WriteEndArray();
                 w.WriteStartArray("layers");
                 foreach (var (layer, pixels) in new[]

@@ -33,7 +33,9 @@ public static class ThawTextureNames
         var assembly = typeof(ThawTextureNames).Assembly;
         using var stream = assembly.GetManifestResourceStream("ThawTextureNames.txt");
         if (stream == null)
+        {
             return dict.ToFrozenDictionary();
+        }
 
         using var reader = new StreamReader(stream);
         while (reader.ReadLine() is { } line)
@@ -41,11 +43,15 @@ public static class ThawTextureNames
             // Format: name=0xHASH
             var eq = line.IndexOf('=');
             if (eq < 1 || eq >= line.Length - 1)
+            {
                 continue;
+            }
 
             var name = line[..eq];
             if (uint.TryParse(line.AsSpan(eq + 3), NumberStyles.HexNumber, null, out var hash))
+            {
                 dict.TryAdd(hash, name);
+            }
         }
 
         return dict.ToFrozenDictionary();

@@ -41,23 +41,35 @@ public static class RwTxdFile
         try
         {
             if (data.Length < 12)
+            {
                 return Ps2TexResult.Fail("File too small");
+            }
 
             var offset = 0;
             var (type, size, _) = ReadChunkHeader(data, ref offset);
             if (type != RW_TEX_DICT)
+            {
                 return Ps2TexResult.Fail($"Not an RW TexDict (got 0x{type:X4})");
+            }
 
             var dictEndLong = offset + size;
             if (dictEndLong > data.Length)
+            {
                 return Ps2TexResult.Fail("RW TexDict chunk exceeds file bounds.");
+            }
+
             var dictEnd = (int)dictEndLong;
 
             // First child: Struct with textureCount(u16) + deviceId(u16)
             if (!TryReadStruct(data, ref offset, dictEnd, out _, out var sSize))
+            {
                 return Ps2TexResult.Fail("Expected Struct chunk in TexDict");
+            }
+
             if (sSize < 4 || sSize > (uint)(dictEnd - offset))
+            {
                 return Ps2TexResult.Fail("RW TexDict Struct chunk is truncated.");
+            }
 
             var textureCount = BitConverter.ToUInt16(data, offset);
             offset += (int)sSize;
@@ -81,7 +93,9 @@ public static class RwTxdFile
                 {
                     var tex = ParseTextureNative(data, ref offset, texEnd);
                     if (tex != null)
+                    {
                         textures.Add(tex);
+                    }
                 }
 
                 offset = texEnd; // ensure we advance past the entire chunk
@@ -102,30 +116,47 @@ public static class RwTxdFile
     {
         // Child 1: Struct — platformId("PS2\0") + filterAddressing(u32)
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var s1Size))
+        {
             return null;
+        }
+
         offset += (int)s1Size;
 
         // Child 2: String — texture name
         if (!TryReadChunk(data, ref offset, endOffset, RW_STRING, out var nameSize))
+        {
             return null;
+        }
+
         var name = ReadNullTerminatedString(data, offset, (int)nameSize);
         offset += (int)nameSize;
 
         // Child 3: String — mask name (usually empty, skip)
         if (!TryReadChunk(data, ref offset, endOffset, RW_STRING, out var maskSize))
+        {
             return null;
+        }
+
         offset += (int)maskSize;
 
         // Child 4: Struct — raster container
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var rasterContainerSize))
+        {
             return null;
+        }
+
         var rasterEnd = offset + (int)rasterContainerSize;
 
         // Raster sub-child 1: Struct — StreamRasterExt header (64 bytes)
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var headerSize))
+        {
             return null;
+        }
+
         if (headerSize < 64 || offset + 64 > data.Length)
+        {
             return null;
+        }
 
         var hdr = offset;
         var width = BitConverter.ToInt32(data, hdr);
@@ -142,11 +173,16 @@ public static class RwTxdFile
         offset += (int)headerSize;
 
         if (width <= 0 || height <= 0 || width > 4096 || height > 4096)
+        {
             return null;
+        }
 
         // Raster sub-child 2: Struct — pixel + palette data (combined in one chunk for version 0)
         if (!TryReadStruct(data, ref offset, rasterEnd, out _, out var dataChunkSize))
+        {
             return null;
+        }
+
         var pixelDataOffset = offset;
         var actualPixelSize = Math.Min(pixelSize, (int)dataChunkSize);
 
@@ -169,13 +205,17 @@ public static class RwTxdFile
         var pixelData = data.AsSpan(pixelDataOffset, actualPixelSize);
         var pixels = DecodeRaster(pixelData, width, height, depth, rasterFormat, paletteData, rasterVersion);
         if (pixels == null)
+        {
             return null;
+        }
 
         // Strip file extension from texture name for cleaner output filenames
         var displayName = name;
         var extIdx = name.LastIndexOf('.');
         if (extIdx > 0)
+        {
             displayName = name[..extIdx];
+        }
 
         // Use CRC-32 hash of the name for the Checksum field
         var checksum = QbKey.QbKey.Hash(name);
@@ -195,7 +235,9 @@ public static class RwTxdFile
 
         // Expand 16-bit ABGR1555 palette to 32-bit RGBA if needed
         if (paletteData != null && (rasterFormat & FMT_MASK) == FMT_C1555)
+        {
             paletteData = ExpandClut16To32(paletteData);
+        }
 
         if (isPal4 && depth == 4 && paletteData != null)
         {
@@ -258,7 +300,9 @@ public static class RwTxdFile
                 var byteNum = ((y >> 1) & 1) + ((x >> 2) & 2);
                 var idx = block + column + byteNum;
                 if (idx < src.Length)
+                {
                     dst[y * width + x] = src[idx];
+                }
             }
         }
 
@@ -319,7 +363,10 @@ public static class RwTxdFile
         for (var i = 0; i < totalPixels; i++)
         {
             var byteIndex = i >> 1;
-            if (byteIndex >= src.Length) break;
+            if (byteIndex >= src.Length)
+            {
+                break;
+            }
 
             var colorIndex = (i & 1) == 0
                 ? src[byteIndex] & 0x0F
@@ -349,10 +396,15 @@ public static class RwTxdFile
             {
                 var a = (group + 8 + i) * entrySize;
                 var b = (group + 16 + i) * entrySize;
-                if (a + entrySize > clut.Length || b + entrySize > clut.Length) break;
+                if (a + entrySize > clut.Length || b + entrySize > clut.Length)
+                {
+                    break;
+                }
 
                 for (var c = 0; c < entrySize; c++)
+                {
                     (clut[a + c], clut[b + c]) = (clut[b + c], clut[a + c]);
+                }
             }
         }
     }
@@ -391,11 +443,15 @@ public static class RwTxdFile
         for (var i = 3; i < pixels.Length; i += 4)
         {
             if (pixels[i] != 0)
+            {
                 return;
+            }
         }
 
         for (var i = 3; i < pixels.Length; i += 4)
+        {
             pixels[i] = 255;
+        }
     }
 
     private static uint DepthToPsm(int depth, int rasterFormat)

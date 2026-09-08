@@ -43,7 +43,10 @@ internal static class ProbeReporter
 
         var nameWidth = 0;
         for (var i = 0; i < shown; i++)
+        {
             nameWidth = Math.Max(nameWidth, DescribeName(hits[i]).Length);
+        }
+
         nameWidth = Math.Min(nameWidth, MaxNameColumn);
 
         for (var i = 0; i < shown; i++)
@@ -55,7 +58,9 @@ internal static class ProbeReporter
 
             var name = DescribeName(hit);
             if (name.Length > MaxNameColumn)
+            {
                 name = name[..(MaxNameColumn - 1)] + "…";
+            }
 
             AnsiConsole.MarkupLine(
                 $"   {(i + 1).ToString(CultureInfo.InvariantCulture),2}. " +
@@ -67,15 +72,23 @@ internal static class ProbeReporter
         }
 
         if (hits.Count > shown)
+        {
             AnsiConsole.MarkupLine($"   [grey]… {hits.Count - shown} further surface(s) not shown[/]");
+        }
     }
 
     private static string DescribeName(in ProbeHit hit)
     {
         if (!string.IsNullOrEmpty(hit.NodeName))
+        {
             return hit.NodeName;
+        }
+
         if (!string.IsNullOrEmpty(hit.MeshName))
+        {
             return hit.MeshName;
+        }
+
         return "(unnamed)";
     }
 
@@ -86,16 +99,38 @@ internal static class ProbeReporter
             hit.AlphaMode == 1 ? "MASK" : "OPAQUE"
         };
 
-        if (hit.HasTexture) flags.Add("textured");
-        if (hit.IsDoubleSided) flags.Add("2-sided");
-        if (hit.IsBackFacing) flags.Add("back-facing");
+        if (hit.HasTexture)
+        {
+            flags.Add("textured");
+        }
+
+        if (hit.IsDoubleSided)
+        {
+            flags.Add("2-sided");
+        }
+
+        if (hit.IsBackFacing)
+        {
+            flags.Add("back-facing");
+        }
 
         // The exporters encode meaning in node names; surfacing it saves the reader
         // from having to know the conventions.
         var name = hit.NodeName ?? hit.MeshName ?? string.Empty;
-        if (name.Contains("__overlay", StringComparison.Ordinal)) flags.Add("draw-order overlay");
-        if (name.Contains("__ghost", StringComparison.Ordinal)) flags.Add("ghost");
-        if (name.StartsWith("sky__", StringComparison.Ordinal)) flags.Add("sky layer");
+        if (name.Contains("__overlay", StringComparison.Ordinal))
+        {
+            flags.Add("draw-order overlay");
+        }
+
+        if (name.Contains("__ghost", StringComparison.Ordinal))
+        {
+            flags.Add("ghost");
+        }
+
+        if (name.StartsWith("sky__", StringComparison.Ordinal))
+        {
+            flags.Add("sky layer");
+        }
 
         return string.Join(", ", flags);
     }

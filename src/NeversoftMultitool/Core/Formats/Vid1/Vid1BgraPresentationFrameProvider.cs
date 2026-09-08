@@ -45,7 +45,9 @@ internal sealed class Vid1BgraPresentationFrameProvider
             if (_decodeIndex >= _file.Frames.Count)
             {
                 if (_heldReferenceFrameIndex < 0 || _heldReferenceBuffer == null)
+                {
                     return null;
+                }
 
                 var heldBuffer = TakeHeldReferenceBuffer();
                 var frameIndex = _heldReferenceFrameIndex;
@@ -96,7 +98,9 @@ internal sealed class Vid1BgraPresentationFrameProvider
     internal bool TryDecodeNextFrame(Span<byte> destination, out int frameIndex)
     {
         if (destination.Length < _frameByteLength)
+        {
             throw new ArgumentException($"Destination must be at least {_frameByteLength} bytes", nameof(destination));
+        }
 
         RegenerateHeldBgraIfStale();
 
@@ -205,7 +209,9 @@ internal sealed class Vid1BgraPresentationFrameProvider
         while (_emissionOrdinal < target)
         {
             if (isCancelled?.Invoke() == true)
+            {
                 break;
+            }
 
             if (!TryAdvancePresentationOnly())
             {
@@ -230,7 +236,9 @@ internal sealed class Vid1BgraPresentationFrameProvider
             if (_decodeIndex >= _file.Frames.Count)
             {
                 if (_heldReferenceFrameIndex < 0)
+                {
                     return false;
+                }
 
                 _heldReferenceFrameIndex = -1;
                 CompleteEmission();
@@ -242,7 +250,10 @@ internal sealed class Vid1BgraPresentationFrameProvider
             {
                 _decoder.DecodeFrameToPlanesOnly(frame);
                 if (frame.PreambleClass != 2)
+                {
                     _emittedInitialReference = true;
+                }
+
                 CompleteEmission();
                 return true;
             }
@@ -267,7 +278,9 @@ internal sealed class Vid1BgraPresentationFrameProvider
     {
         _emissionOrdinal++;
         if (_anchors == null || !_anchors.ShouldCapture(_emissionOrdinal))
+        {
             return;
+        }
 
         _anchors.Add(new Vid1SeekAnchor
         {
@@ -306,14 +319,18 @@ internal sealed class Vid1BgraPresentationFrameProvider
     private int FindIntraAtOrBelow(int target)
     {
         if (_anchors == null)
+        {
             return -1;
+        }
 
         _intraFramePositions ??= BuildIntraFrameIndex();
         var best = -1;
         foreach (var position in _intraFramePositions)
         {
             if (position > target)
+            {
                 break;
+            }
 
             best = position;
         }
@@ -335,11 +352,15 @@ internal sealed class Vid1BgraPresentationFrameProvider
                 var followedByBFrame = i + 1 < _file.Frames.Count &&
                                        _file.Frames[i + 1].PreambleClass == 2;
                 if (!hasReference || !followedByBFrame)
+                {
                     positions.Add(i);
+                }
             }
 
             if (frame.PreambleClass != 2)
+            {
                 hasReference = true;
+            }
         }
 
         return [.. positions];
@@ -348,11 +369,15 @@ internal sealed class Vid1BgraPresentationFrameProvider
     private void RegenerateHeldBgraIfStale()
     {
         if (!_heldBgraStale)
+        {
             return;
+        }
 
         _heldBgraStale = false;
         if (_heldReferenceFrameIndex < 0)
+        {
             return;
+        }
 
         EnsureHeldReferenceBuffer();
         _decoder.ConvertReferencePlanesToBgra(_heldReferenceBuffer);

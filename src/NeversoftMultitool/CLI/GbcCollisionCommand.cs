@@ -53,7 +53,10 @@ public static class GbcCollisionCommand
         command.Arguments.Add(input);
         foreach (var option in new Option[]
                      { level, x, y, height, plane, cc, cd, ce, d1, vertical, maxSteps, spanPosition, output })
+        {
             command.Options.Add(option);
+        }
+
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!,
             new Options(result.GetValue(level), result.GetValue(x), result.GetValue(y), result.GetValue(height),
                 result.GetValue(plane), result.GetValue(cc), result.GetValue(cd), result.GetValue(ce),
@@ -70,17 +73,32 @@ public static class GbcCollisionCommand
         {
             ArgumentNullException.ThrowIfNull(options);
             if (!options.Vertical && options.MaximumSteps.HasValue)
+            {
                 throw new ArgumentException("--max-steps requires --vertical");
+            }
+
             if (options.SpanPosition && !options.Vertical)
+            {
                 throw new ArgumentException("--span-position requires --vertical");
+            }
+
             if (options.Vertical && (options.FlagCc.HasValue || options.FlagCd.HasValue || options.FlagCe.HasValue ||
                                      options.FlagD1.HasValue))
+            {
                 throw new ArgumentException(
                     "Vertical search clears its native sticky flags; --flag-* inputs apply only to direct queries");
+            }
+
             if (options.MaximumSteps is < 1 or > 4096)
+            {
                 throw new ArgumentOutOfRangeException(nameof(options), "Maximum steps must be 1..4096");
+            }
+
             if ((uint)options.Level >= GbcThps3LevelCatalog.LevelCount)
+            {
                 throw new ArgumentOutOfRangeException(nameof(options), "Level must be 0..8");
+            }
+
             var mapX = U16(options.X, "x");
             var mapY = U16(options.Y, "y");
             var height = U16(options.HeightReduction ?? 0, "height-reduction");
@@ -89,17 +107,30 @@ public static class GbcCollisionCommand
                 Byte(options.FlagCd ?? 0, "flag-cd"), Byte(options.FlagCe ?? 0, "flag-ce"),
                 Byte(options.FlagD1 ?? 0, "flag-d1"));
             using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (source.Length != 1048576) throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+            if (source.Length != 1048576)
+            {
+                throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+            }
+
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
             var levels = GbcThps3LevelCatalog.Load(rom, token);
             var path = Path.GetFullPath(outputFile ?? Path.Combine("TestOutput", "gbc-collision",
                 options.Vertical ? "gbc-collision-vertical.json" : "gbc-collision.json"));
             var sources = SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
-            if (Directory.Exists(path)) throw new InvalidDataException("Collision output is a directory");
+            if (Directory.Exists(path))
+            {
+                throw new InvalidDataException("Collision output is a directory");
+            }
+
             for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+            {
                 if (File.Exists(parent))
+                {
                     throw new InvalidDataException("Collision output parent is a file");
+                }
+            }
+
             sources.RejectAliases(path);
             var collision = new GbcThps3Collision(levels, token);
             if (options.Vertical)
@@ -107,9 +138,21 @@ public static class GbcCollisionCommand
                 var search = collision.SearchVertical(options.Level, mapX, mapY, active, height,
                     options.MaximumSteps ?? 512, token);
                 var verticalDefaults = new List<string>();
-                if (options.HeightReduction is null) verticalDefaults.Add("height-reduction");
-                if (options.ActivePlane is null) verticalDefaults.Add("active-plane");
-                if (options.MaximumSteps is null) verticalDefaults.Add("max-steps");
+                if (options.HeightReduction is null)
+                {
+                    verticalDefaults.Add("height-reduction");
+                }
+
+                if (options.ActivePlane is null)
+                {
+                    verticalDefaults.Add("active-plane");
+                }
+
+                if (options.MaximumSteps is null)
+                {
+                    verticalDefaults.Add("max-steps");
+                }
+
                 GbcThps3Collision.AnchorResult? verticalAnchor =
                     !search.RestoredWorldYOffset && search.A is >= 0x10 and <= 0x35
                         ? GbcThps3Collision.ReconstructAnchor(search.A, search.BC, search.DE)
@@ -132,7 +175,10 @@ public static class GbcCollisionCommand
                 var verticalBytes = JsonSerializer.SerializeToUtf8Bytes(verticalInspection,
                     GbcCollisionJsonContext.Default.VerticalInspection);
                 if (verticalBytes.Length > 8 * 1024 * 1024)
+                {
                     throw new InvalidDataException("Vertical collision inspection exceeds 8 MiB");
+                }
+
                 token.ThrowIfCancellationRequested();
                 sources.RejectAliases(path);
                 SourceSafeOutputFile.WriteTransactionally(path, sources,
@@ -155,8 +201,13 @@ public static class GbcCollisionCommand
                          ("flag-cd", options.FlagCd),
                          ("flag-ce", options.FlagCe), ("flag-d1", options.FlagD1)
                      })
+            {
                 if (!value.HasValue)
+                {
                     defaults.Add(name);
+                }
+            }
+
             var inspection = new Inspection(1, Path.GetFileName(input), collision.RomSha256,
                 "Initial authored collision-map query, sticky class filtering and larger-class anchor reconstruction; no movement, curve equation, dynamic map or object collision simulation",
                 GbcThps3Collision.QueryCoordinatePolicy, GbcThps3Collision.LookupCapPolicy,
@@ -165,7 +216,11 @@ public static class GbcCollisionCommand
                 new Inputs(options.Level, mapX, mapY, height, active, flags, defaults.AsReadOnly()), query,
                 classification, anchor);
             var bytes = JsonSerializer.SerializeToUtf8Bytes(inspection, GbcCollisionJsonContext.Default.Inspection);
-            if (bytes.Length > 64 * 1024) throw new InvalidDataException("Collision inspection exceeds 64 KiB");
+            if (bytes.Length > 64 * 1024)
+            {
+                throw new InvalidDataException("Collision inspection exceeds 64 KiB");
+            }
+
             token.ThrowIfCancellationRequested();
             sources.RejectAliases(path);
             SourceSafeOutputFile.WriteTransactionally(path, sources, temporary => File.WriteAllBytes(temporary, bytes),
@@ -205,7 +260,10 @@ public static class GbcCollisionCommand
             token.ThrowIfCancellationRequested();
             bytes += new FileInfo(path).Length;
             if (++count > 4096 || bytes > 128 * 1024 * 1024)
+            {
                 throw new InvalidDataException("Collision adjacent source inventory exceeds its bound");
+            }
+
             yield return path;
         }
     }

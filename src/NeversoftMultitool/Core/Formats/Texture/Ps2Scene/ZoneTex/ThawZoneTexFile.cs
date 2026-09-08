@@ -88,7 +88,9 @@ public static class ThawZoneTexFile
     {
         var entryList = headerEntries as IReadOnlyList<ZoneTexHeaderEntry> ?? headerEntries.ToList();
         if (entryList.Count == 0)
+        {
             return [];
+        }
 
         var effectiveUploads = uploads.Count > 0 ? uploads : ParseVramUploads(fileData);
         return ThawZoneTexCoreDecoder.DecodeEntriesFromPreparedSourcesOrUploadSnapshots(
@@ -127,14 +129,20 @@ public static class ThawZoneTexFile
                 ? ck
                 : (tbp << 16) | cbp;
             if (checksum == 0)
+            {
                 continue;
+            }
 
             if (textures.Any(t => t.Checksum == checksum))
+            {
                 continue;
+            }
 
             var decoded = ThawZoneTexVramSupport.DecodeFromTex0(vram, tex0);
             if (decoded == null)
+            {
                 continue;
+            }
 
             var psm = (uint)((tex0 >> 20) & 0x3F);
             var cpsm = (uint)((tex0 >> 51) & 0xF);
@@ -159,11 +167,15 @@ public static class ThawZoneTexFile
         var tex0Map = new Dictionary<(uint Group, uint Tbp, uint Cbp), uint>();
 
         if (knownTex0Values == null)
+        {
             return (textureCache, tex0Map);
+        }
 
         var textures = DecodeFromTex0Values(uploads, knownTex0Values, checksumMap, gifQwordWordOrder);
         foreach (var tex in textures)
+        {
             textureCache.TryAdd(tex.Checksum, tex);
+        }
 
         foreach (var tex0 in knownTex0Values)
         {
@@ -173,7 +185,9 @@ public static class ThawZoneTexFile
                 ? ck
                 : (tbp << 16) | cbp;
             if (checksum != 0)
+            {
                 tex0Map.TryAdd((0, tbp, cbp), checksum);
+            }
         }
 
         return (textureCache, tex0Map);
@@ -269,21 +283,29 @@ public static class ThawZoneTexFile
     {
         var textures = new List<Ps2Texture>();
         if (headerEntries.Count == 0)
+        {
             return textures;
+        }
 
         if (!TryGetHeaderDataLayout(fileData, out var dataBaseOffset, out var dataOffsetBias))
+        {
             return textures;
+        }
 
         var decodedChecksums = new HashSet<uint>();
         foreach (var entry in headerEntries)
         {
             if (!decodedChecksums.Add(entry.Checksum))
+            {
                 continue;
+            }
 
             var texture = ThawZoneTexHeaderDataSupport.DecodeBestHeaderDataSlot(
                 fileData, uploads, dataBaseOffset, dataOffsetBias, entry);
             if (texture?.Pixels != null)
+            {
                 textures.Add(texture);
+            }
         }
 
         return textures;
@@ -312,11 +334,15 @@ public static class ThawZoneTexFile
         {
             var slotEnd = (long)entry.DataOffset + entry.PaletteBytes + entry.DataSize;
             if (slotEnd <= fileData.Length)
+            {
                 maxEnd = Math.Max(maxEnd, slotEnd);
+            }
         }
 
         if (maxEnd <= 0 || maxEnd > fileData.Length)
+        {
             return false;
+        }
 
         dataBaseOffset = (int)(fileData.Length - maxEnd);
         dataOffsetBias = (int)entries

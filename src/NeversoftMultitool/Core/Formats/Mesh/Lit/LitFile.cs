@@ -19,7 +19,10 @@ public static class LitFile
         using var reader = new StreamReader(stream);
         var lines = new List<string>();
         while (reader.ReadLine() is { } line)
+        {
             lines.Add(line);
+        }
+
         return ParseLines([.. lines]);
     }
 
@@ -30,7 +33,9 @@ public static class LitFile
 
         // Skip header line (e.g. "AdvLights   2.000")
         if (i < lines.Length && lines[i].TrimStart().StartsWith("AdvLights", StringComparison.Ordinal))
+        {
             i++;
+        }
 
         while (i < lines.Length)
         {
@@ -40,7 +45,9 @@ public static class LitFile
             {
                 var light = ParseLight(lines, ref i);
                 if (light != null)
+                {
                     lights.Add(light);
+                }
             }
             else
             {
@@ -74,7 +81,9 @@ public static class LitFile
         };
 
         if (!SkipToOpenBrace(lines, ref i))
+        {
             return null;
+        }
 
         var tokens = CollectBlockTokens(lines, ref i);
 
@@ -89,7 +98,9 @@ public static class LitFile
         {
             var line = lines[i].Trim();
             if (IsLightDeclaration(line))
+            {
                 return false;
+            }
 
             if (line.Contains('{'))
             {
@@ -131,7 +142,9 @@ public static class LitFile
             {
                 var nextDepth = nestedDepth + openBraces - closeBraces;
                 if (nextDepth < 0)
+                {
                     break;
+                }
 
                 nestedDepth = nextDepth;
                 continue;
@@ -144,7 +157,9 @@ public static class LitFile
                     var nextDepth = openBraces - closeBraces;
                     awaitingNestedOpenBrace = false;
                     if (nextDepth < 0)
+                    {
                         break;
+                    }
 
                     nestedDepth = nextDepth;
                     continue;
@@ -153,7 +168,9 @@ public static class LitFile
                 // A malformed nested declaration must not consume the parent
                 // block's closing brace or any following light declaration.
                 if (closeBraces > 0)
+                {
                     break;
+                }
 
                 continue;
             }
@@ -166,18 +183,24 @@ public static class LitFile
                 {
                     var nextDepth = openBraces - closeBraces;
                     if (nextDepth < 0)
+                    {
                         break;
+                    }
 
                     nestedDepth = nextDepth;
                 }
                 else
+                {
                     awaitingNestedOpenBrace = true;
+                }
 
                 continue;
             }
 
             if (line.Contains('}'))
+            {
                 break;
+            }
 
             var cleaned = line
                 .Replace('[', ' ').Replace(']', ' ')
@@ -229,7 +252,10 @@ public static class LitFile
 
     private static void ParseMatrix(Queue<string> q, LitLight light)
     {
-        if (q.Count < 12) return;
+        if (q.Count < 12)
+        {
+            return;
+        }
 
         // 4x3 matrix stored as 4 rows of 3 values:
         //   Row 0 (m0-m2): local X axis
@@ -238,7 +264,9 @@ public static class LitFile
         //   Row 3 (m9-m11): translation
         var m = new float[12];
         for (var j = 0; j < 12; j++)
+        {
             m[j] = DequeueFloat(q);
+        }
 
         light.Position = new Vector3(m[9], m[10], m[11]);
 

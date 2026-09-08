@@ -163,10 +163,15 @@ public sealed class TrgNode
         var count = reader.ReadUInt16();
         var links = new List<int>(count);
         for (var i = 0; i < count; i++)
+        {
             links.Add(reader.ReadUInt16());
+        }
 
         if (align)
+        {
             AlignTo4(reader);
+        }
+
         return links;
     }
 
@@ -174,7 +179,9 @@ public sealed class TrgNode
     {
         var pos = reader.BaseStream.Position;
         if (pos % 4 != 0)
+        {
             reader.BaseStream.Position = pos + (4 - pos % 4);
+        }
     }
 
     private static TrgPosition ReadPosition(EndianBinaryReader reader)
@@ -227,9 +234,11 @@ public sealed class TrgNode
             {
                 var alignedPos = (reader.BaseStream.Position + 1) & ~1L;
                 if (alignedPos > endPos || alignedPos > streamLength)
+                {
                     throw new InvalidDataException(
                         $"TRG string at position {startPos} cannot align to position {alignedPos} " +
                         $"within boundary {endPos} and stream length {streamLength}.");
+                }
 
                 reader.BaseStream.Position = alignedPos;
                 return sb.ToString();
@@ -254,7 +263,9 @@ public sealed class TrgNode
         // Restart nodes have a command list after the name
         var remaining = (int)(startPos + nodeSize - reader.BaseStream.Position);
         if (remaining > 2)
+        {
             node.Commands = TrgCommandList.ParseCommandList(reader, remaining);
+        }
     }
 
     private static void ParsePoint(EndianBinaryReader reader, TrgNode node)
@@ -269,14 +280,24 @@ public sealed class TrgNode
         // RAILDEF must not borrow its trailer, links or position from the next
         // node merely because those bytes still exist in the file stream.
         if (reader.BaseStream.Position + 2 > endPosition)
+        {
             throw new InvalidDataException("TRG rail is missing its link count.");
+        }
+
         var count = reader.ReadUInt16();
         var linksEnd = reader.BaseStream.Position + count * 2L;
         var positionStart = (linksEnd + 3) & ~3L;
         if (positionStart > endPosition - 14)
+        {
             throw new InvalidDataException("TRG rail links or position exceed the node boundary.");
+        }
+
         var links = new List<int>(count);
-        for (var i = 0; i < count; i++) links.Add(reader.ReadUInt16());
+        for (var i = 0; i < count; i++)
+        {
+            links.Add(reader.ReadUInt16());
+        }
+
         node.Links = links;
         reader.BaseStream.Position = positionStart;
         node.Position = ReadPosition(reader);
@@ -293,12 +314,22 @@ public sealed class TrgNode
             // terminator. These are exact node extents, not EOF leniency.
             if (node.TypeId == TypeRailDef)
             {
-                if (remaining == 0) return;
-                if (remaining == 2 && reader.ReadUInt16() == ushort.MaxValue) return;
+                if (remaining == 0)
+                {
+                    return;
+                }
+
+                if (remaining == 2 && reader.ReadUInt16() == ushort.MaxValue)
+                {
+                    return;
+                }
             }
 
             if (remaining < 8)
+            {
                 throw new InvalidDataException("TRG rail trailer is incomplete within the node boundary.");
+            }
+
             reader.ReadBytes(6);
             reader.ReadUInt16(); // 0xFFFF
         }
@@ -352,7 +383,9 @@ public sealed class TrgNode
             {
                 var remaining = (int)(startPos + nodeSize - reader.BaseStream.Position);
                 if (remaining > 2)
+                {
                     node.Script = TrgCommandList.ParseScript(reader, remaining);
+                }
             }
         }
         else
@@ -361,7 +394,9 @@ public sealed class TrgNode
             node.Links = ReadLinks(reader);
             var remaining = (int)(startPos + nodeSize - reader.BaseStream.Position);
             if (remaining >= 12)
+            {
                 node.Position = ReadPosition(reader);
+            }
         }
     }
 
@@ -369,15 +404,22 @@ public sealed class TrgNode
     {
         AlignTo4(reader);
         if (reader.BaseStream.Position + 4 > endPosition)
+        {
             return;
+        }
 
         node.ModelChecksum = reader.ReadUInt32();
 
         if (reader.BaseStream.Position + 4 > endPosition)
+        {
             return;
+        }
+
         var assoc = reader.ReadUInt32();
         if (assoc == 0)
+        {
             return;
+        }
 
         node.AssocModelChecksum = assoc;
         var alternates = new List<uint>();
@@ -385,12 +427,17 @@ public sealed class TrgNode
         {
             var alternate = reader.ReadUInt32();
             if (alternate == 0)
+            {
                 break;
+            }
+
             alternates.Add(alternate);
         }
 
         if (alternates.Count > 0)
+        {
             node.AlternateModelChecksums = alternates;
+        }
     }
 
     private static List<byte> ReadBaddyFlags(EndianBinaryReader reader, long endPosition)
@@ -400,7 +447,10 @@ public sealed class TrgNode
         {
             var flag = reader.ReadByte();
             if (flag == byte.MaxValue)
+            {
                 break;
+            }
+
             flags.Add(flag);
         }
 
@@ -417,7 +467,9 @@ public sealed class TrgNode
         {
             var term = reader.ReadUInt16();
             if (term != 0xFFFF)
+            {
                 reader.BaseStream.Position -= 2;
+            }
         }
     }
 
@@ -459,14 +511,18 @@ public sealed class TrgNode
 
         var remaining = (int)(startPos + nodeSize - reader.BaseStream.Position);
         if (remaining > 2)
+        {
             node.Commands = TrgCommandList.ParseCommandList(reader, remaining);
+        }
     }
 
     private static void ParseAutoexec(EndianBinaryReader reader, TrgNode node, long startPos, int nodeSize)
     {
         var remaining = (int)(startPos + nodeSize - reader.BaseStream.Position);
         if (remaining > 2)
+        {
             node.Commands = TrgCommandList.ParseCommandList(reader, remaining);
+        }
     }
 
     private static void ParseLight(EndianBinaryReader reader, TrgNode node, long startPos, int nodeSize)
@@ -479,7 +535,9 @@ public sealed class TrgNode
         var endPos = startPos + nodeSize;
 
         if (reader.BaseStream.Position + 12 <= endPos)
+        {
             node.Position = ReadPosition(reader);
+        }
 
         var remaining = (int)(endPos - reader.BaseStream.Position);
         if (remaining >= 14) // 4×2 + 6×1 = 14 bytes
@@ -509,13 +567,20 @@ public sealed class TrgNode
         // Script points have links + position + angles before the bytecode
         node.Links = ReadLinks(reader);
         if (reader.BaseStream.Position + 12 <= startPos + nodeSize)
+        {
             node.Position = ReadPosition(reader);
+        }
+
         if (reader.BaseStream.Position + 6 <= startPos + nodeSize)
+        {
             node.Angles = ReadAngles(reader);
+        }
 
         var remaining = (int)(startPos + nodeSize - reader.BaseStream.Position);
         if (remaining > 2)
+        {
             node.Script = TrgCommandList.ParseScript(reader, remaining);
+        }
     }
 
     private static void ParseEnhancedSpawn(EndianBinaryReader reader, TrgNode node)

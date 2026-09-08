@@ -77,7 +77,9 @@ internal static class CoplanarOverlayGeometry
         var secondArea = TriangleSetArea(secondTriangles, secondCount);
         var smallerArea = MathF.Min(firstArea, secondArea);
         if (smallerArea <= 1e-4f)
+        {
             return 0f;
+        }
 
         var shared = 0f;
         for (var i = 0; i < firstCount; i += 3)
@@ -127,9 +129,14 @@ internal static class CoplanarOverlayGeometry
             var penetration = MathF.Min(first.Max[axis], second.Max[axis])
                               - MathF.Max(first.Min[axis], second.Min[axis]);
             if (penetration < -touchTolerance)
+            {
                 return false;
+            }
+
             if (penetration > realOverlap)
+            {
                 overlapAxes++;
+            }
         }
 
         return overlapAxes >= 2;
@@ -145,7 +152,11 @@ internal static class CoplanarOverlayGeometry
         var x = MathF.Abs(normal.X);
         var y = MathF.Abs(normal.Y);
         var z = MathF.Abs(normal.Z);
-        if (x >= y && x >= z) return 0;
+        if (x >= y && x >= z)
+        {
+            return 0;
+        }
+
         return y >= z ? 1 : 2;
     }
 
@@ -155,8 +166,16 @@ internal static class CoplanarOverlayGeometry
     /// </summary>
     internal static float FirstSignificantComponent(Vector3 value)
     {
-        if (MathF.Abs(value.X) > 1e-6f) return value.X;
-        if (MathF.Abs(value.Y) > 1e-6f) return value.Y;
+        if (MathF.Abs(value.X) > 1e-6f)
+        {
+            return value.X;
+        }
+
+        if (MathF.Abs(value.Y) > 1e-6f)
+        {
+            return value.Y;
+        }
+
         return value.Z;
     }
 
@@ -172,7 +191,9 @@ internal static class CoplanarOverlayGeometry
         destination[1] = ProjectPoint(points[2], droppedAxis);
         destination[2] = ProjectPoint(points[1], droppedAxis);
         if (points.Length < 4)
+        {
             return 3;
+        }
 
         destination[3] = ProjectPoint(points[1], droppedAxis);
         destination[4] = ProjectPoint(points[2], droppedAxis);
@@ -184,7 +205,10 @@ internal static class CoplanarOverlayGeometry
     {
         var total = 0f;
         for (var i = 0; i < count; i += 3)
+        {
             total += PolygonArea(triangles.Slice(i, 3));
+        }
+
         return total;
     }
 
@@ -223,14 +247,20 @@ internal static class CoplanarOverlayGeometry
             var nextSide = SideOfEdge(edgeStart, edgeEnd, nextPoint);
 
             if (currentSide >= 0f && count < output.Length)
+            {
                 output[count++] = currentPoint;
+            }
 
             if (currentSide >= 0f == nextSide >= 0f)
+            {
                 continue;
+            }
 
             var span = currentSide - nextSide;
             if (MathF.Abs(span) < 1e-12f || count >= output.Length)
+            {
                 continue;
+            }
 
             output[count++] = Vector2.Lerp(currentPoint, nextPoint, currentSide / span);
         }
@@ -269,10 +299,14 @@ internal static class CoplanarOverlayGeometry
         }
 
         if (doubled >= 0f)
+        {
             return;
+        }
 
         for (int head = 0, tail = polygon.Length - 1; head < tail; head++, tail--)
+        {
             (polygon[head], polygon[tail]) = (polygon[tail], polygon[head]);
+        }
     }
 
     private static Vector2 ProjectPoint(Vector3 point, int droppedAxis)

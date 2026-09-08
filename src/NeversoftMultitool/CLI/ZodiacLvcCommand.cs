@@ -34,7 +34,9 @@ public static class ZodiacLvcCommand
                     .Where(entry => entry.Name.EndsWith(".lvc", StringComparison.OrdinalIgnoreCase)).ToList()
                 : [new ArchiveEntry { Name = Path.GetFileName(input), Offset = 0, Size = source.Length }];
             if (selected.Count == 0)
+            {
                 throw new InvalidDataException("The Zodiac container has no LVC members");
+            }
 
             var outputRoot = Path.GetFullPath(outputDirectory ?? Path.Combine(
                 "TestOutput", Path.GetFileNameWithoutExtension(input) + "-lvc"));
@@ -49,7 +51,10 @@ public static class ZodiacLvcCommand
                 var outputPath =
                     ArchiveExtractionPath.GetContainedPath(outputRoot, outputName, "Zodiac decoded resource");
                 if (!paths.Add(outputPath))
+                {
                     throw new InvalidDataException("LVC members resolve to the same output filename");
+                }
+
                 SourceSafeOutputFile.RejectSourceAliases(outputPath, input);
                 outputs.Add((outputPath, decoded, new ManifestEntry(entry.FullName, entry.Offset, entry.Size,
                     Convert.ToHexStringLower(SHA256.HashData(encoded)), outputName, decoded.Length,

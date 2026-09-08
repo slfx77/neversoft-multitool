@@ -221,10 +221,14 @@ public sealed class Vid1Decoder
             _ => new Vid1BitReader(frame.Bitstream)
         };
         if (string.Equals(readerMode, "split-no-flagskip", StringComparison.OrdinalIgnoreCase))
+        {
             skipFlagBitOffset = false;
+        }
 
         if (!ReferenceEquals(vlcReader, flagReader) && skipFlagBitOffset && frame.FlagBitOffset > 0)
+        {
             flagReader.SkipBits(frame.FlagBitOffset);
+        }
 
         _context.CurrentQuantizer = frame.Quantizer;
         _context.ForwardFCode = Math.Max(frame.ForwardCode ?? 1, 1);
@@ -313,16 +317,21 @@ public sealed class Vid1Decoder
                         mbOk += recoveredCount;
                         mbIndex += recoveredCount;
                         if (ShouldLogFrame(frame.Index) && recoveryCount <= 8)
+                        {
                             Console.Error.WriteLine(
                                 $"  RECOVER MB({mbX},{mbY}) count={recoveredCount} vlcDelta={vlcDelta:+#;-#;0} flagDelta={flagDelta:+#;-#;0} vlc@{vlcReader.BitPosition} flag@{flagReader.BitPosition}");
+                        }
+
                         continue;
                     }
 
                     RestoreSnapshot(vlcReader, flagReader);
                     mbFail++;
                     if (ShouldLogFrame(frame.Index) && mbFail <= 5)
+                    {
                         Console.Error.WriteLine(
                             $"  FAIL MB({mbX},{mbY}) #{mbOk + mbFail}: {ex.Message} vlc@{vlcReader.BitPosition} flag@{flagReader.BitPosition}");
+                    }
 
                     try
                     {
@@ -362,11 +371,15 @@ public sealed class Vid1Decoder
             spriteWarpMacroblocks);
 
         if (ShouldLogFrame(frame.Index))
+        {
             Console.Error.WriteLine(
                 $"Vid1Decoder frame {frame.Index}: {mbOk} ok, {mbFail} fail, implicitSkips={implicitSkips}, recoveries={recoveryCount}, total={totalMacroblocks}, vlc@{vlcReader.BitPosition}/{frame.CodedPayload.Length * 8}, flag@{flagReader.BitPosition}/{frame.Bitstream.Length * 8}");
+        }
 
         if (ShouldPromoteOutputToReference(frame))
+        {
             _context.PromoteOutputToReference(frame.CurrentFrameStateWord);
+        }
     }
 
     private void DecodeMacroblock(
@@ -398,6 +411,7 @@ public sealed class Vid1Decoder
         };
 
         if (collectStats)
+        {
             AccumulateControlStats(
                 control,
                 ref intraMacroblocks,
@@ -405,6 +419,7 @@ public sealed class Vid1Decoder
                 ref fourMotionMacroblocks,
                 ref fieldPredictionMacroblocks,
                 ref spriteWarpMacroblocks);
+        }
 
         Vid1MacroblockDecoder.Decode(vlcReader, flagReader, control, _context, mbX, mbY);
     }
@@ -425,9 +440,15 @@ public sealed class Vid1Decoder
             case Vid1ControlStage.Motion:
                 motionMacroblocks++;
                 if (control.MacroblockType == 2)
+                {
                     fourMotionMacroblocks++;
+                }
+
                 if ((control.BlockFlags & 0x08) != 0)
+                {
                     fieldPredictionMacroblocks++;
+                }
+
                 break;
             case Vid1ControlStage.SpriteWarp:
                 spriteWarpMacroblocks++;
@@ -455,7 +476,9 @@ public sealed class Vid1Decoder
         {
             RestoreSnapshot(vlcReader, flagReader);
             if (!TryApplyReaderDelta(vlcReader, flagReader, candidate.VlcDelta, candidate.FlagDelta))
+            {
                 continue;
+            }
 
             var successCount = SimulateMacroblockRun(
                 frame,
@@ -468,7 +491,9 @@ public sealed class Vid1Decoder
 
             var candidateCost = Math.Abs(candidate.VlcDelta) + Math.Abs(candidate.FlagDelta);
             if (successCount <= 0)
+            {
                 continue;
+            }
 
             if (successCount > recoveredCount || (successCount == recoveredCount && candidateCost < bestCost))
             {
@@ -588,14 +613,18 @@ public sealed class Vid1Decoder
         {
             var combinedDelta = vlcDelta + flagDelta;
             if (vlcReader.BitPosition + combinedDelta < 0)
+            {
                 return false;
+            }
 
             vlcReader.SetBitPosition(vlcReader.BitPosition + combinedDelta);
             return true;
         }
 
         if (vlcReader.BitPosition + vlcDelta < 0 || flagReader.BitPosition + flagDelta < 0)
+        {
             return false;
+        }
 
         vlcReader.SetBitPosition(vlcReader.BitPosition + vlcDelta);
         flagReader.SetBitPosition(flagReader.BitPosition + flagDelta);
@@ -635,7 +664,9 @@ public sealed class Vid1Decoder
     {
         var overrideValue = Environment.GetEnvironmentVariable("VID1_ROUNDING_BIAS");
         if (int.TryParse(overrideValue, out var bias))
+        {
             return bias & 1;
+        }
 
         return frame.HasSpecialCallerGate ? 1 : 0;
     }
@@ -644,7 +675,9 @@ public sealed class Vid1Decoder
     {
         var value = Environment.GetEnvironmentVariable("VID1_LOG_FRAMES");
         if (int.TryParse(value, out var frameLimit))
+        {
             return frameIndex < frameLimit;
+        }
 
         return false;
     }
@@ -710,7 +743,9 @@ public sealed class Vid1Decoder
             int count)
         {
             if (count <= 0)
+            {
                 return;
+            }
 
             // Recovery bookmarks the current MB before it is decoded, so the
             // lookahead window is still in its untouched frame-default state:
@@ -767,7 +802,9 @@ public sealed class Vid1Decoder
                 var copyWidth = Math.Min(blockSize, Math.Max(0, planeWidth - blockX));
                 var copyHeight = Math.Min(blockSize, Math.Max(0, planeHeight - blockY));
                 for (var row = 0; row < copyHeight; row++)
+                {
                     plane.AsSpan((blockY + row) * planeWidth + blockX, copyWidth).Fill(fillValue);
+                }
             }
         }
     }

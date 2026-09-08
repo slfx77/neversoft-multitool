@@ -43,7 +43,9 @@ public static class Thug2PcSndCodec
         }
 
         if (sampleCount == 0)
+        {
             return [];
+        }
 
         var samples = new short[sampleCount];
         var predictor = 0;
@@ -64,7 +66,9 @@ public static class Thug2PcSndCodec
             // ((2 * magnitude + 1) * step) >> 3 changes rounding for some steps.
             var difference = ((step * magnitude) >> 2) + (step >> 3);
             if ((nibble & 8) != 0)
+            {
                 difference = -difference;
+            }
 
             predictor = Math.Clamp(predictor + difference, short.MinValue, short.MaxValue);
             samples[i] = (short)predictor;

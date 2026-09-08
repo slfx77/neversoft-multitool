@@ -1,3 +1,4 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool.Core.Formats.Rle;
@@ -23,16 +24,19 @@ internal static class BitmapOutputPathPlanner
         {
             var stem = GetStem(source);
             if (IsPng(source))
-                return stem;
-
-            while (sourcePngStems.Contains(stem)
-                   || (BitmapFile.IsTiffExtension(source)
-                       && sourcePngStems.Any(pngStem => IsMipOutputStem(stem, pngStem))))
             {
-                stem += "_converted";
+                return stem;
             }
 
-            return stem;
+            var unique = new StringBuilder(stem);
+            while (sourcePngStems.Contains(unique.ToString())
+                   || (BitmapFile.IsTiffExtension(source)
+                       && sourcePngStems.Any(pngStem => IsMipOutputStem(unique.ToString(), pngStem))))
+            {
+                unique.Append("_converted");
+            }
+
+            return unique.ToString();
         }
 
         // MeshOutputPathPlanner can reserve a file's complete output-name set.
@@ -72,7 +76,9 @@ internal static class BitmapOutputPathPlanner
         var fileName = Path.GetFileName(normalized);
         var stem = Path.GetFileNameWithoutExtension(fileName);
         if (stem.Length > 0)
+        {
             return stem;
+        }
 
         // Supported extension-only leaves such as ".rle" have no ordinary
         // file-name stem. Preserve their spelling while supplying the output
@@ -84,7 +90,9 @@ internal static class BitmapOutputPathPlanner
     internal static bool IsInPlaceFileSystemOutput(AssetSource source, string outputPath)
     {
         if (source.FileSystemPath is not { Length: > 0 } sourcePath)
+        {
             return false;
+        }
 
         try
         {
@@ -115,15 +123,23 @@ internal static class BitmapOutputPathPlanner
     {
         var prefix = baseStem + "_mip";
         if (!candidateStem.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var suffix = candidateStem.AsSpan(prefix.Length);
         if (suffix.IsEmpty || suffix[0] == '0')
+        {
             return false;
+        }
 
         foreach (var character in suffix)
+        {
             if (character is < '0' or > '9')
+            {
                 return false;
+            }
+        }
 
         return true;
     }

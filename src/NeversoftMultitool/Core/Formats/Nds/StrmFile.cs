@@ -78,18 +78,27 @@ public sealed class StrmFile
     public static StrmFile Parse(byte[] data)
     {
         if (!IsStrm(data))
+        {
             throw new InvalidDataException("Not a STRM stream (missing the STRM magic).");
+        }
 
         var span = data.AsSpan();
         var headerSize = BinaryPrimitives.ReadUInt16LittleEndian(span[12..]);
         if (headerSize < FileHeaderSize || headerSize + 8 > data.Length)
+        {
             throw new InvalidDataException($"STRM header size {headerSize} is outside the file.");
+        }
+
         if (!span.Slice(headerSize, 4).SequenceEqual("HEAD"u8))
+        {
             throw new InvalidDataException("STRM is missing its HEAD block.");
+        }
 
         var waveType = (NitroWaveType)span[0x18];
         if (waveType is not (NitroWaveType.Pcm8 or NitroWaveType.Pcm16 or NitroWaveType.Adpcm))
+        {
             throw new InvalidDataException($"STRM wave type {span[0x18]} is not one of PCM8/PCM16/ADPCM.");
+        }
 
         var loops = span[0x19] != 0;
         int channels = span[0x1A];
@@ -103,13 +112,24 @@ public sealed class StrmFile
         var lastBlockSamples = BinaryPrimitives.ReadUInt32LittleEndian(span[0x3C..]);
 
         if (channels is < 1 or > 2)
+        {
             throw new InvalidDataException($"STRM declares {channels} channels.");
+        }
+
         if (sampleRate == 0)
+        {
             throw new InvalidDataException("STRM declares a zero sample rate.");
+        }
+
         if (blockCount == 0 || blockLength == 0)
+        {
             throw new InvalidDataException("STRM declares no audio blocks.");
+        }
+
         if (dataOffset > (uint)data.Length)
+        {
             throw new InvalidDataException($"STRM data offset {dataOffset} is outside the file.");
+        }
 
         // The identity that pins the whole field reading.
         var declared = (long)(blockCount - 1) * samplesPerBlock + lastBlockSamples;
@@ -122,8 +142,10 @@ public sealed class StrmFile
         var needed = dataOffset + (long)(blockCount - 1) * blockLength * channels
                                 + lastBlockLength * channels;
         if (needed > data.Length + 1) // the corpus pads the final block by at most a byte
+        {
             throw new InvalidDataException(
                 $"STRM audio data needs {needed} bytes but the file is {data.Length}.");
+        }
 
         return new StrmFile(waveType, loops, channels, sampleRate, checked((int)sampleCount),
             checked((int)dataOffset), checked((int)blockCount), checked((int)blockLength),
@@ -158,7 +180,9 @@ public sealed class StrmFile
                 {
                     var at = (frame + i) * Channels + channel;
                     if (at < result.Length)
+                    {
                         result[at] = i < decoded ? scratch[i] : (short)0;
+                    }
                 }
 
                 position += length;
@@ -173,7 +197,9 @@ public sealed class StrmFile
     private int DecodeBlock(ReadOnlySpan<byte> block, Span<short> destination)
     {
         if (WaveType == NitroWaveType.Adpcm)
+        {
             return NitroAdpcm.Decode(block, destination);
+        }
 
         var decoded = SwavFile.DecodeWave(WaveType, block);
         var n = Math.Min(decoded.Length, destination.Length);

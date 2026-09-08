@@ -73,16 +73,22 @@ public static class SkaModelDocumentBuilder
         foreach (var key in animation.CustomKeys)
         {
             if (key.Type == 1 && key.Timestamp == 0)
+            {
                 frameZeroFov = key;
+            }
         }
 
         if (frameZeroFov?.Fov is not { } horizontalFov ||
             !float.IsFinite(horizontalFov) || horizontalFov <= 0f || horizontalFov >= MathF.PI)
+        {
             return false;
+        }
 
         var verticalFov = HorizontalToVerticalFov(horizontalFov, ThawCameraAspectRatio);
         if (!float.IsFinite(verticalFov) || verticalFov <= 0f || verticalFov >= MathF.PI)
+        {
             return false;
+        }
 
         var boneName = document.Skeletons[skeletonIndex].Bones[0].Name;
         document.PerspectiveCameras.Add(new ModelPerspectiveCamera

@@ -34,7 +34,9 @@ internal static class Thps2XPsxCollisionGeometryWriter
         foreach (var obj in collision.Objects)
         {
             if (obj.MeshIndex >= collision.Meshes.Count)
+            {
                 continue;
+            }
 
             var sourceMesh = collision.Meshes[obj.MeshIndex];
             var spriteResolver = PsxSpriteVertexResolver.TryCreate(sourceMesh);
@@ -51,7 +53,9 @@ internal static class Thps2XPsxCollisionGeometryWriter
                 foreach (var face in faces)
                 {
                     if (!HasValidVertexIndices(sourceMesh, face))
+                    {
                         continue;
+                    }
 
                     var v0 = MakeVertex(face, 0);
                     var v1 = MakeVertex(face, 1);

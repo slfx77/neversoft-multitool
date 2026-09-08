@@ -64,40 +64,62 @@ public static class ZodiacModelCommand
         try
         {
             if (!float.IsFinite(ticksPerSecond) || ticksPerSecond <= 0 || ticksPerSecond > 1000)
+            {
                 throw new ArgumentException("--fps must be finite and greater than zero, at most 1000");
+            }
+
             var source = File.ReadAllBytes(input);
             var archived = ZodiacArchive.IsArchive(source.AsSpan());
             var modelBank = DecodeResource(archived ? ReadMember(source, "modldata.lvc") : source, token);
             byte[]? textureBank = null;
             if (textureInput != null)
+            {
                 textureBank = DecodeResource(File.ReadAllBytes(textureInput), token);
+            }
             else if (archived)
+            {
                 textureBank = DecodeResource(ReadMember(source, "textures.lvc"), token);
+            }
+
             var models = ZodiacModelBank.Parse(modelBank, token);
             var textures = textureBank == null ? [] : ZodiacTextureBank.Parse(textureBank);
             if (exportTexturePages && textureBank == null)
+            {
                 throw new ArgumentException("--texture-pages requires THSL.dat or --textures");
+            }
+
             var index = selectedIndex ?? (clipIndex.HasValue ? 0 : null);
             if (index is < 0 || index >= models.Count)
+            {
                 throw new ArgumentException($"--index must be in 0..{models.Count - 1}");
+            }
+
             var selected = index.HasValue ? new[] { models[index.Value] } : models.ToArray();
             if (clipIndex.HasValue)
             {
                 var model = selected[0].Model;
                 if (clipIndex < 0 || clipIndex >= model.ClipCount
                                   || GbaThps4RiderModel.ReadClips(model)[clipIndex.Value].TickCount == 0)
+                {
                     throw new ArgumentException("--clip must identify a nonempty clip in the selected model");
+                }
             }
 
             if (outfitIndex is < 0 or >= ZodiacRiderAppearance.OutfitCount ||
                 boardIndex is < 0 or >= ZodiacRiderAppearance.BoardCount)
+            {
                 throw new ArgumentException("--outfit must be 0..35 and --board must be 0..189");
+            }
+
             var rider = selected.SingleOrDefault(entry => entry.Index == 0);
             var appearance = rider == null
                 ? null
                 : ZodiacRiderAppearance.TryCreate(rider.Model.Data, outfitIndex ?? 0, boardIndex ?? 0);
             if ((outfitIndex.HasValue || boardIndex.HasValue) && appearance == null)
+            {
                 throw new ArgumentException("Native appearance selectors require the exact audited rider model 0");
+            }
+
             GbaRiderPage? riderPage = textureBank == null || rider == null ? null
                 : appearance != null ? appearance.BuildPage(textureBank)
                 : ZodiacTextureBank.BuildPage(textures, HawkParts);
@@ -115,12 +137,16 @@ public static class ZodiacModelCommand
                     entry.Index == 0 ? riderPage : null, token, outfitIndex ?? 0, boardIndex ?? 0);
                 var (bytes, _) = ModelExportService.BuildGlbBytes(document);
                 if (bytes == null || bytes.Length == 0)
+                {
                     throw new InvalidDataException($"Model {entry.Index} produced no GLB geometry");
+                }
+
                 planned.Add((Path.Combine(root, stem + ".glb"), bytes));
                 planned.Add((Path.Combine(root, name + ".s3d"), entry.Model.Data));
             }
 
             if (exportTexturePages)
+            {
                 foreach (var entry in textures.Where(entry => entry.IsGbaPage || entry.IsOverlay))
                 {
                     token.ThrowIfCancellationRequested();
@@ -129,6 +155,7 @@ public static class ZodiacModelCommand
                         "Zodiac texture");
                     planned.Add((path, ImageWriter.WritePngToMemory(page.Width, page.Height, page.Rgba)));
                 }
+            }
 
             planned.Add((Path.Combine(root, "zodiac-model-manifest.json"), BuildManifest(input, source,
                 modelBank, textureBank, models, textures, selected, clipIndex, ticksPerSecond, riderPage != null,
@@ -137,7 +164,10 @@ public static class ZodiacModelCommand
             foreach (var item in planned)
             {
                 if (!destinations.Add(item.Path))
+                {
                     throw new InvalidDataException("Zodiac exports resolve to duplicate output paths");
+                }
+
                 SourceSafeOutputFile.RejectSourceAliases(item.Path, sources);
             }
 
@@ -179,11 +209,15 @@ public static class ZodiacModelCommand
         {
             if (!GbaThps4RiderAnimatedWriter.TryPopulate(document, model, clip.Value, page, ticksPerSecond, poseReader,
                     selectedFaces))
+            {
                 throw new InvalidDataException($"Cannot export model {model.Index}, clip {clip.Value}");
+            }
         }
         else
+        {
             GbaThps4RiderGeometryWriter.Populate(document, model, page, poseReader: poseReader,
                 selectedFaces: selectedFaces);
+        }
 
         return document;
     }
@@ -198,7 +232,10 @@ public static class ZodiacModelCommand
         var entries = ZodiacArchive.GetFileList(archive)
             .Where(entry => entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (entries.Length != 1)
+        {
             throw new InvalidDataException($"Expected one {name} member in Zodiac archive");
+        }
+
         return archive.AsSpan((int)entries[0].Offset, (int)entries[0].Size).ToArray();
     }
 
@@ -215,7 +252,11 @@ public static class ZodiacModelCommand
             writer.WriteString("source", Path.GetFileName(input));
             writer.WriteString("sourceSha256", Hash(source));
             writer.WriteString("modelBankSha256", Hash(bank));
-            if (textureBank != null) writer.WriteString("textureBankSha256", Hash(textureBank));
+            if (textureBank != null)
+            {
+                writer.WriteString("textureBankSha256", Hash(textureBank));
+            }
+
             writer.WriteNumber("animationTicksPerSecond", fps);
             writer.WriteString("animationTiming",
                 "Explicit export policy; Zodiac runtime playback rate is not established");
@@ -249,7 +290,10 @@ public static class ZodiacModelCommand
                 writer.WriteNumber("triangles", model.Parts.Sum(part => part.FaceCount));
                 writer.WriteNumber("unclaimedFaces", model.UnclaimedFaceCount);
                 if (appearance != null && entry.Index == 0)
+                {
                     writer.WriteNumber("selectedFaces", appearance.ReadSelectedFaces(model).Length);
+                }
+
                 writer.WriteNumber("poseFrames", model.FrameCount);
                 var sourcePose = ZodiacModelPose.TryCreate(model.Data);
                 writer.WriteBoolean("nativePoseSupported", sourcePose != null);
@@ -259,14 +303,20 @@ public static class ZodiacModelCommand
                 writer.WriteNumber("frameStride", model.FrameStride);
                 var headers = new byte[model.FrameCount * 4];
                 for (var frame = 0; frame < model.FrameCount; frame++)
+                {
                     model.Data.AsSpan(model.PoseOffset + frame * model.FrameStride, 4)
                         .CopyTo(headers.AsSpan(frame * 4));
+                }
+
                 writer.WriteBase64String("rawFrameHeaders", headers);
                 writer.WriteString("rawFrameHeaderLayout",
                     "Four bytes per physical frame: signed XYZ anchor, opaque fourth byte; original byte order");
                 writer.WriteBoolean("exported", selected.Any(item => item.Index == entry.Index));
                 if (clip.HasValue && selected.Any(item => item.Index == entry.Index))
+                {
                     writer.WriteNumber("exportedClip", clip.Value);
+                }
+
                 writer.WriteStartArray("clips");
                 foreach (var animation in GbaThps4RiderModel.ReadClips(model))
                 {
@@ -327,7 +377,11 @@ public static class ZodiacModelCommand
         writer.WriteNumber("outfitRecordOffset", outfit.RecordOffset);
         writer.WriteNumber("faceMask", outfit.FaceMask);
         writer.WriteStartArray("outfitRawWords");
-        foreach (var word in outfit.RawWords) writer.WriteNumberValue(word);
+        foreach (var word in outfit.RawWords)
+        {
+            writer.WriteNumberValue(word);
+        }
+
         writer.WriteEndArray();
         if (outfit.AlternatePart is { } alternate)
         {

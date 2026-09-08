@@ -29,7 +29,9 @@ internal static class ThawPs2ReplayEngine
         {
             var nextPosition = ThawPs2SkinFile.VifNextCode(data, position, chainEnd);
             if (nextPosition <= position || nextPosition > chainEnd || nextPosition > data.Length)
+            {
                 break;
+            }
 
             while (nextBoundaryIndex < setupStarts.Count && position >= setupStarts[nextBoundaryIndex])
             {
@@ -42,7 +44,9 @@ internal static class ThawPs2ReplayEngine
             var command = cmd & 0x7F;
             var before = state.Snapshot();
             if (builder.FirstCommandOffset < 0)
+            {
                 builder.FirstCommandOffset = position;
+            }
 
             if (command == 0x01)
             {
@@ -99,7 +103,10 @@ internal static class ThawPs2ReplayEngine
                     continue;
                 case 0x20:
                     if (position + 8 <= data.Length)
+                    {
                         state.SetStmask(BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(position + 4)));
+                    }
+
                     builder.Commands.Add(CreateCommandTrace(position, imm, cmd, VifReplayCommandKind.Stmask, before,
                         state.Snapshot()));
                     position = ThawPs2SkinFile.VifNextCode(data, position, chainEnd);
@@ -137,7 +144,9 @@ internal static class ThawPs2ReplayEngine
                 builder.Unpacks.Add(unpack);
 
                 if (builder.FirstCommandOffset < 0)
+                {
                     builder.FirstCommandOffset = position;
+                }
 
                 if (inInterleaved && unpack.Num > 1)
                 {
@@ -168,7 +177,9 @@ internal static class ThawPs2ReplayEngine
                     {
                         var elementOffset = unpack.DataOffset + i * 8;
                         if (elementOffset + 8 > data.Length)
+                        {
                             break;
+                        }
 
                         builder.PostBatchElements.Add(new PostBatchElement(
                             BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(elementOffset)),
@@ -259,7 +270,9 @@ internal static class ThawPs2ReplayEngine
         var size = (int)(firstWord.W & 0xFFFF);
 
         if (nloop == 0 && address == 0 && size == 0)
+        {
             return GifKickPacket.None;
+        }
 
         return new GifKickPacket
         {
@@ -275,7 +288,9 @@ internal static class ThawPs2ReplayEngine
     internal static GifKickPacket DecodeOutputKickPacket(IReadOnlyList<PostBatchElement> postBatchElements)
     {
         if (postBatchElements.Count == 0)
+        {
             return GifKickPacket.None;
+        }
 
         var first = postBatchElements[0];
         if ((first.C0 & 0x8000) != 0)
@@ -342,7 +357,10 @@ internal static class ThawPs2ReplayEngine
                 for (var component = 0; component < componentCount; component++)
                 {
                     if (source + 4 <= data.Length && source + 4 <= chainEnd)
+                    {
                         words[component] = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(source));
+                    }
+
                     source += 4;
                 }
             }
@@ -416,7 +434,9 @@ internal static class ThawPs2ReplayEngine
     {
         var words = new Vu1Qword[unpack.WriteAddresses.Length];
         for (var i = 0; i < unpack.WriteAddresses.Length; i++)
+        {
             words[i] = memory.ReadQword(unpack.WriteAddresses[i]);
+        }
 
         return new ReplayContextWrite
         {
@@ -430,7 +450,9 @@ internal static class ThawPs2ReplayEngine
     {
         var mask = 1u << (bits - 1);
         if ((value & mask) == 0)
+        {
             return value;
+        }
 
         var signed = (int)(value | (~0u << bits));
         return unchecked((uint)signed);

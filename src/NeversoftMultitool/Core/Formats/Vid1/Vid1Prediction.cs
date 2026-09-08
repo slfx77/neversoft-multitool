@@ -50,9 +50,13 @@ internal static class Vid1Prediction
             leftMbBase = MbStateOffset(ctx, mbX - 1, mbY);
             var t = mbState[leftMbBase];
             if (t == 3 || t == 4)
+            {
                 leftQuant = mbState[leftMbBase + 1];
+            }
             else
+            {
                 leftMbBase = -1;
+            }
         }
 
         var topMbBase = -1;
@@ -61,9 +65,13 @@ internal static class Vid1Prediction
             topMbBase = MbStateOffset(ctx, mbX, mbY - 1);
             var t = mbState[topMbBase];
             if (t == 3 || t == 4)
+            {
                 topQuant = mbState[topMbBase + 1];
+            }
             else
+            {
                 topMbBase = -1;
+            }
         }
 
         var topLeftMbBase = -1;
@@ -72,7 +80,9 @@ internal static class Vid1Prediction
             topLeftMbBase = MbStateOffset(ctx, mbX - 1, mbY - 1);
             var t = mbState[topLeftMbBase];
             if (!(t == 3 || t == 4))
+            {
                 topLeftMbBase = -1;
+            }
         }
 
         var currentMbBase = MbStateOffset(ctx, mbX, mbY);
@@ -289,12 +299,16 @@ internal static class Vid1Prediction
     private static short ScalePredictionComponent(int sourceQuantizer, int currentQuantizer, short value)
     {
         if (value == 0)
+        {
             return 0;
+        }
 
         var scaled = sourceQuantizer * value;
         var rounding = currentQuantizer >> 1;
         if (scaled < 0)
+        {
             rounding = -rounding;
+        }
 
         return (short)((scaled + rounding) / Math.Max(currentQuantizer, 1));
     }

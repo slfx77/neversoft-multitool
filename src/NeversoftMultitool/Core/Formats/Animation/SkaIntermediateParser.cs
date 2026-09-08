@@ -38,7 +38,9 @@ internal static class SkaIntermediateParser
     internal static bool IsIntermediateSka(ReadOnlySpan<byte> data)
     {
         if (data.Length < HeaderSize + EmbeddedSkeletonHeaderSize)
+        {
             return false;
+        }
 
         try
         {
@@ -53,7 +55,9 @@ internal static class SkaIntermediateParser
     internal static SkaProbeResult? TryProbe(ReadOnlySpan<byte> data)
     {
         if (!IsIntermediateSka(data))
+        {
             return null;
+        }
 
         var duration = BinaryPrimitives.ReadSingleLittleEndian(data[8..]);
         var boneCount = BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
@@ -91,8 +95,11 @@ internal static class SkaIntermediateParser
             {
                 var frame = BinaryPrimitives.ReadUInt32LittleEndian(data[qOffset..]);
                 if (key > 0 && frame <= previousFrame)
+                {
                     throw new InvalidDataException(
                         $"SKA intermediate: bone {bone} rotation frame {frame} is not greater than {previousFrame}");
+                }
+
                 ValidateDurationFrame(frame, layout.Duration, bone, key, "rotation");
 
                 var qx = BinaryPrimitives.ReadSingleLittleEndian(data[(qOffset + 4)..]);
@@ -109,9 +116,11 @@ internal static class SkaIntermediateParser
                 var normSquared = (double)qx * qx + (double)qy * qy +
                                   (double)qz * qz + (double)qw * qw;
                 if (Math.Abs(normSquared - 1d) > MaxQuaternionNormSquaredError)
+                {
                     throw new InvalidDataException(
                         $"SKA intermediate: bone {bone} rotation key {key} has " +
                         $"non-unit squared length {normSquared:R}");
+                }
 
                 // QuatVecToMatrix consumes the conjugate throughout the THUG
                 // animation/skeleton path; keep the ordinary SKA IR convention.
@@ -130,16 +139,21 @@ internal static class SkaIntermediateParser
             {
                 var frame = BinaryPrimitives.ReadUInt32LittleEndian(data[tOffset..]);
                 if (key > 0 && frame <= previousFrame)
+                {
                     throw new InvalidDataException(
                         $"SKA intermediate: bone {bone} translation frame {frame} is not greater than {previousFrame}");
+                }
+
                 ValidateDurationFrame(frame, layout.Duration, bone, key, "translation");
 
                 var x = BinaryPrimitives.ReadSingleLittleEndian(data[(tOffset + 4)..]);
                 var y = BinaryPrimitives.ReadSingleLittleEndian(data[(tOffset + 8)..]);
                 var z = BinaryPrimitives.ReadSingleLittleEndian(data[(tOffset + 12)..]);
                 if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+                {
                     throw new InvalidDataException(
                         $"SKA intermediate: bone {bone} translation key {key} is non-finite");
+                }
 
                 tKeys[key] = new SkaTranslationKey(frame / FramesPerSecond, new Vector3(x, y, z));
                 tFrameValues[key] = frame;
@@ -160,9 +174,11 @@ internal static class SkaIntermediateParser
         }
 
         if (qOffset != layout.TranslationCountsOffset || tOffset != data.Length)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: parser ended at Q=0x{qOffset:X}, T=0x{tOffset:X}; " +
                 $"expected Q=0x{layout.TranslationCountsOffset:X}, EOF=0x{data.Length:X}");
+        }
 
         return new SkaAnimation
         {
@@ -186,47 +202,69 @@ internal static class SkaIntermediateParser
     private static Layout ReadLayout(ReadOnlySpan<byte> data)
     {
         if (data.Length < HeaderSize + EmbeddedSkeletonHeaderSize)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: file is {data.Length} bytes, smaller than the 40-byte fixed prefix");
+        }
 
         var version = BinaryPrimitives.ReadUInt32LittleEndian(data);
         if (version is not (2 or 3))
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: version {version} is not supported (expected 2 or 3)");
+        }
 
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         if ((flags & SkaFile.FlagIntermediate) == 0)
+        {
             throw new InvalidDataException("SKA intermediate: INTERMEDIATE flag is not set");
+        }
+
         if ((flags & ~KnownFlagsMask) != 0)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: flags 0x{flags:X8} contain unsupported bits 0x{flags & ~KnownFlagsMask:X8}");
+        }
+
         if ((flags & SkaFile.FlagCompressedTime) == 0)
+        {
             throw new InvalidDataException(
                 "SKA intermediate: timestamp unit is unproven without COMPRESSEDTIME");
+        }
 
         var duration = BinaryPrimitives.ReadSingleLittleEndian(data[8..]);
         if (!float.IsFinite(duration) || duration < 0f)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: invalid duration {duration}");
+        }
+
         var skeletonChecksum = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
         var boneCount = ReadBoundedCount(data, 16, MaxBones, "bone");
         var qCount = ReadBoundedCount(data, 20, data.Length / RotationRecordSize, "rotation key");
         var tCount = ReadBoundedCount(data, 24, data.Length / TranslationRecordSize, "translation key");
         var customCount = BinaryPrimitives.ReadUInt32LittleEndian(data[28..]);
         if (customCount != 0)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: {customCount} custom keys are present; their authoring grammar is unsupported");
+        }
 
         var embeddedChecksum = BinaryPrimitives.ReadUInt32LittleEndian(data[32..]);
         var embeddedBoneCount = BinaryPrimitives.ReadUInt32LittleEndian(data[36..]);
         if (embeddedChecksum != skeletonChecksum)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: embedded skeleton checksum 0x{embeddedChecksum:X8} " +
                 $"does not match header 0x{skeletonChecksum:X8}");
+        }
+
         if (embeddedBoneCount != (uint)boneCount)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: embedded bone count {embeddedBoneCount} " +
                 $"does not match header {boneCount}");
+        }
 
         long boneNamesOffset = HeaderSize + EmbeddedSkeletonHeaderSize;
         var parentNamesOffset = boneNamesOffset + checked(4L * boneCount);
@@ -237,8 +275,10 @@ internal static class SkaIntermediateParser
         var tDataOffset = tCountsOffset + checked(4L * boneCount);
         var endOffset = tDataOffset + checked((long)TranslationRecordSize * tCount);
         if (endOffset > data.Length)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: declared streams end at 0x{endOffset:X}, past file length 0x{data.Length:X}");
+        }
 
         if (endOffset != data.Length)
         {
@@ -270,11 +310,16 @@ internal static class SkaIntermediateParser
         {
             var name = boneNames[bone];
             if (name == 0)
+            {
                 throw new InvalidDataException(
                     $"SKA intermediate: bone {bone} has a zero name checksum");
+            }
+
             if (!allNames.Add(name))
+            {
                 throw new InvalidDataException(
                     $"SKA intermediate: bone {bone} repeats name checksum 0x{name:X8}");
+            }
         }
 
         var earlierNames = new HashSet<uint>(layout.BoneCount);
@@ -297,19 +342,26 @@ internal static class SkaIntermediateParser
         }
 
         if (rootCount != 1)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: embedded skeleton has {rootCount} roots (expected exactly one)");
+        }
 
         for (var bone = 0; bone < boneNames.Length; bone++)
         {
             var flip = BinaryPrimitives.ReadUInt32LittleEndian(
                 data[(layout.FlipNamesOffset + bone * 4)..]);
             if (flip != 0 && !allNames.Contains(flip))
+            {
                 throw new InvalidDataException(
                     $"SKA intermediate: bone {bone} flip 0x{flip:X8} is not a listed bone");
+            }
+
             if (flip == boneNames[bone])
+            {
                 throw new InvalidDataException(
                     $"SKA intermediate: bone {bone} refers to itself as its flip");
+            }
         }
     }
 
@@ -318,10 +370,16 @@ internal static class SkaIntermediateParser
     {
         var raw = BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
         if (raw > int.MaxValue || raw > (uint)maximum)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: {label} count {raw} exceeds bound {maximum}");
+        }
+
         if (label == "bone" && raw == 0)
+        {
             throw new InvalidDataException("SKA intermediate: bone count is zero");
+        }
+
         return (int)raw;
     }
 
@@ -329,7 +387,10 @@ internal static class SkaIntermediateParser
     {
         var values = new uint[count];
         for (var i = 0; i < count; i++)
+        {
             values[i] = BinaryPrimitives.ReadUInt32LittleEndian(data[(offset + i * 4)..]);
+        }
+
         return values;
     }
 
@@ -342,15 +403,21 @@ internal static class SkaIntermediateParser
         {
             var raw = BinaryPrimitives.ReadUInt32LittleEndian(data[(offset + i * 4)..]);
             if (raw > int.MaxValue)
+            {
                 throw new InvalidDataException(
                     $"SKA intermediate: bone {i} {label} count {raw} exceeds Int32");
+            }
+
             values[i] = (int)raw;
             total = checked(total + raw);
         }
 
         if (total != expectedTotal)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: per-bone {label} counts sum to {total}, header declares {expectedTotal}");
+        }
+
         return values;
     }
 
@@ -359,10 +426,15 @@ internal static class SkaIntermediateParser
     {
         long total = 0;
         for (var i = 0; i < count; i++)
+        {
             total = checked(total + BinaryPrimitives.ReadUInt32LittleEndian(data[(offset + i * 4)..]));
+        }
+
         if (total != expectedTotal)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: per-bone {label} counts sum to {total}, header declares {expectedTotal}");
+        }
     }
 
     private static void ValidateDurationFrame(
@@ -370,9 +442,11 @@ internal static class SkaIntermediateParser
     {
         var finalFrame = (double)duration * FramesPerSecond;
         if (frame > finalFrame + MaxDurationFrameRoundingError)
+        {
             throw new InvalidDataException(
                 $"SKA intermediate: bone {bone} {label} key {key} frame {frame} " +
                 $"exceeds duration endpoint {finalFrame:R}");
+        }
     }
 
     private readonly record struct Layout(

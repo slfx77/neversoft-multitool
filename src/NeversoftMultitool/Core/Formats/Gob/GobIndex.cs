@@ -69,9 +69,14 @@ public sealed class GobIndex
     {
         gobLength = -1;
         if (header.Length < HeaderSize)
+        {
             return -1;
+        }
+
         if (BinaryPrimitives.ReadUInt32BigEndian(header) != Magic)
+        {
             return -1;
+        }
 
         gobLength = BinaryPrimitives.ReadUInt32BigEndian(header[4..]);
         long chunkCount = BinaryPrimitives.ReadUInt32BigEndian(header[8..]);
@@ -97,10 +102,15 @@ public sealed class GobIndex
     {
         var expected = GetExpectedIndexLength(data, out var gobLength);
         if (expected < 0)
+        {
             throw new InvalidDataException("Not a GOB index (.gfc): magic 0x00008008 not found.");
+        }
+
         if (expected != data.Length)
+        {
             throw new InvalidDataException(
                 $"GOB index length mismatch: header describes {expected} bytes, file is {data.Length}.");
+        }
 
         var chunkCount = (int)BinaryPrimitives.ReadUInt32BigEndian(data[8..]);
         var fileCount = (int)BinaryPrimitives.ReadUInt32BigEndian(data[12..]);
@@ -108,8 +118,10 @@ public sealed class GobIndex
         // A chain terminator that is also a valid index would make the format
         // ambiguous. No shipped cart comes close (18,540 chunks is the maximum).
         if (chunkCount > ChainEnd)
+        {
             throw new InvalidDataException(
                 $"GOB index declares {chunkCount} chunks, which collides with the 0x7FFF chain terminator.");
+        }
 
         var checksumBase = HeaderSize + chunkCount * ChunkRecordSize;
         var fileBase = checksumBase + chunkCount * 4;
@@ -127,17 +139,28 @@ public sealed class GobIndex
             var reserved2 = BinaryPrimitives.ReadUInt16BigEndian(record[14..]);
 
             if (reserved0 != 0 || reserved1 != 0 || reserved2 != 0)
+            {
                 throw new InvalidDataException(
                     $"GOB chunk {i}: reserved fields are not zero ({reserved0}, {reserved1}, {reserved2}).");
+            }
+
             if (!GobCodec.IsKnownCodec(codec))
+            {
                 throw new InvalidDataException(
                     $"GOB chunk {i}: unknown codec 0x{codec:X2}; only '0' (stored) and 'z' (zlib) are known.");
+            }
+
             if (offset + (long)storedSize > gobLength)
+            {
                 throw new InvalidDataException(
                     $"GOB chunk {i}: range [{offset}, {offset + (long)storedSize}) runs past the " +
                     $"{gobLength}-byte data file.");
+            }
+
             if (next != ChainEnd && next >= chunkCount)
+            {
                 throw new InvalidDataException($"GOB chunk {i}: next-chunk index {next} is out of range.");
+            }
 
             chunks[i] = new GobChunk(
                 storedSize, offset, next, codec,
@@ -150,7 +173,10 @@ public sealed class GobIndex
             var record = data.Slice(fileBase + i * FileRecordSize, FileRecordSize);
             var first = BinaryPrimitives.ReadUInt32BigEndian(record[8..]);
             if (first != NoChunk && first >= (uint)chunkCount)
+            {
                 throw new InvalidDataException($"GOB file {i}: first-chunk index {first} is out of range.");
+            }
+
             files[i] = new GobFile(
                 BinaryPrimitives.ReadUInt32BigEndian(record),
                 BinaryPrimitives.ReadUInt32BigEndian(record[4..]),
@@ -176,9 +202,12 @@ public sealed class GobIndex
             while (current != NoChunk)
             {
                 if (owner[current] != -1)
+                {
                     throw new InvalidDataException(
                         $"GOB file {f}: chunk {current} is already owned by file {owner[current]} " +
                         "(a shared chunk or a looping chain).");
+                }
+
                 owner[current] = f;
                 var next = chunks[current].NextChunk;
                 current = next == ChainEnd ? NoChunk : next;

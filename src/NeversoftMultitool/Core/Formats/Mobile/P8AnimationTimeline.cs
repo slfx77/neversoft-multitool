@@ -20,31 +20,56 @@ public sealed record P8AnimationTimeline(
         ArgumentNullException.ThrowIfNull(elapsedMilliseconds);
         token.ThrowIfCancellationRequested();
         if (data.Levels.Count is < 1 or > 5 || data.Clips.Count > 253 || data.ClipReferences.Count > 253)
+        {
             throw Invalid("Source inventory exceeds the supported profile");
+        }
+
         var levels = data.Levels.Where(level => level.Index == levelIndex).ToArray();
         if (levels.Length != 1 || levels[0].Strips.Count is < 1 or > 32)
+        {
             throw Invalid("Selected level is missing or duplicated");
+        }
+
         var strips = levels[0].Strips.Where(strip => strip.Index == stripIndex).ToArray();
         if (strips.Length != 1 || strips[0].Segments.Count > 8192 ||
             (uint)segmentIndex >= strips[0].Segments.Count)
+        {
             throw Invalid("Selected path segment is missing or duplicated");
+        }
+
         var segment = strips[0].Segments[segmentIndex];
         if (segment.Kind < 3)
+        {
             throw Invalid("Select an authored clip; hidden, time-skip and ragdoll records require runtime state");
+        }
+
         var references = data.ClipReferences.Where(reference => reference.Id == segment.Kind).ToArray();
         if (references.Length != 1 || references[0].ClipOffset != segment.ClipOffset)
+        {
             throw Invalid("Selected segment has no exact clip binding");
+        }
+
         var clips = data.Clips.Where(clip => clip.Offset == segment.ClipOffset).ToArray();
         if (clips.Length != 1 || clips[0].Mode is not (0 or 2))
+        {
             throw Invalid("Selected clip has an unverified phase mode");
+        }
+
         Validate(segment, clips[0]);
-        if (elapsedMilliseconds.Count is < 1 or > MaximumSamples) throw Invalid("Select 1–4,096 explicit path times");
+        if (elapsedMilliseconds.Count is < 1 or > MaximumSamples)
+        {
+            throw Invalid("Select 1–4,096 explicit path times");
+        }
+
         var previous = -1;
         foreach (var elapsed in elapsedMilliseconds)
         {
             token.ThrowIfCancellationRequested();
             if (elapsed < previous || elapsed < 0 || elapsed > segment.DurationMilliseconds)
+            {
                 throw Invalid("Elapsed path times must be nondecreasing and within the inclusive selected segment");
+            }
+
             previous = elapsed;
         }
 
@@ -68,13 +93,18 @@ public sealed record P8AnimationTimeline(
             (long)segment.StartMilliseconds + segment.DurationMilliseconds != segment.EndMilliseconds ||
             new[] { segment.StartX, segment.StartY, segment.EndX, segment.EndY }.Any(v =>
                 Math.Abs((long)v) > 1_000_000))
+        {
             throw Invalid("Selected source timing, flags or coordinates exceed the supported bounds");
+        }
+
         if (clip.DurationUnits50Ms is < 1 or > 255 || clip.DefaultDurationMilliseconds != clip.DurationUnits50Ms * 50 ||
             (segment.Flags & 32) != 0 != segment.DurationOverrideUnits50Ms.HasValue ||
             segment.DurationOverrideUnits50Ms is < 1 or > 255 ||
             segment.DurationMilliseconds != (segment.DurationOverrideUnits50Ms * 50 ??
                                              clip.DefaultDurationMilliseconds * segment.Repetitions))
+        {
             throw Invalid("Selected duration disagrees with its native clip or override");
+        }
     }
 
     private static P8AnimationSample Sample(P8PosePathSegment segment, int mode, int elapsed, int order)

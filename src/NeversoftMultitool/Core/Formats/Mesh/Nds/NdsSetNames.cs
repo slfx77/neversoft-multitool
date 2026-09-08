@@ -49,7 +49,9 @@ public static class NdsSetNames
         ArgumentNullException.ThrowIfNull(regions);
         ArgumentNullException.ThrowIfNull(setIds);
         if (setIds.Count == 0)
+        {
             return new Dictionary<uint, string>();
+        }
 
         var wanted = setIds as HashSet<uint> ?? [.. setIds];
         var found = new Dictionary<uint, string>();
@@ -61,14 +63,20 @@ public static class NdsSetNames
             {
                 var hash = Hash(candidate);
                 if (!wanted.Contains(hash))
+                {
                     continue;
+                }
+
                 if (found.TryGetValue(hash, out var existing))
                 {
                     // Two different strings hashing to one set id would mean the
                     // name is a guess. It never happens in the shipped carts, and
                     // if it ever did the honest answer is no name at all.
                     if (!string.Equals(existing, candidate, StringComparison.Ordinal))
+                    {
                         ambiguous.Add(hash);
+                    }
+
                     continue;
                 }
 
@@ -77,7 +85,10 @@ public static class NdsSetNames
         }
 
         foreach (var id in ambiguous)
+        {
             found.Remove(id);
+        }
+
         return found;
     }
 
@@ -145,7 +156,10 @@ public static class NdsSetNames
         ArgumentNullException.ThrowIfNull(name);
         var stem = new StringBuilder(name.Length);
         foreach (var c in name)
+        {
             stem.Append(char.IsLetterOrDigit(c) || c is '_' or '-' ? c : '_');
+        }
+
         return stem.ToString();
     }
 
@@ -164,7 +178,10 @@ public static class NdsSetNames
             if (ok)
             {
                 if (start < 0)
+                {
                     start = i;
+                }
+
                 continue;
             }
 

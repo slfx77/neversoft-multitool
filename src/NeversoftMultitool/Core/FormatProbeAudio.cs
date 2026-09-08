@@ -11,25 +11,36 @@ internal static class FormatProbeAudio
     public static FormatProbe.FormatProbeResult Probe(string filePath)
     {
         if (ZodiacSoundBank.HasSupportedFileName(filePath))
+        {
             return ZodiacSoundBank.Probe(filePath) is { } bank
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "Zodiac SFX",
                     $"{bank.Entries.Count} sound slots, {bank.DistinctStreamCount} distinct streams")
                 : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "Zodiac SFX",
                     "Invalid or truncated Zodiac sound bank");
+        }
+
         if (MobileAudioFormatSupport.NeedsContentProbe(filePath) &&
             MobileAudioFormatSupport.Probe(filePath) is { } mobile)
+        {
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
                 $"{mobile.Format} Audio", $"{mobile.Channels} ch, {mobile.SampleRate} Hz, {mobile.DurationSeconds:F2} s"
                                           + (mobile.RecoveryNote == null ? "" : $"; {mobile.RecoveryNote}"));
+        }
 
         if (LatePlatformAudio.HasSupportedFileName(filePath))
+        {
             return ProbeLatePlatformFile(filePath);
+        }
 
         if (ThawXmaBank.HasSupportedFileName(filePath))
+        {
             return ProbeThawXmaFile(filePath);
+        }
 
         if (Fsb3AudioBank.HasSupportedFileName(filePath))
+        {
             return ProbeFsb3File(filePath);
+        }
 
         var ext = Path.GetExtension(filePath).ToLowerInvariant();
         return ext switch
@@ -75,8 +86,11 @@ internal static class FormatProbeAudio
             // is absent; unrelated Dreamcast timelines must not be admitted.
             var data = File.ReadAllBytes(filePath);
             if (!SeqFile.IsSeq(data))
+            {
                 return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported,
                     formatName, "Not a PSY-Q SEQ (pQES) song");
+            }
+
             return SeqFile.Parse(data) != null
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, formatName)
                 : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported,
@@ -200,10 +214,14 @@ internal static class FormatProbeAudio
     private static FormatProbe.FormatProbeResult ProbeAdxFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadHeader(filePath, AdxHeaderSize, out var header, out var bytesRead))
+        {
             return HeaderReadFailure();
+        }
 
         if (bytesRead < AdxHeaderSize)
+        {
             return FileTooSmall();
+        }
 
         if (header[0] == 0x80 && header[1] == 0x00)
         {
@@ -314,8 +332,10 @@ internal static class FormatProbeAudio
     private static FormatProbe.FormatProbeResult ProbeAt3File(string filePath)
     {
         if (!BinaryProbeReader.TryReadHeader(filePath, 12, out var header, out var bytesRead) || bytesRead < 12)
+        {
             return new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported, "ATRAC3 Audio", "File too small");
+        }
 
         return At3Decoder.IsAt3(header)
             ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "ATRAC3 Audio")

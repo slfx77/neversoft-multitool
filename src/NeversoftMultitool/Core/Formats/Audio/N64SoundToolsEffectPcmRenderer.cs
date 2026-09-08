@@ -50,7 +50,9 @@ public static class N64SoundToolsEffectPcmRenderer
         var plan = CreatePlan(playback, decodedMono.Length);
         var interleavedLength = checked(plan.OutputSampleFrameCount * 2L);
         if (interleavedLength > Array.MaxLength)
+        {
             throw new InvalidDataException("rendered N64 effect exceeds the runtime PCM array limit");
+        }
 
         var interleaved = new short[(int)interleavedLength];
         var updates = timeline.ControlUpdates;
@@ -58,7 +60,9 @@ public static class N64SoundToolsEffectPcmRenderer
         for (var outputFrame = 0; outputFrame < plan.OutputSampleFrameCount; outputFrame++)
         {
             if ((outputFrame & 0xFFF) == 0)
+            {
                 cancellationToken.ThrowIfCancellationRequested();
+            }
 
             var nativeMixerTime = (double)outputFrame * playback.MixerOutputRateHz /
                                   playback.NearestWavRateHz;
@@ -120,10 +124,16 @@ public static class N64SoundToolsEffectPcmRenderer
             N64SoundToolsFxContinuationResolver.InfiniteRepeatClassification)
         {
             if (timeline.RepeatMixerSampleCount is not { } repeatSamples)
+            {
                 throw new InvalidDataException("classified BFX repeat has no resolved cycle length");
+            }
+
             outputFrames = MixerSamplesToOutputFramesCeiling(repeatSamples, playback);
             if (outputFrames <= 0)
+            {
                 throw new InvalidDataException("classified BFX repeat resolves an empty output cycle");
+            }
+
             outputLoop = new N64SoundToolsRenderedLoop(
                 0,
                 checked((int)outputFrames),
@@ -134,7 +144,10 @@ public static class N64SoundToolsEffectPcmRenderer
                  N64SoundToolsFxInitialEventResolver.FiniteLengthMode)
         {
             if (timeline.StopMixerSampleOffset is not { } stopSamples)
+            {
                 throw new InvalidDataException("finite BFX event has no resolved stop boundary");
+            }
+
             var stopFrames = MixerSamplesToOutputFramesCeiling(stopSamples, playback);
             outputFrames = storedLoop == null
                 ? Math.Min(decodedSampleFrameCount, stopFrames)
@@ -149,7 +162,10 @@ public static class N64SoundToolsEffectPcmRenderer
         else
         {
             if (timeline.SettledMixerSampleOffset is not { } settledSamples)
+            {
                 throw new InvalidDataException("indefinite looped BFX event has no settled control boundary");
+            }
+
             var stableOutputFrame = MixerSamplesToOutputFramesCeiling(settledSamples, playback);
             var sourceLoopStart = checked((int)storedLoop.Start);
             var sourceLoopEnd = checked((int)storedLoop.End);
@@ -179,7 +195,9 @@ public static class N64SoundToolsEffectPcmRenderer
         }
 
         if (outputFrames > int.MaxValue)
+        {
             throw new InvalidDataException("rendered N64 effect sample-frame count exceeds signed range");
+        }
 
         return new N64SoundToolsEffectRenderPlan(
             checked((int)outputFrames),
@@ -202,11 +220,16 @@ public static class N64SoundToolsEffectPcmRenderer
         N64SoundToolsAdpcmLoop? storedLoop)
     {
         if (storedLoop == null)
+        {
             return outputFrame < decodedSampleFrameCount ? outputFrame : -1;
+        }
 
         var loopEnd = checked((int)storedLoop.End);
         if (outputFrame < loopEnd)
+        {
             return outputFrame;
+        }
+
         var loopStart = checked((int)storedLoop.Start);
         var loopLength = checked(loopEnd - loopStart);
         return checked(loopStart + (outputFrame - loopEnd) % loopLength);
@@ -224,7 +247,10 @@ public static class N64SoundToolsEffectPcmRenderer
     private static long DivideCeiling(long numerator, long denominator)
     {
         if (numerator < 0 || denominator <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(numerator));
+        }
+
         return numerator == 0 ? 0 : checked((numerator - 1) / denominator + 1);
     }
 
@@ -233,7 +259,10 @@ public static class N64SoundToolsEffectPcmRenderer
         int decodedSampleFrameCount)
     {
         if (storedLoop == null)
+        {
             return;
+        }
+
         if (storedLoop.Start >= storedLoop.End || storedLoop.End > decodedSampleFrameCount)
         {
             throw new InvalidDataException(

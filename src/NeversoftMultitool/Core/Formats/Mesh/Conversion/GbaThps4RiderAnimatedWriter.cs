@@ -59,11 +59,15 @@ internal static class GbaThps4RiderAnimatedWriter
         Func<int, Vector3[]>? poseReader = null, IReadOnlyList<GbaThps4RiderModel.Face>? selectedFaces = null)
     {
         if (!float.IsFinite(ticksPerSecond) || ticksPerSecond <= 0)
+        {
             return false;
+        }
 
         var clips = GbaThps4RiderModel.ReadClips(model);
         if (clipIndex < 0 || clipIndex >= clips.Count || clips[clipIndex].TickCount == 0)
+        {
             return false;
+        }
 
         var ticks = GbaThps4RiderModel.ClipFrames(model, clips[clipIndex]);
         var basePose = poseReader?.Invoke(0) ?? GbaThps4RiderGeometryWriter.PoseOf(model, 0);
@@ -87,7 +91,10 @@ internal static class GbaThps4RiderAnimatedWriter
             }
 
             if (!moved)
+            {
                 continue;
+            }
+
             var key = string.Join(';', delta.Select(static d => $"{d.X},{d.Y},{d.Z}"));
             if (!targetOfPose.TryGetValue(key, out var target))
             {
@@ -107,7 +114,9 @@ internal static class GbaThps4RiderAnimatedWriter
 
         // A clip that never leaves the base pose has no motion to express.
         if (frames.Count == 0)
+        {
             return true;
+        }
 
         var times = new float[ticks.Length];
         var weights = new float[ticks.Length * frames.Count];
@@ -115,7 +124,9 @@ internal static class GbaThps4RiderAnimatedWriter
         {
             times[tick] = tick / ticksPerSecond;
             if (targetOfFrame.TryGetValue(ticks[tick], out var target))
+            {
                 weights[tick * frames.Count + target] = 1f;
+            }
         }
 
         document.Animations.Add(new ModelAnimation

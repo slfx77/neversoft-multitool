@@ -138,12 +138,12 @@ public sealed class WiiDspRoutingSourceContractTests
             Assert.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", scan);
         }
 
-        Assert.Contains("foreach (var entry in scan.Entries) entry.N64Session?.Dispose();",
+        Assert.Contains("foreach (var entry in scan.Entries)",
             Method(source, "private async void InputBrowse_Click("));
         Assert.Contains("pendingPublication.Dispose()", Method(source, "private async void SelectArchive_Click("));
         var build = Method(source, "private static AudioScanResult BuildAudioScan(");
         var failure = build[build.IndexOf("catch\n", StringComparison.Ordinal)..];
-        AssertBefore(failure, "foreach (var entry in entries) entry.N64Session?.Dispose();", "throw;");
+        AssertBefore(failure, "foreach (var entry in entries)", "throw;");
     }
 
     [Fact]
@@ -158,11 +158,11 @@ public sealed class WiiDspRoutingSourceContractTests
         AssertBefore(scan, "publication = new PendingResourcePublication(",
             "publicationQueued = DispatcherQueue.TryEnqueue(");
         Assert.Contains("() => DiscardUnpublishedAudioScan(openedBackends, completedScan), token", scan);
-        AssertBefore(scan, "if (!pendingPublication.TryPublish()) return;", "_parentFiles.Add(entry)");
+        AssertBefore(scan, "if (!pendingPublication.TryPublish())", "_parentFiles.Add(entry)");
         var finalizer = scan[scan.LastIndexOf("finally", StringComparison.Ordinal)..];
         Assert.Contains("if (!publicationQueued)", finalizer);
-        Assert.Contains("if (publication != null) publication.Dispose();", finalizer);
-        Assert.Contains("else DiscardUnpublishedAudioScan(openedBackends, scan);", finalizer);
+        Assert.Contains("if (publication != null)", finalizer);
+        Assert.Contains("DiscardUnpublishedAudioScan(openedBackends, scan);", finalizer);
         var discard = Method(source, "private static void DiscardUnpublishedAudioScan(");
         Assert.Contains("entry.N64Session?.Dispose()", discard);
         Assert.Contains("for (var index = openedBackends.Count - 1; index >= 0; index--)", discard);

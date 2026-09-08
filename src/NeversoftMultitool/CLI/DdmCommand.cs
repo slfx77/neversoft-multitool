@@ -63,12 +63,18 @@ public static class DdmCommand
             var all = parseResult.GetValue(allOption);
             var psx = parseResult.GetValue(psxOption);
             if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
+            {
                 return Task.FromResult(1);
+            }
+
             var blenderHelper = parseResult.GetValue(blenderHelperOption);
 
             if (all)
+            {
                 return Task.FromResult(ExecuteAll(
                     input, output, textures, verbose, ddx, psx, format, blenderHelper, cancellationToken));
+            }
+
             return Task.FromResult(Execute(input, output, textures, verbose, ddx, psx, format, blenderHelper,
                 cancellationToken));
         });
@@ -132,9 +138,13 @@ public static class DdmCommand
                 cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (exitCode == 0)
+            {
                 totalConverted++;
+            }
             else
+            {
                 totalErrors++;
+            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -266,15 +276,19 @@ public static class DdmCommand
                 totalTriangles += result.Triangles;
                 converted++;
                 if (verbose)
+                {
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(name)}: [green]{result.Triangles:N0} triangles[/]");
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failed++;
                 if (verbose)
+                {
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(name)}: [red]error: {ex.Message.EscapeMarkup()}[/]");
+                }
             }
         }
 
@@ -299,15 +313,19 @@ public static class DdmCommand
                 totalTriangles += result.Triangles;
                 converted++;
                 if (verbose)
+                {
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(name)}: [green]{result.Triangles:N0} triangles[/]");
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failed++;
                 if (verbose)
+                {
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(name)}: [red]error: {ex.Message.EscapeMarkup()}[/]");
+                }
             }
         }
 
@@ -324,7 +342,9 @@ public static class DdmCommand
     private static void EnsureOutputWritten(MeshExportResult result)
     {
         if (result.OutputPaths.Count == 0)
+        {
             throw new InvalidDataException("DDM contained no exportable geometry");
+        }
     }
 
     /// <summary>
@@ -334,7 +354,10 @@ public static class DdmCommand
         string searchPattern, string siblingName)
     {
         if (!string.IsNullOrEmpty(explicitPath))
+        {
             return explicitPath;
+        }
+
         var files = Directory.GetFiles(input, searchPattern,
             new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive });
         return files.Length > 0 ? input : ResolveSiblingDirectory(input, siblingName);
@@ -353,7 +376,9 @@ public static class DdmCommand
         var objectStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         if (string.IsNullOrEmpty(psxPath))
+        {
             return (placedLevels, objectStems);
+        }
 
         foreach (var ddmFile in allDdmFiles)
         {
@@ -367,7 +392,9 @@ public static class DdmCommand
 
             var psx = FindCompanionFile(psxPath, stem, ".psx");
             if (psx != null)
+            {
                 placedLevels[ddmFile] = psx;
+            }
         }
 
         return (placedLevels, objectStems);
@@ -376,7 +403,11 @@ public static class DdmCommand
     private static string? ResolveSiblingDirectory(string inputDir, string siblingName)
     {
         var parent = Path.GetDirectoryName(inputDir);
-        if (string.IsNullOrEmpty(parent)) return null;
+        if (string.IsNullOrEmpty(parent))
+        {
+            return null;
+        }
+
         var sibling = Path.Combine(parent, siblingName);
         return Directory.Exists(sibling) ? sibling : null;
     }
@@ -384,12 +415,16 @@ public static class DdmCommand
     private static string? FindCompanionFile(string directory, string stem, string extension)
     {
         if (File.Exists(directory))
+        {
             return Path.GetExtension(directory).Equals(extension, StringComparison.OrdinalIgnoreCase)
                 ? directory
                 : null;
+        }
 
         if (!Directory.Exists(directory))
+        {
             return null;
+        }
 
         var files = Directory.GetFiles(directory, stem + extension,
             new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive });

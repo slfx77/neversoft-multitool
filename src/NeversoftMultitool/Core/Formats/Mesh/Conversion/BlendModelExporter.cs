@@ -64,7 +64,10 @@ public sealed class BlendModelExporter : IModelExporter
 
     private static bool IsNonEmptyRegularFile(string path)
     {
-        if (!File.Exists(path)) return false;
+        if (!File.Exists(path))
+        {
+            return false;
+        }
 
         var attributes = File.GetAttributes(path);
         return (attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0
@@ -101,7 +104,9 @@ public sealed class BlendModelExporter : IModelExporter
         process.StartInfo.ArgumentList.Add("--stdin-zip");
 
         if (!process.Start())
+        {
             throw new InvalidOperationException("Failed to start Blender export helper.");
+        }
 
         using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
@@ -144,7 +149,9 @@ public sealed class BlendModelExporter : IModelExporter
         try
         {
             if (!process.HasExited)
+            {
                 process.Kill(true);
+            }
         }
         catch
         {

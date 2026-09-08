@@ -61,7 +61,9 @@ public static class DdmHashLookup
         {
             var hash = psxFile.MeshNameHashes[meshIdx];
             if (!ddmByHash.TryGetValue(hash, out var ddmIndices))
+            {
                 continue;
+            }
 
             hashOccurrences.TryGetValue(hash, out var occurrence);
             var ddmListIndex = Math.Min(occurrence, ddmIndices.Count - 1);

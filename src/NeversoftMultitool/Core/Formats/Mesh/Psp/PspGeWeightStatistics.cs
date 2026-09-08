@@ -74,7 +74,9 @@ public readonly record struct PspGeWeightStatistics
         ReadOnlySpan<int> positiveCounts)
     {
         if (declaredWidths.Length != 8 || positiveCounts.Length != 8)
+        {
             throw new ArgumentException("PSP weight histograms must contain eight buckets");
+        }
 
         return new PspGeWeightStatistics
         {

@@ -75,7 +75,9 @@ internal static class N64BundleNameResolver
         for (var i = 0; i < bundles.Count; i++)
         {
             if (N64BundleNames.TryReadShellIdentity(bundles[i].Shell) is not { } identity)
+            {
                 continue;
+            }
 
             identities[i] = new ContentIdentity(identity.Key, identity.Candidates);
             content[i] = N64BundleNames.TryResolve(identity.Key);
@@ -90,14 +92,20 @@ internal static class N64BundleNameResolver
         foreach (var set in fileSets)
         {
             if (!set.HasFamily)
+            {
                 continue;
+            }
 
             var assignment = TryAlign(bundles, content, set.Family);
             if (assignment == null)
+            {
                 continue;
+            }
 
             foreach (var (slot, name) in assignment)
+            {
                 resolved[slot] = name;
+            }
         }
 
         // The boot table STATES the mapping, so it overrides both inferences.
@@ -110,18 +118,24 @@ internal static class N64BundleNameResolver
         for (var i = 0; i < bundles.Count; i++)
         {
             if (content[i] is { } name)
+            {
                 resolved.TryAdd(bundles[i].Slot, name);
+            }
         }
 
         var currentNames = new string?[bundles.Count];
         for (var i = 0; i < bundles.Count; i++)
+        {
             resolved.TryGetValue(bundles[i].Slot, out currentNames[i]);
+        }
 
         var outsiderNames = fileSets
             .SelectMany(static set => set.Outsiders)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var (index, name) in SelectUniqueOutsiderNames(identities, currentNames, outsiderNames))
+        {
             resolved.Add(bundles[index].Slot, name);
+        }
 
         return resolved;
     }
@@ -139,12 +153,16 @@ internal static class N64BundleNameResolver
     {
         var table = N64BundleNameTable.Resolve(boot);
         if (table.Count == 0)
+        {
             return;
+        }
 
         foreach (var bundle in bundles)
         {
             if (int.TryParse(bundle.Slot, out var slot) && table.TryGetValue(slot, out var name))
+            {
                 resolved[bundle.Slot] = name;
+            }
         }
     }
 
@@ -159,7 +177,9 @@ internal static class N64BundleNameResolver
         IReadOnlySet<string> outsiderNames)
     {
         if (identities.Count != currentNames.Count)
+        {
             throw new ArgumentException("Identity and current-name arrays must have equal length");
+        }
 
         var usedNames = currentNames
             .OfType<string>()
@@ -179,7 +199,9 @@ internal static class N64BundleNameResolver
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             if (matches.Length == 1)
+            {
                 proposals.Add((index, matches[0]));
+            }
         }
 
         // A literal which still fits two different content keys does not say
@@ -220,19 +242,27 @@ internal static class N64BundleNameResolver
         for (var anchorSlot = 0; anchorSlot < bundles.Count; anchorSlot++)
         {
             if (content[anchorSlot] is not { } anchorName)
+            {
                 continue;
+            }
 
             for (var position = 0; position < family.Count; position++)
             {
                 if (!string.Equals(family[position], anchorName, StringComparison.OrdinalIgnoreCase))
+                {
                     continue;
+                }
 
                 var start = anchorSlot - position;
                 if (start < 0 || start + family.Count > bundles.Count)
+                {
                     continue;
+                }
 
                 if (TryPlace(bundles, content, family, start) is { } placement)
+                {
                     return placement;
+                }
             }
         }
 

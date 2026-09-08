@@ -5,7 +5,9 @@ internal sealed partial class Ps2GsVram
     public void WritePixel(uint dbp, uint dbw, uint dpsm, int x, int y, byte r, byte g, byte b, byte a, uint fbmsk = 0)
     {
         if (x < 0 || y < 0)
+        {
             return;
+        }
 
         switch (dpsm)
         {
@@ -13,41 +15,53 @@ internal sealed partial class Ps2GsVram
             {
                 var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
                 if (addr < VramWords)
-                    _vram[addr] = ApplyMask(
+                    {
+                        _vram[addr] = ApplyMask(
                         _vram[addr],
                         r | ((uint)g << 8) | ((uint)b << 16) | ((uint)a << 24),
                         fbmsk);
-                break;
+                    }
+
+                    break;
             }
             case PSMZ32:
             {
                 var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
                 if (addr < VramWords)
-                    _vram[addr] = ApplyMask(
+                    {
+                        _vram[addr] = ApplyMask(
                         _vram[addr],
                         r | ((uint)g << 8) | ((uint)b << 16) | ((uint)a << 24),
                         fbmsk);
-                break;
+                    }
+
+                    break;
             }
             case 0x01: // PSMCT24 uses PSMCT32 addressing with ignored alpha bits.
             {
                 var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
                 if (addr < VramWords)
-                    _vram[addr] = ApplyMask(
+                    {
+                        _vram[addr] = ApplyMask(
                         _vram[addr],
                         r | ((uint)g << 8) | ((uint)b << 16),
                         fbmsk | 0xFF000000u);
-                break;
+                    }
+
+                    break;
             }
             case PSMZ24:
             {
                 var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
                 if (addr < VramWords)
-                    _vram[addr] = ApplyMask(
+                    {
+                        _vram[addr] = ApplyMask(
                         _vram[addr],
                         r | ((uint)g << 8) | ((uint)b << 16),
                         fbmsk | 0xFF000000u);
-                break;
+                    }
+
+                    break;
             }
             case PSMCT16:
             {
@@ -79,7 +93,9 @@ internal sealed partial class Ps2GsVram
     private void WritePsmct16Word(int wordAddr, int half, byte r, byte g, byte b, byte a, uint fbmsk)
     {
         if (wordAddr >= VramWords)
+        {
             return;
+        }
 
         var pixel = (uint)((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10) | (a >= 128 ? 0x8000 : 0));
         WriteRawHalfword(wordAddr, half, pixel, fbmsk);
@@ -95,22 +111,30 @@ internal sealed partial class Ps2GsVram
     private void WriteRawHalfword(int wordAddr, int half, uint halfword, uint fbmsk)
     {
         if (wordAddr >= VramWords)
+        {
             return;
+        }
 
         halfword &= 0xFFFFu;
         var mask = fbmsk & 0xFFFFu;
         if (half == 0)
+        {
             _vram[wordAddr] = (_vram[wordAddr] & 0xFFFF0000) |
                               ApplyMask(_vram[wordAddr] & 0xFFFFu, halfword, mask);
+        }
         else
+        {
             _vram[wordAddr] = (_vram[wordAddr] & 0x0000FFFF) |
                               (ApplyMask((_vram[wordAddr] >> 16) & 0xFFFFu, halfword, mask) << 16);
+        }
     }
 
     public (byte R, byte G, byte B, byte A) ReadPixelRgba(uint dbp, uint dbw, uint dpsm, int x, int y, ulong texa = 0)
     {
         if (x < 0 || y < 0)
+        {
             return (0, 0, 0, 0);
+        }
 
         switch (dpsm)
         {
@@ -167,9 +191,14 @@ internal sealed partial class Ps2GsVram
         var pixel = half == 0 ? (ushort)(word & 0xFFFF) : (ushort)(word >> 16);
         byte alphaByte;
         if (texa != 0)
+        {
             alphaByte = Ps2TexPixelDecoder.ExpandTexaAlpha(pixel, texa);
+        }
         else
+        {
             alphaByte = (pixel & 0x8000) != 0 ? (byte)255 : (byte)0;
+        }
+
         return (Expand5(pixel & 0x1F), Expand5((pixel >> 5) & 0x1F), Expand5((pixel >> 10) & 0x1F), alphaByte);
     }
 }

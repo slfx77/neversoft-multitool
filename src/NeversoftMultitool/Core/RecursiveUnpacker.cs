@@ -25,13 +25,17 @@ public static class RecursiveUnpacker
         foreach (var file in Directory.EnumerateFiles(rootDir, "*", SearchOption.AllDirectories))
         {
             if (!IsArchiveFile(file))
+            {
                 continue;
+            }
 
             var archiveType = ClassifyArchive(file);
 
             // Skip raw-data files that carry an archive extension but no parseable structure
             if (archiveType.EndsWith("(raw)", StringComparison.Ordinal))
+            {
                 continue;
+            }
 
             results.Add(new ArchiveInfo
             {
@@ -53,7 +57,9 @@ public static class RecursiveUnpacker
     {
         var parentDir = Path.GetDirectoryName(archivePath);
         if (string.IsNullOrEmpty(parentDir))
+        {
             return false;
+        }
 
         var stem = ArchiveNaming.GetExtractionStem(archivePath);
         var extractDir = Path.Combine(parentDir, stem);
@@ -159,9 +165,13 @@ public static class RecursiveUnpacker
         // parser's explicit refusal (the scan already skips them as
         // "PRE3 (raw)", so this path only sees them via direct calls).
         if (CompressedPreArchive.IsCompressedPre(archivePath))
+        {
             CompressedPreArchive.ExtractFiles(archivePath, outputDir, null, ct);
+        }
         else
+        {
             PreArchive.ExtractFiles(archivePath, outputDir, null, ct);
+        }
     }
 
     /// <summary>
@@ -215,7 +225,9 @@ public static class RecursiveUnpacker
                 .ToList();
 
             if (newArchives.Count == 0)
+            {
                 break;
+            }
 
             onPassDiscovered?.Invoke(pass, newArchives);
             allArchives.AddRange(newArchives);

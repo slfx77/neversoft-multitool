@@ -58,11 +58,15 @@ public static class Thps4PcDatAnimationFile
         SkaCompressTable? compressTable = null)
     {
         if (data.Length < 28)
+        {
             throw new InvalidDataException("THPS4 PC SKA: header is truncated");
+        }
 
         var version = BitConverter.ToUInt32(data);
         if (version != 1)
+        {
             throw new InvalidDataException($"THPS4 PC SKA: version {version} is not the expected version 1");
+        }
 
         var flags = BitConverter.ToUInt32(data[4..]);
         if (flags is not (CompressedFlags or CameraFlags or CameraWideCountsFlags or ObjectWideCountsFlags))
@@ -73,11 +77,15 @@ public static class Thps4PcDatAnimationFile
 
         var duration = BitConverter.ToSingle(data[8..]);
         if (!float.IsFinite(duration) || duration < 0f)
+        {
             throw new InvalidDataException($"THPS4 PC SKA: invalid duration {duration}");
+        }
 
         var animation = SkaFile.ParseLegacyExact(data, compressTable);
         if (animation.Version != version || animation.Flags != flags)
+        {
             throw new InvalidDataException("THPS4 PC SKA: parsed header does not match the source header");
+        }
 
         return animation;
     }

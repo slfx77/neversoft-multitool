@@ -66,7 +66,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                 source,
                 source.EntryName,
                 ModelSourceKind.Ps2Geom,
-                TestContext.Current.CancellationToken));
+                cancellationToken: TestContext.Current.CancellationToken));
         });
 
         long ownerObjects = 0;
@@ -154,7 +154,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             canonicalSource,
             canonicalSource.EntryName,
             ModelSourceKind.Ps2Geom,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
 
         using var temp = new TempDirectory();
         var looseScene = Path.Combine(temp.Path, "TR_Sky.geom.ps2");
@@ -166,7 +166,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             looseSource,
             looseSource.EntryName,
             ModelSourceKind.Ps2Geom,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
 
         var customScene = Path.Combine(
             temp.Path, "custom", "DATAP", "levels", "TR", "TR.geom.ps2");
@@ -180,7 +180,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             customSource,
             customSource.EntryName,
             ModelSourceKind.Ps2Geom,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [CorpusFact]
@@ -215,7 +215,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             source,
             source.EntryName,
             ModelSourceKind.Ps2Geom,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
 
         var mutations = new[]
         {
@@ -235,7 +235,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                 source,
                 source.EntryName,
                 ModelSourceKind.Ps2Geom,
-                TestContext.Current.CancellationToken));
+                cancellationToken: TestContext.Current.CancellationToken));
 
             var document = new MeshModelParser().Parse(new MeshImportRequest
             {
@@ -256,7 +256,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                 source,
                 source.EntryName,
                 ModelSourceKind.Ps2Geom,
-                TestContext.Current.CancellationToken));
+                cancellationToken: TestContext.Current.CancellationToken));
             Assert.Equal(before, (
                 document.Materials.Count,
                 document.Meshes.Count,
@@ -298,7 +298,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                 source,
                 source.EntryName,
                 ModelSourceKind.Ps2Geom,
-                TestContext.Current.CancellationToken));
+                cancellationToken: TestContext.Current.CancellationToken));
 
             var parser = new MeshModelParser();
             var plain = Parse(parser, source, false);
@@ -330,7 +330,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                 skySource,
                 skySource.EntryName,
                 ModelSourceKind.Ps2Geom,
-                TestContext.Current.CancellationToken));
+                cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -402,7 +402,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                     source,
                     source.EntryName,
                     ModelSourceKind.Ps2Geom,
-                    TestContext.Current.CancellationToken)));
+                    cancellationToken: TestContext.Current.CancellationToken)));
 
             long ownerObjects = 0;
             long ownerVertices = 0;
@@ -489,7 +489,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             source,
             source.EntryName,
             ModelSourceKind.Ps2Geom,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(before, (
             document.Materials.Count,
             document.Meshes.Count,

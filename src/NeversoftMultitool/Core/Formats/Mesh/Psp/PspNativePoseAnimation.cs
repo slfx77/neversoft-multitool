@@ -42,7 +42,10 @@ internal sealed class PspNativePoseAnimation
     {
         if (animation.Version != 1 || animation.Flags is not (0x06919000 or 0x06919100)
                                    || animation.BoneTracks.Length != skeleton.Bones.Length)
+        {
             throw Invalid("source profile/rig");
+        }
+
         var bones = animation.BoneTracks.Select(track => Track.FromSource(track, false)).ToArray();
         Head? head = null;
         if (parentSkeleton != null || parentAnimation != null)
@@ -51,15 +54,25 @@ internal sealed class PspNativePoseAnimation
                                        || parentAnimation.Version != 1 ||
                                        parentAnimation.Flags is not (0x06919000 or 0x06919100)
                                        || parentSkeleton.Bones.Length != parentAnimation.BoneTracks.Length)
+            {
                 throw Invalid("parent source profile/rig");
+            }
+
             var neck = Array.FindIndex(parentSkeleton.Bones, bone => bone.NameChecksum == 0x5A0E0860);
             var dummy = Array.FindIndex(parentSkeleton.Bones, bone => bone.NameChecksum == 0x9F173EEB);
-            if (neck < 0) throw Invalid("missing parent neck");
+            if (neck < 0)
+            {
+                throw Invalid("missing parent neck");
+            }
+
             var chain = new List<Track>();
             for (var index = neck; index >= 0; index = parentSkeleton.Bones[index].ParentIndex)
             {
                 if (index >= parentAnimation.BoneTracks.Length || chain.Count >= MaximumBones)
+                {
                     throw Invalid("parent hierarchy");
+                }
+
                 chain.Add(Track.FromSource(parentAnimation.BoneTracks[index], false));
             }
 
@@ -76,7 +89,11 @@ internal sealed class PspNativePoseAnimation
 
     internal JsonObject ToJson(IReadOnlyList<int> nodes)
     {
-        if (nodes.Count != BoneCount) throw Invalid("node mapping length");
+        if (nodes.Count != BoneCount)
+        {
+            throw Invalid("node mapping length");
+        }
+
         var json = new JsonObject
         {
             ["version"] = 1, ["clock"] = "remix_segment_float32",
@@ -92,7 +109,11 @@ internal sealed class PspNativePoseAnimation
                 ["chain"] = new JsonArray(head.Chain.Select(track => (JsonNode)track.ToJson()).ToArray()),
                 ["inverseNeck"] = Floats(Elements(head.InverseNeck))
             };
-            if (head.InverseDummy is { } dummy) value["inverseDummy"] = Floats(Elements(dummy));
+            if (head.InverseDummy is { } dummy)
+            {
+                value["inverseDummy"] = Floats(Elements(dummy));
+            }
+
             json["head"] = value;
         }
 
@@ -106,24 +127,41 @@ internal sealed class PspNativePoseAnimation
             if (json is not JsonObject value || value["version"]?.GetValue<int>() != 1
                                              || value["clock"]?.GetValue<string>() != "remix_segment_float32" ||
                                              nodeCount <= 0)
+            {
                 throw Invalid("version/clock");
+            }
+
             var start = Number(value["startTime"]);
             var end = Number(value["endTime"]);
             // Packet ticks are signed integers, but the independent camera
             // window is float seconds and can continue holding their last key.
-            if (start < 0 || end <= start || !float.IsFinite(Mul(end, 60))) throw Invalid("segment range");
+            if (start < 0 || end <= start || !float.IsFinite(Mul(end, 60)))
+            {
+                throw Invalid("segment range");
+            }
+
             nodes = ReadIntegers(value["nodes"], 1, MaximumBones);
             if (nodes.Any(index => index < 0 || index >= nodeCount) || nodes.Distinct().Count() != nodes.Length)
+            {
                 throw Invalid("node mapping");
+            }
+
             var parents = ReadIntegers(value["parents"], nodes.Length, nodes.Length);
             for (var i = 0; i < parents.Length; i++)
             {
                 if (i == 0 ? parents[i] != -1 : parents[i] < 0 || parents[i] >= parents.Length || parents[i] == i)
+                {
                     throw Invalid("single root topology");
+                }
+
                 var parent = i;
                 for (var depth = 0; parent >= 0; depth++, parent = parents[parent])
+                {
                     if (depth >= parents.Length)
+                    {
                         throw Invalid("parent cycle");
+                    }
+                }
             }
 
             var budget = MaximumKeys;
@@ -132,7 +170,11 @@ internal sealed class PspNativePoseAnimation
             Head? head = null;
             if (value["head"] is { } h)
             {
-                if (h is not JsonObject) throw Invalid("head");
+                if (h is not JsonObject)
+                {
+                    throw Invalid("head");
+                }
+
                 head = new Head(ReadTracks(h["chain"], 1, MaximumBones, ref budget),
                     ReadMatrix(h["inverseNeck"]), h["inverseDummy"] is { } d ? ReadMatrix(d) : null);
             }
@@ -148,7 +190,11 @@ internal sealed class PspNativePoseAnimation
 
     internal Matrix4x4[] Evaluate(double localTime)
     {
-        if (!double.IsFinite(localTime)) throw Invalid("local time");
+        if (!double.IsFinite(localTime))
+        {
+            throw Invalid("local time");
+        }
+
         var local = Math.Clamp(localTime, 0, Sub(EndTime, StartTime));
         var global = Math.Clamp((float)(StartTime + local), StartTime, EndTime);
         var tick = Mul(global, 60);
@@ -157,7 +203,11 @@ internal sealed class PspNativePoseAnimation
         if (_head is { } head)
         {
             var neck = Matrix4x4.Identity;
-            foreach (var track in head.Chain) neck *= track.Matrix(tick);
+            foreach (var track in head.Chain)
+            {
+                neck *= track.Matrix(tick);
+            }
+
             neck = PspCutSkeletonFile.InvertUniform(head.InverseNeck) * (head.InverseNeck * neck);
             if (head.InverseDummy is { } dummy)
             {
@@ -172,7 +222,10 @@ internal sealed class PspNativePoseAnimation
 
         matrices[0] *= world;
         if (matrices.Any(matrix => Elements(matrix).Any(component => !float.IsFinite(component))))
+        {
             throw Invalid("nonfinite evaluated matrix");
+        }
+
         return matrices;
     }
 
@@ -184,14 +237,24 @@ internal sealed class PspNativePoseAnimation
             return (index, index, 0);
         }
 
-        if (ticks.Length == 1 || time > ticks[^1]) return (ticks.Length - 1, ticks.Length - 1, 0);
+        if (ticks.Length == 1 || time > ticks[^1])
+        {
+            return (ticks.Length - 1, ticks.Length - 1, 0);
+        }
+
         var low = 1;
         var high = ticks.Length - 1;
         while (low < high)
         {
             var middle = low + (high - low) / 2;
-            if (ticks[middle] < time) low = middle + 1;
-            else high = middle;
+            if (ticks[middle] < time)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
         }
 
         return (low - 1, low, Div(Sub(time, ticks[low - 1]), Sub(ticks[low], ticks[low - 1])));
@@ -200,7 +263,11 @@ internal sealed class PspNativePoseAnimation
     private static Quaternion Nlerp(Quaternion a, Quaternion b, float u)
     {
         var dot = Add(Add(Add(Mul(a.X, b.X), Mul(a.Y, b.Y)), Mul(a.Z, b.Z)), Mul(a.W, b.W));
-        if (dot < 0) b = Quaternion.Negate(b);
+        if (dot < 0)
+        {
+            b = Quaternion.Negate(b);
+        }
+
         var q = new Quaternion(Lerp(a.X, b.X, u), Lerp(a.Y, b.Y, u), Lerp(a.Z, b.Z, u), Lerp(a.W, b.W, u));
         var squared = Add(Add(Add(Mul(q.X, q.X), Mul(q.Y, q.Y)), Mul(q.Z, q.Z)), Mul(q.W, q.W));
         var inverse = Div(1, MathF.Sqrt(squared));
@@ -220,9 +287,9 @@ internal sealed class PspNativePoseAnimation
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static float Sub(float a, float b)
+    private static float Sub(float left, float right)
     {
-        return a - b;
+        return left - right;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -239,9 +306,17 @@ internal sealed class PspNativePoseAnimation
 
     private static Track[] ReadTracks(JsonNode? node, int min, int max, ref int budget)
     {
-        if (node is not JsonArray array || array.Count < min || array.Count > max) throw Invalid("track count");
+        if (node is not JsonArray array || array.Count < min || array.Count > max)
+        {
+            throw Invalid("track count");
+        }
+
         var tracks = new Track[array.Count];
-        for (var i = 0; i < tracks.Length; i++) tracks[i] = ReadTrack(array[i], false, ref budget);
+        for (var i = 0; i < tracks.Length; i++)
+        {
+            tracks[i] = ReadTrack(array[i], false, ref budget);
+        }
+
         return tracks;
     }
 
@@ -249,14 +324,21 @@ internal sealed class PspNativePoseAnimation
     {
         if (node is not JsonObject ||
             node["profile"]?.GetValue<string>() != (floats ? "float_components" : "compressed"))
+        {
             throw Invalid("track profile");
+        }
+
         var qt = ReadTicks(node["qTicks"], floats ? 1 : 0, 16383, ref budget);
         var tt = ReadTicks(node["tTicks"], 1, 32767, ref budget);
         var q = ReadFloats(node["q"], qt.Length * 4);
         var t = ReadFloats(node["t"], tt.Length * 3);
         var rotations = Enumerable.Range(0, qt.Length)
             .Select(i => new Quaternion(q[4 * i], q[4 * i + 1], q[4 * i + 2], q[4 * i + 3])).ToArray();
-        if (rotations.Any(value => value == default)) throw Invalid("zero quaternion");
+        if (rotations.Any(value => value == default))
+        {
+            throw Invalid("zero quaternion");
+        }
+
         return new Track(floats, qt, rotations, tt,
             Enumerable.Range(0, tt.Length).Select(i => new Vector3(t[3 * i], t[3 * i + 1], t[3 * i + 2])).ToArray());
     }
@@ -266,15 +348,23 @@ internal sealed class PspNativePoseAnimation
         var ticks = ReadIntegers(node, min, Math.Min(budget, MaximumKeys));
         budget -= ticks.Length;
         for (var i = 0; i < ticks.Length; i++)
+        {
             if (ticks[i] < 0 || ticks[i] > maximum || (i > 0 && ticks[i] <= ticks[i - 1]))
+            {
                 throw Invalid("tick range/order");
+            }
+        }
+
         return ticks;
     }
 
     private static int[] ReadIntegers(JsonNode? node, int min, int max)
     {
         if (node is not JsonArray array || array.Count < min || array.Count > max)
+        {
             throw Invalid("integer array length");
+        }
+
         return array.Select(value => value?.GetValue<int>() ?? throw Invalid("integer")).ToArray();
     }
 
@@ -286,7 +376,11 @@ internal sealed class PspNativePoseAnimation
 
     private static float[] ReadFloats(JsonNode? node, int count)
     {
-        if (node is not JsonArray array || array.Count != count) throw Invalid("float array length");
+        if (node is not JsonArray array || array.Count != count)
+        {
+            throw Invalid("float array length");
+        }
+
         return array.Select(Number).ToArray();
     }
 
@@ -294,7 +388,10 @@ internal sealed class PspNativePoseAnimation
     {
         var v = ReadFloats(node, 16);
         if (Math.Abs(v[3]) > 1e-6f || Math.Abs(v[7]) > 1e-6f || Math.Abs(v[11]) > 1e-6f || Math.Abs(v[15] - 1) > 1e-6f)
+        {
             throw Invalid("affine matrix");
+        }
+
         return new Matrix4x4(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13],
             v[14], v[15]);
     }
@@ -335,12 +432,18 @@ internal sealed class PspNativePoseAnimation
                                                          || qt.Length != source.RotationKeys.Length ||
                                                          tt.Length != source.TranslationKeys.Length
                                                          || signs.Length != qt.Length || xyz.Length != qt.Length)
+            {
                 throw Invalid("missing source-key provenance");
+            }
+
             var quaternions = new Quaternion[qt.Length];
             for (var i = 0; i < qt.Length; i++)
             {
                 var v = xyz[i];
-                if (!floats && v == Vector3.Zero) quaternions[i] = Quaternion.Identity;
+                if (!floats && v == Vector3.Zero)
+                {
+                    quaternions[i] = Quaternion.Identity;
+                }
                 else
                 {
                     // Native 16B00/15B10 association, not 1-(x*x+y*y+z*z).
@@ -370,12 +473,12 @@ internal sealed class PspNativePoseAnimation
             if (Q.Length > 0)
             {
                 var (a, b, u) = Bracket(QTicks, tick, false);
-                q = u == 0 ? Q[a] : u == 1 ? Q[b] : Nlerp(Q[a], Q[b], u);
+                q = u.Equals(0f) ? Q[a] : u.Equals(1f) ? Q[b] : Nlerp(Q[a], Q[b], u);
             }
 
             var (ta, tb, tu) = Bracket(TTicks, tick, !FloatComponents);
-            var t = tu == 0 ? T[ta] :
-                tu == 1 ? T[tb] : new Vector3(
+            var t = tu.Equals(0f) ? T[ta] :
+                tu.Equals(1f) ? T[tb] : new Vector3(
                     Lerp(T[ta].X, T[tb].X, tu), Lerp(T[ta].Y, T[tb].Y, tu), Lerp(T[ta].Z, T[tb].Z, tu));
             var matrix = Matrix4x4.CreateFromQuaternion(q); // Intentionally not normalized.
             matrix.Translation = t;

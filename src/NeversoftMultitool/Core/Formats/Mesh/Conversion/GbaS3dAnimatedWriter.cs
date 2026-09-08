@@ -48,7 +48,9 @@ internal static class GbaS3dAnimatedWriter
 
         var clips = GbaS3dModel.ReadClips(model);
         if (clipIndex < 0 || clipIndex >= clips.Count || clips[clipIndex].FrameCount == 0)
+        {
             return false;
+        }
 
         var frames = GbaS3dModel.ClipFrames(clips[clipIndex]);
         var basePose = GbaS3dGeometryWriter.PoseOf(model, frames[0]);
@@ -72,7 +74,10 @@ internal static class GbaS3dAnimatedWriter
             }
 
             if (!moved)
+            {
                 continue;
+            }
+
             var key = string.Join(';', delta.Select(static d => $"{d.X},{d.Y},{d.Z}"));
             if (!targetOfPose.TryGetValue(key, out var target))
             {
@@ -92,7 +97,9 @@ internal static class GbaS3dAnimatedWriter
                 : new GbaMorphTargets([.. targetFrames], [.. deltas], name));
 
         if (targetFrames.Count == 0)
+        {
             return true;
+        }
 
         var times = new float[frames.Length];
         var weights = new float[frames.Length * targetFrames.Count];
@@ -100,7 +107,9 @@ internal static class GbaS3dAnimatedWriter
         {
             times[i] = i / FramesPerSecond;
             if (targetOfFrame.TryGetValue(frames[i], out var target))
+            {
                 weights[i * targetFrames.Count + target] = 1f;
+            }
         }
 
         document.Animations.Add(new ModelAnimation

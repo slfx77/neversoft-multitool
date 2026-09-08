@@ -50,7 +50,10 @@ internal static class N64AudioOutput
         for (var index = 0; index < entries.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (entries[index].IsPlayable) sources.RejectAliases(destinations[index]);
+            if (entries[index].IsPlayable)
+            {
+                sources.RejectAliases(destinations[index]);
+            }
         }
 
         var unavailable = entries.Count(static entry => !entry.IsPlayable);
@@ -77,7 +80,11 @@ internal static class N64AudioOutput
         {
             cancellationToken.ThrowIfCancellationRequested();
             var entry = entries[index];
-            if (!entry.IsPlayable) continue;
+            if (!entry.IsPlayable)
+            {
+                continue;
+            }
+
             try
             {
                 var result = session.Render(entry.Id, cancellationToken);
@@ -129,14 +136,20 @@ internal static class N64AudioOutput
                                                     || relativePath.Contains('\\') || relativePath.Contains(':')
                                                     || relativePath.Split('/').Any(static segment =>
                                                         segment is "" or "." or ".."))
+        {
             throw new InvalidDataException("Invalid N64 audio catalog output path.");
+        }
+
         var root = Path.GetFullPath(outputDirectory);
         var destination = Path.GetFullPath(Path.Combine(root, relativePath));
         var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
         if (!destination.StartsWith(prefix, OperatingSystem.IsWindows()
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal))
+        {
             throw new InvalidDataException("N64 audio output escaped its selected directory.");
+        }
+
         return destination;
     }
 }

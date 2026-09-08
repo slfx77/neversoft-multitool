@@ -88,7 +88,9 @@ public sealed class PsxFace
     {
         TextureWibble = wibble;
         if (wibble.UsesFaceTextureCoordinates)
+        {
             return;
+        }
 
         for (var slot = 0; slot < Math.Min(TextureCoordinates.Length, wibble.Vertices.Length); slot++)
         {

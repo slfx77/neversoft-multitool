@@ -42,9 +42,12 @@ public sealed class AudioSampleEntry : IListEntry
         get
         {
             if (N64Entry is { } n64)
+            {
                 return n64.Id.CueSource is { } cueSource
                     ? $"{cueSource}: cue #{n64.Id.Index:D4}"
                     : $"Effect #{n64.Id.Index:D4}";
+            }
+
             if (CueIndex is not { } cueIndex || CueSheet == null)
             {
                 return string.IsNullOrWhiteSpace(SampleName)
@@ -68,8 +71,15 @@ public sealed class AudioSampleEntry : IListEntry
         get
         {
             if (N64Entry is { IsPlayable: false } n64)
+            {
                 return $"{n64.Status}: {n64.UnavailableReason}";
-            if (SampleRate <= 0) return Encoding;
+            }
+
+            if (SampleRate <= 0)
+            {
+                return Encoding;
+            }
+
             var channelDesc = Channels > 1 ? "stereo" : "mono";
             return $"{Encoding}, {SampleRate} Hz, {channelDesc}";
         }

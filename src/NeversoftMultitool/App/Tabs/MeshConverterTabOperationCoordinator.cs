@@ -40,7 +40,9 @@ internal sealed class MeshConverterTabOperationCoordinator(
     {
         var cancelled = _operations.CancelCurrent();
         if (cancelled == null)
+        {
             return false;
+        }
 
         cancelled.TryApply(() => MainWindow.Instance?.SetStatus("Operation cancelled"));
         return true;
@@ -113,7 +115,9 @@ internal sealed class MeshConverterTabOperationCoordinator(
         public void Complete()
         {
             if (Interlocked.Exchange(ref _completionStarted, 1) == 0)
+            {
                 _owner.Complete(this);
+            }
         }
     }
 }

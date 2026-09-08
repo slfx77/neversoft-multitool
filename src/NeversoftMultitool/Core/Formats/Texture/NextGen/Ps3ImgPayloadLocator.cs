@@ -31,7 +31,9 @@ internal static class Ps3ImgPayloadLocator
         ArgumentNullException.ThrowIfNull(source);
 
         if (source.FileSystemPath is { } path)
+        {
             return Resolve(path, expectedLength);
+        }
 
         var payloadName = GetPayloadFileName(source.EntryName);
         foreach (var candidateName in GetSameOwnerCandidateNames(source.EntryName, payloadName))
@@ -50,8 +52,10 @@ internal static class Ps3ImgPayloadLocator
             }
 
             if (bytes != null)
+            {
                 return ValidateBytes(bytes, expectedLength, candidateName,
                     Ps3ImgPayloadSource.SameOwner);
+            }
         }
 
         if (source is ArchiveAssetSource archiveSource
@@ -98,7 +102,9 @@ internal static class Ps3ImgPayloadLocator
         var directResolution = TryReadCandidate(
             direct, expectedLength, Ps3ImgPayloadSource.SameDirectory);
         if (directResolution != null)
+        {
             return directResolution.Value;
+        }
 
         if (TryFindExtractedPakRoot(fullPath, out var extractedRoot, out var entryPath,
                 out var mainArchive, out var vramArchive))
@@ -111,7 +117,9 @@ internal static class Ps3ImgPayloadLocator
                 var resolution = TryReadCandidate(
                     candidate, expectedLength, Ps3ImgPayloadSource.ExtractedVramPak);
                 if (resolution != null)
+                {
                     return resolution.Value;
+                }
             }
 
             if (mainArchive != null && vramArchive != null)
@@ -119,7 +127,9 @@ internal static class Ps3ImgPayloadLocator
                 var archiveResolution = ResolveFromArchivePair(
                     mainArchive, vramArchive, entryPath, expectedLength);
                 if (archiveResolution.Status != Ps3ImgPayloadStatus.Missing)
+                {
                     return archiveResolution;
+                }
             }
         }
 
@@ -133,7 +143,9 @@ internal static class Ps3ImgPayloadLocator
             var mirrorResolution = TryReadCandidate(
                 mirror, expectedLength, Ps3ImgPayloadSource.UncompressedMirror);
             if (mirrorResolution != null)
+            {
                 return mirrorResolution.Value;
+            }
         }
 
         return Ps3ImgPayloadResolution.Missing(
@@ -145,7 +157,9 @@ internal static class Ps3ImgPayloadLocator
         var name = Path.GetFileName(descriptorFileName);
         var index = name.LastIndexOf(".img.", StringComparison.OrdinalIgnoreCase);
         if (index < 0)
+        {
             return name;
+        }
 
         return name[..index] + ".imv." + name[(index + 5)..];
     }
@@ -157,7 +171,9 @@ internal static class Ps3ImgPayloadLocator
         yield return payloadName;
 
         if (!descriptorName.EndsWith(DescriptorSuffix, StringComparison.OrdinalIgnoreCase))
+        {
             yield break;
+        }
 
         yield return descriptorName[..^DescriptorSuffix.Length] + ExtractedPayloadSuffix;
     }
@@ -170,11 +186,15 @@ internal static class Ps3ImgPayloadLocator
         try
         {
             if (!File.Exists(path))
+            {
                 return null;
+            }
 
             var actualLength = new FileInfo(path).Length;
             if (actualLength != expectedLength)
+            {
                 return SizeFailure(expectedLength, actualLength, path, source);
+            }
 
             return Ps3ImgPayloadResolution.Success(
                 File.ReadAllBytes(path), path, source);
@@ -325,7 +345,10 @@ internal static class Ps3ImgPayloadLocator
             {
                 var members = group.ToArray();
                 if (members.Length != 1)
+                {
                     continue;
+                }
+
                 var fullName = NormalizeEntryPath(members[0].FullName);
                 pairs.TryAdd(members[0].Name, pairs[fullName]);
             }
@@ -367,7 +390,9 @@ internal static class Ps3ImgPayloadLocator
         for (var depth = 0; depth < 5 && current != null; depth++, current = current.Parent)
         {
             if (!current.Name.EndsWith(".pak", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             extractedRoot = current.FullName;
             entryPath = NormalizeEntryPath(Path.GetRelativePath(current.FullName, descriptorPath));
@@ -398,7 +423,9 @@ internal static class Ps3ImgPayloadLocator
     {
         const string suffix = ".pak.ps3";
         if (!mainArchive.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+        {
             return null;
+        }
 
         return mainArchive[..^suffix.Length] + "_vram.pak.ps3";
     }
@@ -409,7 +436,9 @@ internal static class Ps3ImgPayloadLocator
         var marker = $"{separator}COMPRESSED{separator}PS3{separator}";
         var index = directPayloadPath.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
         if (index < 0)
+        {
             return null;
+        }
 
         return directPayloadPath.Remove(index, marker.Length - 1);
     }

@@ -32,7 +32,9 @@ internal static class ModelDocumentGeometryAdapter
         IReadOnlyList<ModelMorphTarget>? morphTargets = null)
     {
         if (indices.Count == 0)
+        {
             return null;
+        }
 
         var primitive = new ModelPrimitive
         {
@@ -55,7 +57,9 @@ internal static class ModelDocumentGeometryAdapter
         ModelVertex c)
     {
         if (IsDegenerate(a.Position, b.Position, c.Position))
+        {
             return;
+        }
 
         var offset = vertices.Count;
         vertices.Add(a);
@@ -75,7 +79,9 @@ internal static class ModelDocumentGeometryAdapter
         ModelVertex vc, ModelBoneInfluences ic)
     {
         if (IsDegenerate(va.Position, vb.Position, vc.Position))
+        {
             return;
+        }
 
         var offset = vertices.Count;
         vertices.Add(va);
@@ -92,7 +98,9 @@ internal static class ModelDocumentGeometryAdapter
     internal static int? AddMesh(ModelDocument document, ModelMesh mesh)
     {
         if (mesh.Primitives.Count == 0)
+        {
             return null;
+        }
 
         var meshIndex = document.Meshes.Count;
         document.Meshes.Add(mesh);
@@ -107,7 +115,9 @@ internal static class ModelDocumentGeometryAdapter
     {
         var meshIndex = AddMesh(document, mesh);
         if (!meshIndex.HasValue)
+        {
             return;
+        }
 
         AddMeshNode(document, name, meshIndex.Value, transform);
     }
@@ -119,7 +129,9 @@ internal static class ModelDocumentGeometryAdapter
         Matrix4x4? transform = null)
     {
         if ((uint)meshIndex >= (uint)document.Meshes.Count)
+        {
             return;
+        }
 
         var nodeIndex = document.Nodes.Count;
         document.Nodes.Add(new ModelNode
@@ -134,7 +146,10 @@ internal static class ModelDocumentGeometryAdapter
     private static ModelScene EnsureScene(ModelDocument document)
     {
         if (document.Scenes.Count == 0)
+        {
             document.Scenes.Add(new ModelScene { Name = document.Name });
+        }
+
         return document.Scenes[0];
     }
 
@@ -168,9 +183,14 @@ internal static class ModelDocumentGeometryAdapter
                   texture.PngBytes is { } existingBytes &&
                   (ReferenceEquals(existingBytes, pngBytes) ||
                    existingBytes.AsSpan().SequenceEqual(pngBytes)))))
+            {
                 return i;
+            }
+
             if (!checksum.HasValue && string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
                 return i;
+            }
         }
 
         document.Textures.Add(new ModelTexture
@@ -201,7 +221,9 @@ internal static class ModelDocumentGeometryAdapter
     internal static bool IsDegenerate(Vector3 a, Vector3 b, Vector3 c)
     {
         if (!IsFinite(a) || !IsFinite(b) || !IsFinite(c))
+        {
             return true;
+        }
 
         const float epsilon = 1e-8f;
         if (Vector3.DistanceSquared(a, b) <= epsilon ||
@@ -242,15 +264,31 @@ internal static class ModelDocumentGeometryAdapter
 
     internal static (Vector3, Vector3, Vector3) SortedTriangleKey(Vector3 a, Vector3 b, Vector3 c)
     {
-        if (Compare(a, b) > 0) (a, b) = (b, a);
-        if (Compare(b, c) > 0) (b, c) = (c, b);
-        if (Compare(a, b) > 0) (a, b) = (b, a);
+        if (Compare(a, b) > 0)
+        {
+            (a, b) = (b, a);
+        }
+
+        if (Compare(b, c) > 0)
+        {
+            (b, c) = (c, b);
+        }
+
+        if (Compare(a, b) > 0)
+        {
+            (a, b) = (b, a);
+        }
+
         return (a, b, c);
 
         static int Compare(Vector3 x, Vector3 y)
         {
             var cmp = x.X.CompareTo(y.X);
-            if (cmp != 0) return cmp;
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+
             cmp = x.Y.CompareTo(y.Y);
             return cmp != 0 ? cmp : x.Z.CompareTo(y.Z);
         }

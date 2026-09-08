@@ -31,7 +31,9 @@ internal static class AnimationExportName
         }
 
         if (usedNames == null || usedNames.Add(resolvedName))
+        {
             return resolvedName;
+        }
 
         // Embedded and external banks can both expose anim_0. Keep the first
         // requested name clean and disambiguate subsequent clips without
@@ -40,7 +42,9 @@ internal static class AnimationExportName
         {
             var candidate = $"{resolvedName}_{suffix}";
             if (usedNames.Add(candidate))
+            {
                 return candidate;
+            }
         }
 
         throw new InvalidOperationException("Could not assign a unique animation export name.");
@@ -69,10 +73,16 @@ internal static class AnimationExportName
     {
         slot = "";
         var qualifier = name.LastIndexOf("::", StringComparison.Ordinal);
-        if (qualifier < 0) return false;
+        if (qualifier < 0)
+        {
+            return false;
+        }
 
         var candidate = name[(qualifier + 2)..];
-        if (candidate.Length == 0 || IsUnnamedSlot(FileNameOnly(candidate))) return false;
+        if (candidate.Length == 0 || IsUnnamedSlot(FileNameOnly(candidate)))
+        {
+            return false;
+        }
 
         slot = candidate;
         return true;
@@ -82,7 +92,9 @@ internal static class AnimationExportName
     {
         const string prefix = "anim_";
         if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var suffix = name[prefix.Length..];
         return suffix.Equals("x", StringComparison.OrdinalIgnoreCase)

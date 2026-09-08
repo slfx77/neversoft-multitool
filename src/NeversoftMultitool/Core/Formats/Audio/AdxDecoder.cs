@@ -27,13 +27,17 @@ public static class AdxDecoder
                 header.TotalSamples <= 0 ||
                 header.DataOffset < HeaderSize ||
                 header.DataOffset > stream.Length)
+            {
                 return null;
+            }
 
             var samplesPerFrame = (header.BlockSize - 2) * 2;
             var framesPerChannel = ((long)header.TotalSamples + samplesPerFrame - 1) / samplesPerFrame;
             var requiredPayloadBytes = framesPerChannel * header.ChannelCount * header.BlockSize;
             if (requiredPayloadBytes > stream.Length - header.DataOffset)
+            {
                 return null;
+            }
 
             return new AdxProbeResult(
                 header.SampleRate,
@@ -83,25 +87,39 @@ public static class AdxDecoder
 
         var header = ReadHeader(reader);
         if (header == null)
+        {
             return new AudioConvertResult { ErrorMessage = "Invalid ADX header" };
+        }
 
         if (header.Encoding != 3)
+        {
             return new AudioConvertResult { ErrorMessage = $"Unsupported ADX encoding type: {header.Encoding}" };
+        }
 
         if (header.BlockSize <= 2)
+        {
             return new AudioConvertResult { ErrorMessage = $"Invalid ADX block size: {header.BlockSize}" };
+        }
 
         if (header.ChannelCount == 0)
+        {
             return new AudioConvertResult { ErrorMessage = "Invalid ADX channel count: 0" };
+        }
 
         if (header.SampleRate <= 0)
+        {
             return new AudioConvertResult { ErrorMessage = $"Invalid ADX sample rate: {header.SampleRate}" };
+        }
 
         if (header.TotalSamples <= 0)
+        {
             return new AudioConvertResult { ErrorMessage = $"Invalid ADX total sample count: {header.TotalSamples}" };
+        }
 
         if (header.DataOffset < HeaderSize || header.DataOffset > stream.Length)
+        {
             return new AudioConvertResult { ErrorMessage = $"Invalid ADX data offset: {header.DataOffset}" };
+        }
 
         var samplesPerFrame = (header.BlockSize - 2) * 2;
         var framesPerChannel = ((long)header.TotalSamples + samplesPerFrame - 1) / samplesPerFrame;
@@ -134,7 +152,9 @@ public static class AdxDecoder
     {
         var magic = ReadBigEndianUInt16(reader);
         if (magic != 0x8000)
+        {
             return null;
+        }
 
         var copyrightOffset = ReadBigEndianUInt16(reader);
         var encoding = reader.ReadByte();
@@ -185,7 +205,9 @@ public static class AdxDecoder
         // Decode interleaved frames into per-channel buffers
         var channelBuffers = new List<short>[header.ChannelCount];
         for (var ch = 0; ch < header.ChannelCount; ch++)
+        {
             channelBuffers[ch] = new List<short>(header.TotalSamples);
+        }
 
         long framesDecoded = 0;
         while (framesDecoded < totalInterleavedFrames &&
@@ -217,7 +239,10 @@ public static class AdxDecoder
         ref int hist1, ref int hist2, List<short> output)
     {
         // Sign-extend 4-bit nibble
-        if (nibble >= 8) nibble -= 16;
+        if (nibble >= 8)
+        {
+            nibble -= 16;
+        }
 
         var prediction = (coef1 * hist1 + coef2 * hist2) >> 12;
         var sample = prediction + nibble * scale;

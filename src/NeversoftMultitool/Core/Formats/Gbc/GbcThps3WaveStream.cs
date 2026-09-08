@@ -27,7 +27,10 @@ public sealed class GbcThps3WaveStream
     {
         ArgumentNullException.ThrowIfNull(catalog);
         if (nativeState.Length != NativeStateBytes)
+        {
             throw new ArgumentException("Expected all eight native wave-stream bytes", nameof(nativeState));
+        }
+
         return new GbcThps3WaveStream(catalog, nativeState.ToArray(), writeOrdinal);
     }
 
@@ -36,7 +39,10 @@ public sealed class GbcThps3WaveStream
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes?.Count != NativeStateBytes)
+        {
             throw new InvalidDataException("Incompatible THPS3 wave-stream snapshot");
+        }
+
         return Restore(catalog, snapshot.NativeBytes.ToArray(), snapshot.WriteOrdinal);
     }
 
@@ -57,7 +63,10 @@ public sealed class GbcThps3WaveStream
             var maximum = Validate(bounds, cancellationToken);
             // Original4724: priority0 preserves any active priority; priority1 replaces it.
             if (stream.Priority == 0 && _state[7] != 0)
+            {
                 return new RequestResult(false, CaptureState(), writes.AsReadOnly());
+            }
+
             _state[7] = stream.Priority;
             _state[3] = (byte)stream.Source.Bank;
             Emit(0x4772, 0xFF1A, 0);
@@ -88,7 +97,11 @@ public sealed class GbcThps3WaveStream
     public TimerResult ServiceTimer(int interruptedBank, bool streamingModeEnabled, ExecutionBounds? bounds = null,
         CancellationToken cancellationToken = default)
     {
-        if (interruptedBank is < 0 or >= 64) throw new ArgumentOutOfRangeException(nameof(interruptedBank));
+        if (interruptedBank is < 0 or >= 64)
+        {
+            throw new ArgumentOutOfRangeException(nameof(interruptedBank));
+        }
+
         var checkpoint = CaptureState();
         var writes = new List<RegisterWrite>();
         try
@@ -96,24 +109,38 @@ public sealed class GbcThps3WaveStream
             var maximum = Validate(bounds, cancellationToken);
             var count = Word(0);
             if (!streamingModeEnabled || count == 0)
+            {
                 return new TimerResult(false, false, interruptedBank, null, CaptureState(), writes.AsReadOnly());
+            }
+
             var block = _catalog.ResolvePendingBlock(_state[3], Word(4), count);
             var packed = _catalog.ReadBlock(block.StreamIndex, block.BlockIndex);
             PutWord(0, --count);
-            if (count == 0) _state[2] = _state[7] = 0;
+            if (count == 0)
+            {
+                _state[2] = _state[7] = 0;
+            }
+
             PutWord(4, Word(4) + GbcThps3AudioCatalog.WaveBlockBytes);
             var mappedBank = block.Source.Bank;
             Emit(0x09A9, 0xFF25, 0xBB);
             Emit(0x09AC, 0xFF1A, 0);
             Emit(0x09AE, 0xFF1A, 0);
             for (var index = 0; index < packed.Length; index++)
+            {
                 Emit((ushort)(0x09B0 + index * 3), (ushort)(0xFF30 + index), packed[index]);
+            }
+
             Emit(0x09DF, 0xFF1A, 0xFF);
             Emit(0x09E2, 0xFF1A, 0x80);
             Emit(0x09E6, 0xFF1E, 0x87);
             Emit(0x09EA, 0xFF25, 0xFF);
             mappedBank = interruptedBank;
-            if (count == 0) Emit(0x09FC, 0xFF25, 0xBB);
+            if (count == 0)
+            {
+                Emit(0x09FC, 0xFF25, 0xBB);
+            }
+
             return new TimerResult(true, count == 0, interruptedBank, block, CaptureState(), writes.AsReadOnly());
 
             void Emit(ushort instruction, ushort register, byte value)
@@ -133,7 +160,11 @@ public sealed class GbcThps3WaveStream
     {
         token.ThrowIfCancellationRequested();
         var maximum = (bounds ?? new ExecutionBounds()).MaxRegisterWrites;
-        if (maximum < 1) throw new ArgumentOutOfRangeException(nameof(bounds));
+        if (maximum < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bounds));
+        }
+
         return maximum;
     }
 
@@ -141,7 +172,11 @@ public sealed class GbcThps3WaveStream
         ushort instruction, ushort register, byte value, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (writes.Count >= maximum) throw new InvalidDataException("THPS3 wave register-write bound exceeded");
+        if (writes.Count >= maximum)
+        {
+            throw new InvalidDataException("THPS3 wave register-write bound exceeded");
+        }
+
         _ordinal = checked(_ordinal + 1);
         writes.Add(new RegisterWrite(_ordinal, phase, codeBank, mappedBank, instruction, register, value));
     }
@@ -159,7 +194,11 @@ public sealed class GbcThps3WaveStream
 
     private void Apply(Snapshot state)
     {
-        for (var i = 0; i < NativeStateBytes; i++) _state[i] = state.NativeBytes[i];
+        for (var i = 0; i < NativeStateBytes; i++)
+        {
+            _state[i] = state.NativeBytes[i];
+        }
+
         _ordinal = state.WriteOrdinal;
     }
 

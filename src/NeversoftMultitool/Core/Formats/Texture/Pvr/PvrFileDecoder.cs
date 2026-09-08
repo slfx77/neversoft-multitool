@@ -37,10 +37,16 @@ public static class PvrFileDecoder
     public static (byte[] Rgba, int Width, int Height)? DecodeToRgba(BinaryReader reader, long pvrDataOffset)
     {
         var header = ParseHeader(reader, pvrDataOffset);
-        if (header == null) return null;
+        if (header == null)
+        {
+            return null;
+        }
 
         var textureBuffer = PvrTextureDecoder.Extract16BitTexture(reader, header);
-        if (textureBuffer == null) return null;
+        if (textureBuffer == null)
+        {
+            return null;
+        }
 
         var rgbaPixels = ColorHelpers.Convert16BitTextureToRgba(
             header.PixelFormat, header.Width, header.Height, textureBuffer);
@@ -65,10 +71,16 @@ public static class PvrFileDecoder
     public static bool DecodeToPng(BinaryReader reader, long pvrDataOffset, string pngPath)
     {
         var header = ParseHeader(reader, pvrDataOffset);
-        if (header == null) return false;
+        if (header == null)
+        {
+            return false;
+        }
 
         var textureBuffer = PvrTextureDecoder.Extract16BitTexture(reader, header);
-        if (textureBuffer == null) return false;
+        if (textureBuffer == null)
+        {
+            return false;
+        }
 
         var rgbaPixels = ColorHelpers.Convert16BitTextureToRgba(
             header.PixelFormat, header.Width, header.Height, textureBuffer);
@@ -92,13 +104,17 @@ public static class PvrFileDecoder
 
         // Validate PVRT magic
         if (!magic.AsSpan().SequenceEqual(PvrtMagic))
+        {
             return null;
+        }
 
         // Parse PVRT header
         var pvrtDataSize = reader.ReadUInt32();
         if (pvrtDataSize < 8 ||
             pvrtDataSize > reader.BaseStream.Length - reader.BaseStream.Position)
+        {
             return null;
+        }
 
         var pixelFormat = reader.ReadByte();
         var dataType = reader.ReadByte();

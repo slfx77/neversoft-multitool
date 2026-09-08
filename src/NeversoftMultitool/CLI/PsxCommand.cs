@@ -100,19 +100,29 @@ public static class PsxCommand
             var failed = result.ErrorMessage is not null
                          || (!result.Skipped && !result.Success);
             if (failed)
+            {
                 errors++;
+            }
 
             if (verbose)
             {
                 string status;
                 if (result.ErrorMessage is { } errorMessage)
+                {
                     status = $"[red]error: {Markup.Escape(errorMessage)}[/]";
+                }
                 else if (result.Skipped)
+                {
                     status = "[dim]skipped[/]";
+                }
                 else if (result.Success)
+                {
                     status = $"[green]{result.TexturesWritten} textures[/]";
+                }
                 else
+                {
                     status = $"[red]error: extracted {result.TexturesWritten}/{result.TotalTextures} textures[/]";
+                }
 
                 AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: {status}");
             }
@@ -122,7 +132,10 @@ public static class PsxCommand
         var summary = $"Extracted [green]{totalWritten}[/]/{totalTextures} textures " +
                       $"from {psxFiles.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s";
         if (errors > 0)
+        {
             summary += $" ([red]{errors} errors[/])";
+        }
+
         AnsiConsole.MarkupLine(summary);
 
         return errors == 0 ? 0 : 1;

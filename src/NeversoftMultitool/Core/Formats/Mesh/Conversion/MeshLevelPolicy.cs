@@ -61,7 +61,9 @@ public static class MeshLevelPolicy
         // GBC rows are bound to an exact cartridge's authored level selector.
         // They render as 2D art and do not declare any 3D geometry.
         if (facts.IsGbcLevel)
+        {
             return true;
+        }
 
         // Carved N64 bundles: bounds.bin's largest per-mesh radius separates
         // world content (level geometry AND level object banks, both authored in
@@ -72,28 +74,38 @@ public static class MeshLevelPolicy
         // short-circuits objectCount <= 0 to Empty BEFORE the radius test, so a
         // world-scale bundle with no objects would silently change camera mode.
         if (facts.IsN64Model)
+        {
             return N64BundleClassifier.IsWorldScale(facts.N64MaxBoundsRadius);
+        }
 
         if (facts.Ps2SubFormat == Ps2SceneSubFormat.PakWorldzone)
+        {
             return true;
+        }
 
         // A DS level is not a file but a model SET, so the scanner synthesises the
         // row and says outright what it is. There is no shape to infer it from: the
         // container spells a level's 135 world pieces and a skater's 46 body parts
         // identically, and only the cart's own name separates them.
         if (facts.IsNdsLevel)
+        {
             return true;
+        }
 
         // Supers are animated characters by definition (the anim-chunk flag),
         // never levels — Apocalypse's war/thebeast/bruce are v3 supers.
         if (facts.IsPsx && !facts.PsxIsSuperModel &&
             facts.PsxFormatRevision == PsxMeshFormatRevision.ApocalypseV3)
+        {
             return true;
+        }
 
         // THPS1/THPS2 bare-stem levels carry no _g suffix; the scanner's
         // corpus-proven level-companion resolution is the reliable signal.
         if (facts.IsPsx && facts.HasSupportedLevelObjectCompanion)
+        {
             return true;
+        }
 
         var name = facts.FileName;
         if (name.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase) ||
@@ -117,12 +129,16 @@ public static class MeshLevelPolicy
         // Only PLACED DDMs are levels; a standalone DDM with no PSX layout
         // companion is a character/prop model (THPS2X skaters, items).
         if (name.EndsWith(".ddm", StringComparison.OrdinalIgnoreCase))
+        {
             return facts.HasPlacedPsxCompanion;
+        }
 
         // THPS4/THUG whole-level geoms ship under Levels/<Stem>/ (both on
         // disc and inside the scene PREs); prop/vehicle geoms live elsewhere.
         if (facts.IsPs2Geom && PathContainsLevelsSegment(facts))
+        {
             return true;
+        }
 
         return name.EndsWith("_g.psx", StringComparison.OrdinalIgnoreCase);
     }
@@ -139,11 +155,25 @@ public static class MeshLevelPolicy
     /// </remarks>
     public static double? ResolveWalkEyeHeight(in MeshLevelFacts facts, bool isLevel)
     {
-        if (!isLevel) return null;
-        if (facts.IsPakWorldzone) return ThawWorldzoneWalkEyeHeight;
+        if (!isLevel)
+        {
+            return null;
+        }
+
+        if (facts.IsPakWorldzone)
+        {
+            return ThawWorldzoneWalkEyeHeight;
+        }
+
         if (facts.FileName.EndsWith(MeshTypeDetector.GbaLevelSuffix, StringComparison.OrdinalIgnoreCase))
+        {
             return GbaLevelWalkEyeHeight;
-        if (facts.IsNdsLevel) return NdsLevelWalkEyeHeight;
+        }
+
+        if (facts.IsNdsLevel)
+        {
+            return NdsLevelWalkEyeHeight;
+        }
 
         // N64 bundles are emitted at k / ScaleDivisor with k = 1 for non-supers,
         // which IS the PS1 translation divisor — the same level exports at the
@@ -153,16 +183,24 @@ public static class MeshLevelPolicy
         if (facts.IsN64Model)
         {
             if (!N64BundleClassifier.IsLevel(facts.N64MaxBoundsRadius, facts.ObjectCount))
+            {
                 return null;
+            }
 
             return facts.FileName.EndsWith("_g.psx.n64", StringComparison.OrdinalIgnoreCase)
                 ? PsxLevelWalkEyeHeight
                 : ThpsLevelWalkEyeHeight;
         }
 
-        if (!facts.IsPsx) return null;
+        if (!facts.IsPsx)
+        {
+            return null;
+        }
+
         if (facts.PsxFormatRevision == PsxMeshFormatRevision.ApocalypseV3)
+        {
             return ApocalypseLevelWalkEyeHeight;
+        }
 
         // THPS1/THPS2 levels are bare-stem (no _g suffix) and recognized via
         // their level-object companions; Spider-Man/SM2:EE levels keep the
@@ -182,16 +220,25 @@ public static class MeshLevelPolicy
 
         static bool ContainsLevelsSegment(string path)
         {
-            if (string.IsNullOrEmpty(path)) return false;
+            if (string.IsNullOrEmpty(path))
+            {
+                return false;
+            }
+
             var archiveSeparator = path.LastIndexOf("::", StringComparison.Ordinal);
             if (archiveSeparator >= 0)
+            {
                 path = path[(archiveSeparator + 2)..];
+            }
+
             var parts = path.Split(['/', '\\'], StringSplitOptions.None);
             // The last part is the file name; only directory segments count.
             for (var i = 0; i < parts.Length - 1; i++)
             {
                 if (string.Equals(parts[i], "Levels", StringComparison.OrdinalIgnoreCase))
+                {
                     return true;
+                }
             }
 
             return false;

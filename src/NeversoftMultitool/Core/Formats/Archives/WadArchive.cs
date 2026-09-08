@@ -91,7 +91,9 @@ public static partial class WadArchive
 
         if (firstBytesAscii ||
             (firstNullIndex == 1 && HasPs1PlaintextFraming(stream)))
+        {
             return HedFormat.Ps1Plaintext;
+        }
 
         // Not PS1 plaintext. Check if bytes 8+ are printable ASCII → THUG plaintext
         // (bytes 0-7 are offset+size, byte 8 starts the filename)
@@ -114,7 +116,9 @@ public static partial class WadArchive
             }
 
             if (byte8Ascii)
+            {
                 return HedFormat.ThugPlaintext;
+            }
         }
 
         return HedFormat.Hashed;
@@ -125,7 +129,9 @@ public static partial class WadArchive
         // PS1 entries end on a 4-byte boundary after name(null, align4),
         // offset(u32), and size(u32). The table then has one 0xFF byte.
         if (!stream.CanSeek || stream.Length < 13 || stream.Length % 4 != 1)
+        {
             return false;
+        }
 
         var originalPosition = stream.Position;
         try
@@ -146,20 +152,28 @@ public static partial class WadArchive
                     }
 
                     if (value is < 0x20 or > 0x7E)
+                    {
                         return false;
+                    }
 
                     nameLength++;
                 }
 
                 if (!terminated || nameLength == 0)
+                {
                     return false;
+                }
 
                 var remainder = stream.Position % 4;
                 if (remainder != 0)
+                {
                     stream.Position += 4 - remainder;
+                }
 
                 if (stream.Position > tableEnd || tableEnd - stream.Position < 8)
+                {
                     return false;
+                }
 
                 stream.Position += 8;
             }
@@ -194,7 +208,9 @@ public static partial class WadArchive
         // Verify terminator
         var terminator = reader.ReadByte();
         if (terminator != 0xFF)
+        {
             throw new InvalidDataException("Invalid HED file: missing 0xFF terminator");
+        }
 
         return entries;
     }
@@ -215,7 +231,9 @@ public static partial class WadArchive
 
             // 0xFFFFFFFF sentinel marks end of entries
             if (offset == 0xFFFFFFFF)
+            {
                 break;
+            }
 
             var rawSize = reader.ReadUInt32();
             var name = ReadNullTerminatedString(reader);
@@ -252,7 +270,9 @@ public static partial class WadArchive
         if (IsSectorBased(entries))
         {
             for (var i = 0; i < entries.Count; i++)
+            {
                 entries[i].Offset = (entries[i].Offset & 0x00FFFFFF) * 2048;
+            }
         }
 
         return entries;
@@ -271,7 +291,9 @@ public static partial class WadArchive
 
             // Skip zero-size or NO_WAD entries
             if (curr.Size == 0 || next.Size == 0 || curr.IsCompressed || next.IsCompressed)
+            {
                 continue;
+            }
 
             // Strip upper byte (disc region flags) for comparison
             var currSector = curr.Offset & 0x00FFFFFF;
@@ -279,7 +301,9 @@ public static partial class WadArchive
 
             // Entries must be in increasing order
             if (nextSector <= currSector)
+            {
                 continue;
+            }
 
             // If next entry starts before current entry's data ends → byte offsets overlap
             if (nextSector < currSector + curr.Size)
@@ -287,12 +311,16 @@ public static partial class WadArchive
                 // Verify it makes sense as sectors: next sector >= current + ceil(size/2048)
                 var sectorsNeeded = (curr.Size + 2047) / 2048;
                 if (nextSector >= currSector + sectorsNeeded)
+                {
                     return true;
+                }
             }
 
             // If we found a valid pair without overlap, byte offsets are fine
             if (nextSector >= currSector + curr.Size)
+            {
                 return false;
+            }
         }
 
         return false;
@@ -310,7 +338,9 @@ public static partial class WadArchive
 
             // Sentinel: all zeros marks end of entries
             if (hash == 0 && offset == 0 && size == 0)
+            {
                 break;
+            }
 
             // Try to resolve the hash to a filename using Crc32Neversoft dictionary
             var resolvedName = HedDictionary.TryResolve(hash);
@@ -348,7 +378,9 @@ public static partial class WadArchive
             token.ThrowIfCancellationRequested();
             var entry = entries[i];
             if (ShouldSkipEntry(entry, wadStream.Length))
+            {
                 continue;
+            }
 
             exportPaths[i] = ArchiveExtractionPath.GetContainedPath(
                 extractionRoot, entry.FullName, "WAD entry");
@@ -373,7 +405,9 @@ public static partial class WadArchive
             var exportPath = exportPaths[i]!;
             var exportDir = Path.GetDirectoryName(exportPath);
             if (!string.IsNullOrEmpty(exportDir))
+            {
                 Directory.CreateDirectory(exportDir);
+            }
 
             var data = new byte[entry.Size];
             wadStream.ReadExactly(data);
@@ -396,7 +430,11 @@ public static partial class WadArchive
         while (true)
         {
             var b = reader.ReadByte();
-            if (b == 0) break;
+            if (b == 0)
+            {
+                break;
+            }
+
             bytes.Add(b);
         }
 
@@ -407,7 +445,9 @@ public static partial class WadArchive
     {
         var remainder = stream.Position % alignment;
         if (remainder != 0)
+        {
             stream.Position += alignment - remainder;
+        }
     }
 
     private enum HedFormat

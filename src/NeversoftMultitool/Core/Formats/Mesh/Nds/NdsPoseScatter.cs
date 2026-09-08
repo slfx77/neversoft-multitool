@@ -26,7 +26,9 @@ public static class NdsPoseScatter
     public static bool CanApply(NdsGeometryFile geometry, NdsAnimationFile clip)
     {
         if (geometry.Joints.Count != geometry.JointCount || geometry.JointCount == 0)
+        {
             return false;
+        }
 
         var rotation = 0;
         var translation = 0;
@@ -34,11 +36,19 @@ public static class NdsPoseScatter
         foreach (var joint in geometry.Joints)
         {
             if (joint.HasRotation)
+            {
                 rotation++;
+            }
+
             if (joint.HasTranslation)
+            {
                 translation++;
+            }
+
             if (joint.HasScale)
+            {
                 scale++;
+            }
         }
 
         return rotation == clip.Rotations.Count
@@ -67,7 +77,10 @@ public static class NdsPoseScatter
             foreach (var target in joint.Targets)
             {
                 if (q.HasValue)
+                {
                     WriteRotation(patched.AsSpan(target), q.Value);
+                }
+
                 if (t.HasValue)
                 {
                     WriteVector(patched.AsSpan(target + (joint.HasRotation ? 0x24 : 0)), t.Value);

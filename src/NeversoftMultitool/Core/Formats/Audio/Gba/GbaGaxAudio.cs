@@ -52,11 +52,15 @@ public static class GbaGaxAudio
     {
         var at = FindSignature(rom);
         if (at < 0)
+        {
             return 0;
+        }
 
         var cursor = at + EngineSignature.Length;
         if (cursor < rom.Length && rom[cursor] is (byte)'v' or (byte)'V')
+        {
             cursor++;
+        }
 
         var version = 0;
         var digits = 0;
@@ -64,7 +68,10 @@ public static class GbaGaxAudio
         {
             var digit = rom[cursor] - '0';
             if (version > (int.MaxValue - digit) / 10)
+            {
                 return 0;
+            }
+
             version = version * 10 + digit;
             cursor++;
             digits++;
@@ -78,11 +85,17 @@ public static class GbaGaxAudio
     {
         var at = FindSignature(rom);
         if (at < 0)
+        {
             return null;
+        }
+
         var end = at;
         // The banner is NUL-terminated; the © byte (0xA9) ends the printable head.
         while (end < rom.Length && rom[end] != 0 && rom[end] != 0xA9)
+        {
             end++;
+        }
+
         return Encoding.Latin1.GetString(rom[at..end]).TrimEnd();
     }
 
@@ -101,13 +114,17 @@ public static class GbaGaxAudio
         for (var off = 0; off + 8 <= rom.Length; off += 4)
         {
             if (!TryReadRecord(rom, off, out var addr, out var size))
+            {
                 continue;
+            }
 
             // Only start a run where the PREVIOUS record does not flow into this
             // one, so each maximal run is measured once from its true start.
             if (off >= 4 && TryReadRecord(rom, off - 8, out var prevAddr, out var prevSize)
                          && prevAddr + (uint)prevSize == addr)
+            {
                 continue;
+            }
 
             var count = 1;
             var expected = addr + (uint)size;
@@ -127,7 +144,9 @@ public static class GbaGaxAudio
         }
 
         if (bestCount < MinRunLength || bestOffset < 0)
+        {
             return false;
+        }
 
         tableOffset = bestOffset;
         samples = new List<GaxSample>(bestCount);
@@ -152,7 +171,9 @@ public static class GbaGaxAudio
     {
         var majorVersion = GetEngineMajorVersion(rom);
         if (majorVersion == 0)
+        {
             return [];
+        }
 
         var encoding = majorVersion >= 3 ? GaxPcmEncoding.Unsigned8 : GaxPcmEncoding.Signed8;
         var candidates = new List<WaveSetCandidate>();
@@ -162,13 +183,20 @@ public static class GbaGaxAudio
             var markerAddress = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
             var markerSize = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset + 4, 4));
             if (markerSize != 0)
+            {
                 continue;
+            }
 
             // GAX 1/2 use {0,0}; GAX 3 uses {sample-pool boundary,0}.
             if (majorVersion >= 3 ? !IsRomAddress(markerAddress, rom.Length) : markerAddress != 0)
+            {
                 continue;
+            }
+
             if (!TryReadBankRecord(rom, offset + 8, out _, out _))
+            {
                 continue;
+            }
 
             var samples = new List<GaxSample>();
             uint previousEnd = 0;
@@ -183,14 +211,22 @@ public static class GbaGaxAudio
                 {
                     consecutiveEmpty++;
                     if (consecutiveEmpty > MaxConsecutiveEmptySlots)
+                    {
                         break;
+                    }
+
                     continue;
                 }
 
                 if (!TryReadBankRecord(rom, entryOffset, out address, out var size))
+                {
                     break;
+                }
+
                 if (previousEnd != 0 && address < previousEnd)
+                {
                     break;
+                }
 
                 consecutiveEmpty = 0;
                 previousEnd = address + (uint)size;
@@ -198,7 +234,9 @@ public static class GbaGaxAudio
             }
 
             if (samples.Count >= MinBankSampleCount)
+            {
                 candidates.Add(new WaveSetCandidate(offset, offset + slot * 8, slot - 1, samples));
+            }
         }
 
         // An unused slot is itself {0,0}, so it can look like the start of a
@@ -260,13 +298,22 @@ public static class GbaGaxAudio
         addr = 0;
         size = 0;
         if (off < 0 || off + 8 > rom.Length)
+        {
             return false;
+        }
+
         addr = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(off, 4));
         var rawSize = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(off + 4, 4));
         if (rawSize == 0 || rawSize > MaxSampleSize)
+        {
             return false;
+        }
+
         if (addr < RomBase || (ulong)addr + rawSize > (ulong)RomBase + (uint)rom.Length)
+        {
             return false;
+        }
+
         size = (int)rawSize;
         return true;
     }
@@ -276,16 +323,22 @@ public static class GbaGaxAudio
         address = 0;
         size = 0;
         if (offset < 0 || offset + 8 > rom.Length)
+        {
             return false;
+        }
 
         address = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
         var rawSize = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset + 4, 4));
         if (rawSize == 0 || rawSize > (uint)rom.Length || !IsRomAddress(address, rom.Length))
+        {
             return false;
+        }
 
         var end = (ulong)address + rawSize;
         if (end > (ulong)RomBase + (uint)rom.Length)
+        {
             return false;
+        }
 
         size = (int)rawSize;
         return true;

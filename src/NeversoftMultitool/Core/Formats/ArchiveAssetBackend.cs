@@ -67,7 +67,9 @@ public sealed class ArchiveAssetBackend
     {
         var fs = ArchiveFileSystem.TryOpen(path);
         if (fs == null)
+        {
             return null;
+        }
 
         if (!LegacyEnumerableTypes.Contains(fs.Type)
             && !(includeCut && fs.Type == ArchiveAssetType.Cut))

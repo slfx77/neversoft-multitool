@@ -40,8 +40,15 @@ internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
         }
         catch
         {
-            if (archive == null) stream.Dispose();
-            else archive.Dispose();
+            if (archive == null)
+            {
+                stream.Dispose();
+            }
+            else
+            {
+                archive.Dispose();
+            }
+
             throw;
         }
     }
@@ -52,18 +59,25 @@ internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (!Entries.Contains(entry))
+            {
                 throw new InvalidDataException("JAR entry belongs to a different archive.");
+            }
+
             return JarArchive.ReadEntry(_archive, entry);
         }
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (!disposing) return;
-        lock (_gate)
+        if (disposing)
         {
-            _disposed = true;
-            _archive.Dispose();
+            lock (_gate)
+            {
+                _disposed = true;
+                _archive.Dispose();
+            }
         }
+
+        base.Dispose(disposing);
     }
 }

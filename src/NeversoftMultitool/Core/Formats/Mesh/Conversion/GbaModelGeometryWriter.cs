@@ -72,7 +72,9 @@ internal static class GbaModelGeometryWriter
             var indices = new List<int>();
             var sources = morphTargets == null ? null : new List<int>();
             foreach (var face in group)
+            {
                 AppendFace(vertices, indices, sources, verts, normals, boneBase, face);
+            }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, $"m{material:D2}", materialIndex, vertices, indices,
@@ -110,7 +112,10 @@ internal static class GbaModelGeometryWriter
     {
         var sub = verts[face.SubObject];
         if (face.V0 >= sub.Length || face.V1 >= sub.Length || face.V2 >= sub.Length)
+        {
             return;
+        }
+
         var a = ToGlb(sub[face.V0]);
         var b = ToGlb(sub[face.V1]);
         var c = ToGlb(sub[face.V2]);
@@ -132,7 +137,9 @@ internal static class GbaModelGeometryWriter
             new ModelVertex(b, n1, Vector4.One, Vector2.Zero),
             new ModelVertex(c, n2, Vector4.One, Vector2.Zero));
         if (sources == null || vertices.Count == before)
+        {
             return; // a degenerate triangle the adapter dropped
+        }
 
         sources.Add(s0);
         sources.Add(s1);
@@ -147,11 +154,17 @@ internal static class GbaModelGeometryWriter
         {
             var sub = verts[face.SubObject];
             if (face.V0 >= sub.Length || face.V1 >= sub.Length || face.V2 >= sub.Length)
+            {
                 continue;
+            }
+
             var a = ToGlb(sub[face.V0]);
             var normal = Vector3.Cross(ToGlb(sub[face.V1]) - a, ToGlb(sub[face.V2]) - a);
             if (normal.LengthSquared() < 1e-12f)
+            {
                 continue;
+            }
+
             normal = Vector3.Normalize(normal);
             normals[boneBase[face.SubObject] + face.V0] += normal;
             normals[boneBase[face.SubObject] + face.V1] += normal;
@@ -159,9 +172,12 @@ internal static class GbaModelGeometryWriter
         }
 
         for (var i = 0; i < normals.Length; i++)
+        {
             normals[i] = normals[i].LengthSquared() < 1e-12f
                 ? Vector3.UnitY
                 : Vector3.Normalize(normals[i]);
+        }
+
         return normals;
     }
 }

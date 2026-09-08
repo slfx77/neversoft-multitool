@@ -30,7 +30,10 @@ public static class P8PoseRenderCommand
         command.Arguments.Add(input);
         foreach (var option in new Option[]
                      { output, clip, phase, mirror, viewport, playerX, playerY, cameraX, cameraY })
+        {
             command.Options.Add(option);
+        }
+
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
             new P8PoseRenderRequest(result.GetValue(clip), result.GetValue(phase), result.GetValue(mirror),
                 result.GetValue(viewport),
@@ -113,7 +116,9 @@ public static class P8PoseRenderCommand
             originals.Add(path);
             total = checked(total + new FileInfo(path).Length);
             if (originals.Count > 4096 || total > 256L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Adjacent P8 source inventory exceeds 4,096 files or 256 MiB.");
+            }
         }
 
         return SourceSafeOutputFile.PrepareSources(originals, token);
@@ -125,14 +130,21 @@ public static class P8PoseRenderCommand
         {
             token.ThrowIfCancellationRequested();
             if (Length + buffer.Length > 32 * 1024 * 1024)
+            {
                 throw new InvalidDataException("Pose manifest exceeds 32 MiB.");
+            }
+
             base.Write(buffer);
         }
 
         public override void Write(byte[] buffer, int offset, int count)
         {
             token.ThrowIfCancellationRequested();
-            if (Length + count > 32 * 1024 * 1024) throw new InvalidDataException("Pose manifest exceeds 32 MiB.");
+            if (Length + count > 32 * 1024 * 1024)
+            {
+                throw new InvalidDataException("Pose manifest exceeds 32 MiB.");
+            }
+
             base.Write(buffer, offset, count);
         }
     }

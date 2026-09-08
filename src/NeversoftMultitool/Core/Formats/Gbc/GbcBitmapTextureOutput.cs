@@ -26,9 +26,18 @@ public static class GbcBitmapTextureOutput
             for (var parent = Path.GetDirectoryName(Path.GetFullPath(path));
                  parent != null;
                  parent = Path.GetDirectoryName(parent))
+            {
                 if (File.Exists(parent))
+                {
                     throw new InvalidDataException("GBC bitmap output parent is a file");
-            if (Directory.Exists(path)) throw new InvalidDataException("GBC bitmap output file is a directory");
+                }
+            }
+
+            if (Directory.Exists(path))
+            {
+                throw new InvalidDataException("GBC bitmap output file is a directory");
+            }
+
             sources.RejectAliases(path);
         }
 
@@ -41,11 +50,19 @@ public static class GbcBitmapTextureOutput
             using var stream = new MemoryStream();
             image.SaveAsPng(stream);
             totalBytes += stream.Length;
-            if (totalBytes > 4 * 1024 * 1024) throw new InvalidDataException("GBC bitmap PNG output exceeds its bound");
+            if (totalBytes > 4 * 1024 * 1024)
+            {
+                throw new InvalidDataException("GBC bitmap PNG output exceeds its bound");
+            }
+
             encoded[index] = stream.ToArray();
         }
 
-        foreach (var path in paths) sources.RejectAliases(path);
+        foreach (var path in paths)
+        {
+            sources.RejectAliases(path);
+        }
+
         for (var index = 0; index < paths.Length; index++)
         {
             var bytes = encoded[index];

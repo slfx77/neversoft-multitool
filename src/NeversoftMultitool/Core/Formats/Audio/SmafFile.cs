@@ -40,44 +40,81 @@ public sealed class SmafFile
         token.ThrowIfCancellationRequested();
         if (data.Length is < 18 or > MaximumBytes || !HasMagic(data) ||
             BinaryPrimitives.ReadUInt32BigEndian(data[4..]) != data.Length - 8)
+        {
             throw Invalid("Invalid file header or length");
+        }
+
         var checksum = BinaryPrimitives.ReadUInt16BigEndian(data[^2..]);
-        if (Crc(data[..^2], token) != checksum) throw Invalid("Checksum does not match original bytes");
+        if (Crc(data[..^2], token) != checksum)
+        {
+            throw Invalid("Checksum does not match original bytes");
+        }
+
         var chunks = ReadChunks(data, 8, data.Length - 2, token);
         var tracks = new List<Track>();
         var voices = new List<Voice>();
         var eventCount = 0;
-        if (chunks.Count(c => c.IdHex == "434e5449") != 1) throw Invalid("Expected one contents chunk");
+        if (chunks.Count(c => c.IdHex == "434e5449") != 1)
+        {
+            throw Invalid("Expected one contents chunk");
+        }
+
         foreach (var chunk in chunks)
         {
             token.ThrowIfCancellationRequested();
-            if (chunk.IdHex == "434e5449") continue;
+            if (chunk.IdHex == "434e5449")
+            {
+                continue;
+            }
+
             if (!chunk.IdHex.StartsWith("4d5452", StringComparison.Ordinal))
+            {
                 throw Invalid("Unsupported non-score chunk");
+            }
+
             var number = Convert.ToByte(chunk.IdHex[6..], 16);
             if (number is < 1 or > 4 || tracks.Any(t => t.Number == number))
+            {
                 throw Invalid("Unsupported or duplicated MA-2 score track");
-            if (chunk.Length < 6) throw Invalid("Truncated score header");
+            }
+
+            if (chunk.Length < 6)
+            {
+                throw Invalid("Truncated score header");
+            }
+
             var start = chunk.Offset + 8;
             var header = data.Slice(start, 6);
             if (header[0] != 0 || header[1] != 0 || header[2] != 2 || header[3] != 2)
+            {
                 throw Invalid(
                     "Only HandyPhone stream sequences with four-millisecond duration/gate units are supported");
+            }
+
             var children = ReadChunks(data, start + 6, start + chunk.Length, token);
             if (children.Select(c => c.IdHex).Distinct().Count() != children.Count ||
                 children.Any(c => c.IdHex is not ("4d737049" or "4d747375" or "4d747371")))
+            {
                 throw Invalid("Unknown or duplicated score subchunk");
+            }
+
             var sequence = children.SingleOrDefault(c => c.IdHex == "4d747371") ?? throw Invalid("Missing sequence");
             var seek = children.SingleOrDefault(c => c.IdHex == "4d737049") ??
                        throw Invalid("Missing authored seek range");
             var seekData = data.Slice(seek.Offset + 8, seek.Length);
             if (seekData.Length != 16 || !seekData[..3].SequenceEqual("st:"u8) ||
                 !seekData.Slice(7, 4).SequenceEqual(",sp:"u8) || seekData[15] != ',')
+            {
                 throw Invalid("Unsupported seek metadata");
+            }
+
             var seekStart = BinaryPrimitives.ReadUInt32BigEndian(seekData[3..]);
             var seekStop = BinaryPrimitives.ReadUInt32BigEndian(seekData[11..]);
             if (seekStart != 0 || sequence.Length < 4 || seekStop != sequence.Length - 4)
+            {
                 throw Invalid("Only complete authored sequence ranges are supported");
+            }
+
             var setup = children.SingleOrDefault(c => c.IdHex == "4d747375");
             if (setup != null)
             {
@@ -87,9 +124,16 @@ public sealed class SmafFile
                 {
                     token.ThrowIfCancellationRequested();
                     if (end - at < 3 || data[at] != 255 || data[at + 1] != 240 || data[at + 2] > end - at - 3)
+                    {
                         throw Invalid("Invalid setup exclusive framing");
+                    }
+
                     var length = data[at + 2];
-                    if (voices.Count == 16) throw Invalid("Voice count exceeds the MA-2 limit");
+                    if (voices.Count == 16)
+                    {
+                        throw Invalid("Voice count exceeds the MA-2 limit");
+                    }
+
                     voices.Add(ReadVoice(data.Slice(at + 3, length), number, at, voices.Count));
                     at += 3 + length;
                 }
@@ -101,12 +145,18 @@ public sealed class SmafFile
                 (int)seekStart, (int)seekStop, children, events));
         }
 
-        if (tracks.Count == 0 || voices.Count == 0) throw Invalid("Missing score or authored voices");
+        if (tracks.Count == 0 || voices.Count == 0)
+        {
+            throw Invalid("Missing score or authored voices");
+        }
         // The source loads setup definitions in track-number order.
         voices = voices.OrderBy(v => v.Track).ThenBy(v => v.Offset).Select((v, index) => v with { Index = index })
             .ToList();
         if (voices.Select(v => (v.Bank, v.Program)).Distinct().Count() != voices.Count)
+        {
             throw Invalid("Duplicate authored bank/program binding");
+        }
+
         return new SmafFile(Convert.ToHexStringLower(SHA256.HashData(data)), data.Length, checksum, chunks,
             tracks.OrderBy(t => t.Number).ToArray(), voices);
     }
@@ -114,12 +164,18 @@ public sealed class SmafFile
     private static Voice ReadVoice(ReadOnlySpan<byte> data, int track, int offset, int index)
     {
         if (data.Length < 8 || data[0] != 0x43 || data[1] != 3 || data[^1] != 247)
+        {
             throw Invalid("Unsupported setup voice exclusive");
+        }
+
         var p = data[2..^1];
         var algorithm = p[3] & 7;
         var count = algorithm < 2 ? 2 : 4;
         if (p[0] >= 16 || p.Length != 5 + count * 5)
+        {
             throw Invalid("Invalid MA-2 voice header/operator count");
+        }
+
         var operators = new List<Operator>(count);
         for (var i = 0; i < count; i++)
         {
@@ -142,7 +198,11 @@ public sealed class SmafFile
         while (!reader.AtEnd)
         {
             token.ThrowIfCancellationRequested();
-            if (++total > MaximumEvents) throw Invalid("Event count exceeds the aggregate budget");
+            if (++total > MaximumEvents)
+            {
+                throw Invalid("Event count exceeds the aggregate budget");
+            }
+
             var start = reader.Position;
             if (reader.Remaining == 4 && reader.RemainingData.SequenceEqual(new byte[4]))
             {
@@ -152,7 +212,11 @@ public sealed class SmafFile
 
             var delta = reader.Duration();
             milliseconds = checked(milliseconds + delta * 4);
-            if (milliseconds > MaximumMilliseconds) throw Invalid("Timeline exceeds ten minutes");
+            if (milliseconds > MaximumMilliseconds)
+            {
+                throw Invalid("Timeline exceeds ten minutes");
+            }
+
             var code = reader.Byte();
             var channel = -1;
             var value = 0;
@@ -164,18 +228,27 @@ public sealed class SmafFile
             if (code == 255)
             {
                 var subcode = reader.Byte();
-                if (subcode == 0) kind = "nop";
+                if (subcode == 0)
+                {
+                    kind = "nop";
+                }
                 else if (subcode == 240)
                 {
                     var length = reader.Byte();
                     var payload = reader.Bytes(length);
                     if (length != 6 || !payload[..3].SequenceEqual(new byte[] { 0x43, 3, 0x90 }) || payload[5] != 247 ||
                         (payload[3] & 0xf0) is not (0xb0 or 0xc0) || ((payload[3] & 0xf0) == 0xc0 && payload[4] >= 64))
+                    {
                         throw Invalid("Unsupported timed exclusive");
+                    }
+
                     kind = "exclusive";
                     exclusive = Hex(payload);
                 }
-                else throw Invalid("Unsupported sequence system event");
+                else
+                {
+                    throw Invalid("Unsupported sequence system event");
+                }
             }
             else if (code == 0)
             {
@@ -193,13 +266,22 @@ public sealed class SmafFile
                     };
                     value = reader.Byte();
                     if (kind is not ("bank" or "octave_shift") && value >= 128)
+                    {
                         throw Invalid("Controller exceeds its native seven-bit domain");
+                    }
+
                     if (kind == "octave_shift" && value is not (<= 4 or >= 129 and <= 132))
+                    {
                         throw Invalid("Unsupported octave shift");
+                    }
                 }
                 else
                 {
-                    if (value is < 1 or > 14) throw Invalid("Reserved short controller");
+                    if (value is < 1 or > 14)
+                    {
+                        throw Invalid("Reserved short controller");
+                    }
+
                     kind = family switch
                     {
                         0 => "expression_short", 2 => "modulation_short",
@@ -214,7 +296,10 @@ public sealed class SmafFile
                 channel = code >> 6;
                 gate = reader.Duration();
                 if (note is < 1 or > 12 || gate == 0 || milliseconds + gate * 4 > MaximumMilliseconds)
+                {
                     throw Invalid("Invalid note/gate or excessive duration");
+                }
+
                 kind = "note";
             }
 
@@ -231,9 +316,17 @@ public sealed class SmafFile
         while (at < end)
         {
             token.ThrowIfCancellationRequested();
-            if (end - at < 8 || chunks.Count == 16) throw Invalid("Truncated or excessive chunk inventory");
+            if (end - at < 8 || chunks.Count == 16)
+            {
+                throw Invalid("Truncated or excessive chunk inventory");
+            }
+
             var length = BinaryPrimitives.ReadUInt32BigEndian(data[(at + 4)..]);
-            if (length > end - at - 8) throw Invalid("Chunk extends beyond its container");
+            if (length > end - at - 8)
+            {
+                throw Invalid("Chunk extends beyond its container");
+            }
+
             chunks.Add(new Chunk(Hex(data.Slice(at, 4)), at, (int)length, Hex(data.Slice(at + 8, (int)length))));
             at += 8 + (int)length;
         }
@@ -246,9 +339,16 @@ public sealed class SmafFile
         var crc = 65535;
         for (var i = 0; i < data.Length; i++)
         {
-            if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
+            if ((i & 4095) == 0)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+
             crc ^= data[i] << 8;
-            for (var bit = 0; bit < 8; bit++) crc = ((crc << 1) ^ ((crc & 32768) != 0 ? 0x1021 : 0)) & 65535;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = ((crc << 1) ^ ((crc & 32768) != 0 ? 0x1021 : 0)) & 65535;
+            }
         }
 
         return (ushort)(crc ^ 65535);
@@ -346,13 +446,21 @@ public sealed class SmafFile
 
         public int Byte()
         {
-            if (AtEnd) throw Invalid($"Truncated sequence at {offset + Position}");
+            if (AtEnd)
+            {
+                throw Invalid($"Truncated sequence at {offset + Position}");
+            }
+
             return data[Position++];
         }
 
         public ReadOnlySpan<byte> Bytes(int count)
         {
-            if (count < 0 || count > Remaining) throw Invalid("Truncated sequence payload");
+            if (count < 0 || count > Remaining)
+            {
+                throw Invalid("Truncated sequence payload");
+            }
+
             var result = data.Slice(Position, count);
             Position += count;
             return result;
@@ -361,9 +469,17 @@ public sealed class SmafFile
         public int Duration()
         {
             var first = Byte();
-            if (first < 128) return first;
+            if (first < 128)
+            {
+                return first;
+            }
+
             var second = Byte();
-            if (second >= 128) throw Invalid("Invalid HandyPhone variable duration");
+            if (second >= 128)
+            {
+                throw Invalid("Invalid HandyPhone variable duration");
+            }
+
             return (((first & 127) << 7) | second) + 128;
         }
     }

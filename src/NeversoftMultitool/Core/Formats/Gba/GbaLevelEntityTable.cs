@@ -51,18 +51,27 @@ public static class GbaLevelEntityTable
     public static IReadOnlyList<GbaLevelEntity>? TryRead(ReadOnlySpan<byte> rom, int trueRecordOffset)
     {
         if (trueRecordOffset < 0 || trueRecordOffset + TableField + 4 > rom.Length)
+        {
             return null;
+        }
 
         var pointer = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(trueRecordOffset + TableField, 4));
         if (pointer < RomBase || pointer - RomBase > (uint)rom.Length)
+        {
             return null;
+        }
 
         var at = (int)(pointer - RomBase);
-        if (at + 4 > rom.Length) return null;
+        if (at + 4 > rom.Length)
+        {
+            return null;
+        }
 
         var count = BinaryPrimitives.ReadInt32LittleEndian(rom.Slice(at, 4));
         if (count < 0 || at + 4 + (long)count * RecordBytes > rom.Length)
+        {
             return null;
+        }
 
         var entities = new GbaLevelEntity[count];
         for (var i = 0; i < count; i++)
@@ -102,7 +111,10 @@ public static class GbaLevelEntityTable
     public static IReadOnlyList<int> FindLevelRecordOffsets(ReadOnlySpan<byte> rom)
     {
         var levels = GbaLevelImages.FindLevels(rom);
-        if (levels.Count == 0) return [];
+        if (levels.Count == 0)
+        {
+            return [];
+        }
 
         // FindLevels always keeps the first record, so its address is the table start.
         var start = (int)(levels[0].RecordAddress - RomBase) - ScanRecordDelta;
@@ -111,11 +123,18 @@ public static class GbaLevelEntityTable
         {
             // Same validation FindLevels applies, on the same two fields.
             var scan = rec + ScanRecordDelta;
-            if (scan + 12 > rom.Length) break;
+            if (scan + 12 > rom.Length)
+            {
+                break;
+            }
+
             var objectList = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(scan + 4, 4));
             var elementLib = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(scan + 8, 4));
             if (!IsRomPointer(rom, objectList) || !IsRomPointer(rom, elementLib))
+            {
                 break;
+            }
+
             offsets.Add(rec);
         }
 

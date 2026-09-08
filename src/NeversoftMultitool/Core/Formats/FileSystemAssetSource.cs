@@ -67,16 +67,23 @@ public sealed class FileSystemAssetSource : AssetSource
             .Where(extension => IsCompanionBasename(stem + extension))
             .ToArray();
         if (validExtensions.Length == 0)
+        {
             return null;
+        }
 
         foreach (var ext in validExtensions)
         {
             var path = ResolveCompanionPath(stem + ext);
-            if (path != null) return path;
+            if (path != null)
+            {
+                return path;
+            }
         }
 
         if (subdirs == null || subdirs.Count == 0)
+        {
             return null;
+        }
 
         var validSubdirs = subdirs
             .Where(IsCompanionBasename)
@@ -92,13 +99,20 @@ public sealed class FileSystemAssetSource : AssetSource
     private string? ResolveCompanionPath(string nameWithExtension)
     {
         if (!IsCompanionBasename(nameWithExtension))
+        {
             return null;
+        }
 
         var path = Path.Combine(_directory, nameWithExtension);
         if (File.Exists(path))
+        {
             return path;
+        }
+
         if (OperatingSystem.IsWindows())
+        {
             return null;
+        }
 
         // Disc/archive extraction commonly preserves all-uppercase console
         // names. Companion identity is basename-based and archive lookup is
@@ -106,7 +120,9 @@ public sealed class FileSystemAssetSource : AssetSource
         // case-sensitive filesystems. Multiple case-folded matches are
         // ambiguous and deliberately fail closed.
         if (!Directory.Exists(_directory))
+        {
             return null;
+        }
 
         string? match = null;
         try
@@ -120,7 +136,10 @@ public sealed class FileSystemAssetSource : AssetSource
                 }
 
                 if (match != null)
+                {
                     return null;
+                }
+
                 match = candidate;
             }
         }

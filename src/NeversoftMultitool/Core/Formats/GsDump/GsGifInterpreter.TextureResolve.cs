@@ -8,7 +8,9 @@ internal sealed partial class GsGifInterpreter
     private GsTexture? ResolveTexture(ulong tex0)
     {
         if (tex0 == 0)
+        {
             return null;
+        }
 
         var width = 1 << (int)((tex0 >> 26) & 0xF);
         var height = 1 << (int)((tex0 >> 30) & 0xF);
@@ -29,7 +31,10 @@ internal sealed partial class GsGifInterpreter
         if (textureCache.TryGetValue(cacheKey, out var cached))
         {
             if (cached != null)
+            {
                 renderAudit.TextureCacheHits++;
+            }
+
             return cached;
         }
 
@@ -57,7 +62,9 @@ internal sealed partial class GsGifInterpreter
             or Ps2GsVram.PSMZ16S)
         {
             if (psm == Ps2GsVram.PSMZ32)
+            {
                 NoteApproximation("texture_psmz32_as_color");
+            }
 
             // RT cache fast path: when the sampled TBP overlaps a known per-(FBP,FBW,PSM)
             // surface, blit the surface's pixels into the sample at FBW-correct offsets
@@ -95,7 +102,9 @@ internal sealed partial class GsGifInterpreter
                     texture = new GsTexture(width, height, pixelsFromVram);
                     textureSource = IsAllAlphaZero(pixelsFromVram) ? "vram_all_alpha_zero" : "vram";
                     if (textureSource == "vram_all_alpha_zero")
+                    {
                         NoteApproximation("texture_vram_all_alpha_zero");
+                    }
                 }
             }
         }
@@ -122,8 +131,10 @@ internal sealed partial class GsGifInterpreter
         }
 
         if (texture != null)
+        {
             RecordTextureDump(tex0, cacheKey.Texa, state.Context.Clamp, texture, textureSource ?? "unknown",
                 sourceChecksum);
+        }
 
         textureCache[cacheKey] = texture;
         return texture;
@@ -138,7 +149,9 @@ internal sealed partial class GsGifInterpreter
         uint? sourceChecksum)
     {
         if (options.TextureDumpSink == null)
+        {
             return;
+        }
 
         var region = DecodeTextureDumpRegion(clamp, texture.Width, texture.Height);
         var dumpPixels = CropTexture(texture.Rgba, texture.Width, region.X, region.Y, region.Width, region.Height);
@@ -148,7 +161,9 @@ internal sealed partial class GsGifInterpreter
         var key =
             $"{tex0:X16}|{texa:X16}|{classifiedSource}|{sourceKey}|{region.X},{region.Y},{region.Width}x{region.Height}|{contentHash:X8}";
         if (!dumpedTextureKeys.Add(key))
+        {
             return;
+        }
 
         var audit = MakeTextureDumpAuditRow(
             key,
@@ -169,7 +184,9 @@ internal sealed partial class GsGifInterpreter
     {
         classifiedSource = source;
         if (!source.StartsWith("vram", StringComparison.Ordinal))
+        {
             return null;
+        }
 
         if (TryFindFramebufferTextureSource(tex0, out var framebufferKey))
         {
@@ -253,11 +270,15 @@ internal sealed partial class GsGifInterpreter
     {
         var tcc = (tex0 >> 34) & 0x1;
         if (tcc != 0)
+        {
             return rgba;
+        }
 
         var output = rgba.ToArray();
         for (var i = 3; i < output.Length; i += 4)
+        {
             output[i] = 255;
+        }
 
         return output;
     }
@@ -282,9 +303,14 @@ internal sealed partial class GsGifInterpreter
         }
 
         if (x1 < x0)
+        {
             (x0, x1) = (x1, x0);
+        }
+
         if (y1 < y0)
+        {
             (y0, y1) = (y1, y0);
+        }
 
         x0 = Math.Clamp(x0, 0, textureWidth - 1);
         x1 = Math.Clamp(x1, 0, textureWidth - 1);
@@ -296,7 +322,9 @@ internal sealed partial class GsGifInterpreter
     private static byte[] CropTexture(byte[] rgba, int sourceWidth, int x, int y, int width, int height)
     {
         if (x == 0 && y == 0 && width == sourceWidth && rgba.Length == width * height * 4)
+        {
             return rgba;
+        }
 
         var output = new byte[width * height * 4];
         for (var row = 0; row < height; row++)
@@ -367,7 +395,9 @@ internal sealed partial class GsGifInterpreter
         for (var i = 3; i < rgba.Length; i += 4)
         {
             if (rgba[i] != 0)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -378,7 +408,9 @@ internal sealed partial class GsGifInterpreter
         for (var i = 0; i < rgba.Length; i++)
         {
             if (rgba[i] != 0)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -417,8 +449,10 @@ internal sealed partial class GsGifInterpreter
         if (activeImageTransfer == null || activeImageTransfer.Descriptor != descriptor)
         {
             if (activeImageTransfer is { BytesWritten: > 0 } interrupted)
+            {
                 NoteUnsupported(
                     $"image_transfer_interrupted_{interrupted.BytesWritten}_of_{interrupted.ExpectedBytes}");
+            }
 
             activeImageTransfer = new GsImageTransfer(descriptor);
             renderAudit.ImageTransfersStarted++;
@@ -432,10 +466,14 @@ internal sealed partial class GsGifInterpreter
         renderAudit.ImageTransferBytes += bytesToCopy;
 
         if (data.Length > bytesToCopy)
+        {
             NoteUnsupported("image_transfer_extra_data_ignored");
+        }
 
         if (transfer.BytesWritten < transfer.ExpectedBytes)
+        {
             return;
+        }
 
         vram.WriteRect(dbp, dbw, dpsm, rrw, rrh, transfer.Buffer, dsax, dsay);
         RecordImageTransfer(descriptor);

@@ -32,14 +32,23 @@ public static class GbcLevelsCommand
         {
             using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (source.Length is not (1048576 or 2097152))
+            {
                 throw new InvalidDataException("Unsupported GBC cartridge extent");
+            }
+
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
             var header = GbcCartridgeHeader.Read(rom);
             if (GbcThps1LevelCatalog.IsSupported(rom))
+            {
                 return GbcThps12LevelsExport.ExecuteThps1(input, outputDirectory, rom, token);
+            }
+
             if (GbcThps2LevelCatalog.IsSupported(rom))
+            {
                 return GbcThps12LevelsExport.ExecuteThps2(input, outputDirectory, rom, token);
+            }
+
             var catalog = GbcThps3LevelCatalog.Load(rom, token);
             var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-levels"));
             var sources = SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
@@ -94,7 +103,11 @@ public static class GbcLevelsCommand
                 token.ThrowIfCancellationRequested();
                 var bytes = item.Content();
                 total += bytes.Length;
-                if (total > 32 * 1024 * 1024) throw new InvalidDataException("GBC level export exceeds 32 MiB");
+                if (total > 32 * 1024 * 1024)
+                {
+                    throw new InvalidDataException("GBC level export exceeds 32 MiB");
+                }
+
                 materialized.Add((item.Path, bytes));
             }
 
@@ -105,8 +118,11 @@ public static class GbcLevelsCommand
             }
 
             foreach (var item in materialized)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{catalog.Levels.Count}[/] initial GBC level backgrounds and collision diagnostics to [green]{Markup.Escape(root)}[/]");
             return 0;
@@ -133,17 +149,33 @@ public static class GbcLevelsCommand
             void Add(string relative, string kind, int? index, int? slot, Func<byte[]> content)
             {
                 var path = ArchiveExtractionPath.GetContainedPath(root, relative, "GBC levels");
-                if (!destinations.Add(path)) throw new InvalidDataException("Duplicate GBC level output");
-                if (Directory.Exists(path)) throw new InvalidDataException("GBC level destination is a directory");
+                if (!destinations.Add(path))
+                {
+                    throw new InvalidDataException("Duplicate GBC level output");
+                }
+
+                if (Directory.Exists(path))
+                {
+                    throw new InvalidDataException("GBC level destination is a directory");
+                }
+
                 for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+                {
                     if (File.Exists(parent))
+                    {
                         throw new InvalidDataException("GBC level destination parent is a file");
+                    }
+                }
+
                 sources.RejectAliases(path);
                 planned.Add((path, () =>
                 {
                     var bytes = content();
                     if (kind != "manifest")
+                    {
                         artifacts.Add(new Artifact(relative, kind, index, slot, bytes.Length, Hash(bytes)));
+                    }
+
                     return bytes;
                 }));
             }
@@ -160,7 +192,10 @@ public static class GbcLevelsCommand
     {
         var bytes = new byte[values.Length * 2];
         for (var index = 0; index < values.Length; index++)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(index * 2, 2), values[index]);
+        }
+
         return bytes;
     }
 
@@ -173,7 +208,10 @@ public static class GbcLevelsCommand
             token.ThrowIfCancellationRequested();
             total += new FileInfo(path).Length;
             if (++count > 4096 || total > 128 * 1024 * 1024)
+            {
                 throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+            }
+
             yield return path;
         }
     }

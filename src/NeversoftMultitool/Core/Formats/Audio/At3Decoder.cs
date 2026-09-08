@@ -60,9 +60,14 @@ public static class At3Decoder
                 // on well-formed metadata preceding its encoded data.
                 var header = ReadHeader(source);
                 if (!IsAt3(header))
+                {
                     return NotAt3();
+                }
+
                 if (!TryReadLayout(header, out wave))
+                {
                     return InvalidLayout();
+                }
             }
 
             // The container gate also accepts a RIFF input named .wav. Never
@@ -110,14 +115,19 @@ public static class At3Decoder
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!IsAt3(data))
+        {
             return NotAt3();
+        }
+
         try
         {
             using var source = new MemoryStream(data, false);
             var playback = At3RiffPlaybackWindow.Read(source, cancellationToken);
             RiffWaveInfo wave = default;
             if (playback == null && !TryReadLayout(data, out wave))
+            {
                 return InvalidLayout();
+            }
 
             // SamplesWritten counts WAV files, not per-channel PCM frames.
             return StrictFfmpegAudioConverter.ConvertBytes(

@@ -27,10 +27,17 @@ public sealed class P8PoseFile
     {
         token.ThrowIfCancellationRequested();
         using var jar = ArchiveFileSystem.TryOpen(path);
-        if (jar?.Type != ArchiveAssetType.Jar) throw Invalid("Input must be an original P8 JAR");
+        if (jar?.Type != ArchiveAssetType.Jar)
+        {
+            throw Invalid("Input must be an original P8 JAR");
+        }
+
         var canvases = jar.Entries.Where(entry => entry.FullName == "a.class").ToArray();
         if (canvases.Length != 1 || canvases[0].Size > 2 * 1024 * 1024)
+        {
             throw Invalid("Canvas is absent, duplicated or too large");
+        }
+
         var profile = P8PoseSourceProfile.Find(Hash(jar.ReadEntry(canvases[0])));
         var resources = new Dictionary<int, byte[]>();
         var routes = new Dictionary<int, (string Archive, long Offset)>();
@@ -42,19 +49,41 @@ public sealed class P8PoseFile
             if (!entry.Name.StartsWith("res", StringComparison.Ordinal) ||
                 !entry.Name.EndsWith(".raw", StringComparison.Ordinal) ||
                 entry.Name.Length < 7 ||
-                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9')) continue;
+                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9'))
+            {
+                continue;
+            }
+
             if (entry.Size > 16 * 1024 * 1024 || (archiveBytes += entry.Size) > 16 * 1024 * 1024)
+            {
                 throw Invalid("Resource archives exceed the byte budget");
+            }
+
             using var archive = jar.TryOpenNested(entry);
-            if (archive?.Type != ArchiveAssetType.J2meResource) throw Invalid("Malformed resource archive");
+            if (archive?.Type != ArchiveAssetType.J2meResource)
+            {
+                throw Invalid("Malformed resource archive");
+            }
+
             foreach (var resource in archive.Entries)
             {
                 token.ThrowIfCancellationRequested();
                 if (resource.Name.Length < 12 || !int.TryParse(resource.Name.AsSpan(9, 3), out var id) ||
-                    id is < 0 or > 255 || !ids.Add(id)) throw Invalid("Resource IDs are invalid or duplicated");
-                if (!Deltas.Contains(id - profile.ResourceBase)) continue;
+                    id is < 0 or > 255 || !ids.Add(id))
+                {
+                    throw Invalid("Resource IDs are invalid or duplicated");
+                }
+
+                if (!Deltas.Contains(id - profile.ResourceBase))
+                {
+                    continue;
+                }
+
                 if (resource.Size > MaximumResourceBytes || (retainedBytes += resource.Size) > MaximumRetainedBytes)
+                {
                     throw Invalid("Retained resources exceed the byte budget");
+                }
+
                 resources.Add(id, archive.ReadEntry(resource));
                 routes.Add(id, (entry.FullName, resource.Offset));
             }
@@ -76,13 +105,18 @@ public sealed class P8PoseFile
         token.ThrowIfCancellationRequested();
         if (resourceBase is < 8 or > 251 || angleBitWidth is not (5 or 6 or 8) || frameBytes is < 1 or > 64 ||
             resources.Count > 256)
+        {
             throw Invalid("Unsupported resource base or packed-frame profile");
+        }
+
         long inputBytes = 0;
         foreach (var pair in resources)
         {
             token.ThrowIfCancellationRequested();
             if (pair.Key is < 0 or > 255 || pair.Value == null || (inputBytes += pair.Value.Length) > 16 * 1024 * 1024)
+            {
                 throw Invalid("Input resource dictionary exceeds its bounds");
+            }
         }
 
         var provenance = new List<P8PoseResource>();
@@ -91,9 +125,16 @@ public sealed class P8PoseFile
         {
             token.ThrowIfCancellationRequested();
             var id = resourceBase + delta;
-            if (!resources.TryGetValue(id, out var bytes)) throw Invalid($"Required resource {id} is missing");
+            if (!resources.TryGetValue(id, out var bytes))
+            {
+                throw Invalid($"Required resource {id} is missing");
+            }
+
             if (bytes.Length > MaximumResourceBytes || (retained += bytes.Length) > MaximumRetainedBytes)
+            {
                 throw Invalid("Retained resources exceed the byte budget");
+            }
+
             var kind = delta switch
             {
                 -8 => "hierarchy", -7 => "lengths", -4 => "poses", -3 => "clip_offsets", -2 => "clips",
@@ -121,20 +162,34 @@ public sealed class P8PoseFile
             if (joint == 0
                     ? parent != -1 || mirror != -1
                     : parent < 0 || parent >= joint || mirror < -1 || mirror >= joint)
+            {
                 throw Invalid("Joint hierarchy has an invalid parent or mirror");
+            }
+
             var lengthOffset = lengths.Position;
             var maximum = parent == -1 ? lengths.Word() : lengths.Byte();
             var bits = 0;
             if (mirror == -1)
             {
-                for (var value = maximum; value > 1; value >>= 1) bits++;
-                if (bits == 0) throw Invalid("Explicit joint has a zero radial bit width");
+                for (var value = maximum; value > 1; value >>= 1)
+                {
+                    bits++;
+                }
+
+                if (bits == 0)
+                {
+                    throw Invalid("Explicit joint has a zero radial bit width");
+                }
             }
 
             definitions.Add(new P8PoseJoint(joint, joint * 2, parent, mirror, lengthOffset, maximum,
                 mirror == -1 ? angleBits : null, mirror == -1 ? angleBitWidth : 0,
                 mirror == -1 ? radialBits : null, bits));
-            if (mirror != -1) continue;
+            if (mirror != -1)
+            {
+                continue;
+            }
+
             angleBits += angleBitWidth;
             radialBits += bits;
         }
@@ -142,11 +197,17 @@ public sealed class P8PoseFile
         hierarchy.End();
         lengths.End();
         if (definitions.Count(joint => joint.Mirror == -1) != 23)
+        {
             throw Invalid("Source profile requires 23 explicit and two mirrored joints");
+        }
+
         var angleBytes = (angleBits + 7) / 8;
         var radialBytes = (radialBits + 7) / 8;
         if (angleBytes + radialBytes != frameBytes)
+        {
             throw Invalid("Joint fields do not match the verified frame stride");
+        }
+
         definitions = definitions.Select(joint =>
             joint.RadialBitOffset == null
                 ? joint
@@ -154,7 +215,10 @@ public sealed class P8PoseFile
         var encodedPoses = Required(-4);
         if (encodedPoses.Length == 0 || encodedPoses.Length % frameBytes != 0 ||
             encodedPoses.Length / frameBytes > MaximumPoses)
+        {
             throw Invalid("Packed pose count or frame boundary is invalid");
+        }
+
         var poses = new List<P8PackedPose>();
         for (var index = 0; index < encodedPoses.Length / frameBytes; index++)
         {
@@ -186,11 +250,17 @@ public sealed class P8PoseFile
 
         var offsetBytes = Required(-3);
         if (offsetBytes.Length is < 2 or > 506 || (offsetBytes.Length & 1) != 0)
+        {
             throw Invalid("Clip reference table is malformed");
+        }
+
         var references = new List<P8PoseClipReference>();
         for (var offset = 0; offset < offsetBytes.Length; offset += 2)
+        {
             references.Add(new P8PoseClipReference(offset / 2 + 3, offset,
                 BinaryPrimitives.ReadUInt16BigEndian(offsetBytes.AsSpan(offset))));
+        }
+
         var encodedClips = Required(-2);
         var clips = new List<P8PoseClip>();
         var end = 0;
@@ -198,7 +268,11 @@ public sealed class P8PoseFile
         foreach (var offset in references.Select(reference => reference.ClipOffset).Distinct().Order())
         {
             token.ThrowIfCancellationRequested();
-            if (offset != end) throw Invalid("Clip records contain an unexplained gap or overlap");
+            if (offset != end)
+            {
+                throw Invalid("Clip records contain an unexplained gap or overlap");
+            }
+
             var cursor = new Cursor(encodedClips, offset);
             var flags = cursor.Byte();
             var count = cursor.Byte();
@@ -207,8 +281,15 @@ public sealed class P8PoseFile
             var xBytes = (flags >> 4) & 3;
             var yBytes = (flags >> 6) & 3;
             if (mode > 2 || count == 0 || (mode != 0 && count < 2) || duration == 0 || xBytes > 2 || yBytes > 2)
+            {
                 throw Invalid("Clip flags, key count, duration or displacement width is invalid");
-            if ((keyCount += count) > MaximumKeys) throw Invalid("Clip keys exceed the aggregate budget");
+            }
+
+            if ((keyCount += count) > MaximumKeys)
+            {
+                throw Invalid("Clip keys exceed the aggregate budget");
+            }
+
             var x = cursor.Signed(xBytes);
             var y = cursor.Signed(yBytes);
             var header = cursor.Position - offset;
@@ -219,7 +300,11 @@ public sealed class P8PoseFile
                 var keyOffset = cursor.Position;
                 var pose = cursor.Word();
                 var phase = cursor.Word();
-                if (pose >= poses.Count) throw Invalid("Clip references a missing pose");
+                if (pose >= poses.Count)
+                {
+                    throw Invalid("Clip references a missing pose");
+                }
+
                 var rawSelectors = mode == 0 || index != count - 1 ? cursor.Take(12) : ReadOnlySpan<byte>.Empty;
                 var selectors = new List<P8PoseSelector>();
                 if (!rawSelectors.IsEmpty)
@@ -245,7 +330,11 @@ public sealed class P8PoseFile
                 keys.Zip(keys.Skip(1)).Any(pair => pair.First.Phase >= pair.Second.Phase), mode == 1, keys));
         }
 
-        if (end != encodedClips.Length) throw Invalid("Clip stream has unexplained trailing bytes");
+        if (end != encodedClips.Length)
+        {
+            throw Invalid("Clip stream has unexplained trailing bytes");
+        }
+
         var byOffset = clips.ToDictionary(clip => clip.Offset);
         var clipIds = references.ToDictionary(reference => reference.Id, reference => byOffset[reference.ClipOffset]);
         var levels = new List<P8PoseLevel>();
@@ -268,10 +357,17 @@ public sealed class P8PoseFile
         var duration = header.Word() * 50;
         var count = header.Byte();
         var environment = header.Byte();
-        if (count is < 1 or > 32) throw Invalid("Level strip count is invalid");
+        if (count is < 1 or > 32)
+        {
+            throw Invalid("Level strip count is invalid");
+        }
+
         var boundaries = new List<int[]>();
         for (var strip = 0; strip < count; strip++)
+        {
             boundaries.Add([header.Word(), header.Word(), header.Word(), header.Word()]);
+        }
+
         var lastEnd = header.Position;
         var strips = new List<P8PosePathStrip>();
         for (var strip = 0; strip < count; strip++)
@@ -280,7 +376,10 @@ public sealed class P8PoseFile
             var bounds = boundaries[strip];
             if (bounds[0] != lastEnd || bounds.Zip(bounds.Skip(1)).Any(pair => pair.First > pair.Second) ||
                 bounds[3] > bytes.Length)
+            {
                 throw Invalid("Level section offsets are inconsistent");
+            }
+
             var cursor = new Cursor(bytes, bounds[0], bounds[1]);
             var segments = new List<P8PosePathSegment>();
             var previousEnd = 0;
@@ -295,7 +394,11 @@ public sealed class P8PoseFile
                 var flags = cursor.Byte();
                 var repetitions = (flags >> 6) + 1;
                 P8PoseClip? clip = null;
-                if (kind >= 3 && !clips.TryGetValue(kind, out clip)) throw Invalid("Path references a missing clip");
+                if (kind >= 3 && !clips.TryGetValue(kind, out clip))
+                {
+                    throw Invalid("Path references a missing clip");
+                }
+
                 int? overrideDuration = (flags & 32) != 0 ? cursor.Byte() : null;
                 int? overrideStart = (flags & 1) == 0 ? cursor.Word() : null;
                 int? overrideX = (flags & 2) == 0 ? cursor.Word() : null;
@@ -357,22 +460,35 @@ public sealed class P8PoseFile
             lastEnd = bounds[3];
         }
 
-        if (lastEnd != bytes.Length) throw Invalid("Level has unexplained trailing bytes");
+        if (lastEnd != bytes.Length)
+        {
+            throw Invalid("Level has unexplained trailing bytes");
+        }
+
         return new P8PoseLevel(level, resourceId, duration, environment, strips);
     }
 
     private static void Budget(ref int count)
     {
-        if (++count > MaximumPathRecords) throw Invalid("Path records exceed the aggregate budget");
+        if (++count > MaximumPathRecords)
+        {
+            throw Invalid("Path records exceed the aggregate budget");
+        }
     }
 
     private static int Bits(ReadOnlySpan<byte> bytes, int offset, int count)
     {
         if (offset < 0 || count < 0 || count > 16 || offset + count > bytes.Length * 8)
+        {
             throw Invalid("Packed joint field exceeds its frame");
+        }
+
         var value = 0;
         for (var bit = 0; bit < count; bit++)
+        {
             value = value * 2 + ((bytes[(offset + bit) >> 3] >> (7 - ((offset + bit) & 7))) & 1);
+        }
+
         return value;
     }
 
@@ -394,7 +510,11 @@ public sealed class P8PoseFile
 
         public int Peek()
         {
-            if (Position < 0 || Position >= Limit || Limit > bytes.Length) throw Invalid("Truncated resource field");
+            if (Position < 0 || Position >= Limit || Limit > bytes.Length)
+            {
+                throw Invalid("Truncated resource field");
+            }
+
             return bytes[Position];
         }
 
@@ -424,7 +544,11 @@ public sealed class P8PoseFile
         public int Delta()
         {
             var first = SignedByte();
-            if ((first & 1) == 0) return first >> 1;
+            if ((first & 1) == 0)
+            {
+                return first >> 1;
+            }
+
             var value = ((first & 254) << 7) | Byte();
             return (value & 16384) != 0 ? value - 32768 : value;
         }
@@ -432,7 +556,10 @@ public sealed class P8PoseFile
         public ReadOnlySpan<byte> Take(int count)
         {
             if (Position < 0 || Limit > bytes.Length || Position > Limit || count < 0 || count > Limit - Position)
+            {
                 throw Invalid("Truncated resource field");
+            }
+
             var value = bytes.AsSpan(Position, count);
             Position += count;
             return value;
@@ -440,7 +567,10 @@ public sealed class P8PoseFile
 
         public void End()
         {
-            if (!AtEnd) throw Invalid("Trailing resource bytes");
+            if (!AtEnd)
+            {
+                throw Invalid("Trailing resource bytes");
+            }
         }
     }
 }

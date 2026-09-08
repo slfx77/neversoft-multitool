@@ -27,7 +27,9 @@ public readonly record struct ModelTextureWibble(
     {
         var wibble = face.TextureWibble;
         if (wibble == null || (uint)slot >= (uint)wibble.Vertices.Length)
+        {
             return null;
+        }
 
         var vertex = wibble.Vertices[slot];
         // The PC v6 renderer stores its base UVs in a fixed 512-coordinate

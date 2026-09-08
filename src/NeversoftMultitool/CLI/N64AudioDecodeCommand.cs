@@ -364,7 +364,10 @@ public static class N64AudioDecodeCommand
     {
         ArgumentNullException.ThrowIfNull(wave);
         if (wave.Loop is not { } loop)
+        {
             return null;
+        }
+
         if (loop.CountRaw != uint.MaxValue)
         {
             throw new InvalidDataException(
@@ -380,7 +383,9 @@ public static class N64AudioDecodeCommand
     internal static void ValidateWavBounds(uint encodedLength, int sampleRate, bool hasLoop = false)
     {
         if (encodedLength % N64AdpcmDecoder.FrameSize != 0)
+        {
             throw new InvalidDataException("stored N64 ADPCM length is not an exact frame multiple");
+        }
 
         var frameCount = encodedLength / N64AdpcmDecoder.FrameSize;
         var sampleCount = checked((long)frameCount * N64AdpcmDecoder.SamplesPerFrame);
@@ -389,9 +394,14 @@ public static class N64AudioDecodeCommand
         _ = checked(sampleRate * sizeof(short)); // mono PCM16 byte rate
 
         if (sampleCount > Array.MaxLength)
+        {
             throw new InvalidDataException("decoded sample count exceeds the runtime array limit");
+        }
+
         if (dataSize > Array.MaxLength || dataSize > int.MaxValue || riffSize > int.MaxValue)
+        {
             throw new InvalidDataException("decoded mono PCM16 wave exceeds the supported RIFF/array size");
+        }
     }
 
     internal static void ValidateRenderedWavBounds(

@@ -16,11 +16,15 @@ internal static class ThawZoneTexHeaderUploadSupport
         foreach (var entry in headerEntries)
         {
             if (!decodedChecksums.Add(entry.Checksum))
+            {
                 continue;
+            }
 
             var texture = DecodeFromMatchedUploadBundle(uploads, entry);
             if (texture?.Pixels != null)
+            {
                 textures.Add(texture);
+            }
         }
 
         return textures;
@@ -32,11 +36,15 @@ internal static class ThawZoneTexHeaderUploadSupport
     {
         var uploadIndex = FindUploadIndexForOffset(uploads, entry.UploadOffset);
         if (!uploadIndex.HasValue)
+        {
             return null;
+        }
 
         var upload = uploads[uploadIndex.Value];
         if (upload.SourceDataOffset != entry.UploadOffset && upload.RelativeDataOffset != entry.UploadOffset)
+        {
             return null;
+        }
 
         var tex0 = entry.Tex0;
         var psm = GetTex0Psm(tex0);
@@ -46,11 +54,15 @@ internal static class ThawZoneTexHeaderUploadSupport
         var height = 1 << (int)((tex0 >> 30) & 0xF);
 
         if (!Ps2TexPixelDecoder.IsValidPsm(psm))
+        {
             return null;
+        }
 
         var texData = TryDecodeBasePixels(upload, entry, width, height, psm);
         if (texData == null)
+        {
             return null;
+        }
 
         byte[]? clut = null;
         var paletteEntries = Ps2TexPixelDecoder.GetPaletteSize(psm);
@@ -58,9 +70,14 @@ internal static class ThawZoneTexHeaderUploadSupport
         {
             clut = TryReadPaletteFromNearestUpload(uploads, uploadIndex.Value, tex0, psm, cpsm, csm);
             if (clut == null)
+            {
                 clut = TryReadPaletteFromStreamingVram(uploads, uploadIndex.Value, tex0, psm, cpsm, csm);
+            }
+
             if (clut == null)
+            {
                 return null;
+            }
         }
 
         var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);
@@ -79,7 +96,9 @@ internal static class ThawZoneTexHeaderUploadSupport
         var inferredBytes = width * height * Ps2TexPixelDecoder.GetBitsPerPixel(psm) / 8;
         var basePixelBytes = entry.BasePixelBytes != 0 ? (int)entry.BasePixelBytes : inferredBytes;
         if (basePixelBytes <= 0 || upload.PixelData.Length < basePixelBytes)
+        {
             return null;
+        }
 
         var payload = upload.PixelData.AsSpan(0, basePixelBytes);
 
@@ -120,9 +139,14 @@ internal static class ThawZoneTexHeaderUploadSupport
         {
             var upload = uploads[i];
             if (upload.Dbp != cbp || upload.Dpsm != cpsm)
+            {
                 continue;
+            }
+
             if (upload.Width != expectedWidth || upload.Height != expectedHeight)
+            {
                 continue;
+            }
 
             var vram = new Ps2GsVram();
             vram.WriteRect(upload.Dbp, upload.Dbw, upload.Dpsm, upload.Width, upload.Height, upload.PixelData);
@@ -171,13 +195,17 @@ internal static class ThawZoneTexHeaderUploadSupport
         }
 
         if (clut == null)
+        {
             return null;
+        }
 
         if (psm == Ps2TexPixelDecoder.PSMT8)
         {
             var entrySize = Ps2TexPixelDecoder.GetBitsPerPixel(cpsm) / 8;
             if (entrySize > 0)
+            {
                 ThawZoneTexVramSupport.UnswizzleClutCsm1(clut, entrySize);
+            }
         }
 
         return clut;

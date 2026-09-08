@@ -28,7 +28,10 @@ internal sealed class NdsClipSource
     {
         var byKey = new Dictionary<uint, ArchiveEntry>(container.Entries.Count);
         foreach (var entry in container.Entries)
+        {
             byKey[entry.Crc] = entry;
+        }
+
         return new NdsClipSource(container, byKey);
     }
 
@@ -44,7 +47,9 @@ internal sealed class NdsClipSource
         for (var n = 0;; n++)
         {
             if (!_byKey.TryGetValue(NdsModelSet.ClipKey(idA, idB, n), out var entry))
+            {
                 break;
+            }
 
             byte[] data;
             try
@@ -57,11 +62,15 @@ internal sealed class NdsClipSource
             }
 
             if (NdsAnimationFile.TryParse(data, out var clip))
+            {
                 clips.Add(($"anim_{n}", clip));
+            }
         }
 
         if (clips.Count > 0)
+        {
             return clips;
+        }
 
         // Downhill Jam and Proving Ground give a model ONE clip under a single
         // opaque id that nothing in the model itself carries — those ids hash onto
@@ -69,15 +78,22 @@ internal sealed class NdsClipSource
         // record states the link beside the geometry pair.
         var animationId = NdsModelNaming.For(_container).AnimationIdFor(idA, idB);
         if (animationId == 0)
+        {
             return clips;
+        }
+
         var stated = _container.FindByPath($"{animationId:x8}.animation.bin");
         if (stated == null)
+        {
             return clips;
+        }
 
         try
         {
             if (NdsAnimationFile.TryParse(_container.ReadEntry(stated), out var single))
+            {
                 clips.Add(("anim_0", single));
+            }
         }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
         {

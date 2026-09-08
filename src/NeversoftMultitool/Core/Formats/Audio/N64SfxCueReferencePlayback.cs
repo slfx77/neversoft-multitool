@@ -24,7 +24,9 @@ internal sealed record N64SfxCueReferencePlayback(
     public int RequireEffectIndex()
     {
         if (IsRenderable)
+        {
             return AliasResolution.EffectIndex!.Value;
+        }
 
         var identity =
             $"cue {CueSource} record {Cue.Index} alias 0x{Cue.AliasRaw:X8}";

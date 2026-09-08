@@ -71,7 +71,10 @@ public sealed class PsxAnimFile
     {
         ArgumentNullException.ThrowIfNull(data);
         if (!PsxMeshFile.TryGetAnimChunkTag(data, out var tag, out var chunkOffset))
+        {
             return null;
+        }
+
         return Parse(data, boneCount, chunkOffset, tag);
     }
 
@@ -92,13 +95,24 @@ public sealed class PsxAnimFile
     public static PsxAnimFile? Parse(byte[] data, int boneCount, int chunkDataOffset, uint chunkTag)
     {
         ArgumentNullException.ThrowIfNull(data);
-        if (chunkDataOffset <= 0 || chunkDataOffset >= data.Length) return null;
-        if (data.Length - chunkDataOffset < 16) return null;
+        if (chunkDataOffset <= 0 || chunkDataOffset >= data.Length)
+        {
+            return null;
+        }
+
+        if (data.Length - chunkDataOffset < 16)
+        {
+            return null;
+        }
+
         _ = boneCount; // reserved for future prototype inline pool walking
 
         var hierBase = chunkDataOffset;
         var numStreams = ReadNumStreams(data, hierBase);
-        if (numStreams is null) return null;
+        if (numStreams is null)
+        {
+            return null;
+        }
 
         var isDirectMatrix = chunkTag == PsxMeshFile.HierChunkV1Tag;
 
@@ -116,7 +130,9 @@ public sealed class PsxAnimFile
             && (isDirectMatrix
                 || monolithic.Entries.Count == numStreams.Value
                 || monolithic.Entries.Count >= MonolithicMinValidEntries))
+        {
             return monolithic;
+        }
 
         return null;
     }
@@ -136,7 +152,11 @@ public sealed class PsxAnimFile
         var poolStart = hierBase;
         var maxValidOffset = data.Length - hierBase;
         var firstDataOff = entriesStart + numStreams * 8 - hierBase;
-        if (firstDataOff > maxValidOffset) return null;
+        if (firstDataOff > maxValidOffset)
+        {
+            return null;
+        }
+
         var entries = new List<PsxAnimEntry>(numStreams);
 
         for (var i = 0; i < numStreams; i++)
@@ -149,10 +169,15 @@ public sealed class PsxAnimFile
             // First entry must live at or past the entry table (anything before
             // it can't be real data); cap by what's available.
             if (poolOff >= firstDataOff && poolOff < maxValidOffset && frames is >= 1 and <= 4096)
+            {
                 entries.Add(new PsxAnimEntry(poolOff, frames, tween));
+            }
         }
 
-        if (entries.Count == 0) return null;
+        if (entries.Count == 0)
+        {
+            return null;
+        }
 
         return new PsxAnimFile
         {
@@ -191,7 +216,11 @@ public sealed class PsxAnimFile
 
     private static int? ReadNumStreams(byte[] data, int hierBase)
     {
-        if (hierBase + 4 > data.Length) return null;
+        if (hierBase + 4 > data.Length)
+        {
+            return null;
+        }
+
         var numStreams = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(hierBase));
         // Spidey/sp2099/spArmor etc. ship 300 streams — bumped the ceiling to
         // 4096 to cover those without making the validation toothless.

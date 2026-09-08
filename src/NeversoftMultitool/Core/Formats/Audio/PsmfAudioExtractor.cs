@@ -145,7 +145,9 @@ public static class PsmfAudioExtractor
                 : TryWriteOma(inputData!, omaPath, out probe, out error, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (!extracted)
+            {
                 return new AudioConvertResult { ErrorMessage = error };
+            }
 
             if (!probe.HasAudio)
             {
@@ -238,7 +240,9 @@ public static class PsmfAudioExtractor
             cancellationToken.ThrowIfCancellationRequested();
             var parent = Path.GetDirectoryName(outputPath);
             if (!string.IsNullOrEmpty(parent))
+            {
                 Directory.CreateDirectory(parent);
+            }
 
             using var output = new FileStream(
                 outputPath,
@@ -282,7 +286,9 @@ public static class PsmfAudioExtractor
         }
 
         if (!TryReadPsmfBounds(stream, out var streamStart, out var streamEnd, out error))
+        {
             return false;
+        }
 
         stream.Position = streamStart;
         var privateStreams = new Dictionary<byte, MemoryStream>();
@@ -311,7 +317,9 @@ public static class PsmfAudioExtractor
                 }
 
                 if (streamId == ProgramEndId)
+                {
                     continue;
+                }
 
                 // Every other top-level PSMF packet used by the corpus has a
                 // 16-bit MPEG-PES length. Skipping by that stated length is what
@@ -337,7 +345,9 @@ public static class PsmfAudioExtractor
                 var packet = new byte[packetLength];
                 stream.ReadExactly(packet);
                 if (!TryGetPrivatePayload(packet, out var channel, out var payload, out error))
+                {
                     return false;
+                }
 
                 if (!privateStreams.TryGetValue(channel, out var elementaryStream))
                 {
@@ -389,7 +399,10 @@ public static class PsmfAudioExtractor
         }
         finally
         {
-            foreach (var scratch in privateStreams.Values) scratch.Dispose();
+            foreach (var scratch in privateStreams.Values)
+            {
+                scratch.Dispose();
+            }
         }
     }
 
@@ -570,11 +583,15 @@ public static class PsmfAudioExtractor
         streamId = 0;
         Span<byte> startCode = stackalloc byte[4];
         if (end - stream.Position < startCode.Length)
+        {
             return false;
+        }
 
         stream.ReadExactly(startCode);
         if (((startCode[0] << 16) | (startCode[1] << 8) | startCode[2]) != StartCodePrefix)
+        {
             return false;
+        }
 
         streamId = startCode[3];
         return true;
@@ -584,12 +601,16 @@ public static class PsmfAudioExtractor
     {
         Span<byte> header = stackalloc byte[10];
         if (end - stream.Position < header.Length)
+        {
             return false;
+        }
 
         stream.ReadExactly(header);
         var stuffingLength = header[9] & 0x07;
         if (end - stream.Position < stuffingLength)
+        {
             return false;
+        }
 
         stream.Position += stuffingLength;
         return true;
@@ -599,7 +620,9 @@ public static class PsmfAudioExtractor
     {
         packetLength = 0;
         if (end - stream.Position < sizeof(ushort))
+        {
             return false;
+        }
 
         Span<byte> length = stackalloc byte[sizeof(ushort)];
         stream.ReadExactly(length);
@@ -612,7 +635,9 @@ public static class PsmfAudioExtractor
         try
         {
             if (File.Exists(path))
+            {
                 File.Delete(path);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

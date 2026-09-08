@@ -63,7 +63,9 @@ public static class PsxAnimDecoder
                 consumed += bytes;
 
                 for (var f = 0; f < frameCount; f++)
+                {
                     channels[b, c, f] = temp[f];
+                }
             }
         }
 
@@ -122,13 +124,17 @@ public static class PsxAnimDecoder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameCount);
 
         if (tweenFlag > 0)
+        {
             stream = ExpandTweenKeyframes(stream, boneCount, frameCount, tweenFlag, oneShot);
+        }
 
         var required = checked(boneCount * frameCount * DirectMatrixStrideBytes);
         if (stream.Length < required)
+        {
             throw new InvalidDataException(
                 $"PSX direct-matrix payload too short: need {required} bytes, " +
                 $"have {stream.Length} for {boneCount} bones × {frameCount} frames.");
+        }
 
         var channels = new short[boneCount, PsxAnimation.ChannelsPerBone, frameCount];
         var directRotations = new Quaternion[boneCount, frameCount];
@@ -193,10 +199,12 @@ public static class PsxAnimDecoder
         var perFrame = boneCount * DirectMatrixStrideBytes;
         var storedRequired = checked(storedFrames * perFrame);
         if (stream.Length < storedRequired)
+        {
             throw new InvalidDataException(
                 $"PSX direct-matrix keyframe payload too short: need {storedRequired} bytes " +
                 $"({storedFrames} stored keyframes × {boneCount} bones, tween interval {interval}), " +
                 $"have {stream.Length}.");
+        }
 
         var expanded = new byte[checked(frameCount * perFrame)];
         var shortsPerFrame = perFrame / 2;
@@ -235,7 +243,9 @@ public static class PsxAnimDecoder
         var keyStart = frame - frame % interval;
         var keyEnd = keyStart + interval;
         if (keyEnd < frameCount)
+        {
             return (keyStart, keyEnd, ((frame - keyStart) << 12) / (keyEnd - keyStart));
+        }
 
         if (!oneShot)
         {
@@ -320,7 +330,9 @@ public static class PsxAnimDecoder
         for (var row = 0; row < 3; row++)
         {
             for (var col = 0; col < 3; col++)
+            {
                 m[row, col] = ReadSMatrixCell(matrixBytes, row, col);
+            }
         }
 
         // M[2][1] = -sin(rx) ⇒ rx = asin(-M[2][1]). Clamp for numerical safety.
@@ -358,8 +370,16 @@ public static class PsxAnimDecoder
         const float scale = PsxAnimation.PsyqAngleUnitsPerRevolution / (2f * MathF.PI);
         var scaled = MathF.Round(radians * scale);
         // Clamp to s16 range; sin/cos periodicity makes any 16-bit value valid.
-        if (scaled >= short.MaxValue) return short.MaxValue;
-        if (scaled <= short.MinValue) return short.MinValue;
+        if (scaled >= short.MaxValue)
+        {
+            return short.MaxValue;
+        }
+
+        if (scaled <= short.MinValue)
+        {
+            return short.MinValue;
+        }
+
         return (short)scaled;
     }
 }

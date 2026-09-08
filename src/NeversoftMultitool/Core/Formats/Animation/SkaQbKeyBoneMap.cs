@@ -51,7 +51,9 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.Bones.Length != _targetNames.Length)
+        {
             return false;
+        }
 
         for (var index = 0; index < target.Bones.Length; index++)
         {
@@ -86,7 +88,9 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
             .Select(static item => item.index)
             .ToArray();
         if (sourceRoots.Length == 0)
+        {
             throw new InvalidDataException("Animation-source skeleton has no root bone.");
+        }
 
         var map = new int[source.Bones.Length];
         Array.Fill(map, -1);
@@ -94,7 +98,9 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
         {
             var checksum = source.Bones[sourceIndex].NameChecksum;
             if (targetNames.TryGetValue(checksum, out var targetIndex))
+            {
                 map[sourceIndex] = targetIndex;
+            }
         }
 
         foreach (var sourceRoot in sourceRoots)
@@ -123,7 +129,9 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
             var targetIndex = map[sourceIndex];
             var sourceParent = source.Bones[sourceIndex].ParentIndex;
             if (targetIndex < 0 || sourceParent < 0)
+            {
                 continue;
+            }
 
             var targetParent = target.Bones[targetIndex].ParentIndex;
             var mappedSourceParent = map[sourceParent];
@@ -151,7 +159,9 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
     private static Dictionary<uint, int> BuildUniqueNameIndex(Ps2Skeleton skeleton, string label)
     {
         if (skeleton.Bones.Length == 0)
+        {
             throw new InvalidDataException($"{Capitalize(label)} skeleton has no bones.");
+        }
 
         var result = new Dictionary<uint, int>(skeleton.Bones.Length);
         for (var index = 0; index < skeleton.Bones.Length; index++)
@@ -180,7 +190,9 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
         for (var start = 0; start < skeleton.Bones.Length; start++)
         {
             if (verified[start])
+            {
                 continue;
+            }
 
             var chain = new List<int>();
             var chainSet = new HashSet<int>();
@@ -205,7 +217,9 @@ public sealed class SkaQbKeyBoneMap : IReadOnlyList<int>
             }
 
             foreach (var boneIndex in chain)
+            {
                 verified[boneIndex] = true;
+            }
         }
     }
 

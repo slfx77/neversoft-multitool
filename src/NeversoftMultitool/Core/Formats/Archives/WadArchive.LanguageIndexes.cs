@@ -26,8 +26,12 @@ public static partial class WadArchive
         };
         var localized = Path.GetFileName(fullPath).Equals("streamsn.wad", StringComparison.OrdinalIgnoreCase);
         if (localized)
+        {
             foreach (var suffix in StreamIndexSuffixes)
+            {
                 candidates.Add("streamsn" + suffix + ".hed", []);
+            }
+        }
 
         if (Directory.Exists(directory))
         {
@@ -35,15 +39,22 @@ public static partial class WadArchive
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (candidates.TryGetValue(Path.GetFileName(path), out var matches))
+                {
                     matches.Add(path);
+                }
             }
         }
 
         var sameStem = candidates[sameStemName];
         if (sameStem.Count > 1)
+        {
             throw new InvalidDataException($"Ambiguous companion HED spelling: {sameStemName}");
+        }
+
         if (sameStem.Count == 1)
+        {
             return [sameStem[0]];
+        }
 
         var result = new List<string>();
         if (localized)
@@ -54,14 +65,22 @@ public static partial class WadArchive
                 var name = "streamsn" + suffix + ".hed";
                 var matches = candidates[name];
                 if (matches.Count > 1)
+                {
                     throw new InvalidDataException($"Ambiguous companion HED spelling: {name}");
+                }
+
                 if (matches.Count == 1)
+                {
                     result.Add(matches[0]);
+                }
             }
         }
 
         if (result.Count == 0)
+        {
             throw new FileNotFoundException($"Companion HED file not found: {GetHedPath(wadPath)}");
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
@@ -105,40 +124,58 @@ public static partial class WadArchive
                 if (sector == uint.MaxValue)
                 {
                     if (stream.Position != stream.Length || localNames.Count == 0)
+                    {
                         throw InvalidLanguageIndex(indexName, "empty table or data after terminator");
+                    }
+
                     break;
                 }
 
                 RequireIndexBytes(stream, sizeof(uint), indexName);
                 var size = reader.ReadUInt32();
                 if ((sector & 0xFF000000) != 0 || (size & 0x80000000) != 0 || size == 0)
+                {
                     throw InvalidLanguageIndex(indexName, "foreign region, external entry, or empty range");
+                }
+
                 var offset = sector * 2048L;
                 if (offset > wad.Length || size > wad.Length - offset)
+                {
                     throw InvalidLanguageIndex(indexName, "entry range lies outside the WAD");
+                }
 
                 var name = ReadLanguageIndexName(reader, indexName, cancellationToken);
                 while ((stream.Position & 3) != 0)
                 {
                     RequireIndexBytes(stream, 1, indexName);
                     if (reader.ReadByte() != 0)
+                    {
                         throw InvalidLanguageIndex(indexName, "nonzero name alignment padding");
+                    }
                 }
 
                 var range = (offset, (long)size);
                 if (!localNames.Add(name) || !localRanges.Add(range))
+                {
                     throw InvalidLanguageIndex(indexName, "duplicate name or range inside one selector");
+                }
 
                 if (byPath.TryGetValue(name, out var existing))
                 {
                     if (existing.Offset != offset || existing.Size != size)
+                    {
                         throw InvalidLanguageIndex(indexName, $"conflicting ranges for '{name}'");
+                    }
+
                     existing.IndexNames.Add(indexName);
                 }
                 else
                 {
                     if (byRange.ContainsKey(range))
+                    {
                         throw InvalidLanguageIndex(indexName, "one range has different authored names");
+                    }
+
                     byPath.Add(name, new IndexedStream(name, offset, size, indexName));
                     byRange.Add(range, name);
                 }
@@ -152,7 +189,10 @@ public static partial class WadArchive
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (entry.Offset < previousEnd)
+            {
                 throw new InvalidDataException("Language-indexed WAD entries partially overlap");
+            }
+
             previousEnd = entry.Offset + entry.Size;
             var separator = entry.Name.LastIndexOf('/');
             result.Add(new ArchiveEntry
@@ -181,15 +221,24 @@ public static partial class WadArchive
             RequireIndexBytes(reader.BaseStream, 1, indexName);
             var value = reader.ReadByte();
             if (value == 0)
+            {
                 break;
+            }
+
             if (value is < 0x20 or > 0x7E || bytes.Count == maximumNameBytes)
+            {
                 throw InvalidLanguageIndex(indexName, "non-ASCII or overlong entry name");
+            }
+
             bytes.Add(value);
         }
 
         var normalized = Encoding.ASCII.GetString(bytes.ToArray()).Replace('\\', '/');
         if (!normalized.StartsWith("/streams/", StringComparison.OrdinalIgnoreCase))
+        {
             throw InvalidLanguageIndex(indexName, "entry is not an authored /streams/ path");
+        }
+
         normalized = normalized[1..];
         foreach (var component in normalized.Split('/'))
         {
@@ -203,7 +252,10 @@ public static partial class WadArchive
         }
 
         if (Path.GetExtension(normalized).Length != 0)
+        {
             throw InvalidLanguageIndex(indexName, "entry is not an extensionless stream");
+        }
+
         return normalized;
     }
 
@@ -225,7 +277,9 @@ public static partial class WadArchive
     private static void RequireIndexBytes(Stream stream, int count, string indexName)
     {
         if (count > stream.Length - stream.Position)
+        {
             throw InvalidLanguageIndex(indexName, "truncated record or missing terminator");
+        }
     }
 
     private static InvalidDataException InvalidLanguageIndex(string indexName, string reason)

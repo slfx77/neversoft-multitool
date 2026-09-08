@@ -37,13 +37,20 @@ public static class P8BodyCommand
             foreach (var atlas in file.Data.Atlases)
             {
                 if (atlas.FileName != null)
+                {
                     images.Add((Path.Combine(output, atlas.FileName), atlas.Width, atlas.Height, atlas.Pixels));
+                }
+
                 images.AddRange(atlas.Cells.Select(cell =>
                     (Path.Combine(output, cell.FileName), cell.Width, cell.Height, cell.Pixels)));
             }
 
             var manifestPath = Path.Combine(output, "body.json");
-            foreach (var image in images) sources.RejectAliases(image.Path);
+            foreach (var image in images)
+            {
+                sources.RejectAliases(image.Path);
+            }
+
             sources.RejectAliases(manifestPath);
             using var source = File.OpenRead(input);
             var hash = Convert.ToHexStringLower(SHA256.HashData(source));

@@ -73,7 +73,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         try
         {
             if (Directory.Exists(_tempDir))
+            {
                 Directory.Delete(_tempDir, true);
+            }
         }
         catch
         {
@@ -83,7 +85,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
+
         _disposed = true;
         _scanCts.Cancel();
         _scanCts.Dispose();
@@ -101,7 +107,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         try
         {
             if (Directory.Exists(_tempDir))
+            {
                 Directory.Delete(_tempDir, true);
+            }
         }
         catch
         {
@@ -112,7 +120,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null || _disposed) return;
+        if (path == null || _disposed)
+        {
+            return;
+        }
+
         var token = BeginAudioScan();
 
         _inputDir = path;
@@ -135,7 +147,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         var cueSheets = new List<string>();
         foreach (var filePath in audioFiles)
         {
-            if (token.IsCancellationRequested) return;
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
             if (AudioConverterTabOperations.IsN64RomCandidate(filePath))
             {
                 supported.Add(filePath); // Retain unsupported ROM diagnostics on the parent.
@@ -152,17 +168,24 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
             var probe = FormatProbe.ProbeAudio(filePath);
             if (probe.Support == FormatProbe.FormatSupport.Unsupported)
+            {
                 unsupported.Add(new ScanSummaryDialog.UnsupportedFile(Path.GetFileName(filePath)!,
                     probe.UnsupportedReason ?? "Unknown format"));
+            }
             else
+            {
                 supported.Add(filePath);
+            }
         }
 
         if (unsupported.Count > 0)
         {
             var proceed = await ScanSummaryDialog.ShowIfNeeded(
                 XamlRoot, supported.Count, unsupported);
-            if (!proceed || token.IsCancellationRequested) return;
+            if (!proceed || token.IsCancellationRequested)
+            {
+                return;
+            }
         }
 
         AudioScanResult scan;
@@ -187,7 +210,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
         if (token.IsCancellationRequested || _disposed)
         {
-            foreach (var entry in scan.Entries) entry.N64Session?.Dispose();
+            foreach (var entry in scan.Entries)
+            {
+                entry.N64Session?.Dispose();
+            }
+
             return;
         }
 
@@ -205,13 +232,19 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path == null || _disposed) return;
+        if (path == null || _disposed)
+        {
+            return;
+        }
+
         var token = BeginAudioScan();
 
         _inputDir = Path.GetDirectoryName(path) ?? "";
         InputPathText.Text = path;
         if (_inputDir.Length > 0)
+        {
             DefaultOutputToInput(_inputDir);
+        }
 
         // Full ROM context is essential for BFX/cue ownership and sample rate.
         // Do not replace it with the generic archive's detached carved banks.
@@ -235,7 +268,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
         await Task.Run(() =>
         {
-            if (token.IsCancellationRequested) return;
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
             var openedBackends = new List<ArchiveAssetBackend>();
             AudioScanResult? scan = null;
             PendingResourcePublication? publication = null;
@@ -247,7 +284,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 {
                     DispatcherQueue.TryEnqueue(() =>
                     {
-                        if (token.IsCancellationRequested || _disposed) return;
+                        if (token.IsCancellationRequested || _disposed)
+                        {
+                            return;
+                        }
+
                         MainWindow.Instance?.SetStatus($"{Path.GetFileName(path)}: unsupported archive.");
                         UpdateUiState();
                     });
@@ -265,11 +306,19 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 pending.Enqueue(backend);
                 while (pending.Count > 0)
                 {
-                    if (token.IsCancellationRequested) return;
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
                     var current = pending.Dequeue();
                     foreach (var archiveEntry in current.Entries)
                     {
-                        if (token.IsCancellationRequested) return;
+                        if (token.IsCancellationRequested)
+                        {
+                            return;
+                        }
+
                         var source = new ArchiveAssetSource(current, archiveEntry);
                         var extension = Path.GetExtension(archiveEntry.Name);
                         var needsContentProbe = extension.Equals(
@@ -323,7 +372,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                         }
 
                         if (!ArchiveTypeDetector.CanNest(archiveEntry.Name))
+                        {
                             continue;
+                        }
 
                         var nested = current.TryOpenNested(archiveEntry);
                         if (nested != null)
@@ -357,7 +408,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                         return;
                     }
 
-                    if (!pendingPublication.TryPublish()) return;
+                    if (!pendingPublication.TryPublish())
+                    {
+                        return;
+                    }
+
                     foreach (var entry in completedScan.Entries)
                     {
                         _parentFiles.Add(entry);
@@ -374,8 +429,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             {
                 if (!publicationQueued)
                 {
-                    if (publication != null) publication.Dispose();
-                    else DiscardUnpublishedAudioScan(openedBackends, scan);
+                    if (publication != null)
+                    {
+                        publication.Dispose();
+                    }
+                    else
+                    {
+                        DiscardUnpublishedAudioScan(openedBackends, scan);
+                    }
                 }
             }
         });
@@ -434,7 +495,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX"
                     or "N64 ROM"))
             .ToList();
-        if (entries.Count == 0) return;
+        if (entries.Count == 0)
+        {
+            return;
+        }
 
         var cts = new CancellationTokenSource();
         _metadataProbeCts = cts;
@@ -445,7 +509,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             foreach (var entry in entries)
             {
                 if (token.IsCancellationRequested)
+                {
                     return;
+                }
 
                 try
                 {
@@ -466,17 +532,23 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                         : null;
 
                     if (token.IsCancellationRequested)
+                    {
                         return;
+                    }
 
                     dispatcher.TryEnqueue(() =>
                     {
                         // A queued publication can outlive its scan or the tab.
                         if (token.IsCancellationRequested || !_parentFiles.Contains(entry))
+                        {
                             return;
+                        }
 
                         entry.DurationSeconds = duration;
                         if (xaChildren is not { Count: > 0 } || entry.CachedChildren != null)
+                        {
                             return;
+                        }
 
                         entry.CachedChildren = xaChildren;
                         entry.NotifyExpandabilityChanged();
@@ -500,7 +572,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
     private static string MakeRelativePath(string file, string rootDir)
     {
-        if (string.IsNullOrEmpty(rootDir)) return Path.GetFileName(file);
+        if (string.IsNullOrEmpty(rootDir))
+        {
+            return Path.GetFileName(file);
+        }
+
         try
         {
             return Path.GetRelativePath(rootDir, file);
@@ -549,9 +625,13 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
             sheets.Add(new AudioCueSheetBinding(cue.FileName, cue.RelativePath, cue.Source));
             if (item.IsAlias)
+            {
                 aliasPaired++;
+            }
             else
+            {
                 exactPaired++;
+            }
         }
 
         var entries = new List<AudioFileEntry>();
@@ -562,7 +642,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 var asset = assets[index];
                 if (AudioConverterTabOperations.IsSfxCueSheet(asset.FileName))
+                {
                     continue;
+                }
 
                 var extension = Path.GetExtension(asset.FileName).ToLowerInvariant();
                 var cueSheets = sheetsByBank.TryGetValue(index, out var ownedSheets)
@@ -602,7 +684,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         }
         catch
         {
-            foreach (var entry in entries) entry.N64Session?.Dispose();
+            foreach (var entry in entries)
+            {
+                entry.N64Session?.Dispose();
+            }
+
             throw;
         }
     }
@@ -610,7 +696,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private static byte[]? TryReadCueData(AudioScanAsset asset)
     {
         if (!AudioConverterTabOperations.IsSfxCueSheet(asset.FileName))
+        {
             return null;
+        }
 
         try
         {
@@ -633,11 +721,20 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             : $"Found {scan.Entries.Count} audio entrie(s){location}.";
 
         if (scan.ExactStemCueSheets > 0)
+        {
             message += $" Paired {scan.ExactStemCueSheets} exact-stem SFX cue sheet(s).";
+        }
+
         if (scan.AliasCueSheets > 0)
+        {
             message += $" Paired {scan.AliasCueSheets} high-confidence cross-stem SFX alias sheet(s).";
+        }
+
         if (scan.OmittedCueSheets > 0)
+        {
             message += $" Omitted {scan.OmittedCueSheets} unpaired or ambiguous SFX cue sheet(s).";
+        }
+
         return message;
     }
 
@@ -651,7 +748,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _outputDir = path;
         _outputManuallySet = true;
@@ -662,7 +762,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private void DefaultOutputToInput(string dir)
     {
         if (_outputManuallySet)
+        {
             return;
+        }
 
         _outputDir = dir;
         OutputPathText.Text = dir;
@@ -681,11 +783,19 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
     private async void ExpandCollapse_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: AudioFileEntry parent } || !parent.IsExpandable) return;
+        if (sender is not Button { Tag: AudioFileEntry parent } || !parent.IsExpandable)
+        {
+            return;
+        }
+
         _expandRequestVersion++; // A later individual action supersedes an in-flight Expand All.
 
         var parentIndex = _items.IndexOf(parent);
-        if (parentIndex < 0) return;
+        if (parentIndex < 0)
+        {
+            return;
+        }
+
         var requestVersion = ++parent.ExpandRequestVersion;
 
         if (parent.IsExpanded)
@@ -693,25 +803,43 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             parent.IsExpanded = false;
             var removeIndex = parentIndex + 1;
             while (removeIndex < _items.Count && _items[removeIndex].IsChildEntry)
+            {
                 _items.RemoveAt(removeIndex);
+            }
         }
         else
         {
             parent.IsExpanded = true;
             if (!await EnsureChildrenAsync(parent, _scanCts.Token) || !parent.IsExpanded
                                                                    || requestVersion != parent.ExpandRequestVersion)
+            {
                 return;
+            }
+
             parentIndex = _items.IndexOf(parent);
-            if (parentIndex < 0) return;
+            if (parentIndex < 0)
+            {
+                return;
+            }
+
             for (var i = 0; i < parent.CachedChildren!.Count; i++)
+            {
                 _items.Insert(parentIndex + 1 + i, parent.CachedChildren[i]);
+            }
         }
     }
 
     private async Task<bool> EnsureChildrenAsync(AudioFileEntry parent, CancellationToken token)
     {
-        if (parent.CachedChildren != null) return true;
-        if (token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent)) return false;
+        if (parent.CachedChildren != null)
+        {
+            return true;
+        }
+
+        if (token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent))
+        {
+            return false;
+        }
 
         if (!_childLoads.TryGetValue(parent, out var load))
         {
@@ -722,7 +850,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         try
         {
             var children = await load;
-            if (token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent)) return false;
+            if (token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent))
+            {
+                return false;
+            }
+
             parent.CachedChildren = children;
             if (parent.AudioFormat == "N64 ROM")
             {
@@ -743,7 +875,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            if (token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent)) return false;
+            if (token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent))
+            {
+                return false;
+            }
+
             parent.CachedChildren = [];
             parent.Details = ex.Message;
             parent.Status = ExtractionStatus.Error;
@@ -753,13 +889,18 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         finally
         {
             if (_childLoads.TryGetValue(parent, out var current) && ReferenceEquals(current, load))
+            {
                 _childLoads.Remove(parent);
+            }
         }
     }
 
     private async void ExpandAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_parentFiles.Count == 0) return;
+        if (_parentFiles.Count == 0)
+        {
+            return;
+        }
 
         // Children enumerate lazily (each bank parses on demand) — build them
         // off-thread, then rebuild the flat list in one pass.
@@ -769,28 +910,41 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         foreach (var parent in parents)
         {
             parent.ExpandRequestVersion++;
-            if (!await EnsureChildrenAsync(parent, token)) return;
+            if (!await EnsureChildrenAsync(parent, token))
+            {
+                return;
+            }
         }
 
-        if (token.IsCancellationRequested || _disposed || requestVersion != _expandRequestVersion) return;
+        if (token.IsCancellationRequested || _disposed || requestVersion != _expandRequestVersion)
+        {
+            return;
+        }
 
         _items.Clear();
         foreach (var parent in _parentFiles)
         {
             _items.Add(parent);
             if (!parent.IsExpandable || parent.CachedChildren is not { Count: > 0 } children)
+            {
                 continue;
+            }
 
             parent.IsExpanded = true;
             foreach (var child in children)
+            {
                 _items.Add(child);
+            }
         }
     }
 
     private void CollapseAll_Click(object sender, RoutedEventArgs e)
     {
         _expandRequestVersion++;
-        if (_parentFiles.Count == 0) return;
+        if (_parentFiles.Count == 0)
+        {
+            return;
+        }
 
         foreach (var parent in _parentFiles)
         {
@@ -800,7 +954,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
         _items.Clear();
         foreach (var parent in _parentFiles)
+        {
             _items.Add(parent);
+        }
     }
 
     /// <summary>
@@ -826,10 +982,19 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private async Task UpdateDetectedVabRateAsync(AudioFileEntry parent)
     {
         if (parent.AudioFormat != "VAB")
+        {
             return;
+        }
 
-        if (!await EnsureChildrenAsync(parent, _scanCts.Token)) return;
-        if (!ReferenceEquals(FilesListView.SelectedItem, parent)) return;
+        if (!await EnsureChildrenAsync(parent, _scanCts.Token))
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(FilesListView.SelectedItem, parent))
+        {
+            return;
+        }
 
         var dominant = parent.CachedChildren!
             .Where(c => c.SampleRate > 0)
@@ -875,7 +1040,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                     var token = _scanCts.Token;
                     if (await EnsureChildrenAsync(parent, token) && !token.IsCancellationRequested
                                                                  && ReferenceEquals(FilesListView.SelectedItem, parent))
+                    {
                         ShowParentInfo(parent);
+                    }
                 }
 
                 await UpdateDetectedVabRateAsync(parent);
@@ -1011,7 +1178,6 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                         item,
                         _tempDir,
                         vabSampleRate,
-                        token,
                         midiOptions),
                     token);
             }
@@ -1021,7 +1187,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             }
             catch (NotSupportedException ex)
             {
-                if (!IsCurrentPreview(item, cts, token)) return;
+                if (!IsCurrentPreview(item, cts, token))
+                {
+                    return;
+                }
 
                 PreviewLoading.IsActive = false;
                 AudioIcon.Visibility = Visibility.Visible;
@@ -1033,7 +1202,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             }
             catch (Exception ex)
             {
-                if (!IsCurrentPreview(item, cts, token)) return;
+                if (!IsCurrentPreview(item, cts, token))
+                {
+                    return;
+                }
 
                 PreviewLoading.IsActive = false;
                 AudioIcon.Visibility = Visibility.Visible;
@@ -1042,12 +1214,21 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 return;
             }
 
-            if (!IsCurrentPreview(item, cts, token)) return;
+            if (!IsCurrentPreview(item, cts, token))
+            {
+                return;
+            }
+
             if (wavPath != null)
+            {
                 _previewCache[cacheKey] = wavPath;
+            }
         }
 
-        if (!IsCurrentPreview(item, cts, token)) return;
+        if (!IsCurrentPreview(item, cts, token))
+        {
+            return;
+        }
 
         PreviewLoading.IsActive = false;
         AudioIcon.Visibility = Visibility.Visible;
@@ -1116,7 +1297,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
     private void PlayPauseButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_mediaPlayer == null) return;
+        if (_mediaPlayer == null)
+        {
+            return;
+        }
 
         var session = _mediaPlayer.PlaybackSession;
         if (session.PlaybackState == MediaPlaybackState.Playing)
@@ -1135,7 +1319,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
     private void StopButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_mediaPlayer == null) return;
+        if (_mediaPlayer == null)
+        {
+            return;
+        }
+
         _mediaPlayer.Pause();
         _mediaPlayer.PlaybackSession.Position = TimeSpan.Zero;
         _positionTimer?.Stop();
@@ -1150,7 +1338,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (_disposed || !ReferenceEquals(_mediaPlayer, sender)) return;
+            if (_disposed || !ReferenceEquals(_mediaPlayer, sender))
+            {
+                return;
+            }
+
             _positionTimer?.Stop();
             UpdatePlayPauseIcon(false);
             _updatingSlider = true;
@@ -1163,7 +1355,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (_disposed || !ReferenceEquals(_mediaPlayer, sender)) return;
+            if (_disposed || !ReferenceEquals(_mediaPlayer, sender))
+            {
+                return;
+            }
+
             _positionTimer?.Stop();
             UpdatePlayPauseIcon(false);
             PreviewErrorText.Text = $"Playback error: {args.ErrorMessage}";
@@ -1173,7 +1369,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
     private void PositionTimer_Tick(object? sender, object e)
     {
-        if (_mediaPlayer == null) return;
+        if (_mediaPlayer == null)
+        {
+            return;
+        }
 
         var session = _mediaPlayer.PlaybackSession;
         var duration = session.NaturalDuration;
@@ -1190,7 +1389,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
     private void PlaybackSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_updatingSlider || _mediaPlayer == null) return;
+        if (_updatingSlider || _mediaPlayer == null)
+        {
+            return;
+        }
 
         var duration = _mediaPlayer.PlaybackSession.NaturalDuration;
         if (duration.TotalSeconds > 0)
@@ -1208,11 +1410,15 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private void VolumeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_mediaPlayer != null)
+        {
             _mediaPlayer.Volume = e.NewValue / 100.0;
+        }
 
         // Applying the persisted value at startup must not write it back.
         if (!_suppressVolumeEvents)
+        {
             _persistVolume?.Invoke();
+        }
     }
 
     private void ClearPreview()

@@ -18,7 +18,9 @@ internal static class ThawReplayDebugGltfWriter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         var scene = new SceneBuilder();
         var totalTriangles = 0;
@@ -37,20 +39,26 @@ internal static class ThawReplayDebugGltfWriter
             foreach (var kickMesh in kick.Meshes)
             {
                 if (kickMesh.Vertices.Length < 3)
+                {
                     continue;
+                }
 
                 kickTriangles += AddTriangleStrip(prim, kickMesh.Vertices, kickMesh.StartsOnOddOutputSlot);
             }
 
             if (kickTriangles == 0)
+            {
                 continue;
+            }
 
             totalTriangles += kickTriangles;
             scene.AddRigidMesh(mesh, new NodeBuilder(kickName));
         }
 
         if (totalTriangles == 0)
+        {
             return 0;
+        }
 
         var model = scene.ToGltf2();
         GltfNormalSmoother.SmoothNormals(model);
@@ -64,7 +72,9 @@ internal static class ThawReplayDebugGltfWriter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         File.WriteAllText(outputPath, FormatKickReport(kicks));
     }
@@ -149,11 +159,15 @@ internal static class ThawReplayDebugGltfWriter
         for (var i = 0; i < verts.Length; i++)
         {
             if (verts[i].IsStripRestart)
+            {
                 continue;
+            }
 
             var localIndex = i - stripStart;
             if (localIndex < 2)
+            {
                 continue;
+            }
 
             Ps2Vertex a;
             Ps2Vertex b;
@@ -182,7 +196,9 @@ internal static class ThawReplayDebugGltfWriter
             }
 
             if (IsDegenerate(a, b, c))
+            {
                 continue;
+            }
 
             prim.AddTriangle(va, vb, vc);
             count++;

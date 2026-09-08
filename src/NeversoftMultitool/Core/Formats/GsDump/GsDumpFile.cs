@@ -70,7 +70,9 @@ internal sealed class GsDumpFile
         if (crcOrSentinel == 0xFFFFFFFF)
         {
             if (headerBlock.Length < 36)
+            {
                 throw new InvalidDataException("GS dump header block is shorter than GSDumpHeader.");
+            }
 
             var header = headerBlock.AsSpan();
             stateVersion = ToSupportedInt32(
@@ -193,7 +195,9 @@ internal sealed class GsDumpFile
     private static void Require(ReadOnlySpan<byte> data, int offset, int count)
     {
         if (offset < 0 || count < 0 || offset > data.Length || count > data.Length - offset)
+        {
             throw new EndOfStreamException($"Unexpected end of GS dump at 0x{offset:X}; wanted {count} bytes.");
+        }
     }
 
     private static int ToSupportedInt32(uint value, string field)

@@ -45,13 +45,17 @@ internal static class NitroAdpcm
     public static int Decode(ReadOnlySpan<byte> block, Span<short> destination)
     {
         if (block.Length <= HeaderSize || destination.IsEmpty)
+        {
             return 0;
+        }
 
         var header = (uint)(block[0] | (block[1] << 8) | (block[2] << 16) | (block[3] << 24));
         var predictor = (short)(header & 0xFFFF);
         var index = (int)((header >> 16) & 0x7F);
         if (index > 88)
+        {
             index = 88;
+        }
 
         var written = 0;
         for (var i = HeaderSize; i < block.Length && written < destination.Length; i++)
@@ -59,7 +63,10 @@ internal static class NitroAdpcm
             var packed = block[i];
             written += Step(packed & 0x0F, ref predictor, ref index, destination, written);
             if (written >= destination.Length)
+            {
                 break;
+            }
+
             written += Step(packed >> 4, ref predictor, ref index, destination, written);
         }
 
@@ -73,11 +80,19 @@ internal static class NitroAdpcm
         // Four separate truncating divisions — see the class remarks.
         var diff = step / 8;
         if ((nibble & 1) != 0)
+        {
             diff += step / 4;
+        }
+
         if ((nibble & 2) != 0)
+        {
             diff += step / 2;
+        }
+
         if ((nibble & 4) != 0)
+        {
             diff += step;
+        }
 
         var sample = (nibble & 8) != 0 ? predictor - diff : predictor + diff;
         predictor = (short)Math.Clamp(sample, -0x7FFF, 0x7FFF);

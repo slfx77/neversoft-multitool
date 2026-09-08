@@ -146,7 +146,9 @@ internal sealed record PsxEngineLight(
     internal static PsxEngineLight? FromName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
+        {
             return null;
+        }
 
         return Presets.TryGetValue(name.Trim(), out var light) ? light : null;
     }
@@ -162,7 +164,9 @@ internal sealed record PsxEngineLight(
     {
         Span<float> intensity = stackalloc float[3];
         for (var i = 0; i < 3; i++)
+        {
             intensity[i] = MathF.Max(0f, Vector3.Dot(Directions[i], normal));
+        }
 
         Span<float> channel = stackalloc float[3];
         for (var c = 0; c < 3; c++)

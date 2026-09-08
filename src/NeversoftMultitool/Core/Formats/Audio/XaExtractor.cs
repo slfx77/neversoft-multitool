@@ -26,7 +26,9 @@ public static class XaExtractor
     {
         var results = new List<XaChannelInfo>();
         if (!XaDecoder.IsSectored(data))
+        {
             return results;
+        }
 
         var sectorCount = data.Length / SectorSize;
         var sectorsByChannel = new Dictionary<int, int>();
@@ -36,13 +38,19 @@ public static class XaExtractor
         {
             var offset = s * SectorSize;
             if ((data[offset + 2] & SubmodeAudio) == 0)
+            {
                 continue;
+            }
 
             var channel = data[offset + 1];
             if (sectorsByChannel.TryAdd(channel, 1))
+            {
                 codingByChannel[channel] = data[offset + 3];
+            }
             else
+            {
                 sectorsByChannel[channel]++;
+            }
         }
 
         foreach (var channel in sectorsByChannel.Keys.OrderBy(c => c))
@@ -74,7 +82,9 @@ public static class XaExtractor
     {
         var decoded = XaDecoder.DecodeToSamples(data, channelNumber);
         if (decoded == null || decoded.Value.Samples.Length == 0)
+        {
             return null;
+        }
 
         var (samples, sampleRate, channels) = decoded.Value;
         var wavPath = Path.Combine(outputDir, $"{stem}_ch{channelNumber:D2}.wav");

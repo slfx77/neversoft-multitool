@@ -45,16 +45,24 @@ internal static partial class CollisionOverlayResolver
         cancellationToken.ThrowIfCancellationRequested();
 
         if (sourceKind == ModelSourceKind.Psx)
+        {
             return HasSupportedInlinePsx(source, sceneFileName);
+        }
 
         if (sourceKind == ModelSourceKind.RenderWareBsp)
+        {
             return HasSupportedInlineRwBsp(source);
+        }
 
         if (sourceKind == ModelSourceKind.N64Model)
+        {
             return HasSupportedInlineN64(source);
+        }
 
         if (sourceKind == ModelSourceKind.NdsLevel)
+        {
             return HasSupportedNdsLevelCompanion(source, cancellationToken);
+        }
 
         if (IsProject8PspWorldzoneCandidate(source, sceneFileName, sourceKind))
         {
@@ -113,8 +121,10 @@ internal static partial class CollisionOverlayResolver
         // heuristic. Archive-backed DATAP.WAD members use the same exact
         // manifest ownership and remain terminal when that proof fails.
         if (IsThug2Ps2CanonicalTreeCandidate(source, sourceKind, cancellationToken))
+        {
             return HasSupportedThug2Ps2Companion(
                 source, sceneFileName, cancellationToken);
+        }
 
         return FindUniqueCandidateName(source, sceneFileName, sourceKind) != null;
     }
@@ -129,24 +139,34 @@ internal static partial class CollisionOverlayResolver
         AssetSource source,
         string sceneFileName,
         ModelSourceKind sourceKind,
-        CancellationToken cancellationToken = default,
-        float xbxCoordinateScale = 1f)
+        float xbxCoordinateScale = 1f,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (document.NativeMetadata.OfType<CollisionOverlayRenderMetadata>().Any())
+        {
             return false;
+        }
 
         if (sourceKind == ModelSourceKind.Psx)
+        {
             return TryPopulateInlinePsx(document, source, sceneFileName);
+        }
 
         if (sourceKind == ModelSourceKind.RenderWareBsp)
+        {
             return TryPopulateInlineRwBsp(document, sceneFileName);
+        }
 
         if (sourceKind == ModelSourceKind.N64Model)
+        {
             return TryPopulateInlineN64(document, source, sceneFileName);
+        }
 
         if (sourceKind == ModelSourceKind.NdsLevel)
+        {
             return TryPopulateNdsLevel(document, source, cancellationToken);
+        }
 
         if (IsProject8PspWorldzoneCandidate(source, sceneFileName, sourceKind))
         {
@@ -154,8 +174,8 @@ internal static partial class CollisionOverlayResolver
                 document,
                 source,
                 sceneFileName,
-                cancellationToken,
-                xbxCoordinateScale);
+                xbxCoordinateScale,
+                cancellationToken);
         }
 
         if (sourceKind == ModelSourceKind.XbxScene
@@ -166,8 +186,8 @@ internal static partial class CollisionOverlayResolver
                 document,
                 source,
                 sceneFileName,
-                cancellationToken,
-                xbxCoordinateScale);
+                xbxCoordinateScale,
+                cancellationToken);
         }
 
         if (sourceKind == ModelSourceKind.XbxScene
@@ -205,7 +225,9 @@ internal static partial class CollisionOverlayResolver
 
         var companionName = FindUniqueCandidateName(source, sceneFileName, sourceKind);
         if (companionName == null)
+        {
             return false;
+        }
 
         if (sourceKind == ModelSourceKind.Ddm)
         {
@@ -220,12 +242,16 @@ internal static partial class CollisionOverlayResolver
             var data = source.TryReadCompanion(companionName);
             cancellationToken.ThrowIfCancellationRequested();
             if (data == null || !MatchesPlatformEncoding(companionName, data))
+            {
                 return false;
+            }
 
             var scene = ColFile.Parse(data);
             cancellationToken.ThrowIfCancellationRequested();
             if (!HasRenderableTriangle(scene, cancellationToken))
+            {
                 return false;
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             mutation = DocumentMutationSnapshot.Capture(document);
@@ -366,7 +392,9 @@ internal static partial class CollisionOverlayResolver
             .Take(2)
             .ToArray();
         if (owners.Length != 1)
+        {
             return false;
+        }
 
         var owner = owners[0];
         return string.Equals(
@@ -479,7 +507,9 @@ internal static partial class CollisionOverlayResolver
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (sourceKind != ModelSourceKind.Ps2Geom)
+        {
             return false;
+        }
 
         if (source.FileSystemPath is { } scenePath)
         {
@@ -534,7 +564,9 @@ internal static partial class CollisionOverlayResolver
             cancellationToken.ThrowIfCancellationRequested();
             if (NormalizeArchivePath(entry.FullName)
                 .Equals(expectedPath, StringComparison.OrdinalIgnoreCase))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -565,7 +597,9 @@ internal static partial class CollisionOverlayResolver
             cancellationToken.ThrowIfCancellationRequested();
             var skyScene = XbxSceneFile.Parse(composition.SkyScenePath);
             if (skyScene.TotalTriangles <= 0)
+            {
                 return false;
+            }
 
             var mainProvider = MeshCompanionResolver.BuildXbxSceneTextureProvider(
                 new FileSystemAssetSource(composition.LevelScenePath),
@@ -593,8 +627,8 @@ internal static partial class CollisionOverlayResolver
         ModelDocument document,
         AssetSource source,
         string sceneFileName,
-        CancellationToken cancellationToken,
-        float positionScale)
+        float positionScale,
+        CancellationToken cancellationToken = default)
     {
         DocumentMutationSnapshot? mutation = null;
         try
@@ -660,7 +694,9 @@ internal static partial class CollisionOverlayResolver
             .Take(2)
             .ToArray();
         if (owners.Length != 1)
+        {
             return false;
+        }
 
         var owner = owners[0];
         var expectedLayout = composition.SourceLayout switch
@@ -790,16 +826,23 @@ internal static partial class CollisionOverlayResolver
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (sector.Checksum != 0 && sector.Meshes.Length > 0)
+            {
                 sceneChecksums.Add(sector.Checksum);
+            }
         }
 
         if (sceneChecksums.Count == 0)
+        {
             return false;
+        }
+
         foreach (var obj in collision.Objects)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (obj.Checksum != 0 && sceneChecksums.Contains(obj.Checksum))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -901,7 +944,9 @@ internal static partial class CollisionOverlayResolver
             .Take(2)
             .ToArray();
         if (owners.Length != 1)
+        {
             return false;
+        }
 
         var owner = owners[0];
         return string.Equals(
@@ -1047,7 +1092,9 @@ internal static partial class CollisionOverlayResolver
         }
 
         if (owner is not ArchiveAssetSource archive)
+        {
             return false;
+        }
 
         var selectedDirectory = ArchiveDirectory(archive.Entry);
         ArchiveEntry? match = null;
@@ -1061,12 +1108,17 @@ internal static partial class CollisionOverlayResolver
             }
 
             if (match != null)
+            {
                 return false;
+            }
+
             match = candidate;
         }
 
         if (match == null)
+        {
             return false;
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
         data = archive.Backend.ReadEntryBytes(match);
@@ -1099,8 +1151,8 @@ internal static partial class CollisionOverlayResolver
         ModelDocument document,
         AssetSource source,
         string sceneFileName,
-        CancellationToken cancellationToken,
-        float positionScale)
+        float positionScale,
+        CancellationToken cancellationToken = default)
     {
         DocumentMutationSnapshot? mutation = null;
         try
@@ -1167,7 +1219,9 @@ internal static partial class CollisionOverlayResolver
             .Take(2)
             .ToArray();
         if (owners.Length != 1)
+        {
             return false;
+        }
 
         var owner = owners[0];
         return string.Equals(owner.Game, "project_8", StringComparison.Ordinal)
@@ -1309,7 +1363,10 @@ internal static partial class CollisionOverlayResolver
             }
 
             if (match != null)
+            {
                 return null;
+            }
+
             match = candidate;
         }
 
@@ -1350,13 +1407,17 @@ internal static partial class CollisionOverlayResolver
             using var fileSystem = ArchiveFileSystem.TryOpen(
                 packageData, packageName, packageName);
             if (fileSystem?.Type != ArchiveAssetType.Pak)
+            {
                 return false;
+            }
 
             var candidates = typedEntries
                 .Where(static candidate => candidate.TypeHash == PakCollisionTypeHash)
                 .ToArray();
             if (candidates.Length == 0)
+            {
                 return false;
+            }
 
             (ArchiveEntry Entry, ColScene Scene)? selected = null;
             foreach (var candidate in candidates)
@@ -1379,12 +1440,17 @@ internal static partial class CollisionOverlayResolver
                         10,
                         true,
                         cancellationToken))
+                {
                     return false;
+                }
 
                 if (HasRenderableTriangle(parsed, cancellationToken))
                 {
                     if (selected != null)
+                    {
                         return false;
+                    }
+
                     selected = (candidate.Entry, parsed);
                 }
                 else if (parsed.TotalVertices != 0 || parsed.TotalTriangles != 0)
@@ -1499,7 +1565,10 @@ internal static partial class CollisionOverlayResolver
             && BinaryPrimitives.ReadUInt32LittleEndian(data[headerSize..]) == 0)
         {
             if (!allowSupersectorBlock)
+            {
                 return false;
+            }
+
             objectBase += 48;
         }
 
@@ -1544,7 +1613,9 @@ internal static partial class CollisionOverlayResolver
             cancellationToken.ThrowIfCancellationRequested();
             var objectOffset = checked(objectBase + index * objectSize);
             if (objectOffset < 0 || objectOffset > data.Length - objectSize)
+            {
                 return false;
+            }
 
             var vertexCount = BinaryPrimitives.ReadUInt16LittleEndian(data[(objectOffset + 6)..]);
             var faceCount = BinaryPrimitives.ReadUInt16LittleEndian(data[(objectOffset + 8)..]);
@@ -1584,7 +1655,9 @@ internal static partial class CollisionOverlayResolver
 
                     var intensityEnd = (long)intensityOffset + vertexCount;
                     if (intensityOffset < 0 || intensityEnd > declaredVertices)
+                    {
                         return false;
+                    }
 
                     vertexRanges!.Add((firstVertexOffset, vertexEnd));
                     intensityRanges!.Add((intensityOffset, intensityEnd));
@@ -1616,24 +1689,38 @@ internal static partial class CollisionOverlayResolver
             foreach (var vertex in scene.Objects[index].Vertices)
             {
                 if (!IncludeFinite(vertex, ref finiteMin, ref finiteMax))
+                {
                     return false;
+                }
             }
 
             actualVertices += vertexCount;
             if (smallVertices == 0)
+            {
                 actualLargeVertices += vertexCount;
+            }
             else
+            {
                 actualSmallVertices += vertexCount;
+            }
+
             if (smallFaces == 0)
+            {
                 actualLargeFaces += faceCount;
+            }
             else
+            {
                 actualSmallFaces += faceCount;
+            }
 
             var faceOrdinal = 0;
             foreach (var face in scene.Objects[index].Faces)
             {
                 if ((faceOrdinal++ & 0xFFF) == 0)
+                {
                     cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 if ((uint)face.V0 >= vertexCount
                     || (uint)face.V1 >= vertexCount
                     || (uint)face.V2 >= vertexCount)
@@ -1663,7 +1750,10 @@ internal static partial class CollisionOverlayResolver
         foreach (var range in ranges)
         {
             if (range.Start != cursor || range.End < range.Start)
+            {
                 return false;
+            }
+
             cursor = range.End;
         }
 
@@ -1697,9 +1787,14 @@ internal static partial class CollisionOverlayResolver
                 foreach (var vertex in mesh.Vertices)
                 {
                     if ((count++ & 0xFFF) == 0)
+                    {
                         cancellationToken.ThrowIfCancellationRequested();
+                    }
+
                     if (!IncludeFinite(vertex.Position, ref min, ref max))
+                    {
                         return false;
+                    }
                 }
             }
         }
@@ -1722,9 +1817,14 @@ internal static partial class CollisionOverlayResolver
             foreach (var vertex in obj.Vertices)
             {
                 if ((count++ & 0xFFF) == 0)
+                {
                     cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 if (!IncludeFinite(vertex, ref min, ref max))
+                {
                     return false;
+                }
             }
         }
 
@@ -1951,7 +2051,9 @@ internal static partial class CollisionOverlayResolver
             || owners.Length != 1
             || owners[0].SetId != idA
             || document.NativeMetadata.OfType<CollisionOverlayRenderMetadata>().Any())
+        {
             return false;
+        }
 
         DocumentMutationSnapshot? mutation = null;
         try
@@ -2058,15 +2160,21 @@ internal static partial class CollisionOverlayResolver
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (string.Equals(pair.Value, levelName, StringComparison.Ordinal))
+            {
                 levelNameMatches++;
+            }
         }
 
         if (levelNameMatches != 1)
+        {
             return false;
+        }
 
         var collisionName = NdsSetNames.CollisionNameFor(levelName);
         if (collisionName == null)
+        {
             return false;
+        }
 
         var selectedDirectory = ArchiveDirectory(selectedEntry);
         var matches = new List<ArchiveEntry>();
@@ -2087,7 +2195,9 @@ internal static partial class CollisionOverlayResolver
         }
 
         if (matches.Count != 1)
+        {
             return false;
+        }
 
         var collisionEntry = matches[0];
         var relativePath = string.IsNullOrEmpty(selectedDirectory)
@@ -2174,7 +2284,9 @@ internal static partial class CollisionOverlayResolver
         string sceneFileName)
     {
         if (document.NativeSource is not RenderWareBspNativeSource native)
+        {
             return false;
+        }
 
         DocumentMutationSnapshot? mutation = null;
         try
@@ -2279,7 +2391,9 @@ internal static partial class CollisionOverlayResolver
     {
         if (document.NativeSource is not XbxSceneNativeSource native
             || native.Scene.NgcPositionPools == null)
+        {
             return false;
+        }
 
         DocumentMutationSnapshot? mutation = null;
         try
@@ -2341,7 +2455,9 @@ internal static partial class CollisionOverlayResolver
         // A DDM parsed without its exact PSX layout has a different placement
         // contract, so composing collision into that fallback would be wrong.
         if (document.SourceKind != ModelSourceKind.DdmPlacedLevel)
+        {
             return false;
+        }
 
         DocumentMutationSnapshot? mutation = null;
         try
@@ -2355,7 +2471,9 @@ internal static partial class CollisionOverlayResolver
 
             var collision = PsxMeshFile.Parse(data, false);
             if (collision is not { Version: 0x06, IsSuperModel: false })
+            {
                 return false;
+            }
 
             mutation = DocumentMutationSnapshot.Capture(document);
             var added = Thps2XPsxCollisionGeometryWriter.PopulateOverlay(
@@ -2393,7 +2511,9 @@ internal static partial class CollisionOverlayResolver
         var name = Path.GetFileName(sceneFileName);
         var suffixes = GetCollisionSuffixes(name, sourceKind, out var sceneSuffix);
         if (suffixes.Length == 0 || name.Length <= sceneSuffix.Length)
+        {
             return [];
+        }
 
         var stem = name[..^sceneSuffix.Length];
         return suffixes.Select(suffix => stem + suffix).ToArray();
@@ -2427,9 +2547,15 @@ internal static partial class CollisionOverlayResolver
             }
 
             if (!exists)
+            {
                 continue;
+            }
+
             if (match != null)
+            {
                 return null;
+            }
+
             match = candidate;
         }
 
@@ -2469,7 +2595,9 @@ internal static partial class CollisionOverlayResolver
     private static bool CompanionExistsInSameOwner(AssetSource source, string candidateName)
     {
         if (source is not ArchiveAssetSource archive)
+        {
             return source.CompanionExists(candidateName);
+        }
 
         var selectedDirectory = ArchiveDirectory(archive.Entry);
         var matches = archive.Backend.FindAllByName(candidateName);
@@ -2485,7 +2613,9 @@ internal static partial class CollisionOverlayResolver
             }
 
             if (++count > 1)
+            {
                 return false;
+            }
         }
 
         return count == 1;
@@ -2494,7 +2624,9 @@ internal static partial class CollisionOverlayResolver
     private static string ArchiveDirectory(ArchiveEntry entry)
     {
         if (!string.IsNullOrEmpty(entry.Directory))
+        {
             return entry.Directory.Replace('\\', '/').Trim('/');
+        }
 
         var normalized = entry.Name.Replace('\\', '/');
         var separator = normalized.LastIndexOf('/');
@@ -2584,14 +2716,21 @@ internal static partial class CollisionOverlayResolver
     private static bool MatchesPlatformEncoding(string companionName, ReadOnlySpan<byte> data)
     {
         if (data.Length < sizeof(int))
+        {
             return false;
+        }
 
         if (companionName.EndsWith(".col.xen", StringComparison.OrdinalIgnoreCase))
+        {
             return BinaryPrimitives.ReadInt32BigEndian(data) == 10;
+        }
 
         var version = BinaryPrimitives.ReadInt32LittleEndian(data);
         if (IsDelimiterFreeSuffix(companionName, "col.dat"))
+        {
             return version == 8;
+        }
+
         return version is 8 or 9 or 10;
     }
 
@@ -2606,7 +2745,9 @@ internal static partial class CollisionOverlayResolver
             foreach (var face in obj.Faces)
             {
                 if ((faceOrdinal++ & 0xFFF) == 0)
+                {
                     cancellationToken.ThrowIfCancellationRequested();
+                }
 
                 if ((uint)face.V0 >= (uint)obj.Vertices.Length ||
                     (uint)face.V1 >= (uint)obj.Vertices.Length ||
@@ -2664,7 +2805,10 @@ internal static partial class CollisionOverlayResolver
             Trim(document.NativeMetadata, MetadataCount);
 
             for (var i = 0; i < Math.Min(SceneCount, document.Scenes.Count); i++)
+            {
                 Trim(document.Scenes[i].RootNodeIndices, SceneRootCounts[i]);
+            }
+
             Trim(document.Scenes, SceneCount);
             document.TriangleCount = TriangleCount;
         }
@@ -2672,7 +2816,9 @@ internal static partial class CollisionOverlayResolver
         private static void Trim<T>(List<T> list, int count)
         {
             if (list.Count > count)
+            {
                 list.RemoveRange(count, list.Count - count);
+            }
         }
     }
 }

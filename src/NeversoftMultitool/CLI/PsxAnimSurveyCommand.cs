@@ -208,7 +208,11 @@ public static class PsxAnimSurveyCommand
 
         static string Csv(string? s)
         {
-            if (string.IsNullOrEmpty(s)) return "";
+            if (string.IsNullOrEmpty(s))
+            {
+                return "";
+            }
+
             return s.Contains(',') || s.Contains('"') ? $"\"{s.Replace("\"", "\"\"")}\"" : s;
         }
     }
@@ -325,7 +329,11 @@ public static class PsxAnimSurveyCommand
 
         private string ErrorLayoutLabel()
         {
-            if (Error == "no mesh") return "NoMesh";
+            if (Error == "no mesh")
+            {
+                return "NoMesh";
+            }
+
             return Error != null ? "Error" : "NoAnimBlock";
         }
     }

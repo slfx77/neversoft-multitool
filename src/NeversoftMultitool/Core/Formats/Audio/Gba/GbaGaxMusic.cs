@@ -54,13 +54,23 @@ public static class GbaGaxMusic
     {
         waveBase = 0;
         if (!GbaGaxAudio.TryFindWaveSet(rom, out var tableOffset, out _))
+        {
             return false;
+        }
+
         if (tableOffset < 8)
+        {
             return false;
+        }
         // The header points at the leading {0,0} null entry, not the first record.
         for (var i = tableOffset - 8; i < tableOffset; i++)
+        {
             if (rom[i] != 0)
+            {
                 return false;
+            }
+        }
+
         waveBase = RomBase + (uint)tableOffset - 8;
         return true;
     }
@@ -81,7 +91,9 @@ public static class GbaGaxMusic
     {
         var headers = new List<GaxSongHeader>();
         if (!TryGetWaveBaseAddress(rom, out var waveBase))
+        {
             return headers;
+        }
 
         Span<byte> key = stackalloc byte[4];
         BinaryPrimitives.WriteUInt32LittleEndian(key, waveBase);
@@ -91,7 +103,9 @@ public static class GbaGaxMusic
         for (var j = 0x10; j + 4 <= rom.Length; j += 4)
         {
             if (!rom.Slice(j, 4).SequenceEqual(key))
+            {
                 continue;
+            }
 
             var addr = RomBase + (uint)(j - 0x10);
             var headerOffset = j - 0x10;
@@ -103,19 +117,32 @@ public static class GbaGaxMusic
             var instrumentAddress = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(headerOffset + 0x0C, 4));
 
             if (channelCount is < 1 or > 32 || rowsPerPattern < 1 || orderLength < 1 || loopPoint >= orderLength)
+            {
                 continue;
+            }
+
             if (!IsRomPointer(notesAddress, rom.Length) || !IsRomPointer(instrumentAddress, rom.Length))
+            {
                 continue;
+            }
 
             var orderAddresses = new uint[channelCount];
             var stride = orderLength * 4;
             var orderBlock = headerOffset - channelCount * stride;
             if (orderBlock < 0)
+            {
                 continue;
+            }
+
             for (var channel = 0; channel < channelCount; channel++)
+            {
                 orderAddresses[channel] = RomBase + (uint)(orderBlock + channel * stride);
+            }
+
             if (!ValidateOrderLists(rom, notesAddress, orderLength, orderAddresses))
+            {
                 continue;
+            }
 
             headers.Add(new GaxSongHeader(
                 addr,
@@ -155,20 +182,28 @@ public static class GbaGaxMusic
                     out var notesAddress,
                     out var instrumentAddress,
                     out var sampleAddress))
+            {
                 continue;
+            }
 
             var mixingRate = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 0x18, 2));
             if (!IsMixingRate(mixingRate) || rom[offset + 0x1A] > 16)
+            {
                 continue;
+            }
 
             var infoAddress = RomBase + (uint)offset;
             var infoHandlerAddress = infoAddress + infoSize;
             if (ReadUInt32(rom, offset + infoSize + 0x18) != infoAddress)
+            {
                 continue;
+            }
 
             var rootOffset = FindVersion2Root(rom, infoHandlerAddress, channelCount);
             if (rootOffset < 0)
+            {
                 continue;
+            }
 
             var orderAddresses = new uint[channelCount];
             var handlersValid = true;
@@ -193,7 +228,9 @@ public static class GbaGaxMusic
             }
 
             if (!handlersValid || !ValidateOrderLists(rom, notesAddress, orderLength, orderAddresses))
+            {
                 continue;
+            }
 
             headers.Add(new GaxSongHeader(
                 infoAddress,
@@ -233,7 +270,9 @@ public static class GbaGaxMusic
                     out var notesAddress,
                     out var instrumentAddress,
                     out var sampleAddress))
+            {
                 continue;
+            }
 
             var mixingRate = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 0x18, 2));
             var fxMixingRate = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 0x1A, 2));
@@ -242,7 +281,9 @@ public static class GbaGaxMusic
                 || rom[offset + 0x1C] > 16
                 || rom[offset + 0x1D] != 0
                 || BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 0x1E, 2)) != 0)
+            {
                 continue;
+            }
 
             var orderAddresses = new uint[channelCount];
             var pointersValid = true;
@@ -267,7 +308,9 @@ public static class GbaGaxMusic
             }
 
             if (!pointersValid || !ValidateOrderLists(rom, notesAddress, orderLength, orderAddresses))
+            {
                 continue;
+            }
 
             headers.Add(new GaxSongHeader(
                 RomBase + (uint)offset,
@@ -298,7 +341,9 @@ public static class GbaGaxMusic
         var events = new List<GaxNoteEvent>();
         totalRows = header.OrderLength * header.RowsPerPattern;
         if ((uint)channel >= (uint)header.ChannelCount)
+        {
             return events;
+        }
 
         var orderBase = header.Layout == GaxSongLayout.Version1
             ? (int)(header.Address - RomBase) - header.ChannelCount * header.OrderLength * 4
@@ -310,7 +355,10 @@ public static class GbaGaxMusic
         {
             var entry = orderBase + k * 4;
             if (entry < 0 || entry + 4 > rom.Length)
+            {
                 continue;
+            }
+
             var patternOffset = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(entry, 2));
             var transpose = (sbyte)rom[entry + 2];
             DecodePattern(rom, notesOffset, patternOffset, header.RowsPerPattern, k, transpose, events);
@@ -326,11 +374,15 @@ public static class GbaGaxMusic
         var globalBase = orderIndex * rowsPerPattern;
         var p = notesOffset + patternOffset;
         if (p < 0 || p >= rom.Length)
+        {
             return;
+        }
 
         var flag = rom[p++];
         if (flag != 0) // silent pattern
+        {
             return;
+        }
 
         var row = 0;
         while (row < rowsPerPattern && p < rom.Length)
@@ -341,7 +393,10 @@ public static class GbaGaxMusic
             if (cmd == 0xFF)
             {
                 if (p + 1 >= rom.Length)
+                {
                     break;
+                }
+
                 row += rom[p + 1];
                 p += 2;
                 continue;
@@ -360,7 +415,10 @@ public static class GbaGaxMusic
                 if (low <= 0x79) // 2-byte: note + instrument
                 {
                     if (p + 2 > rom.Length)
+                    {
                         break;
+                    }
+
                     note = low;
                     param1 = rom[p + 1];
                     p += 2;
@@ -368,7 +426,10 @@ public static class GbaGaxMusic
                 else // 3-byte: effect-only command
                 {
                     if (p + 3 > rom.Length)
+                    {
                         break;
+                    }
+
                     note = 0;
                     effect = rom[p + 1];
                     effectParam = rom[p + 2];
@@ -378,7 +439,10 @@ public static class GbaGaxMusic
             else // 4-byte: note + instrument + effect
             {
                 if (p + 4 > rom.Length)
+                {
                     break;
+                }
+
                 note = cmd;
                 param1 = rom[p + 1];
                 effect = rom[p + 2];
@@ -406,7 +470,9 @@ public static class GbaGaxMusic
         channelCount = rowsPerPattern = orderLength = loopPoint = masterVolume = 0;
         notesAddress = instrumentAddress = sampleAddress = 0;
         if (offset < 0 || offset + 0x18 > rom.Length)
+        {
             return false;
+        }
 
         channelCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset, 2));
         rowsPerPattern = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 2, 2));
@@ -435,16 +501,23 @@ public static class GbaGaxMusic
         for (var referenceOffset = 8; referenceOffset + 4 <= rom.Length; referenceOffset += 4)
         {
             if (ReadUInt32(rom, referenceOffset) != infoHandlerAddress)
+            {
                 continue;
+            }
 
             var candidate = referenceOffset - 8;
             if (ReadUInt32(rom, candidate) != (uint)(channelCount + 3)
                 || ReadUInt32(rom, candidate + 8) != infoHandlerAddress
                 || candidate + 0x10 + channelCount * 4 > rom.Length)
+            {
                 continue;
+            }
 
             if (rootOffset >= 0)
+            {
                 return -1; // ambiguous graph: do not guess
+            }
+
             rootOffset = candidate;
         }
 
@@ -458,20 +531,26 @@ public static class GbaGaxMusic
         IReadOnlyList<uint> orderAddresses)
     {
         if (!TryAddressToOffset(notesAddress, rom.Length, out var notesOffset))
+        {
             return false;
+        }
 
         foreach (var orderAddress in orderAddresses)
         {
             if (!TryAddressToOffset(orderAddress, rom.Length, out var orderOffset)
                 || orderOffset + orderLength * 4 > rom.Length)
+            {
                 return false;
+            }
 
             for (var order = 0; order < orderLength; order++)
             {
                 var entry = orderOffset + order * 4;
                 var patternOffset = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(entry, 2));
                 if (rom[entry + 3] != 0 || notesOffset + patternOffset >= rom.Length)
+                {
                     return false;
+                }
             }
         }
 
@@ -487,7 +566,10 @@ public static class GbaGaxMusic
     {
         offset = 0;
         if (!IsRomPointer(address, romLength))
+        {
             return false;
+        }
+
         offset = (int)(address - RomBase);
         return true;
     }

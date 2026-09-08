@@ -145,7 +145,9 @@ internal sealed class N64MaterialCache(
         N64ModelCompanions.N64ResolvedTexture? texture)
     {
         if (blendRate != 0 || translucentVertices || texture is { HasGraduatedAlpha: true })
+        {
             return (ModelAlphaMode.Blend, 1f);
+        }
 
         if (texture is { ForcesBlend: true })
         {
@@ -154,7 +156,9 @@ internal sealed class N64MaterialCache(
         }
 
         if (semi && texture is not { HasCutout: true })
+        {
             return (ModelAlphaMode.Blend, AverageBlendAlpha);
+        }
 
         return texture is { HasCutout: true }
             ? (ModelAlphaMode.Mask, 1f)
@@ -164,8 +168,12 @@ internal sealed class N64MaterialCache(
     private void Count(int slot)
     {
         if (slot > 0)
+        {
             TexturedFaces++;
+        }
         else
+        {
             UntexturedFaces++;
+        }
     }
 }

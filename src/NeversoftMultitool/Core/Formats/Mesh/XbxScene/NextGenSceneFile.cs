@@ -93,11 +93,17 @@ public static class NextGenSceneFile
     public static bool IsNextGenScene(ReadOnlySpan<byte> data)
     {
         if (data.Length < 0x40)
+        {
             return false;
+        }
 
         for (var o = 4; o < 32; o += 4)
+        {
             if (BinaryPrimitives.ReadUInt32BigEndian(data[o..]) != Sentinel)
+            {
                 return false;
+            }
+        }
 
         return TryFindSceneOffset(data, out _);
     }
@@ -110,26 +116,38 @@ public static class NextGenSceneFile
     {
         scene = 0;
         if (data.Length < 0x28)
+        {
             return false;
+        }
 
         var materialListSize = BinaryPrimitives.ReadInt32BigEndian(data[0x24..]);
         if (materialListSize <= 0 || materialListSize > data.Length)
+        {
             return false;
+        }
 
         var afterMaterials = 0x20 + materialListSize;
         if (afterMaterials < 0 || afterMaterials + 8 > data.Length)
+        {
             return false;
+        }
 
         if (BinaryPrimitives.ReadUInt32BigEndian(data[afterMaterials..]) != BabefaceMagic)
+        {
             return false;
+        }
 
         var pad = BinaryPrimitives.ReadInt32BigEndian(data[(afterMaterials + 4)..]);
         if (pad < 0 || pad > data.Length)
+        {
             return false;
+        }
 
         var candidate = afterMaterials + 8 + pad;
         if (candidate < 0 || candidate >= data.Length)
+        {
             return false;
+        }
 
         scene = candidate;
         return true;
@@ -145,8 +163,12 @@ public static class NextGenSceneFile
     public static string? GetVramCompanionName(string fileName)
     {
         foreach (var (scene, vram) in Ps3VramKinds)
+        {
             if (fileName.EndsWith(scene, StringComparison.OrdinalIgnoreCase))
+            {
                 return string.Concat(fileName.AsSpan(0, fileName.Length - scene.Length), vram);
+            }
+        }
 
         return null;
     }
@@ -191,7 +213,9 @@ public static class NextGenSceneFile
     public static bool IsThawXenSkin(string fileName, byte[] data)
     {
         if (!IsThawXenSkinFileName(fileName))
+        {
             return false;
+        }
 
         try
         {
@@ -222,7 +246,9 @@ public static class NextGenSceneFile
     public static bool IsLaterXenSkin(string fileName, byte[] data)
     {
         if (!IsThawXenSkinFileName(fileName))
+        {
             return false;
+        }
 
         try
         {
@@ -245,7 +271,9 @@ public static class NextGenSceneFile
     public static bool IsLaterPs3Skin(string fileName, byte[] data, byte[] vram)
     {
         if (!IsLaterPs3SkinFileName(fileName))
+        {
             return false;
+        }
 
         try
         {
@@ -269,13 +297,20 @@ public static class NextGenSceneFile
         try
         {
             if (!IsThawXenSkinFileName(fileName))
+            {
                 throw new InvalidDataException("THAW Xbox 360 skin parsing requires a .skin.xen filename");
+            }
+
             if (!IsNextGenScene(data))
+            {
                 throw new InvalidDataException("Not a next-gen Neversoft scene (missing FAAABACA sentinel)");
+            }
 
             var scene = FindSceneOffset(data);
             if (!SceneLayout.TryResolve(data, scene, out var layout))
+            {
                 throw new InvalidDataException("The file does not use the exact THAW Xbox 360 scene layout");
+            }
 
             var materials = ReadExactThawXenV3Materials(data);
             return ParseThawLayout(
@@ -301,13 +336,20 @@ public static class NextGenSceneFile
         try
         {
             if (!IsThawXenSkinFileName(fileName))
+            {
                 throw new InvalidDataException("Later Xbox 360 skin parsing requires a .skin.xen filename");
+            }
+
             if (!IsNextGenScene(data))
+            {
                 throw new InvalidDataException("Not a next-gen Neversoft scene (missing FAAABACA sentinel)");
+            }
 
             var scene = FindSceneOffset(data);
             if (SceneLayout.TryResolve(data, scene, out _))
+            {
                 throw new InvalidDataException("The file uses THAW's Xbox 360 scene layout, not the later skin layout");
+            }
 
             return NextGenLaterRevision.ParseExactXenSkin(data, scene);
         }
@@ -327,15 +369,23 @@ public static class NextGenSceneFile
         try
         {
             if (!IsLaterPs3SkinFileName(fileName))
+            {
                 throw new InvalidDataException("Later PS3 skin parsing requires a .skin.ps3 filename");
+            }
+
             if (!IsNextGenScene(data))
+            {
                 throw new InvalidDataException("Not a next-gen Neversoft scene (missing FAAABACA sentinel)");
+            }
+
             ArgumentNullException.ThrowIfNull(vram);
 
             var scene = FindSceneOffset(data);
             if (SceneLayout.TryResolve(data, scene, out _))
+            {
                 throw new InvalidDataException(
                     "The file uses THAW's Xbox 360 scene layout, not the later PS3 skin layout");
+            }
 
             return NextGenLaterRevision.ParseExactPs3Skin(data, scene, vram);
         }
@@ -348,14 +398,18 @@ public static class NextGenSceneFile
     public static XbxScene Parse(byte[] data, byte[]? vram = null)
     {
         if (!IsNextGenScene(data))
+        {
             throw new InvalidDataException("Not a next-gen Neversoft scene (missing FAAABACA sentinel)");
+        }
 
         var scene = FindSceneOffset(data);
 
         // Project 8 and Proving Ground share this container but moved the CScene
         // tables, so they are read by their own path rather than at THAW's offsets.
         if (!SceneLayout.TryResolve(data, scene, out var layout))
+        {
             return NextGenLaterRevision.Parse(data, scene, vram);
+        }
 
         return ParseThawLayout(
             data,
@@ -372,7 +426,9 @@ public static class NextGenSceneFile
             var offset = (long)layout.SectorTable + SectorRecordSize * i;
             RequireRange(data.Length, offset, SectorRecordSize, "next-gen CSector");
             if ((ReadInt32(data, checked((int)offset) + 0x1C) & 0x10) != 0)
+            {
                 return true;
+            }
         }
 
         return false;
@@ -390,7 +446,9 @@ public static class NextGenSceneFile
         if (exactMaterials != null)
         {
             foreach (var material in exactMaterials)
+            {
                 materials.Add(material.Checksum, material);
+            }
         }
 
         long meshIndex = 0;
@@ -405,11 +463,15 @@ public static class NextGenSceneFile
 
             var meshCount = ReadInt32(data, geomOffset + 0x5C);
             if (meshCount < 0 || meshCount > 0xFFFF)
+            {
                 throw new InvalidDataException($"Next-gen CGeom mesh count {meshCount} is invalid");
+            }
 
             var sectorFlags = ReadInt32(data, sectorOffset + 0x1C);
             if (requireThawSkin && (sectorFlags & 0x10) == 0)
+            {
                 throw new InvalidDataException("THAW Xbox 360 skin sector is missing flag 0x10");
+            }
 
             var meshes = new XbxMesh[meshCount];
             for (var m = 0; m < meshCount; m++)
@@ -441,7 +503,9 @@ public static class NextGenSceneFile
         }
 
         if (requireThawSkin && parsedMeshCount == 0)
+        {
             throw new InvalidDataException("THAW Xbox 360 skin contains no meshes");
+        }
 
         return new XbxScene
         {
@@ -480,7 +544,9 @@ public static class NextGenSceneFile
 
         var materialCount = ReadUInt16(data, listOffset + 2);
         if (materialCount == 0)
+        {
             throw new InvalidDataException("THAW Xbox 360 skin contains no v3 materials");
+        }
 
         var listSize = ReadUInt32(data, listOffset + 4);
         var expectedListSize = checked(
@@ -638,20 +704,28 @@ public static class NextGenSceneFile
     {
         var materialListSize = ReadInt32(data, 0x24);
         if (materialListSize <= 0 || materialListSize > data.Length)
+        {
             throw new InvalidDataException($"Next-gen material list size {materialListSize} is invalid");
+        }
 
         var afterMaterials = 0x20 + materialListSize;
         RequireRange(data.Length, afterMaterials, 8, "next-gen BABEFACE sentinel");
         if (ReadUInt32(data, afterMaterials) != BabefaceMagic)
+        {
             throw new InvalidDataException("Next-gen scene is missing its 0xBABEFACE sentinel");
+        }
 
         var pad = ReadInt32(data, afterMaterials + 4);
         if (pad < 0 || pad > data.Length)
+        {
             throw new InvalidDataException($"Next-gen scene pad {pad} is invalid");
+        }
 
         var scene = afterMaterials + 8 + pad;
         if (scene < 0 || scene >= data.Length)
+        {
             throw new InvalidDataException("Next-gen CScene lies past the end of the file");
+        }
 
         return scene;
     }
@@ -736,9 +810,14 @@ public static class NextGenSceneFile
         }
 
         if (vertexCount <= 0)
+        {
             throw new InvalidDataException("THAW Xbox 360 skin mesh has no vertices");
+        }
+
         if (attributePointer is 0 or uint.MaxValue || attributeByteSize == 0)
+        {
             throw new InvalidDataException("THAW Xbox 360 skin attribute stream is missing");
+        }
 
         var attributeStride = data[record + 0x6E];
         if (attributeStride is not (12 or 20 or 28 or 36 or 44))
@@ -813,9 +892,15 @@ public static class NextGenSceneFile
             var palette2 = data[cursor + 6];
             var palette3 = data[cursor + 7];
             if (palette3 != 0)
+            {
                 throw new InvalidDataException("THAW Xbox 360 skin palette slot 3 is not zero");
+            }
+
             if (palette0 > 51 || palette1 > 51 || palette2 > 51)
+            {
                 throw new InvalidDataException("THAW Xbox 360 skin palette index exceeds 51");
+            }
+
             if (ReadUInt32(data, cursor + 8) != ReadUInt32(data, cursor + 12))
             {
                 throw new InvalidDataException(
@@ -831,13 +916,17 @@ public static class NextGenSceneFile
                 var positionOffset = cursor + i * 32;
                 var position = ReadVec3(data, positionOffset);
                 if (!IsFinite(position))
+                {
                     throw new InvalidDataException("THAW Xbox 360 skin position is not finite");
+                }
 
                 var firstLane = ReadUInt16(data, positionOffset + 0x0C);
                 var secondLane = ReadUInt16(data, positionOffset + 0x0E);
                 var weightedSum = (uint)firstLane + secondLane;
                 if (weightedSum > ushort.MaxValue)
+                {
                     throw new InvalidDataException("THAW Xbox 360 skin weight lanes exceed 65535");
+                }
 
                 var attributeOffset = attributeStart + globalIndex * attributeStride;
                 var b = data[attributeOffset];
@@ -847,7 +936,9 @@ public static class NextGenSceneFile
                 var u = ReadSingle(data, attributeOffset + 4);
                 var v = ReadSingle(data, attributeOffset + 8);
                 if (!float.IsFinite(u) || !float.IsFinite(v))
+                {
                     throw new InvalidDataException("THAW Xbox 360 skin texture coordinate is not finite");
+                }
 
                 // Only the first float2 is proven to be UV0. Later stride slots
                 // are retained as opaque data by the format and can contain
@@ -911,21 +1002,29 @@ public static class NextGenSceneFile
         byte[] data, int scene, uint pointer, uint byteSize, int count, VertexDeclaration declaration)
     {
         if (count <= 0 || pointer == 0 || pointer == uint.MaxValue || byteSize == 0)
+        {
             return [];
+        }
 
         // The descriptor in front of the buffer is runtime state (the vertex copy
         // is the index copy's bytes reversed), so the stride comes from the
         // authored size/count pair, which divides exactly on every mesh measured.
         if (byteSize % (uint)count != 0)
+        {
             return [];
+        }
 
         var stride = (int)(byteSize / (uint)count);
         if (stride < 12 || stride > 256)
+        {
             return [];
+        }
 
         var start = scene + (int)pointer + BufferDescriptorSize;
         if (start < 0 || byteSize > (uint)(data.Length - start))
+        {
             return [];
+        }
 
         var vertices = new XbxVertex[count];
         for (var i = 0; i < count; i++)
@@ -979,7 +1078,10 @@ public static class NextGenSceneFile
         if (count <= 0 || pointer == 0 || pointer == uint.MaxValue)
         {
             if (strict)
+            {
                 throw new InvalidDataException("THAW Xbox 360 skin index stream is missing");
+            }
+
             return [];
         }
 
@@ -1034,7 +1136,9 @@ public static class NextGenSceneFile
         for (var i = 0; i <= strip.Length; i++)
         {
             if (i != strip.Length && strip[i] != StripRestart)
+            {
                 continue;
+            }
 
             for (var f = start + 2; f < i; f++)
             {
@@ -1043,7 +1147,9 @@ public static class NextGenSceneFile
                 var i1 = even ? strip[f - 1] : strip[f];
                 var i2 = even ? strip[f] : strip[f - 1];
                 if (i0 == i1 || i1 == i2 || i0 == i2)
+                {
                     continue;
+                }
 
                 triangles.Add(i0);
                 triangles.Add(i1);
@@ -1063,7 +1169,10 @@ public static class NextGenSceneFile
         {
             var raw = (int)(value & 0x3FF);
             if (raw >= 512)
+            {
                 raw -= 1024;
+            }
+
             return raw / 511f;
         }
 
@@ -1076,7 +1185,9 @@ public static class NextGenSceneFile
     private static void RequireRange(int length, long offset, long size, string what)
     {
         if (offset < 0 || size < 0 || offset > length || size > length - offset)
+        {
             throw new InvalidDataException($"{what} lies outside the file");
+        }
     }
 
     private static int ResolvePointer(
@@ -1088,7 +1199,9 @@ public static class NextGenSceneFile
         string what)
     {
         if (pointer is 0 or uint.MaxValue)
+        {
             throw new InvalidDataException($"{what} pointer is missing");
+        }
 
         var offset = scene + pointer + prefix;
         RequireRange(length, offset, size, what);
@@ -1167,11 +1280,15 @@ public static class NextGenSceneFile
         {
             layout = default;
             if (scene < 0 || scene > data.Length - 0x90)
+            {
                 return false;
+            }
 
             var count = ReadInt32(data, scene + 0x78);
             if (count <= 0 || count > 4096)
+            {
                 return false;
+            }
 
             var sectorTable = (long)scene + ReadInt32(data, scene + 0x7C);
             var geomTable = (long)scene + ReadInt32(data, scene + 0x80);
@@ -1179,7 +1296,9 @@ public static class NextGenSceneFile
             if (sectorTable < scene || sectorTable > data.Length ||
                 geomTable < scene || geomTable > data.Length ||
                 meshTable < scene || meshTable > data.Length)
+            {
                 return false;
+            }
 
             layout = new SceneLayout(
                 count,

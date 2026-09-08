@@ -27,10 +27,15 @@ internal static class NdsEntityPlacer
     {
         var dataName = NdsLevelEntities.DataFileFor(levelSetName);
         if (dataName == null)
+        {
             return 0;
+        }
+
         var dataEntry = container.FindByPath(dataName);
         if (dataEntry == null)
+        {
             return 0;
+        }
 
         byte[] data;
         try
@@ -44,16 +49,23 @@ internal static class NdsEntityPlacer
 
         var placements = NdsLevelEntities.Parse(data, NdsModelSetIds(container));
         if (placements.Count == 0)
+        {
             return 0;
+        }
 
         var placed = 0;
         var cache = new Dictionary<string, (ArchiveEntry Entry, byte[] Data, NdsGeometryFile File)?>();
         foreach (var placement in placements)
         {
             if (!cache.TryGetValue(placement.ModelName, out var model))
+            {
                 cache[placement.ModelName] = model = LoadEntity(container, placement.SetId);
+            }
+
             if (model == null)
+            {
                 continue;
+            }
 
             var (entry, bytes, geometry) = model.Value;
             var groups = NdsGxInterpreter.Run(bytes, geometry);
@@ -66,6 +78,7 @@ internal static class NdsEntityPlacer
             // through the same Z-up to Y-up basis the writer uses for positions.
             var offset = new Vector3(placement.Position.X, placement.Position.Z, -placement.Position.Y);
             for (var m = before; m < document.Meshes.Count; m++)
+            {
                 foreach (var primitive in document.Meshes[m].Primitives)
                 {
                     for (var v = 0; v < primitive.Vertices.Length; v++)
@@ -76,6 +89,7 @@ internal static class NdsEntityPlacer
                         };
                     }
                 }
+            }
 
             placed++;
         }
@@ -90,7 +104,9 @@ internal static class NdsEntityPlacer
         foreach (var entry in container.Entries)
         {
             if (NdsModelSet.TryParseGeometryName(GobNames.TryResolve(entry.Crc), out var idA, out _))
+            {
                 ids.Add(idA);
+            }
         }
 
         return ids;
@@ -103,7 +119,9 @@ internal static class NdsEntityPlacer
         var entry = container.FindByPath(
             NdsModelSet.GeometryName(idA, idA)[2..]);
         if (entry == null)
+        {
             return null;
+        }
 
         try
         {

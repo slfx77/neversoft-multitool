@@ -52,12 +52,27 @@ internal static class SkaFile
     /// <summary>Quick check: does this look like a valid SKA file?</summary>
     internal static bool IsSkaFile(ReadOnlySpan<byte> data)
     {
-        if (data.Length < 28) return false;
-        if (SkaNextGenParser.IsNextGenSka(data)) return true;
-        if (SkaThawParser.IsThawSka(data, out _)) return true;
+        if (data.Length < 28)
+        {
+            return false;
+        }
+
+        if (SkaNextGenParser.IsNextGenSka(data))
+        {
+            return true;
+        }
+
+        if (SkaThawParser.IsThawSka(data, out _))
+        {
+            return true;
+        }
+
         var flags = BitConverter.ToUInt32(data[4..]);
         if ((flags & FlagIntermediate) != 0)
+        {
             return SkaIntermediateParser.IsIntermediateSka(data);
+        }
+
         return (flags & FlagPlatform) != 0
                || (flags & FlagUseCompressTable) != 0
                || (flags & FlagThps3RpHAnim) != 0;
@@ -71,17 +86,24 @@ internal static class SkaFile
     /// </summary>
     internal static SkaProbeResult? TryProbe(ReadOnlySpan<byte> data)
     {
-        if (!IsSkaFile(data)) return null;
+        if (!IsSkaFile(data))
+        {
+            return null;
+        }
 
         if (SkaNextGenParser.TryProbe(data, out var nextGenProbe))
+        {
             return nextGenProbe;
+        }
 
         if (SkaThawParser.IsThawSka(data, out var thawBigEndian))
         {
             var thawReader = new EndianSpanReader(data, thawBigEndian);
             var thawDuration = thawReader.F32(8);
             if (!IsValidProbeDuration(thawDuration))
+            {
                 return null;
+            }
 
             return new SkaProbeResult(thawDuration, data[0x0D]);
         }
@@ -89,7 +111,9 @@ internal static class SkaFile
         var flags = BitConverter.ToUInt32(data[4..]);
         var duration = BitConverter.ToSingle(data[8..]);
         if (!IsValidProbeDuration(duration))
+        {
             return null;
+        }
 
         // Bare-CUT intermediate SKAs are inspection-only: their embedded
         // skeleton has names/hierarchy but no proven neutral pose. Returning
@@ -97,14 +121,18 @@ internal static class SkaFile
         // advertising them as exportable character clips. The `ska` CLI uses
         // IsSkaFile + Parse directly and writes their JSON inspection view.
         if ((flags & FlagIntermediate) != 0)
+        {
             return null;
+        }
 
         if (((flags & FlagPlatform) != 0 || (flags & FlagUseCompressTable) != 0)
             && data.Length >= 16)
         {
             var rawNumBones = BitConverter.ToUInt32(data[12..]);
             if (rawNumBones > int.MaxValue)
+            {
                 return null;
+            }
 
             var numBones = (int)rawNumBones;
             return new SkaProbeResult(duration, numBones);
@@ -122,7 +150,9 @@ internal static class SkaFile
     internal static bool RequiresCompressionTable(ReadOnlySpan<byte> data)
     {
         if (SkaNextGenParser.TryGetFlags(data, out var nextGenFlags))
+        {
             return (nextGenFlags & FlagUseCompressTable) != 0;
+        }
 
         if (SkaThawParser.IsThawSka(data, out var thawBigEndian))
         {
@@ -172,13 +202,17 @@ internal static class SkaFile
         // file offsets. Dispatch before ordinary SKA headers: word 0 belongs to
         // the wrapper and is deliberately zero.
         if (SkaNextGenParser.IsNextGenSka(data))
+        {
             return SkaNextGenParser.Parse(data, compressTable);
+        }
 
         // THAW-era v0x28 container (LE PS2/PC, BE GC) — version-gated BEFORE
         // the flag dispatch because its flags also carry bit23/bit28 and the
         // THUG-era paths would silently mis-parse the reshaped header.
         if (SkaThawParser.IsThawSka(data, out var thawBigEndian))
+        {
             return SkaThawParser.ParseThaw(data, thawBigEndian, compressTable);
+        }
 
         // File header (12 bytes)
         var version = BitConverter.ToUInt32(data);
@@ -186,16 +220,26 @@ internal static class SkaFile
         var duration = BitConverter.ToSingle(data[8..]);
 
         if ((flags & FlagIntermediate) != 0)
+        {
             return SkaIntermediateParser.Parse(data);
+        }
 
         if ((flags & FlagUseCompressTable) != 0)
+        {
             return SkaCompressedParser.ParseCompressed(
                 data, version, flags, duration, compressTable, requireExactLegacyContainer);
+        }
+
         if ((flags & FlagPlatform) != 0)
+        {
             return SkaPlatformParser.ParsePlatform(
                 data, version, flags, duration, requireExactLegacyContainer);
+        }
+
         if ((flags & FlagThps3RpHAnim) != 0)
+        {
             return SkaThps3Parser.ParseThps3(data, version, flags, duration);
+        }
 
         throw new InvalidDataException(
             $"SKA: unrecognized flags 0x{flags:X8} (neither PLATFORM nor USECOMPRESSTABLE nor THPS3)");
@@ -209,7 +253,10 @@ internal static class SkaFile
     internal static SkaAnimation? ParseExportableCharacterAnimation(
         ReadOnlySpan<byte> data, SkaCompressTable? compressTable = null)
     {
-        if (!IsSkaFile(data)) return null;
+        if (!IsSkaFile(data))
+        {
+            return null;
+        }
 
         var animation = Parse(data, compressTable);
         return animation.IsIntermediateFormat ? null : animation;
@@ -227,11 +274,17 @@ internal static class SkaFile
         // zero sentinel -> canonical identity (never the signBit's (0,0,0,-1)).
         var lengthSq = x * x + y * y + z * z;
         if (lengthSq < 1e-9f)
+        {
             return Quaternion.Identity;
+        }
 
         var sum = 1f - lengthSq;
         var w = sum > 0 ? MathF.Sqrt(sum) : 0f;
-        if (signBit) w = -w;
+        if (signBit)
+        {
+            w = -w;
+        }
+
         return Quaternion.Conjugate(new Quaternion(x, y, z, w));
     }
 }

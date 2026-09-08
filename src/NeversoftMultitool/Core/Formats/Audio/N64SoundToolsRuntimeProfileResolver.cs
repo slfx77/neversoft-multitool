@@ -132,7 +132,10 @@ internal static class N64SoundToolsRuntimeProfileResolver
         }
 
         if (rom.Length <= CountryCodeRomOffset)
+        {
             throw new InvalidDataException("runtime profile ROM is truncated before its country code");
+        }
+
         var countryCode = rom[CountryCodeRomOffset];
         if (countryCode != NtscCountryCodeRaw)
         {
@@ -197,7 +200,9 @@ internal static class N64SoundToolsRuntimeProfileResolver
 
         var divisor = checked((uint)((float)videoClockHz / requestedRateHz + 0.5f));
         if (divisor == 0)
+        {
             throw new InvalidDataException("AI DAC-rate divisor resolved to zero");
+        }
 
         return new N64SoundToolsMixerProfile(
             MixerScope,

@@ -23,11 +23,15 @@ public static class StrConverter
         {
             var data = File.ReadAllBytes(inputPath);
             if (!StrDemuxer.IsStrFile(data))
+            {
                 return null;
+            }
 
             var firstFrame = StrDemuxer.EnumerateFrames(data).FirstOrDefault();
             if (firstFrame == null)
+            {
                 return null;
+            }
 
             return new StrProbeResult
             {
@@ -78,12 +82,16 @@ public static class StrConverter
         string? outputStem,
         CancellationToken cancellationToken)
     {
-        var ffmpeg = SfdConverter.FindFfmpeg();
+        var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
         if (ffmpeg == null)
+        {
             return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
+        }
 
         if (outputStem != null && !VideoOutputStemPlanner.IsSafeOutputStem(outputStem))
+        {
             return new SfdConvertResult { ErrorMessage = "Output stem must be a safe file-name stem." };
+        }
 
         Directory.CreateDirectory(outputDir);
         var outputPath = Path.Combine(outputDir,
@@ -101,11 +109,15 @@ public static class StrConverter
             cancellationToken.ThrowIfCancellationRequested();
 
             if (!StrDemuxer.IsStrFile(data))
+            {
                 return new SfdConvertResult { ErrorMessage = "Not a valid PS1 STR file" };
+            }
 
             var frames = StrDemuxer.EnumerateFrames(data).ToList();
             if (frames.Count == 0)
+            {
                 return new SfdConvertResult { ErrorMessage = "No video frames found in STR file" };
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -142,11 +154,15 @@ public static class StrConverter
     internal static string? PrepareAudio(byte[] data, string inputPath, string scratchDirectory)
     {
         if (!StrDemuxer.HasAudio(data))
+        {
             return null;
+        }
 
         var audioSectors = StrDemuxer.ExtractAudioSectors(data);
         if (audioSectors.Length == 0)
+        {
             return null;
+        }
 
         Directory.CreateDirectory(scratchDirectory);
         // Never derive a path inside owned scratch from an input leaf: names
@@ -155,7 +171,9 @@ public static class StrConverter
         var channelInfo = XaExtractor.EnumerateChannels(audioSectors);
         var audioResult = XaDecoder.ConvertToWav(audioSectors, ScratchAudioStem, scratchDirectory);
         if (!audioResult.Success)
+        {
             return null;
+        }
 
         string? expectedWav = null;
         if (channelInfo.Count == 1)
@@ -205,7 +223,9 @@ public static class StrConverter
         process.ErrorDataReceived += (_, e) =>
         {
             if (e.Data != null)
+            {
                 stderrOutput.AppendLine(e.Data);
+            }
         };
 
         // Register cancellation to kill the process if it's still running
@@ -324,7 +344,11 @@ public static class StrConverter
 
     private static void TryDeleteFile(string? path)
     {
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
+
         try
         {
             File.Delete(path);
@@ -337,11 +361,17 @@ public static class StrConverter
 
     internal static void TryDeleteDirectory(string? path)
     {
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
+
         try
         {
             if (Directory.Exists(path))
+            {
                 Directory.Delete(path, true);
+            }
         }
         catch
         {

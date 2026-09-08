@@ -14,32 +14,59 @@ internal static class GbcSpritesThps1Export
         token.ThrowIfCancellationRequested();
         var catalog = GbcThps1SpriteCatalog.Load(rom, token);
         if (selection.FrameIndex.HasValue && !selection.ContextIndex.HasValue)
+        {
             throw new ArgumentException("--frame requires --context");
+        }
+
         if (selection.ContextIndex is { } selectedContext && (uint)selectedContext >= catalog.Contexts.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(selection), "THPS1 context must be 0..6");
+        }
+
         var selectedContexts = catalog.Contexts
             .Where(context => selection.ContextIndex is null || context.Index == selection.ContextIndex).ToArray();
         if (selectedContexts.Any(context => (uint)selection.ClothingIndex >= context.ClothingCount))
+        {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "THPS1 artwork contexts0..3 accept appearance0..9; menu contexts4..6 have only their bound palette0. Select an artwork context to use a nonzero appearance");
+        }
+
         if (selection.FrameIndex is { } selectedFrame &&
             !selectedContexts[0].Frames.Any(frame => frame.SourceFrameIndex == selectedFrame))
+        {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "Frame must be an available source frame selector in the selected THPS1 context; menu source IDs differ from local list indices");
+        }
+
         var files = new List<GbcSpritesCommand.Planned>();
         var raw = new SortedDictionary<(int Offset, int Bytes), GbcThps1SpriteCatalog.Source>();
         var palettes = new List<GbcSpritesCommand.PaletteExport>();
         var rasters = new List<GbcSpritesCommand.Raster>();
-        foreach (var table in catalog.SourceTables) Collect(table.Source);
-        foreach (var evidence in catalog.Evidence) Collect(evidence.Source);
+        foreach (var table in catalog.SourceTables)
+        {
+            Collect(table.Source);
+        }
+
+        foreach (var evidence in catalog.Evidence)
+        {
+            Collect(evidence.Source);
+        }
+
         foreach (var group in catalog.Groups)
         {
             Collect(group.RootPointer);
             Collect(group.Source);
-            foreach (var frame in group.Frames) Collect(frame.Pointer);
+            foreach (var frame in group.Frames)
+            {
+                Collect(frame.Pointer);
+            }
         }
 
-        foreach (var template in catalog.Templates) Collect(template.Source);
+        foreach (var template in catalog.Templates)
+        {
+            Collect(template.Source);
+        }
+
         foreach (var template in catalog.ObjectTemplates)
         {
             Collect(template.Pointer);
@@ -47,8 +74,13 @@ internal static class GbcSpritesThps1Export
         }
 
         foreach (var context in catalog.Contexts)
-        foreach (var evidence in context.BindingEvidence)
-            Collect(evidence.Source);
+        {
+            foreach (var evidence in context.BindingEvidence)
+            {
+                Collect(evidence.Source);
+            }
+        }
+
         foreach (var table in catalog.ArtTables)
         {
             Collect(table.Source);
@@ -57,8 +89,12 @@ internal static class GbcSpritesThps1Export
                 Collect(record.StoredSource);
                 foreach (var source in new[]
                              { record.Descriptor, record.BasePointer, record.OffsetPointer, record.DestinationPointer })
+                {
                     if (source is not null)
+                    {
                         Collect(source);
+                    }
+                }
             }
         }
 
@@ -77,7 +113,10 @@ internal static class GbcSpritesThps1Export
         {
             Collect(clip.Pointer);
             Collect(clip.Source);
-            foreach (var command in clip.Commands) Collect(command.Source);
+            foreach (var command in clip.Commands)
+            {
+                Collect(command.Source);
+            }
         }
 
         var rawSources = raw.Values.Select(source => new GbcSpritesCommand.SourceExport(source.RomOffset, source.Bytes,
@@ -90,7 +129,8 @@ internal static class GbcSpritesThps1Export
 
         var selectedCount = 0;
         foreach (var context in selectedContexts)
-        foreach (var frame in context.Frames.Where(frame =>
+        {
+            foreach (var frame in context.Frames.Where(frame =>
                      selection.FrameIndex is null || frame.SourceFrameIndex == selection.FrameIndex))
         {
             // Identifier preserves palette-add variants. A source selector may
@@ -112,6 +152,7 @@ internal static class GbcSpritesThps1Export
                 return png;
             }));
         }
+        }
 
         var metadata =
             JsonSerializer.SerializeToElement(catalog, GbcSpritesThps1JsonContext.Default.GbcThps1SpriteCatalog);
@@ -127,7 +168,9 @@ internal static class GbcSpritesThps1Export
             token.ThrowIfCancellationRequested();
             if (!raw.TryAdd((source.RomOffset, source.Bytes), source) &&
                 raw[(source.RomOffset, source.Bytes)] != source)
+            {
                 throw new InvalidDataException("Conflicting owners for a THPS1 sprite source ROM region");
+            }
         }
     }
 

@@ -37,11 +37,16 @@ internal sealed class Vid1SeekAnchorIndex
     {
         _anchors.Add(anchor);
         if (_anchors.Count < MaxAnchors)
+        {
             return;
+        }
 
         // Thin out: keep every other anchor, double the spacing.
         for (var i = _anchors.Count - 1; i >= 0; i -= 2)
+        {
             _anchors.RemoveAt(i);
+        }
+
         _stride *= 2;
     }
 
@@ -52,7 +57,9 @@ internal sealed class Vid1SeekAnchorIndex
         foreach (var anchor in _anchors)
         {
             if (anchor.NextEmissionOrdinal > targetEmissionOrdinal)
+            {
                 break;
+            }
 
             best = anchor;
         }

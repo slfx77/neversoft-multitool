@@ -51,7 +51,10 @@ public sealed partial class GbcThps3AudioSequencer
     {
         ArgumentNullException.ThrowIfNull(catalog);
         if (nativeState.Length != NativeStateBytes)
+        {
             throw new ArgumentException("Expected all 111 native bank3F driver bytes", nameof(nativeState));
+        }
+
         return new GbcThps3AudioSequencer(catalog, nativeState.ToArray(), writeOrdinal);
     }
 
@@ -60,7 +63,10 @@ public sealed partial class GbcThps3AudioSequencer
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes?.Count != NativeStateBytes)
+        {
             throw new InvalidDataException("Incompatible THPS3 bank3F audio snapshot");
+        }
+
         return Restore(catalog, snapshot.NativeBytes.ToArray(), snapshot.WriteOrdinal);
     }
 
@@ -73,36 +79,47 @@ public sealed partial class GbcThps3AudioSequencer
     public OperationResult InvokeNativeInitialize(ExecutionBounds? bounds = null,
         CancellationToken cancellationToken = default)
     {
-        return Execute(WorkPhase.Initialize, bounds, cancellationToken, () => Primary(0));
+        return Execute(WorkPhase.Initialize, bounds, () => Primary(0), cancellationToken);
     }
 
     public OperationResult SelectPrimary(int slot, ExecutionBounds? bounds = null,
         CancellationToken cancellationToken = default)
     {
-        if ((uint)slot >= PrimarySlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
-        return Execute(WorkPhase.Primary, bounds, cancellationToken, () => Primary(slot));
+        if ((uint)slot >= PrimarySlotCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(slot));
+        }
+
+        return Execute(WorkPhase.Primary, bounds, () => Primary(slot), cancellationToken);
     }
 
     public RequestResult RequestSecondary(int slot, ExecutionBounds? bounds = null,
         CancellationToken cancellationToken = default)
     {
-        if ((uint)slot >= SecondarySlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
+        if ((uint)slot >= SecondarySlotCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(slot));
+        }
+
         var accepted = false;
-        var result = Execute(WorkPhase.Secondary, bounds, cancellationToken, () => accepted = Secondary(slot));
+        var result = Execute(WorkPhase.Secondary, bounds, () => accepted = Secondary(slot), cancellationToken);
         return new RequestResult(accepted, result.State, result.Writes, result.SourceReads);
     }
 
     /// <summary>One explicit original4006 call. The caller supplies invocation order, without inferred time.</summary>
     public OperationResult AdvanceUpdate(ExecutionBounds? bounds = null, CancellationToken cancellationToken = default)
     {
-        return Execute(WorkPhase.Update, bounds, cancellationToken, Update);
+        return Execute(WorkPhase.Update, bounds, Update, cancellationToken);
     }
 
-    private OperationResult Execute(WorkPhase phase, ExecutionBounds? bounds, CancellationToken token, Action action)
+    private OperationResult Execute(WorkPhase phase, ExecutionBounds? bounds, Action action, CancellationToken token = default)
     {
         bounds ??= new ExecutionBounds();
         if (bounds.MaxSourceReads is < 1 or > 1000000 || bounds.MaxRegisterWrites is < 1 or > 65536)
+        {
             throw new ArgumentOutOfRangeException(nameof(bounds));
+        }
+
         var checkpoint = (byte[])_state.Clone();
         var ordinal = _ordinal;
         _bounds = bounds;
@@ -134,7 +151,11 @@ public sealed partial class GbcThps3AudioSequencer
         var mask = Read(pointer++);
         for (var channel = 0; channel < 4; channel++)
         {
-            if ((mask & (1 << channel)) == 0) continue;
+            if ((mask & (1 << channel)) == 0)
+            {
+                continue;
+            }
+
             var at = ChannelBases[channel];
             PutWord(at + 5, ReadWord(pointer));
             pointer += 2;
@@ -160,7 +181,11 @@ public sealed partial class GbcThps3AudioSequencer
             pointer += 2;
             Emit(0x482D, 0x1A, 0);
             var wave = ReadWord(pointer);
-            for (var i = 0; i < 16; i++) Emit(0x4836, 0x30 + i, Read(wave + i));
+            for (var i = 0; i < 16; i++)
+            {
+                Emit(0x4836, 0x30 + i, Read(wave + i));
+            }
+
             Emit(0x483F, 0x26, 255);
             Emit(0x4843, 0x1A, 128);
             Emit(0x4847, 0x1B, 16);
@@ -182,7 +207,11 @@ public sealed partial class GbcThps3AudioSequencer
     private bool Secondary(int slot)
     {
         var pointer = 0x4987 + slot * 4;
-        if (_state[0x5F] != 255 && ((_state[0x66] - 1 - Read(pointer)) & 128) == 0) return false;
+        if (_state[0x5F] != 255 && ((_state[0x66] - 1 - Read(pointer)) & 128) == 0)
+        {
+            return false;
+        }
+
         _state[0x66] = Read(pointer);
         if (_state[0x5F] is 0x17 or 0x46)
         {
@@ -220,9 +249,17 @@ public sealed partial class GbcThps3AudioSequencer
     private byte Read(int address)
     {
         _token.ThrowIfCancellationRequested();
-        if (++_reads > _bounds.MaxSourceReads) throw Invalid("Source-read bound exceeded");
+        if (++_reads > _bounds.MaxSourceReads)
+        {
+            throw Invalid("Source-read bound exceeded");
+        }
+
         address &= 65535;
-        if (address < _memory.Length) return _memory[address];
+        if (address < _memory.Length)
+        {
+            return _memory[address];
+        }
+
         throw Invalid(
             $"Sequence data address {address:X4} leaves immutable ROM; mutable payload aliasing requires separate source-order handling");
     }
@@ -259,9 +296,20 @@ public sealed partial class GbcThps3AudioSequencer
         _token.ThrowIfCancellationRequested();
         var address = 0xFF00 | register;
         if (address is not (>= 0xFF10 and <= 0xFF26) and not (>= 0xFF30 and <= 0xFF3F))
+        {
             throw Invalid($"Address {address:X4} requires explicit external output handling");
-        if (_writes.Count >= _bounds.MaxRegisterWrites) throw Invalid("Register-write bound exceeded");
-        if (_ordinal == ulong.MaxValue) throw Invalid("Register-write ordinal exceeds its range");
+        }
+
+        if (_writes.Count >= _bounds.MaxRegisterWrites)
+        {
+            throw Invalid("Register-write bound exceeded");
+        }
+
+        if (_ordinal == ulong.MaxValue)
+        {
+            throw Invalid("Register-write ordinal exceeds its range");
+        }
+
         _writes.Add(new RegisterWrite(++_ordinal, _phase, DriverBank, DriverBank, (ushort)pc, (ushort)address,
             unchecked((byte)value)));
     }

@@ -141,7 +141,10 @@ internal sealed class MeshConverterTabAnimationPanel(
                 return (bc, anims);
             }, token);
 
-            if (!IsCurrentOperation(entry, expectedTargetRig, cts, generation)) return false;
+            if (!IsCurrentOperation(entry, expectedTargetRig, cts, generation))
+            {
+                return false;
+            }
 
             entry.SkeletonBoneCount = boneCount;
             entry.SkeletonProbed = true;
@@ -160,7 +163,10 @@ internal sealed class MeshConverterTabAnimationPanel(
         catch (Exception ex)
         {
             if (IsCurrentOperation(entry, expectedTargetRig, cts, generation))
+            {
                 statusText.Text = $"Discovery failed: {ex.Message}";
+            }
+
             return false;
         }
         finally
@@ -172,13 +178,23 @@ internal sealed class MeshConverterTabAnimationPanel(
     public async Task AddFolderAsync()
     {
         var character = Character;
-        if (character == null) return;
-        if (IsEmbeddedOnly(character)) return;
+        if (character == null)
+        {
+            return;
+        }
+
+        if (IsEmbeddedOnly(character))
+        {
+            return;
+        }
+
         var expectedTargetRig = character.XbxSkeletonSelection;
         var path = await FolderPickerHelper.PickFolderAsync();
         if (path == null || !ReferenceEquals(Character, character)
                          || !ReferenceEquals(character.XbxSkeletonSelection, expectedTargetRig))
+        {
             return;
+        }
 
         var (cts, generation) = BeginStateOperation();
         var token = cts.Token;
@@ -193,7 +209,10 @@ internal sealed class MeshConverterTabAnimationPanel(
                 token,
                 includePsxAnimationBanks: isPsx,
                 targetCharacterSource: isPsx ? characterSource : null), token);
-            if (!IsCurrentOperation(character, expectedTargetRig, cts, generation)) return;
+            if (!IsCurrentOperation(character, expectedTargetRig, cts, generation))
+            {
+                return;
+            }
 
             MergeAnimationProbes(probes);
             UpdateStatus(boneCount);
@@ -205,7 +224,9 @@ internal sealed class MeshConverterTabAnimationPanel(
         catch (Exception ex)
         {
             if (IsCurrentOperation(character, expectedTargetRig, cts, generation))
+            {
                 statusText.Text = $"Animation folder scan failed: {ex.Message}";
+            }
         }
         finally
         {
@@ -216,13 +237,23 @@ internal sealed class MeshConverterTabAnimationPanel(
     public async Task AddArchiveAsync()
     {
         var character = Character;
-        if (character == null) return;
-        if (IsEmbeddedOnly(character)) return;
+        if (character == null)
+        {
+            return;
+        }
+
+        if (IsEmbeddedOnly(character))
+        {
+            return;
+        }
+
         var expectedTargetRig = character.XbxSkeletonSelection;
         var path = await FilePickerHelper.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions);
         if (path == null || !ReferenceEquals(Character, character)
                          || !ReferenceEquals(character.XbxSkeletonSelection, expectedTargetRig))
+        {
             return;
+        }
 
         var (cts, generation) = BeginStateOperation();
         var token = cts.Token;
@@ -239,7 +270,10 @@ internal sealed class MeshConverterTabAnimationPanel(
                 includePsxAnimationBanks: isPsx,
                 targetCharacterSource: targetCharacterSource,
                 cancellationToken: token), token);
-            if (!IsCurrentOperation(character, expectedTargetRig, cts, generation)) return;
+            if (!IsCurrentOperation(character, expectedTargetRig, cts, generation))
+            {
+                return;
+            }
 
             var added = MergeAnimationProbes(catalog.Probes, catalog);
             if (added > 0)
@@ -257,7 +291,9 @@ internal sealed class MeshConverterTabAnimationPanel(
         catch (Exception ex)
         {
             if (IsCurrentOperation(character, expectedTargetRig, cts, generation))
+            {
                 statusText.Text = $"Animation archive scan failed: {ex.Message}";
+            }
         }
         finally
         {
@@ -300,7 +336,9 @@ internal sealed class MeshConverterTabAnimationPanel(
         var character = Character;
         if (character == null || !character.SupportsAnimationSourceRig
                               || remainsSelected?.Invoke() == false)
+        {
             return false;
+        }
 
         var expectedTargetRig = character.XbxSkeletonSelection;
         var (cts, generation) = BeginStateOperation();
@@ -320,7 +358,9 @@ internal sealed class MeshConverterTabAnimationPanel(
 
             if (!IsCurrentOperation(character, expectedTargetRig, cts, generation)
                 || remainsSelected?.Invoke() == false)
+            {
                 return false;
+            }
 
             // Picker cancellation is not a state change. Restore status from the
             // durable rig/probe state and leave all selections untouched.
@@ -349,7 +389,9 @@ internal sealed class MeshConverterTabAnimationPanel(
         catch (Exception ex)
         {
             if (IsCurrentOperation(character, expectedTargetRig, cts, generation))
+            {
                 statusText.Text = $"Animation rig rejected: {ex.Message}";
+            }
 
             return false;
         }
@@ -418,7 +460,9 @@ internal sealed class MeshConverterTabAnimationPanel(
     public bool ClearSourceRig()
     {
         if (Character == null || !Character.SupportsAnimationSourceRig || SourceRig == null)
+        {
             return false;
+        }
 
         _stateGeneration++;
         CancelPendingLoad();
@@ -440,7 +484,9 @@ internal sealed class MeshConverterTabAnimationPanel(
         foreach (var anim in Animations)
         {
             if (anim.MatchesSkeleton)
+            {
                 anim.IsChecked = isChecked;
+            }
         }
     }
 
@@ -451,7 +497,11 @@ internal sealed class MeshConverterTabAnimationPanel(
     /// </summary>
     public void RefreshFilter()
     {
-        if (Character == null) return;
+        if (Character == null)
+        {
+            return;
+        }
+
         RebuildList();
         UpdateStatus(EffectiveAnimationBoneCount);
     }
@@ -459,7 +509,9 @@ internal sealed class MeshConverterTabAnimationPanel(
     public IReadOnlyList<AnimationProbe> CheckedMatchingProbes()
     {
         if (!HasRequiredSourceRig)
+        {
             return [];
+        }
 
         return Animations
             .Where(a => a.IsChecked && a.MatchesSkeleton)
@@ -478,14 +530,21 @@ internal sealed class MeshConverterTabAnimationPanel(
 
         var owners = new HashSet<ArchiveAnimationCatalog>(ReferenceEqualityComparer.Instance);
         foreach (var probe in probes)
+        {
             if (_archiveProbeOwners.TryGetValue(probe.Source, out var owner))
+            {
                 owners.Add(owner);
+            }
+        }
 
         var leases = new List<IDisposable>(owners.Count);
         try
         {
             foreach (var owner in owners)
+            {
                 leases.Add(owner.AcquireLease());
+            }
+
             return new SourceLeaseSet(leases);
         }
         catch
@@ -510,7 +569,10 @@ internal sealed class MeshConverterTabAnimationPanel(
         {
             _allProbes.Add(probe);
             if (archiveOwner != null)
+            {
                 _archiveProbeOwners[probe.Source] = archiveOwner;
+            }
+
             added++;
         }
 
@@ -522,14 +584,19 @@ internal sealed class MeshConverterTabAnimationPanel(
     {
         _archiveProbeOwners.Clear();
         foreach (var catalog in _archiveCatalogs)
+        {
             catalog.Dispose();
+        }
+
         _archiveCatalogs.Clear();
     }
 
     private static void DisposeLeases(List<IDisposable> leases)
     {
         for (var index = leases.Count - 1; index >= 0; index--)
+        {
             leases[index].Dispose();
+        }
     }
 
     private void RebuildList(bool preserveChecked = true)
@@ -586,28 +653,40 @@ internal sealed class MeshConverterTabAnimationPanel(
         var matching = _allProbes.Count - hiddenMismatches;
         var text = $"Found {matching} matching animation(s)";
         if (hiddenMismatches > 0)
+        {
             text += showAll
                 ? $" ({hiddenMismatches} mismatched shown grayed)"
                 : $" ({hiddenMismatches} hidden: bone-count mismatch)";
+        }
+
         if (HideSinglePoses)
         {
             var hiddenPoses = _allProbes.Count(p =>
                 p.IsSinglePose && (showAll || p.MatchesSkeleton));
             if (hiddenPoses > 0)
+            {
                 text += $" ({hiddenPoses} single-frame pose(s) hidden)";
+            }
         }
 
         if (SourceRig != null && Character?.SkeletonBoneCount is { } targetBoneCount)
+        {
             text += $" — animation rig has {boneCount} bones; character has {targetBoneCount} bones";
+        }
         else if (boneCount.HasValue)
+        {
             text += $" — skeleton has {boneCount} bones";
+        }
+
         statusText.Text = text;
     }
 
     private void ReclassifyProbes(int? expectedBoneCount)
     {
         for (var index = 0; index < _allProbes.Count; index++)
+        {
             _allProbes[index] = _allProbes[index].WithExpectedBoneCount(expectedBoneCount);
+        }
     }
 
     private (CancellationTokenSource Cts, long Generation) BeginStateOperation()
@@ -635,17 +714,26 @@ internal sealed class MeshConverterTabAnimationPanel(
     {
         var wasCurrent = ReferenceEquals(_loadCts, cts);
         if (wasCurrent)
+        {
             _loadCts = null;
+        }
+
         cts.Dispose();
         if (wasCurrent)
+        {
             ApplyOperationControlState(operationActive: false);
+        }
     }
 
     private void CancelPendingLoad()
     {
         var cts = _loadCts;
         _loadCts = null;
-        if (cts == null) return;
+        if (cts == null)
+        {
+            return;
+        }
+
         cts.Cancel();
     }
 
@@ -683,7 +771,9 @@ internal sealed class MeshConverterTabAnimationPanel(
         {
             var owned = Interlocked.Exchange(ref _leases, null);
             if (owned != null)
+            {
                 DisposeLeases(owned);
+            }
         }
     }
 }

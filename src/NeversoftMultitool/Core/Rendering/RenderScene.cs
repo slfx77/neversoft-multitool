@@ -25,12 +25,35 @@ internal sealed class RenderScene
             var x = positions[i];
             var y = positions[i + 1];
             var z = positions[i + 2];
-            if (x < MinX) MinX = x;
-            if (y < MinY) MinY = y;
-            if (z < MinZ) MinZ = z;
-            if (x > MaxX) MaxX = x;
-            if (y > MaxY) MaxY = y;
-            if (z > MaxZ) MaxZ = z;
+            if (x < MinX)
+            {
+                MinX = x;
+            }
+
+            if (y < MinY)
+            {
+                MinY = y;
+            }
+
+            if (z < MinZ)
+            {
+                MinZ = z;
+            }
+
+            if (x > MaxX)
+            {
+                MaxX = x;
+            }
+
+            if (y > MaxY)
+            {
+                MaxY = y;
+            }
+
+            if (z > MaxZ)
+            {
+                MaxZ = z;
+            }
         }
     }
 }

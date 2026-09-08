@@ -27,7 +27,9 @@ internal struct SpuEnvelope(ushort adsr1, ushort adsr2)
     public void Release()
     {
         if (_phase != Phase.Done)
+        {
             _phase = Phase.Release;
+        }
     }
 
     /// <summary>Advance one output sample; returns the level in 0..1.</summary>
@@ -41,8 +43,11 @@ internal struct SpuEnvelope(ushort adsr1, ushort adsr2)
                 var stepValue = 7 - ((adsr1 >> 8) & 3);
                 var rate = RatePerSample(shift, stepValue);
                 if ((adsr1 & 0x8000) != 0 && _level > 0x6000 / 32768f)
-                    rate *= 0.25f; // Exponential attack knee above 0x6000.
-                _level += rate;
+                    {
+                        rate *= 0.25f; // Exponential attack knee above 0x6000.
+                    }
+
+                    _level += rate;
                 if (_level >= 1f)
                 {
                     _level = 1f;
@@ -75,8 +80,11 @@ internal struct SpuEnvelope(ushort adsr1, ushort adsr2)
                 {
                     // Decreasing sustain; exponential mode scales by level.
                     if ((adsr2 & 0x8000) != 0)
-                        rate *= MathF.Max(_level, 0.001f);
-                    _level -= rate;
+                        {
+                            rate *= MathF.Max(_level, 0.001f);
+                        }
+
+                        _level -= rate;
                     if (_level <= 0f)
                     {
                         _level = 0f;
@@ -96,8 +104,11 @@ internal struct SpuEnvelope(ushort adsr1, ushort adsr2)
                 var shift = adsr2 & 0x1F;
                 var rate = RatePerSample(shift, 8);
                 if ((adsr2 & 0x20) != 0)
-                    rate *= MathF.Max(_level, 0.001f); // Exponential release.
-                _level -= rate;
+                    {
+                        rate *= MathF.Max(_level, 0.001f); // Exponential release.
+                    }
+
+                    _level -= rate;
                 if (_level <= 0f)
                 {
                     _level = 0f;

@@ -41,7 +41,9 @@ public static class N64AdpcmDecoder
         var frameCount = encodedFrames.Length / FrameSize;
         var sampleCount = (long)frameCount * SamplesPerFrame;
         if (sampleCount > Array.MaxLength)
+        {
             throw new InvalidDataException("N64 ADPCM decoded sample count exceeds the runtime array limit");
+        }
 
         // Validate every header before allocating or decoding. A malformed late
         // frame therefore cannot yield a prefix that looks successfully decoded.
@@ -65,7 +67,9 @@ public static class N64AdpcmDecoder
         }
 
         if (frameCount == 0)
+        {
             return [];
+        }
 
         var samples = new short[(int)sampleCount];
         Span<short> state = stackalloc short[SamplesPerSubvector];
@@ -139,7 +143,10 @@ public static class N64AdpcmDecoder
     private static void ValidateBook(N64SoundToolsAdpcmBook book)
     {
         if (book.Order != 2)
+        {
             throw new InvalidDataException($"N64 ADPCM book order {book.Order} is not 2");
+        }
+
         if (book.PredictorCount is < 1 or > MaximumPredictors)
         {
             throw new InvalidDataException(
@@ -147,7 +154,10 @@ public static class N64AdpcmDecoder
         }
 
         if (book.Coefficients is null)
+        {
             throw new InvalidDataException("N64 ADPCM book coefficients are missing");
+        }
+
         var expected = book.PredictorCount * CoefficientsPerPredictor;
         if (book.Coefficients.Count != expected)
         {

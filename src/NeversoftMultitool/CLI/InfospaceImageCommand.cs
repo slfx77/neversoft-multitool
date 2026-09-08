@@ -30,13 +30,22 @@ public static class InfospaceImageCommand
         var otherResources = 0;
         try
         {
-            if (!File.Exists(input)) throw new FileNotFoundException("Input was not found.", input);
+            if (!File.Exists(input))
+            {
+                throw new FileNotFoundException("Input was not found.", input);
+            }
+
             var sources = SourceSafeOutputFile.PrepareSources([input], token);
             using var archive = ArchiveFileSystem.TryOpen(input);
             if (archive != null)
+            {
                 Visit(archive, Path.GetFileName(input));
+            }
             else
+            {
                 Export(File.ReadAllBytes(input), Path.GetFileName(input), false);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{images}[/] images from [green]{banks}[/] packed banks; {otherResources} other binary resources.");
             return banks == 0 ? 1 : 0;
@@ -49,11 +58,16 @@ public static class InfospaceImageCommand
                     var relative = prefix + "::" + entry.FullName;
                     if (current.Type == ArchiveAssetType.J2meResource &&
                         InfospaceImageBank.IsCandidateFileName(entry.Name))
+                    {
                         Export(current.ReadEntry(entry), relative, true);
+                    }
                     else
                     {
                         using var nested = current.TryOpenNested(entry);
-                        if (nested != null) Visit(nested, relative);
+                        if (nested != null)
+                        {
+                            Visit(nested, relative);
+                        }
                     }
                 }
             }

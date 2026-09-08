@@ -48,27 +48,38 @@ internal static class PsxSurfaceAnimationReader
         try
         {
             if (!stream.CanSeek || stream.Length < 8)
+            {
                 return new PsxSurfaceAnimationResult(palette, pulses);
+            }
 
             stream.Seek(4, SeekOrigin.Begin);
             var metaTop = reader.ReadUInt32();
             if (metaTop < 8 || metaTop + 4L > stream.Length)
+            {
                 return new PsxSurfaceAnimationResult(palette, pulses);
+            }
 
             stream.Seek(metaTop, SeekOrigin.Begin);
             for (var chunkCount = 0; chunkCount < 256 && stream.Position + 4 <= stream.Length; chunkCount++)
             {
                 var tag = reader.ReadUInt32();
                 if (tag == StopTag)
+                {
                     break;
+                }
+
                 if (stream.Position + 4 > stream.Length)
+                {
                     break;
+                }
 
                 var length = reader.ReadUInt32();
                 var chunkStart = stream.Position;
                 var chunkEnd = chunkStart + length;
                 if (chunkEnd < chunkStart || chunkEnd > stream.Length)
+                {
                     break;
+                }
 
                 switch (tag)
                 {
@@ -77,7 +88,10 @@ internal static class PsxSurfaceAnimationReader
                         break;
                     case ColourPulseTag when palette is { Length: > 0 }:
                         if (bakeColourPulses)
+                        {
                             palette = (Vector4[])palette.Clone();
+                        }
+
                         ReadColourPulses(
                             reader,
                             chunkEnd,
@@ -97,7 +111,9 @@ internal static class PsxSurfaceAnimationReader
         finally
         {
             if (stream.CanSeek)
+            {
                 stream.Seek(savedPosition, SeekOrigin.Begin);
+            }
         }
 
         return new PsxSurfaceAnimationResult(palette, pulses);
@@ -115,7 +131,9 @@ internal static class PsxSurfaceAnimationReader
         {
             var itemOffset = reader.ReadUInt32();
             if (itemOffset == 0)
+            {
                 break;
+            }
 
             var uVelocity = reader.ReadInt16();
             var vVelocity = reader.ReadInt16();
@@ -126,7 +144,9 @@ internal static class PsxSurfaceAnimationReader
             var faceDataStart = stream.Position;
             var faceDataEnd = faceDataStart + (long)faceCount * WibbleFaceSize;
             if (faceDataEnd > chunkEnd)
+            {
                 break;
+            }
 
             var objectIndex = ResolveObjectIndex(itemOffset, objects.Count);
             PsxMesh? mesh = null;
@@ -134,7 +154,9 @@ internal static class PsxSurfaceAnimationReader
             {
                 var meshIndex = objects[objectIndex].MeshIndex;
                 if (meshIndex < meshes.Count)
+                {
                     mesh = meshes[meshIndex];
+                }
             }
 
             for (var rawFaceIndex = 0; rawFaceIndex < faceCount; rawFaceIndex++)
@@ -150,10 +172,15 @@ internal static class PsxSurfaceAnimationReader
                 }
 
                 if (mesh == null || rawFaceIndex >= mesh.FaceReadInfos.Count)
+                {
                     continue;
+                }
+
                 var acceptedFaceIndex = mesh.FaceReadInfos[rawFaceIndex].AcceptedFaceIndex;
                 if (acceptedFaceIndex is not { } faceIndex || faceIndex >= mesh.Faces.Count)
+                {
                     continue;
+                }
 
                 mesh.Faces[faceIndex].ApplyTextureWibble(new PsxTextureWibble
                 {
@@ -192,7 +219,9 @@ internal static class PsxSurfaceAnimationReader
             var initialTimeAccumulator = reader.ReadByte();
             var keysEnd = stream.Position + (long)keyCount * 4;
             if (keyCount == 0 || keysEnd > chunkEnd)
+            {
                 break;
+            }
 
             var keys = new PsxColourPulseKey[keyCount];
             for (var keyIndex = 0; keyIndex < keys.Length; keyIndex++)
@@ -213,7 +242,10 @@ internal static class PsxSurfaceAnimationReader
             });
 
             if (paletteToBake == null || colourIndex >= paletteToBake.Length)
+            {
                 continue;
+            }
+
             var initial = EvaluateInitialPulse(keys, initialKeyIndex, initialTimeAccumulator);
             paletteToBake[colourIndex] = new Vector4(
                 initial.X / 255f,
@@ -234,7 +266,10 @@ internal static class PsxSurfaceAnimationReader
         {
             var interval = keys[keyIndex].Interval;
             if (interval == 0 || time < interval)
+            {
                 break;
+            }
+
             time -= interval;
             keyIndex = (keyIndex + 1) % keys.Length;
         }
@@ -253,10 +288,16 @@ internal static class PsxSurfaceAnimationReader
     private static int ResolveObjectIndex(uint itemOffset, int objectCount)
     {
         if (itemOffset < ObjectTableOffset)
+        {
             return -1;
+        }
+
         var relative = itemOffset - ObjectTableOffset;
         if (relative % ObjectRecordSize != 0)
+        {
             return -1;
+        }
+
         var objectIndex = (int)(relative / ObjectRecordSize);
         return objectIndex < objectCount ? objectIndex : -1;
     }

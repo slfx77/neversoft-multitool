@@ -17,14 +17,22 @@ internal static class GlbGifRenderer
 
         Animation? anim;
         if (animationIndex.HasValue)
+        {
             anim = model.LogicalAnimations[animationIndex.Value];
+        }
         else if (model.LogicalAnimations.Count > 0)
+        {
             anim = model.LogicalAnimations[0];
+        }
         else
+        {
             anim = null;
+        }
 
         if (anim == null || anim.Duration <= 0)
+        {
             return (0, 0f);
+        }
 
         var duration = anim.Duration;
         var frameCount = Math.Max(1, (int)(duration * fps));
@@ -91,23 +99,47 @@ internal static class GlbGifRenderer
         {
             var time = duration * i / frameCount;
             var scene = GlbModelLoader.Load(model, anim, time);
-            if (!scene.HasGeometry) continue;
+            if (!scene.HasGeometry)
+            {
+                continue;
+            }
 
             var (minX, minY, w, h) = GlbRenderer.ComputeProjectedBounds(
                 scene, azimuthDeg, elevationDeg);
 
-            if (w <= 0 && h <= 0) continue;
-            if (minX < unionMinX) unionMinX = minX;
-            if (minY < unionMinY) unionMinY = minY;
-            if (minX + w > unionMaxX) unionMaxX = minX + w;
-            if (minY + h > unionMaxY) unionMaxY = minY + h;
+            if (w <= 0 && h <= 0)
+            {
+                continue;
+            }
+
+            if (minX < unionMinX)
+            {
+                unionMinX = minX;
+            }
+
+            if (minY < unionMinY)
+            {
+                unionMinY = minY;
+            }
+
+            if (minX + w > unionMaxX)
+            {
+                unionMaxX = minX + w;
+            }
+
+            if (minY + h > unionMaxY)
+            {
+                unionMaxY = minY + h;
+            }
         }
 
         var totalW = unionMaxX - unionMinX;
         var totalH = unionMaxY - unionMinY;
 
         if (totalW < 0.001f && totalH < 0.001f)
+        {
             return (longEdge, longEdge, 0f, 0f);
+        }
 
         int width, height;
         if (totalW >= totalH)
@@ -132,7 +164,9 @@ internal static class GlbGifRenderer
     {
         var scene = GlbModelLoader.Load(model, animation, time);
         if (!scene.HasGeometry)
+        {
             return new Image<Rgba32>(fixedWidth, fixedHeight);
+        }
 
         return GlbRenderer.RenderScene(scene, longEdge, azimuthDeg, elevationDeg,
             fixedWidth, fixedHeight,

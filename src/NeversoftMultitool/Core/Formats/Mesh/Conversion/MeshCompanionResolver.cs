@@ -80,7 +80,9 @@ internal static class MeshCompanionResolver
     {
         companions = default;
         if (!Path.GetExtension(fileName).Equals(".psx", StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var stem = Path.GetFileNameWithoutExtension(fileName);
 
@@ -99,7 +101,9 @@ internal static class MeshCompanionResolver
         }
 
         if (TryResolveThpsVariantLevel(source, stem, out companions))
+        {
             return true;
+        }
 
         return TryResolveApocalypseLevel(source, stem, out companions);
     }
@@ -141,7 +145,9 @@ internal static class MeshCompanionResolver
     {
         levelStem = string.Empty;
         if (!Path.GetExtension(fileName).Equals(".psx", StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         // Collision belongs to the selected archive entry's level package.
         // ArchiveAssetSource deliberately permits a unique archive-wide
@@ -183,12 +189,16 @@ internal static class MeshCompanionResolver
             ? sourceStem[..separator]
             : string.Empty;
         if (sameStemOwner.Length > 0)
+        {
             candidateOwners.Add(sameStemOwner);
+        }
 
         const string warehouseInteriorStem = "int";
         const string warehouseLevelStem = "wh";
         if (sameStemOwner.Equals(warehouseInteriorStem, StringComparison.OrdinalIgnoreCase))
+        {
             candidateOwners.Add(warehouseLevelStem);
+        }
 
         var v20FamilyFound = false;
         foreach (var candidateOwner in candidateOwners.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -209,10 +219,14 @@ internal static class MeshCompanionResolver
         // 0x80 SpoolEnv regions. Do not let their bare bank-owner names fall
         // back into collision merely because they own the shared object layer.
         if (v20FamilyFound)
+        {
             return false;
+        }
 
         if (!TryResolvePsxLevelCompanions(identitySource, fileName, out var companions))
+        {
             return false;
+        }
 
         levelStem = companions.LevelStem;
         return true;
@@ -224,7 +238,9 @@ internal static class MeshCompanionResolver
         string sourceStem)
     {
         if (!TryGetApocalypseBankName(source, levelStem, out _))
+        {
             return V20EnvironmentMatch.NotFamily;
+        }
 
         var trigger = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(
             source, levelStem);
@@ -236,7 +252,9 @@ internal static class MeshCompanionResolver
         }
 
         if (trigger is not { VersionMajor: 2, VersionMinor: 0 })
+        {
             return V20EnvironmentMatch.NotFamily;
+        }
 
         return HasExactSpoolEnvironmentRegistration(trigger, sourceStem)
             ? V20EnvironmentMatch.Registered
@@ -248,7 +266,9 @@ internal static class MeshCompanionResolver
         string sourceStem)
     {
         if (trigger is not { VersionMajor: 2, VersionMinor: 0 or 1 })
+        {
             return false;
+        }
 
         const int spoolEnvironmentOpcode = 0x80;
         return trigger.Nodes
@@ -284,7 +304,9 @@ internal static class MeshCompanionResolver
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!Path.GetExtension(fileName).Equals(".psx", StringComparison.OrdinalIgnoreCase))
+            {
                 return false;
+            }
 
             var requestedBasename = Path.GetFileName(fileName);
             var selectedBasename = source switch
@@ -294,7 +316,9 @@ internal static class MeshCompanionResolver
                 _ => Path.GetFileName(source.EntryName)
             };
             if (!requestedBasename.Equals(selectedBasename, StringComparison.OrdinalIgnoreCase))
+            {
                 return false;
+            }
 
             var sourceStem = Path.GetFileNameWithoutExtension(fileName);
             if (sourceStem.Length <= 2
@@ -400,9 +424,15 @@ internal static class MeshCompanionResolver
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!acceptedBasenames.Contains(Path.GetFileName(candidate)))
+            {
                 continue;
+            }
+
             if (match != null)
+            {
                 return null;
+            }
+
             match = candidate;
         }
 
@@ -422,7 +452,9 @@ internal static class MeshCompanionResolver
         {
             var sourceDirectory = Path.GetDirectoryName(Path.GetFullPath(sourcePath));
             if (sourceDirectory == null)
+            {
                 return false;
+            }
 
             // Enumerating the exact owner directory is intentional: a missing,
             // inaccessible, or case-ambiguous owner must fail closed. Do not use
@@ -432,7 +464,9 @@ internal static class MeshCompanionResolver
                 acceptedBasenames,
                 cancellationToken);
             if (match == null)
+            {
                 return false;
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             companion = new OwnedPsxCompanion(
@@ -442,7 +476,9 @@ internal static class MeshCompanionResolver
         }
 
         if (source is not ArchiveAssetSource archiveSource)
+        {
             return false;
+        }
 
         var selectedDirectory = ArchiveEntryDirectory(archiveSource.Entry);
         ArchiveEntry? matchedEntry = null;
@@ -457,12 +493,17 @@ internal static class MeshCompanionResolver
             }
 
             if (matchedEntry != null)
+            {
                 return false;
+            }
+
             matchedEntry = entry;
         }
 
         if (matchedEntry == null)
+        {
             return false;
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
         companion = new OwnedPsxCompanion(
@@ -480,7 +521,9 @@ internal static class MeshCompanionResolver
     private static string ArchiveEntryDirectory(ArchiveEntry entry)
     {
         if (!string.IsNullOrEmpty(entry.Directory))
+        {
             return entry.Directory.Replace('\\', '/').Trim('/');
+        }
 
         var normalized = entry.Name.Replace('\\', '/');
         var separator = normalized.LastIndexOf('/');
@@ -524,16 +567,22 @@ internal static class MeshCompanionResolver
     {
         companions = default;
         if (stem.Length <= 2)
+        {
             return false;
+        }
 
         var isTwoPlayer = stem.EndsWith("_2", StringComparison.OrdinalIgnoreCase);
         var isHorse = stem.EndsWith("_h", StringComparison.OrdinalIgnoreCase);
         if (!isTwoPlayer && !isHorse)
+        {
             return false;
+        }
 
         var baseStem = stem[..^2];
         if (!source.CompanionExists(baseStem + PsxTriggerSuffix))
+        {
             return false;
+        }
 
         // Apocalypse GEOMETRY CHUNKS (city_2, grav_2, roof_2 …) are spelled like
         // two-player variants and share a <base>_t.trg whose boot script does
@@ -544,7 +593,9 @@ internal static class MeshCompanionResolver
         // <base>_obj.psx, THPS uses <base>_o.psx / o2. Previously the filename
         // rule excluded these implicitly, by finding no THPS-style bank.
         if (TryGetApocalypseBankName(source, baseStem, out _))
+        {
             return false;
+        }
 
         // Authoritative: what the engine's own boot script names. Both _2 and _h
         // run with GNumberOfPlayers == 2.
@@ -575,7 +626,10 @@ internal static class MeshCompanionResolver
         foreach (var bank in bankCandidates)
         {
             if (!TryResolveNamedPsxBank(source, bank, out var resolvedBank))
+            {
                 continue;
+            }
+
             companions = new PsxLevelCompanions(baseStem, resolvedBank, true);
             return true;
         }
@@ -609,7 +663,9 @@ internal static class MeshCompanionResolver
                 Encoding.ASCII.GetBytes(candidate));
             var hashAlias = $"{hash:X8}.dat";
             if (!source.CompanionExists(hashAlias))
+            {
                 continue;
+            }
 
             resolvedBank = hashAlias;
             return true;
@@ -652,7 +708,9 @@ internal static class MeshCompanionResolver
         // the attach (which would double-place the shared bank).
         var separator = stem.LastIndexOf('_');
         if (separator <= 0 || separator == stem.Length - 1)
+        {
             return false;
+        }
 
         var chunk = stem[(separator + 1)..];
         if (!IsApocalypseChunkSuffix(chunk)
@@ -696,10 +754,14 @@ internal static class MeshCompanionResolver
     {
         var digits = 0;
         while (digits < chunk.Length && char.IsAsciiDigit(chunk[digits]))
+        {
             digits++;
+        }
 
         if (digits == 0)
+        {
             return false;
+        }
 
         var rest = chunk.Length - digits;
         return rest == 0 || (rest == 1 && char.IsAsciiLetter(chunk[digits]));
@@ -729,7 +791,9 @@ internal static class MeshCompanionResolver
     {
         var ddxPath = ResolveExplicitPath(explicitPath, stem, [".ddx"], []);
         if (ddxPath != null)
+        {
             return DdxArchive.ReadAllEntries(ddxPath);
+        }
 
         var ddxBytes = source.TryReadCompanion(stem + ".ddx");
         return ddxBytes != null ? DdxArchive.ReadAllEntries(ddxBytes) : null;
@@ -738,7 +802,11 @@ internal static class MeshCompanionResolver
     internal static List<LitLight>? LoadLitCompanion(AssetSource source, string stem)
     {
         var litBytes = source.TryReadCompanion(stem + ".lit");
-        if (litBytes == null) return null;
+        if (litBytes == null)
+        {
+            return null;
+        }
+
         try
         {
             return LitFile.Parse(litBytes);
@@ -765,17 +833,30 @@ internal static class MeshCompanionResolver
                 stem, @"_LOD\d+$", string.Empty,
                 RegexOptions.IgnoreCase);
             if (!string.Equals(baseStem, stem, StringComparison.Ordinal))
+            {
                 texBytes = ReadTextureCompanion(source, baseStem, RwTexExtensions, RwTexSubdirs, explicitTexturePath);
+            }
         }
 
-        if (texBytes == null) return null;
+        if (texBytes == null)
+        {
+            return null;
+        }
+
         var txdResult = RwTxdFile.Parse(texBytes);
-        if (!txdResult.Success) return null;
+        if (!txdResult.Success)
+        {
+            return null;
+        }
 
         var lookup = new Dictionary<string, Ps2Texture>(StringComparer.OrdinalIgnoreCase);
         foreach (var tex in txdResult.Textures)
+        {
             if (tex.Pixels != null && tex.Name != null)
+            {
                 lookup.TryAdd(tex.Name, tex);
+            }
+        }
 
         return textureName =>
         {
@@ -783,7 +864,9 @@ internal static class MeshCompanionResolver
             {
                 var extIdx = textureName.LastIndexOf('.');
                 if (extIdx <= 0 || !lookup.TryGetValue(textureName[..extIdx], out tex))
+                {
                     return null;
+                }
             }
 
             return ImageWriter.WritePngToMemory(tex.Width, tex.Height, tex.Pixels!);
@@ -800,17 +883,26 @@ internal static class MeshCompanionResolver
         string? explicitTexturePath = null)
     {
         var texBytes = ReadTextureCompanion(source, stem, NgcTexExtensions, XbxTexSubdirs, explicitTexturePath);
-        if (texBytes == null) return null;
+        if (texBytes == null)
+        {
+            return null;
+        }
 
         var texResult = NgcTexFile.Parse(texBytes);
-        if (!texResult.Success) return null;
+        if (!texResult.Success)
+        {
+            return null;
+        }
 
         var ordered = texResult.Textures;
         return value =>
         {
             var index = (int)value - 1;
             if (index < 0 || index >= ordered.Count || ordered[index].Pixels == null)
+            {
                 return null;
+            }
+
             var tex = ordered[index];
             return ImageWriter.WritePngToMemory(tex.Width, tex.Height, tex.Pixels!);
         };
@@ -824,24 +916,40 @@ internal static class MeshCompanionResolver
         var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(source.EntryName);
         var extensions = isThps4PcDat ? new[] { Thps4PcDatTextureFile.Suffix } : XbxTexExtensions;
         var texBytes = ReadTextureCompanion(source, stem, extensions, XbxTexSubdirs, explicitTexturePath);
-        if (texBytes == null) return null;
+        if (texBytes == null)
+        {
+            return null;
+        }
 
         var texResult = isThps4PcDat
             ? Thps4PcDatTextureFile.Parse(texBytes)
             : XbxTexFile.Parse(texBytes);
         if (!isThps4PcDat && !texResult.Success)
+        {
             texResult = ThawTexFile.Parse(texBytes);
-        if (!texResult.Success) return null;
+        }
+
+        if (!texResult.Success)
+        {
+            return null;
+        }
 
         var cache = new Dictionary<uint, Ps2Texture>();
         foreach (var tex in texResult.Textures)
+        {
             if (tex.Pixels != null)
+            {
                 cache.TryAdd(tex.Checksum, tex);
+            }
+        }
 
         return checksum =>
         {
             if (!cache.TryGetValue(checksum, out var tex) || tex.Pixels == null)
+            {
                 return null;
+            }
+
             return ImageWriter.WritePngToMemory(tex.Width, tex.Height, tex.Pixels);
         };
     }
@@ -887,7 +995,9 @@ internal static class MeshCompanionResolver
 
             var result = NextGenTexFile.Parse(bytes);
             if (!result.Success)
+            {
                 return null;
+            }
 
             var textures = new Dictionary<uint, Ps2Texture>();
             foreach (var texture in result.Textures)
@@ -945,7 +1055,10 @@ internal static class MeshCompanionResolver
         if (name.EndsWith(packagedSkinSuffix, StringComparison.OrdinalIgnoreCase))
         {
             if (name.Length == packagedSkinSuffix.Length)
+            {
                 return false;
+            }
+
             companionName = name[..^packagedSkinSuffix.Length] + ".tex.stex.xen";
             return true;
         }
@@ -984,7 +1097,9 @@ internal static class MeshCompanionResolver
             var libraryName = candidate + ".psx";
             var bytes = source.TryReadCompanion(libraryName);
             if (bytes != null)
+            {
                 libraries.Add((bytes, libraryName));
+            }
         }
 
         // Explicit N-Gage startup state may name libraries that no filename
@@ -992,13 +1107,22 @@ internal static class MeshCompanionResolver
         // revision-gated boot registrations are fallback-only; ordinary calls
         // retain their existing provider and precedence.
         if (additionalLibraryNames != null)
+        {
             foreach (var libraryName in additionalLibraryNames.Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 if (libraries.Any(library =>
-                        library.Label.Equals(libraryName, StringComparison.OrdinalIgnoreCase))) continue;
+                        library.Label.Equals(libraryName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
                 var bytes = source.TryReadCompanion(libraryName);
-                if (bytes != null) libraries.Add((bytes, libraryName));
+                if (bytes != null)
+                {
+                    libraries.Add((bytes, libraryName));
+                }
             }
+        }
 
         // THPS1's selected skateboard equipment is stored separately from the
         // character PSX. The 16x16 w_*.bmp wheel and 32x16 wt*.bmp truck art
@@ -1011,10 +1135,15 @@ internal static class MeshCompanionResolver
         {
             var wheelMask = source.TryReadCompanion("w_blue01.bmp");
             if (wheelMask != null)
+            {
                 equipmentMasks.Add(wheelMask);
+            }
+
             var truckMask = source.TryReadCompanion("wtblue01.bmp");
             if (truckMask != null)
+            {
                 equipmentMasks.Add(truckMask);
+            }
         }
 
         return hash =>
@@ -1034,17 +1163,24 @@ internal static class MeshCompanionResolver
             }
 
             if (result == null)
+            {
                 return null;
+            }
+
             var (rgba, width, height) = result.Value;
             var pngBytes = ImageWriter.WritePngToMemory(width, height, rgba);
             if (!boardEquipmentHashes.Contains(hash))
+            {
                 return pngBytes;
+            }
 
             foreach (var mask in equipmentMasks)
             {
                 var masked = MeshTextureHelper.ApplyExternalMagentaMask(pngBytes, mask);
                 if (masked.Applied)
+                {
                     return masked.Bytes;
+                }
             }
 
             return pngBytes;
@@ -1057,7 +1193,9 @@ internal static class MeshCompanionResolver
         {
             var psxFile = PsxMeshFile.Parse(psxData);
             if (psxFile == null || psxFile.Objects.Count == 0)
+            {
                 return [];
+            }
 
             var equipmentObjects = new HashSet<int>();
             for (var meshIndex = 0; meshIndex < psxFile.Meshes.Count; meshIndex++)
@@ -1065,15 +1203,23 @@ internal static class MeshCompanionResolver
                 var meshName = PsxGeometryHelpers.ResolvePsxMeshName(psxFile, meshIndex);
                 if (!meshName.Equals("board", StringComparison.OrdinalIgnoreCase) &&
                     !meshName.EndsWith("_board", StringComparison.OrdinalIgnoreCase))
+                {
                     continue;
+                }
 
                 for (var objectIndex = 0; objectIndex < psxFile.Objects.Count; objectIndex++)
+                {
                     if (psxFile.Objects[objectIndex].MeshIndex == meshIndex)
+                    {
                         equipmentObjects.Add(objectIndex);
+                    }
+                }
             }
 
             if (equipmentObjects.Count == 0)
+            {
                 return [];
+            }
 
             // Wheel objects are children of the board object. Walk to a fixed
             // point rather than assuming the bone/mesh order (Hawk and Muska
@@ -1086,7 +1232,10 @@ internal static class MeshCompanionResolver
                 {
                     var parent = psxFile.Objects[objectIndex].ParentIndex;
                     if (parent < 0 || !equipmentObjects.Contains(parent))
+                    {
                         continue;
+                    }
+
                     added |= equipmentObjects.Add(objectIndex);
                 }
             }
@@ -1096,10 +1245,17 @@ internal static class MeshCompanionResolver
             {
                 var meshIndex = psxFile.Objects[objectIndex].MeshIndex;
                 if (meshIndex >= psxFile.Meshes.Count)
+                {
                     continue;
+                }
+
                 foreach (var face in psxFile.Meshes[meshIndex].Faces)
+                {
                     if (face.IsTextured && face.TextureHash != 0)
+                    {
                         hashes.Add(face.TextureHash);
+                    }
+                }
             }
 
             return hashes;
@@ -1114,7 +1270,10 @@ internal static class MeshCompanionResolver
         byte[]? textureBytes,
         bool preferZoneTex = false)
     {
-        if (textureBytes == null) return null;
+        if (textureBytes == null)
+        {
+            return null;
+        }
 
         var texResult = Ps2TexFile.Parse(textureBytes);
         // The THAW zone-family TEX and the skin-companion scene TEX share a
@@ -1126,25 +1285,43 @@ internal static class MeshCompanionResolver
         // (preferZoneTex: true), skin/scene conversions ride the DMA-REF-
         // verified scene decoder (default).
         if (!texResult.Success && preferZoneTex && ThawZoneTexFile.IsThawZoneTex(textureBytes))
+        {
             texResult = new Ps2TexResult(ThawZoneTexFile.DecodeAllFromFile(textureBytes));
+        }
+
         if (!texResult.Success)
+        {
             texResult = ThawSceneTexFile.Parse(textureBytes);
+        }
+
         if (!texResult.Success && ThawZoneTexFile.IsThawZoneTex(textureBytes))
+        {
             texResult = new Ps2TexResult(ThawZoneTexFile.DecodeAllFromFile(textureBytes));
+        }
+
         if (!texResult.Success)
+        {
             return null;
+        }
 
         var cache = new Dictionary<uint, Ps2Texture>();
         foreach (var tex in texResult.Textures)
+        {
             if (tex.Pixels != null)
+            {
                 cache.TryAdd(tex.Checksum, tex);
+            }
+        }
 
         var pngCache = new ConcurrentDictionary<uint, byte[]>();
 
         return checksum =>
         {
             if (!cache.TryGetValue(checksum, out var tex) || tex.Pixels == null)
+            {
                 return null;
+            }
+
             return pngCache.GetOrAdd(
                 checksum,
                 _ => ImageWriter.WritePngToMemory(tex.Width, tex.Height, tex.Pixels));
@@ -1197,7 +1374,10 @@ internal static class MeshCompanionResolver
         {
             var skeBytes = source.TryReadCompanion(stem + extension);
             if (skeBytes == null)
+            {
                 continue;
+            }
+
             try
             {
                 return SkeletonFile.Parse(skeBytes);
@@ -1259,13 +1439,21 @@ internal static class MeshCompanionResolver
     {
         var path = ResolveExplicitPath(explicitPath, stem, extensions, subdirs);
         if (path != null)
+        {
             return File.ReadAllBytes(path);
+        }
 
         var bytes = source.TryReadCompanion(stem, extensions, subdirs);
         if (bytes == null && source is ArchiveAssetSource archiveSource)
+        {
             bytes = TryReadNearestPrecedingArchiveCompanion(archiveSource, extensions);
+        }
+
         if (bytes == null && searchBuildTree)
+        {
             bytes = BuildTreeCompanionLocator.TryReadTextureCompanion(source, stem, extensions);
+        }
+
         return bytes;
     }
 
@@ -1281,7 +1469,9 @@ internal static class MeshCompanionResolver
         IReadOnlyList<string> extensions)
     {
         if (source.Backend.Type != ArchiveAssetType.Pak || !HasOffsetGeneratedName(source.Entry.Name))
+        {
             return null;
+        }
 
         var entry = source.Backend.Entries
             .Where(candidate => candidate.Offset < source.Entry.Offset)
@@ -1321,13 +1511,19 @@ internal static class MeshCompanionResolver
         string[] subdirs)
     {
         if (string.IsNullOrWhiteSpace(explicitPath))
+        {
             return null;
+        }
 
         if (File.Exists(explicitPath))
+        {
             return explicitPath;
+        }
 
         if (!Directory.Exists(explicitPath))
+        {
             return null;
+        }
 
         return CompanionSearch.FindCompanion(explicitPath, stem, extensions, subdirs);
     }
@@ -1370,7 +1566,9 @@ internal static class MeshCompanionResolver
             {
                 var bytes = TryReadCompanion(stem + extension);
                 if (bytes != null)
+                {
                     return bytes;
+                }
             }
 
             return null;
@@ -1392,7 +1590,10 @@ internal static class MeshCompanionResolver
                 // Duplicate basenames in one directory have no authoritative
                 // owner; mirror ArchiveAssetSource's fail-closed behavior.
                 if (match != null)
+                {
                     return null;
+                }
+
                 match = candidate;
             }
 
@@ -1402,7 +1603,9 @@ internal static class MeshCompanionResolver
         private static string GetEntryDirectory(ArchiveEntry entry)
         {
             if (!string.IsNullOrEmpty(entry.Directory))
+            {
                 return entry.Directory.Replace('\\', '/').Trim('/');
+            }
 
             var normalized = entry.Name.Replace('\\', '/');
             var separator = normalized.LastIndexOf('/');

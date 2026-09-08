@@ -10,28 +10,40 @@ internal static class ThawPs2SkinSetupMapping
     {
         var result = new GsRegisters();
         if (directOffset + 4 > data.Length)
+        {
             return result;
+        }
 
         var qwc = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(directOffset));
         var gifStart = directOffset + 4;
         var gifEnd = gifStart + (qwc << 4);
         if (gifEnd > data.Length || qwc == 0 || gifStart + 16 > data.Length)
+        {
             return result;
+        }
 
         var gifLo = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(gifStart));
         var nloop = (int)(gifLo & 0x7FFF);
         var flg = (int)((gifLo >> 58) & 3);
         var nreg = (int)((gifLo >> 60) & 0xF);
-        if (nreg == 0) nreg = 16;
+        if (nreg == 0)
+        {
+            nreg = 16;
+        }
+
         var gifHi = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(gifStart + 8));
         if (flg != 0 || nreg != 1 || (gifHi & 0xFF) != 0x0E)
+        {
             return result;
+        }
 
         for (var i = 0; i < nloop; i++)
         {
             var offset = gifStart + 16 + i * 16;
             if (offset + 16 > data.Length)
+            {
                 break;
+            }
 
             var dataVal = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset));
             var regHi = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset + 8));
@@ -48,7 +60,10 @@ internal static class ThawPs2SkinSetupMapping
                     break;
                 case 0x47:
                     if ((dataVal & 1) != 0)
+                    {
                         result.AlphaRef = (byte)((dataVal >> 4) & 0xFF);
+                    }
+
                     break;
             }
         }
@@ -115,7 +130,10 @@ internal static class ThawPs2SkinSetupMapping
         var slots = new int[setupStarts.Count + 1];
         slots[0] = -1;
         for (var i = 0; i < setupStarts.Count; i++)
+        {
             slots[i + 1] = setupStarts[i];
+        }
+
         return slots;
     }
 
@@ -137,7 +155,9 @@ internal static class ThawPs2SkinSetupMapping
         Dictionary<int, uint>? overrides)
     {
         if (companionTexData is null || entries.Count == 0)
+        {
             return overrides;
+        }
 
         Dictionary<(uint, uint), uint>? tbpCbpToChecksum = null;
         HashSet<uint>? companionChecksums = null;
@@ -148,32 +168,46 @@ internal static class ThawPs2SkinSetupMapping
         {
             var directOffset = slotDirectOffsets[slot];
             if (directOffset < 0)
+            {
                 continue;
+            }
 
             var entryIndex = setupEntryIndices[slot];
             if ((uint)entryIndex >= (uint)entries.Count)
+            {
                 continue;
+            }
 
             if (overrides != null && overrides.ContainsKey(entryIndex))
+            {
                 continue;
+            }
 
             tbpCbpToChecksum ??= BuildTbpCbpMap(companionTexData);
             if (tbpCbpToChecksum.Count == 0)
+            {
                 return overrides;
+            }
 
             companionChecksums ??= [.. tbpCbpToChecksum.Values];
             if (companionChecksums.Contains(entries[entryIndex].TextureChecksum))
+            {
                 continue;
+            }
 
             var tex0 = ExtractTex0FromDirect(data, directOffset);
             if (tex0 is null)
+            {
                 continue;
+            }
 
             if (!tbpCbpToChecksum.TryGetValue(tex0.Value, out var rescued))
             {
                 tbpToChecksum ??= BuildUnambiguousTbpMap(tbpCbpToChecksum);
                 if (!tbpToChecksum.TryGetValue(tex0.Value.Tbp, out rescued))
+                {
                     continue;
+                }
             }
 
             overrides ??= [];
@@ -196,7 +230,10 @@ internal static class ThawPs2SkinSetupMapping
         foreach (var ((tbp, _), checksum) in tbpCbpToChecksum)
         {
             if (ambiguous.Contains(tbp))
+            {
                 continue;
+            }
+
             if (map.TryGetValue(tbp, out var existing))
             {
                 if (existing != checksum)
@@ -218,17 +255,27 @@ internal static class ThawPs2SkinSetupMapping
     {
         var directory = Path.GetDirectoryName(filePath);
         if (directory == null)
+        {
             return null;
+        }
 
         var stem = Path.GetFileName(filePath);
         if (stem.EndsWith(".skin.ps2", StringComparison.OrdinalIgnoreCase))
+        {
             stem = stem[..^".skin.ps2".Length];
+        }
         else if (stem.EndsWith(".mdl.ps2", StringComparison.OrdinalIgnoreCase))
+        {
             stem = stem[..^".mdl.ps2".Length];
+        }
         else if (stem.EndsWith(".iskin.ps2", StringComparison.OrdinalIgnoreCase))
+        {
             stem = stem[..^".iskin.ps2".Length];
+        }
         else
+        {
             stem = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(stem));
+        }
 
         var texPath = CompanionSearch.FindCompanion(directory, stem, [".tex.ps2"], ["TEX", "Textures"]);
         return texPath != null && File.Exists(texPath)
@@ -241,14 +288,18 @@ internal static class ThawPs2SkinSetupMapping
         IReadOnlyList<int> directOffsets)
     {
         if (directOffsets.Count == 0)
+        {
             return null;
+        }
 
         var mapping = new Dictionary<int, int>();
         for (var sectionIndex = 0; sectionIndex < directOffsets.Count; sectionIndex++)
         {
             var regs = ParseDirectBlockRegisters(data, directOffsets[sectionIndex]);
             if (regs.AlphaRef > 0)
+            {
                 mapping[sectionIndex] = regs.AlphaRef;
+            }
         }
 
         return mapping.Count > 0 ? mapping : null;
@@ -260,22 +311,30 @@ internal static class ThawPs2SkinSetupMapping
         IReadOnlyList<int> directOffsets)
     {
         if (companionTexData is null || directOffsets.Count == 0)
+        {
             return null;
+        }
 
         var tbpCbpToChecksum = BuildTbpCbpMap(companionTexData);
         if (tbpCbpToChecksum.Count == 0)
+        {
             return null;
+        }
 
         var mapping = new Dictionary<int, uint>();
         for (var sectionIndex = 0; sectionIndex < directOffsets.Count; sectionIndex++)
         {
             var tex0 = ExtractTex0FromDirect(data, directOffsets[sectionIndex]);
             if (tex0 is null)
+            {
                 continue;
+            }
 
             var (tbp, cbp) = tex0.Value;
             if (tbpCbpToChecksum.TryGetValue((tbp, cbp), out var textureChecksum))
+            {
                 mapping[sectionIndex] = textureChecksum;
+            }
         }
 
         return mapping.Count > 0 ? mapping : null;
@@ -286,12 +345,16 @@ internal static class ThawPs2SkinSetupMapping
         IReadOnlyList<int> setupStarts)
     {
         if (rawDirectOffsets.Count != setupStarts.Count)
+        {
             return false;
+        }
 
         for (var i = 0; i < rawDirectOffsets.Count; i++)
         {
             if (rawDirectOffsets[i] != setupStarts[i])
+            {
                 return false;
+            }
         }
 
         return true;
@@ -302,12 +365,16 @@ internal static class ThawPs2SkinSetupMapping
         IReadOnlyList<int> setupStarts)
     {
         if (rawDirectOffsets.Count != setupStarts.Count + 1)
+        {
             return false;
+        }
 
         for (var i = 0; i < setupStarts.Count; i++)
         {
             if (rawDirectOffsets[i + 1] != setupStarts[i])
+            {
                 return false;
+            }
         }
 
         return true;
@@ -316,28 +383,40 @@ internal static class ThawPs2SkinSetupMapping
     private static (uint Tbp, uint Cbp)? ExtractTex0FromDirect(byte[] data, int directOffset)
     {
         if (directOffset + 4 > data.Length)
+        {
             return null;
+        }
 
         var qwc = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(directOffset));
         var gifStart = directOffset + 4;
         var gifEnd = gifStart + (qwc << 4);
         if (gifEnd > data.Length || qwc == 0 || gifStart + 16 > data.Length)
+        {
             return null;
+        }
 
         var gifLo = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(gifStart));
         var nloop = (int)(gifLo & 0x7FFF);
         var flg = (int)((gifLo >> 58) & 3);
         var nreg = (int)((gifLo >> 60) & 0xF);
-        if (nreg == 0) nreg = 16;
+        if (nreg == 0)
+        {
+            nreg = 16;
+        }
+
         var gifHi = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(gifStart + 8));
         if (flg != 0 || nreg != 1 || (gifHi & 0xFF) != 0x0E)
+        {
             return null;
+        }
 
         for (var i = 0; i < nloop; i++)
         {
             var offset = gifStart + 16 + i * 16;
             if (offset + 16 > data.Length)
+            {
                 break;
+            }
 
             var dataVal = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset));
             var regHi = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset + 8));
@@ -356,7 +435,9 @@ internal static class ThawPs2SkinSetupMapping
     {
         var map = new Dictionary<(uint, uint), uint>();
         if (texData.Length < 0x40)
+        {
             return map;
+        }
 
         var version = BitConverter.ToUInt16(texData, 0);
         if (version != 6)
@@ -373,7 +454,9 @@ internal static class ThawPs2SkinSetupMapping
 
         var off1 = (int)BitConverter.ToUInt32(texData, 8);
         if (off1 <= 0x40 || off1 >= texData.Length)
+        {
             return map;
+        }
 
         for (var off = 0x40; off + 8 <= off1; off += 8)
         {
@@ -384,14 +467,32 @@ internal static class ThawPs2SkinSetupMapping
             var tw = (int)((value >> 26) & 0xF);
             var th = (int)((value >> 30) & 0xF);
 
-            if (!Ps2TexPixelDecoder.IsValidPsm(psm)) continue;
-            if (tw < 1 || tw > 10 || th < 1 || th > 10) continue;
-            if (tbp < 0x2BC0 || tbw < 1) continue;
+            if (!Ps2TexPixelDecoder.IsValidPsm(psm))
+            {
+                continue;
+            }
+
+            if (tw < 1 || tw > 10 || th < 1 || th > 10)
+            {
+                continue;
+            }
+
+            if (tbp < 0x2BC0 || tbw < 1)
+            {
+                continue;
+            }
 
             var checksumOffset = off - 0x10;
-            if (checksumOffset < 0x40) continue;
+            if (checksumOffset < 0x40)
+            {
+                continue;
+            }
+
             var checksum = BitConverter.ToUInt32(texData, checksumOffset);
-            if (checksum <= 0xFFFF) continue;
+            if (checksum <= 0xFFFF)
+            {
+                continue;
+            }
 
             var cbp = (uint)((value >> 37) & 0x3FFF);
             map[(tbp, cbp)] = checksum;
@@ -407,13 +508,20 @@ internal static class ThawPs2SkinSetupMapping
         IReadOnlyDictionary<int, int>? sectionAlphaRefs)
     {
         if (entries.Count == 0)
+        {
             return [];
+        }
 
         var sectionCount = setupCount;
         if (sectionTextures != null && sectionTextures.Count > 0)
+        {
             sectionCount = Math.Max(sectionCount, sectionTextures.Keys.Max() + 1);
+        }
+
         if (sectionAlphaRefs != null && sectionAlphaRefs.Count > 0)
+        {
             sectionCount = Math.Max(sectionCount, sectionAlphaRefs.Keys.Max() + 1);
+        }
 
         var sectionEntryIndices = BuildSectionEntryIndices(entries, sectionCount, sectionTextures);
         var setupEntryIndices = new int[sectionCount + 1];
@@ -434,11 +542,15 @@ internal static class ThawPs2SkinSetupMapping
     private static int[] BuildIdentitySetupEntryIndices(int setupSlotCount, int entryCount)
     {
         if (entryCount == 0 || setupSlotCount <= 0)
+        {
             return [];
+        }
 
         var setupEntryIndices = new int[setupSlotCount];
         for (var setupIndex = 0; setupIndex < setupSlotCount; setupIndex++)
+        {
             setupEntryIndices[setupIndex] = Math.Min(setupIndex, entryCount - 1);
+        }
 
         return setupEntryIndices;
     }
@@ -449,7 +561,9 @@ internal static class ThawPs2SkinSetupMapping
         int entryCount)
     {
         if (entryCount == 0 || setupSlotCount <= 0)
+        {
             return [];
+        }
 
         var setupEntryIndices = new int[setupSlotCount];
         for (var setupIndex = 0; setupIndex < setupSlotCount; setupIndex++)
@@ -477,12 +591,16 @@ internal static class ThawPs2SkinSetupMapping
     {
         var sectionEntryIndices = Enumerable.Repeat(-1, sectionCount).ToArray();
         if (entries.Count == 0)
+        {
             return sectionEntryIndices;
+        }
 
         if (sectionTextures is null || sectionTextures.Count == 0)
         {
             for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++)
+            {
                 sectionEntryIndices[sectionIndex] = Math.Min(sectionIndex + 1, entries.Count - 1);
+            }
 
             return sectionEntryIndices;
         }
@@ -491,11 +609,15 @@ internal static class ThawPs2SkinSetupMapping
         for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++)
         {
             if (!sectionTextures.TryGetValue(sectionIndex, out var sectionTexture))
+            {
                 continue;
+            }
 
             var entryIndex = ResolveSectionEntryIndex(entries, sectionTexture, sectionIndex, entryAssigned);
             if (entryIndex < 0)
+            {
                 continue;
+            }
 
             sectionEntryIndices[sectionIndex] = entryIndex;
             entryAssigned[entryIndex] = true;
@@ -504,7 +626,9 @@ internal static class ThawPs2SkinSetupMapping
         for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++)
         {
             if (sectionEntryIndices[sectionIndex] >= 0)
+            {
                 continue;
+            }
 
             if (sectionIndex < entries.Count && !entryAssigned[sectionIndex])
             {
@@ -530,14 +654,18 @@ internal static class ThawPs2SkinSetupMapping
         int setupIndexBase)
     {
         if (sectionTextures is null || sectionTextures.Count == 0)
+        {
             return null;
+        }
 
         var overrides = new Dictionary<int, uint>();
         foreach (var (sectionIndex, textureChecksum) in sectionTextures)
         {
             var setupIndex = sectionIndex + setupIndexBase;
             if ((uint)setupIndex >= (uint)setupEntryIndices.Length)
+            {
                 continue;
+            }
 
             overrides[setupEntryIndices[setupIndex]] = textureChecksum;
         }
@@ -551,14 +679,18 @@ internal static class ThawPs2SkinSetupMapping
         int setupIndexBase)
     {
         if (sectionAlphaRefs is null || sectionAlphaRefs.Count == 0)
+        {
             return null;
+        }
 
         var overrides = new Dictionary<int, int>();
         foreach (var (sectionIndex, alphaRef) in sectionAlphaRefs)
         {
             var setupIndex = sectionIndex + setupIndexBase;
             if ((uint)setupIndex >= (uint)setupEntryIndices.Length)
+            {
                 continue;
+            }
 
             overrides[setupEntryIndices[setupIndex]] = alphaRef;
         }
@@ -578,10 +710,14 @@ internal static class ThawPs2SkinSetupMapping
         for (var entryIndex = 0; entryIndex < entries.Count; entryIndex++)
         {
             if (entryAssigned[entryIndex] || entries[entryIndex].TextureChecksum != sectionTexture)
+            {
                 continue;
+            }
 
             if (entryIndex == sectionIndex)
+            {
                 return entryIndex;
+            }
 
             var distance = Math.Abs(entryIndex - sectionIndex);
             if (distance < bestDistance)

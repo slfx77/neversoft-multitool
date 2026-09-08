@@ -138,7 +138,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         InputPathText.Text = path;
         await RunRecursiveScan(path);
@@ -148,7 +151,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     {
         var path = await FilePickerHelper.PickFileAsync(
             [".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".nds", ".gob", ".dz"]);
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         InputPathText.Text = path;
 
@@ -188,7 +194,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         finally
         {
             if (ReferenceEquals(_scanCts, cts))
+            {
                 _scanCts = null;
+            }
+
             cts.Dispose();
             UpdateUiState();
         }
@@ -249,7 +258,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         finally
         {
             if (ReferenceEquals(_scanCts, cts))
+            {
                 _scanCts = null;
+            }
+
             cts.Dispose();
             UpdateUiState();
         }
@@ -277,7 +289,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private async Task CancelInFlightScan()
     {
         var existing = _scanCts;
-        if (existing == null) return;
+        if (existing == null)
+        {
+            return;
+        }
+
         _scanCts = null;
         try
         {
@@ -315,7 +331,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private void FilesFilterBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         // Fires during InitializeComponent before later-declared elements exist.
-        if (FilesFilterBox == null) return;
+        if (FilesFilterBox == null)
+        {
+            return;
+        }
+
         _filesFilterDebounce?.Invoke();
     }
 
@@ -335,7 +355,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
         _scan.FillSlice(Slice, _items);
         if (InputPathText != null && _scan.SourcePath.Length > 0)
+        {
             InputPathText.Text = _scan.SourcePath;
+        }
+
         UpdateUiState();
     }
 
@@ -356,7 +379,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private void ExportFormatCheckbox_Changed(object sender, RoutedEventArgs e)
     {
         // Fires during InitializeComponent before later-declared elements exist.
-        if (ConvertButton == null) return;
+        if (ConvertButton == null)
+        {
+            return;
+        }
+
         UpdateUiState();
     }
 
@@ -371,16 +398,26 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         // the user can see. Hidden rows keep their checked state (and hidden
         // checked rows still convert — the Convert label counts them).
         foreach (var item in _items)
+        {
             if (MatchesCurrentFilter(item))
+            {
                 item.IsChecked = true;
+            }
+        }
+
         UpdateUiState();
     }
 
     private void FilesSelectNone_Click(object sender, RoutedEventArgs e)
     {
         foreach (var item in _items)
+        {
             if (MatchesCurrentFilter(item))
+            {
                 item.IsChecked = false;
+            }
+        }
+
         UpdateUiState();
     }
 
@@ -388,7 +425,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
     private void PanelSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (AnimationsPane == null || SettingsPane == null || ExportPane == null) return;
+        if (AnimationsPane == null || SettingsPane == null || ExportPane == null)
+        {
+            return;
+        }
 
         var selected = PanelSelector.SelectedItem;
         AnimationsPane.Visibility = ReferenceEquals(selected, AnimationsPanelItem)
@@ -429,7 +469,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                         : [".ske", ".ps2", ".ngc", ".xbx"];
             var path = await FilePickerHelper.PickFileAsync(pickerExtensions);
             if (path == null || !IsCurrentXbxSkeletonOperation(entry, cts, generation))
+            {
                 return;
+            }
 
             var fileName = Path.GetFileName(path);
             var validFileName = entry.IsLaterPs3Skin
@@ -486,7 +528,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                 },
                 cts.Token);
             if (!IsCurrentXbxSkeletonOperation(entry, cts, generation))
+            {
                 return;
+            }
 
             installed = new XbxSkeletonSelection(
                 fileName,
@@ -506,7 +550,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         catch (Exception ex)
         {
             if (IsCurrentXbxSkeletonOperation(entry, cts, generation))
+            {
                 failure = $"Skeleton rejected: {ex.Message}";
+            }
         }
         finally
         {
@@ -556,7 +602,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             var path = await FilePickerHelper.PickFileAsync(
                 ArchiveSourceRigCatalog.PickerExtensions);
             if (path == null || !IsCurrentXbxSkeletonOperation(entry, cts, generation))
+            {
                 return;
+            }
 
             XbxSkeletonStatusText.Text = "Scanning archive for skeletons…";
             using var catalog = await Task.Run(
@@ -571,7 +619,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                     cts.Token),
                 cts.Token);
             if (!IsCurrentXbxSkeletonOperation(entry, cts, generation))
+            {
                 return;
+            }
+
             if (catalog.Candidates.Count == 0)
             {
                 failure = entry.IsLaterPs3Skin
@@ -634,7 +685,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                 },
                 cts.Token);
             if (!IsCurrentXbxSkeletonOperation(entry, cts, generation))
+            {
                 return;
+            }
 
             // Consume the selected entry while the catalog still owns every
             // root/nested backend. Only the parsed rig and full virtual label
@@ -657,7 +710,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         catch (Exception ex)
         {
             if (IsCurrentXbxSkeletonOperation(entry, cts, generation))
+            {
                 failure = $"Skeleton rejected: {ex.Message}";
+            }
         }
         finally
         {
@@ -726,7 +781,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     {
         var isPsp = entry.Format.StartsWith("PSP (", StringComparison.Ordinal);
         if (!entry.IsThawXenSkin && !entry.IsLaterXenSkin && !entry.IsLaterPs3Skin && !isPsp)
+        {
             return;
+        }
 
         entry.SkeletonBoneCount = null;
         entry.SkeletonProbed = false;
@@ -813,10 +870,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     {
         var wasCurrent = ReferenceEquals(_xbxSkeletonLoadCts, cts);
         if (wasCurrent)
+        {
             _xbxSkeletonLoadCts = null;
+        }
+
         cts.Dispose();
         if (wasCurrent)
+        {
             ApplyXbxSkeletonControlState();
+        }
+
         return wasCurrent;
     }
 
@@ -889,7 +952,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         VisibilityGroupsList.Children.Clear();
 
         foreach (var group in groups)
+        {
             _visibilityOverrides[group.Id] = group.IsEnabled;
+        }
 
         foreach (var (header, sectionGroups) in
                  MeshConverterTabVisibilitySections.Build(groups))
@@ -914,7 +979,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                     Tag = group
                 };
                 if (!string.IsNullOrWhiteSpace(group.SourceReference))
+                {
                     ToolTipService.SetToolTip(toggle, group.SourceReference);
+                }
+
                 toggle.Click += VisibilityGroupToggle_Click;
                 VisibilityGroupsList.Children.Add(toggle);
             }
@@ -969,7 +1037,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
     private async Task ReloadPreviewForVisibilityAsync(MeshFileEntry entry)
     {
-        if (!ReferenceEquals(FilesListView.SelectedItem, entry)) return;
+        if (!ReferenceEquals(FilesListView.SelectedItem, entry))
+        {
+            return;
+        }
 
         var activeAnimation = _animPanel.ActiveEntry;
         if (entry.IsAnimatableCharacter &&
@@ -995,7 +1066,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
         bool preserveCamera = false)
     {
-        if (_preview == null) return;
+        if (_preview == null)
+        {
+            return;
+        }
 
         var xbxSkeletonSelection = entry.XbxSkeletonSelection;
         var groups = await _preview.LoadPreviewAsync(
@@ -1006,12 +1080,19 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             includeLevelObjects: true,
             xbxSkeletonSelection: xbxSkeletonSelection);
         if (!ReferenceEquals(FilesListView.SelectedItem, entry) ||
-            !ReferenceEquals(entry.XbxSkeletonSelection, xbxSkeletonSelection)) return;
+            !ReferenceEquals(entry.XbxSkeletonSelection, xbxSkeletonSelection))
+        {
+            return;
+        }
 
         if (groups != null)
+        {
             ApplyVisibilityGroups(entry, groups);
+        }
         else if (ReferenceEquals(_visibilityEntry, entry))
+        {
             VisibilityGroupsStatusText.Text = "Visibility groups unavailable for this preview.";
+        }
     }
 
     // ─── Selection reconciliation ─────────────────────────────────────────
@@ -1028,9 +1109,15 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             ResetVisibilityGroups(null);
             _animPanel.Reset("Select a skinned character to scan for animations.");
             if (_preview != null)
+            {
                 await _preview.ClearAsync();
+            }
+
             if (FilesListView.SelectedItem != null)
+            {
                 return;
+            }
+
             await ModelViewer.SetLightingModeAsync("day");
             UpdateRenderButtons();
             UpdateSurfaceAnimationToggleAvailability();
@@ -1043,17 +1130,25 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         _preview ??= new MeshConverterTabPreview(ModelViewer);
         await _preview.InitializeAsync();
         if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
+        {
             return;
+        }
+
         await ModelViewer.SetLightingModeAsync("day");
         if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
+        {
             return;
+        }
 
         if (!entry.IsAnimatableCharacter)
         {
             _animPanel.Reset("Selected file has no skeleton — pick a skinned character to browse animations.");
             await LoadStaticPreviewAsync(entry);
             if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
+            {
                 return;
+            }
+
             UpdateRenderButtons();
             return;
         }
@@ -1114,7 +1209,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                 || !ReferenceEquals(_animPanel.Character, entry)
                 || !ReferenceEquals(_animPanel.SourceRig, expectedSourceRig)
                 || !_animPanel.Animations.Contains(firstMatch))
+            {
                 return false;
+            }
 
             await LoadAnimationPreviewAsync(
                 entry, firstMatch, expectedTargetRig, preserveCamera);
@@ -1167,7 +1264,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         // Queue behind that rebuild so the new character's first row exists
         // before assigning SelectedItem.
         if (!DispatcherQueue.TryEnqueue(ApplySelection))
+        {
             ApplySelection();
+        }
+
         return completion.Task;
     }
 
@@ -1178,7 +1278,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         // IsOn="True" can raise Toggled while InitializeComponent is still
         // constructing the sibling toggle and viewer.
         if (ColourPulsesToggle == null || TextureWibblesToggle == null || ModelViewer == null)
+        {
             return;
+        }
 
         await ModelViewer.SetSurfaceAnimationsEnabledAsync(
             ColourPulsesToggle.IsOn,
@@ -1189,7 +1291,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     {
         // Toggled can fire mid-InitializeComponent — null-guard like the
         // surface-animation handler above.
-        if (WireframeToggle == null || ModelViewer == null) return;
+        if (WireframeToggle == null || ModelViewer == null)
+        {
+            return;
+        }
+
         await ModelViewer.SetWireframeEnabledAsync(WireframeToggle.IsOn);
     }
 
@@ -1205,7 +1311,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private void UpdateSurfaceAnimationToggleAvailability()
     {
         if (ColourPulsesToggle == null || TextureWibblesToggle == null || ModelViewer == null)
+        {
             return;
+        }
 
         ColourPulsesToggle.IsEnabled = ModelViewer.HasColourPulses;
         TextureWibblesToggle.IsEnabled = ModelViewer.HasTextureWibbles;
@@ -1220,7 +1328,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private async void AnimationListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressAnimationSelectionChanged)
+        {
             return;
+        }
 
         var entry = AnimationListView.SelectedItem as AnimationListEntry;
         var character = _animPanel.Character;
@@ -1248,10 +1358,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         ClearActiveAnimation();
 
         if (_preview == null)
+        {
             return;
+        }
 
         if (!IsCurrentSelectedEntryState(character, expectedTargetRig))
+        {
             return;
+        }
 
         if (!entry.MatchesSkeleton)
         {
@@ -1277,16 +1391,24 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         }
 
         if (groups != null)
+        {
             ApplyVisibilityGroups(character, groups);
+        }
         else if (ReferenceEquals(_visibilityEntry, character))
+        {
             VisibilityGroupsStatusText.Text = "Visibility groups unavailable for this preview.";
+        }
     }
 
     private void ClearActiveAnimation()
     {
         foreach (var anim in _animPanel.Animations)
+        {
             if (anim.IsActive)
+            {
                 anim.IsActive = false;
+            }
+        }
     }
 
     private async void AddAnimFolder_Click(object sender, RoutedEventArgs e)
@@ -1303,7 +1425,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     {
         var character = _animPanel.Character;
         if (character == null || !character.SupportsAnimationSourceRig ||
-            !ReferenceEquals(FilesListView.SelectedItem, character)) return;
+            !ReferenceEquals(FilesListView.SelectedItem, character))
+        {
+            return;
+        }
 
         var expectedTargetRig = character.XbxSkeletonSelection;
 
@@ -1314,7 +1439,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         // FileOpenPicker filters on the final suffix, so compound skeleton
         // names require broad platform filters followed by a strict name gate.
         var path = await FilePickerHelper.PickFileAsync([".ske", ".ps2", ".ngc", ".xen", ".ps3"]);
-        if (path == null || !CharacterRemainsSelected()) return;
+        if (path == null || !CharacterRemainsSelected())
+        {
+            return;
+        }
+
         if (!ArchiveSourceRigCatalog.IsCandidateEntryName(Path.GetFileName(path)))
         {
             AnimDiscoveryStatusText.Text =
@@ -1323,8 +1452,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         }
 
         if (!await _animPanel.TrySetSourceRigAsync(
-                new FileSystemAssetSource(path), CharacterRemainsSelected)) return;
-        if (!CharacterRemainsSelected()) return;
+                new FileSystemAssetSource(path), CharacterRemainsSelected))
+        {
+            return;
+        }
+
+        if (!CharacterRemainsSelected())
+        {
+            return;
+        }
+
         await ReconcileAfterSourceRigChangeAsync(character);
     }
 
@@ -1332,7 +1469,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     {
         var character = _animPanel.Character;
         if (character == null || !character.SupportsAnimationSourceRig ||
-            !ReferenceEquals(FilesListView.SelectedItem, character)) return;
+            !ReferenceEquals(FilesListView.SelectedItem, character))
+        {
+            return;
+        }
 
         var expectedTargetRig = character.XbxSkeletonSelection;
 
@@ -1341,28 +1481,44 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             && ReferenceEquals(_animPanel.Character, character);
 
         var path = await FilePickerHelper.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions);
-        if (path == null || !CharacterRemainsSelected()) return;
+        if (path == null || !CharacterRemainsSelected())
+        {
+            return;
+        }
 
         var installed = await _animPanel.TryAcquireSourceRigAsync(
             async (validateSourceAsync, token) =>
             {
                 using var catalog = await Task.Run(
                     () => ArchiveSourceRigCatalog.Open(path, token), token);
-                if (!CharacterRemainsSelected()) return null;
+                if (!CharacterRemainsSelected())
+                {
+                    return null;
+                }
+
                 if (catalog.Candidates.Count == 0)
+                {
                     throw new InvalidDataException(
                         "The archive contains no .ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3 entries.");
+                }
 
                 var candidate = await ArchiveSourceRigDialog.ShowAsync(
                     XamlRoot, catalog.Candidates, token);
-                if (candidate == null || !CharacterRemainsSelected()) return null;
+                if (candidate == null || !CharacterRemainsSelected())
+                {
+                    return null;
+                }
 
                 // The catalog (and its root/nested handles) remains alive until
                 // parsing and exact target-map validation have both completed.
                 return await validateSourceAsync(candidate.Source, token);
             },
             CharacterRemainsSelected);
-        if (!installed || !CharacterRemainsSelected()) return;
+        if (!installed || !CharacterRemainsSelected())
+        {
+            return;
+        }
+
         await ReconcileAfterSourceRigChangeAsync(character);
     }
 
@@ -1370,7 +1526,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     {
         var character = _animPanel.Character;
         if (character == null || !ReferenceEquals(FilesListView.SelectedItem, character) ||
-            !_animPanel.ClearSourceRig()) return;
+            !_animPanel.ClearSourceRig())
+        {
+            return;
+        }
+
         await ReconcileAfterSourceRigChangeAsync(character);
     }
 
@@ -1385,7 +1545,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             && ReferenceEquals(_animPanel.SourceRig, expectedSourceRig)
             && (expectedEntry == null || _animPanel.Animations.Contains(expectedEntry));
 
-        if (!IsCurrent()) return;
+        if (!IsCurrent())
+        {
+            return;
+        }
+
         ClearActiveAnimation();
         var firstMatch = _animPanel.FirstMatch;
         if (firstMatch != null)
@@ -1396,10 +1560,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                     expectedSourceRig,
                     expectedTargetRig)
                 || !IsCurrent(firstMatch))
+            {
                 return;
+            }
+
             await LoadAnimationPreviewAsync(
                 character, firstMatch, expectedTargetRig);
-            if (!IsCurrent(firstMatch)) return;
+            if (!IsCurrent(firstMatch))
+            {
+                return;
+            }
         }
         else
         {
@@ -1413,9 +1583,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                 _suppressAnimationSelectionChanged = false;
             }
 
-            if (!IsCurrent()) return;
+            if (!IsCurrent())
+            {
+                return;
+            }
+
             await LoadStaticPreviewAsync(character);
-            if (!IsCurrent()) return;
+            if (!IsCurrent())
+            {
+                return;
+            }
         }
 
         UpdateRenderButtons();
@@ -1444,7 +1621,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         var entry = AnimationListView.SelectedItem as AnimationListEntry;
         var character = _animPanel.Character;
         if (entry == null || character == null || _preview == null)
+        {
             return;
+        }
 
         await LoadAnimationPreviewAsync(
             character,
@@ -1461,7 +1640,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private async void ConvertGlb_Click(object sender, RoutedEventArgs e)
     {
         var character = _animPanel.Character;
-        if (character == null) return;
+        if (character == null)
+        {
+            return;
+        }
+
         await _animExporter.ExportGlbAsync(
             character,
             _animPanel.CheckedMatchingProbes(),
@@ -1473,7 +1656,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private async void ConvertBlend_Click(object sender, RoutedEventArgs e)
     {
         var character = _animPanel.Character;
-        if (character == null) return;
+        if (character == null)
+        {
+            return;
+        }
+
         await _animExporter.ExportBlendAsync(
             character,
             _animPanel.CheckedMatchingProbes(),
@@ -1496,7 +1683,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
         var outputFormat = GetSelectedOutputFormat();
         var destination = await PickConvertDestinationAsync(checkedEntries, outputFormat);
-        if (destination == null) return;
+        if (destination == null)
+        {
+            return;
+        }
+
         var visibilityEntry = FilesListView.SelectedItem as MeshFileEntry;
 
         await _batchRunner.ConvertAsync(
@@ -1520,7 +1711,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         if (entries.Count > 1)
         {
             var folder = await FolderPickerHelper.PickFolderAsync();
-            if (folder == null) return null;
+            if (folder == null)
+            {
+                return null;
+            }
+
             return (folder, null);
         }
 
@@ -1537,11 +1732,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                 stem,
                 ("glTF model", [".glb"]))
         };
-        if (path == null) return null;
+        if (path == null)
+        {
+            return null;
+        }
 
         var directory = Path.GetDirectoryName(path);
         if (string.IsNullOrEmpty(directory))
+        {
             return null;
+        }
 
         var outputStem = Path.GetFileNameWithoutExtension(path);
         if (outputFormat == MeshOutputFormat.Both)
@@ -1553,7 +1753,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                 : ".blend";
             var companionPath = Path.Combine(directory, outputStem + companionExtension);
             if (File.Exists(companionPath) && !await ConfirmCompanionOverwriteAsync(companionPath))
+            {
                 return null;
+            }
         }
 
         return (directory, outputStem);
@@ -1590,7 +1792,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
         ExportBlendCheckbox.IsEnabled = _blendExportAvailable;
         if (!_blendExportAvailable)
+        {
             ExportBlendCheckbox.IsChecked = false;
+        }
 
         var tooltip = _blendExportAvailable ? null : BlenderMissingTooltip;
         ToolTipService.SetToolTip(ExportBlendCheckboxHost, tooltip);
@@ -1616,7 +1820,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     {
         var glb = ExportGlbCheckbox.IsChecked == true;
         var blend = ExportBlendCheckbox.IsChecked == true;
-        if (glb && blend) return MeshOutputFormat.Both;
+        if (glb && blend)
+        {
+            return MeshOutputFormat.Both;
+        }
+
         return blend ? MeshOutputFormat.Blend : MeshOutputFormat.Glb;
     }
 
@@ -1672,7 +1880,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         if (checkedEntries.Count > 1)
         {
             var outputDir = await FolderPickerHelper.PickFolderAsync();
-            if (outputDir == null) return;
+            if (outputDir == null)
+            {
+                return;
+            }
 
             await _batchRunner.RenderPngBatchAsync(
                 checkedEntries, outputDir, size, azimuth, elevation, objectReview,
@@ -1687,7 +1898,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         if (objectReview)
         {
             var outputDir = await FolderPickerHelper.PickFolderAsync();
-            if (outputDir == null) return;
+            if (outputDir == null)
+            {
+                return;
+            }
 
             if (selectedNeedsExportRebuild && selectedEntry != null)
             {
@@ -1717,16 +1931,28 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
         var suggestedStem = "render";
         if (previewGlb != null || selectedNeedsExportRebuild)
+        {
             suggestedStem = GetSelectedStem();
+        }
         else if (checkedEntries.Count == 1)
+        {
             suggestedStem = MeshConverterTabFileScanner.StripCompoundExtension(checkedEntries[0].FileName);
+        }
+
         var outputPath = await FilePickerHelper.PickSaveFileAsync(
             suggestedStem,
             ("PNG image", [".png"]));
-        if (outputPath == null) return;
+        if (outputPath == null)
+        {
+            return;
+        }
 
         var singleOutputDir = Path.GetDirectoryName(outputPath);
-        if (string.IsNullOrEmpty(singleOutputDir)) return;
+        if (string.IsNullOrEmpty(singleOutputDir))
+        {
+            return;
+        }
+
         var outputStem = Path.GetFileNameWithoutExtension(outputPath);
 
         if (selectedNeedsExportRebuild && selectedEntry != null)
@@ -1774,7 +2000,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             var outputPath = await FilePickerHelper.PickSaveFileAsync(
                 GetSelectedStem(),
                 ("GIF image", [".gif"]));
-            if (outputPath == null) return;
+            if (outputPath == null)
+            {
+                return;
+            }
 
             await _batchRunner.RenderGifSingleAsync(
                 previewGlb!, outputPath, size, fps, azimuth, elevation);
@@ -1782,7 +2011,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         else
         {
             var outputDir = await FolderPickerHelper.PickFolderAsync();
-            if (outputDir == null) return;
+            if (outputDir == null)
+            {
+                return;
+            }
 
             await _batchRunner.RenderGifBatchAsync(
                 checkedEntries, outputDir, size, fps, azimuth, elevation,
@@ -1800,12 +2032,17 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private string GetSelectedStem()
     {
         if (FilesListView.SelectedItem is not MeshFileEntry entry)
+        {
             return "render";
+        }
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName);
         var activeAnim = _animPanel.ActiveEntry;
         if (activeAnim != null && ReferenceEquals(_animPanel.Character, entry))
+        {
             stem += "_" + StripAnimExtension(activeAnim.DisplayName);
+        }
+
         return stem;
     }
 

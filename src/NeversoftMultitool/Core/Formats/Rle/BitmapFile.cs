@@ -78,7 +78,10 @@ public static class BitmapFile
     public static int DetectWidth(byte[] data, string extensionOrName)
     {
         if (IsN64ImageExtension(extensionOrName))
+        {
             return TryDecodeN64Image(data)?.Width ?? 0;
+        }
+
         return IsStandardExtension(extensionOrName)
             ? DetectStandardWidth(data, extensionOrName)
             : RleImage.DetectWidth(data, extensionOrName);
@@ -91,7 +94,10 @@ public static class BitmapFile
     public static RleConversionResult Convert(byte[] data, string extensionOrName, int? width = null)
     {
         if (IsN64ImageExtension(extensionOrName))
+        {
             return ConvertN64Image(data);
+        }
+
         return IsStandardExtension(extensionOrName)
             ? ConvertStandard(data, extensionOrName)
             : RleImage.Convert(data, extensionOrName, width);
@@ -101,9 +107,13 @@ public static class BitmapFile
     public static void SavePng(RleConversionResult result, string outputPath)
     {
         if (result.RgbaPixels is { Length: > 0 })
+        {
             ImageWriter.WritePng(outputPath, result.Width, result.Height, result.RgbaPixels);
+        }
         else
+        {
             ImageWriter.WritePngRgb(outputPath, result.Width, result.Height, result.RgbPixels);
+        }
     }
 
     /// <summary>
@@ -120,7 +130,10 @@ public static class BitmapFile
         SavePng(result, outputPath);
 
         var levels = IsStandardExtension(name) ? GetStandardLevelCount(data, name) : 1;
-        if (levels <= 1) return 1;
+        if (levels <= 1)
+        {
+            return 1;
+        }
 
         var directory = Path.GetDirectoryName(outputPath) ?? string.Empty;
         var stem = Path.GetFileNameWithoutExtension(outputPath);
@@ -222,21 +235,40 @@ public static class BitmapFile
     /// </summary>
     private static byte[]? TryRepairShortBmpPalette(byte[] data)
     {
-        if (data.Length < 54 || data[0] != 'B' || data[1] != 'M') return null;
+        if (data.Length < 54 || data[0] != 'B' || data[1] != 'M')
+        {
+            return null;
+        }
 
         var headerSize = BitConverter.ToInt32(data, 14);
-        if (headerSize != 40) return null;
+        if (headerSize != 40)
+        {
+            return null;
+        }
 
         var bpp = BitConverter.ToInt16(data, 28);
-        if (bpp is not (1 or 4 or 8)) return null;
+        if (bpp is not (1 or 4 or 8))
+        {
+            return null;
+        }
 
         var fullEntries = 1 << bpp;
         var clrUsed = BitConverter.ToInt32(data, 46);
-        if (clrUsed <= 0 || clrUsed >= fullEntries) return null;
+        if (clrUsed <= 0 || clrUsed >= fullEntries)
+        {
+            return null;
+        }
 
         var pixelOffset = BitConverter.ToInt32(data, 10);
-        if (pixelOffset != 14 + headerSize + clrUsed * 4) return null;
-        if (pixelOffset > data.Length) return null;
+        if (pixelOffset != 14 + headerSize + clrUsed * 4)
+        {
+            return null;
+        }
+
+        if (pixelOffset > data.Length)
+        {
+            return null;
+        }
 
         var pad = (fullEntries - clrUsed) * 4;
         var repaired = new byte[data.Length + pad];
@@ -260,16 +292,31 @@ public static class BitmapFile
             ? new DecoderOptions { MaxFrames = 1 }
             : new DecoderOptions();
         if (IsTiffExtension(name))
+        {
             return TiffDecoder.Instance.Decode<Rgba32>(options, stream);
+        }
+
         if (name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase))
+        {
             return TgaDecoder.Instance.Decode<Rgba32>(options, stream);
+        }
+
         if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        {
             return PngDecoder.Instance.Decode<Rgba32>(options, stream);
+        }
+
         if (name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
             || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+        {
             return JpegDecoder.Instance.Decode<Rgba32>(options, stream);
+        }
+
         if (name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+        {
             return GifDecoder.Instance.Decode<Rgba32>(options, stream);
+        }
+
         return BmpDecoder.Instance.Decode<Rgba32>(options, stream);
     }
 
@@ -280,10 +327,14 @@ public static class BitmapFile
     public static Image<Rgba32> DecodeStandardLevel(byte[] data, string name, int level)
     {
         if (level == 0)
+        {
             return DecodeStandard(data, name);
+        }
 
         if (!IsTiffExtension(name))
+        {
             throw new ArgumentOutOfRangeException(nameof(level), "Only TIFF carries additional levels");
+        }
 
         return DecodeStandard(TiffMipChain.ExtractLevel(data, level), name);
     }
@@ -294,7 +345,10 @@ public static class BitmapFile
     /// </summary>
     public static int GetStandardLevelCount(byte[] data, string name)
     {
-        if (!IsTiffExtension(name)) return 1;
+        if (!IsTiffExtension(name))
+        {
+            return 1;
+        }
 
         return Math.Max(1, TiffMipChain.GetLevelCount(data));
     }
@@ -308,16 +362,31 @@ public static class BitmapFile
             using var stream = new MemoryStream(data, false);
             var options = new DecoderOptions();
             if (IsTiffExtension(name))
+            {
                 return TiffDecoder.Instance.Identify(options, stream).Width;
+            }
+
             if (name.EndsWith(".tga", StringComparison.OrdinalIgnoreCase))
+            {
                 return TgaDecoder.Instance.Identify(options, stream).Width;
+            }
+
             if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            {
                 return PngDecoder.Instance.Identify(options, stream).Width;
+            }
+
             if (name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
                 || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+            {
                 return JpegDecoder.Instance.Identify(options, stream).Width;
+            }
+
             if (name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+            {
                 return GifDecoder.Instance.Identify(options, stream).Width;
+            }
+
             return BmpDecoder.Instance.Identify(options, stream).Width;
         }
         catch

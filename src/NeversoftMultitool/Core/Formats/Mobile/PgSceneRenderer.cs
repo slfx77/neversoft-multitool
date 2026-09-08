@@ -14,7 +14,10 @@ public static class PgSceneRenderer
         ArgumentNullException.ThrowIfNull(profile);
         token.ThrowIfCancellationRequested();
         if (profile.PointChainMode != "direct-triangles")
+        {
             throw Invalid("Cached native views require the original source profile.");
+        }
+
         return PrepareCore(data, areaIndex, profile, camera, [], token);
     }
 
@@ -36,10 +39,16 @@ public static class PgSceneRenderer
         if (areaIndex < 0 || areaIndex >= data.Areas.Count || profile.Width is < 1 or > 1024 ||
             profile.Height is < 1 or > 1024 || profile.Projection is not (4363 or 6400 or 8727 or 12000 or 20000) ||
             Math.Abs((long)camera.X) > 1_000_000 || Math.Abs((long)camera.Y) > 1_000_000)
+        {
             throw Invalid("Area, native canvas, projection or camera exceeds the supported bounds.");
+        }
+
         var cached = profile.PointChainMode == "cached-indexed-triangles";
         if (!cached && profile.PointChainMode != "direct-triangles")
+        {
             throw Invalid("Unsupported point-chain source path.");
+        }
+
         var triangles = pointChains.SelectMany(chain => chain.Segments.Where(segment => segment.Generated)
                 .Select(segment => (Key: (chain.Layer, chain.Definition, segment.Index), Image: new PgSceneImage(
                     segment.Index,
@@ -50,7 +59,11 @@ public static class PgSceneRenderer
         var images = data.ImageBanks.SelectMany(bank => bank.Images.Where(image => !image.Missing)
                 .Select(image => (Key: (bank.Slot, image.Index), Image: image)))
             .ToDictionary(item => item.Key, item => item.Image);
-        foreach (var item in data.Collectibles) images[(3, item.Slot)] = item.Image;
+        foreach (var item in data.Collectibles)
+        {
+            images[(3, item.Slot)] = item.Image;
+        }
+
         var calls = new List<PgSceneDrawCall>();
         var clip = new PgSceneClip(0, 0, profile.Width, profile.Height);
         var layer = -1;
@@ -73,13 +86,20 @@ public static class PgSceneRenderer
             if (calls.Count >= 100_000 || new[]
                         { call.X, call.Y, call.Width, call.Height, clip.Left, clip.Top, clip.Right, clip.Bottom }
                     .Any(value => Math.Abs((long)value) > 16_777_216))
+            {
                 throw Invalid("Draw calls exceed the bounded native-view plan.");
+            }
+
             var left = Math.Max(0L, Math.Max(clip.Left, call.X));
             var top = Math.Max(0L, Math.Max(clip.Top, call.Y));
             var right = Math.Min(profile.Width, Math.Min(clip.Right, (long)call.X + call.Width));
             var bottom = Math.Min(profile.Height, Math.Min(clip.Bottom, (long)call.Y + call.Height));
             work += Math.Max(0, right - left) * Math.Max(0, bottom - top);
-            if (work > 67_108_864) throw Invalid("Scene exceeds the raster work budget.");
+            if (work > 67_108_864)
+            {
+                throw Invalid("Scene exceeds the raster work budget.");
+            }
+
             calls.Add(call);
         }
 
@@ -119,22 +139,39 @@ public static class PgSceneRenderer
         var horizon = unchecked(profile.Height / 2 - (data.Scales[0].Y == 0 ? 0 : Project(camera.Y, Divisor(0, true))));
         var backdropImage = backdrop.Image is { Missing: false } present ? present : null;
         var backdropHeight = backdropImage?.Height ?? 0;
-        if (horizon - backdropHeight > 0) Fill(0, 0, profile.Width, horizon - backdropHeight, backdrop.UpperColor);
+        if (horizon - backdropHeight > 0)
+        {
+            Fill(0, 0, profile.Width, horizon - backdropHeight, backdrop.UpperColor);
+        }
+
         if (backdropImage != null)
         {
             var offset = unchecked(Project(camera.X, Divisor(0, false)) - profile.Width / 2) % backdropImage.Width;
-            if (offset < 0) offset += backdropImage.Width;
+            if (offset < 0)
+            {
+                offset += backdropImage.Width;
+            }
+
             for (var x = 0; x < profile.Width + backdropImage.Width; x += backdropImage.Width)
+            {
                 Draw(backdropImage, x - offset, horizon - backdropHeight,
                     new PgSceneImageReference("backdrop", -1, area.Backdrop));
+            }
         }
 
-        if (horizon < profile.Height) Fill(0, horizon, profile.Width, profile.Height - horizon, backdrop.LowerColor);
+        if (horizon < profile.Height)
+        {
+            Fill(0, horizon, profile.Width, profile.Height - horizon, backdrop.LowerColor);
+        }
 
         for (layer = 0; layer < 6; layer++)
         {
             var selected = area.Layers[layer];
-            if (layer == 4 || selected.ResourceId == -1 || data.Visibility[layer + 1] != 1) continue;
+            if (layer == 4 || selected.ResourceId == -1 || data.Visibility[layer + 1] != 1)
+            {
+                continue;
+            }
+
             var sx = Divisor(layer + 1, false);
             var sy = Divisor(layer + 1, true);
             var dx = Project(camera.X, sx);
@@ -158,7 +195,11 @@ public static class PgSceneRenderer
             {
                 token.ThrowIfCancellationRequested();
                 placement = item.Index;
-                if (item.Hidden) continue;
+                if (item.Hidden)
+                {
+                    continue;
+                }
+
                 var definition = data.Definitions[layer].Records[item.Definition];
                 var index = item.Definition;
                 var x = item.X;
@@ -194,24 +235,37 @@ public static class PgSceneRenderer
                                         }
 
                                         if (first != null)
+                                        {
                                             Draw(first, px, py, new PgSceneImageReference("bank", layer, index + 1));
+                                        }
+
                                         clip = new PgSceneClip(px + fw, 0, px1 - lw, profile.Height);
                                         for (var origin = px + fw;
                                              origin < px1 - lw;
                                              origin = checked(origin + sprite.Width))
+                                        {
                                             Draw(sprite, origin, unchecked(py + Slope(origin)),
                                                 new PgSceneImageReference("bank", layer, index));
+                                        }
+
                                         ResetClip();
                                         if (last != null)
+                                        {
                                             Draw(last, px1 - lw, unchecked(py + Slope(px1 - lw)),
                                                 new PgSceneImageReference("bank", layer, index + 2));
+                                        }
                                     }
                                     else
                                     {
                                         clip = new PgSceneClip(px, py, px1, py1);
                                         for (var ty = py; ty < py1; ty = checked(ty + sprite.Height))
-                                        for (var tx = px; tx < px1; tx = checked(tx + sprite.Width))
-                                            Draw(sprite, tx, ty, new PgSceneImageReference("bank", layer, index));
+                                        {
+                                            for (var tx = px; tx < px1; tx = checked(tx + sprite.Width))
+                                            {
+                                                Draw(sprite, tx, ty, new PgSceneImageReference("bank", layer, index));
+                                            }
+                                        }
+
                                         ResetClip();
                                     }
                                 }
@@ -228,14 +282,19 @@ public static class PgSceneRenderer
                                             fillX = 0;
                                         }
 
-                                        if (fillWidth > profile.Width) fillWidth = profile.Width;
+                                        if (fillWidth > profile.Width)
+                                        {
+                                            fillWidth = profile.Width;
+                                        }
                                     }
 
                                     Fill(fillX, py, fillWidth, fillHeight, definition.Color);
                                     if (profile.RepairColoredRectangles)
                                     {
                                         if (definition.Color.AsSpan().SequenceEqual(new byte[] { 97, 70, 27 }))
+                                        {
                                             Fill(0, py, 240, fillHeight, definition.Color);
+                                        }
                                         else if (areaIndex == 7 && definition.Color.AsSpan()
                                                      .SequenceEqual(new byte[] { 65, 47, 18 }))
                                         {
@@ -253,14 +312,24 @@ public static class PgSceneRenderer
                         var py = Y(y) - sprite.Height + 1;
                         if (px < profile.Width && py < profile.Height && px + sprite.Width > 0 &&
                             py + sprite.Height > 0)
+                        {
                             Draw(sprite, px, py, new PgSceneImageReference("bank", layer, index));
+                        }
                     }
                 }
 
-                if ((definition.Flags & 8) == 0) continue;
+                if ((definition.Flags & 8) == 0)
+                {
+                    continue;
+                }
+
                 var bounds = NativeBounds(definition.Points);
                 if (x >= right || unchecked(x + bounds.X * 10) <= left || y <= top ||
-                    unchecked(y - bounds.Y * 10) >= bottom) continue;
+                    unchecked(y - bounds.Y * 10) >= bottom)
+                {
+                    continue;
+                }
+
                 var originX = X(x);
                 var originY = Y(y);
                 PgSceneScreenPoint? previous = null;
@@ -275,13 +344,17 @@ public static class PgSceneRenderer
                         if (cached)
                         {
                             if (triangles.TryGetValue((layer, index, segment), out var tile))
+                            {
                                 Draw(tile, Math.Min(p.X, q.X), baseline - tile.Height,
                                     new PgSceneImageReference("chain", layer, index, segment));
+                            }
                         }
                         else
+                        {
                             Triangle(p, q,
                                 p.Y > q.Y ? new PgSceneScreenPoint(q.X, p.Y) : new PgSceneScreenPoint(p.X, q.Y),
                                 definition.Color);
+                        }
 
                         Fill(Math.Min(p.X, q.X), baseline, Math.Abs(q.X - p.X), unchecked(originY - baseline),
                             definition.Color);
@@ -318,7 +391,11 @@ public static class PgSceneRenderer
                 token.ThrowIfCancellationRequested();
                 for (var x = left; x < right; x++)
                 {
-                    if (call.Kind == "fillTriangle" && !Inside(x, y, call.Points)) continue;
+                    if (call.Kind == "fillTriangle" && !Inside(x, y, call.Points))
+                    {
+                        continue;
+                    }
+
                     var offset = (y * width + x) * 4;
                     if (call.Image is { } image)
                     {
@@ -348,10 +425,23 @@ public static class PgSceneRenderer
         var minY = int.MaxValue;
         foreach (var point in points)
         {
-            if (point.X > maxX) maxX = point.X;
-            else if (point.X < minX) minX = point.X;
-            if (point.Y > maxY) maxY = point.Y;
-            else if (point.Y < minY) minY = point.Y;
+            if (point.X > maxX)
+            {
+                maxX = point.X;
+            }
+            else if (point.X < minX)
+            {
+                minX = point.X;
+            }
+
+            if (point.Y > maxY)
+            {
+                maxY = point.Y;
+            }
+            else if (point.Y < minY)
+            {
+                minY = point.Y;
+            }
         }
 
         return new PgSceneScreenPoint(unchecked(maxX - minX), unchecked(maxY - minY));
@@ -359,7 +449,11 @@ public static class PgSceneRenderer
 
     private static int JavaDivide(int numerator, int denominator)
     {
-        if (denominator == 0) throw Invalid("Native projection divisor is zero.");
+        if (denominator == 0)
+        {
+            throw Invalid("Native projection divisor is zero.");
+        }
+
         return numerator == int.MinValue && denominator == -1 ? int.MinValue : numerator / denominator;
     }
 
@@ -379,7 +473,11 @@ public static class PgSceneRenderer
     private static void Blend(ReadOnlySpan<byte> source, Span<byte> target)
     {
         var alpha = source[3];
-        if (alpha == 0) return;
+        if (alpha == 0)
+        {
+            return;
+        }
+
         if (alpha == 255 || target[3] == 0)
         {
             source.CopyTo(target);
@@ -388,7 +486,10 @@ public static class PgSceneRenderer
 
         var weight = alpha * 255 + target[3] * (255 - alpha);
         for (var i = 0; i < 3; i++)
+        {
             target[i] = (byte)((source[i] * alpha * 255 + target[i] * target[3] * (255 - alpha) + weight / 2) / weight);
+        }
+
         target[3] = (byte)((weight + 127) / 255);
     }
 

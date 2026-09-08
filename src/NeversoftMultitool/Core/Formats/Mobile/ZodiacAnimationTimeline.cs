@@ -29,7 +29,10 @@ public sealed class ZodiacAnimationTimeline
         ArgumentNullException.ThrowIfNull(modelPayload);
         token.ThrowIfCancellationRequested();
         if (prc.Length > 16 * 1024 * 1024 || modelPayload.Length > 2 * 1024 * 1024)
+        {
             throw new InvalidDataException("Zodiac animation source exceeds its bounded carrier size");
+        }
+
         _ = ZodiacNativeData.Parse(prc, token);
         var copy = modelPayload.ToArray();
         var pose = ZodiacModelPose.TryCreate(copy, token)
@@ -52,36 +55,59 @@ public sealed class ZodiacAnimationTimeline
         ArgumentNullException.ThrowIfNull(updates);
         token.ThrowIfCancellationRequested();
         if ((uint)selection.Clip >= model.ClipCount || selection.Mode > 3 || selection.Step is < 0 or > 65536)
+        {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "Choose a source clip, mode 0..3 and step 0..65536");
+        }
+
         if (updates.Count is < 1 or > MaximumSamples)
+        {
             throw new ArgumentOutOfRangeException(nameof(updates), "Select 1..4096 update samples");
+        }
+
         var requested = updates.ToArray();
         for (var i = 0; i < requested.Length; i++)
+        {
             if ((uint)requested[i] > MaximumUpdate || (i > 0 && requested[i] < requested[i - 1]))
+            {
                 throw new ArgumentException("Updates must be nondecreasing and within 0..65536", nameof(updates));
+            }
+        }
+
         var counters = globalCounters?.ToArray();
         if (selection.Counter == null ? counters != null : counters == null || counters.Length != requested.Length)
+        {
             throw new ArgumentException(
                 "Counter transitions require exactly one explicit counter per update sample; ordinary modes require none");
+        }
+
         var at = model.ClipTableOffset + selection.Clip * 4;
         var first = I16(model.Data, at);
         var count = I16(model.Data, at + 2);
         if (count <= 0 || first < 0)
+        {
             throw new InvalidDataException("Clip is empty or exceeds the signed native tick domain");
+        }
+
         var start = selection.StartTick < 0 ? count - 1 : selection.StartTick;
         var end = selection.EndTick < 0 ? count - 1 : selection.EndTick;
         if ((uint)start >= count || (uint)end >= count || selection.TurnTick < -1 || selection.TurnTick >= count)
+        {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "Selected tick endpoints must address this source clip");
+        }
+
         var state = new State(selection.Mode, start << 8, selection.Step, count, start, end,
             selection.TurnTick, Math.Sign(end - start));
         if (selection.Counter is { } transition)
         {
             if ((uint)transition.TargetTick >= count || transition.TargetTick == start ||
                 selection.Step is <= 0 or > 256)
+            {
                 throw new ArgumentOutOfRangeException(nameof(selection),
                     "Counter transition requires distinct clip ticks and step 1..256, yielding a nonzero native divisor");
+            }
+
             state = state with
             {
                 Mode = 4, CounterStart = start, CounterEnd = transition.TargetTick,
@@ -97,22 +123,39 @@ public sealed class ZodiacAnimationTimeline
             if (state.Mode == 4)
             {
                 if (index > 0 && requested[index] == requested[index - 1] && counters![index] != counters[index - 1])
+                {
                     throw new ArgumentException("Repeated update samples must use the same explicit global counter");
-                if (requested[index] > current) state = Advance(state, counters![index]);
+                }
+
+                if (requested[index] > current)
+                {
+                    state = Advance(state, counters![index]);
+                }
+
                 current = requested[index];
             }
             else
+            {
                 while (current < requested[index])
                 {
-                    if ((current & 255) == 0) token.ThrowIfCancellationRequested();
+                    if ((current & 255) == 0)
+                    {
+                        token.ThrowIfCancellationRequested();
+                    }
+
                     state = Advance(state);
                     current++;
                 }
+            }
 
             var tick = state.Cursor >> 8;
             var absolute = unchecked(first + tick);
             int? physical = (uint)absolute < model.TickCount ? I16(model.Data, model.RemapOffset + absolute * 2) : null;
-            if (physical is { } value && (uint)value >= model.FrameCount) physical = null;
+            if (physical is { } value && (uint)value >= model.FrameCount)
+            {
+                physical = null;
+            }
+
             samples[index] = new Sample(requested[index], counters?[index], state, tick, absolute, physical,
                 (uint)tick < count, physical == null ? "unavailable-native-frame" : "selected");
         }
@@ -126,16 +169,25 @@ public sealed class ZodiacAnimationTimeline
     {
         var s = state;
         if (s.Mode is 1 or 2 or 3)
+        {
             s = s with { Cursor = unchecked(s.Cursor + s.Direction * s.Step) };
+        }
+
         var tick = s.Cursor >> 8;
         if (s.Mode == 1 && unchecked(tick * s.Direction) >= unchecked(s.End * s.Direction))
+        {
             s = s.Turn <= 0
                 ? s with { Cursor = s.End << 8 }
                 : s with { End = s.Turn, Turn = s.End, Direction = -s.Direction };
+        }
         else if (s.Mode == 2 && tick >= s.Count)
+        {
             s = s with { Cursor = 0 };
+        }
         else if (s.Mode == 3 && unchecked(tick * s.Direction) > unchecked(s.End * s.Direction))
+        {
             s = s with { Cursor = s.End << 8, Start = s.End, End = s.Start, Direction = -s.Direction };
+        }
         else if (s.Mode == 4)
         {
             var span = s.CounterEnd!.Value - s.CounterStart!.Value;
@@ -144,10 +196,21 @@ public sealed class ZodiacAnimationTimeline
                                   8);
             var period = length > 0 ? unchecked(span << 9) : unchecked(-length << 1);
             phase = Remainder(phase, period);
-            if (phase > length) phase = unchecked(period - phase);
+            if (phase > length)
+            {
+                phase = unchecked(period - phase);
+            }
+
             var cursor = unchecked((s.CounterStart.Value << 8) + (length > 0 ? phase : -phase));
-            if (length > 0 && cursor >> 8 >= s.Count) cursor = (s.Count - 1) << 8;
-            else if (length <= 0 && cursor < 0) cursor = 0;
+            if (length > 0 && cursor >> 8 >= s.Count)
+            {
+                cursor = (s.Count - 1) << 8;
+            }
+            else if (length <= 0 && cursor < 0)
+            {
+                cursor = 0;
+            }
+
             s = s with { Cursor = cursor };
         }
 

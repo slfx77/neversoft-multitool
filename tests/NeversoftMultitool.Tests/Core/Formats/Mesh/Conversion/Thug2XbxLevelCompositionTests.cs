@@ -276,7 +276,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
             representativeSource,
             representativeSource.EntryName,
             ModelSourceKind.XbxScene,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(before, Snapshot(plain));
     }
 
@@ -300,7 +300,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
             skySource,
             skySource.EntryName,
             ModelSourceKind.XbxScene,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
 
         using var temp = new TempDirectory();
         var copiedMain = Path.Combine(temp.Path, "Data", "levels", "AP", "AP.scn.xbx");
@@ -340,7 +340,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
             copiedSource,
             copiedSource.EntryName,
             ModelSourceKind.XbxScene,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
 
         File.WriteAllBytes(copiedLevels, originalManifestBytes);
         File.WriteAllBytes(copiedSky, [0]);
@@ -348,7 +348,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
             copiedSource,
             copiedSource.EntryName,
             ModelSourceKind.XbxScene,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
         var fallback = new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = copiedSource,

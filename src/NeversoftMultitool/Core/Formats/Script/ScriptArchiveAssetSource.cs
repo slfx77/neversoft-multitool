@@ -41,7 +41,9 @@ internal sealed class ScriptArchiveAssetSource(
         {
             var bytes = TryReadCompanion(stem + extension);
             if (bytes != null)
+            {
                 return bytes;
+            }
         }
 
         return null;
@@ -56,7 +58,9 @@ internal sealed class ScriptArchiveAssetSource(
                 StringComparison.OrdinalIgnoreCase))
             .ToArray();
         if (candidates.Length == 0)
+        {
             return null;
+        }
 
         var sourceDirectory = EntryDirectory(entry);
         return candidates.FirstOrDefault(candidate => string.Equals(
@@ -75,7 +79,9 @@ internal sealed class ScriptArchiveAssetSource(
     private static string EntryDirectory(ArchiveEntry value)
     {
         if (!string.IsNullOrEmpty(value.Directory))
+        {
             return value.Directory.Replace('\\', '/').Trim('/');
+        }
 
         var normalized = value.Name.Replace('\\', '/');
         var separator = normalized.LastIndexOf('/');

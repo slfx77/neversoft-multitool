@@ -709,7 +709,9 @@ public static class N64CompiledSfxAliasMapResolver
         Require(contextualResolutions.Count == 0 || cueOwnerLayout != null,
             "compiled SFX contextual resolutions have no structured owner layout");
         if (cueOwnerLayout != null)
+        {
             ValidateCueOwnerLayout(bootData, cueOwnerLayout);
+        }
 
         foreach (var (key, contextual) in contextualResolutions)
         {
@@ -920,7 +922,9 @@ public static class N64CompiledSfxAliasMapResolver
             "its structured owner fields");
 
         if (contextual.ActiveStateAddress is not { } activeStateAddress)
+        {
             return;
+        }
 
         Require(layout.ActiveRecordBaseRamAddress.HasValue,
             $"compiled SFX contextual alias {contextual.Alias} has an active-state address " +
@@ -946,7 +950,9 @@ public static class N64CompiledSfxAliasMapResolver
         uint stateDependentTargetFlagsMask = 0)
     {
         if (raw == explicitNoTargetRaw)
+        {
             return;
+        }
 
         var routingFlags = raw & routingFlagsMask;
         Require((raw & ~(effectIndexMask | routingFlagsMask |
@@ -983,7 +989,10 @@ public static class N64CompiledSfxAliasMapResolver
         foreach (var item in rule.Cases)
         {
             if (item.CompiledTargetRaw is not { } target)
+            {
                 continue;
+            }
+
             ValidateTarget(
                 target,
                 explicitNoTargetRaw,
@@ -1051,6 +1060,8 @@ public static class N64CompiledSfxAliasMapResolver
     private static void Require(bool condition, string message)
     {
         if (!condition)
+        {
             throw new InvalidDataException(message);
+        }
     }
 }

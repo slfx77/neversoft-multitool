@@ -52,11 +52,15 @@ internal static class PsxTrgBootScript
     {
         selection = default;
         if (trg == null)
+        {
             return false;
+        }
 
         var bootNodes = SelectBootNodes(trg, twoPlayer);
         if (bootNodes.Count == 0)
+        {
             return false;
+        }
 
         // Every selected node executes in order; each 0x8E overwrites
         // pCurrentObjFile, so the LAST one executed is what survives into the
@@ -67,11 +71,19 @@ internal static class PsxTrgBootScript
                      .SelectMany(static node => node.Commands!))
         {
             if (command.Opcode != SetObjFileOpcode)
+            {
                 continue;
+            }
+
             if (command.Args is not { Count: > 0 })
+            {
                 continue;
+            }
+
             if (command.Args[0] is string name && name.Length > 0)
+            {
                 bankName = name;
+            }
         }
 
         selection = new BankSelection(bankName);
@@ -90,7 +102,9 @@ internal static class PsxTrgBootScript
                 .Where(static node => node.TypeId == TrgNodeMetadata.TypeAutoexec2)
                 .ToList();
             if (autoexec2.Count > 0)
+            {
                 return autoexec2;
+            }
         }
 
         return trg.Nodes

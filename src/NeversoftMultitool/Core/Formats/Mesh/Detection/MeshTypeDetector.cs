@@ -129,7 +129,10 @@ public static class MeshTypeDetector
         foreach (var suffix in KnownSuffixes)
         {
             if (!fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             if ((string.Equals(suffix, Thps4PcDatCollisionSuffix, StringComparison.Ordinal)
                  && !IsThps4PcDatCollisionFileName(fileName))
                 || (Thps4PcDatSceneSuffixes.Contains(suffix)
@@ -139,7 +142,9 @@ public static class MeshTypeDetector
             }
 
             if (best == null || suffix.Length > best.Length)
+            {
                 best = suffix;
+            }
         }
 
         return best;
@@ -200,28 +205,42 @@ public static class MeshTypeDetector
     {
         var suffix = MatchSuffix(fileName);
         if (suffix == null)
+        {
             return MeshFileRoute.NotAMesh(Path.GetExtension(fileName));
+        }
 
         if (XboxSceneSuffixes.Contains(suffix))
+        {
             return new MeshFileRoute(MeshFileKind.XbxScene, suffix, RequiresContentProbe: true);
+        }
 
         if (Thps4PcDatSceneSuffixes.Contains(suffix))
+        {
             return new MeshFileRoute(MeshFileKind.XbxScene, suffix, RequiresContentProbe: true);
+        }
 
         // PSP GE meshes and native PSP levels share the portable scene
         // IR/exporter, but remain fully content-gated. In particular,
         // .geom.psp/bare wrappers also ship authored-empty placeholders.
         if (PspSceneSuffixes.Contains(suffix))
+        {
             return new MeshFileRoute(MeshFileKind.XbxScene, suffix, RequiresContentProbe: true);
+        }
 
         if (Ps2SceneSuffixes.Contains(suffix))
+        {
             return new MeshFileRoute(MeshFileKind.Ps2Scene, suffix, RequiresContentProbe: true);
+        }
 
         if (CollisionSuffixes.Contains(suffix))
+        {
             return new MeshFileRoute(MeshFileKind.Collision, suffix, RequiresContentProbe: true);
+        }
 
         if (RenderWareDffSuffixes.Contains(suffix))
+        {
             return new MeshFileRoute(MeshFileKind.RenderWareDff, suffix, RequiresContentProbe: true);
+        }
 
         return suffix switch
         {
@@ -267,26 +286,54 @@ public static class MeshTypeDetector
     {
         var suffix = MatchSuffix(fileName);
         if (suffix == null)
+        {
             return 4;
+        }
 
         if (string.Equals(suffix, ".mdl", StringComparison.Ordinal))
+        {
             return 256 * 1024;
+        }
+
         if (string.Equals(suffix, ".skin", StringComparison.Ordinal))
+        {
             return 64 * 1024;
+        }
+
         if (Ps2SceneSuffixes.Contains(suffix))
+        {
             return 32;
+        }
+
         if (string.Equals(suffix, Thps4PcDatCollisionSuffix, StringComparison.Ordinal))
+        {
             return int.MaxValue;
+        }
+
         if (Thps4PcDatSceneSuffixes.Contains(suffix))
+        {
             return int.MaxValue;
+        }
+
         if (PspSceneSuffixes.Contains(suffix))
+        {
             return int.MaxValue;
+        }
+
         if (suffix.EndsWith(".ngc", StringComparison.OrdinalIgnoreCase))
+        {
             return int.MaxValue;
+        }
+
         if (XboxSceneSuffixes.Contains(suffix))
+        {
             return 256 * 1024;
+        }
+
         if (RenderWareDffSuffixes.Contains(suffix) || string.Equals(suffix, ".bsp", StringComparison.Ordinal))
+        {
             return 12;
+        }
 
         return 4;
     }
@@ -309,7 +356,9 @@ public static class MeshTypeDetector
         var fileName = Path.GetFileName(filePath);
         var route = DetectByName(fileName);
         if (!route.RequiresContentProbe)
+        {
             return route;
+        }
 
         // A worldzone verdict needs the whole PAK entry table, not a header
         // prefix, so it takes the path-based check rather than a bounded read.
@@ -416,7 +465,9 @@ public static class MeshTypeDetector
     {
         var stem = GetStem(fileNameOrPath);
         if (stem.StartsWith("geometry_", StringComparison.OrdinalIgnoreCase))
+        {
             stem = stem["geometry_".Length..];
+        }
 
         return stem.Length == 0 ? "n64_model" : "n64_" + stem;
     }

@@ -46,7 +46,9 @@ public static class N64TextureOutput
         var fileName = Path.GetFileName(inputPath);
         var firstNonDot = 0;
         while (firstNonDot < fileName.Length && fileName[firstNonDot] == '.')
+        {
             firstNonDot++;
+        }
 
         var separatorDot = firstNonDot < fileName.Length - 1
             ? fileName.IndexOf('.', firstNonDot + 1)
@@ -65,7 +67,9 @@ public static class N64TextureOutput
     {
         var directory = Path.GetDirectoryName(topLevelPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         ImageWriter.WritePng(topLevelPath, texture.Width, texture.Height, texture.Rgba);
 

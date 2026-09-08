@@ -37,15 +37,25 @@ public sealed class XbxMesh
     {
         get
         {
-            if (FaceIndices.Length < 3) return 0;
-            if (IsPreTriangulated) return FaceIndices.Length / 3;
+            if (FaceIndices.Length < 3)
+            {
+                return 0;
+            }
+
+            if (IsPreTriangulated)
+            {
+                return FaceIndices.Length / 3;
+            }
+
             var count = 0;
             for (var i = 2; i < FaceIndices.Length; i++)
             {
                 if (FaceIndices[i - 2] != FaceIndices[i - 1] &&
                     FaceIndices[i - 1] != FaceIndices[i] &&
                     FaceIndices[i - 2] != FaceIndices[i])
+                {
                     count++;
+                }
             }
 
             return count;

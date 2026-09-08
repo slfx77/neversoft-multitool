@@ -18,14 +18,18 @@ internal static class N64EmbeddedAnimationDiscovery
             var shell = PsxN64ShellFile.Parse(shellData);
             var renderData = N64ModelCompanions.TryReadRenderBank(source);
             if (shell == null || renderData == null)
+            {
                 return [];
+            }
 
             var meshes = N64RenderBankFile.Parse(renderData);
             var renderBankId = N64ModelCompanions.TryReadRenderBankId(source);
             var plan = N64AnimatedModelGate.TryOpen(
                 shellData, shell, renderData, renderBankId, meshes);
             if (plan == null)
+            {
                 return [];
+            }
 
             // The cart ships the same tricks.bin the disc does, so the slots it
             // uniquely owns get their real names here as well as in the export.

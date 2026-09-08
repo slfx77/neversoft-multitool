@@ -47,11 +47,16 @@ public sealed class StandardMidiFile
                 var increment = checked((item.Tick - previousTick) * multiplier);
                 numerator = checked(numerator + increment);
                 if (numerator > denominator * MaximumTimelineSeconds)
+                {
                     throw new InvalidDataException("MIDI timeline exceeds the 24-hour parsing limit.");
+                }
+
                 item.Seconds = Time.Reduce(numerator, denominator);
                 previousTick = item.Tick;
                 if (item.MetaType == 0x51)
+                {
                     tempo = (item.Payload[0] << 16) | (item.Payload[1] << 8) | item.Payload[2];
+                }
             }
 
             timelines.Add(new Timeline(sequence, events, Time.Reduce(numerator, denominator)));
@@ -77,26 +82,44 @@ public sealed class StandardMidiFile
     {
         token.ThrowIfCancellationRequested();
         if (data.Length is < 14 or > MaximumBytes)
+        {
             throw new InvalidDataException("MIDI file length is outside the supported range.");
+        }
+
         try
         {
             var cursor = new Cursor(data);
             if (!cursor.Take(4).SequenceEqual("MThd"u8))
+            {
                 throw new InvalidDataException("Expected a Standard MIDI File header.");
+            }
+
             var headerLength = cursor.Length();
-            if (headerLength < 6) throw new InvalidDataException("MIDI header is shorter than six bytes.");
+            if (headerLength < 6)
+            {
+                throw new InvalidDataException("MIDI header is shorter than six bytes.");
+            }
+
             var header = new Cursor(cursor.Take(headerLength));
             var format = header.U16();
             var count = header.U16();
             var division = header.U16();
             if (format > 2 || count is < 1 or > MaximumTracks || (format == 0 && count != 1))
+            {
                 throw new InvalidDataException("Invalid MIDI format or track count.");
+            }
+
             if ((division & 0x8000) == 0)
             {
-                if (division == 0) throw new InvalidDataException("MIDI PPQN cannot be zero.");
+                if (division == 0)
+                {
+                    throw new InvalidDataException("MIDI PPQN cannot be zero.");
+                }
             }
             else if ((sbyte)(division >> 8) is not (-24 or -25 or -29 or -30) || (division & 255) == 0)
+            {
                 throw new InvalidDataException("Invalid MIDI SMPTE division.");
+            }
 
             var extension = header.Take(headerLength - 6).ToArray();
             var tracks = new List<Track>();
@@ -106,23 +129,35 @@ public sealed class StandardMidiFile
             while (!cursor.AtEnd)
             {
                 token.ThrowIfCancellationRequested();
-                if (++chunks > 4096) throw new InvalidDataException("MIDI chunk count exceeds the parsing limit.");
+                if (++chunks > 4096)
+                {
+                    throw new InvalidDataException("MIDI chunk count exceeds the parsing limit.");
+                }
+
                 var offset = cursor.Position;
                 var id = cursor.Take(4);
                 var raw = cursor.Take(cursor.Length());
                 if (id.SequenceEqual("MTrk"u8))
                 {
                     if (tracks.Count >= count)
+                    {
                         throw new InvalidDataException("MIDI contains more tracks than declared.");
+                    }
+
                     var events = ReadTrack(raw, tracks.Count, ref totalEvents, token);
                     tracks.Add(new Track(tracks.Count, offset + 8, raw.Length, events));
                 }
                 else
+                {
                     otherChunks.Add(new OtherChunk(id.ToArray(), offset, raw.ToArray()));
+                }
             }
 
             if (tracks.Count != count)
+            {
                 throw new InvalidDataException("MIDI declared track count does not match its chunks.");
+            }
+
             return new StandardMidiFile(format, division, extension, tracks, otherChunks, token);
         }
         catch (OverflowException ex)
@@ -143,14 +178,20 @@ public sealed class StandardMidiFile
         {
             token.ThrowIfCancellationRequested();
             if (++totalEvents > MaximumEvents)
+            {
                 throw new InvalidDataException("MIDI event count exceeds the parsing limit.");
+            }
+
             var offset = cursor.Position;
             var delta = cursor.Vlq();
             tick = checked(tick + delta);
             var omitted = cursor.Peek() < 128;
             var status = omitted ? running : cursor.Byte();
             if (omitted && running == 0)
+            {
                 throw new InvalidDataException("MIDI running status has no preceding channel status.");
+            }
+
             var meta = -1;
             byte[] payload;
             if (status is >= 0x80 and <= 0xef)
@@ -159,7 +200,9 @@ public sealed class StandardMidiFile
                 var length = status >> 4 is 12 or 13 ? 1 : 2;
                 payload = cursor.Take(length).ToArray();
                 if (payload.Any(value => value >= 128))
+                {
                     throw new InvalidDataException("MIDI channel payload contains a status byte.");
+                }
             }
             else if (status is 0xf0 or 0xf7 or 0xff)
             {
@@ -167,27 +210,42 @@ public sealed class StandardMidiFile
                 if (status == 0xff)
                 {
                     meta = cursor.Byte();
-                    if (meta >= 128) throw new InvalidDataException("Invalid MIDI meta-event type.");
+                    if (meta >= 128)
+                    {
+                        throw new InvalidDataException("Invalid MIDI meta-event type.");
+                    }
                 }
 
                 payload = cursor.Take(cursor.Vlq()).ToArray();
                 if (meta == 0x2f)
                 {
                     if (payload.Length != 0 || !cursor.AtEnd)
+                    {
                         throw new InvalidDataException("MIDI end-of-track must be empty and last.");
+                    }
+
                     ended = true;
                 }
 
                 if (meta == 0x51 && (payload.Length < 3 || (payload[0] | payload[1] | payload[2]) == 0))
+                {
                     throw new InvalidDataException("MIDI tempo must contain a positive three-byte value.");
+                }
             }
-            else throw new InvalidDataException("Unsupported status in MIDI track.");
+            else
+            {
+                throw new InvalidDataException("Unsupported status in MIDI track.");
+            }
 
             events.Add(new Event(track, events.Count, offset, cursor.Position - offset, delta, tick,
                 status, meta, omitted, payload));
         }
 
-        if (!ended) throw new InvalidDataException("MIDI track lacks an end-of-track event.");
+        if (!ended)
+        {
+            throw new InvalidDataException("MIDI track lacks an end-of-track event.");
+        }
+
         return events;
     }
 
@@ -216,7 +274,10 @@ public sealed class StandardMidiFile
 
         public long FloorFrames(int sampleRate)
         {
-            if (sampleRate is < 1 or > 192000) throw new ArgumentOutOfRangeException(nameof(sampleRate));
+            if (sampleRate is < 1 or > 192000)
+            {
+                throw new ArgumentOutOfRangeException(nameof(sampleRate));
+            }
             // Split before multiplying: a valid 24-hour timeline need not have a
             // numerator small enough for direct numerator * sampleRate in Int64.
             return checked(Numerator / Denominator * sampleRate
@@ -227,7 +288,11 @@ public sealed class StandardMidiFile
         {
             var a = numerator;
             var b = denominator;
-            while (b != 0) (a, b) = (b, a % b);
+            while (b != 0)
+            {
+                (a, b) = (b, a % b);
+            }
+
             return new Time(numerator / a, denominator / a);
         }
     }
@@ -246,7 +311,11 @@ public sealed class StandardMidiFile
 
         public byte Peek()
         {
-            if (AtEnd) throw new InvalidDataException("Truncated MIDI event.");
+            if (AtEnd)
+            {
+                throw new InvalidDataException("Truncated MIDI event.");
+            }
+
             return _data[Position];
         }
 
@@ -268,7 +337,10 @@ public sealed class StandardMidiFile
         public ReadOnlySpan<byte> Take(int length)
         {
             if (length < 0 || length > _data.Length - Position)
+            {
                 throw new InvalidDataException("Truncated MIDI field or payload.");
+            }
+
             var span = _data.Slice(Position, length);
             Position += length;
             return span;
@@ -281,7 +353,10 @@ public sealed class StandardMidiFile
             {
                 var octet = Byte();
                 value = value * 128 + (octet & 127);
-                if (octet < 128) return value;
+                if (octet < 128)
+                {
+                    return value;
+                }
             }
 
             throw new InvalidDataException("MIDI variable-length quantity exceeds four bytes.");

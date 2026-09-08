@@ -22,12 +22,16 @@ internal static class DdmSkyClassifier
     internal static Result? Classify(DdmFile? objectBank, TrgFile? trg)
     {
         if (objectBank == null || trg == null)
+        {
             return null;
+        }
 
         var checksumRanks = PsxSkyDomeClassifier.CollectBackgroundRegistrations(
             trg, out var anchor);
         if (checksumRanks.Count == 0)
+        {
             return null;
+        }
 
         var byHash = DdmHashLookup.Build(objectBank);
         var objectIndices = new HashSet<int>();
@@ -35,16 +39,22 @@ internal static class DdmSkyClassifier
         foreach (var (checksum, rank) in checksumRanks)
         {
             if (!byHash.TryGetValue(checksum, out var candidates))
+            {
                 return null;
+            }
 
             var distinct = candidates.Distinct().ToArray();
             if (distinct.Length != 1)
+            {
                 return null;
+            }
 
             var objectIndex = distinct[0];
             objectIndices.Add(objectIndex);
             if (!layerOrder.TryGetValue(objectIndex, out var existing) || rank < existing)
+            {
                 layerOrder[objectIndex] = rank;
+            }
         }
 
         // TRG coordinates are serialized in whole engine units (the runtime

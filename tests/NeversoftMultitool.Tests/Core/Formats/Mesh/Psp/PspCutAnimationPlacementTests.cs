@@ -246,7 +246,7 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
                         ? null
                         : PspCutAnimationCatalog.DecodeGlobal(map, parentClip, parentRig!.Bones.Length);
                     var result = PspCutAnimationPlacement.Compose(source, rig, world!, clip.Segment,
-                        parentRig, parent, TestContext.Current.CancellationToken, true);
+                        parentRig, parent, true, TestContext.Current.CancellationToken);
                     Assert.Equal(source.BoneTracks.Length, result.BoneTracks.Length);
                     Assert.Equal(clip.Segment.EndTime - clip.Segment.StartTime, result.Duration);
                     var native = Assert.IsType<PspNativePoseAnimation>(result.NativePspPose);

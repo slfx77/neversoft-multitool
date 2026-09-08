@@ -99,7 +99,10 @@ public static class GbaLaterRailNetwork
     public static HandlerTable? TableFor(ReadOnlySpan<byte> rom)
     {
         if (rom.Length < GameCodeOffset + 4)
+        {
             return null;
+        }
+
         var code = Encoding.ASCII.GetString(rom.Slice(GameCodeOffset, 4));
         return Tables.FirstOrDefault(t => t.GameCode == code);
     }
@@ -129,10 +132,16 @@ public static class GbaLaterRailNetwork
     {
         var table = TableFor(rom);
         if (table == null || poolPointerAt < 0 || poolPointerAt + 4 > rom.Length)
+        {
             return null;
+        }
+
         var pool = ReadU32(rom, poolPointerAt);
         if (!IsRomPointer(rom, pool))
+        {
             return null;
+        }
+
         var poolOffset = (int)(pool - RomBase);
 
         var rails = new List<Rail>();
@@ -261,12 +270,36 @@ public static class GbaLaterRailNetwork
     {
         public RailKind Classify(uint snapHandler)
         {
-            if (snapHandler == Line) return RailKind.Line;
-            if (snapHandler == Arc) return RailKind.Arc;
-            if (snapHandler == GroundLine) return RailKind.GroundLine;
-            if (snapHandler == GatedLine) return RailKind.GatedLine;
-            if (snapHandler == Point && Point != 0) return RailKind.Point;
-            if (snapHandler == ArcVariant && ArcVariant != 0) return RailKind.ArcVariant;
+            if (snapHandler == Line)
+            {
+                return RailKind.Line;
+            }
+
+            if (snapHandler == Arc)
+            {
+                return RailKind.Arc;
+            }
+
+            if (snapHandler == GroundLine)
+            {
+                return RailKind.GroundLine;
+            }
+
+            if (snapHandler == GatedLine)
+            {
+                return RailKind.GatedLine;
+            }
+
+            if (snapHandler == Point && Point != 0)
+            {
+                return RailKind.Point;
+            }
+
+            if (snapHandler == ArcVariant && ArcVariant != 0)
+            {
+                return RailKind.ArcVariant;
+            }
+
             return RailKind.Unknown;
         }
     }

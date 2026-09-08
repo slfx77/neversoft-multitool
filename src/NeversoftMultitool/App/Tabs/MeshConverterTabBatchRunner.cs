@@ -94,7 +94,9 @@ internal sealed class MeshConverterTabBatchRunner(
                                 includeCollisionOverlay: includeCollisionOverlay,
                                 cancellationToken: token);
                             if (result.OutputPaths.Count == 0)
+                            {
                                 throw new InvalidOperationException("Mesh conversion produced no output.");
+                            }
 
                             Interlocked.Add(ref totalTriangles, result.Triangles);
                             Interlocked.Increment(ref totalConverted);
@@ -142,7 +144,9 @@ internal sealed class MeshConverterTabBatchRunner(
                 operation.TryApply(() =>
                 {
                     if (cancelledEntry != null)
+                    {
                         cancelledEntry.Status = ExtractionStatus.Pending;
+                    }
                 });
                 operation.SetStatus("Conversion cancelled");
                 return;
@@ -154,9 +158,14 @@ internal sealed class MeshConverterTabBatchRunner(
             var status = $"Converted {totalConverted}/{totalFiles} files " +
                          $"({totalTriangles:N0} triangles) in {stopwatch.Elapsed.TotalSeconds:F2}s";
             if (firstError != null)
+            {
                 status += $". First error: {firstError}";
+            }
+
             if (!operation.TrySetSuccessStatus(status))
+            {
                 operation.SetStatus("Conversion cancelled");
+            }
         }
         finally
         {
@@ -272,10 +281,20 @@ internal sealed class MeshConverterTabBatchRunner(
             }
 
             var status = $"Rendered {rendered} model(s) → {outputDir}";
-            if (skipped > 0) status += $", {skipped} skipped";
-            if (firstError != null) status += $". First error: {firstError}";
+            if (skipped > 0)
+            {
+                status += $", {skipped} skipped";
+            }
+
+            if (firstError != null)
+            {
+                status += $". First error: {firstError}";
+            }
+
             if (!operation.TrySetSuccessStatus(status))
+            {
                 operation.SetStatus("PNG render cancelled");
+            }
         }
         finally
         {
@@ -304,7 +323,9 @@ internal sealed class MeshConverterTabBatchRunner(
                 ? $"Rendered → {Path.GetFileName(outputs[0])}"
                 : $"Rendered {outputs.Count} views → {outputDir}";
             if (!operation.TrySetSuccessStatus(status))
+            {
                 operation.SetStatus("Render cancelled");
+            }
         }
         catch (OperationCanceledException)
         {
@@ -355,7 +376,9 @@ internal sealed class MeshConverterTabBatchRunner(
                     includeCollisionOverlay,
                     operation.Token);
                 if (glb == null || glb.Length == 0)
+                {
                     throw new InvalidOperationException("The selected mesh produced no geometry.");
+                }
 
                 return RenderGlbToPngs(
                     glb, outputDir, stem, size, azimuth, elevation, objectReview);
@@ -365,7 +388,9 @@ internal sealed class MeshConverterTabBatchRunner(
                 ? $"Rendered → {Path.GetFileName(outputs[0])}"
                 : $"Rendered {outputs.Count} views → {outputDir}";
             if (!operation.TrySetSuccessStatus(status))
+            {
                 operation.SetStatus("Render cancelled");
+            }
         }
         catch (OperationCanceledException)
         {
@@ -489,10 +514,20 @@ internal sealed class MeshConverterTabBatchRunner(
             }
 
             var status = $"Rendered {rendered} GIF(s) → {outputDir}";
-            if (skipped > 0) status += $", skipped {skipped} (no animation / no geometry)";
-            if (firstError != null) status += $". First error: {firstError}";
+            if (skipped > 0)
+            {
+                status += $", skipped {skipped} (no animation / no geometry)";
+            }
+
+            if (firstError != null)
+            {
+                status += $". First error: {firstError}";
+            }
+
             if (!operation.TrySetSuccessStatus(status))
+            {
                 operation.SetStatus("GIF render cancelled");
+            }
         }
         finally
         {
@@ -609,9 +644,17 @@ internal sealed class MeshConverterTabBatchRunner(
     {
         try
         {
-            if (glb.Length < 20) return false;
+            if (glb.Length < 20)
+            {
+                return false;
+            }
+
             var jsonLength = BitConverter.ToInt32(glb, 12);
-            if (jsonLength <= 0 || 20 + jsonLength > glb.Length) return false;
+            if (jsonLength <= 0 || 20 + jsonLength > glb.Length)
+            {
+                return false;
+            }
+
             var json = Encoding.UTF8.GetString(glb, 20, jsonLength);
             using var doc = JsonDocument.Parse(json.TrimEnd('\0', ' '));
             return doc.RootElement.TryGetProperty("animations", out var anims) &&

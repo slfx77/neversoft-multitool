@@ -35,7 +35,9 @@ internal sealed class AudioConverterTabConversionController : IDisposable
         ProgressBar conversionProgress)
     {
         if (_disposed || parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
+        {
             return;
+        }
 
         var previousCts = _cts;
         if (previousCts != null)
@@ -82,7 +84,10 @@ internal sealed class AudioConverterTabConversionController : IDisposable
                         Path.Combine(outputDir, outputStems[item.index] + ".json")
                     }).ToArray();
                 if (midiOutputs.Length > 0)
+                {
                     MidiAudio.Preflight(entries.Select(entry => entry.Source), midiOutputs, midiOptions, token);
+                }
+
                 var smafOutputs = entries.Select((entry, index) => (entry, index))
                     .Where(item => item.entry.AudioFormat == "SMAF")
                     .SelectMany(item => new[]
@@ -91,7 +96,10 @@ internal sealed class AudioConverterTabConversionController : IDisposable
                         Path.Combine(outputDir, outputStems[item.index] + ".json")
                     }).ToArray();
                 if (smafOutputs.Length > 0)
+                {
                     SmafAudio.Preflight(entries.Select(entry => entry.Source), smafOutputs, token);
+                }
+
                 NokiaOtaOutputProtection.Preflight(entries.Select(entry => entry.Source),
                     entries.Select((entry, index) => (entry, index)).Where(item => item.entry.AudioFormat == "OTA")
                         .Select(item => Path.Combine(outputDir, outputStems[item.index] + ".wav")), token);
@@ -102,7 +110,10 @@ internal sealed class AudioConverterTabConversionController : IDisposable
                     var entry = entries[entryIndex];
                     dispatcher.TryEnqueue(() =>
                     {
-                        if (IsCurrent(cts, token)) entry.Status = ExtractionStatus.Processing;
+                        if (IsCurrent(cts, token))
+                        {
+                            entry.Status = ExtractionStatus.Processing;
+                        }
                     });
 
                     try
@@ -112,15 +123,19 @@ internal sealed class AudioConverterTabConversionController : IDisposable
                             outputDir,
                             vabSampleRate,
                             outputStems[entryIndex],
-                            token,
-                            midiOptions);
+                            midiOptions,
+                            token);
                         token.ThrowIfCancellationRequested();
 
                         var processed = Interlocked.Increment(ref filesProcessed);
                         scope.Report(processed, totalFiles);
                         dispatcher.TryEnqueue(() =>
                         {
-                            if (!IsCurrent(cts, token)) return;
+                            if (!IsCurrent(cts, token))
+                            {
+                                return;
+                            }
+
                             entry.SampleCount = result.SamplesWritten;
                             entry.Details = result.ErrorMessage ?? result.Notice;
                             entry.Status = result.Skipped ? ExtractionStatus.Skipped
@@ -138,7 +153,11 @@ internal sealed class AudioConverterTabConversionController : IDisposable
                         scope.Report(processed, totalFiles);
                         dispatcher.TryEnqueue(() =>
                         {
-                            if (!IsCurrent(cts, token)) return;
+                            if (!IsCurrent(cts, token))
+                            {
+                                return;
+                            }
+
                             entry.Details = ex.Message;
                             entry.Status = ExtractionStatus.Error;
                             conversionProgress.Value = (double)processed / totalFiles * 100;
@@ -148,7 +167,11 @@ internal sealed class AudioConverterTabConversionController : IDisposable
             }, token);
 
             stopwatch.Stop();
-            if (!IsCurrent(cts, token)) return;
+            if (!IsCurrent(cts, token))
+            {
+                return;
+            }
+
             conversionProgress.Value = 100;
             MainWindow.Instance?.SetStatus(
                 $"Converted {filesProcessed} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
@@ -156,11 +179,17 @@ internal sealed class AudioConverterTabConversionController : IDisposable
         catch (OperationCanceledException)
         {
             if (!_disposed && ReferenceEquals(_currentJob, cts))
+            {
                 MainWindow.Instance?.SetStatus("Conversion cancelled; completed outputs were retained.");
+            }
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            if (!IsCurrent(cts, token)) return;
+            if (!IsCurrent(cts, token))
+            {
+                return;
+            }
+
             foreach (var entry in entries)
             {
                 entry.Details = ex.Message;

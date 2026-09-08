@@ -25,13 +25,21 @@ internal static class NdsEntityPlacer
         CancellationToken cancellationToken)
     {
         if (!naming.Sets.TryGetValue(levelIdA, out var levelName))
+        {
             return 0;
+        }
+
         var dataName = NdsLevelEntities.DataFileFor(levelName);
         if (dataName == null)
+        {
             return 0;
+        }
+
         var dataEntry = container.FindByPath(dataName);
         if (dataEntry == null)
+        {
             return 0;
+        }
 
         byte[] data;
         try
@@ -45,7 +53,9 @@ internal static class NdsEntityPlacer
 
         var placements = NdsLevelEntities.Parse(data, naming.Sets.Keys.ToHashSet());
         if (placements.Count == 0)
+        {
             return 0;
+        }
 
         var placed = 0;
         var cache = new Dictionary<uint, (ArchiveEntry Entry, byte[] Data, NdsGeometryFile File)?>();
@@ -53,9 +63,14 @@ internal static class NdsEntityPlacer
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!cache.TryGetValue(placement.SetId, out var model))
+            {
                 cache[placement.SetId] = model = Load(container, placement.SetId);
+            }
+
             if (model == null)
+            {
                 continue;
+            }
 
             var (entry, bytes, geometry) = model.Value;
             var groups = NdsGxInterpreter.Run(bytes, geometry);
@@ -70,6 +85,7 @@ internal static class NdsEntityPlacer
             var offset = new Vector3(
                 placement.Position.X, placement.Position.Z, -placement.Position.Y);
             for (var m = before; m < document.Meshes.Count; m++)
+            {
                 foreach (var primitive in document.Meshes[m].Primitives)
                 {
                     for (var v = 0; v < primitive.Vertices.Length; v++)
@@ -80,6 +96,7 @@ internal static class NdsEntityPlacer
                         };
                     }
                 }
+            }
 
             placed++;
         }
@@ -93,7 +110,9 @@ internal static class NdsEntityPlacer
         // A gameplay entity is its own one-piece set, keyed by the same id twice.
         var entry = container.FindByPath(NdsModelSet.GeometryName(idA, idA)[2..]);
         if (entry == null)
+        {
             return null;
+        }
 
         try
         {

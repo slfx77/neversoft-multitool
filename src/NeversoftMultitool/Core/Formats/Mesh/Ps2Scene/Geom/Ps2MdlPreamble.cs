@@ -29,7 +29,9 @@ public static class Ps2MdlPreamble
     public static Preamble? TryParse(byte[] data, int vifStart)
     {
         if (data.Length == 0 || vifStart < 0 || vifStart > data.Length)
+        {
             return null;
+        }
 
         var records = ParsePreambleRecords(data);
         var (sentinelStart, sentinelEnd) = FindSentinel(data, Math.Min(vifStart, MaxSentinelScan));
@@ -83,24 +85,34 @@ public static class Ps2MdlPreamble
         for (var i = 0; i + 4 <= data.Length; i += 4)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(i)) != PreambleRecordSig)
+            {
                 continue;
+            }
+
             firstSig = i;
             break;
         }
 
         if (firstSig < PreambleRecordSigOffset)
+        {
             return records;
+        }
 
         var recStart = firstSig - PreambleRecordSigOffset;
         while (recStart >= 0 && recStart + PreambleRecordStride <= data.Length)
         {
             var sigAt = recStart + PreambleRecordSigOffset;
             if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(sigAt)) != PreambleRecordSig)
+            {
                 break;
+            }
 
             var record = ReadPreambleRecord(data, recStart);
             if (record != null)
+            {
                 records[recStart] = record;
+            }
+
             recStart += PreambleRecordStride;
         }
 
@@ -128,7 +140,9 @@ public static class Ps2MdlPreamble
 
         var mag = MathF.Sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
         if (!float.IsFinite(mag))
+        {
             return null;
+        }
 
         var rotation = mag > 0f
             ? new Quaternion(qx / mag, qy / mag, qz / mag, qw / mag)
@@ -138,7 +152,9 @@ public static class Ps2MdlPreamble
         var sy = BinaryPrimitives.ReadSingleLittleEndian(span[0x34..]);
         var sz = BinaryPrimitives.ReadSingleLittleEndian(span[0x38..]);
         if (!float.IsFinite(sx) || !float.IsFinite(sy) || !float.IsFinite(sz))
+        {
             return null;
+        }
 
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(span[0x3C..]);
         var field40 = BinaryPrimitives.ReadUInt32LittleEndian(span[0x40..]);
@@ -168,7 +184,9 @@ public static class Ps2MdlPreamble
         bones = Array.Empty<MdlBone>();
 
         if (sentinelEnd + BoneHeaderSize > data.Length)
+        {
             return false;
+        }
 
         var span = data.AsSpan(sentinelEnd);
         totalSize = BinaryPrimitives.ReadUInt32LittleEndian(span);
@@ -177,16 +195,26 @@ public static class Ps2MdlPreamble
         var boneCount2 = BinaryPrimitives.ReadUInt32LittleEndian(span[12..]);
 
         if (boneCount != boneCount2)
+        {
             return false;
+        }
+
         if (boneCount == 0 || boneCount > 256)
+        {
             return false;
+        }
+
         if (totalSize != BoneHeaderSize + boneCount * BoneRecordSize)
+        {
             return false;
+        }
 
         var boneStart = sentinelEnd + BoneHeaderSize;
         var byteCount = checked((int)(boneCount * BoneRecordSize));
         if (boneStart + byteCount > data.Length)
+        {
             return false;
+        }
 
         bones = new MdlBone[boneCount];
         for (var i = 0; i < boneCount; i++)
@@ -203,23 +231,31 @@ public static class Ps2MdlPreamble
         for (var markerOffset = sentinelStart - 12; markerOffset >= 4; markerOffset -= 4)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(markerOffset)) != ObjectTrailerMarker)
+            {
                 continue;
+            }
 
             var headerOffset = markerOffset - 4;
             var prefixZero = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(headerOffset));
             var count = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(markerOffset + 4));
             var rawPointer = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(markerOffset + 8));
             if (prefixZero != 0 || count == 0 || count > 2048)
+            {
                 continue;
+            }
 
             var indicesStart = markerOffset + 12;
             var indicesByteCount = checked((int)count * sizeof(uint));
             if (indicesStart + indicesByteCount != sentinelStart || indicesStart + indicesByteCount > data.Length)
+            {
                 continue;
+            }
 
             var indices = new uint[count];
             for (var i = 0; i < count; i++)
+            {
                 indices[i] = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(indicesStart + i * sizeof(uint)));
+            }
 
             return new ObjectTrailer
             {
@@ -244,7 +280,9 @@ public static class Ps2MdlPreamble
         for (var i = 0; i < limit - 3 && i < data.Length - 3; i += 4)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(i)) != CdcdSentinel)
+            {
                 continue;
+            }
 
             var end = i + sizeof(uint);
             while (end + sizeof(uint) <= data.Length && end < limit &&

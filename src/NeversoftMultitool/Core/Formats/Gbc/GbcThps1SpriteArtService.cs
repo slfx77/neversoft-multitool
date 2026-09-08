@@ -42,8 +42,10 @@ public sealed class GbcThps1SpriteArtService
         _ordinal = ordinal;
         var bindings = new List<Binding>(1456);
         for (var slot = 0; slot < 4; slot++)
-        for (var mode = 0; mode < 4; mode++)
-            foreach (var art in catalog.Contexts[mode].ArtTable.Records)
+        {
+            for (var mode = 0; mode < 4; mode++)
+            {
+                foreach (var art in catalog.Contexts[mode].ArtTable.Records)
             {
                 var destination = (ushort)(0x8000 + slot * 192);
                 var packet = new Packet(art.StoredSource.Bank, art.StoredSource.Bytes, destination,
@@ -51,8 +53,14 @@ public sealed class GbcThps1SpriteArtService
                 bindings.Add(new Binding(bindings.Count, slot, mode, art.Index, OwnerAddresses[slot], destination,
                     art.StoredSource, packet.DescriptorHex));
             }
+            }
+        }
 
-        if (bindings.Count != 1456) throw new InvalidDataException("THPS1 artwork source census differs");
+        if (bindings.Count != 1456)
+        {
+            throw new InvalidDataException("THPS1 artwork source census differs");
+        }
+
         Bindings = bindings.AsReadOnly();
         _candidates = bindings.GroupBy(value => value.DescriptorHex).ToDictionary(value => value.Key,
             value => (IReadOnlyList<int>)Array.AsReadOnly(value.Select(binding => binding.Index).ToArray()));
@@ -113,7 +121,11 @@ public sealed class GbcThps1SpriteArtService
     /// <summary>Inspects raw payload bytes without claiming that they are active queued work.</summary>
     public PacketIdentity InspectRawPayload(int payloadIndex)
     {
-        if (payloadIndex is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(payloadIndex));
+        if (payloadIndex is < 0 or > 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(payloadIndex));
+        }
+
         return Identify(ReadPacket(_state, 0xC047 + payloadIndex * 7), _queued[payloadIndex]);
     }
 
@@ -128,14 +140,21 @@ public sealed class GbcThps1SpriteArtService
     {
         ArgumentNullException.ThrowIfNull(binding);
         if ((uint)binding.Index >= Bindings.Count || Bindings[binding.Index] != binding)
+        {
             throw new ArgumentException("Artwork binding does not belong to this source catalog", nameof(binding));
+        }
+
         return _catalog.ReadSource(binding.Source);
     }
 
     public OperationResult RequestArt(int slot, byte frame, ExecutionBounds? bounds = null,
         CancellationToken token = default)
     {
-        if (slot is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(slot));
+        if (slot is < 0 or > 3)
+        {
+            throw new ArgumentOutOfRangeException(nameof(slot));
+        }
+
         var work = Begin(bounds, token);
         var at = 0xC433 + slot * 4;
         var changed = work.Read(at + 1) != frame;
@@ -155,13 +174,24 @@ public sealed class GbcThps1SpriteArtService
         for (var slot = 0; slot < 4; slot++)
         {
             var at = 0xC433 + slot * 4;
-            if ((work.Read(at) & 1) == 0) continue;
+            if ((work.Read(at) & 1) == 0)
+            {
+                continue;
+            }
+
             pending = true;
-            if ((work.Read(0xC041) | work.Read(0xC057) | work.Read(0xC078) | work.Read(0xC02F)) != 0) continue;
+            if ((work.Read(0xC041) | work.Read(0xC057) | work.Read(0xC078) | work.Read(0xC02F)) != 0)
+            {
+                continue;
+            }
+
             var mode = work.Read(at + 2);
             var frame = work.Read(at + 1);
             if (mode > 3 || frame >= (mode < 2 ? 54 : 128))
+            {
                 throw new InvalidDataException("Eligible THPS1 artwork request has no source-owned mode/frame");
+            }
+
             var binding = Bindings[slot * 364 + mode switch { 0 => 0, 1 => 54, 2 => 108, _ => 236 } + frame];
             var packet = Convert.FromHexString(binding.DescriptorHex);
             work.Write(0x28D6, 0xFFFA, (byte)slot);
@@ -177,7 +207,11 @@ public sealed class GbcThps1SpriteArtService
             work.Write(0x08CC, 0xC041, 1);
             work.Write(0x08CE, 0xC042, 0);
             work.Write(0x08D2, 0xC043, 0);
-            for (var i = 0; i < packet.Length; i++) work.Write(0x0891, 0xC047 + i, packet[i]);
+            for (var i = 0; i < packet.Length; i++)
+            {
+                work.Write(0x0891, 0xC047 + i, packet[i]);
+            }
+
             work.Write(0x298A, binding.AppliedFrameAddress, frame);
             work.Applied[slot] = binding;
             work.Queued[0] = binding;
@@ -192,16 +226,26 @@ public sealed class GbcThps1SpriteArtService
     public OperationResult PrepareTransfer(ExecutionBounds? bounds = null, CancellationToken token = default)
     {
         var work = Begin(bounds, token);
-        if (work.Read(0xC02F) != 0) throw Boundary("higher-priority queued graphics work");
+        if (work.Read(0xC02F) != 0)
+        {
+            throw Boundary("higher-priority queued graphics work");
+        }
+
         if (work.Read(0xC041) == 0)
         {
             if ((work.Read(0xC057) | work.Read(0xC072) | work.Read(0xC079)) != 0)
+            {
                 throw Boundary("another graphics queue");
+            }
+
             return Complete(work, "idle", token);
         }
 
         if (work.Read(0xC041) != 1 || work.Read(0xC042) != 0 || work.Read(0xC043) > 1)
+        {
             throw Boundary("indexed or continuation graphics work");
+        }
+
         var payload = work.Read(0xC043);
         var identity = Identify(ReadPacket(work.Bytes, 0xC047 + payload * 7), work.Queued[payload]);
         RequireOwned(identity);
@@ -224,7 +268,10 @@ public sealed class GbcThps1SpriteArtService
             work.Write(0x0902, 0xC042, work.Read(0xC045));
             work.Write(0x0903, 0xC041, 1);
         }
-        else work.Write(0x0909, 0xC041, 0);
+        else
+        {
+            work.Write(0x0909, 0xC041, 0);
+        }
 
         work.Prepared = identity.AcceptedBinding;
         work.Queued[payload] = null;
@@ -236,18 +283,37 @@ public sealed class GbcThps1SpriteArtService
     public OperationResult SubmitTransfer(ExecutionBounds? bounds = null, CancellationToken token = default)
     {
         var work = Begin(bounds, token);
-        if (work.Read(0xC02B) != 0x11) throw Boundary("non-CGB hardware mode");
+        if (work.Read(0xC02B) != 0x11)
+        {
+            throw Boundary("non-CGB hardware mode");
+        }
+
         var flags = work.Read(0xC078);
-        if ((flags & 3) != 0) throw Boundary("higher-priority map work");
+        if ((flags & 3) != 0)
+        {
+            throw Boundary("higher-priority map work");
+        }
+
         if ((flags & 4) != 0)
         {
-            if ((flags & 64) != 0) throw Boundary("DMA with an external background palette");
-            if (work.Bytes[174] != 0) throw Boundary("art submission outside the proven bank-0 VRAM profile");
+            if ((flags & 64) != 0)
+            {
+                throw Boundary("DMA with an external background palette");
+            }
+
+            if (work.Bytes[174] != 0)
+            {
+                throw Boundary("art submission outside the proven bank-0 VRAM profile");
+            }
+
             var identity = Identify(ReadPrepared(work.Bytes), work.Prepared);
             RequireOwned(identity);
             var packet = identity.Packet;
             if (packet.Bytes > work.Bounds.MaxTransferBytes)
+            {
                 throw new InvalidDataException("THPS1 artwork transfer exceeds its byte budget");
+            }
+
             var bytes = ReadSource(Bindings[identity.CandidateBindingIndices[0]]);
             work.SourceBytes = bytes.Length;
             var control = (byte)(packet.Bytes / 16 - 1);
@@ -266,21 +332,37 @@ public sealed class GbcThps1SpriteArtService
             return Complete(work, "submitted", token);
         }
 
-        if ((flags & 0x38) != 0) throw Boundary("other pending graphics work");
+        if ((flags & 0x38) != 0)
+        {
+            throw Boundary("other pending graphics work");
+        }
+
         var paletteFlags = work.Read(0xC10C);
         if ((paletteFlags & 4) != 0)
         {
             var slot = work.Read(0xC10D);
-            if (slot > 7) throw Boundary("OBJ palette slot outside the retained eight palettes");
+            if (slot > 7)
+            {
+                throw Boundary("OBJ palette slot outside the retained eight palettes");
+            }
+
             var bytes = work.Bytes.AsSpan(NativeIndex(0xC158) + slot * 8, 8).ToArray();
             work.Io(0x05EA, 0xFF6A, (byte)(0x80 + slot * 8));
-            foreach (var value in bytes) work.Io(0x05F4, 0xFF6B, value);
+            foreach (var value in bytes)
+            {
+                work.Io(0x05F4, 0xFF6B, value);
+            }
+
             work.Write(0x05C3, 0xC10C, (byte)(paletteFlags & ~4));
             work.Palette = new PaletteSubmission(slot, bytes);
             return Complete(work, "paletteSubmitted", token);
         }
 
-        if ((paletteFlags & 3) != 0) throw Boundary("full palette submission");
+        if ((paletteFlags & 3) != 0)
+        {
+            throw Boundary("full palette submission");
+        }
+
         return Complete(work, "idle", token);
     }
 
@@ -288,7 +370,10 @@ public sealed class GbcThps1SpriteArtService
         CancellationToken token = default)
     {
         if (vram.Length != VramBytes)
+        {
             throw new ArgumentException("Materialization requires both complete 8 KiB VRAM banks", nameof(vram));
+        }
+
         return MaterializeVram(new VramSnapshot(vram.ToArray(), []), transfers, token);
     }
 
@@ -306,10 +391,16 @@ public sealed class GbcThps1SpriteArtService
             token.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(transfer);
             if (++count > 4096)
+            {
                 throw new InvalidDataException("THPS1 materialization exceeds its ordered transfer bound");
+            }
+
             var start = transfer.VramBank * 8192 + transfer.DestinationAddress - 0x8000;
             if (start < 0 || transfer.Bytes > bytes.Length - start)
+            {
                 throw new InvalidDataException("THPS1 upload exceeds VRAM");
+            }
+
             transfer.CopyBytes().CopyTo(bytes, start);
             complete.RemoveAll(old => old.VramBank == transfer.VramBank
                                       && old.DestinationAddress < transfer.DestinationAddress + transfer.Bytes
@@ -325,7 +416,10 @@ public sealed class GbcThps1SpriteArtService
     {
         ArgumentNullException.ThrowIfNull(submission);
         if (palettes.Length != 64)
+        {
             throw new ArgumentException("OBJ palette materialization requires 64 bytes", nameof(palettes));
+        }
+
         var bytes = palettes.ToArray();
         submission.CopyBytes().CopyTo(bytes, submission.Slot * 8);
         return bytes;
@@ -340,7 +434,10 @@ public sealed class GbcThps1SpriteArtService
 
     private static void RequireOwned(PacketIdentity identity)
     {
-        if (identity.CandidateBindingIndices.Count == 0) throw Boundary("raw packet outside source-owned artwork");
+        if (identity.CandidateBindingIndices.Count == 0)
+        {
+            throw Boundary("raw packet outside source-owned artwork");
+        }
     }
 
     private static Packet ReadPacket(byte[] bytes, int address)
@@ -361,8 +458,15 @@ public sealed class GbcThps1SpriteArtService
         token.ThrowIfCancellationRequested();
         bounds ??= new ExecutionBounds();
         if (bounds.MaxTransferBytes is < 0 or > 256 || bounds.MaxWrites is < 1 or > 64)
+        {
             throw new ArgumentOutOfRangeException(nameof(bounds));
-        if (_ordinal == ulong.MaxValue) throw new InvalidDataException("THPS1 artwork operation ordinal overflow");
+        }
+
+        if (_ordinal == ulong.MaxValue)
+        {
+            throw new InvalidDataException("THPS1 artwork operation ordinal overflow");
+        }
+
         return new Work(_state, _applied, _queued, _prepared, _submitted, bounds);
     }
 
@@ -383,7 +487,10 @@ public sealed class GbcThps1SpriteArtService
     private static byte[] CopyState(ReadOnlySpan<byte> state)
     {
         if (state.Length != NativeControlBytes)
+        {
             throw new ArgumentException("THPS1 artwork state requires all 175 native bytes", nameof(state));
+        }
+
         return state.ToArray();
     }
 
@@ -627,7 +734,9 @@ public sealed class GbcThps1SpriteArtService
         private void CheckWrite()
         {
             if (NativeWrites.Count + RegisterWrites.Count >= Bounds.MaxWrites)
+            {
                 throw new InvalidDataException("THPS1 artwork operation exceeds its native-write budget");
+            }
         }
     }
 }

@@ -146,7 +146,9 @@ internal static class SfxCueResolver
         foreach (var value in data)
         {
             if (value != 0)
+            {
                 return true;
+            }
         }
 
         return false;
@@ -216,7 +218,9 @@ internal static class SfxCueResolver
 
             var vagIndex = BinaryPrimitives.ReadInt16LittleEndian(vab.AsSpan(toneAttr + VabToneVagOffset, 2));
             if (vagIndex < 1 || vagIndex > vagCount || !samplesByIndex.TryGetValue(vagIndex, out var sample))
+            {
                 continue;
+            }
 
             var sampleRate = EstimateCueSampleRate(
                 cue.Note, vab[toneAttr + VabToneCenterOffset], vab[toneAttr + VabToneShiftOffset]);
@@ -239,14 +243,18 @@ internal static class SfxCueResolver
         mappings = [];
 
         if (cues.Any(static cue => cue.Category != 0))
+        {
             return false;
+        }
 
         var samplesByIndex = bankSource.Samples.ToDictionary(static sample => sample.ExternalIndex);
         var result = new List<SfxCueMapping>(cues.Count);
         foreach (var cue in cues)
         {
             if (!samplesByIndex.TryGetValue(cue.Program, out var sample))
+            {
                 return false;
+            }
 
             result.Add(new SfxCueMapping(cue.CueIndex, cue, sample, bankSource.BankFormat));
         }

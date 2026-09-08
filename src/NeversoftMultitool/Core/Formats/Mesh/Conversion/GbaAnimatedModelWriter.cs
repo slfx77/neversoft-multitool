@@ -47,11 +47,15 @@ internal static class GbaAnimatedModelWriter
         var rom = native.Rom;
         var model = GbaSkaterModel.TryLocate(rom);
         if (model == null)
+        {
             return false;
+        }
 
         var clips = GbaSkaterModel.ReadClips(rom, model);
         if (clipIndex < 0 || clipIndex >= clips.Count || clips[clipIndex].TickCount == 0)
+        {
             return false;
+        }
 
         var ticks = GbaSkaterModel.ClipFrames(rom, model, clips[clipIndex]);
         var basePose = PoseOf(rom, model, 0);
@@ -69,7 +73,10 @@ internal static class GbaAnimatedModelWriter
         {
             var delta = Subtract(PoseOf(rom, model, frame), basePose);
             if (delta.All(static d => d == Vector3.Zero))
+            {
                 continue; // this frame IS the base pose
+            }
+
             var key = PoseKey(delta);
             if (!targetOfPose.TryGetValue(key, out var target))
             {
@@ -91,7 +98,9 @@ internal static class GbaAnimatedModelWriter
         // A clip that never leaves the base pose has no motion to express: the
         // document is the static model in that pose, with no animation.
         if (frames.Count == 0)
+        {
             return true;
+        }
 
         // One target fully applied per tick (weights all zero shows the base):
         // the engine draws a discrete pose per tick, and interpolating between
@@ -102,7 +111,9 @@ internal static class GbaAnimatedModelWriter
         {
             times[tick] = tick / TicksPerSecond;
             if (targetOfFrame.TryGetValue(ticks[tick], out var target))
+            {
                 weights[tick * frames.Count + target] = 1f;
+            }
         }
 
         document.Animations.Add(new ModelAnimation
@@ -137,7 +148,10 @@ internal static class GbaAnimatedModelWriter
         var verts = GbaSkaterModel.ReadFrameVertices(rom, model, frame);
         var pose = new List<Vector3>(model.VertCounts.Sum(count => count));
         for (var sub = 0; sub < GbaSkaterModel.SubObjectCount; sub++)
+        {
             pose.AddRange(verts[sub].Select(GbaModelGeometryWriter.ToGlb));
+        }
+
         return [.. pose];
     }
 
@@ -154,7 +168,10 @@ internal static class GbaAnimatedModelWriter
     {
         var delta = new Vector3[pose.Length];
         for (var i = 0; i < pose.Length; i++)
+        {
             delta[i] = pose[i] - basePose[i];
+        }
+
         return delta;
     }
 }

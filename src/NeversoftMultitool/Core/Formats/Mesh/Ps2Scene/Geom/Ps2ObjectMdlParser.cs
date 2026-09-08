@@ -34,7 +34,9 @@ internal static class Ps2ObjectMdlParser
             var signatureBatchRanges =
                 Ps2GeomMdlBatchScanner.FindRepeatedBatchSignatureRanges(data, vifStart, data.Length);
             if (signatureBatchRanges.Count >= 8 && signatureBatchRanges.Count > batchRanges.Count)
+            {
                 batchRanges = signatureBatchRanges;
+            }
         }
 
         var placements = Ps2MdlPlacementResolver.ResolveObjectPlacements(preamble, batchRanges);
@@ -58,7 +60,10 @@ internal static class Ps2ObjectMdlParser
 
             var batchVerts = Ps2GeomVifVertexDecoder.ExtractVerticesFromVif(data, batchStart, batchEnd, currentCenter);
             if (placements.TryGetValue(batchIndex, out var placement))
+            {
                 batchVerts = Ps2MdlPlacementResolver.ApplyPlacement(batchVerts, placement);
+            }
+
             if (batchVerts.Length == 0)
             {
                 rejectionLogger?.Invoke(Ps2GeomFile.MakeRejection(
@@ -90,11 +95,16 @@ internal static class Ps2ObjectMdlParser
         {
             var nodeOffset = stack.Pop();
             if (nodeOffset == -1 || !visited.Add(nodeOffset))
+            {
                 continue;
+            }
 
             var abs64 = (long)baseOffset + nodeOffset;
             if (abs64 < 0 || abs64 > data.Length - 80L)
+            {
                 continue;
+            }
+
             var abs = (int)abs64;
 
             var span = data.AsSpan(abs);
@@ -148,11 +158,19 @@ internal static class Ps2ObjectMdlParser
             }
 
             if (nextLod != -1)
+            {
                 stack.Push(nextLod);
+            }
+
             if (sibling != -1)
+            {
                 stack.Push(sibling);
+            }
+
             if (!isLeaf && u1 != -1)
+            {
                 stack.Push(u1);
+            }
         }
     }
 }

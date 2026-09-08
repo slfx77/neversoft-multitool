@@ -15,7 +15,9 @@ internal static class SkaPlatformParser
         const int platformHeaderOffset = 12;
         const int platformHeaderSize = 16;
         if (data.Length < platformHeaderOffset + platformHeaderSize)
+        {
             throw new InvalidDataException("SKA platform: header is truncated");
+        }
 
         var off = platformHeaderOffset;
         // BonedAnim.cpp's is_hires() is driven by CAMERA/OBJECT data. Bit 22
@@ -28,7 +30,9 @@ internal static class SkaPlatformParser
         var numTKeys = BitConverter.ToUInt32(data[(off + 8)..]);
         var numCustomKeys = BitConverter.ToUInt32(data[(off + 12)..]);
         if (numBonesRaw > int.MaxValue || numQKeys > int.MaxValue || numTKeys > int.MaxValue)
+        {
             throw new InvalidDataException("SKA platform: a header count is out of range");
+        }
 
         var numBones = (int)numBonesRaw;
         off += platformHeaderSize;
@@ -38,7 +42,9 @@ internal static class SkaPlatformParser
         {
             var boneNamesEnd = off + 4L * numBones;
             if (boneNamesEnd > data.Length)
+            {
                 throw new InvalidDataException("SKA platform: OBJECTANIMDATA bone-name table overruns file");
+            }
 
             boneNames = new uint[numBones];
             for (var i = 0; i < numBones; i++)
@@ -51,24 +57,33 @@ internal static class SkaPlatformParser
         if ((flags & SkaFile.FlagPartialAnim) != 0)
         {
             if (off > data.Length - 4)
+            {
                 throw new InvalidDataException("SKA platform: PARTIALANIM header overruns file");
+            }
 
             var originalBones = BitConverter.ToUInt32(data[off..]);
             if (originalBones == 0)
+            {
                 throw new InvalidDataException("SKA platform: PARTIALANIM original bone count is zero");
+            }
 
             off += 4;
             var numMasks = ((long)originalBones + 31) / 32;
             var masksEnd = off + numMasks * 4;
             if (masksEnd > data.Length)
+            {
                 throw new InvalidDataException("SKA platform: PARTIALANIM mask overruns file");
+            }
+
             off = (int)masksEnd;
         }
 
         var countBytesPerBone = hasWideFramePointers ? 4 : 2;
         var countTableEnd = off + (long)numBones * countBytesPerBone;
         if (countTableEnd > data.Length)
+        {
             throw new InvalidDataException("SKA platform: per-bone Q/T count table overruns file");
+        }
 
         var perBoneQCount = new int[numBones];
         var perBoneTCount = new int[numBones];
@@ -81,7 +96,10 @@ internal static class SkaPlatformParser
                 perBoneQCount[i] = BitConverter.ToInt16(data[off..]);
                 perBoneTCount[i] = BitConverter.ToInt16(data[(off + 2)..]);
                 if (perBoneQCount[i] < 0 || perBoneTCount[i] < 0)
+                {
                     throw new InvalidDataException($"SKA platform: bone {i} has a negative Q/T key count");
+                }
+
                 qCountTotal += perBoneQCount[i];
                 tCountTotal += perBoneTCount[i];
                 off += 4;
@@ -136,7 +154,9 @@ internal static class SkaPlatformParser
         {
             var keyDataStart = candidates[i];
             if (i > 0 && keyDataStart == candidates[0])
+            {
                 continue;
+            }
 
             try
             {
@@ -153,7 +173,9 @@ internal static class SkaPlatformParser
         }
 
         if (alignedOff == off && firstError != null)
+        {
             throw firstError;
+        }
 
         throw new InvalidDataException(
             $"SKA platform: no exact key-stream layout was valid ({firstError?.Message ?? "unknown error"})",
@@ -246,7 +268,9 @@ internal static class SkaPlatformParser
             {
                 var timestamp = BitConverter.ToInt16(data[tOff..]);
                 if (timestamp < 0)
+                {
                     throw new InvalidDataException($"SKA platform: bone {bone} T key {k} has a negative timestamp");
+                }
 
                 float tx;
                 float ty;
@@ -271,7 +295,11 @@ internal static class SkaPlatformParser
                 }
 
                 transKeys[k] = new SkaTranslationKey(timestamp / 60f, new Vector3(tx, ty, tz));
-                if (sourceTTicks != null) sourceTTicks[k] = timestamp;
+                if (sourceTTicks != null)
+                {
+                    sourceTTicks[k] = timestamp;
+                }
+
                 tOff += keySize;
             }
 
@@ -289,7 +317,9 @@ internal static class SkaPlatformParser
         }
 
         if (requireExactContainer && (qOff != qDataEnd || tOff != streamsEnd))
+        {
             throw new InvalidDataException("SKA platform: per-bone counts did not consume the declared Q/T streams");
+        }
 
         var customKeys = ParseCustomTail(
             data, checked((int)streamsEnd), numCustomKeys, requireExactContainer);
@@ -317,11 +347,16 @@ internal static class SkaPlatformParser
         {
             var aligned = Align4(streamEnd);
             if (aligned == streamEnd || aligned > data.Length)
+            {
                 throw;
+            }
+
             for (var i = streamEnd; i < aligned; i++)
             {
                 if (data[i] != 0)
+                {
                     throw;
+                }
             }
 
             try

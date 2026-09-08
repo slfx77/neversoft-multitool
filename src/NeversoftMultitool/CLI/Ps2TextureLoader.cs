@@ -28,7 +28,10 @@ internal static class Ps2TextureLoader
         {
             var texFiles = GetTexFiles(texPath);
             foreach (var tf in texFiles)
+            {
                 ParseTexIntoCache(tf, cache, parsedFiles, verbose);
+            }
+
             return cache;
         }
 
@@ -38,7 +41,9 @@ internal static class Ps2TextureLoader
             var texFiles = CompanionSearch.FindAllByExtension(
                 commonRoot, [".tex.ps2", ".tex", ".img.ps2", ".stex"]);
             foreach (var tf in texFiles)
+            {
                 ParseTexIntoCache(tf, cache, parsedFiles, verbose);
+            }
         }
 
         return cache;
@@ -51,22 +56,33 @@ internal static class Ps2TextureLoader
     public static Dictionary<uint, Ps2Texture>? TryLoadCompanionTex(string inputFile, string stem)
     {
         var dir = Path.GetDirectoryName(inputFile);
-        if (dir == null) return null;
+        if (dir == null)
+        {
+            return null;
+        }
 
         var texFile = CompanionSearch.FindCompanion(
             dir, stem, [".tex.ps2", ".tex", ".img.ps2", ".stex"], ["TEX", "Textures", "IMG"]);
-        if (texFile == null) return null;
+        if (texFile == null)
+        {
+            return null;
+        }
 
         try
         {
             var result = ParseTextureFile(texFile);
-            if (!result.Success) return null;
+            if (!result.Success)
+            {
+                return null;
+            }
 
             var cache = new Dictionary<uint, Ps2Texture>();
             foreach (var tex in result.Textures)
             {
                 if (tex.Pixels != null)
+                {
                     cache.TryAdd(tex.Checksum, tex);
+                }
             }
 
             return cache;
@@ -90,7 +106,10 @@ internal static class Ps2TextureLoader
         if (texPath != null)
         {
             foreach (var tf in GetTexFiles(texPath))
+            {
                 MergeTex0Mapping(tf, mapping, parsedFiles, verbose);
+            }
+
             return mapping;
         }
 
@@ -100,7 +119,9 @@ internal static class Ps2TextureLoader
             var texFiles = CompanionSearch.FindAllByExtension(
                 commonRoot, [".tex.ps2", ".tex", ".img.ps2", ".stex"]);
             foreach (var tf in texFiles)
+            {
                 MergeTex0Mapping(tf, mapping, parsedFiles, verbose);
+            }
         }
 
         return mapping;
@@ -109,17 +130,25 @@ internal static class Ps2TextureLoader
     public static void ParseTexIntoCache(string texFile,
         Dictionary<uint, Ps2Texture> cache, HashSet<string> parsedFiles, bool verbose)
     {
-        if (!parsedFiles.Add(texFile)) return;
+        if (!parsedFiles.Add(texFile))
+        {
+            return;
+        }
 
         try
         {
             var result = ParseTextureFile(texFile);
-            if (!result.Success) return;
+            if (!result.Success)
+            {
+                return;
+            }
 
             foreach (var tex in result.Textures)
             {
                 if (tex.Pixels != null)
+                {
                     cache.TryAdd(tex.Checksum, tex);
+                }
             }
         }
         catch (Exception ex)
@@ -136,20 +165,29 @@ internal static class Ps2TextureLoader
         Dictionary<(uint Group, uint Tbp, uint Cbp), uint> mapping,
         HashSet<string> parsedFiles, bool verbose)
     {
-        if (!parsedFiles.Add(texFile)) return;
+        if (!parsedFiles.Add(texFile))
+        {
+            return;
+        }
 
         try
         {
             var fileMapping = Ps2VramAllocator.BuildMapping(texFile);
             foreach (var (key, checksum) in fileMapping)
+            {
                 mapping.TryAdd(key, checksum);
+            }
 
             if (fileMapping.Count > 0)
+            {
                 return;
+            }
 
             var thawMap = ThawSceneTexFile.BuildTbpCbpMap(File.ReadAllBytes(texFile));
             foreach (var (key, checksum) in thawMap)
+            {
                 mapping.TryAdd((0, key.Tbp, key.Cbp), checksum);
+            }
         }
         catch (Exception ex)
         {
@@ -187,9 +225,15 @@ internal static class Ps2TextureLoader
     {
         var result = Ps2TexFile.Parse(texFile);
         if (!result.Success)
+        {
             result = ThawSceneTexFile.Parse(texFile);
+        }
+
         if (!result.Success)
+        {
             result = ThawSceneTexFile.ParsePermissive(texFile);
+        }
+
         return result;
     }
 }

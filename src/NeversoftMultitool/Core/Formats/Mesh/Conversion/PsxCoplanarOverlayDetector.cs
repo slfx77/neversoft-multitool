@@ -93,7 +93,10 @@ internal static class PsxCoplanarOverlayDetector
                      .OrderBy(static group => group.Keys.Min(static key => (key.ObjectIndex, key.FaceIndex))))
         {
             foreach (var (key, rank) in planeGroup)
+            {
                 groups[key] = new PsxCoplanarOverlayAssignment(groupId, rank);
+            }
+
             groupId++;
         }
 
@@ -257,7 +260,9 @@ internal static class PsxCoplanarOverlayDetector
         foreach (var item in candidates)
         {
             if (item.Key != key)
+            {
                 continue;
+            }
 
             candidate = item;
             return true;
@@ -383,7 +388,9 @@ internal static class PsxCoplanarOverlayDetector
             .Select(static group => group.ToList())
             .ToList();
         if (layerGroups.Count < 2)
+        {
             return;
+        }
 
         for (var i = 0; i < layerGroups.Count; i++)
         {
@@ -436,7 +443,9 @@ internal static class PsxCoplanarOverlayDetector
         ref Dictionary<PsxFaceInstanceKey, int>? steps)
     {
         if (opaqueOverlays.Count == 0)
+        {
             return;
+        }
 
         List<(Candidate Candidate, int Rank)>? flaggedOpaque = null;
         foreach (var candidate in candidates)
@@ -450,12 +459,16 @@ internal static class PsxCoplanarOverlayDetector
         }
 
         if (flaggedOpaque == null)
+        {
             return;
+        }
 
         foreach (var candidate in candidates)
         {
             if (!candidate.Face.IsSemiTransparent)
+            {
                 continue;
+            }
 
             var maxRank = 0;
             foreach (var (opaque, rank) in flaggedOpaque)
@@ -468,7 +481,9 @@ internal static class PsxCoplanarOverlayDetector
             }
 
             if (maxRank == 0)
+            {
                 continue;
+            }
 
             var required = Math.Min(maxRank + 1, MaxSemiTransparentLiftSteps);
             steps ??= [];
@@ -493,7 +508,9 @@ internal static class PsxCoplanarOverlayDetector
     {
         var maxRank = 0;
         if (opaqueOverlays.Count == 0)
+        {
             return maxRank;
+        }
 
         foreach (var candidates in CollectPlanes(file).Values)
         {
@@ -502,12 +519,16 @@ internal static class PsxCoplanarOverlayDetector
                                     opaqueOverlays.ContainsKey(candidate.Key))
                 .ToList();
             if (flaggedOpaque.Count == 0)
+            {
                 continue;
+            }
 
             foreach (var candidate in candidates)
             {
                 if (!candidate.Face.IsSemiTransparent)
+                {
                     continue;
+                }
 
                 foreach (var opaque in flaggedOpaque)
                 {
@@ -529,7 +550,9 @@ internal static class PsxCoplanarOverlayDetector
         var firstAnimated = first.Any(static candidate => candidate.Face.TextureWibble != null);
         var secondAnimated = second.Any(static candidate => candidate.Face.TextureWibble != null);
         if (firstAnimated != secondAnimated)
+        {
             return firstAnimated ? first : second;
+        }
 
         var firstKey = first.Min(static candidate => (candidate.Key.ObjectIndex, candidate.Key.FaceIndex));
         var secondKey = second.Min(static candidate => (candidate.Key.ObjectIndex, candidate.Key.FaceIndex));
@@ -569,7 +592,9 @@ internal static class PsxCoplanarOverlayDetector
         {
             var obj = file.Objects[objectIndex];
             if (obj.MeshIndex >= file.Meshes.Count)
+            {
                 continue;
+            }
 
             var mesh = file.Meshes[obj.MeshIndex];
             var spriteResolver = resolveSpriteVertices
@@ -588,7 +613,9 @@ internal static class PsxCoplanarOverlayDetector
                         offset,
                         spriteResolver,
                         out var candidate))
+                {
                     continue;
+                }
 
                 candidates.Add(candidate);
             }
@@ -628,12 +655,16 @@ internal static class PsxCoplanarOverlayDetector
                         Distance = candidatePlane.Key.Distance + distanceDelta
                     };
                     if (!indexedPlanes.TryGetValue(lookup, out var priorPlanes))
+                    {
                         continue;
+                    }
 
                     foreach (var prior in priorPlanes)
                     {
                         if (prior.Candidate.DiscoveryIndex == candidate.DiscoveryIndex)
+                        {
                             continue;
+                        }
 
                         var legacyPrimaryBucket = prior.Plane.IsPrimary
                                                   && candidatePlane.IsPrimary
@@ -727,7 +758,9 @@ internal static class PsxCoplanarOverlayDetector
         ComparisonDiscovery discovery)
     {
         if (discovery.Pairs.Count == 0)
+        {
             yield break;
+        }
 
         var parents = Enumerable.Range(0, discovery.Candidates.Count).ToArray();
         var orderedPairs = discovery.Pairs.Values
@@ -735,7 +768,9 @@ internal static class PsxCoplanarOverlayDetector
             .ThenBy(static pair => pair.Second.DiscoveryIndex)
             .ToList();
         foreach (var pair in orderedPairs)
+        {
             Union(pair.First.DiscoveryIndex, pair.Second.DiscoveryIndex);
+        }
 
         var builders = new Dictionary<int, ComponentBuilder>();
         foreach (var pair in orderedPairs)
@@ -783,14 +818,20 @@ internal static class PsxCoplanarOverlayDetector
             var firstRoot = FindRoot(first);
             var secondRoot = FindRoot(second);
             if (firstRoot == secondRoot)
+            {
                 return;
+            }
 
             // Always attach the higher discovery index. Component identity is
             // therefore independent of dictionary insertion/runtime hashing.
             if (firstRoot < secondRoot)
+            {
                 parents[secondRoot] = firstRoot;
+            }
             else
+            {
                 parents[firstRoot] = secondRoot;
+            }
         }
     }
 
@@ -853,7 +894,10 @@ internal static class PsxCoplanarOverlayDetector
         {
             var vertexIndex = PsxGeometryHelpers.GetPsxFaceVertexIndex(face, slot);
             if (vertexIndex >= mesh.Vertices.Count)
+            {
                 return false;
+            }
+
             var vertex = mesh.Vertices[(int)vertexIndex];
             points[slot] = (spriteResolver != null
                             && spriteResolver.TryResolvePosition(vertexIndex, out var spriteCorner)
@@ -894,7 +938,10 @@ internal static class PsxCoplanarOverlayDetector
 
         var area = twiceFirstArea * 0.5f;
         if (face.IsQuad)
+        {
             area += Vector3.Cross(points[2] - points[1], points[3] - points[1]).Length() * 0.5f;
+        }
+
         var centroid = points.Aggregate(Vector3.Zero, static (sum, point) => sum + point) / points.Length;
         var min = points[0];
         var max = points[0];
@@ -938,12 +985,17 @@ internal static class PsxCoplanarOverlayDetector
         var cross = Vector3.Cross(second - first, third - first);
         twiceArea = cross.Length();
         if (twiceArea < 1e-5f)
+        {
             return false;
+        }
 
         var normal = cross / twiceArea;
         normalFlipped = CoplanarOverlayGeometry.FirstSignificantComponent(normal) < 0f;
         if (normalFlipped)
+        {
             normal = -normal;
+        }
+
         rawDistance = Vector3.Dot(normal, first);
         plane = new PlaneKey(
             (int)MathF.Round(normal.X * 1000f),
@@ -1111,7 +1163,9 @@ internal static class PsxCoplanarOverlayDetector
         // projecting the WHOLE quad promoted Marseille pairs whose matched
         // triangles shared only 0.23..0.47% (below the established 1% floor).
         if (firstPlane.IsPrimary && secondPlane.IsPrimary)
+        {
             return HasInteriorOverlap(first, second);
+        }
 
         return CoplanarOverlayGeometry.HasInteriorOverlap(
             GetAdmittedTriangle(first, firstPlane),

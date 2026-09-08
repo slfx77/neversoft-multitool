@@ -39,7 +39,10 @@ public static class ColCommand
             var output = parseResult.GetValue(outputOption)!;
             var verbose = parseResult.GetValue(verboseOption);
             if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
+            {
                 return Task.FromResult(1);
+            }
+
             var blenderHelper = parseResult.GetValue(blenderHelperOption);
 
             return Task.FromResult(Execute(input, output, verbose, format, blenderHelper, cancellationToken));
@@ -93,7 +96,10 @@ public static class ColCommand
                 $"Found [green]{files.Count}[/] files " +
                 $"([green]{supported.Count}[/] supported, [yellow]{unsupported.Count}[/] unsupported)");
             foreach (var (fileName, reason) in unsupported)
+            {
                 AnsiConsole.MarkupLine($"  [yellow]\u26a0[/] {Markup.Escape(fileName)}: {Markup.Escape(reason)}");
+            }
+
             files = supported;
         }
 

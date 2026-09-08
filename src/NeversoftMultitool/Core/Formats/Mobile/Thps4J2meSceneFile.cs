@@ -67,29 +67,48 @@ public sealed class Thps4J2meSceneFile
     {
         token.ThrowIfCancellationRequested();
         if (!Directory.Exists(directory))
+        {
             throw new DirectoryNotFoundException("Expected the THPS4 J2ME Contents directory.");
+        }
+
         var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in Directory.GetFiles(directory))
+        {
             if (!paths.TryAdd(Path.GetFileName(path), path))
+            {
                 throw new InvalidDataException("Ambiguous case-insensitive THPS4 resource filename.");
+            }
+        }
+
         var sources = new List<Thps4J2meSceneSource>();
 
         byte[] Read(string name)
         {
             token.ThrowIfCancellationRequested();
             if (!paths.TryGetValue(name, out var path))
+            {
                 throw new FileNotFoundException($"THPS4 scene source {name} is missing.");
+            }
+
             if (new FileInfo(path).Length > 4 * 1024 * 1024)
+            {
                 throw new InvalidDataException("THPS4 scene source exceeds 4 MiB.");
+            }
+
             var data = File.ReadAllBytes(path);
             sources.Add(new Thps4J2meSceneSource(name, data.Length, Hash(data)));
             return data;
         }
 
         foreach (var (name, hash) in RevisionClasses)
+        {
             if (Hash(Read(name)) != hash)
+            {
                 throw new NotSupportedException(
                     $"THPS4 scene constants have not been verified for this {name} revision.");
+            }
+        }
+
         var backgrounds = BackgroundNames.Select(name => DecodeBackground(Read(name + ".png"))).ToArray();
         var riders = new[] { "tl", "tr" }.Select(stem => Thps4J2meSpriteFile.Parse(
             Read(stem + ".box"), Read(stem + ".seq"), Read(stem + ".png"), 25, 29)).ToArray();
@@ -100,9 +119,16 @@ public sealed class Thps4J2meSceneFile
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if ((uint)sceneIndex >= Backgrounds.Length) throw new ArgumentOutOfRangeException(nameof(sceneIndex));
+        if ((uint)sceneIndex >= Backgrounds.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sceneIndex));
+        }
+
         if ((uint)facing >= Riders.Length)
+        {
             throw new ArgumentOutOfRangeException(nameof(facing), "Facing is 0 (left) or 1 (right).");
+        }
+
         var preview = Compose(Backgrounds[sceneIndex], Riders[facing], sequence, step, token);
         return preview with
         {
@@ -116,7 +142,10 @@ public sealed class Thps4J2meSceneFile
         if (!image.Success || image.Textures.Count != 1 || image.Textures[0].Width != Width
             || image.Textures[0].Height != Height || image.Textures[0].Pixels is not { } pixels
             || pixels.Length != Width * Height * 4)
+        {
             throw new InvalidDataException("THPS4 scene background must decode to exactly 176x208 RGBA pixels.");
+        }
+
         return pixels;
     }
 
@@ -124,10 +153,22 @@ public sealed class Thps4J2meSceneFile
         int sequence, int step, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (background.Length != Width * Height * 4) throw new InvalidDataException("Invalid background pixel length.");
-        if ((uint)sequence >= bank.Animations.Count) throw new ArgumentOutOfRangeException(nameof(sequence));
+        if (background.Length != Width * Height * 4)
+        {
+            throw new InvalidDataException("Invalid background pixel length.");
+        }
+
+        if ((uint)sequence >= bank.Animations.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sequence));
+        }
+
         var animation = bank.Animations[sequence];
-        if ((uint)step >= animation.Frames.Count) throw new ArgumentOutOfRangeException(nameof(step));
+        if ((uint)step >= animation.Frames.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(step));
+        }
+
         var sprite = bank.Sprites[animation.Frames[step]];
         var x = RiderAnchorX + sprite.X;
         var y = RiderAnchorY + sprite.Y;
@@ -136,10 +177,18 @@ public sealed class Thps4J2meSceneFile
         for (var row = 0; row < sprite.Height; row++)
         {
             token.ThrowIfCancellationRequested();
-            if ((uint)(y + row) >= Height) continue;
+            if ((uint)(y + row) >= Height)
+            {
+                continue;
+            }
+
             for (var column = 0; column < sprite.Width; column++)
             {
-                if ((uint)(x + column) >= Width) continue;
+                if ((uint)(x + column) >= Width)
+                {
+                    continue;
+                }
+
                 var source = sprite.Pixels.AsSpan((row * sprite.Width + column) * 4, 4);
                 var offset = ((y + row) * Width + x + column) * 4;
                 source.CopyTo(rider.AsSpan(offset, 4));
@@ -155,7 +204,11 @@ public sealed class Thps4J2meSceneFile
     private static void SourceOver(ReadOnlySpan<byte> source, Span<byte> destination)
     {
         var alpha = source[3];
-        if (alpha == 0) return;
+        if (alpha == 0)
+        {
+            return;
+        }
+
         if (alpha == 255)
         {
             source.CopyTo(destination);
@@ -164,9 +217,12 @@ public sealed class Thps4J2meSceneFile
 
         var denominator = alpha * 255 + destination[3] * (255 - alpha);
         for (var channel = 0; channel < 3; channel++)
+        {
             destination[channel] = (byte)((source[channel] * alpha * 255
                                            + destination[channel] * destination[3] * (255 - alpha) + denominator / 2) /
                                           denominator);
+        }
+
         destination[3] = (byte)((denominator + 127) / 255);
     }
 

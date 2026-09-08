@@ -47,7 +47,11 @@ public sealed class GbcLevel2dSource : ILevel2dSource
     public Level2dRender? Render(Level2dLayer layer)
     {
         using var image = RenderImage(layer, CancellationToken.None);
-        if (image == null) return null;
+        if (image == null)
+        {
+            return null;
+        }
+
         var rgba = new byte[checked(image.Width * image.Height * 4)];
         image.CopyPixelDataTo(rgba);
         return new Level2dRender(image.Width, image.Height, rgba);
@@ -106,7 +110,10 @@ public sealed class GbcLevel2dSource : ILevel2dSource
         using var stream = new MemoryStream();
         image.SaveAsPng(stream);
         if (stream.Length > 32 * 1024 * 1024)
+        {
             throw new InvalidDataException("GBC level PNG exceeds its output bound");
+        }
+
         var encoded = stream.ToArray();
         TransactionalOutputFile.WriteTransactionally(target, sources,
             temporary => File.WriteAllBytes(temporary, encoded), token);

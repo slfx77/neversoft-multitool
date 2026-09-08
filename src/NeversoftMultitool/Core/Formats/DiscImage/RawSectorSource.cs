@@ -62,7 +62,9 @@ public sealed class RawSectorSource : IDiscSectorSource
         }
 
         if (orderedRegions.Count == 0)
+        {
             throw new InvalidDataException("Disc image has no track regions.");
+        }
 
         // Only retain streams after every region has passed the structural
         // preflight, so a malformed later region cannot leak earlier handles.
@@ -78,7 +80,10 @@ public sealed class RawSectorSource : IDiscSectorSource
         catch
         {
             foreach (var (_, stream) in openedTracks)
+            {
                 stream.Dispose();
+            }
+
             throw;
         }
 
@@ -155,7 +160,10 @@ public sealed class RawSectorSource : IDiscSectorSource
     public void Dispose()
     {
         foreach (var (_, stream) in _tracks)
+        {
             stream.Dispose();
+        }
+
         _tracks.Clear();
     }
 
@@ -174,7 +182,9 @@ public sealed class RawSectorSource : IDiscSectorSource
         foreach (var track in _tracks)
         {
             if (lba >= track.Region.StartLba && lba < track.Region.EndLba)
+            {
                 return track;
+            }
         }
 
         throw new InvalidDataException($"LBA {lba} is outside every track region.");

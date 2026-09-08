@@ -15,8 +15,16 @@ internal static class Vid1ControlPrefix
 
     private static int ClampQuantizer(int value)
     {
-        if (value < 1) return 1;
-        if (value > 0x1F) return 0x1F;
+        if (value < 1)
+        {
+            return 1;
+        }
+
+        if (value > 0x1F)
+        {
+            return 0x1F;
+        }
+
         return value;
     }
 
@@ -106,7 +114,9 @@ internal static class Vid1ControlPrefix
         var controlWord = controlPrefix | (motionSelector << 2);
         var blockFlags = 0;
         if (gmcEnabled && controlWord != 0 && flagReader.ReadBits(1) != 0)
+        {
             blockFlags |= 0x04;
+        }
 
         var stage = callerCr4 != 0 && preCbpFlag != 0
             ? Vid1ControlStage.SpriteWarp

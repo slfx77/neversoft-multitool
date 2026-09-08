@@ -63,9 +63,17 @@ public sealed partial class GbcThps2ScreenCatalog
     public static GbcThps2ScreenCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != RomBytes) throw new InvalidDataException("Unsupported THPS2 GBC cartridge extent");
+        if (rom.Length != RomBytes)
+        {
+            throw new InvalidDataException("Unsupported THPS2 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         var maps = new Map[MapCount];
         var tiles = new byte[MapCount][];
@@ -88,11 +96,18 @@ public sealed partial class GbcThps2ScreenCatalog
                 continue;
             }
 
-            if (shape >= 6) throw new InvalidDataException("THPS2 static map dimension selector is outside its table");
+            if (shape >= 6)
+            {
+                throw new InvalidDataException("THPS2 static map dimension selector is outside its table");
+            }
+
             var dimensions = snapshot.AsSpan(0x22A9D + shape * 4, 4);
             int height = dimensions[0], width = dimensions[1], y = dimensions[2], x = dimensions[3];
             if (width == 0 || height == 0 || width % 2 != 0 || height % 2 != 0 || x + width > 32 || y + height > 32)
+            {
                 throw new InvalidDataException("THPS2 static map rectangle exceeds native tilemap bounds");
+            }
+
             var blocks = width * height / 4;
             var mapOffset = RomOffset(source[3], mapAddress, blocks * 2);
             var blockOffset = RomOffset(source[6], blockAddress, 8);
@@ -160,7 +175,10 @@ public sealed partial class GbcThps2ScreenCatalog
 
         var tiles = ReadTileIndices(mapIndex);
         for (var index = 0; index < tiles.Length; index++)
+        {
             tiles[index] = unchecked((byte)(tiles[index] + screen.TileNumberAddend));
+        }
+
         token.ThrowIfCancellationRequested();
         return GbcGraphics.RenderTilemap(vram, tiles, ReadEffectiveAttributes(mapIndex), ReadPalette(mapIndex),
             map.WidthTiles, map.HeightTiles, false);
@@ -206,7 +224,11 @@ public sealed partial class GbcThps2ScreenCatalog
 
     public byte[] ReadPaletteSource(int paletteIndex)
     {
-        if (paletteIndex is < 0 or >= PaletteCount) throw new ArgumentOutOfRangeException(nameof(paletteIndex));
+        if (paletteIndex is < 0 or >= PaletteCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(paletteIndex));
+        }
+
         var offset = Palettes[paletteIndex].RomOffset ??
                      throw new InvalidDataException("THPS2 palette is supplied by runtime memory");
         return _rom.AsSpan(offset, 64).ToArray();
@@ -224,7 +246,11 @@ public sealed partial class GbcThps2ScreenCatalog
     public byte[] ReadUploadSource(int mapIndex, int uploadOrder)
     {
         var uploads = GetScreen(mapIndex).Uploads;
-        if ((uint)uploadOrder >= (uint)uploads.Count) throw new ArgumentOutOfRangeException(nameof(uploadOrder));
+        if ((uint)uploadOrder >= (uint)uploads.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(uploadOrder));
+        }
+
         return TransferBytes(_rom, _decoded, uploads[uploadOrder].Transfer).ToArray();
     }
 
@@ -262,7 +288,11 @@ public sealed partial class GbcThps2ScreenCatalog
     private static byte[] EffectiveAttributes(byte[] original, byte? value)
     {
         var result = (byte[])original.Clone();
-        if (value is byte attribute) Array.Fill(result, attribute);
+        if (value is byte attribute)
+        {
+            Array.Fill(result, attribute);
+        }
+
         return result;
     }
 
@@ -278,7 +308,11 @@ public sealed partial class GbcThps2ScreenCatalog
     {
         var offset = PaletteTable + index * 2;
         var address = U16(rom, offset);
-        if (index == 2 && address == 0xC136) return new Palette(index, offset, address, null, null);
+        if (index == 2 && address == 0xC136)
+        {
+            return new Palette(index, offset, address, null, null);
+        }
+
         var source = RomOffset(4, address, 64);
         return new Palette(index, offset, address, source, Hash(rom.AsSpan(source, 64)));
     }
@@ -301,7 +335,10 @@ public sealed partial class GbcThps2ScreenCatalog
     private static int RomOffset(byte bank, int address, int bytes)
     {
         if (bank is 0 or >= 128 || address < 0x4000 || bytes <= 0 || address > 0x8000 - bytes)
+        {
             throw new InvalidDataException("THPS2 source range crosses its selected ROM bank");
+        }
+
         return bank * 16384 + address - 0x4000;
     }
 

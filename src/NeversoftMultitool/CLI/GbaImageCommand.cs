@@ -81,11 +81,16 @@ public static class GbaImageCommand
             var path = Path.Combine(dir, image.Name + ".png");
             ImageWriter.WritePng(path, GbaScreenArt.Width, GbaScreenArt.Height, image.Rgba);
             if (verbose)
+            {
                 AnsiConsole.MarkupLine($"  {image.Name}.png");
+            }
         }
 
         if (decks.Count > 0)
+        {
             Directory.CreateDirectory(Path.Combine(dir, "decks"));
+        }
+
         foreach (var deck in decks)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -95,7 +100,10 @@ public static class GbaImageCommand
         }
 
         if (portraits.Count > 0)
+        {
             Directory.CreateDirectory(Path.Combine(dir, "portraits"));
+        }
+
         foreach (var portrait in portraits)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -105,7 +113,10 @@ public static class GbaImageCommand
         }
 
         if (venues.Count > 0)
+        {
             Directory.CreateDirectory(Path.Combine(dir, "venues"));
+        }
+
         foreach (var venue in venues)
         {
             cancellationToken.ThrowIfCancellationRequested();

@@ -34,12 +34,16 @@ public static class Ps2SkeletonFile
 
         var version = r.ReadInt32();
         if (version < 2)
+        {
             throw new InvalidDataException($"Unsupported SKE version {version} (need >= 2)");
+        }
 
         var flags = r.ReadInt32();
         var numBones = r.ReadInt32();
         if (numBones <= 0 || numBones > 256)
+        {
             throw new InvalidDataException($"Invalid bone count {numBones}");
+        }
 
         var requiredSize = HeaderSize + (long)numBones * SerializedBytesPerBone;
         if (data.LongLength < requiredSize)
@@ -54,14 +58,27 @@ public static class Ps2SkeletonFile
         var parentNames = new uint[numBones];
         var flipNames = new uint[numBones];
 
-        for (var i = 0; i < numBones; i++) boneNames[i] = r.ReadUInt32();
-        for (var i = 0; i < numBones; i++) parentNames[i] = r.ReadUInt32();
-        for (var i = 0; i < numBones; i++) flipNames[i] = r.ReadUInt32();
+        for (var i = 0; i < numBones; i++)
+        {
+            boneNames[i] = r.ReadUInt32();
+        }
+
+        for (var i = 0; i < numBones; i++)
+        {
+            parentNames[i] = r.ReadUInt32();
+        }
+
+        for (var i = 0; i < numBones; i++)
+        {
+            flipNames[i] = r.ReadUInt32();
+        }
 
         // Build name → index lookup for parent resolution
         var nameToIndex = new Dictionary<uint, int>(numBones);
         for (var i = 0; i < numBones; i++)
+        {
             nameToIndex[boneNames[i]] = i;
+        }
 
         // Read neutral poses and compute inverse bind matrices
         // Replicates CSkeletonData::Load() lines 1375-1419
@@ -172,11 +189,22 @@ public static class Ps2SkeletonFile
     /// </summary>
     public static bool IsPs2Skeleton(byte[] data)
     {
-        if (data.Length < 12) return false;
+        if (data.Length < 12)
+        {
+            return false;
+        }
+
         var version = BitConverter.ToInt32(data, 0);
-        if (version < 2 || version > 10) return false;
+        if (version < 2 || version > 10)
+        {
+            return false;
+        }
+
         var numBones = BitConverter.ToInt32(data, 8);
-        if (numBones <= 0 || numBones > 256) return false;
+        if (numBones <= 0 || numBones > 256)
+        {
+            return false;
+        }
         // Minimum size: 12 header + 3 name tables + poses
         var minSize = 12 + numBones * 12 + numBones * 32;
         return data.Length >= minSize;

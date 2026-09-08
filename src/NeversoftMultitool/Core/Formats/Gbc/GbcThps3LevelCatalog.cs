@@ -64,9 +64,17 @@ public sealed class GbcThps3LevelCatalog
     public static GbcThps3LevelCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != 1048576) throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+        if (rom.Length != 1048576)
+        {
+            throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS3 GBC cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS3 GBC cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         var names = ReadNames(snapshot);
         var levels = new Level[LevelCount];
@@ -86,7 +94,10 @@ public sealed class GbcThps3LevelCatalog
             var height = U16(snapshot, descriptor + 2);
             var width = U16(snapshot, descriptor + 4);
             if (tileCount is < 256 or > 384 || width == 0 || height == 0 || (long)width * height > 8192)
+            {
                 throw new InvalidDataException("Unexpected THPS3 GBC level dimensions or tile allocation");
+            }
+
             var streams = new StreamSource[StreamCount];
             decoded[index] = new byte[StreamCount][];
             for (var slot = 0; slot < StreamCount; slot++)
@@ -97,7 +108,10 @@ public sealed class GbcThps3LevelCatalog
                 var result = GbcThps3Compression.Decompress(snapshot.AsSpan(offset, 0x8000 - address), 4096, token);
                 var expectedBytes = slot == 1 ? (tileCount - 256) * 16 : 4096;
                 if (result.Data.Length != expectedBytes)
+                {
                     throw new InvalidDataException("THPS3 GBC level stream does not match its native upload extent");
+                }
+
                 decoded[index][slot] = result.Data;
                 streams[slot] = new StreamSource(slot, roles[slot], slot < 2 ? 7 : slot, 0xd000, field,
                     bank, address, offset, result.ConsumedBytes, result.Data.Length,
@@ -172,7 +186,11 @@ public sealed class GbcThps3LevelCatalog
         var dictionary = (collision ? level.CollisionDictionary : level.VisualDictionary).Source;
         for (var cell = 0; cell < _visualMaps[index].Length; cell++)
         {
-            if (cell % level.WidthMetatiles == 0) token.ThrowIfCancellationRequested();
+            if (cell % level.WidthMetatiles == 0)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+
             var value = collision ? _collisionMaps[index][cell] : _visualMaps[index][cell];
             var record = collision ? value : value & 0x7ff;
             var flipX = !collision && (value & 0x2000) != 0;
@@ -288,14 +306,18 @@ public sealed class GbcThps3LevelCatalog
         IEnumerable<int> references, int bank0Tiles, int bank1Tiles)
     {
         foreach (var index in references.Distinct())
+        {
             for (var corner = 0; corner < 4; corner++)
             {
                 var offset = dictionary.Source.RomOffset + index * 8 + corner * 2;
                 var count = (rom[offset + 1] & 8) == 0 ? bank0Tiles : bank1Tiles;
                 if (rom[offset] >= count)
+                {
                     throw new InvalidDataException(
                         "THPS3 GBC level dictionary requires tile data not uploaded by this loader");
+                }
             }
+        }
     }
 
     private static Setup ReadSetup(byte[] rom, int index)
@@ -303,19 +325,30 @@ public sealed class GbcThps3LevelCatalog
         var pointer = 0x2c4c + index * 2;
         var offset = U16(rom, pointer);
         if (offset < 0x2c5e || offset > 0x2e68 - 34 || rom[offset] != index)
+        {
             throw new InvalidDataException("THPS3 GBC setup pointer is outside the authored region");
+        }
+
         var cursor = offset + 33;
         var records = new List<Placement>();
         while (cursor < 0x2e68 && rom[cursor] != 255)
         {
-            if (cursor + 6 > 0x2e68) throw new InvalidDataException("THPS3 GBC placement crosses its source region");
+            if (cursor + 6 > 0x2e68)
+            {
+                throw new InvalidDataException("THPS3 GBC placement crosses its source region");
+            }
+
             records.Add(new Placement(cursor, Convert.ToHexStringLower(rom.AsSpan(cursor, 6)), rom[cursor],
                 rom[cursor + 1],
                 U16(rom, cursor + 2), U16(rom, cursor + 4)));
             cursor += 6;
         }
 
-        if (cursor >= 0x2e68) throw new InvalidDataException("THPS3 GBC placements have no source terminator");
+        if (cursor >= 0x2e68)
+        {
+            throw new InvalidDataException("THPS3 GBC placements have no source terminator");
+        }
+
         return new Setup(pointer, offset, cursor + 1 - offset, Convert.ToHexStringLower(rom.AsSpan(offset, 33)),
             U16(rom, offset + 1), U16(rom, offset + 3), records.AsReadOnly(), cursor);
     }
@@ -329,15 +362,24 @@ public sealed class GbcThps3LevelCatalog
             var offset = 0x7709 + menu * 18;
             var index = rom[offset];
             if (index >= LevelCount || !seen.Add(index))
+            {
                 throw new InvalidDataException("Invalid THPS3 GBC menu selector");
+            }
+
             var address = U16(rom, offset + 1);
             if (address is < 0x4000 or >= 0x8000)
+            {
                 throw new InvalidDataException("Invalid THPS3 GBC level name pointer");
+            }
+
             var available = Math.Min(64, 0x8000 - address);
             var bytes = rom.AsSpan(address, available);
             var size = bytes.IndexOf((byte)0);
             if (size <= 0 || bytes[..size].ContainsAnyExceptInRange((byte)32, (byte)126))
+            {
                 throw new InvalidDataException("THPS3 GBC level name is not bounded ASCII");
+            }
+
             names[index] = (Encoding.ASCII.GetString(bytes[..size]), menu, offset,
                 ReadSource(rom, offset + 1, 1, address, size + 1));
         }
@@ -350,7 +392,10 @@ public sealed class GbcThps3LevelCatalog
         var start = bank == 0 ? 0 : 0x4000;
         var end = bank == 0 ? 0x4000 : 0x8000;
         if (bank >= rom.Length / 16384 || size < 0 || address < start || address > end - size)
+        {
             throw new InvalidDataException("THPS3 GBC source crosses its cartridge bank");
+        }
+
         var offset = bank * 16384 + address - start;
         return new Source(field, bank, (ushort)address, offset, size, Hash(rom.AsSpan(offset, size)));
     }
@@ -360,7 +405,10 @@ public sealed class GbcThps3LevelCatalog
         var bank = rom[field];
         var address = U16(rom, field + 1);
         if (bank == 0 || bank >= rom.Length / 16384 || address is < 0x4000 or >= 0x8000)
+        {
             throw new InvalidDataException("THPS3 GBC level pointer is outside its selected ROM bank");
+        }
+
         return (bank, address);
     }
 

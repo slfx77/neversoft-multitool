@@ -40,7 +40,10 @@ public sealed class GdiSheet
         foreach (var rawLine in lines.Skip(1))
         {
             var line = rawLine.Trim();
-            if (line.Length == 0) continue;
+            if (line.Length == 0)
+            {
+                continue;
+            }
 
             // Filenames may be quoted (and may contain spaces when quoted).
             string fileName;
@@ -50,32 +53,69 @@ public sealed class GdiSheet
             if (quoteStart >= 0)
             {
                 var quoteEnd = line.IndexOf('"', quoteStart + 1);
-                if (quoteEnd < 0) continue;
+                if (quoteEnd < 0)
+                {
+                    continue;
+                }
+
                 fileName = line.Substring(quoteStart + 1, quoteEnd - quoteStart - 1);
                 head = line[..quoteStart].Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 var tail = line[(quoteEnd + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (tail.Length < 1) continue;
+                if (tail.Length < 1)
+                {
+                    continue;
+                }
+
                 offsetText = tail[0];
             }
             else
             {
                 var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length < 6) continue;
+                if (parts.Length < 6)
+                {
+                    continue;
+                }
+
                 fileName = parts[4];
                 offsetText = parts[5];
                 head = parts;
             }
 
-            if (head.Length < 4) continue;
-            if (!int.TryParse(head[0], out var number)) continue;
-            if (!long.TryParse(head[1], out var startLba)) continue;
-            if (!int.TryParse(head[2], out var type)) continue;
-            if (!int.TryParse(head[3], out var sectorSize)) continue;
-            if (!long.TryParse(offsetText, out var fileByteOffset) || fileByteOffset < 0) continue;
+            if (head.Length < 4)
+            {
+                continue;
+            }
+
+            if (!int.TryParse(head[0], out var number))
+            {
+                continue;
+            }
+
+            if (!long.TryParse(head[1], out var startLba))
+            {
+                continue;
+            }
+
+            if (!int.TryParse(head[2], out var type))
+            {
+                continue;
+            }
+
+            if (!int.TryParse(head[3], out var sectorSize))
+            {
+                continue;
+            }
+
+            if (!long.TryParse(offsetText, out var fileByteOffset) || fileByteOffset < 0)
+            {
+                continue;
+            }
 
             var filePath = Path.Combine(baseDirectory, fileName);
             if (File.Exists(filePath) && fileByteOffset > new FileInfo(filePath).Length)
+            {
                 continue;
+            }
 
             tracks.Add(new GdiTrack(
                 number,
@@ -89,7 +129,9 @@ public sealed class GdiSheet
         }
 
         if (tracks.Count == 0)
+        {
             throw new InvalidDataException("GDI sheet contains no tracks.");
+        }
 
         if (tracks.Count != declaredTrackCount)
         {

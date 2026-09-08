@@ -13,10 +13,16 @@ internal static class NgageStartupScene
         token.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(state);
         if (state.Players is not (1 or 2))
+        {
             throw new ArgumentOutOfRangeException(nameof(state), "N-Gage player count must be one or two");
+        }
+
         if (!Path.GetExtension(geometryName).Equals(".psx", StringComparison.OrdinalIgnoreCase)
             || Path.GetFileName(geometryName) != geometryName)
+        {
             throw new InvalidDataException("N-Gage geometry must be a PSX member basename");
+        }
+
         var stem = Path.GetFileNameWithoutExtension(geometryName);
         var level = stem.EndsWith("_2", StringComparison.OrdinalIgnoreCase) ||
                     stem.EndsWith("_h", StringComparison.OrdinalIgnoreCase)
@@ -28,14 +34,20 @@ internal static class NgageStartupScene
                         "Explicit N-Gage startup selection requires its original trigger companion");
         token.ThrowIfCancellationRequested();
         if (bytes.Length > 4 * 1024 * 1024 || !NgageSceneProfile.IsKnownTriggerRevision(bytes))
+        {
             throw new InvalidDataException("Unsupported N-Gage trigger revision for explicit startup selection");
+        }
+
         using var reader = new BinaryReader(new MemoryStream(bytes, false));
         var trigger = TrgFile.Parse(reader, triggerName);
         if (!trigger.Nodes.Where(node => node.Commands != null).SelectMany(node => node.Commands!)
                 .Any(command => command.Opcode == 0x80 && command.Args is { Count: > 0 }
                                                        && command.Args[0] is string name &&
                                                        name.Equals(stem, StringComparison.OrdinalIgnoreCase)))
+        {
             throw new InvalidDataException("N-Gage trigger does not register the selected geometry region");
+        }
+
         var useAutoexec2 = state.Players == 2 && state.NativeMode != 10
                                               && trigger.Nodes.Any(node =>
                                                   node.TypeId == TrgNodeMetadata.TypeAutoexec2);
@@ -43,7 +55,10 @@ internal static class NgageStartupScene
         // AUTOEXEC path even with two players. Reuse the proven PS1 command
         // ordering/last-SetObjFile logic after applying this exact condition.
         if (!PsxTrgBootScript.TryResolveBank(trigger, useAutoexec2, out var selected))
+        {
             throw new InvalidDataException("N-Gage trigger has no selected startup script");
+        }
+
         var bootNodes = trigger.Nodes.Where(node => node.TypeId == (useAutoexec2
             ? TrgNodeMetadata.TypeAutoexec2
             : TrgNodeMetadata.TypeAutoexec)).Select(node => node.Index).ToArray();
@@ -59,7 +74,11 @@ internal static class NgageStartupScene
             var bankBytes = source.TryReadCompanion(bankName)
                             ?? throw new InvalidDataException(
                                 "The selected N-Gage startup bank is absent; no filename fallback is permitted");
-            if (bankBytes.Length > 4 * 1024 * 1024) throw new InvalidDataException("N-Gage bank exceeds four MiB");
+            if (bankBytes.Length > 4 * 1024 * 1024)
+            {
+                throw new InvalidDataException("N-Gage bank exceeds four MiB");
+            }
+
             bank = PsxMeshFile.Parse(bankBytes) ??
                    throw new InvalidDataException("Invalid selected N-Gage object bank");
             bankHash = Hash(bankBytes);

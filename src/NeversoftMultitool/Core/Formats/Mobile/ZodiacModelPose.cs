@@ -46,7 +46,10 @@ public sealed class ZodiacModelPose
     internal ZodiacModelPose WithAlternatePart(int? part)
     {
         if (part != null && (part != 2 || model.Index != 0))
+        {
             throw new ArgumentOutOfRangeException(nameof(part));
+        }
+
         return new ZodiacModelPose(model, PayloadSha256, part);
     }
 
@@ -56,12 +59,18 @@ public sealed class ZodiacModelPose
         ArgumentNullException.ThrowIfNull(payload);
         token.ThrowIfCancellationRequested();
         if (payload.Length is < GbaThps4RiderModel.HeaderSize or > 2 * 1024 * 1024)
+        {
             return null;
+        }
+
         var copy = payload.ToArray();
         var hash = Convert.ToHexStringLower(SHA256.HashData(copy));
         var index = Array.IndexOf(PayloadHashes, hash);
         if (index < 0)
+        {
             return null;
+        }
+
         var parsed = GbaThps4RiderModel.TryParsePayload(copy, index)
                      ?? throw new InvalidDataException("Known Zodiac model failed its S3D structural validation");
         return new ZodiacModelPose(parsed, hash);
@@ -85,12 +94,16 @@ public sealed class ZodiacModelPose
         foreach (var part in model.Parts)
         {
             token.ThrowIfCancellationRequested();
-            if (part.VertexCount == 0) continue;
+            if (part.VertexCount == 0)
+            {
+                continue;
+            }
+
             var vertices = alternatePart == part.Index ? 0xD60
                 : part.IsStatic ? part.StaticOffset : frameOffset + part.FrameOffset;
             // Native transforms the original 24 slots even for the alternate 20-vertex
-            // block. Its last four slots overlap the first frame header/body bytes;
-            // no alternate face references them, and no extra geometry is invented.
+            // block. Its last four slots overlap the first frame header/body bytes.
+            // No alternate face references them, and no extra geometry is invented.
             var dx = -anchor.X;
             var dy = -anchor.Y;
             var dz = -anchor.Z;
@@ -138,7 +151,9 @@ public sealed class ZodiacModelPose
     internal static int[] RotationMatrixQ30(uint packed)
     {
         if ((packed & 0xC0000000) != 0)
+        {
             throw new InvalidDataException("Zodiac rotation has reserved upper bits set");
+        }
 
         static int Signed10(uint value)
         {
@@ -158,7 +173,11 @@ public sealed class ZodiacModelPose
     private static void RotateRows(int[] matrix, int first, int second, int angle, bool positive)
     {
         var (sin, cos) = SinCos(angle);
-        if (!positive) sin = -sin;
+        if (!positive)
+        {
+            sin = -sin;
+        }
+
         for (var column = 0; column < 3; column++)
         {
             var x = matrix[first * 3 + column];
@@ -192,14 +211,20 @@ public sealed class ZodiacModelPose
         // This formula matches every stored value in the audited ARM revision.
         // Verify runtime math portability before applying any source rotation.
         if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != QuarterWaveSha256)
+        {
             throw new InvalidDataException("This platform did not reproduce the Zodiac Q30 sine table");
+        }
+
         return table;
     }
 
     private int FrameOffset(int frame)
     {
         if ((uint)frame >= (uint)model.FrameCount)
+        {
             throw new ArgumentOutOfRangeException(nameof(frame));
+        }
+
         return model.PoseOffset + frame * model.FrameStride;
     }
 

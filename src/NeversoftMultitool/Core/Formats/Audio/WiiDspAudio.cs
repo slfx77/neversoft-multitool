@@ -33,14 +33,18 @@ public static partial class WiiDspAudio
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!TryReadHeader(data, out var header))
+        {
             return null;
+        }
 
         var encoded = data[HeaderSize..];
         for (var offset = 0; offset < encoded.Length; offset += FrameSize)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (encoded[offset] >> 4 > 7)
+            {
                 return null;
+            }
         }
 
         return new WiiDspAudioProbeResult(
@@ -54,10 +58,15 @@ public static partial class WiiDspAudio
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!TryReadHeader(data, out var header))
+        {
             throw new InvalidDataException("Not a complete Nintendo DSP-ADPCM stream");
+        }
+
         if (header.SampleCount > Array.MaxLength)
+        {
             throw new InvalidDataException(
                 "DSP PCM exceeds the array-returning decoder limit; use streaming WAV conversion.");
+        }
 
         Span<short> coefficients = stackalloc short[16];
         for (var index = 0; index < coefficients.Length; index++)
@@ -101,7 +110,10 @@ public static partial class WiiDspAudio
     {
         header = default;
         if (data.Length < HeaderSize + FrameSize)
+        {
             return false;
+        }
+
         return TryReadStreamHeader(data[..HeaderSize], data.Length, out header)
                && data[HeaderSize] == data[InitialPredictorScaleOffset + 1];
     }
@@ -110,7 +122,9 @@ public static partial class WiiDspAudio
     {
         header = default;
         if (data.Length < HeaderSize)
+        {
             return false;
+        }
 
         var rawSampleCount = BinaryPrimitives.ReadUInt32BigEndian(data);
         var rawNibbleCount = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(4, 4));

@@ -74,7 +74,9 @@ public static class N64SoundToolsEffectPlaybackResolver
         var effectiveStoredPcmRateHz = (double)mixerOutputRateHz * runtimePitchRatio;
         var nearestWavRateHz = checked((int)Math.Floor(effectiveStoredPcmRateHz + 0.5d));
         if (nearestWavRateHz <= 0)
+        {
             throw new InvalidDataException("Sound Tools static pitch resolved a nonpositive WAV rate");
+        }
 
         var loopMode = wave.Loop switch
         {
@@ -138,11 +140,15 @@ public static class N64SoundToolsEffectPlaybackResolver
     {
         var x = (float)(semitones * (1.0d / 12.0d));
         if (x == 0.0f)
+        {
             return 1.0f;
+        }
 
         var negative = x < 0.0f;
         if (negative)
+        {
             x = -x;
+        }
 
         var x2 = x * x;
         var x3 = x2 * x;

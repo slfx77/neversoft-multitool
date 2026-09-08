@@ -24,7 +24,9 @@ internal static class DdmCompanionIdentity
             var stem = Path.GetFileNameWithoutExtension(ddmPath);
             var expectedPath = Path.Combine(directory, stem + ".psx");
             if (!fileExists(expectedPath))
+            {
                 continue;
+            }
 
             var expected = Normalize(expectedPath);
             var exact = normalizedPsx.FirstOrDefault(candidate =>
@@ -43,7 +45,9 @@ internal static class DdmCompanionIdentity
                     string.Equals(candidate.Normalized, expected, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
             if (folded.Length == 1)
+            {
                 companions.Add(folded[0].Path);
+            }
         }
 
         return companions;

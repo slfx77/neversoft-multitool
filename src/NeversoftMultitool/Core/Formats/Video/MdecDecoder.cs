@@ -21,7 +21,9 @@ public static class MdecDecoder
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
 
         if (frameData.Length < 8)
+        {
             throw new InvalidDataException("STR bitstream header is truncated.");
+        }
 
         // Parse 8-byte bitstream header
         // u16: halfMdecCodeCountCeil32
@@ -30,12 +32,16 @@ public static class MdecDecoder
         // u16: version
         var magic = BitConverter.ToUInt16(frameData, 2);
         if (magic != 0x3800)
+        {
             throw new InvalidDataException($"Invalid STR bitstream magic 0x{magic:X4}.");
+        }
 
         var version = BitConverter.ToUInt16(frameData, 6);
         if (version != 2)
+        {
             throw new InvalidDataException(
                 $"Unsupported STR bitstream version {version}; only version 2 is supported.");
+        }
 
         // The STR header stores this in a u16, but the PSX MDEC command keeps
         // only the low six bits when packing the block's first halfword.
@@ -62,9 +68,11 @@ public static class MdecDecoder
                 for (var blockIdx = 0; blockIdx < 6; blockIdx++)
                 {
                     if (!DecodeBlock(ref reader, block, qscale))
+                    {
                         throw new InvalidDataException(
                             $"Incomplete or corrupt STR v2 frame at macroblock ({mbX}, {mbY}), " +
                             $"block {blockIdx}, bit {reader.BitsRead + 64}.");
+                    }
 
                     Idct(block, idctOut);
 
@@ -105,7 +113,10 @@ public static class MdecDecoder
     {
         Array.Clear(block);
 
-        if (!reader.CanRead(10)) return false;
+        if (!reader.CanRead(10))
+        {
+            return false;
+        }
 
         // STR v2: DC coefficient is 10 signed bits from bitstream.
         // Quantization scale is frame-level (from the 8-byte header), not per-block.
@@ -113,7 +124,9 @@ public static class MdecDecoder
 
         // DC: multiply by quantization table[0] only (no qscale factor)
         if (dc != 0)
+        {
             block[0] = dc * MdecTables.QuantizationMatrix[0];
+        }
 
         // Read AC coefficients via VLC
         var vectorPos = 0;
@@ -124,23 +137,34 @@ public static class MdecDecoder
             var entry = MdecTables.VlcTable[peek];
 
             if (entry.BitLength == 0 || !reader.CanRead(entry.BitLength))
+            {
                 return false; // Unrecognized VLC code = corruption
+            }
 
             reader.SkipBits(entry.BitLength);
 
             if (entry.IsEndOfBlock)
+            {
                 return true;
+            }
 
             int run, level;
 
             if (entry.IsEscape)
             {
                 // Escape: read 6-bit run + 10-bit signed level as a 16-bit MDEC code
-                if (!reader.CanRead(16)) return false;
+                if (!reader.CanRead(16))
+                {
+                    return false;
+                }
+
                 var escapeCode = (int)reader.ReadBits(16);
                 run = (escapeCode >> 10) & 0x3F;
                 level = escapeCode & 0x3FF;
-                if (level >= 512) level -= 1024; // sign-extend 10 bits
+                if (level >= 512)
+                {
+                    level -= 1024; // sign-extend 10 bits
+                }
             }
             else
             {
@@ -149,7 +173,10 @@ public static class MdecDecoder
             }
 
             vectorPos += run + 1;
-            if (vectorPos >= 64) return false; // RLC out of bounds = corruption
+            if (vectorPos >= 64)
+            {
+                return false; // RLC out of bounds = corruption
+            }
 
             // qscale 0 is the MDEC's special unquantized mode: coefficients
             // stay in their natural order instead of following the zigzag map.
@@ -174,11 +201,15 @@ public static class MdecDecoder
     {
         // Row pass (in-place on input)
         for (var i = 0; i < 8; i++)
+        {
             Idct1D(input, i * 8, 1, MdecTables.RowShift, input, i * 8);
+        }
 
         // Column pass (input -> output)
         for (var i = 0; i < 8; i++)
+        {
             Idct1D(input, i, 8, MdecTables.ColShift, output, i);
+        }
     }
 
     private static void Idct1D(int[] coeff, int off, int stride, int shift, int[] outBuf, int outOff)
@@ -252,7 +283,9 @@ public static class MdecDecoder
                 var px = baseX + x;
                 var py = baseY + y;
                 if (px < stride && py < buffer.Length / stride)
+                {
                     buffer[py * stride + px] = block[y * 8 + x];
+                }
             }
         }
     }
@@ -294,7 +327,11 @@ public static class MdecDecoder
 
     private static long ShrRound(long val, int shift)
     {
-        if (shift == 0 || val == 0) return val;
+        if (shift == 0 || val == 0)
+        {
+            return val;
+        }
+
         var carry = (val >> (shift - 1)) & 1;
         return (val >> shift) + carry;
     }

@@ -77,12 +77,18 @@ public sealed class FileTableBehavior : DependencyObject
     /// </summary>
     public static void SetRowFilter(Grid host, Predicate<object?>? filter)
     {
-        if (Tables.TryGetValue(host, out var state)) state.SetRowFilter(filter);
+        if (Tables.TryGetValue(host, out var state))
+        {
+            state.SetRowFilter(filter);
+        }
     }
 
     private static void IsEnabledChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
-        if (sender is not Grid host) return;
+        if (sender is not Grid host)
+        {
+            return;
+        }
 
         if (args.NewValue is true)
         {
@@ -125,16 +131,27 @@ public sealed class FileTableBehavior : DependencyObject
 
         public void Enable()
         {
-            if (_enabled) return;
+            if (_enabled)
+            {
+                return;
+            }
+
             _enabled = true;
             _host.Loaded += Host_Loaded;
             _host.Unloaded += Host_Unloaded;
-            if (_host.IsLoaded) Start();
+            if (_host.IsLoaded)
+            {
+                Start();
+            }
         }
 
         public void Disable()
         {
-            if (!_enabled) return;
+            if (!_enabled)
+            {
+                return;
+            }
+
             _enabled = false;
             _host.Loaded -= Host_Loaded;
             _host.Unloaded -= Host_Unloaded;
@@ -153,7 +170,10 @@ public sealed class FileTableBehavior : DependencyObject
             if (_sortedView != null)
             {
                 if (_listView != null && _sourceItems != null)
+                {
                     _listView.ItemsSource = _sourceItems;
+                }
+
                 _sortedView.Dispose();
                 _sortedView = null;
                 _sourceItems = null;
@@ -168,7 +188,10 @@ public sealed class FileTableBehavior : DependencyObject
 
         private void Start()
         {
-            if (_started) return;
+            if (_started)
+            {
+                return;
+            }
 
             _listView = _host.Children.OfType<ListView>().FirstOrDefault()
                         ?? FindDescendant<ListView>(_host);
@@ -176,12 +199,23 @@ public sealed class FileTableBehavior : DependencyObject
                           .FirstOrDefault(grid => grid.ColumnDefinitions.Count > 1)
                       ?? FindDescendant<Grid>(_host, grid => grid.ColumnDefinitions.Count > 1 && !GetIsRow(grid));
 
-            if (_listView == null || _header == null || _header.ColumnDefinitions.Count < 2) return;
+            if (_listView == null || _header == null || _header.ColumnDefinitions.Count < 2)
+            {
+                return;
+            }
 
             _started = true;
             RegisterHeaders();
-            if (_sortProperty != null) UpdateHeaderIndicators();
-            if (_rowFilter != null) EnsureSortedView()?.SetRowFilter(_rowFilter);
+            if (_sortProperty != null)
+            {
+                UpdateHeaderIndicators();
+            }
+
+            if (_rowFilter != null)
+            {
+                EnsureSortedView()?.SetRowFilter(_rowFilter);
+            }
+
             EnsureSplitters();
             RegisterColumnCallbacks();
 
@@ -193,10 +227,18 @@ public sealed class FileTableBehavior : DependencyObject
 
         private void Stop()
         {
-            if (!_started) return;
+            if (!_started)
+            {
+                return;
+            }
+
             _started = false;
 
-            if (_header != null) _header.SizeChanged -= Header_SizeChanged;
+            if (_header != null)
+            {
+                _header.SizeChanged -= Header_SizeChanged;
+            }
+
             if (_listView != null)
             {
                 _listView.ContainerContentChanging -= ListView_ContainerContentChanging;
@@ -204,22 +246,34 @@ public sealed class FileTableBehavior : DependencyObject
             }
 
             foreach (var registration in _headers)
+            {
                 registration.Button.Click -= Header_Click;
+            }
+
             _headers.Clear();
 
             foreach (var (column, token) in _columnCallbacks)
+            {
                 column.UnregisterPropertyChangedCallback(ColumnDefinition.WidthProperty, token);
+            }
+
             _columnCallbacks.Clear();
         }
 
         private void RegisterHeaders()
         {
-            if (_header == null) return;
+            if (_header == null)
+            {
+                return;
+            }
 
             foreach (var button in DescendantsAndSelf(_header).OfType<Button>())
             {
                 var property = GetSortProperty(button);
-                if (string.IsNullOrWhiteSpace(property)) continue;
+                if (string.IsNullOrWhiteSpace(property))
+                {
+                    continue;
+                }
 
                 var label = (button.Content?.ToString() ?? property)
                     .TrimEnd()
@@ -234,7 +288,10 @@ public sealed class FileTableBehavior : DependencyObject
 
         private void EnsureSplitters()
         {
-            if (_header == null || _splitters.Count > 0) return;
+            if (_header == null || _splitters.Count > 0)
+            {
+                return;
+            }
 
             for (var index = 0; index < _header.ColumnDefinitions.Count - 1; index++)
             {
@@ -270,15 +327,24 @@ public sealed class FileTableBehavior : DependencyObject
             }
 
             var lastColumn = _header.ColumnDefinitions[^1];
-            if (lastColumn.MinWidth <= 0) lastColumn.MinWidth = 44;
+            if (lastColumn.MinWidth <= 0)
+            {
+                lastColumn.MinWidth = 44;
+            }
         }
 
         private void Splitter_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
         {
-            if (sender is not GridSplitter splitter || _header == null) return;
+            if (sender is not GridSplitter splitter || _header == null)
+            {
+                return;
+            }
 
             var columnIndex = Grid.GetColumn(splitter);
-            if (columnIndex < 0 || columnIndex >= _header.ColumnDefinitions.Count - 1) return;
+            if (columnIndex < 0 || columnIndex >= _header.ColumnDefinitions.Count - 1)
+            {
+                return;
+            }
 
             FitColumnToContents(columnIndex);
             e.Handled = true;
@@ -286,30 +352,44 @@ public sealed class FileTableBehavior : DependencyObject
 
         private void FitColumnToContents(int columnIndex)
         {
-            if (_header == null || _listView == null) return;
+            if (_header == null || _listView == null)
+            {
+                return;
+            }
 
             var desiredWidth = MeasureColumnContents(_header, columnIndex, includeSortGlyph: true);
             foreach (var row in DescendantsAndSelf(_listView).OfType<Grid>().Where(GetIsRow))
+            {
                 desiredWidth = Math.Max(
                     desiredWidth,
                     MeasureColumnContents(row, columnIndex, includeSortGlyph: false));
+            }
+
             desiredWidth = Math.Max(desiredWidth, MeasureSourceContents(columnIndex));
 
-            if (desiredWidth <= 0) return;
+            if (desiredWidth <= 0)
+            {
+                return;
+            }
 
             var column = _header.ColumnDefinitions[columnIndex];
             var fluidIndex = Enumerable.Range(0, _header.ColumnDefinitions.Count)
                 .FirstOrDefault(index => index != columnIndex &&
                                          _header.ColumnDefinitions[index].Width.IsStar, -1);
             if (fluidIndex < 0)
+            {
                 fluidIndex = columnIndex == _header.ColumnDefinitions.Count - 1
                     ? 0
                     : _header.ColumnDefinitions.Count - 1;
+            }
 
             var fluidColumn = _header.ColumnDefinitions[fluidIndex];
             var availableWidth = column.ActualWidth +
                                  Math.Max(0, fluidColumn.ActualWidth - fluidColumn.MinWidth);
-            if (availableWidth <= 0) return;
+            if (availableWidth <= 0)
+            {
+                return;
+            }
 
             // Let the table's fluid column absorb the change. This can borrow
             // spare filename width for a long Format value and, unlike turning
@@ -323,20 +403,32 @@ public sealed class FileTableBehavior : DependencyObject
 
             column.Width = new GridLength(fittedWidth, GridUnitType.Pixel);
             if (!fluidColumn.Width.IsStar)
+            {
                 fluidColumn.Width = new GridLength(1, GridUnitType.Star);
+            }
+
             QueueColumnSync();
         }
 
         private double MeasureSourceContents(int columnIndex)
         {
-            if (_listView == null) return 0;
+            if (_listView == null)
+            {
+                return 0;
+            }
 
             var registration = _headers.FirstOrDefault(header =>
                 Grid.GetColumn(header.Button) == columnIndex);
-            if (registration == null) return 0;
+            if (registration == null)
+            {
+                return 0;
+            }
 
             var source = _sourceItems ?? _listView.ItemsSource as IList;
-            if (source == null) return 0;
+            if (source == null)
+            {
+                return 0;
+            }
 
             object?[] items;
             try
@@ -355,7 +447,11 @@ public sealed class FileTableBehavior : DependencyObject
             foreach (var item in items)
             {
                 var text = GetSourceDisplayText(item, registration);
-                if (string.IsNullOrEmpty(text)) continue;
+                if (string.IsNullOrEmpty(text))
+                {
+                    continue;
+                }
+
                 probe.Text = text;
                 probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 width = Math.Max(width, probe.DesiredSize.Width);
@@ -366,14 +462,20 @@ public sealed class FileTableBehavior : DependencyObject
 
         private static string? GetSourceDisplayText(object? item, HeaderRegistration registration)
         {
-            if (item == null) return null;
+            if (item == null)
+            {
+                return null;
+            }
 
             var labelProperty = string.Concat(registration.Label.Where(char.IsLetterOrDigit)) + "Display";
             var leafProperty = registration.Property.Split('.', StringSplitOptions.RemoveEmptyEntries)[^1];
             var value = GetPropertyValue(item, labelProperty)
                         ?? GetPropertyValue(item, leafProperty + "Display");
             if (value == null && leafProperty.Equals("DurationSec", StringComparison.Ordinal))
+            {
                 value = GetPropertyValue(item, "DurationDisplay");
+            }
+
             value ??= GetPropertyValue(item, registration.Property);
 
             return value switch
@@ -395,7 +497,9 @@ public sealed class FileTableBehavior : DependencyObject
                 if (element is GridSplitter ||
                     Grid.GetColumn(element) != columnIndex ||
                     Grid.GetColumnSpan(element) != 1)
+                {
                     continue;
+                }
 
                 element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 var elementWidth = element.DesiredSize.Width;
@@ -404,7 +508,9 @@ public sealed class FileTableBehavior : DependencyObject
                     !string.IsNullOrWhiteSpace(GetSortProperty(button)) &&
                     button.Content?.ToString()?.Contains('▲') != true &&
                     button.Content?.ToString()?.Contains('▼') != true)
+                {
                     elementWidth += SortGlyphAllowance;
+                }
 
                 width = Math.Max(width, elementWidth);
             }
@@ -414,7 +520,10 @@ public sealed class FileTableBehavior : DependencyObject
 
         private void RegisterColumnCallbacks()
         {
-            if (_header == null) return;
+            if (_header == null)
+            {
+                return;
+            }
 
             foreach (var column in _header.ColumnDefinitions)
             {
@@ -431,52 +540,84 @@ public sealed class FileTableBehavior : DependencyObject
 
         private void ListView_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
         {
-            if (!args.InRecycleQueue) QueueColumnSync();
+            if (!args.InRecycleQueue)
+            {
+                QueueColumnSync();
+            }
         }
 
         private void QueueColumnSync()
         {
-            if (_syncQueued || !_started) return;
+            if (_syncQueued || !_started)
+            {
+                return;
+            }
+
             _syncQueued = true;
             if (!_host.DispatcherQueue.TryEnqueue(() =>
                 {
                     _syncQueued = false;
                     SynchronizeRealizedRows();
                 }))
+            {
                 _syncQueued = false;
+            }
         }
 
         private void SynchronizeRealizedRows()
         {
-            if (_header == null || _listView == null) return;
+            if (_header == null || _listView == null)
+            {
+                return;
+            }
 
             var widths = _header.ColumnDefinitions.Select(column => column.ActualWidth).ToArray();
-            if (widths.Length < 2 || widths.Any(width => width <= 0)) return;
+            if (widths.Length < 2 || widths.Any(width => width <= 0))
+            {
+                return;
+            }
 
             foreach (var columns in DescendantsAndSelf(_listView)
                          .OfType<Grid>()
                          .Where(GetIsRow)
                          .Select(row => row.ColumnDefinitions))
             {
-                if (columns.Count != widths.Length) continue;
+                if (columns.Count != widths.Length)
+                {
+                    continue;
+                }
 
                 // Pixel widths keep every boundary aligned with the header. The
                 // last column stays fluid so a visible scrollbar cannot force
                 // the row wider than the ListView viewport.
                 for (var index = 0; index < widths.Length - 1; index++)
+                {
                     columns[index].Width = new GridLength(widths[index], GridUnitType.Pixel);
+                }
+
                 columns[^1].Width = new GridLength(1, GridUnitType.Star);
             }
         }
 
         private void Header_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is not Button button) return;
+            if (sender is not Button button)
+            {
+                return;
+            }
+
             var property = GetSortProperty(button);
-            if (string.IsNullOrWhiteSpace(property)) return;
+            if (string.IsNullOrWhiteSpace(property))
+            {
+                return;
+            }
 
             var nextAscending = !string.Equals(_sortProperty, property, StringComparison.Ordinal) || !_ascending;
-            if (!SortItems(property, nextAscending)) return;
+            if (!SortItems(property, nextAscending))
+            {
+                return;
+            }
+
             _sortProperty = property;
             _ascending = nextAscending;
             UpdateHeaderIndicators();
@@ -492,14 +633,23 @@ public sealed class FileTableBehavior : DependencyObject
 
         private bool SortItems(string property, bool ascending)
         {
-            if (_listView == null) return false;
+            if (_listView == null)
+            {
+                return false;
+            }
+
             var selectedItem = _listView.SelectedItem;
             var view = EnsureSortedView();
-            if (view == null) return false;
+            if (view == null)
+            {
+                return false;
+            }
 
             view.SetSort(property, ascending);
             if (selectedItem != null && view.Contains(selectedItem))
+            {
                 _listView.SelectedItem = selectedItem;
+            }
 
             return true;
         }
@@ -512,10 +662,21 @@ public sealed class FileTableBehavior : DependencyObject
         /// </summary>
         private SortedObservableView? EnsureSortedView()
         {
-            if (_sortedView != null) return _sortedView;
-            if (_listView == null) return null;
+            if (_sortedView != null)
+            {
+                return _sortedView;
+            }
+
+            if (_listView == null)
+            {
+                return null;
+            }
+
             var source = _sourceItems ?? _listView.ItemsSource as IList;
-            if (source == null) return null;
+            if (source == null)
+            {
+                return null;
+            }
 
             var selectedItem = _listView.SelectedItem;
             _sourceItems = source;
@@ -525,7 +686,10 @@ public sealed class FileTableBehavior : DependencyObject
                 () => _listView?.SelectedItem);
             _listView.ItemsSource = _sortedView;
             if (selectedItem != null && _sortedView.Contains(selectedItem))
+            {
                 _listView.SelectedItem = selectedItem;
+            }
+
             return _sortedView;
         }
 
@@ -547,17 +711,26 @@ public sealed class FileTableBehavior : DependencyObject
 
         private void ListView_RightTapped(object sender, RightTappedRoutedEventArgs e)
         {
-            if (_listView == null || e.OriginalSource is not DependencyObject source) return;
+            if (_listView == null || e.OriginalSource is not DependencyObject source)
+            {
+                return;
+            }
 
             var row = FindAncestor(source, element => element is Grid grid && GetIsRow(grid)) as Grid;
             var value = row == null
                 ? GetDisplayedString(FindAncestor(source, IsTextualElement))
                 : GetCellValue(row, e.GetPosition(row));
-            if (string.IsNullOrEmpty(value)) return;
+            if (string.IsNullOrEmpty(value))
+            {
+                return;
+            }
 
             var anchor = (FrameworkElement?)row ??
                          FindAncestor(source, element => element is FrameworkElement) as FrameworkElement;
-            if (anchor == null) return;
+            if (anchor == null)
+            {
+                return;
+            }
 
             var copyItem = new MenuFlyoutItem { Text = "Copy" };
             copyItem.Click += (_, _) => CopyText(value);
@@ -574,7 +747,10 @@ public sealed class FileTableBehavior : DependencyObject
 
         private static string? GetCellValue(Grid row, Point point)
         {
-            if (row.ColumnDefinitions.Count == 0) return GetDisplayedString(row);
+            if (row.ColumnDefinitions.Count == 0)
+            {
+                return GetDisplayedString(row);
+            }
 
             var x = Math.Max(0, point.X - row.Padding.Left);
             var columnIndex = row.ColumnDefinitions.Count - 1;
@@ -591,14 +767,21 @@ public sealed class FileTableBehavior : DependencyObject
 
             foreach (var cell in row.Children.Where(child =>
                      {
-                         if (child is not FrameworkElement element) return false;
+                         if (child is not FrameworkElement element)
+                         {
+                             return false;
+                         }
+
                          var first = Grid.GetColumn(element);
                          var last = first + Math.Max(1, Grid.GetColumnSpan(element)) - 1;
                          return columnIndex >= first && columnIndex <= last;
                      }))
             {
                 var value = GetDisplayedString(cell);
-                if (!string.IsNullOrEmpty(value)) return value;
+                if (!string.IsNullOrEmpty(value))
+                {
+                    return value;
+                }
             }
 
             return null;
@@ -633,7 +816,10 @@ public sealed class FileTableBehavior : DependencyObject
             foreach (var descendant in DescendantsAndSelf(element).Skip(1))
             {
                 var value = GetDisplayedStringDirect(descendant);
-                if (!string.IsNullOrEmpty(value)) return value;
+                if (!string.IsNullOrEmpty(value))
+                {
+                    return value;
+                }
             }
 
             return null;
@@ -660,11 +846,19 @@ public sealed class FileTableBehavior : DependencyObject
             foreach (var segment in path.Split('.',
                          StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (value == null) return null;
+                if (value == null)
+                {
+                    return null;
+                }
+
                 var property = value.GetType().GetProperty(
                     segment,
                     BindingFlags.Instance | BindingFlags.Public);
-                if (property == null) return null;
+                if (property == null)
+                {
+                    return null;
+                }
+
                 value = property.GetValue(value);
             }
 
@@ -686,7 +880,11 @@ public sealed class FileTableBehavior : DependencyObject
         {
             while (element != null)
             {
-                if (predicate(element)) return element;
+                if (predicate(element))
+                {
+                    return element;
+                }
+
                 element = VisualTreeHelper.GetParent(element);
             }
 
@@ -701,7 +899,9 @@ public sealed class FileTableBehavior : DependencyObject
             {
                 var child = VisualTreeHelper.GetChild(root, index);
                 foreach (var descendant in DescendantsAndSelf(child))
+                {
                     yield return descendant;
+                }
             }
         }
 
@@ -741,7 +941,10 @@ public sealed class FileTableBehavior : DependencyObject
                 _dispatcher = dispatcher;
                 _getSelectedItem = getSelectedItem;
                 if (source is INotifyCollectionChanged observable)
+                {
                     observable.CollectionChanged += Source_CollectionChanged;
+                }
+
                 Rebuild(raiseChanged: false, preserveByMoves: false);
             }
 
@@ -796,12 +999,22 @@ public sealed class FileTableBehavior : DependencyObject
 
             public void Dispose()
             {
-                if (_disposed) return;
+                if (_disposed)
+                {
+                    return;
+                }
+
                 _disposed = true;
                 if (_source is INotifyCollectionChanged observable)
+                {
                     observable.CollectionChanged -= Source_CollectionChanged;
+                }
+
                 foreach (var item in _observedItems)
+                {
                     item.PropertyChanged -= Item_PropertyChanged;
+                }
+
                 _observedItems.Clear();
             }
 
@@ -812,39 +1025,61 @@ public sealed class FileTableBehavior : DependencyObject
 
             private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
             {
-                if (string.IsNullOrEmpty(_property)) return;
+                if (string.IsNullOrEmpty(_property))
+                {
+                    return;
+                }
 
                 var rootProperty = _property.Split('.', 2)[0];
                 if (!string.IsNullOrEmpty(e.PropertyName) &&
                     !string.Equals(e.PropertyName, rootProperty, StringComparison.Ordinal))
+                {
                     return;
+                }
 
                 QueueRebuild();
             }
 
             private void QueueRebuild()
             {
-                if (_disposed || _rebuildQueued) return;
+                if (_disposed || _rebuildQueued)
+                {
+                    return;
+                }
+
                 _rebuildQueued = true;
                 if (!_dispatcher.TryEnqueue(() =>
                     {
-                        if (_disposed) return;
+                        if (_disposed)
+                        {
+                            return;
+                        }
+
                         _rebuildQueued = false;
                         Rebuild(raiseChanged: true, preserveByMoves: true);
                     }))
+                {
                     _rebuildQueued = false;
+                }
             }
 
             private void Rebuild(bool raiseChanged, bool preserveByMoves)
             {
-                if (_disposed) return;
+                if (_disposed)
+                {
+                    return;
+                }
+
                 RefreshItemSubscriptions();
                 var groups = BuildSortGroups(_source.Cast<object?>().ToList());
                 // Filter whole groups on their parent row so children always
                 // follow their parent; single-row tables filter per row since
                 // every row is its own group.
                 if (_filter != null)
+                {
                     groups = groups.Where(group => _filter(group.SortItem)).ToList();
+                }
+
                 List<object?> newItems;
                 if (!string.IsNullOrEmpty(_property))
                 {
@@ -854,7 +1089,11 @@ public sealed class FileTableBehavior : DependencyObject
                     keyedGroups.Sort((left, right) =>
                     {
                         var comparison = DisplayValueComparer.Instance.Compare(left.Value, right.Value);
-                        if (!_ascending) comparison = -comparison;
+                        if (!_ascending)
+                        {
+                            comparison = -comparison;
+                        }
+
                         return comparison != 0
                             ? comparison
                             : left.Group.OriginalIndex.CompareTo(right.Group.OriginalIndex);
@@ -862,7 +1101,9 @@ public sealed class FileTableBehavior : DependencyObject
                     newItems = keyedGroups.SelectMany(group => group.Group.Items).ToList();
                 }
                 else
+                {
                     newItems = groups.SelectMany(group => group.Items).ToList();
+                }
 
                 if (!raiseChanged)
                 {
@@ -903,8 +1144,15 @@ public sealed class FileTableBehavior : DependencyObject
                 for (var index = _items.Count - 1; index >= 0; index--)
                 {
                     var item = _items[index];
-                    if (item != null && desiredItems.Contains(item)) continue;
-                    if (item == null && desired.Contains(null)) continue;
+                    if (item != null && desiredItems.Contains(item))
+                    {
+                        continue;
+                    }
+
+                    if (item == null && desired.Contains(null))
+                    {
+                        continue;
+                    }
 
                     _items.RemoveAt(index);
                     CollectionChanged?.Invoke(
@@ -920,7 +1168,9 @@ public sealed class FileTableBehavior : DependencyObject
                     var desiredItem = desired[targetIndex];
                     if (targetIndex < _items.Count &&
                         ReferenceEquals(_items[targetIndex], desiredItem))
+                    {
                         continue;
+                    }
 
                     var currentIndex = IndexOfReference(desiredItem, targetIndex + 1);
                     if (currentIndex >= 0)
@@ -965,7 +1215,9 @@ public sealed class FileTableBehavior : DependencyObject
             {
                 var hasParentRows = items.Any(item => item is IListEntry { IsChildEntry: false });
                 if (!hasParentRows)
+                {
                     return items.Select((item, index) => new SortGroup(item, [item], index)).ToList();
+                }
 
                 var groups = new List<SortGroup>();
                 SortGroup? current = null;
@@ -987,8 +1239,13 @@ public sealed class FileTableBehavior : DependencyObject
             private int IndexOfReference(object? value, int startIndex)
             {
                 for (var index = Math.Max(0, startIndex); index < _items.Count; index++)
+                {
                     if (ReferenceEquals(_items[index], value))
+                    {
                         return index;
+                    }
+                }
+
                 return -1;
             }
 
@@ -1019,19 +1276,36 @@ public sealed class FileTableBehavior : DependencyObject
 
         public int Compare(object? left, object? right)
         {
-            if (ReferenceEquals(left, right)) return 0;
-            if (left == null) return -1;
-            if (right == null) return 1;
+            if (ReferenceEquals(left, right))
+            {
+                return 0;
+            }
+
+            if (left == null)
+            {
+                return -1;
+            }
+
+            if (right == null)
+            {
+                return 1;
+            }
 
             if (left is string leftString && right is string rightString)
+            {
                 return CompareStrings(leftString, rightString);
+            }
 
             if (left.GetType().IsEnum && right.GetType() == left.GetType())
+            {
                 return Convert.ToInt64(left, CultureInfo.InvariantCulture)
                     .CompareTo(Convert.ToInt64(right, CultureInfo.InvariantCulture));
+            }
 
             if (left is IComparable comparable && left.GetType().IsInstanceOfType(right))
+            {
                 return comparable.CompareTo(right);
+            }
 
             return CompareStrings(left.ToString() ?? "", right.ToString() ?? "");
         }
@@ -1039,11 +1313,15 @@ public sealed class FileTableBehavior : DependencyObject
         private static int CompareStrings(string left, string right)
         {
             if (TryParseByteSize(left, out var leftBytes) && TryParseByteSize(right, out var rightBytes))
+            {
                 return leftBytes.CompareTo(rightBytes);
+            }
 
             if (TryParseDisplayDuration(left, out var leftTime)
                 && TryParseDisplayDuration(right, out var rightTime))
+            {
                 return leftTime.CompareTo(rightTime);
+            }
 
             return NaturalStringComparer.OrdinalIgnoreCase.Compare(left, right);
         }
@@ -1057,7 +1335,11 @@ public sealed class FileTableBehavior : DependencyObject
         {
             duration = default;
             var parts = value.Trim().Split(':');
-            if (parts.Length is not (2 or 3)) return false;
+            if (parts.Length is not (2 or 3))
+            {
+                return false;
+            }
+
             if (!parts.All(static part => int.TryParse(
                     part,
                     NumberStyles.None,
@@ -1075,13 +1357,20 @@ public sealed class FileTableBehavior : DependencyObject
             var minutes = parts.Length == 3 ? values[1] : values[0];
             var seconds = values[^1];
             if (hours < 0 || minutes < 0 || seconds is < 0 or > 59)
+            {
                 return false;
+            }
+
             if (parts.Length == 3 && minutes > 59)
+            {
                 return false;
+            }
 
             var totalSeconds = (long)hours * 3600L + (long)minutes * 60L + seconds;
             if (totalSeconds > TimeSpan.MaxValue.TotalSeconds)
+            {
                 return false;
+            }
 
             duration = TimeSpan.FromSeconds(totalSeconds);
             return true;
@@ -1091,12 +1380,17 @@ public sealed class FileTableBehavior : DependencyObject
         {
             bytes = 0;
             var parts = value.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length != 2) return false;
+            if (parts.Length != 2)
+            {
+                return false;
+            }
 
             var number = parts[0].Replace(",", "", StringComparison.Ordinal);
             if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var amount)
                 && !double.TryParse(number, NumberStyles.Float, CultureInfo.CurrentCulture, out amount))
+            {
                 return false;
+            }
 
             var multiplier = parts[1].ToUpperInvariant() switch
             {
@@ -1106,7 +1400,11 @@ public sealed class FileTableBehavior : DependencyObject
                 "GB" => 1024d * 1024 * 1024,
                 _ => 0
             };
-            if (multiplier <= 0) return false;
+            if (multiplier <= 0)
+            {
+                return false;
+            }
+
             bytes = amount * multiplier;
             return true;
         }

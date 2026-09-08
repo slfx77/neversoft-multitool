@@ -29,7 +29,9 @@ internal static class PsxTextureReviewLookup
         {
             var result = PsxLibrary.ExtractTextureByHash(psxPath, targetHash, diagnostics);
             if (result == null)
+            {
                 continue;
+            }
 
             successfulFiles.Add(GetDisplayPath(buildsDir, psxPath));
             if (accepted == null)

@@ -29,7 +29,9 @@ internal static class GsOracleReportBuilder
         {
             totalDraws += row.Draws;
             if (!row.TextureEnabled)
+            {
                 continue;
+            }
 
             texturedBuckets++;
             texturedDraws += row.Draws;
@@ -63,7 +65,10 @@ internal static class GsOracleReportBuilder
             resolvedBuckets++;
             resolvedDraws += row.Draws;
             if (!byChecksum.TryGetValue(checksum, out var list))
+            {
                 byChecksum[checksum] = list = [];
+            }
+
             list.Add((tex0, row));
         }
 

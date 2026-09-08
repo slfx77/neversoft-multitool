@@ -59,11 +59,18 @@ public sealed partial class GbcThps3Collision
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if ((uint)levelIndex >= _maps.Length) throw new ArgumentOutOfRangeException(nameof(levelIndex));
+        if ((uint)levelIndex >= _maps.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(levelIndex));
+        }
+
         var level = _catalog.Levels[levelIndex];
         if (heightReductionD812 >= level.PixelHeight)
+        {
             throw new ArgumentOutOfRangeException(nameof(heightReductionD812),
                 "D812 would wrap the native lookup cap outside the authored map");
+        }
+
         var maximumX = (ushort)(level.PixelWidth - 1);
         var maximumY = (ushort)(level.PixelHeight - 1 - heightReductionD812);
         var x = (ushort)((mapX & 0x8000) != 0 ? 0 : Math.Min(mapX, maximumX));
@@ -76,7 +83,11 @@ public sealed partial class GbcThps3Collision
         var word = BinaryPrimitives.ReadUInt16LittleEndian(raw);
         var dictionary = level.CollisionDictionary.Source;
         var address = checked((ushort)(dictionary.Address + wordOffset));
-        if (address >= 0x7fff) throw new InvalidDataException("Collision word crosses its source bank");
+        if (address >= 0x7fff)
+        {
+            throw new InvalidDataException("Collision word crosses its source bank");
+        }
+
         var source = new GbcThps3LevelCatalog.Source(dictionary.DescriptorOffset, dictionary.Bank,
             address, dictionary.RomOffset + wordOffset, 2, Hash(raw));
         var part = cell >> 12;
@@ -92,14 +103,30 @@ public sealed partial class GbcThps3Collision
         var plane = (byte)(rawWord >> 8);
         ValidateShape(shape);
         if (plane > 3)
+        {
             throw new ArgumentOutOfRangeException(nameof(rawWord), "Raw plane is outside the authored 0..3 extent");
-        if (plane != (activePlaneD7D0 & 3)) return new Classification(0, 0x80, rawWord, false, 0x66bb, flags);
+        }
+
+        if (plane != (activePlaneD7D0 & 3))
+        {
+            return new Classification(0, 0x80, rawWord, false, 0x66bb, flags);
+        }
+
         if (shape >= 0x3c)
+        {
             return new Classification(0, 0x80, rawWord, true, 0x66c2, flags with { D7CD = (byte)(shape - 0x3b) });
+        }
+
         if (shape >= 0x36)
+        {
             return new Classification(1, shape == 0x36 ? (byte)0xc0 : (byte)0x40, rawWord, true, 0x66b9,
                 flags with { D7D1 = shape });
-        if (shape == 8) return new Classification(1, 0xc0, rawWord, true, 0x66b3, flags with { D7CC = 1 });
+        }
+
+        if (shape == 8)
+        {
+            return new Classification(1, 0xc0, rawWord, true, 0x66b3, flags with { D7CC = 1 });
+        }
         // CP8 supplies N/H/C for the ordinary RET NZ; LD does not change flags.
         var cpuFlags = (byte)(0x40 | ((shape & 15) < 8 ? 0x20 : 0) | (shape < 8 ? 0x10 : 0));
         return new Classification(shape, cpuFlags, rawWord, true, 0x66ab, flags);
@@ -117,7 +144,11 @@ public sealed partial class GbcThps3Collision
             maskBase.RomOffset + offset, 16, Hash(_masks.AsSpan(offset, 16)));
         for (var row = 0; row < 8; row++)
         {
-            if (((_masks[offset + row * 2] | _masks[offset + row * 2 + 1]) & bit) == 0) continue;
+            if (((_masks[offset + row * 2] | _masks[offset + row * 2 + 1]) & bit) == 0)
+            {
+                continue;
+            }
+
             return new ColumnResult(shape, mapX, mapY, true, row, bit, (byte)(8 - row), bit,
                 unchecked((ushort)(mapY + row)), (ushort)(source.Address + (row + 1) * 2), 0x20, source);
         }
@@ -129,7 +160,11 @@ public sealed partial class GbcThps3Collision
     /// <summary>002:584A. Only the six authored larger-class families 10..35 hex are accepted.</summary>
     public static AnchorResult ReconstructAnchor(byte @class, ushort localX, ushort localY)
     {
-        if (@class is < 0x10 or > 0x35) throw new ArgumentOutOfRangeException(nameof(@class));
+        if (@class is < 0x10 or > 0x35)
+        {
+            throw new ArgumentOutOfRangeException(nameof(@class));
+        }
+
         var (first, span, orientation) = @class switch
         {
             <= 0x18 => (0x10, 72, 0), <= 0x21 => (0x19, 72, 1),
@@ -158,8 +193,10 @@ public sealed partial class GbcThps3Collision
     private static void ValidateShape(byte shape)
     {
         if (shape >= 62)
+        {
             throw new ArgumentOutOfRangeException(nameof(shape),
                 "Shape is outside the 62 authored native masks/classes");
+        }
     }
 
     private static string Hash(ReadOnlySpan<byte> value)

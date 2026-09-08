@@ -30,29 +30,50 @@ public sealed class PgSceneSource
         // changes the file after this read. Native class identities gate typed data;
         // a modified resource package does not acquire original raster approval.
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (file.Length is < 1 or > 16 * 1024 * 1024) throw Invalid("Original JAR exceeds the 16 MiB byte budget");
+        if (file.Length is < 1 or > 16 * 1024 * 1024)
+        {
+            throw Invalid("Original JAR exceeds the 16 MiB byte budget");
+        }
+
         var bytes = new byte[(int)file.Length];
         for (var cursor = 0; cursor < bytes.Length;)
         {
             token.ThrowIfCancellationRequested();
             var read = file.Read(bytes.AsSpan(cursor, Math.Min(65536, bytes.Length - cursor)));
-            if (read == 0) throw Invalid("Original JAR ended during its bounded read");
+            if (read == 0)
+            {
+                throw Invalid("Original JAR ended during its bounded read");
+            }
+
             cursor += read;
         }
 
         var packageHash = Hash(bytes);
         using var jar = JarArchiveFileSystem.Open(bytes, path, path, 0, null);
-        if (jar.Entries.Count > 4096) throw Invalid("Original JAR exceeds the entry budget");
+        if (jar.Entries.Count > 4096)
+        {
+            throw Invalid("Original JAR exceeds the entry budget");
+        }
+
         var classes = new Dictionary<string, string>(StringComparer.Ordinal);
         long classBytes = 0;
         foreach (var entry in jar.Entries)
         {
             token.ThrowIfCancellationRequested();
-            if (!entry.FullName.EndsWith(".class", StringComparison.Ordinal)) continue;
+            if (!entry.FullName.EndsWith(".class", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             if (classes.Count >= 64 || entry.Size > 2 * 1024 * 1024 || (classBytes += entry.Size) > 8 * 1024 * 1024)
+            {
                 throw Invalid("Class inventory exceeds supported count or byte bounds");
+            }
+
             if (!classes.TryAdd(entry.FullName, Hash(jar.ReadEntry(entry))))
+            {
                 throw Invalid("Original class path is duplicated");
+            }
         }
 
         var profile = PgSceneSourceProfiles.Find(classes);
@@ -65,19 +86,37 @@ public sealed class PgSceneSource
             if (!entry.Name.StartsWith("res", StringComparison.Ordinal) ||
                 !entry.Name.EndsWith(".raw", StringComparison.Ordinal) ||
                 entry.Name.Length < 7 ||
-                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9')) continue;
+                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9'))
+            {
+                continue;
+            }
+
             if (entry.Size > 16 * 1024 * 1024 || (archiveBytes += entry.Size) > 16 * 1024 * 1024)
+            {
                 throw Invalid("Nested archives exceed the byte budget");
+            }
+
             using var archive = jar.TryOpenNested(entry);
-            if (archive?.Type != ArchiveAssetType.J2meResource) throw Invalid("Malformed source resource archive");
+            if (archive?.Type != ArchiveAssetType.J2meResource)
+            {
+                throw Invalid("Malformed source resource archive");
+            }
+
             foreach (var resource in archive.Entries)
             {
                 token.ThrowIfCancellationRequested();
                 if (resource.Name.Length < 12 || !int.TryParse(resource.Name.AsSpan(9, 3), out var id) ||
                     id is < 0 or > 255 ||
-                    resources.ContainsKey(id)) throw Invalid("Resource IDs are invalid or duplicated");
+                    resources.ContainsKey(id))
+                {
+                    throw Invalid("Resource IDs are invalid or duplicated");
+                }
+
                 if (resource.Size > 2 * 1024 * 1024 || (retainedBytes += resource.Size) > 16 * 1024 * 1024)
+                {
                     throw Invalid("Resources exceed the retained byte budget");
+                }
+
                 var raw = archive.ReadEntry(resource);
                 resources.Add(id, raw);
                 provenance.Add(id,

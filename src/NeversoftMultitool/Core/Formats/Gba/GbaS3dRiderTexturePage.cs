@@ -79,12 +79,17 @@ public static class GbaS3dRiderTexturePage
     public static CartProfile? Locate(ReadOnlySpan<byte> rom)
     {
         if (rom.Length < GameCodeOffset + 4)
+        {
             return null;
+        }
+
         var code = Encoding.ASCII.GetString(rom.Slice(GameCodeOffset, 4));
         foreach (var profile in Profiles)
         {
             if (profile.GameCode == code && ClosureHolds(rom, profile))
+            {
                 return profile;
+            }
         }
 
         return null;
@@ -98,7 +103,9 @@ public static class GbaS3dRiderTexturePage
     {
         var end = Math.Max(profile.SizeTable + SizeCount * 4, profile.BaseTable + BaseCount * 4) - (int)RomBase;
         if (end > rom.Length || profile.SlotTable - (int)RomBase + profile.SlotCount * 4 > rom.Length)
+        {
             return false;
+        }
 
         var sizes = Sizes(rom, profile);
         var bases = Bases(rom, profile);
@@ -106,17 +113,24 @@ public static class GbaS3dRiderTexturePage
         for (var i = 0; i < SizeCount; i++)
         {
             if (bases[i] != running || sizes[i] <= 0)
+            {
                 return false;
+            }
+
             running += sizes[i];
         }
 
         if (running != 256)
+        {
             return false;
+        }
 
         for (var slot = 0; slot < profile.SlotCount; slot++)
         {
             if (!IsRomPointer(rom, ReadU32(rom, profile.SlotTable - (int)RomBase + slot * 4)))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -126,7 +140,10 @@ public static class GbaS3dRiderTexturePage
     {
         var sizes = new int[SizeCount];
         for (var i = 0; i < SizeCount; i++)
+        {
             sizes[i] = (int)ReadU32(rom, profile.SizeTable - (int)RomBase + i * 4);
+        }
+
         return sizes;
     }
 
@@ -134,7 +151,10 @@ public static class GbaS3dRiderTexturePage
     {
         var bases = new int[BaseCount];
         for (var i = 0; i < BaseCount; i++)
+        {
             bases[i] = (int)ReadU32(rom, profile.BaseTable - (int)RomBase + i * 4);
+        }
+
         return bases;
     }
 
@@ -143,11 +163,17 @@ public static class GbaS3dRiderTexturePage
     {
         var array = SlotArray(rom, profile, slot);
         if (array < 0)
+        {
             return 0;
+        }
+
         var count = 0;
         while (count < MaxOptions && array + (count + 1) * OptionRecordBytes <= rom.Length
                                   && ReadU32(rom, array + count * OptionRecordBytes + 12) != ArrayEndWord3)
+        {
             count++;
+        }
+
         return count;
     }
 
@@ -156,7 +182,10 @@ public static class GbaS3dRiderTexturePage
     {
         var array = SlotArray(rom, profile, slot);
         if (array < 0 || index < 0 || index >= OptionCount(rom, profile, slot))
+        {
             return null;
+        }
+
         var record = array + index * OptionRecordBytes;
         var parts = ReadList(rom, ReadU32(rom, record));
         var decals = ReadList(rom, ReadU32(rom, record + 4));
@@ -170,10 +199,16 @@ public static class GbaS3dRiderTexturePage
     public static PartEntry? ReadDeckEntry(ReadOnlySpan<byte> rom, CartProfile profile, int index)
     {
         if (index < 0 || index >= profile.DeckCount)
+        {
             return null;
+        }
+
         var at = profile.DeckTable - (int)RomBase + index * PartEntryBytes;
         if (at + PartEntryBytes > rom.Length)
+        {
             return null;
+        }
+
         var entry = new PartEntry((int)ReadU32(rom, at), ReadU32(rom, at + 4), ReadU32(rom, at + 8));
         return entry.PartId == DeckPart && IsRomPointer(rom, entry.Art) && IsRomPointer(rom, entry.Palette)
             ? entry
@@ -189,13 +224,22 @@ public static class GbaS3dRiderTexturePage
     {
         var profile = Locate(rom);
         if (profile == null)
+        {
             return null;
+        }
+
         var option = ReadOption(rom, profile, profile.ProSlot, pro);
         if (option == null)
+        {
             return null;
+        }
+
         var parts = new List<PartEntry>(option.Value.Parts);
         if ((ReadDeckEntry(rom, profile, pro) ?? ReadDeckEntry(rom, profile, 0)) is { } deck)
+        {
             parts.Add(deck);
+        }
+
         return TryBuild(rom, profile, parts);
     }
 
@@ -216,19 +260,30 @@ public static class GbaS3dRiderTexturePage
         foreach (var entry in entries)
         {
             if (entry.PartId < 0 || entry.PartId >= SizeCount || sizes[entry.PartId] <= 0)
+            {
                 continue;
+            }
+
             var pixels = TryReadPartPixels(rom, entry.Art);
             if (pixels == null)
+            {
                 continue;
+            }
 
             var basePalette = bases[entry.PartId];
             var colours = ReadColours(rom, entry.Palette, sizes[entry.PartId]);
             for (var i = 0; i < colours.Length && basePalette + i < palette.Length; i++)
+            {
                 palette[basePalette + i] = colours[i];
+            }
 
             for (var i = 0; i < PageBytes; i++)
+            {
                 if (pixels[i] != 0)
+                {
                     indices[i] = (byte)(pixels[i] + basePalette - 1);
+                }
+            }
 
             painted.Add(new GbaRiderPart(entry.PartId, 0, 0, PageSize, PageSize, basePalette, colours, pixels));
         }
@@ -240,7 +295,10 @@ public static class GbaS3dRiderTexturePage
     public static byte[]? TryReadPartPixels(ReadOnlySpan<byte> rom, uint art)
     {
         if (!IsRomPointer(rom, art))
+        {
             return null;
+        }
+
         return GbaBiosRle.TryDecompress(rom, (int)(art - RomBase), out var payload, out _, PageBytes)
                && payload.Length == PageBytes
             ? payload
@@ -251,9 +309,14 @@ public static class GbaS3dRiderTexturePage
     public static IReadOnlyList<PartEntry>? ReadList(ReadOnlySpan<byte> rom, uint address)
     {
         if (address == 0)
+        {
             return [];
+        }
+
         if (!IsRomPointer(rom, address))
+        {
             return null;
+        }
 
         var entries = new List<PartEntry>();
         var at = (int)(address - RomBase);
@@ -261,9 +324,15 @@ public static class GbaS3dRiderTexturePage
         {
             var partId = (int)ReadU32(rom, at);
             if (partId == ListTerminator)
+            {
                 return entries;
+            }
+
             if (partId < 0 || partId > ListTerminator)
+            {
                 return null;
+            }
+
             entries.Add(new PartEntry(partId, ReadU32(rom, at + 4), ReadU32(rom, at + 8)));
             at += PartEntryBytes;
         }
@@ -274,7 +343,10 @@ public static class GbaS3dRiderTexturePage
     private static int SlotArray(ReadOnlySpan<byte> rom, CartProfile profile, int slot)
     {
         if (slot < 0 || slot >= profile.SlotCount)
+        {
             return -1;
+        }
+
         var pointer = ReadU32(rom, profile.SlotTable - (int)RomBase + slot * 4);
         return IsRomPointer(rom, pointer) ? (int)(pointer - RomBase) : -1;
     }
@@ -284,12 +356,18 @@ public static class GbaS3dRiderTexturePage
     private static ushort[] ReadColours(ReadOnlySpan<byte> rom, uint paletteAt, int size)
     {
         if (!IsRomPointer(rom, paletteAt))
+        {
             return [];
+        }
+
         var at = (int)(paletteAt - RomBase) + 2;
         var count = Math.Clamp(Math.Min(size, (rom.Length - at) / 2), 0, 256);
         var colours = new ushort[count];
         for (var i = 0; i < count; i++)
+        {
             colours[i] = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(at + i * 2, 2));
+        }
+
         return colours;
     }
 

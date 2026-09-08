@@ -74,14 +74,21 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// </remarks>
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
+
         _disposed = true;
         Unloaded -= ModelViewerControl_Unloaded;
 
         // Unhook before Close so a message arriving mid-teardown can't run
         // handlers against a control that is already gone.
         if (_webMessageHooked && ModelWebView.CoreWebView2 != null)
+        {
             ModelWebView.CoreWebView2.WebMessageReceived -= OnWebMessageReceived;
+        }
+
         _webMessageHooked = false;
 
         // Deliberately NOT cancelling _pageReady: an init still waiting on it
@@ -112,12 +119,17 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         // _disposed must be tested too: _initializationTask is cleared only on
         // failure, so after a dispose a re-init would return instantly with
         // _webViewInitialized still false and every later script silently no-op.
-        if (_disposed || _webViewInitialized) return;
+        if (_disposed || _webViewInitialized)
+        {
+            return;
+        }
 
         var initialization = _initializationTask ??= InitializeCoreAsync();
         await initialization;
         if (!_webViewInitialized && ReferenceEquals(_initializationTask, initialization))
+        {
             _initializationTask = null;
+        }
     }
 
     private async Task InitializeCoreAsync()
@@ -190,16 +202,27 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         HasTextureWibbles = false;
         HideTransport();
 
-        if (!_webViewInitialized) return;
+        if (!_webViewInitialized)
+        {
+            return;
+        }
 
         // Base64 of a multi-MB GLB is CPU-bound — keep it off the UI thread.
         var base64 = await Task.Run(() => Convert.ToBase64String(glbBytes));
-        if (generation != Volatile.Read(ref _loadGeneration)) return;
+        if (generation != Volatile.Read(ref _loadGeneration))
+        {
+            return;
+        }
+
         var eyeHeightScript = walkEyeHeight is > 0 && double.IsFinite(walkEyeHeight.Value)
             ? JsonSerializer.Serialize(walkEyeHeight.Value)
             : "null";
         await ExecuteScriptSafeAsync($"setLightingMode('{_lightingMode}')");
-        if (generation != Volatile.Read(ref _loadGeneration)) return;
+        if (generation != Volatile.Read(ref _loadGeneration))
+        {
+            return;
+        }
+
         await ExecuteScriptSafeAsync(
             $"loadModel('{base64}', {(isLevel ? "true" : "false")}, {eyeHeightScript}, "
             + $"{(preserveCamera ? "true" : "false")})");
@@ -286,7 +309,11 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// </summary>
     public Task SetControlModeAsync(string mode)
     {
-        if (mode is not ("orbit" or "fly" or "walk")) return Task.CompletedTask;
+        if (mode is not ("orbit" or "fly" or "walk"))
+        {
+            return Task.CompletedTask;
+        }
+
         return ExecuteScriptSafeAsync($"setControlMode('{mode}')");
     }
 
@@ -296,7 +323,11 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// </summary>
     public Task SetLightingModeAsync(string mode)
     {
-        if (mode is not ("all" or "day" or "night")) return Task.CompletedTask;
+        if (mode is not ("all" or "day" or "night"))
+        {
+            return Task.CompletedTask;
+        }
+
         _lightingMode = mode;
         return ExecuteScriptSafeAsync($"setLightingMode('{mode}')");
     }
@@ -341,7 +372,11 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     private async void ModeButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not ToggleButton { Tag: string mode }) return;
+        if (sender is not ToggleButton { Tag: string mode })
+        {
+            return;
+        }
+
         if (mode == _controlMode)
         {
             // Re-clicking the active toggle would just uncheck it — restore.
@@ -369,13 +404,21 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     private async void ProjectionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ProjectionCombo == null || ProjectionCombo.SelectedIndex < 0) return;
+        if (ProjectionCombo == null || ProjectionCombo.SelectedIndex < 0)
+        {
+            return;
+        }
+
         await SetProjectionAsync((ViewerProjection)ProjectionCombo.SelectedIndex);
     }
 
     private async void ViewPreset_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: string name }) return;
+        if (sender is not MenuFlyoutItem { Tag: string name })
+        {
+            return;
+        }
+
         var (azimuth, elevation) = ViewerCameraPresets.NamedView(name);
         await SetViewAsync(azimuth, elevation);
     }
@@ -410,7 +453,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     private async void PlaybackSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_updatingSlider) return;
+        if (_updatingSlider)
+        {
+            return;
+        }
 
         // Hold off incoming time ticks briefly so the thumb doesn't snap
         // forward out from under a scrub while the animation keeps playing.
@@ -443,7 +489,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             return;
         }
 
-        if (string.IsNullOrEmpty(json)) return;
+        if (string.IsNullOrEmpty(json))
+        {
+            return;
+        }
 
         try
         {
@@ -509,8 +558,16 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                     break;
 
                 case "time":
-                    if (!root.TryGetProperty("value", out var time)) break;
-                    if (DateTime.UtcNow < _suppressTimeUntil) break;
+                    if (!root.TryGetProperty("value", out var time))
+                    {
+                        break;
+                    }
+
+                    if (DateTime.UtcNow < _suppressTimeUntil)
+                    {
+                        break;
+                    }
+
                     var t = time.GetDouble();
                     _updatingSlider = true;
                     PlaybackSlider.Value = Math.Min(t, PlaybackSlider.Maximum);
@@ -527,7 +584,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     private async Task ExecuteScriptSafeAsync(string script)
     {
-        if (_disposed || !_webViewInitialized) return;
+        if (_disposed || !_webViewInitialized)
+        {
+            return;
+        }
 
         try
         {

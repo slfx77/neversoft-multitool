@@ -39,14 +39,18 @@ public sealed class SeqFile
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!IsSeq(data))
+        {
             return null;
+        }
 
         var resolution = BinaryPrimitives.ReadUInt16BigEndian(data[8..]);
         var tempo = (data[10] << 16) | (data[11] << 8) | data[12];
         var numerator = data[13];
         var denominatorPower = data[14];
         if (resolution == 0 || tempo == 0)
+        {
             return null;
+        }
 
         var events = new List<SeqEvent>();
         var offset = 15;
@@ -58,11 +62,16 @@ public sealed class SeqFile
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!TryReadVariableLength(data, ref offset, out var delta))
+            {
                 return null;
+            }
+
             tick += delta;
 
             if (offset >= data.Length)
+            {
                 return null;
+            }
 
             var status = data[offset];
             if (status >= 0x80)
@@ -73,14 +82,20 @@ public sealed class SeqFile
             {
                 // Running status: reuse the previous channel-voice status.
                 if (runningStatus < 0x80)
+                {
                     return null;
+                }
+
                 status = runningStatus;
             }
 
             if (status == 0xFF)
             {
                 if (offset >= data.Length)
+                {
                     return null;
+                }
+
                 var metaType = data[offset++];
                 if (!TryReadVariableLength(data, ref offset, out var length)
                     || length > data.Length - offset)
@@ -91,7 +106,9 @@ public sealed class SeqFile
                 if (metaType == 0x2F)
                 {
                     if (length != 0)
+                    {
                         return null;
+                    }
 
                     // Ten Apocalypse CD songs retain exactly one redundant
                     // zero-delta EOT after the first; sewer.seq ends at the
@@ -99,7 +116,10 @@ public sealed class SeqFile
                     // padding, partial markers, or an unbounded marker chain.
                     var tail = data[offset..];
                     if (!tail.IsEmpty && !tail.SequenceEqual<byte>([0, 0xFF, 0x2F, 0]))
+                    {
                         return null;
+                    }
+
                     events.Add(new SeqEvent(tick, SeqEventType.EndOfTrack, 0, 0, 0));
                     terminated = true;
                     break;
@@ -108,11 +128,17 @@ public sealed class SeqFile
                 if (metaType == 0x51)
                 {
                     if (length != 3)
+                    {
                         return null;
+                    }
+
                     var microseconds =
                         (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
                     if (microseconds == 0)
+                    {
                         return null;
+                    }
+
                     events.Add(new SeqEvent(
                         tick, SeqEventType.Tempo, 0, 0, microseconds));
                 }
@@ -134,18 +160,26 @@ public sealed class SeqFile
             }
 
             if (status is < 0x80 or >= 0xF0)
+            {
                 return null;
+            }
+
             runningStatus = status;
             var channel = (byte)(status & 0x0F);
             var kind = status & 0xF0;
             var dataBytes = kind is 0xC0 or 0xD0 ? 1 : 2;
             if (offset + dataBytes > data.Length)
+            {
                 return null;
+            }
 
             var d0 = data[offset];
             var d1 = dataBytes == 2 ? data[offset + 1] : (byte)0;
             if (d0 >= 0x80 || d1 >= 0x80)
+            {
                 return null;
+            }
+
             offset += dataBytes;
 
             switch (kind)
@@ -173,7 +207,10 @@ public sealed class SeqFile
 
         cancellationToken.ThrowIfCancellationRequested();
         if (!terminated)
+        {
             return null;
+        }
+
         return new SeqFile
         {
             Resolution = resolution,
@@ -191,11 +228,16 @@ public sealed class SeqFile
         for (var i = 0; i < 4; i++)
         {
             if (offset >= data.Length)
+            {
                 return false;
+            }
+
             var b = data[offset++];
             value = (value << 7) | (uint)(b & 0x7F);
             if ((b & 0x80) == 0)
+            {
                 return true;
+            }
         }
 
         return false;

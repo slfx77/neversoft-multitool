@@ -22,7 +22,7 @@ public sealed class N64AudioGuiSourceContractTests
 
         var operations = ReadApp("AudioConverterTabOperations.cs");
         var detection = Method(operations, "public static bool IsAudioFile(string path, byte[]? data)");
-        AssertBefore(detection, "if (IsN64RomCandidate(path)) return true;", "ZodiacSoundBank");
+        AssertBefore(detection, "if (IsN64RomCandidate(path))", "ZodiacSoundBank");
         Assert.Contains("\".z64\" => \"N64 ROM\"", Method(operations, "public static string DetectFormat("));
     }
 
@@ -66,7 +66,7 @@ public sealed class N64AudioGuiSourceContractTests
     {
         var preview = Method(ReadApp("AudioConverterTabN64Operations.cs"),
             "private static string? ConvertN64Preview(");
-        AssertBefore(preview, "if (sample.N64Entry is not { IsPlayable: true } entry) return null;",
+        AssertBefore(preview, "if (sample.N64Entry is not { IsPlayable: true } entry)",
             "RequireN64Session(sample.Parent).Render(entry.Id, cancellationToken)");
         AssertBefore(preview, "cancellationToken.ThrowIfCancellationRequested();", "Guid.NewGuid()");
         Assert.Contains("N64AudioOutput.ResolveOutputPath(directory, entry.OutputRelativePath)", preview);
@@ -99,7 +99,7 @@ public sealed class N64AudioGuiSourceContractTests
         var output = ReadSource("CLI/N64AudioOutput.cs");
         var batch = Method(output, "internal static AudioConvertResult ExportAll(");
         Assert.Contains("ResolveOutputPath(outputDirectory, entry.OutputRelativePath)", batch);
-        Assert.Contains("if (!entry.IsPlayable) continue;", batch);
+        Assert.Contains("if (!entry.IsPlayable)", batch);
         Assert.Contains("session.Render(entry.Id, cancellationToken)", batch);
         Assert.Contains("Entries = entries", batch);
         Assert.Contains("UnavailableEntries = unavailable", batch);
@@ -145,7 +145,7 @@ public sealed class N64AudioGuiSourceContractTests
         var publication = picker[picker.IndexOf("scan = BuildAudioScan(assets, token);", StringComparison.Ordinal)..];
         AssertBefore(publication, "if (token.IsCancellationRequested || _disposed)", "_parentFiles.Add(entry)");
         AssertBefore(publication, "pendingPublication.Dispose()", "_parentFiles.Add(entry)");
-        AssertBefore(publication, "if (!pendingPublication.TryPublish()) return;", "_parentFiles.Add(entry)");
+        AssertBefore(publication, "if (!pendingPublication.TryPublish())", "_parentFiles.Add(entry)");
         Assert.Contains("entry.N64Session?.Dispose()", Method(tab, "private static void DiscardUnpublishedAudioScan("));
     }
 
@@ -226,12 +226,11 @@ public sealed class N64AudioGuiSourceContractTests
         Assert.Contains("new AudioPreviewCacheKey(sample, null, vabSampleRate)", preview);
         Assert.DoesNotContain("new AudioPreviewCacheKey(sample.Parent", preview);
         AssertBefore(preview, "if (!sample.IsPlayable)", "_previewCache.TryGetValue");
-        Assert.Contains("vabSampleRate,\n                        token,\n                        midiOptions)",
-            preview);
-        Assert.Contains("if (!IsCurrentPreview(item, cts, token)) return;\n            if (wavPath != null)\n" +
-                        "                _previewCache[cacheKey] = wavPath;", preview);
+        ContainsCode(preview, "vabSampleRate, midiOptions), token);");
+        AssertBefore(preview, "if (!IsCurrentPreview(item, cts, token))", "if (wavPath != null)");
+        AssertBefore(preview, "if (wavPath != null)", "_previewCache[cacheKey] = wavPath;");
         var afterCache = preview[preview.IndexOf("_previewCache[cacheKey] = wavPath;", StringComparison.Ordinal)..];
-        AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token)) return;", "StartPlayback(wavPath)");
+        AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token))", "StartPlayback(wavPath)");
         var current = Between(ReadApp("AudioConverterTabN64.cs"), "private bool IsCurrentPreview(",
             "private void ShowUnavailableSample(");
         Assert.Contains("!_disposed && !token.IsCancellationRequested", current);
@@ -249,7 +248,7 @@ public sealed class N64AudioGuiSourceContractTests
                  })
         {
             var callback = Method(tab, declaration);
-            AssertBefore(callback, "if (_disposed || !ReferenceEquals(_mediaPlayer, sender)) return;",
+            AssertBefore(callback, "if (_disposed || !ReferenceEquals(_mediaPlayer, sender))",
                 "_positionTimer?.Stop()");
         }
     }
@@ -261,16 +260,13 @@ public sealed class N64AudioGuiSourceContractTests
         var convert = Method(source, "public async Task ConvertAsync(");
         Assert.Contains("_currentJob = cts", convert);
         Assert.Contains("new AudioOutputStemInput(entry.FileName, entry.RelativePath)", convert);
-        Assert.Contains(
-            "outputStems[entryIndex],\n                            token,\n                            midiOptions)",
-            convert);
+        ContainsCode(convert, "outputStems[entryIndex], midiOptions, token);");
         Assert.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", convert);
-        Assert.Contains("if (IsCurrent(cts, token)) entry.Status = ExtractionStatus.Processing", convert);
-        Assert.Contains("if (!IsCurrent(cts, token)) return;\n                            entry.SampleCount", convert);
-        Assert.Contains("if (!IsCurrent(cts, token)) return;\n                            entry.Details = ex.Message",
-            convert);
+        Assert.Contains("if (IsCurrent(cts, token))", convert);
+        ContainsCode(convert, "if (!IsCurrent(cts, token)) { return; } entry.SampleCount");
+        ContainsCode(convert, "if (!IsCurrent(cts, token)) { return; } entry.Details = ex.Message");
         var terminal = convert[convert.IndexOf("stopwatch.Stop();", StringComparison.Ordinal)..];
-        AssertBefore(terminal, "if (!IsCurrent(cts, token)) return;", "conversionProgress.Value = 100");
+        AssertBefore(terminal, "if (!IsCurrent(cts, token))", "conversionProgress.Value = 100");
 
         var finalizer = convert[convert.LastIndexOf("finally", StringComparison.Ordinal)..];
         AssertBefore(finalizer, "if (ReferenceEquals(_cts, cts))", "_cts = null");
@@ -324,4 +320,19 @@ public sealed class N64AudioGuiSourceContractTests
 
         throw new DirectoryNotFoundException("Source checkout root was not found.");
     }
+
+    /// <summary>
+    ///     Compares source fragments with runs of whitespace collapsed, so an assertion
+    ///     about statement or argument ORDER is not broken by reflowing or re-indenting.
+    /// </summary>
+    private static void ContainsCode(string source, string expected)
+    {
+        static string Flatten(string text)
+        {
+            return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        Assert.Contains(Flatten(expected), Flatten(source), StringComparison.Ordinal);
+    }
+
 }

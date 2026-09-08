@@ -32,7 +32,9 @@ public static class ThawImgFile
         {
             var result = Parse(File.ReadAllBytes(filePath));
             if (!result.Success || result.Textures.Count == 0)
+            {
                 return result;
+            }
 
             var stem = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(filePath));
             return new Ps2TexResult(result.Textures
@@ -51,10 +53,14 @@ public static class ThawImgFile
         try
         {
             if (data.Length < 28)
+            {
                 return Ps2TexResult.Fail("File too small");
+            }
 
             if (!IsThawImg(data))
+            {
                 return Ps2TexResult.Fail("Unsupported THAW IMG header");
+            }
 
             var checksum = BitConverter.ToUInt32(data[8..]);
             var width = (int)BitConverter.ToUInt16(data[12..]);
@@ -65,13 +71,25 @@ public static class ThawImgFile
             var paletteDepth = data[23];
 
             if (width <= 0 || height <= 0 || width > 4096 || height > 4096)
+            {
                 return Ps2TexResult.Fail($"Invalid dimensions {width}x{height}");
+            }
+
             if (mipCount == 0)
+            {
                 return Ps2TexResult.Fail("IMG has no mip levels");
+            }
 
             // THAW PC uses the same normalization as .tex.wpc: 2->DXT1, 3->DXT5.
-            if (compression == 2) compression = 1;
-            if (compression == 3) compression = 5;
+            if (compression == 2)
+            {
+                compression = 1;
+            }
+
+            if (compression == 3)
+            {
+                compression = 5;
+            }
 
             var offset = 24;
             byte[]? palette = null;
@@ -79,14 +97,18 @@ public static class ThawImgFile
             if (compression == 0 && paletteDepth > 0)
             {
                 if (offset + 4 > data.Length)
+                {
                     return Ps2TexResult.Fail("Truncated palette header");
+                }
 
                 var paletteColorCount = BitConverter.ToUInt32(data[offset..]);
                 offset += 4;
 
                 var paletteEntryBytes = Math.Max(1, (paletteDepth + 7) / 8);
                 if (paletteColorCount > (uint)((data.Length - offset) / paletteEntryBytes))
+                {
                     return Ps2TexResult.Fail("Truncated palette data");
+                }
 
                 var paletteBytes = (int)paletteColorCount * paletteEntryBytes;
                 palette = data.Slice(offset, paletteBytes).ToArray();
@@ -100,7 +122,9 @@ public static class ThawImgFile
             for (var mip = 0; mip < mipCount; mip++)
             {
                 if (offset + 4 > data.Length)
+                {
                     return Ps2TexResult.Fail($"Truncated mip header at mip {mip}");
+                }
 
                 int dataSize;
                 if (compression != 0)
@@ -108,7 +132,10 @@ public static class ThawImgFile
                     var rawDataSize = BitConverter.ToUInt32(data[offset..]);
                     offset += 4;
                     if (rawDataSize > (uint)(data.Length - offset))
+                    {
                         return Ps2TexResult.Fail($"Truncated mip data at mip {mip}");
+                    }
+
                     dataSize = (int)rawDataSize;
                 }
                 else
@@ -118,7 +145,10 @@ public static class ThawImgFile
                     var rawDataSize = (long)bytesPerLine * numLines;
                     offset += 4;
                     if (rawDataSize > data.Length - offset)
+                    {
                         return Ps2TexResult.Fail($"Truncated mip data at mip {mip}");
+                    }
+
                     dataSize = (int)rawDataSize;
                 }
 
@@ -126,7 +156,9 @@ public static class ThawImgFile
                 {
                     pixels = DecodeMip(data.Slice(offset, dataSize), mipW, mipH, texelDepth, compression, palette);
                     if (pixels == null)
+                    {
                         return Ps2TexResult.Fail("Failed to decode THAW IMG mip 0");
+                    }
 
                     // THAW PC textures are stored bottom-up, matching .tex.wpc.
                     FlipVertical(pixels, mipW, mipH);
@@ -150,7 +182,9 @@ public static class ThawImgFile
     {
         if (compression == 0
             && !HasMinimumUncompressedData(data.Length, width, height, texelDepth, palette != null))
+        {
             return null;
+        }
 
         return compression switch
         {
@@ -193,7 +227,9 @@ public static class ThawImgFile
             {
                 var idx = data[i];
                 if (idx >= paletteEntries)
+                {
                     continue;
+                }
 
                 var pi = idx * 4;
                 var oi = i * 4;
@@ -209,11 +245,15 @@ public static class ThawImgFile
             {
                 var byteIdx = i / 2;
                 if (byteIdx >= data.Length)
+                {
                     break;
+                }
 
                 var idx = (i & 1) == 0 ? data[byteIdx] & 0x0F : data[byteIdx] >> 4;
                 if (idx >= paletteEntries)
+                {
                     continue;
+                }
 
                 var pi = idx * 4;
                 var oi = i * 4;

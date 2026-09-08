@@ -10,15 +10,23 @@ public static class PgScenePointChainCache
     {
         ArgumentNullException.ThrowIfNull(source);
         token.ThrowIfCancellationRequested();
-        if (!source.Profile.CachePointChains) return [];
+        if (!source.Profile.CachePointChains)
+        {
+            return [];
+        }
         // The loader binds flat scale index 8 for both axes. This is not the
         // eventual placement layer's arbitrary X/Y pair.
         var divisor = unchecked(source.Profile.Projection * source.Data.Scales[4].X) >> 8;
-        if (divisor <= 0) throw Invalid("Nonpositive point-chain cache divisor.");
+        if (divisor <= 0)
+        {
+            throw Invalid("Nonpositive point-chain cache divisor.");
+        }
+
         var result = new List<PgSceneCachedPointChain>();
         long pixels = 0;
         foreach (var group in source.Data.Definitions)
-        foreach (var definition in group.Records.Where(item => (item.Flags & 8) != 0))
+        {
+            foreach (var definition in group.Records.Where(item => (item.Flags & 8) != 0))
         {
             token.ThrowIfCancellationRequested();
 
@@ -38,16 +46,23 @@ public static class PgScenePointChainCache
                 var height = Math.Abs(last.Y - first.Y);
                 var count = (long)width * height;
                 if (count > 4_194_304 || (pixels += count) > 16_777_216)
-                    throw Invalid("Generated cache images exceed the source pixel budget.");
-                var rgba = count == 0 ? [] : new byte[checked((int)count * 4)];
+                    {
+                        throw Invalid("Generated cache images exceed the source pixel budget.");
+                    }
+
+                    var rgba = count == 0 ? [] : new byte[checked((int)count * 4)];
                 for (var y = 0; y < height && width != 0; y++)
                 {
                     token.ThrowIfCancellationRequested();
                     for (var x = 0; x < width; x++)
                     {
                         var oriented = last.Y > first.Y ? x : width - 1 - x;
-                        if ((long)oriented * height + (long)y * width + ((width + height) >> 1) < count) continue;
-                        var offset = (y * width + x) * 4;
+                        if ((long)oriented * height + (long)y * width + ((width + height) >> 1) < count)
+                            {
+                                continue;
+                            }
+
+                            var offset = (y * width + x) * 4;
                         definition.Color.CopyTo(rgba, offset);
                         rgba[offset + 3] = 255;
                     }
@@ -62,6 +77,7 @@ public static class PgScenePointChainCache
 
             result.Add(new PgSceneCachedPointChain(group.Layer, definition.Index, definition.Offset, 8, divisor,
                 PgSceneRenderer.NativeBounds(definition.Points), definition.Color.ToArray(), points, segments));
+        }
         }
 
         return result;

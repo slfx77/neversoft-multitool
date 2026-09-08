@@ -29,7 +29,9 @@ public static class WiiCommonKey
         {
             var hex = env.Trim();
             if (hex.Length == 32 && TryParseHex(hex, out var key))
+            {
                 return key;
+            }
         }
 
         try
@@ -41,7 +43,9 @@ public static class WiiCommonKey
             {
                 var bytes = File.ReadAllBytes(file);
                 if (bytes.Length == 16)
+                {
                     return bytes;
+                }
             }
         }
         catch (IOException)
@@ -58,7 +62,9 @@ public static class WiiCommonKey
         for (var i = 0; i < 16; i++)
         {
             if (!byte.TryParse(hex.AsSpan(i * 2, 2), NumberStyles.HexNumber, null, out key[i]))
+            {
                 return false;
+            }
         }
 
         return true;

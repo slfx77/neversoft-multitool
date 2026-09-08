@@ -270,7 +270,9 @@ public static class ArchiveCommand
                         {
                             filesExtracted = current;
                             if (verbose)
+                            {
                                 AnsiConsole.MarkupLine($"  [[{current}/{total}]]");
+                            }
                         }, cancellationToken);
                         break;
 
@@ -288,7 +290,9 @@ public static class ArchiveCommand
                         {
                             filesExtracted = current;
                             if (verbose)
+                            {
                                 AnsiConsole.MarkupLine($"  [[{current}/{total}]]");
+                            }
                         }, cancellationToken);
                         break;
 
@@ -321,8 +325,10 @@ public static class ArchiveCommand
                         {
                             filesExtracted = current;
                             if (verbose)
+                            {
                                 AnsiConsole.MarkupLine(
                                     $"  [[{current}/{total}]] {Markup.Escape(gobEntries[current - 1].FullName)}");
+                            }
                         }, cancellationToken);
                         break;
 
@@ -385,7 +391,9 @@ public static class ArchiveCommand
         {
             count = current;
             if (verbose)
+            {
                 AnsiConsole.MarkupLine($"  [[{current}/{total}]] {Markup.Escape(entries[current - 1].FullName)}");
+            }
         }, cancellationToken);
         return count;
     }

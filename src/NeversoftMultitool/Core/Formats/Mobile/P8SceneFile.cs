@@ -28,11 +28,23 @@ public sealed class P8SceneFile
     public static P8SceneFile Read(string path)
     {
         using var jar = ArchiveFileSystem.TryOpen(path);
-        if (jar?.Type != ArchiveAssetType.Jar) throw Invalid("Scene input must be the original P8 JAR.");
+        if (jar?.Type != ArchiveAssetType.Jar)
+        {
+            throw Invalid("Scene input must be the original P8 JAR.");
+        }
+
         var canvases = jar.Entries.Where(entry => entry.FullName == "a.class").ToArray();
-        if (canvases.Length != 1) throw Invalid("P8 canvas class is missing or duplicated.");
+        if (canvases.Length != 1)
+        {
+            throw Invalid("P8 canvas class is missing or duplicated.");
+        }
+
         var canvas = canvases[0];
-        if (canvas.Size > 2 * 1024 * 1024) throw Invalid("P8 canvas exceeds the class byte budget.");
+        if (canvas.Size > 2 * 1024 * 1024)
+        {
+            throw Invalid("P8 canvas exceeds the class byte budget.");
+        }
+
         var canvasBytes = jar.ReadEntry(canvas);
         var metrics = P8CanvasMetrics.Read(canvasBytes);
         // Resource layout does not establish the slope raster path. Select only
@@ -62,19 +74,35 @@ public sealed class P8SceneFile
             if (!entry.Name.StartsWith("res", StringComparison.Ordinal) ||
                 !entry.Name.EndsWith(".raw", StringComparison.Ordinal) ||
                 entry.Name.Length < 7 ||
-                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9')) continue;
+                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9'))
+            {
+                continue;
+            }
+
             if (entry.Size > 16 * 1024 * 1024 || (archiveBytes += entry.Size) > 16 * 1024 * 1024)
+            {
                 throw Invalid("P8 nested archives exceed the retained byte budget.");
+            }
+
             using var archive = jar.TryOpenNested(entry);
-            if (archive?.Type != ArchiveAssetType.J2meResource) continue;
+            if (archive?.Type != ArchiveAssetType.J2meResource)
+            {
+                continue;
+            }
+
             foreach (var resource in archive.Entries)
             {
                 if (resource.Size > 2 * 1024 * 1024 || (retained += resource.Size) > 16 * 1024 * 1024)
+                {
                     throw Invalid("P8 resources exceed the retained byte budget.");
+                }
+
                 if (resource.Name.Length < 12 || !int.TryParse(resource.Name.AsSpan(9, 3), out var id) ||
                     id is < 0 or > 255 ||
                     !resources.TryAdd(id, archive.ReadEntry(resource)))
+                {
                     throw Invalid("P8 resource IDs are missing or duplicated.");
+                }
             }
         }
 
@@ -93,12 +121,18 @@ public sealed class P8SceneFile
         int projection, bool reduced, int slopeCell, bool individualImages)
     {
         if (viewportWidth is < 64 or > 640 || viewportHeight is < 64 or > 640)
+        {
             throw Invalid("Unsupported P8 viewport.");
+        }
+
         if (projection is < 1000 or > 30000 || resources.Count > 256 || resources.Any(pair =>
                 pair.Key is < 0 or > 255 ||
                 pair.Value.Length > 2 * 1024 * 1024) ||
             resources.Sum(pair => (long)pair.Value.Length) > 16 * 1024 * 1024)
+        {
             throw Invalid("P8 resources or projection exceed supported bounds.");
+        }
+
         var levelTableRelative = reduced ? 11 : 16;
         var candidates = resources.Where(pair => pair.Value.Length == 20).Where(pair =>
         {
@@ -109,7 +143,10 @@ public sealed class P8SceneFile
                    resources.TryGetValue(first + levelTableRelative + 1, out var scales) && scales.Length == 24;
         }).ToArray();
         if (candidates.Length != 1)
+        {
             throw Invalid("This package does not have the supported five-level P8 resource layout.");
+        }
+
         var baseId = I32(candidates[0].Value, 0);
 
         byte[] Required(int relative)
@@ -130,20 +167,33 @@ public sealed class P8SceneFile
         var bankIds = IntArray(Required(30), 10);
         var tableIds = individualImages ? [] : IntArray(Required(31), 10);
         if (reduced && !individualImages && (bankIds[0] != -1 || tableIds[0] != -1))
+        {
             throw Invalid("Reduced P8 scenes must explicitly omit the layer-zero image bank.");
+        }
+
         if (individualImages && (!resources.TryGetValue(bankIds[0], out var zeroLayer) || zeroLayer.Length != 12 ||
                                  IntArray(zeroLayer, 3).Any(id => id != -1)))
+        {
             throw Invalid("Individual-image P8 scenes must explicitly retain three absent layer-zero references.");
+        }
+
         var images = new List<P8SceneImage>();
         var pixels = 0;
         for (var slot = 0; slot < 10; slot++)
         {
             if (individualImages)
             {
-                if (bankIds[slot] == -1) continue;
+                if (bankIds[slot] == -1)
+                {
+                    continue;
+                }
+
                 if (!resources.TryGetValue(bankIds[slot], out var identifiers) || (identifiers.Length & 3) != 0 ||
                     identifiers.Length > 16_384)
+                {
                     throw Invalid("P8 individual image reference list is absent or exceeds logical-image bounds.");
+                }
+
                 for (var frame = 0; frame < identifiers.Length / 4; frame++)
                 {
                     var id = I32(identifiers, frame * 4);
@@ -155,7 +205,10 @@ public sealed class P8SceneFile
 
                     if (!resources.TryGetValue(id, out var encoded) || encoded.Length < 2 ||
                         U16(encoded, 0) != encoded.Length - 2)
+                    {
                         throw Invalid("P8 individual image resource is missing or has an inconsistent record length.");
+                    }
+
                     if (encoded.Length == 2)
                     {
                         // A real 00 00 resource is an explicit native empty image,
@@ -173,18 +226,32 @@ public sealed class P8SceneFile
                 continue;
             }
 
-            if (bankIds[slot] == -1 && tableIds[slot] == -1) continue;
+            if (bankIds[slot] == -1 && tableIds[slot] == -1)
+            {
+                continue;
+            }
+
             if (!resources.TryGetValue(bankIds[slot], out var bank) ||
                 !resources.TryGetValue(tableIds[slot], out var table))
+            {
                 throw Invalid("P8 logical image bank/table pair is incomplete.");
+            }
+
             if ((table.Length & 1) != 0 || table.Length > 8192 || bank.Length > 2 * 1024 * 1024 ||
                 (table.Length == 0 && bank.Length != 0) || (table.Length != 0 && U16(table, 0) != 0))
+            {
                 throw Invalid("P8 image offset table is inconsistent.");
+            }
+
             for (var frame = 0; frame < table.Length / 2; frame++)
             {
                 var start = U16(table, frame * 2);
                 var end = frame + 1 < table.Length / 2 ? U16(table, frame * 2 + 2) : bank.Length;
-                if (start > end || end > bank.Length) throw Invalid("P8 image offsets are outside their bank.");
+                if (start > end || end > bank.Length)
+                {
+                    throw Invalid("P8 image offsets are outside their bank.");
+                }
+
                 if (start == end)
                 {
                     images.Add(new P8SceneImage(slot, frame, bankIds[slot], start, 0, 0, 0, []));
@@ -192,7 +259,10 @@ public sealed class P8SceneFile
                 }
 
                 if (end - start < 2 || U16(bank, start) != end - start - 2)
+                {
                     throw Invalid("P8 logical image record length is inconsistent.");
+                }
+
                 var image = InfospaceImageBank.DecodeImage(bank.AsSpan(start + 2, end - start - 2), start,
                     16_777_216 - pixels);
                 pixels += image.Width * image.Height;
@@ -209,8 +279,15 @@ public sealed class P8SceneFile
             foreach (var type in types.Where(type => (type.Flags & 2) != 0))
             {
                 if (!logicalImages.TryGetValue((type.Layer, type.Id), out var image))
+                {
                     throw Invalid("P8 procedural slope references an absent logical slot.");
-                if (!image.Missing) continue; // The native generator preserves an already populated cache slot.
+                }
+
+                if (!image.Missing)
+                {
+                    continue; // The native generator preserves an already populated cache slot.
+                }
+
                 var generated = P8GeneratedSlopeImage.Create(type, baseId + 14, slopeCell, 16_777_216 - pixels);
                 pixels += generated.Width * generated.Height;
                 generatedSlopes.Add(generated);
@@ -219,30 +296,48 @@ public sealed class P8SceneFile
 
         var layerFlags = Required(32);
         if (layerFlags.Length != 6 || layerFlags.Skip(1).Any(value => value > 1))
+        {
             throw Invalid("Unsupported P8 layer flags.");
+        }
+
         var scaleBytes = Required(17);
         var scales = Enumerable.Range(0, 6)
             .Select(index => new P8LayerScale(S16(scaleBytes, index * 4), S16(scaleBytes, index * 4 + 2))).ToArray();
         if (scales.Skip(1).Any(scale => scale.X <= 0 || scale.Y <= 0))
+        {
             throw Invalid("P8 layer projection has a zero or negative divisor.");
+        }
+
         var colors = Required(18);
         if (colors.Length == 0 || colors.Length % 6 != 0 || colors.Length > 768)
+        {
             throw Invalid("P8 environment colors are malformed.");
+        }
+
         var environments = ReadEnvironments(Required(33), colors, types, viewportWidth);
         var levels = new List<P8Level>();
         var layerIds = IntArray(Required(15), 25);
         if (reduced && Enumerable.Range(0, 25).Any(index => layerIds[index] !=
                                                             (index % 5 == 2 ? baseId + 5 + index / 5 : -1)))
+        {
             throw Invalid("Reduced P8 scenes must explicitly reference only the five layer-two placement resources.");
+        }
+
         var shapeOffsets = Required(-3);
         var shapes = Required(-2);
         if ((shapeOffsets.Length & 1) != 0 || shapeOffsets.Length > 506)
+        {
             throw Invalid("P8 path shape offset table is malformed.");
+        }
+
         for (var level = 0; level < 5; level++)
         {
             var data = Required(level);
             if (data.Length < 4 || data[2] is 0 or > 32 || data[3] >= environments.Count)
+            {
                 throw Invalid("P8 level header is malformed.");
+            }
+
             var headerLength = 4 + data[2] * 8;
             Require(data, 0, headerLength);
             var strips = new List<P8PathStrip>();
@@ -252,13 +347,23 @@ public sealed class P8SceneFile
                 var bounds = Enumerable.Range(0, 4).Select(index => U16(data, 4 + strip * 8 + index * 2)).ToArray();
                 if (bounds[0] != lastEnd || bounds.Zip(bounds.Skip(1)).Any(pair => pair.First > pair.Second) ||
                     bounds[3] > data.Length)
+                {
                     throw Invalid("P8 path section offsets are inconsistent.");
+                }
+
                 var segments = ReadSegments(data, bounds[0], bounds[1], shapeOffsets, shapes);
-                if ((bounds[2] - bounds[1]) % 5 != 0) throw Invalid("P8 interval section is truncated.");
+                if ((bounds[2] - bounds[1]) % 5 != 0)
+                {
+                    throw Invalid("P8 interval section is truncated.");
+                }
+
                 var intervals = new List<P8PathInterval>();
                 for (var offset = bounds[1]; offset < bounds[2]; offset += 5)
+                {
                     intervals.Add(new P8PathInterval(offset, data[offset], U16(data, offset + 1) * 50,
                         U16(data, offset + 3) * 50));
+                }
+
                 var events = new List<P8PathEvent>();
                 for (var offset = bounds[2]; offset < bounds[3];)
                 {
@@ -278,13 +383,25 @@ public sealed class P8SceneFile
                 lastEnd = bounds[3];
             }
 
-            if (lastEnd != data.Length) throw Invalid("P8 level has unexplained trailing data.");
+            if (lastEnd != data.Length)
+            {
+                throw Invalid("P8 level has unexplained trailing data.");
+            }
+
             var placements = new List<P8Placement>();
             for (var layer = 0; layer < 5; layer++)
             {
                 var id = layerIds[level * 5 + layer];
-                if (id == -1) continue;
-                if (!resources.TryGetValue(id, out var bytes)) throw Invalid($"P8 placement resource {id} is missing.");
+                if (id == -1)
+                {
+                    continue;
+                }
+
+                if (!resources.TryGetValue(id, out var bytes))
+                {
+                    throw Invalid($"P8 placement resource {id} is missing.");
+                }
+
                 var layerTypes = types.Where(type => type.Layer == layer).ToArray();
                 for (var offset = 0; offset < bytes.Length;)
                 {
@@ -292,7 +409,10 @@ public sealed class P8SceneFile
                     var identifier = bytes[offset];
                     var typeId = identifier & 127;
                     if (typeId >= layerTypes.Length || layerTypes[typeId].Missing)
+                    {
                         throw Invalid("P8 placement references an absent object definition.");
+                    }
+
                     var flags = layerTypes[typeId].Flags;
                     var coordinateBytes = (identifier >> 7) + 1;
                     var length = 5 + ((flags & 1) != 0 ? coordinateBytes * 2 : 0);
@@ -327,9 +447,17 @@ public sealed class P8SceneFile
         for (var layer = 0; layer < 5; layer++)
         {
             var offset = U16(data, layer * 2);
-            if (offset < 10) throw Invalid("P8 object group overlaps its header.");
+            if (offset < 10)
+            {
+                throw Invalid("P8 object group overlaps its header.");
+            }
+
             var count = At(data, offset);
-            if (count > 127) throw Invalid("P8 object group has too many definitions.");
+            if (count > 127)
+            {
+                throw Invalid("P8 object group has too many definitions.");
+            }
+
             Require(data, offset + 1, count * 2);
             for (var id = 0; id < count; id++)
             {
@@ -341,7 +469,11 @@ public sealed class P8SceneFile
                 }
 
                 var flags = At(data, definition);
-                if ((flags & ~7) != 0) throw Invalid("Unsupported P8 object flags.");
+                if ((flags & ~7) != 0)
+                {
+                    throw Invalid("Unsupported P8 object flags.");
+                }
+
                 var length = (flags & 4) != 0 ? 6 : (flags & 2) != 0 ? 5 : (flags & 1) != 0 ? 4 : 1;
                 Require(data, definition, length);
                 result.Add(new P8ObjectType(layer, id, definition, false, flags,
@@ -364,21 +496,36 @@ public sealed class P8SceneFile
         for (var index = 0; index < count; index++)
         {
             var offset = U16(data, index * 2);
-            if (offset < count * 2) throw Invalid("P8 environment overlaps its header.");
+            if (offset < count * 2)
+            {
+                throw Invalid("P8 environment overlaps its header.");
+            }
+
             var displayLayer = At(data, offset);
             var sourceLayer = At(data, offset + 1);
-            if (displayLayer >= 5 || sourceLayer >= 5) throw Invalid("P8 decoration layer is invalid.");
+            if (displayLayer >= 5 || sourceLayer >= 5)
+            {
+                throw Invalid("P8 decoration layer is invalid.");
+            }
+
             var definitions = types.Count(type => type.Layer == sourceLayer);
             Require(data, offset + 2, definitions * 2);
             var patterns = new List<P8DecorationPattern>();
             for (var id = 0; id < definitions; id++)
             {
                 var pattern = U16(data, offset + 2 + id * 2);
-                if (pattern == 0) continue;
+                if (pattern == 0)
+                {
+                    continue;
+                }
+
                 var period = U16(data, pattern);
                 var parts = At(data, pattern + 2);
                 if ((period * viewportWidth) >> 8 <= 0 || parts > 127)
+                {
                     throw Invalid("P8 decoration period/count is invalid.");
+                }
+
                 Require(data, pattern + 3, parts * 3);
                 var entries = Enumerable.Range(0, parts).Select(part => new P8DecorationPart(
                         data[pattern + 3 + part * 3], data[pattern + 4 + part * 3],
@@ -416,7 +563,11 @@ public sealed class P8SceneFile
         int Delta()
         {
             var value = (int)(sbyte)Byte();
-            if ((value & 1) == 0) return value >> 1;
+            if ((value & 1) == 0)
+            {
+                return value >> 1;
+            }
+
             value = ((value & 254) << 7) | Byte();
             return (value & 16384) != 0 ? value - 32768 : value;
         }
@@ -428,7 +579,11 @@ public sealed class P8SceneFile
             var flags = Byte();
             var repeat = (flags >> 6) + 1;
             var shapeOffset = shape >= 3 ? U16(offsets, (shape - 3) * 2) : -1;
-            if (shapeOffset >= 0) Require(shapes, shapeOffset, 3);
+            if (shapeOffset >= 0)
+            {
+                Require(shapes, shapeOffset, 3);
+            }
+
             var length = (flags & 32) != 0 ? Byte() * 50 : shapeOffset >= 0 ? shapes[shapeOffset + 2] * 50 * repeat : 0;
             var distance = (flags & 1) != 0 ? lastDistance : Word() * 50;
             var x = (flags & 2) != 0 ? lastX : Word() * 10;
@@ -441,7 +596,11 @@ public sealed class P8SceneFile
                 var point = shapeOffset + 3;
                 var xBytes = (shapeFlags >> 4) & 3;
                 var yBytes = (shapeFlags >> 6) & 3;
-                if (xBytes > 2 || yBytes > 2) throw Invalid("Unsupported P8 path delta width.");
+                if (xBytes > 2 || yBytes > 2)
+                {
+                    throw Invalid("Unsupported P8 path delta width.");
+                }
+
                 Require(shapes, point, xBytes + yBytes);
                 var dx = xBytes == 2 ? S16(shapes, point) : xBytes == 1 ? (sbyte)shapes[point] : 0;
                 point += xBytes;
@@ -450,8 +609,16 @@ public sealed class P8SceneFile
                 endY += dy * 10 * repeat;
             }
 
-            if ((flags & 8) != 0) endX += Delta() * 10;
-            if ((flags & 16) != 0) endY += Delta() * 10;
+            if ((flags & 8) != 0)
+            {
+                endX += Delta() * 10;
+            }
+
+            if ((flags & 16) != 0)
+            {
+                endY += Delta() * 10;
+            }
+
             int? angle = null;
             int? extra = null;
             if (shape == 2)
@@ -472,7 +639,11 @@ public sealed class P8SceneFile
 
     private static int[] IntArray(byte[] data, int count)
     {
-        if (data.Length != count * 4) throw Invalid("P8 resource reference table has the wrong length.");
+        if (data.Length != count * 4)
+        {
+            throw Invalid("P8 resource reference table has the wrong length.");
+        }
+
         return Enumerable.Range(0, count).Select(index => I32(data, index * 4)).ToArray();
     }
 
@@ -510,7 +681,9 @@ public sealed class P8SceneFile
     {
         var limit = Math.Min(data.Length, end);
         if (offset < 0 || length < 0 || offset > limit || length > limit - offset)
+        {
             throw Invalid("P8 resource record is truncated or out of range.");
+        }
     }
 
     private static InvalidDataException Invalid(string message)

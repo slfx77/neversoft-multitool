@@ -70,7 +70,10 @@ public sealed partial class GbcThps1ScreenCatalog
             {
                 if (rom[item.MapCommand] != 0x10 || rom[item.MapCommand + 1] != item.Map ||
                     rom[item.MapCommand + 4] != 0)
+                {
                     throw new InvalidDataException("THPS1 static map script selector is inconsistent");
+                }
+
                 evidence.Add(Evidence(rom, "mapCommand", item.MapCommand, 5));
                 destination = rom[item.MapCommand + 2];
                 addend = rom[item.MapCommand + 3];
@@ -78,27 +81,39 @@ public sealed partial class GbcThps1ScreenCatalog
             else
             {
                 if (rom[item.NativeCall] != 0x24 || U16(rom, item.NativeCall + 1) != 0x4000 + item.Native % 0x4000)
+                {
                     throw new InvalidDataException("THPS1 native map callback is inconsistent");
+                }
+
                 evidence.Add(Evidence(rom, "nativeMapCall", item.NativeCall, 3));
                 if (item.Native == 0x17934)
                 {
                     kind = "nativeMapFromBoolean";
                     if (!rom.AsSpan(item.Native, 6).SequenceEqual(new byte[] { 0xFA, 0x0B, 0xC3, 0xC6, 0x1B, 0x47 }) ||
                         item.Map is < 27 or > 28)
+                    {
                         throw new InvalidDataException("THPS1 boolean map selector is inconsistent");
+                    }
+
                     evidence.Add(Evidence(rom, "C30BPlus27MapSelector", item.Native, 13));
                 }
                 else
                 {
                     kind = "nativeLiteralMap";
                     if (rom[item.Native] != 1 || rom[item.Native + 1] != 0 || rom[item.Native + 2] != item.Map)
+                    {
                         throw new InvalidDataException("THPS1 literal native map selector is inconsistent");
+                    }
+
                     evidence.Add(Evidence(rom, "nativeMapSelector", item.Native, 8));
                 }
             }
 
             if (rom[item.Transfer] != 0x0E || rom[item.Palette] != 0x12)
+            {
                 throw new InvalidDataException("THPS1 transfer or palette script selector is inconsistent");
+            }
+
             var count = rom[item.Transfer + 1];
             evidence.Add(Evidence(rom, "transferCommand", item.Transfer, count + 2));
             evidence.Add(Evidence(rom, "paletteCommand", item.Palette, 6));
@@ -112,7 +127,8 @@ public sealed partial class GbcThps1ScreenCatalog
         // have 11 entries before their minimum targets; each target has five
         // records. Transfer entries have stride4, maps stride1, palettes stride2.
         for (var outer = 0; outer < 11; outer++)
-        for (var inner = 0; inner < 5; inner++)
+        {
+            for (var inner = 0; inner < 5; inner++)
         {
             var transferField = 0x145A5 + outer * 2;
             var mapField = 0x1460B + outer * 2;
@@ -131,6 +147,7 @@ public sealed partial class GbcThps1ScreenCatalog
                 0,
                 "correlatedNativeTables", null, outer, inner, Array.AsReadOnly(evidence));
         }
+        }
     }
 
     private static SelectorContext ReadContext(byte[] rom, byte[] tiles, byte[] attributes, OwnerBinding binding)
@@ -141,7 +158,11 @@ public sealed partial class GbcThps1ScreenCatalog
         for (var index = 0; index < binding.TransferValueCount; index++)
         {
             var value = rom[binding.TransferValuesOffset + index];
-            if (value == 0 && binding.SkipZeroTransfers) continue;
+            if (value == 0 && binding.SkipZeroTransfers)
+            {
+                continue;
+            }
+
             var transfer = ReadTransfer(rom, value);
             transfers.Add(transfer);
             var target = transfer.VramBank * 8192 + transfer.VramAddress - 0x8000;
@@ -150,7 +171,11 @@ public sealed partial class GbcThps1ScreenCatalog
         }
 
         var paletteIndex = rom[binding.PaletteIndexOffset];
-        if (paletteIndex >= PaletteCount) throw new InvalidDataException("THPS1 palette selector exceeds its table");
+        if (paletteIndex >= PaletteCount)
+        {
+            throw new InvalidDataException("THPS1 palette selector exceeds its table");
+        }
+
         var pointerOffset = PaletteTable + paletteIndex * 2;
         var paletteAddress = U16(rom, pointerOffset);
         var paletteOffset = RomOffset(4, paletteAddress, 64);
@@ -165,7 +190,10 @@ public sealed partial class GbcThps1ScreenCatalog
             var address = ((attributes[cell] & 8) == 0 ? 0 : 8192) + 4096 + unchecked((sbyte)tile) * 16;
             var owner = ownerBytes[address];
             if (owner < 0 || ownerBytes.AsSpan(address, 16).ContainsAnyExcept(owner))
+            {
                 throw new InvalidDataException("THPS1 background references a tile without a proven transfer owner");
+            }
+
             used.Add(owner);
             content.AppendData(vram.AsSpan(address, 16));
         }

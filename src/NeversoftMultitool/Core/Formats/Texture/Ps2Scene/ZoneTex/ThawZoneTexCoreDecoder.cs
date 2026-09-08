@@ -45,7 +45,9 @@ internal static class ThawZoneTexCoreDecoder
 
         var dmaStart = FindDmaChainStart(data);
         if (dmaStart < 0)
+        {
             return (-1, 0);
+        }
 
         // Walk backwards from DMA start in 0x40-byte steps to find valid records.
         // Each record has a TEX0 at +0x10 with plausible PSM, dimensions, and TBP values.
@@ -55,13 +57,18 @@ internal static class ThawZoneTexCoreDecoder
         {
             var candidateStart = recordStart - RecordSize;
             if (!IsPlausibleRecord(data, candidateStart))
+            {
                 break;
+            }
+
             recordStart = candidateStart;
         }
 
         var recordCount = (recordEnd - recordStart) / RecordSize;
         if (recordCount == 0)
+        {
             return (-1, 0);
+        }
 
         return (recordStart, recordCount);
     }
@@ -76,7 +83,9 @@ internal static class ThawZoneTexCoreDecoder
         {
             var off = tableStart + i * RecordSize;
             if (off + RecordSize > data.Length)
+            {
                 break;
+            }
 
             entries.Add(ParseSingleRecord(data, off));
         }
@@ -122,7 +131,9 @@ internal static class ThawZoneTexCoreDecoder
     {
         var (tableStart, recordCount) = DiscoverRecordTable(data);
         if (tableStart < 0)
+        {
             return [];
+        }
 
         return ParseRecords(data, tableStart, recordCount);
     }
@@ -148,7 +159,9 @@ internal static class ThawZoneTexCoreDecoder
             var clutStart = PackedBase + (int)entry.DataOffset;
             var clutEnd = clutStart + (int)entry.PaletteBytes;
             if (clutStart < 0 || clutEnd > data.Length)
+            {
                 return null;
+            }
 
             clut = data.Slice(clutStart, (int)entry.PaletteBytes).ToArray();
 
@@ -157,7 +170,9 @@ internal static class ThawZoneTexCoreDecoder
             {
                 var clutBpp = Ps2TexPixelDecoder.GetBitsPerPixel(cpsm) / 8;
                 if (clutBpp > 0)
+                {
                     UnswizzleClutCsm1(clut, clutBpp);
+                }
             }
         }
 
@@ -165,7 +180,9 @@ internal static class ThawZoneTexCoreDecoder
         var pixelStart = PackedBase + (int)entry.CumulativeOffset;
         var pixelEnd = pixelStart + (int)entry.DataSize;
         if (pixelStart < 0 || pixelEnd > data.Length || entry.DataSize == 0)
+        {
             return null;
+        }
 
         var pixelData = data.Slice(pixelStart, (int)entry.DataSize);
 
@@ -187,7 +204,9 @@ internal static class ThawZoneTexCoreDecoder
         // Decode to RGBA
         var rgba = Ps2TexPixelDecoder.DecodePixels(unswizzled, width, height, psm, cpsm, clut);
         if (rgba == null)
+        {
             return null;
+        }
 
         return new Ps2Texture(entry.Checksum, width, height, psm, cpsm, rgba);
     }
@@ -201,7 +220,9 @@ internal static class ThawZoneTexCoreDecoder
     {
         var entries = DiscoverAndParseRecords(data);
         if (entries.Count == 0)
+        {
             return [];
+        }
 
         var uploads = ThawZoneTexVramSupport.ParseVramUploads(data);
         return DecodeEntriesFromPreparedSourcesOrUploadSnapshots(data, uploads, entries, gifQwordWordOrder);
@@ -217,7 +238,9 @@ internal static class ThawZoneTexCoreDecoder
     {
         var entryList = entries as IReadOnlyList<ZoneTexHeaderEntry> ?? entries.ToList();
         if (entryList.Count == 0)
+        {
             return [];
+        }
 
         var uploads = ThawZoneTexVramSupport.ParseVramUploads(data);
         return DecodeEntriesFromPreparedSourcesOrUploadSnapshots(data, uploads, entryList, gifQwordWordOrder);
@@ -236,7 +259,9 @@ internal static class ThawZoneTexCoreDecoder
         Ps2GifQwordWordOrder? gifQwordWordOrder = null)
     {
         if (entries.Count == 0)
+        {
             return [];
+        }
 
         var texturesByChecksum = new Dictionary<uint, Ps2Texture>();
 
@@ -244,34 +269,46 @@ internal static class ThawZoneTexCoreDecoder
         // Uses the file's actual owner blob header at runtime-relocated offsets.
         // See ThawZoneTexOwnerBlobDecoder for details.
         foreach (var texture in ThawZoneTexOwnerBlobDecoder.DecodeAllRecords(fileData, entries))
+        {
             texturesByChecksum.TryAdd(texture.Checksum, texture);
+        }
 
         // Legacy heuristic path - kept as fallback for any records the owner blob path
         // can't handle (e.g. PSMT8 records, which still need work).
         if (texturesByChecksum.Count < entries.Count && TryGetHeaderDataLayout(fileData, out _, out _))
         {
             foreach (var texture in DecodeFromHeaderDataSlots(fileData, uploads, entries))
+            {
                 texturesByChecksum.TryAdd(texture.Checksum, texture);
+            }
         }
 
         if (texturesByChecksum.Count < entries.Count && uploads.Count > 0)
         {
             foreach (var texture in DecodeEntriesFromUploadSnapshots(uploads, entries, gifQwordWordOrder))
+            {
                 texturesByChecksum.TryAdd(texture.Checksum, texture);
+            }
         }
 
         if (texturesByChecksum.Count == 0)
+        {
             return [];
+        }
 
         var textures = new List<Ps2Texture>(Math.Min(entries.Count, texturesByChecksum.Count));
         var decodedChecksums = new HashSet<uint>();
         foreach (var checksum in entries.Select(static entry => entry.Checksum))
         {
             if (!decodedChecksums.Add(checksum))
+            {
                 continue;
+            }
 
             if (texturesByChecksum.TryGetValue(checksum, out var texture))
+            {
                 textures.Add(texture);
+            }
         }
 
         return textures;
@@ -288,15 +325,21 @@ internal static class ThawZoneTexCoreDecoder
         Ps2GifQwordWordOrder? gifQwordWordOrder = null)
     {
         if (uploads.Count == 0 || entries.Count == 0)
+        {
             return [];
+        }
 
         var requests = ThawZoneTexTextureCache.BuildDecodeRequests(uploads, entries);
         if (requests.Count == 0)
+        {
             return [];
+        }
 
         var textureCache = ThawZoneTexTextureCache.DecodeTextureCache(uploads, requests, gifQwordWordOrder);
         if (textureCache.Count == 0)
+        {
             return [];
+        }
 
         var textures = new List<Ps2Texture>(Math.Min(entries.Count, textureCache.Count));
         var decodedChecksums = new HashSet<uint>();
@@ -304,10 +347,14 @@ internal static class ThawZoneTexCoreDecoder
         foreach (var checksum in entries.Select(static entry => entry.Checksum))
         {
             if (!decodedChecksums.Add(checksum))
+            {
                 continue;
+            }
 
             if (textureCache.TryGetValue(checksum, out var texture))
+            {
                 textures.Add(texture);
+            }
         }
 
         return textures;
@@ -326,11 +373,15 @@ internal static class ThawZoneTexCoreDecoder
         foreach (var entry in entries)
         {
             if (!decodedChecksums.Add(entry.Checksum))
+            {
                 continue;
+            }
 
             var decoded = ThawZoneTexVramSupport.DecodeFromTex0(vram, entry.Tex0);
             if (decoded == null)
+            {
                 continue;
+            }
 
             var psm = (uint)((entry.Tex0 >> 20) & 0x3F);
             var cpsm = (uint)((entry.Tex0 >> 51) & 0xF);
@@ -347,14 +398,20 @@ internal static class ThawZoneTexCoreDecoder
     /// </summary>
     internal static bool IsZoneTex(ReadOnlySpan<byte> data)
     {
-        if (data.Length < 0x200) return false;
+        if (data.Length < 0x200)
+        {
+            return false;
+        }
 
         // Must NOT be a standard TEX/IMG format (u32 version 2-6 at offset 0).
         // Correctly-extracted zone tex blobs carry a 16-byte header of their own
         // (u16 version 6, u16 group count, u32 record count, u32 DMA chain offset,
         // u32 size) — the nonzero count at +2 keeps the u32 read outside 2-6.
         var version = BitConverter.ToUInt32(data);
-        if (version is >= 2 and <= 6) return false;
+        if (version is >= 2 and <= 6)
+        {
+            return false;
+        }
 
         var (_, recordCount) = DiscoverRecordTable(data);
         return recordCount > 0;
@@ -372,21 +429,30 @@ internal static class ThawZoneTexCoreDecoder
         {
             var tag = BitConverter.ToUInt32(data[off..]);
             if (tag != 0x10000006)
+            {
                 continue;
+            }
 
             // Verify next QW is a GIF A+D tag (NLOOP>=3, NREG=1, REGS=0x0E)
             if (off + 16 + 8 > data.Length)
+            {
                 continue;
+            }
 
             var gifLo = BitConverter.ToUInt64(data[(off + 16)..]);
             var gifHi = BitConverter.ToUInt64(data[(off + 24)..]);
             var nloop = (int)(gifLo & 0x7FFF);
             var flg = (int)((gifLo >> 58) & 3);
             var nreg = (int)((gifLo >> 60) & 0xF);
-            if (nreg == 0) nreg = 16;
+            if (nreg == 0)
+            {
+                nreg = 16;
+            }
 
             if (flg == 0 && nreg == 1 && gifHi == 0x0E && nloop is >= 3 and <= 20)
+            {
                 return off;
+            }
         }
 
         return -1;
@@ -399,11 +465,15 @@ internal static class ThawZoneTexCoreDecoder
     private static bool IsPlausibleRecord(ReadOnlySpan<byte> data, int off)
     {
         if (off + RecordSize > data.Length || off < 0)
+        {
             return false;
+        }
 
         var checksum = BitConverter.ToUInt32(data[off..]);
         if (checksum == 0)
+        {
             return false;
+        }
 
         var tex0 = BitConverter.ToUInt64(data[(off + 0x10)..]);
         var psm = (uint)((tex0 >> 20) & 0x3F);
@@ -411,9 +481,14 @@ internal static class ThawZoneTexCoreDecoder
         var th = (int)((tex0 >> 30) & 0xF);
 
         if (!Ps2TexPixelDecoder.IsValidPsm(psm))
+        {
             return false;
+        }
+
         if (tw < 1 || tw > 10 || th < 1 || th > 10)
+        {
             return false;
+        }
 
         return true;
     }

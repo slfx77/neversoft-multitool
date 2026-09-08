@@ -33,7 +33,9 @@ internal static class NextGenSceneAssetRouter
         Func<string, byte[]?>? companionReader = null)
     {
         if (!NextGenSceneFile.IsNextGenScene(data))
+        {
             throw new InvalidDataException("Not a next-generation Neversoft scene");
+        }
 
         var usesThawLayout = NextGenSceneFile.UsesThawSceneLayout(data);
         if (usesThawLayout && NextGenSceneFile.IsThawXenSkinFileName(fileName))

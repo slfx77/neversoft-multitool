@@ -123,7 +123,9 @@ public static class GbaDhjLevelCommand
             var visual = GbaDhjCourseGeometryWriter.BuildVisual(rom, course, stem);
             var visualResult = Export(visual, dir, stem, cancellationToken);
             if (visualResult.OutputPaths.Count > 0)
+            {
                 visualWritten++;
+            }
 
             ModelDocument? collision = null;
             if (includeCollision)
@@ -133,7 +135,9 @@ public static class GbaDhjLevelCommand
                 var collisionResult = Export(
                     collision, dir, stem + "_collision", cancellationToken);
                 if (collisionResult.OutputPaths.Count > 0)
+                {
                     collisionWritten++;
+                }
             }
 
             if (verbose)

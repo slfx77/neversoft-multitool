@@ -216,7 +216,9 @@ public static class GsDumpCommand
         }
 
         if (maxDumps.HasValue)
+        {
             files = files.Take(maxDumps.Value).ToList();
+        }
 
         var duplicateStems = FindDuplicateOutputStems(files);
         cancellationToken.ThrowIfCancellationRequested();
@@ -294,10 +296,14 @@ public static class GsDumpCommand
     private static List<string> CollectFiles(string input)
     {
         if (File.Exists(input))
+        {
             return IsRawGs(input) ? [input] : [];
+        }
 
         if (!Directory.Exists(input))
+        {
             return [];
+        }
 
         return SelectCandidatePaths(
                 Directory.EnumerateFiles(input, "*", SearchOption.TopDirectoryOnly))
@@ -356,10 +362,14 @@ public static class GsDumpCommand
             $"{report.Render.TrianglesDrawn:N0} tris, {report.Render.PointsDrawn:N0} pts, {report.Gif.UniqueTex0Count:N0} TEX0, " +
             $"unsupported={unsupported:N0}, {Markup.Escape(diffText)}, {Markup.Escape(texText)}");
         if (directDiffText != null)
+        {
             AnsiConsole.MarkupLine($"    {Markup.Escape(directDiffText)}");
+        }
 
         if (!verbose)
+        {
             return;
+        }
 
         foreach (var row in report.Gif.TopTex0ByXyz.Take(5))
         {
@@ -431,7 +441,9 @@ public static class GsDumpCommand
         }
 
         if (report.Render.FramebufferSnapshots.Count > 0)
+        {
             AnsiConsole.MarkupLine($"    framebuffer snapshots: {report.Render.FramebufferSnapshots.Count:N0} pngs");
+        }
 
         if (report.Render.FramebufferTargets.Count > 0)
         {
@@ -452,7 +464,10 @@ public static class GsDumpCommand
         string[]? specs)
     {
         if (specs == null || specs.Length == 0)
+        {
             return null;
+        }
+
         var list = new List<(uint, uint, uint, int, int)>(specs.Length);
         foreach (var spec in specs)
         {
@@ -482,8 +497,11 @@ public static class GsDumpCommand
     private static bool TryParseUInt(string s, out uint value)
     {
         if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
             return uint.TryParse(s.AsSpan(2), NumberStyles.HexNumber,
                 CultureInfo.InvariantCulture, out value);
+        }
+
         return uint.TryParse(s, out value);
     }
 }

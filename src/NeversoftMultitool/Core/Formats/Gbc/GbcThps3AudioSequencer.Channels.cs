@@ -15,15 +15,27 @@ public sealed partial class GbcThps3AudioSequencer
         var at = ChannelBases[channel];
         var effect = !shadow && channel is 1 or 3 && _state[0x5F] == at;
         var active = effect ? 0x56 : at;
-        if (!Decrement(active)) return null;
+        if (!Decrement(active))
+        {
+            return null;
+        }
+
         _state[active] = effect ? (byte)1 : _state[0x62 + channel];
-        if (!Decrement(active + 1)) return null;
+        if (!Decrement(active + 1))
+        {
+            return null;
+        }
+
         var pointer = Word(active + 2);
         var duration = Read(pointer);
         var destination = active;
         if (duration == 255)
         {
-            if (channel == 0 && !shadow) _state[0x6C] = 255;
+            if (channel == 0 && !shadow)
+            {
+                _state[0x6C] = 255;
+            }
+
             pointer = Order(active, ReadWord(pointer + 1));
             // The native redirect tail writes the fixed underlying channel
             // even for an explicitly restored secondary FF order event.
@@ -108,7 +120,11 @@ public sealed partial class GbcThps3AudioSequencer
         var offset = Parameter(at + note, 1);
         var kind = Parameter(at + mode, 1);
         var period = kind == 0 ? 0 : ReadWord(0x48F7 + 2 * ((_state[at + baseNote] + offset) & 255));
-        if (kind is 0 or 2) period += Word(at + accumulator);
+        if (kind is 0 or 2)
+        {
+            period += Word(at + accumulator);
+        }
+
         return period & 2047;
     }
 
@@ -221,17 +237,31 @@ public sealed partial class GbcThps3AudioSequencer
     {
         if (_state[0x5F] != 255)
         {
-            if (Word(0x5F) is not (0xC417 or 0xC446)) throw Invalid("Unknown explicit underlying channel address");
+            if (Word(0x5F) is not (0xC417 or 0xC446))
+            {
+                throw Invalid("Unknown explicit underlying channel address");
+            }
+
             var pending = Event(_state[0x5F] == 0x17 ? 1 : 3, true);
-            if (pending is { Instrument: { } instrument }) _ = ReadWord(0x4B11 + 2 * instrument);
+            if (pending is { Instrument: { } instrument })
+            {
+                _ = ReadWord(0x4B11 + 2 * instrument);
+            }
         }
 
-        if (_state[0x61] == 255) _state[0x5F] = 255; // Preserve the high pointer byte and stop marker.
+        if (_state[0x61] == 255)
+        {
+            _state[0x5F] = 255; // Preserve the high pointer byte and stop marker.
+        }
     }
 
     private void WaveMemory()
     {
-        if (!Decrement(0x67)) return;
+        if (!Decrement(0x67))
+        {
+            return;
+        }
+
         var pointer = (Word(0x68) + 2) & 65535;
         var duration = Read(pointer++);
         if (duration == 0)

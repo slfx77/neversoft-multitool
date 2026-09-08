@@ -48,7 +48,10 @@ public static class Ps2ObjectPlacementFile
             {
                 // Normal termination once we've seen at least one block.
                 if (blocks.Count > 0)
+                {
                     break;
+                }
+
                 skipReason = $"first block count is 0 at +0x{offset:X}";
                 return false;
             }
@@ -56,7 +59,10 @@ public static class Ps2ObjectPlacementFile
             if (count > MaxCountPerBlock)
             {
                 if (blocks.Count > 0)
+                {
                     break;
+                }
+
                 skipReason = $"first block count {count} exceeds sanity limit at +0x{offset:X}";
                 return false;
             }
@@ -65,7 +71,10 @@ public static class Ps2ObjectPlacementFile
             if (offset + blockSize > data.Length)
             {
                 if (blocks.Count > 0)
+                {
                     break;
+                }
+
                 skipReason = $"first block at +0x{offset:X} with count {count} would exit file";
                 return false;
             }

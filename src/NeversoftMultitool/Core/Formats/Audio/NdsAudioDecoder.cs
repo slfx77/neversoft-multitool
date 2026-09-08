@@ -36,7 +36,9 @@ public static class NdsAudioDecoder
         try
         {
             if (string.IsNullOrWhiteSpace(stem) || stem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
                 return new AudioConvertResult { ErrorMessage = "Output stem must be a plain file-name stem." };
+            }
 
             short[] samples;
             int sampleRate;
@@ -72,7 +74,9 @@ public static class NdsAudioDecoder
             }
 
             if (samples.Length == 0)
+            {
                 return new AudioConvertResult { Skipped = true, ErrorMessage = "Wave carries no samples" };
+            }
 
             Directory.CreateDirectory(outputDir);
             WavWriter.WritePcm16(Path.Combine(outputDir, stem + ".wav"), sampleRate, channels, samples);

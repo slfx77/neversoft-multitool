@@ -58,7 +58,9 @@ public static class DdsWriter
 
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         using var stream = File.Create(outputPath);
         using var writer = new BinaryWriter(stream);
@@ -75,7 +77,9 @@ public static class DdsWriter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         using var stream = File.Create(outputPath);
         using var writer = new BinaryWriter(stream);
@@ -83,7 +87,9 @@ public static class DdsWriter
         WriteHeader(writer, mipChain.Width, mipChain.Height, format, mipChain.MipCount);
 
         foreach (var level in mipChain.Levels)
+        {
             WritePixelData(writer, level);
+        }
     }
 
     private static void WritePixelData(BinaryWriter writer, ushort[] pixelData)
@@ -112,7 +118,9 @@ public static class DdsWriter
         writer.Write(0u); // dwDepth
         writer.Write(hasMips ? (uint)mipMapCount : 0u); // dwMipMapCount
         for (var i = 0; i < 11; i++) // dwReserved1[11]
+        {
             writer.Write(0u);
+        }
 
         // DDS_PIXELFORMAT (embedded in header)
         writer.Write(PixelFormatSize); // dwSize

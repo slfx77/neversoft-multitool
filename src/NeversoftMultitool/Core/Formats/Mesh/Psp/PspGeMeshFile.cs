@@ -134,7 +134,9 @@ public sealed class PspGeMeshFile
         {
             var relative = data.AsSpan(searchOffset).IndexOf(MagicBytes);
             if (relative < 0)
+            {
                 break;
+            }
 
             var offset = checked(searchOffset + relative);
             searchOffset = checked(offset + 1);
@@ -142,7 +144,9 @@ public sealed class PspGeMeshFile
             // Every direct and embedded corpus payload is at least dword-aligned.
             // Refusing byte-shifted hits sharply reduces arbitrary-data matches.
             if ((offset & 3) != 0)
+            {
                 continue;
+            }
 
             ParsedPayload candidate;
             try
@@ -165,7 +169,9 @@ public sealed class PspGeMeshFile
         }
 
         if (found.HasValue)
+        {
             return found.Value;
+        }
 
         throw new InvalidDataException(
             firstStructuralError ?? $"PSP GE mesh contains no valid 0x{Magic:X8} payload");
@@ -176,7 +182,9 @@ public sealed class PspGeMeshFile
         EnsureAvailable(data.Length, payloadOffset, HeaderSize, "header");
         var payload = data.AsSpan(payloadOffset);
         if (ReadU32(payload, 0) != Magic)
+        {
             throw new InvalidDataException("PSP GE mesh magic is missing");
+        }
 
         var firstDataOffset = ReadU32(payload, 0x08);
         var textureOffset = ReadU32(payload, 0x14);
@@ -202,7 +210,9 @@ public sealed class PspGeMeshFile
 
         EnsureAvailable(data.Length, checked(payloadOffset + 0x40), 1, "relocation flag");
         if ((payload[0x40] & 2) != 0)
+        {
             throw new InvalidDataException("PSP GE mesh is already runtime-relocated");
+        }
 
         if ((firstDataOffset & 0xF) != 0 || (textureOffset & 0xF) != 0
                                          || (displayListOffset & 3) != 0
@@ -271,7 +281,10 @@ public sealed class PspGeMeshFile
             var argument = word & 0x00FFFFFF;
             materials.Observe(command, argument);
             if (command != 0x0A)
+            {
                 collectingBonePalette = false;
+            }
+
             switch (command)
             {
                 case 0x2A: // BONEMATRIXNUMBER
@@ -301,7 +314,10 @@ public sealed class PspGeMeshFile
                         }
 
                         if (bonePalette.Count == 8)
+                        {
                             throw new InvalidDataException("PSP GE bone palette exceeds eight entries");
+                        }
+
                         var boneOrdinal = checked((int)(argument / 0x40));
                         if (bonePalette.Contains(boneOrdinal))
                         {
@@ -335,9 +351,11 @@ public sealed class PspGeMeshFile
                 case 0x04: // PRIM
                 {
                     if (!vertexType.HasValue)
-                        throw new InvalidDataException("PSP GE PRIM appears before VTYPE");
+                        {
+                            throw new InvalidDataException("PSP GE PRIM appears before VTYPE");
+                        }
 
-                    var primitiveType = (int)((argument >> 16) & 7);
+                        var primitiveType = (int)((argument >> 16) & 7);
                     if (primitiveType is not 3 and not 4)
                     {
                         throw new InvalidDataException(
@@ -398,8 +416,11 @@ public sealed class PspGeMeshFile
                     primitiveCount++;
                     vertexCount = checked(vertexCount + count);
                     if (layout.WeightFormat != 0)
-                        weightedVertexCount = checked(weightedVertexCount + count);
-                    theoreticalTriangleCount = checked(theoreticalTriangleCount +
+                        {
+                            weightedVertexCount = checked(weightedVertexCount + count);
+                        }
+
+                        theoreticalTriangleCount = checked(theoreticalTriangleCount +
                                                        (primitiveType == 3 ? count / 3 : Math.Max(0, count - 2)));
                     break;
                 }
@@ -411,7 +432,10 @@ public sealed class PspGeMeshFile
                     collectingBonePalette = false;
                     bonePalette.Clear();
                     if (completedGroupBytes > vbSize)
+                    {
                         throw new InvalidDataException("PSP GE draw groups overrun the declared vertex buffer");
+                    }
+
                     break;
             }
         }
@@ -434,7 +458,9 @@ public sealed class PspGeMeshFile
                 declaredWeightWidthHistogram,
                 positiveWeightCountHistogram));
         if (!buildScene)
+        {
             return new ParsedPayload(null, summary, null);
+        }
 
         XbxSector[] sectors;
         if (meshes!.Count == 0)
@@ -569,7 +595,9 @@ public sealed class PspGeMeshFile
         if (layout.WeightCount > 0)
         {
             if (bonePalette.Count != layout.WeightCount)
+            {
                 throw new InvalidDataException("PSP GE vertex has no matching bone palette");
+            }
 
             for (var i = 0; i < layout.WeightCount; i++)
             {
@@ -621,7 +649,9 @@ public sealed class PspGeMeshFile
             for (var i = 0; i < layout.WeightCount; i++)
             {
                 if (record[layout.WeightOffset + i] > 0)
+                {
                     positiveCount++;
+                }
             }
 
             positiveWeightCountHistogram[positiveCount - 1] = checked(
@@ -633,7 +663,9 @@ public sealed class PspGeMeshFile
     {
         var total = 0;
         for (var i = 0; i < layout.WeightCount; i++)
+        {
             total = checked(total + record[layout.WeightOffset + i]);
+        }
 
         if (total != 248)
         {
@@ -723,27 +755,38 @@ public sealed class PspGeMeshFile
     {
         var value = BitConverter.Int32BitsToSingle(unchecked((int)(argument << 8)));
         if (!float.IsFinite(value))
+        {
             throw new InvalidDataException($"PSP GE {field} is not finite");
+        }
+
         return value;
     }
 
     private static uint ReadU32(ReadOnlySpan<byte> data, int offset)
     {
         if (offset < 0 || offset > data.Length - sizeof(uint))
+        {
             throw new InvalidDataException("PSP GE mesh field overruns its containing payload");
+        }
+
         return BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
     }
 
     private static void EnsureAvailable(int length, int offset, int count, string field)
     {
         if (offset < 0 || count < 0 || offset > length - count)
+        {
             throw new InvalidDataException($"PSP GE mesh {field} is truncated");
+        }
     }
 
     private static int CheckedInt(uint value, string field)
     {
         if (value > int.MaxValue)
+        {
             throw new InvalidDataException($"PSP GE mesh {field} exceeds the supported range");
+        }
+
         return (int)value;
     }
 

@@ -43,7 +43,7 @@ public sealed class SeqStreamingTests
 
         using var wave = new MemoryStream();
         var frameCount = SeqSynthesizer.WriteWave(wave, fixture.Seq, fixture.Vab,
-            CancellationToken.None, blockFrames);
+            blockFrames, CancellationToken.None);
         Assert.True(frameCount.HasValue);
         Assert.Equal(expectedPcm.Length / 2, frameCount.Value);
         Assert.Equal(BuildExpectedWave(expectedPcm), wave.ToArray());

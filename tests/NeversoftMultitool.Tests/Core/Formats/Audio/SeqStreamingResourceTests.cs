@@ -47,7 +47,7 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
         using var cancellation = new CancellationTokenSource();
         using var destination = new ObservedStream(cancellation);
         Assert.Throws<OperationCanceledException>(() =>
-            SeqSynthesizer.WriteWave(destination, SilentSong(48), EmptyPlayableBank(), cancellation.Token));
+            SeqSynthesizer.WriteWave(destination, SilentSong(48), EmptyPlayableBank(), cancellationToken: cancellation.Token));
         Assert.True(cancellation.IsCancellationRequested);
         Assert.Equal(44 + 8192 * 4, destination.Length);
         Assert.Equal(1, destination.PcmWrites);
@@ -62,7 +62,7 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
         var song = SilentSong(0);
         var bank = EmptyPlayableBank();
         Assert.Throws<OperationCanceledException>(() =>
-            SeqSynthesizer.WriteWave(destination, song, bank, cancellation.Token));
+            SeqSynthesizer.WriteWave(destination, song, bank, cancellationToken: cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => SeqSynthesizer.Render(song, bank, cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => bank.GetPcm(1, cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => VabProgramSet.DecodeWithLoop(new byte[16], cancellation.Token));
@@ -100,7 +100,7 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
                             stagedBytes = file.Length;
                             if (ioFailure) throw new IOException("Injected PCM destination failure");
                         });
-                    SeqSynthesizer.WriteWave(observed, SilentSong(48), EmptyPlayableBank(), cancellation.Token);
+                    SeqSynthesizer.WriteWave(observed, SilentSong(48), EmptyPlayableBank(), cancellationToken: cancellation.Token);
                 }, cancellation.Token));
 
             if (ioFailure) Assert.IsType<IOException>(error);
@@ -137,7 +137,7 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
             Events = new GatedEvents(song.Events, entered, release)
         };
         var bank = EmptyPlayableBank();
-        var render = Task.Run(() => SeqSynthesizer.WriteWave(destination, song, bank, cancellation.Token));
+        var render = Task.Run(() => SeqSynthesizer.WriteWave(destination, song, bank, cancellationToken: cancellation.Token));
         try
         {
             Assert.True(entered.Wait(TimeSpan.FromSeconds(5)), "Renderer did not enter event planning.");

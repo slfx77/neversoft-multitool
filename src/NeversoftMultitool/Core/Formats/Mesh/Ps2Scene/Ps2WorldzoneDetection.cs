@@ -23,7 +23,10 @@ public static class Ps2WorldzoneDetection
         try
         {
             if (!PakArchive.IsPakArchive(pakPath))
+            {
                 return false;
+            }
+
             return HasWorldzoneEntries(PakArchive.GetTypedEntries(pakPath));
         }
         catch
@@ -42,7 +45,10 @@ public static class Ps2WorldzoneDetection
         try
         {
             if (!PakArchive.IsPakArchive(data))
+            {
                 return false;
+            }
+
             return HasWorldzoneEntries(PakArchive.GetTypedEntries(data));
         }
         catch
@@ -55,7 +61,11 @@ public static class Ps2WorldzoneDetection
     {
         var hasMdl = typed.Any(e =>
             e.TypeHash == WorldzoneMdlTypeHash || e.TypeHash == WorldzoneLevelMdlTypeHash);
-        if (!hasMdl) return false;
+        if (!hasMdl)
+        {
+            return false;
+        }
+
         return typed.Any(e => e.TypeHash == WorldzonePlacementTypeHash);
     }
 }

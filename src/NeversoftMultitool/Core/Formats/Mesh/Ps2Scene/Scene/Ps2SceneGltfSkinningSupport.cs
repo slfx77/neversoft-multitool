@@ -19,11 +19,15 @@ internal static class Ps2SceneGltfSkinningSupport
         for (var i = 0; i < verts.Length; i++)
         {
             if (verts[i].IsStripRestart)
+            {
                 continue;
+            }
 
             var localIndex = i - stripStart;
             if (localIndex < 2)
+            {
                 continue;
+            }
 
             VertexBuilder<VertexPositionNormal, VertexColor1Texture1, VertexJoints4> va, vb, vc;
             Ps2Vertex pa, pb, pc;
@@ -47,7 +51,9 @@ internal static class Ps2SceneGltfSkinningSupport
             }
 
             if (Ps2SceneGltfWriter.IsDegenerate(pa, pb, pc))
+            {
                 continue;
+            }
 
             prim.AddTriangle(va, vb, vc);
             count++;

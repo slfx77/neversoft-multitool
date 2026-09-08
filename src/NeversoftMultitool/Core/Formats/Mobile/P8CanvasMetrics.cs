@@ -8,9 +8,17 @@ internal static class P8CanvasMetrics
 {
     internal static (int Width, int Height, int Projection) Read(byte[] data)
     {
-        if (data.Length > 2 * 1024 * 1024) throw Invalid();
+        if (data.Length > 2 * 1024 * 1024)
+        {
+            throw Invalid();
+        }
+
         var reader = new Cursor(data);
-        if (reader.U32() != 0xCAFEBABE) throw Invalid();
+        if (reader.U32() != 0xCAFEBABE)
+        {
+            throw Invalid();
+        }
+
         reader.Skip(4);
         var pool = new Constant[reader.U16()];
         for (var index = 1; index < pool.Length; index++)
@@ -28,7 +36,11 @@ internal static class P8CanvasMetrics
             };
             if (tag is 5 or 6)
             {
-                if (index + 1 >= pool.Length) throw Invalid();
+                if (index + 1 >= pool.Length)
+                {
+                    throw Invalid();
+                }
+
                 index++;
             }
         }
@@ -53,7 +65,11 @@ internal static class P8CanvasMetrics
             {
                 var name = Text(pool, reader.U16());
                 var bytes = reader.Bytes(reader.Length());
-                if (descriptor != "(Ljavax/microedition/lcdui/Graphics;IIII)V" || name != "Code") continue;
+                if (descriptor != "(Ljavax/microedition/lcdui/Graphics;IIII)V" || name != "Code")
+                {
+                    continue;
+                }
+
                 var code = new Cursor(bytes);
                 code.Skip(4);
                 found.Add(ReadRenderer(code.Bytes(code.Length()), pool));
@@ -61,7 +77,11 @@ internal static class P8CanvasMetrics
         }
 
         SkipAttributes(ref reader);
-        if (reader.Remaining != 0 || found.Count != 1) throw Invalid();
+        if (reader.Remaining != 0 || found.Count != 1)
+        {
+            throw Invalid();
+        }
+
         return found[0];
     }
 
@@ -85,22 +105,38 @@ internal static class P8CanvasMetrics
                 0xb9 or 0xba or 0xc8 or 0xc9 => 5,
                 _ => throw Invalid()
             };
-            if (length > code.Length - position) throw Invalid();
+            if (length > code.Length - position)
+            {
+                throw Invalid();
+            }
+
             int? literal = null;
             var operand = length == 2
                 ? code[position + 1]
                 : length >= 3
                     ? BinaryPrimitives.ReadUInt16BigEndian(code[(position + 1)..])
                     : 0;
-            if (opcode is >= 0x02 and <= 0x08) literal = opcode - 3;
-            else if (opcode == 0x10) literal = (sbyte)code[position + 1];
-            else if (opcode == 0x11) literal = (short)operand;
+            if (opcode is >= 0x02 and <= 0x08)
+            {
+                literal = opcode - 3;
+            }
+            else if (opcode == 0x10)
+            {
+                literal = (sbyte)code[position + 1];
+            }
+            else if (opcode == 0x11)
+            {
+                literal = (short)operand;
+            }
             else if (opcode is 0x12 or 0x13)
             {
                 var constant = Get(pool, opcode == 0x12
                     ? code[position + 1]
                     : BinaryPrimitives.ReadUInt16BigEndian(code[(position + 1)..]));
-                if (constant.Tag == 3) literal = constant.A;
+                if (constant.Tag == 3)
+                {
+                    literal = constant.A;
+                }
             }
             else if (opcode == 0x6c && instructions.Count >= 8)
             {
@@ -113,7 +149,11 @@ internal static class P8CanvasMetrics
                     part[3].Opcode == 0x04 && part[4].Opcode == 0x35 && part[5].Opcode == 0x68 &&
                     part[6].Literal == 8 && part[7].Opcode == 0x7a)
                 {
-                    if (projection != 0) throw Invalid();
+                    if (projection != 0)
+                    {
+                        throw Invalid();
+                    }
+
                     projection = part[0].Literal!.Value;
                 }
             }
@@ -124,12 +164,20 @@ internal static class P8CanvasMetrics
                     // aload_1, 0, 0, WIDTH, iload horizon, aload_0,
                     // getfield int upperInset, isub. WIDTH is an argument,
                     // rather than an unrelated literal somewhere in the method.
-                    if (instructions.Count < 8) throw Invalid();
+                    if (instructions.Count < 8)
+                    {
+                        throw Invalid();
+                    }
+
                     var prelude = instructions.TakeLast(8).ToArray();
                     if (prelude[0].Opcode != 0x2b || prelude[1].Opcode != 0x03 || prelude[2].Opcode != 0x03 ||
                         prelude[3].Literal is not (>= 64 and <= 640) || prelude[4].IntegerLocal < 0 ||
                         prelude[5].Opcode != 0x2a || prelude[6].Opcode != 0xb4 ||
-                        !IsIntField(pool, prelude[6].Operand) || prelude[7].Opcode != 0x64) throw Invalid();
+                        !IsIntField(pool, prelude[6].Operand) || prelude[7].Opcode != 0x64)
+                    {
+                        throw Invalid();
+                    }
+
                     width = prelude[3].Literal!.Value;
                     horizonLocal = prelude[4].IntegerLocal;
                 }
@@ -138,13 +186,25 @@ internal static class P8CanvasMetrics
                     // aload_1, 0, iload horizon, WIDTH, HEIGHT,
                     // iload horizon, isub. No arithmetic, branch or extra
                     // call can be inserted into either supported prelude.
-                    if (instructions.Count < 7) throw Invalid();
+                    if (instructions.Count < 7)
+                    {
+                        throw Invalid();
+                    }
+
                     var prelude = instructions.TakeLast(7).ToArray();
                     if (prelude[0].Opcode != 0x2b || prelude[1].Opcode != 0x03 ||
                         prelude[2].IntegerLocal != horizonLocal || prelude[3].Literal != width ||
                         prelude[4].Literal is not (>= 64 and <= 640) ||
-                        prelude[5].IntegerLocal != horizonLocal || prelude[6].Opcode != 0x64) throw Invalid();
-                    if (projection == 0) throw Invalid();
+                        prelude[5].IntegerLocal != horizonLocal || prelude[6].Opcode != 0x64)
+                    {
+                        throw Invalid();
+                    }
+
+                    if (projection == 0)
+                    {
+                        throw Invalid();
+                    }
+
                     return (width, prelude[4].Literal!.Value, projection);
                 }
             }
@@ -164,7 +224,11 @@ internal static class P8CanvasMetrics
     private static bool IsField(Constant[] pool, int index, string descriptor)
     {
         var field = Get(pool, index);
-        if (field.Tag != 9) return false;
+        if (field.Tag != 9)
+        {
+            return false;
+        }
+
         var signature = Get(pool, field.B);
         return signature.Tag == 12 && Text(pool, signature.B) == descriptor;
     }
@@ -172,7 +236,11 @@ internal static class P8CanvasMetrics
     private static bool IsFillRect(Constant[] pool, int index)
     {
         var method = Get(pool, index);
-        if (method.Tag != 10) return false;
+        if (method.Tag != 10)
+        {
+            return false;
+        }
+
         var type = Get(pool, method.A);
         var signature = Get(pool, method.B);
         return type.Tag == 7 && signature.Tag == 12 && Text(pool, type.A) == "javax/microedition/lcdui/Graphics" &&
@@ -218,7 +286,11 @@ internal static class P8CanvasMetrics
 
         public ReadOnlySpan<byte> Bytes(int length)
         {
-            if (length < 0 || length > _bytes.Length) throw Invalid();
+            if (length < 0 || length > _bytes.Length)
+            {
+                throw Invalid();
+            }
+
             var value = _bytes[..length];
             _bytes = _bytes[length..];
             return value;

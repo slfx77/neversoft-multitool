@@ -146,11 +146,17 @@ public static class GbaRailTable
             {
                 var p = at + k * PlacementBytes;
                 if (p + PlacementBytes > rom.Length)
+                {
                     break;
+                }
+
                 var axis = (int)ReadU32(rom, p);
                 var pointer = ReadU32(rom, p + 12);
                 if (pointer == 0 || !Enum.IsDefined(typeof(Axis), axis))
+                {
                     break;
+                }
+
                 if (!profiles.TryGetValue(pointer, out var profile))
                 {
                     profile = ReadProfile(rom, pointer);
@@ -204,10 +210,16 @@ public static class GbaRailTable
         var cell = grid.CellAt(x, y);
         var record = grid.RecordAt(x, y).Span;
         if (!IsRailCell(rom, cell, record))
+        {
             return [];
+        }
+
         var index = SetIndexOf(record);
         if (index < 0 || index >= table.Sets.Count)
+        {
             return [];
+        }
+
         return table.Sets[index].Where(p => p.ParameterRange() != null).ToArray();
     }
 
@@ -252,11 +264,20 @@ public static class GbaRailTable
         {
             var h = C0;
             if (C1 != 0)
+            {
                 h += DivideByCell(unchecked(C1 * t));
+            }
+
             if (C2 != 0)
+            {
                 h += DivideByCell(unchecked(DivideByCell(unchecked(C2 * t)) * t));
+            }
+
             if (C3 != 0)
+            {
                 h += DivideByCell(unchecked(DivideByCell(unchecked(DivideByCell(unchecked(C3 * t)) * t)) * t));
+            }
+
             return h;
         }
 

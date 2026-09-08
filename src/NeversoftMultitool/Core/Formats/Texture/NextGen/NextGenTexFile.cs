@@ -80,7 +80,9 @@ public static class NextGenTexFile
     {
         isPs3 = false;
         if (!TryReadDictionary(data, out _, out var header, out error))
+        {
             return false;
+        }
 
         isPs3 = header.Platform == 2;
         return true;
@@ -96,10 +98,14 @@ public static class NextGenTexFile
         try
         {
             if (!TryReadDictionary(data, out var body, out var header, out var error))
+            {
                 return Ps2TexResult.Fail(error);
+            }
 
             if (header.Count == 0)
+            {
                 return new Ps2TexResult([]);
+            }
 
             var textures = new List<Ps2Texture>(header.Count);
             for (var i = 0; i < header.Count; i++)
@@ -158,7 +164,9 @@ public static class NextGenTexFile
         {
             var index = name.LastIndexOf(from, StringComparison.OrdinalIgnoreCase);
             if (index >= 0)
+            {
                 return name[..index] + to + name[(index + from.Length)..];
+            }
         }
 
         return name;
@@ -177,7 +185,9 @@ public static class NextGenTexFile
         var name = Path.GetFileName(dictionaryFileName);
         var texIndex = name.LastIndexOf(".tex.", StringComparison.OrdinalIgnoreCase);
         if (texIndex < 0)
+        {
             return [primary];
+        }
 
         var alternate = name[..texIndex] + ".vtex." + name[(texIndex + ".tex.".Length)..];
         return string.Equals(primary, alternate, StringComparison.OrdinalIgnoreCase)
@@ -203,7 +213,9 @@ public static class NextGenTexFile
     public static long GetRequiredPayloadLength(byte[] data)
     {
         if (!TryReadDictionary(data, out var body, out var header, out _))
+        {
             return 0;
+        }
 
         long needed = 0;
         for (var i = 0; i < header.Count; i++)
@@ -233,11 +245,17 @@ public static class NextGenTexFile
         byte[]? vramPayload,
         int xenonPayloadLength)
     {
-        if (record.Width <= 0 || record.Height <= 0) return null;
+        if (record.Width <= 0 || record.Height <= 0)
+        {
+            return null;
+        }
 
         var isXenon = header.Platform == 1;
         var blockBytes = GetBlockBytes(record, isXenon);
-        if (blockBytes == 0) return null;
+        if (blockBytes == 0)
+        {
+            return null;
+        }
 
         ReadOnlySpan<byte> source;
         if (isXenon)
@@ -261,7 +279,11 @@ public static class NextGenTexFile
         }
         else
         {
-            if (vramPayload == null) return null;
+            if (vramPayload == null)
+            {
+                return null;
+            }
+
             if (record.PayloadOffset < 0 || record.PayloadLength <= 0
                                          || record.PayloadOffset > vramPayload.Length - record.PayloadLength)
             {
@@ -300,7 +322,10 @@ public static class NextGenTexFile
             : source.ToArray();
 
         var required = checked(unitsX * unitsY * blockBytes);
-        if (units.Length < required) return null;
+        if (units.Length < required)
+        {
+            return null;
+        }
 
         var rgba = (isXenon, record.Format, blockBytes) switch
         {
@@ -312,7 +337,10 @@ public static class NextGenTexFile
         };
 
         var rgbaLength = checked(record.Width * record.Height * 4);
-        if (rgba.Length != rgbaLength) return null;
+        if (rgba.Length != rgbaLength)
+        {
+            return null;
+        }
 
         return FlipRows(rgba, record.Width, record.Height);
     }
@@ -332,10 +360,16 @@ public static class NextGenTexFile
         var end = body.Length;
         for (var index = 0; index < header.Count; index++)
         {
-            if (index == recordIndex) continue;
+            if (index == recordIndex)
+            {
+                continue;
+            }
+
             var otherOffset = ReadRecord(body, header, index).PayloadOffset;
             if (otherOffset > payloadOffset && otherOffset < end)
+            {
                 end = otherOffset;
+            }
         }
 
         return end - payloadOffset;
@@ -376,7 +410,11 @@ public static class NextGenTexFile
         {
             var source = y * stride;
             var destination = (height - 1 - y) * stride;
-            if (source + stride > rgba.Length || destination + stride > flipped.Length) break;
+            if (source + stride > rgba.Length || destination + stride > flipped.Length)
+            {
+                break;
+            }
+
             Array.Copy(rgba, source, flipped, destination, stride);
         }
 
@@ -410,7 +448,9 @@ public static class NextGenTexFile
     {
         body = data;
         if (data.Length >= 8 && BinaryPrimitives.ReadUInt32BigEndian(data) == Magic)
+        {
             return true;
+        }
 
         // 1,634 Xenon dictionaries ship raw-DEFLATE wrapped. Decode then validate,
         // so a plain (or unrelated) file is never mangled.
@@ -454,7 +494,9 @@ public static class NextGenTexFile
             }
 
             if (!TryReadHeader(body, out header, out error))
+            {
                 return false;
+            }
 
             for (var index = 0; index < header.Count; index++)
             {
@@ -624,7 +666,11 @@ public static class NextGenTexFile
         // file with a record table past 255 bytes hits.
         for (int i = headerSize; i < Math.Min(tableOffset, body.Length); i++)
         {
-            if (body[i] == 0xEF) continue;
+            if (body[i] == 0xEF)
+            {
+                continue;
+            }
+
             error = $"Expected 0xEF filler at {i}";
             return false;
         }
@@ -698,7 +744,9 @@ public static class NextGenTexFile
         var trailCount = (offset + header.RecordSize - trailStart) / 4;
         var trail = new int[trailCount];
         for (var i = 0; i < trailCount; i++)
+        {
             trail[i] = (int)BinaryPrimitives.ReadUInt32BigEndian(body.AsSpan(trailStart + i * 4));
+        }
 
         // Xenon keeps the payload offset in the LAST trailing word; PS3 keeps
         // offset and length in the first two.
@@ -706,7 +754,10 @@ public static class NextGenTexFile
         var rawPayloadOffset = isXenon ? (uint)trail[^1] : (uint)trail[1];
         var rawPayloadLength = isXenon ? 0u : (uint)trail[2];
         if (rawPayloadOffset > int.MaxValue || rawPayloadLength > int.MaxValue)
+        {
             throw new InvalidDataException("Texture payload range exceeds the supported address range");
+        }
+
         var payloadOffset = (int)rawPayloadOffset;
         var payloadLength = (int)rawPayloadLength;
 

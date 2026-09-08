@@ -28,7 +28,9 @@ internal static class NextGenMeshTable
         byte[] data, int scene, HashSet<int> descriptors, out int table, out int count)
     {
         if (TryReadStated(data, scene, out table, out count))
+        {
             return true;
+        }
 
         return TryScan(data, scene, descriptors, out table, out count);
     }
@@ -49,17 +51,23 @@ internal static class NextGenMeshTable
         table = 0;
         count = 0;
         if (scene < 0 || scene + 0x84 > data.Length)
+        {
             return false;
+        }
 
         var declaredCount = ReadUInt32(data, scene + 0x4C);
         var declaredOffset = ReadUInt32(data, scene + 0x80);
         if (declaredCount == 0 || declaredCount > 0xFFFF)
+        {
             return false;
+        }
 
         var candidate = scene + declaredOffset;
         var span = (long)declaredCount * SMeshRecordSize;
         if (candidate < scene || candidate + span > data.Length)
+        {
             return false;
+        }
 
         // Every record must state a plausible vertex count and a resolvable stream,
         // otherwise this is not the table and the search decides instead.
@@ -67,10 +75,14 @@ internal static class NextGenMeshTable
         {
             var record = (int)candidate + SMeshRecordSize * i;
             if (ReadUInt16(data, record + 0x26) == 0)
+            {
                 return false;
+            }
 
             if (ReadUInt32(data, record + 0x60) == 0)
+            {
                 return false;
+            }
         }
 
         table = (int)candidate;
@@ -101,7 +113,9 @@ internal static class NextGenMeshTable
 
             var run = 1;
             while (IsMeshRecord(data, scene, descriptors, offset + SMeshRecordSize * run))
+            {
                 run++;
+            }
 
             if (run > count)
             {
@@ -118,25 +132,35 @@ internal static class NextGenMeshTable
     private static bool IsMeshRecord(byte[] data, int scene, HashSet<int> descriptors, int record)
     {
         if (record < 0 || record + SMeshRecordSize > data.Length)
+        {
             return false;
+        }
 
         var vertexCount = ReadUInt16(data, record + 0x26);
         if (vertexCount == 0)
+        {
             return false;
+        }
 
         var pointer = ReadUInt32(data, record + 0x60);
         if (pointer == 0)
+        {
             return false;
+        }
 
         // Descriptor-less records have no magic to anchor on, so they are held to
         // the fields they do state: a finite positive radius and a +0x40 block whose
         // declared byte size divides evenly into the vertex count.
         if (pointer == uint.MaxValue)
+        {
             return IsInlineMeshRecord(data, scene, record, vertexCount);
+        }
 
         var descriptor = scene + pointer;
         if (descriptor > int.MaxValue || !descriptors.Contains((int)descriptor))
+        {
             return false;
+        }
 
         // The descriptor states its FIRST batch's count, which equals the mesh's
         // total only when the mesh is unbatched — so the test is an inequality.
@@ -155,15 +179,21 @@ internal static class NextGenMeshTable
     {
         var radius = ReadSingle(data, record + 0x0C);
         if (!float.IsFinite(radius) || radius <= 0f)
+        {
             return false;
+        }
 
         var block = ReadUInt32(data, record + 0x40);
         var byteSize = ReadUInt32(data, record + 0x4C);
         if (block == uint.MaxValue || byteSize == 0 || byteSize == BadFood)
+        {
             return false;
+        }
 
         if (byteSize % (uint)vertexCount != 0 || byteSize / (uint)vertexCount < 12)
+        {
             return false;
+        }
 
         var start = scene + block + BlockHeaderSize;
         return start >= 0 && byteSize <= data.Length - start;

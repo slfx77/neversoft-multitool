@@ -27,14 +27,19 @@ internal sealed class PendingResourcePublication : IDisposable
         // Register can invoke synchronously for an already-cancelled token, or
         // concurrently before the returned registration is assigned above.
         if (Volatile.Read(ref _state) != Pending)
+        {
             UnregisterCancellation();
+        }
     }
 
     /// <summary>Discards only unpublished resources, at most once. The callback should not throw.</summary>
     public void Dispose()
     {
         if (Interlocked.CompareExchange(ref _state, Discarded, Pending) != Pending)
+        {
             return;
+        }
+
         try
         {
             Interlocked.Exchange(ref _discard, null)?.Invoke();
@@ -50,7 +55,10 @@ internal sealed class PendingResourcePublication : IDisposable
     public bool TryPublish()
     {
         if (Interlocked.CompareExchange(ref _state, Published, Pending) != Pending)
+        {
             return false;
+        }
+
         Interlocked.Exchange(ref _discard, null);
         UnregisterCancellation();
         return true;

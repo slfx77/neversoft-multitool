@@ -23,26 +23,36 @@ public static class SkeletonFile
     public static Ps2Skeleton Parse(byte[] data)
     {
         if (data.Length < 8)
+        {
             throw new InvalidDataException("File too small for skeleton data");
+        }
 
         // THAW-generation skeletons (LE PS2/PC, BE GC) have an exact structural
         // gate that cannot match the THUG/THPS4 layouts — try it first.
         if (ThawSkeletonFile.IsThawSkeleton(data))
+        {
             return ThawSkeletonFile.Parse(data);
+        }
 
         // Try THUG/THUG2 format first: checksum + version(2) + flags(0) + numBones + data [+ timestamp]
         if (data.Length >= 16 && TryParseThugFormat(data, out var skeleton))
+        {
             return skeleton;
+        }
 
         // Cutscene .ske extracted from a .cut library: identical to THUG but with the
         // leading checksum dropped (the .cut TOC name key supplies it), so version(2) +
         // flags(0) + numBones + data. Size = 12 + N×44 vs standalone's 16 + N×44.
         if (data.Length >= 12 && TryParseCutsceneThugFormat(data, out skeleton))
+        {
             return skeleton;
+        }
 
         // Try THPS4 format: checksum + numBones + 3 name tables (no poses)
         if (TryParseThps4Format(data, out skeleton))
+        {
             return skeleton;
+        }
 
         throw new InvalidDataException(
             $"Unrecognized cross-platform skeleton format (size={data.Length})");
@@ -54,11 +64,15 @@ public static class SkeletonFile
 
         var numBones = BitConverter.ToInt32(data, 4);
         if (numBones <= 0 || numBones > 256)
+        {
             return false;
+        }
 
         var expectedSize = 8 + numBones * 12;
         if (data.Length != expectedSize)
+        {
             return false;
+        }
 
         using var ms = new MemoryStream(data);
         using var r = new BinaryReader(ms);
@@ -100,18 +114,24 @@ public static class SkeletonFile
 
         var version = BitConverter.ToInt32(data, 4);
         if (version < 2 || version > 10)
+        {
             return false;
+        }
 
         var flags = BitConverter.ToInt32(data, 8);
         var numBones = BitConverter.ToInt32(data, 12);
         if (numBones < 0 || numBones > 256)
+        {
             return false;
+        }
 
         // Zero-bone stubs ship in retail data (THUG travis250.ske is a bare 16-byte header).
         // Only accept them with the constant THUG checksum + zero flags so arbitrary data
         // can't masquerade as an empty skeleton.
         if (numBones == 0 && (BitConverter.ToUInt32(data, 0) != 0x222756D5 || flags != 0))
+        {
             return false;
+        }
 
         // Bone data size: 3 name tables (N×4 each) + neutral poses (N × (quat(16) + vec(16)))
         var boneDataSize = numBones * 12 + numBones * 32;
@@ -120,9 +140,14 @@ public static class SkeletonFile
 
         // File may have trailing timestamp string — allow extra bytes
         if (data.Length < expectedMinSize)
+        {
             return false;
+        }
+
         if (data.Length > expectedMinSize && data[^1] != 0)
+        {
             return false;
+        }
 
         skeleton = BuildThugSkeleton(data, 16, version, flags, numBones);
         return true;
@@ -142,11 +167,15 @@ public static class SkeletonFile
         var flags = BitConverter.ToInt32(data, 4);
         var numBones = BitConverter.ToInt32(data, 8);
         if (version != 2 || flags != 0 || numBones is <= 0 or > 256)
+        {
             return false;
+        }
 
         // version(4) + flags(4) + numBones(4) header + 3 name tables + neutral poses
         if (data.Length != 12 + numBones * 44)
+        {
             return false;
+        }
 
         skeleton = BuildThugSkeleton(data, 12, version, flags, numBones);
         return true;
@@ -262,7 +291,10 @@ public static class SkeletonFile
     {
         var arr = new uint[count];
         for (var i = 0; i < count; i++)
+        {
             arr[i] = r.ReadUInt32();
+        }
+
         return arr;
     }
 
@@ -270,14 +302,20 @@ public static class SkeletonFile
     {
         var map = new Dictionary<uint, int>(boneNames.Length);
         for (var i = 0; i < boneNames.Length; i++)
+        {
             map[boneNames[i]] = i;
+        }
+
         return map;
     }
 
     private static int ResolveParent(int boneIndex, uint parentChecksum, Dictionary<uint, int> nameToIndex)
     {
         if (boneIndex == 0 || parentChecksum == 0)
+        {
             return -1;
+        }
+
         return nameToIndex.TryGetValue(parentChecksum, out var pi) ? pi : -1;
     }
 }

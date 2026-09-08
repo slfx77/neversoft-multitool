@@ -57,9 +57,12 @@ internal static class ArchiveEntryDecoder
                 }
 
                 if (zlib.ReadByte() != -1)
-                    throw new InvalidDataException(
+                    {
+                        throw new InvalidDataException(
                         $"Decompressed PKR entry exceeds its declared size of {entry.Size} bytes.");
-                return output;
+                    }
+
+                    return output;
             }
 
             case ArchiveAssetType.Zip when entry.IsCompressed:
@@ -79,9 +82,12 @@ internal static class ArchiveEntryDecoder
                 }
 
                 if (deflate.ReadByte() != -1)
-                    throw new InvalidDataException(
+                    {
+                        throw new InvalidDataException(
                         $"Decompressed ZIP entry exceeds its declared size of {entry.Size} bytes.");
-                return output;
+                    }
+
+                    return output;
             }
 
             default:

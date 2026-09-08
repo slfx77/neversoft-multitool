@@ -66,7 +66,9 @@ internal sealed class EndianBinaryReader : IDisposable
     public void Dispose()
     {
         if (_ownsReader)
+        {
             _reader.Dispose();
+        }
     }
 
     public byte ReadByte()

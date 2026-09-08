@@ -91,7 +91,9 @@ public static class GbaLevelCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (WriteLevelImages(rom, levels[i], i, dir, verbose))
+            {
                 written++;
+            }
         }
 
         AnsiConsole.MarkupLine($"Reconstructed [green]{written}[/] level images to [green]{Markup.Escape(dir)}[/]");
@@ -117,7 +119,9 @@ public static class GbaLevelCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (WriteThps3LevelImages(rom, level, dir, verbose))
+            {
                 written++;
+            }
         }
 
         AnsiConsole.MarkupLine($"Reconstructed [green]{written}[/] level images to [green]{Markup.Escape(dir)}[/]");
@@ -134,29 +138,39 @@ public static class GbaLevelCommand
     {
         var render = GbaThps3LevelArt.RenderColourSurface(rom, level);
         if (render == null)
+        {
             return false;
+        }
+
         ImageWriter.WritePng(
             Path.Combine(dir, $"level_{level.Index:D2}.png"),
             render.Value.Width, render.Value.Height, render.Value.Rgba);
 
         var collision = GbaCollisionRenderer.Render(rom, level);
         if (collision != null)
+        {
             ImageWriter.WritePng(
                 Path.Combine(dir, $"level_{level.Index:D2}_collision.png"),
                 collision.Value.Width, collision.Value.Height, collision.Value.Rgba);
+        }
 
         var palette = GbaThps3LevelArt.TryGetPalette(rom, level);
         if (palette != null)
+        {
             ImageWriter.WritePng(
                 Path.Combine(dir, $"level_{level.Index:D2}_palette.png"),
                 256, 256, PaletteSwatch(palette));
+        }
 
         if (verbose)
+        {
             AnsiConsole.MarkupLine(
                 $"  level_{level.Index:D2}  record 0x{0x08000000 + level.LevelRecordOffset:X8}  "
                 + $"{level.PixelWidth}x{level.PixelHeight}  +colour"
                 + $"{(collision != null ? " +collision" : "")}"
                 + $"{(palette != null ? " +palette" : "")}");
+        }
+
         return true;
     }
 
@@ -184,7 +198,9 @@ public static class GbaLevelCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (WriteLaterLevelImages(rom, level, dir, verbose))
+            {
                 written++;
+            }
         }
 
         AnsiConsole.MarkupLine($"Reconstructed [green]{written}[/] level images to [green]{Markup.Escape(dir)}[/]");
@@ -202,35 +218,47 @@ public static class GbaLevelCommand
     {
         var render = GbaLaterLevelArt.RenderColourSurface(rom, level);
         if (render is null)
+        {
             return false;
+        }
+
         ImageWriter.WritePng(
             Path.Combine(dir, $"level_{level.Index:D2}.png"),
             render.Value.Width, render.Value.Height, render.Value.Rgba);
 
         var collision = GbaCollisionRenderer.Render(rom, level);
         if (collision != null)
+        {
             ImageWriter.WritePng(
                 Path.Combine(dir, $"level_{level.Index:D2}_collision.png"),
                 collision.Value.Width, collision.Value.Height, collision.Value.Rgba);
+        }
 
         var occlusion = GbaLaterLevelArt.RenderOcclusionMask(rom, level);
         if (occlusion != null)
+        {
             ImageWriter.WritePng(
                 Path.Combine(dir, $"level_{level.Index:D2}_occlusion.png"),
                 occlusion.Value.Width, occlusion.Value.Height, occlusion.Value.Rgba);
+        }
 
         var palette = GbaLaterLevelArt.TryGetPalette(rom, level);
         if (palette != null)
+        {
             ImageWriter.WritePng(
                 Path.Combine(dir, $"level_{level.Index:D2}_palette.png"),
                 256, 256, PaletteSwatch(palette));
+        }
 
         if (verbose)
+        {
             AnsiConsole.MarkupLine(
                 $"  level_{level.Index:D2}  parent 0x{0x08000000 + level.LevelRecordOffset:X8}  "
                 + $"{level.PixelWidth}x{level.PixelHeight}  +colour"
                 + $"{(collision != null ? " +collision" : "")}"
                 + $"{(occlusion != null ? " +occlusion" : "")}{(palette != null ? " +palette" : "")}");
+        }
+
         return true;
     }
 
@@ -241,7 +269,10 @@ public static class GbaLevelCommand
     {
         var bitmap = GbaLevelImages.RenderLevel(rom, level);
         if (bitmap is null)
+        {
             return false;
+        }
+
         ImageWriter.WritePng(
             Path.Combine(dir, $"level_{index:D2}.png"),
             bitmap.Value.Width, bitmap.Value.Height, GbaLevelImages.ToRgba(bitmap.Value));
@@ -250,9 +281,11 @@ public static class GbaLevelCommand
         // composited from the ROM's pre-baked iso tile art + palette.
         var colour = GbaLevelImages.RenderColourSurface(rom, level);
         if (colour != null)
+        {
             ImageWriter.WritePng(
                 Path.Combine(dir, $"level_{index:D2}_colour.png"),
                 colour.Value.Width, colour.Value.Height, colour.Value.Rgba);
+        }
 
         // The 3D collision surface with each cell's REAL shape — ramps slope and
         // quarter-pipes curve, because the material height functions are executed
@@ -260,9 +293,11 @@ public static class GbaLevelCommand
         var trueRecord = (int)(level.RecordAddress - 0x08000000) - 0x144;
         var iso = GbaCollisionRenderer.Render(rom, trueRecord);
         if (iso != null)
+        {
             ImageWriter.WritePng(
                 Path.Combine(dir, $"level_{index:D2}_iso.png"),
                 iso.Value.Width, iso.Value.Height, iso.Value.Rgba);
+        }
 
         // The collision grid drawn over the level's own art (which art is which
         // collision type), via the engine's stored per-level art origin.
@@ -271,22 +306,29 @@ public static class GbaLevelCommand
                 rom, trueRecord, colour.Value.Width, colour.Value.Height, colour.Value.Rgba)
             : null;
         if (overlay != null)
+        {
             ImageWriter.WritePng(
                 Path.Combine(dir, $"level_{index:D2}_overlay.png"),
                 overlay.Value.Width, overlay.Value.Height, overlay.Value.Rgba);
+        }
 
         // Emit the level's real background palette (its true colour source).
         var palette = GbaLevelImages.TryGetPalette(rom, level);
         if (palette != null)
+        {
             ImageWriter.WritePng(Path.Combine(dir, $"level_{index:D2}_palette.png"), 256, 256, PaletteSwatch(palette));
+        }
 
         if (verbose)
+        {
             AnsiConsole.MarkupLine(
                 $"  level_{index:D2}  obj 0x{level.ObjectListAddress:X8}  "
                 + $"elem 0x{level.ElementLibraryAddress:X8} ({level.ElementCount} tiles)  "
                 + $"{bitmap.Value.Width}x{bitmap.Value.Height}"
                 + $"{(colour != null ? "  +colour" : "")}{(iso != null ? "  +iso" : "")}"
                 + $"{(overlay != null ? "  +overlay" : "")}{(palette != null ? "  +palette" : "")}");
+        }
+
         return true;
     }
 

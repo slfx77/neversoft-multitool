@@ -23,10 +23,17 @@ public sealed class P8BodyFile
     {
         token.ThrowIfCancellationRequested();
         using var jar = ArchiveFileSystem.TryOpen(path);
-        if (jar?.Type != ArchiveAssetType.Jar) throw Invalid("Body-cell input must be an original P8 JAR.");
+        if (jar?.Type != ArchiveAssetType.Jar)
+        {
+            throw Invalid("Body-cell input must be an original P8 JAR.");
+        }
+
         var canvases = jar.Entries.Where(entry => entry.FullName == "a.class").ToArray();
         if (canvases.Length != 1 || canvases[0].Size > 2 * 1024 * 1024)
+        {
             throw Invalid("P8 body canvas is absent, duplicated or too large.");
+        }
+
         var hash = Convert.ToHexStringLower(SHA256.HashData(jar.ReadEntry(canvases[0])));
         var profile = P8BodySourceProfile.Find(hash);
         var resources = new Dictionary<int, byte[]>();
@@ -38,18 +45,41 @@ public sealed class P8BodyFile
             if (!entry.Name.StartsWith("res", StringComparison.Ordinal) ||
                 !entry.Name.EndsWith(".raw", StringComparison.Ordinal) ||
                 entry.Name.Length < 7 ||
-                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9')) continue;
+                entry.Name.AsSpan(3, entry.Name.Length - 7).ContainsAnyExceptInRange('0', '9'))
+            {
+                continue;
+            }
+
             if (entry.Size > 16 * 1024 * 1024 || (archiveBytes += entry.Size) > 16 * 1024 * 1024)
+            {
                 throw Invalid("P8 resource archives exceed the byte budget.");
+            }
+
             using var archive = jar.TryOpenNested(entry);
-            if (archive?.Type != ArchiveAssetType.J2meResource) throw Invalid("Malformed P8 resource archive.");
+            if (archive?.Type != ArchiveAssetType.J2meResource)
+            {
+                throw Invalid("Malformed P8 resource archive.");
+            }
+
             foreach (var entryResource in archive.Entries)
             {
                 token.ThrowIfCancellationRequested();
                 if (entryResource.Name.Length < 12 || !int.TryParse(entryResource.Name.AsSpan(9, 3), out var id) ||
-                    id is < 0 or > 255 || !ids.Add(id)) throw Invalid("P8 resource IDs are invalid or duplicated.");
-                if (id != profile.Base - 6 && id != profile.Base - 5 && id != profile.Base - 1) continue;
-                if (entryResource.Size > 2 * 1024 * 1024) throw Invalid("P8 body resource exceeds the byte budget.");
+                    id is < 0 or > 255 || !ids.Add(id))
+                {
+                    throw Invalid("P8 resource IDs are invalid or duplicated.");
+                }
+
+                if (id != profile.Base - 6 && id != profile.Base - 5 && id != profile.Base - 1)
+                {
+                    continue;
+                }
+
+                if (entryResource.Size > 2 * 1024 * 1024)
+                {
+                    throw Invalid("P8 body resource exceeds the byte budget.");
+                }
+
                 resources.Add(id, archive.ReadEntry(entryResource));
             }
         }
@@ -71,7 +101,10 @@ public sealed class P8BodyFile
         if (resourceBase is < 6 or > 255 || lookup.Length > 2 * 1024 * 1024 ||
             metrics.Length > 2 * 1024 * 1024 || atlasData.Length > 2 * 1024 * 1024 ||
             cacheMode is not ("runtime-rotations" or "cached-rotations" or "cached-sheet"))
+        {
             throw Invalid("P8 body resources or cache mode exceed supported bounds.");
+        }
+
         var lookupCursor = new Cursor(lookup);
         var offsets = Enumerable.Range(0, 30).Select(_ => lookupCursor.Word()).ToArray();
         var components = new List<P8BodyComponent>();
@@ -81,7 +114,11 @@ public sealed class P8BodyFile
             var offset = lookupCursor.Position;
             var part = lookupCursor.Byte();
             var flags = lookupCursor.Byte();
-            if (part >= 15 || flags > 3) throw Invalid("Unsupported P8 body component selector or flags.");
+            if (part >= 15 || flags > 3)
+            {
+                throw Invalid("Unsupported P8 body component selector or flags.");
+            }
+
             var direction = Pair();
             var bend = (flags & 1) != 0 ? Pair() : null;
             var extent = (flags & 2) != 0 ? Pair() : null;
@@ -91,7 +128,11 @@ public sealed class P8BodyFile
             {
                 var first = lookupCursor.Byte();
                 var second = lookupCursor.Byte();
-                if (first >= 25 || second >= 25) throw Invalid("P8 body component joint exceeds the 25-joint pose.");
+                if (first >= 25 || second >= 25)
+                {
+                    throw Invalid("P8 body component joint exceeds the 25-joint pose.");
+                }
+
                 return new P8BodyJointPair(first, second);
             }
         }
@@ -102,15 +143,20 @@ public sealed class P8BodyFile
         var cursor = new Cursor(atlasData);
         var pixels = 0;
         for (var plane = 0; plane < 2; plane++)
-        for (var part = 0; part < 15; part++)
+        {
+            for (var part = 0; part < 15; part++)
         {
             token.ThrowIfCancellationRequested();
             var lookupOffset = part * 4 + plane * 2;
             var metricGroup = offsets[part * 2 + plane];
             var metricCursor = new Cursor(metrics, metricGroup);
             var count = metricCursor.Byte();
-            if (count > 64 || atlases.Count + count > 1024) throw Invalid("P8 body variants exceed the record budget.");
-            groups.Add(new P8BodyGroup(plane, part, lookupOffset, metricGroup, count));
+            if (count > 64 || atlases.Count + count > 1024)
+                {
+                    throw Invalid("P8 body variants exceed the record budget.");
+                }
+
+                groups.Add(new P8BodyGroup(plane, part, lookupOffset, metricGroup, count));
             for (var variant = 0; variant < count; variant++)
             {
                 token.ThrowIfCancellationRequested();
@@ -121,8 +167,11 @@ public sealed class P8BodyFile
                 var bend = (sbyte)metricCursor.Byte();
                 var extent = metricCursor.Byte();
                 if (cellCount > 31 || rotations != cellCount * 4)
-                    throw Invalid("Unsupported P8 body rotation/cell count.");
-                var recordOffset = cursor.Position;
+                    {
+                        throw Invalid("Unsupported P8 body rotation/cell count.");
+                    }
+
+                    var recordOffset = cursor.Position;
                 var rectangles = new List<P8BodyRectangle>();
                 for (var index = 0; index < cellCount; index++)
                 {
@@ -131,8 +180,12 @@ public sealed class P8BodyFile
                     var top = cursor.Byte();
                     var right = cursor.Byte();
                     var bottom = cursor.Byte();
-                    if (right < left || bottom < top) throw Invalid("Inverted P8 body crop rectangle.");
-                    rectangles.Add(new P8BodyRectangle(rectangleOffset, left, top, right, bottom));
+                    if (right < left || bottom < top)
+                        {
+                            throw Invalid("Inverted P8 body crop rectangle.");
+                        }
+
+                        rectangles.Add(new P8BodyRectangle(rectangleOffset, left, top, right, bottom));
                 }
 
                 var encodedLength = cursor.Word();
@@ -146,25 +199,40 @@ public sealed class P8BodyFile
                 byte[] rgba = [];
                 if (encodedLength != 0)
                 {
-                    if (cellCount == 0) throw Invalid("P8 body atlas has no physical cells.");
-                    var image = InfospaceImageBank.DecodeImage(encoded, imageOffset, MaximumPixels - pixels);
+                    if (cellCount == 0)
+                        {
+                            throw Invalid("P8 body atlas has no physical cells.");
+                        }
+
+                        var image = InfospaceImageBank.DecodeImage(encoded, imageOffset, MaximumPixels - pixels);
                     width = image.Width;
                     height = image.Height;
                     rgba = image.Pixels;
                     paletteZeroColor = (encoded[5] << 16) | (encoded[6] << 8) | encoded[7];
                     pixels += width * height;
                     cellWidth = width / cellCount; // Native floor division; padding is authored.
-                    if (cellWidth == 0) throw Invalid("P8 body atlas is narrower than its cell count.");
-                    for (var index = 0; index < rectangles.Count; index++)
+                    if (cellWidth == 0)
+                        {
+                            throw Invalid("P8 body atlas is narrower than its cell count.");
+                        }
+
+                        for (var index = 0; index < rectangles.Count; index++)
                     {
                         token.ThrowIfCancellationRequested();
                         var rectangle = rectangles[index];
                         if (rectangle.Right >= cellWidth || rectangle.Bottom >= height)
-                            throw Invalid("P8 body crop lies outside its logical cell.");
-                        var w = rectangle.Right + 1 - rectangle.Left;
+                            {
+                                throw Invalid("P8 body crop lies outside its logical cell.");
+                            }
+
+                            var w = rectangle.Right + 1 - rectangle.Left;
                         var h = rectangle.Bottom + 1 - rectangle.Top;
-                        if (w * h > MaximumPixels - pixels) throw Invalid("P8 body decoded-pixel budget exceeded.");
-                        pixels += w * h;
+                        if (w * h > MaximumPixels - pixels)
+                            {
+                                throw Invalid("P8 body decoded-pixel budget exceeded.");
+                            }
+
+                            pixels += w * h;
                         var crop = new byte[w * h * 4];
                         for (var y = 0; y < h; y++)
                         {
@@ -201,6 +269,7 @@ public sealed class P8BodyFile
                     encodedLength == 0 ? null : $"{Directory(plane, part, variant)}/atlas.png",
                     encodedLength == 0 ? null : Hash(rgba), rectangles, cells, rgba));
             }
+        }
         }
 
         cursor.End();
@@ -239,7 +308,10 @@ public sealed class P8BodyFile
         public ReadOnlySpan<byte> Take(int count)
         {
             if (Position < 0 || Position > data.Length || count < 0 || count > data.Length - Position)
+            {
                 throw Invalid("Truncated P8 body resource.");
+            }
+
             var span = data.AsSpan(Position, count);
             Position += count;
             return span;
@@ -247,7 +319,10 @@ public sealed class P8BodyFile
 
         public void End()
         {
-            if (Position != data.Length) throw Invalid("Trailing P8 body resource bytes.");
+            if (Position != data.Length)
+            {
+                throw Invalid("Trailing P8 body resource bytes.");
+            }
         }
     }
 }

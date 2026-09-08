@@ -196,7 +196,10 @@ public static class GlbGifCommand
             var file = planned.File;
             var stem = planned.Stem;
             if (animIndex.HasValue)
+            {
                 stem += $"_anim{animIndex.Value}";
+            }
+
             var plannedOutput = output == null || string.IsNullOrEmpty(planned.Subdirectory)
                 ? output
                 : Path.Combine(output, planned.Subdirectory);
@@ -226,10 +229,12 @@ public static class GlbGifCommand
                 {
                     success++;
                     if (verbose)
+                    {
                         AnsiConsole.MarkupLine(
                             $"  [green]{Markup.Escape(Path.GetFileName(file))}[/] -> " +
                             $"[cyan]{Markup.Escape(gifPath)}[/] " +
                             $"({frameCount} frames, {duration:F2}s, {fileSw.Elapsed.TotalSeconds:F1}s render)");
+                    }
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

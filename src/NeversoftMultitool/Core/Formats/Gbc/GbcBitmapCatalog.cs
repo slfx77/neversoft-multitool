@@ -32,11 +32,14 @@ public sealed class GbcBitmapCatalog
                 : thps3!.Bitmaps.Select(bitmap =>
                     new Entry(bitmap.Index, bitmap.Index, bitmap.Name, 160, 144, 0, 0, "bitmap")).ToArray();
         if (highColor != null)
+        {
             entries =
             [
                 .. entries, new Entry(entries.Length, 0, "highcolor_title", GbcThps2HighColorCatalog.Width,
                     GbcThps2HighColorCatalog.Height, 0, 0, "high-color")
             ];
+        }
+
         if (thps3HighColor != null)
         {
             var start = entries.Length;
@@ -79,24 +82,40 @@ public sealed class GbcBitmapCatalog
     {
         token.ThrowIfCancellationRequested();
         if (GbcThps1ScreenCatalog.IsSupported(rom))
+        {
             return new GbcBitmapCatalog(GbcThps1ScreenCatalog.Load(rom, token), null, null);
+        }
+
         if (GbcThps2ScreenCatalog.IsSupported(rom))
+        {
             return new GbcBitmapCatalog(null, GbcThps2ScreenCatalog.Load(rom, token), null,
                 GbcThps2HighColorCatalog.Load(rom, token));
+        }
+
         if (GbcThps3BitmapCatalog.IsSupported(rom))
+        {
             return new GbcBitmapCatalog(null, null, GbcThps3BitmapCatalog.Load(rom, token), null,
                 GbcThps3HighColorCatalog.Load(rom, token));
+        }
+
         throw new InvalidDataException("Unverified GBC bitmap cartridge identity");
     }
 
     public Image<Rgba32> Render(int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if ((uint)index >= (uint)Entries.Count) throw new ArgumentOutOfRangeException(nameof(index));
+        if ((uint)index >= (uint)Entries.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         if (Entries[index].SourceKind == "high-color")
+        {
             return Thps2HighColor != null
                 ? Thps2HighColor.RenderBackground(token)
                 : Thps3HighColor!.RenderBackground(Entries[index].SourceIndex, token);
+        }
+
         var sourceIndex = Entries[index].SourceIndex;
         return Thps1 != null ? Thps1.Render(sourceIndex, token)
             : Thps2 != null ? Thps2.Render(sourceIndex, token) : Thps3!.Render(sourceIndex, token);

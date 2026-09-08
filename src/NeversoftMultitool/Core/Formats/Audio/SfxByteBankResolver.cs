@@ -12,7 +12,9 @@ internal static class SfxByteBankResolver
         plan = new SfxExtractionPlan(new SfxBankSource("", "", []), []);
 
         if (!SfxCueResolver.TryParseCues(sfxData, out var cues, out error))
+        {
             return false;
+        }
 
         if (bankBytes is not { } bb)
         {
@@ -21,7 +23,9 @@ internal static class SfxByteBankResolver
         }
 
         if (!TryCreateBankSourceFromBytes(bb, out var bankSource, out error))
+        {
             return false;
+        }
 
         var mappings = SfxCueResolver.CreateCueMappings(cues, bankSource);
         if (mappings.Count == 0)

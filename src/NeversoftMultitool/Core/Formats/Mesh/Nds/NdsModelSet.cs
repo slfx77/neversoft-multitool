@@ -32,16 +32,22 @@ public static class NdsModelSet
         idA = 0;
         idB = 0;
         if (name == null || !name.EndsWith(GeometrySuffix, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var body = name.AsSpan(0, name.Length - GeometrySuffix.Length);
         if (body.StartsWith(".\\", StringComparison.Ordinal))
+        {
             body = body[2..];
+        }
 
         // Exactly "<8 hex>.<8 hex>" — a third component means an indexed animation
         // clip, not a geometry file, and anything else is not a composed name.
         if (body.Length != 17 || body[8] != '.')
+        {
             return false;
+        }
 
         return uint.TryParse(body[..8], NumberStyles.HexNumber, null, out idA)
                && uint.TryParse(body[9..], NumberStyles.HexNumber, null, out idB);

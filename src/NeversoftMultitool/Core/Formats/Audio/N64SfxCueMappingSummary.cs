@@ -17,7 +17,9 @@ internal sealed record N64SfxCueMappingSummary(
     {
         ArgumentNullException.ThrowIfNull(banks);
         if (compiledAliasMap == null)
+        {
             return new N64SfxCueMappingSummary("unresolved", 0, 0, 0, 0, 0);
+        }
 
         var resolutions = banks
             .SelectMany(source => source.Bank.Records.Select(record =>

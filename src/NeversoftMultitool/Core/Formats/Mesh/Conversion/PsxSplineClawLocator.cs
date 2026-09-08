@@ -30,7 +30,9 @@ internal static class PsxSplineClawLocator
         {
             var directory = Path.GetDirectoryName(Path.GetFullPath(fsPath));
             if (directory == null)
+            {
                 return null;
+            }
 
             var snapshot = CaptureFileSystemSnapshot(directory);
             return FileSystemDiscoveries.AddOrUpdate(
@@ -45,7 +47,9 @@ internal static class PsxSplineClawLocator
         }
 
         if (characterSource is not ArchiveAssetSource archiveSource)
+        {
             return null;
+        }
 
         var archiveDirectory = GetArchiveEntryDirectory(archiveSource.Entry);
         var discoveries = ArchiveDiscoveries.GetValue(
@@ -71,7 +75,9 @@ internal static class PsxSplineClawLocator
                 var bytes = source.ReadBytes();
                 var file = PsxMeshFile.Parse(bytes);
                 if (file == null)
+                {
                     continue;
+                }
 
                 var textureProvider = MeshCompanionResolver.BuildPsxTextureProvider(
                     source, source.EntryName, bytes);
@@ -108,10 +114,14 @@ internal static class PsxSplineClawLocator
         // a level bank. Prefer the unique dedicated payload without relying on
         // its filename. Multiple candidates in either tier are unsafe.
         if (standalone.Count > 0)
+        {
             return standalone.Count == 1 ? standalone[0] : null;
+        }
 
         if (mappedBanks.Count > 0)
+        {
             return mappedBanks.Count == 1 ? mappedBanks[0] : null;
+        }
 
         return legacyBanks.Count == 1 ? legacyBanks[0] : null;
     }
@@ -123,11 +133,15 @@ internal static class PsxSplineClawLocator
         for (var meshIndex = 0; meshIndex < file.Meshes.Count; meshIndex++)
         {
             if (!IsDrawableTipMesh(file.Meshes[meshIndex], textureProvider))
+            {
                 continue;
+            }
 
             var objectIndices = FindPlacingObjects(file, meshIndex).Take(2).ToArray();
             if (objectIndices.Length == 1)
+            {
                 yield return new ClawCandidate(objectIndices[0], meshIndex);
+            }
         }
     }
 
@@ -199,14 +213,19 @@ internal static class PsxSplineClawLocator
         if (PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(file))
         {
             if (meshIndex < file.Objects.Count)
+            {
                 yield return meshIndex;
+            }
+
             yield break;
         }
 
         for (var objectIndex = 0; objectIndex < file.Objects.Count; objectIndex++)
         {
             if (file.Objects[objectIndex].MeshIndex == meshIndex)
+            {
                 yield return objectIndex;
+            }
         }
     }
 
@@ -273,7 +292,9 @@ internal static class PsxSplineClawLocator
     private static string GetArchiveEntryDirectory(ArchiveEntry entry)
     {
         if (!string.IsNullOrWhiteSpace(entry.Directory))
+        {
             return entry.Directory.Replace('\\', '/').Trim('/');
+        }
 
         var normalized = entry.Name.Replace('\\', '/');
         var separator = normalized.LastIndexOf('/');

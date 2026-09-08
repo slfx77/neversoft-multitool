@@ -123,7 +123,9 @@ internal static class ThawSceneMeshSupport
 
         var faceCount0 = r.ReadInt32();
         if (faceCount0 < 0)
+        {
             throw new InvalidDataException($"THAW mesh face count {faceCount0} is invalid");
+        }
 
         r.BaseStream.Position += 12;
         r.BaseStream.Position += 8;
@@ -148,7 +150,9 @@ internal static class ThawSceneMeshSupport
                 r.ReadInt32();
                 var rawIndices = new ushort[faceCount0];
                 for (var i = 0; i < faceCount0; i++)
+                {
                     rawIndices[i] = r.ReadUInt16();
+                }
 
                 faceIndices = TriangulateStrips(rawIndices, isBillboard);
             }
@@ -204,7 +208,9 @@ internal static class ThawSceneMeshSupport
         {
             stride += 12;
             if (hasNormals)
+            {
                 stride += 4;
+            }
         }
         else if (hasNormals)
         {
@@ -212,9 +218,14 @@ internal static class ThawSceneMeshSupport
         }
 
         if (hasColors)
+        {
             stride += 4;
+        }
+
         if (passCount > 0)
+        {
             stride += 8;
+        }
 
         return stride;
     }
@@ -259,7 +270,9 @@ internal static class ThawSceneMeshSupport
             }
 
             if (i0 == i1 || i1 == i2 || i0 == i2)
+            {
                 continue;
+            }
 
             if (billboard)
             {
@@ -351,15 +364,21 @@ internal static class ThawSceneMeshSupport
     {
         var ix = (int)(packed & 0x7FF);
         if ((packed & 0x400) != 0)
+        {
             ix -= 0x800;
+        }
 
         var iy = (int)((packed >> 11) & 0x7FF);
         if ((packed & (0x400 << 11)) != 0)
+        {
             iy -= 0x800;
+        }
 
         var iz = (int)((packed >> 22) & 0x3FF);
         if ((packed & (0x200 << 22)) != 0)
+        {
             iz -= 0x400;
+        }
 
         var nx = ix / 1023f;
         var ny = iy / 1023f;
@@ -378,8 +397,12 @@ internal static class ThawSceneMeshSupport
     private static int GetPassCount(XbxMaterial[] materials, uint checksum)
     {
         foreach (var material in materials)
+        {
             if (material.Checksum == checksum)
+            {
                 return material.NumPasses;
+            }
+        }
 
         return 1;
     }
@@ -393,7 +416,9 @@ internal static class ThawSceneMeshSupport
     {
         var values = new uint[count];
         for (var i = 0; i < count; i++)
+        {
             values[i] = r.ReadUInt32();
+        }
 
         return values;
     }

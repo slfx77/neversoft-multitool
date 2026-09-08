@@ -20,7 +20,9 @@ internal static class PsxHashEnumerator
 
         var magic = reader.ReadBytes(4);
         if (!PsxLibrary.IsValidMagic(magic))
+        {
             return null;
+        }
 
         try
         {
@@ -77,7 +79,9 @@ internal static class PsxHashEnumerator
             reader, meshCount, sizeof(uint), 0, "mesh top-pointer table");
         var minimumMetadataOffset = reader.BaseStream.Position + meshPointerBytes;
         if (ptrMeta < minimumMetadataOffset)
+        {
             throw new InvalidDataException("PSX model metadata pointer overlaps the mesh top-pointer table");
+        }
 
         SeekAbsolute(reader, ptrMeta, sizeof(uint), "model metadata pointer");
         var chunkCount = -1;
@@ -91,8 +95,10 @@ internal static class PsxHashEnumerator
                 RequireRemaining(reader, unkLength, "tagged chunk payload");
                 SkipExact(reader, unkLength, "tagged chunk payload");
                 if (chunkCount > 16)
+                {
                     throw new InvalidDataException(
                         "Unable to parse PSX texture library, cannot find texture data");
+                }
             }
             else
             {
@@ -112,12 +118,16 @@ internal static class PsxHashEnumerator
     private static uint[] ReadHashArray(BinaryReader reader, uint count, string description)
     {
         if (count > (ulong)Array.MaxLength)
+        {
             throw new InvalidDataException($"PSX {description} count is too large");
+        }
 
         GetCountedBlockLength(reader, count, sizeof(uint), 0, description);
         var hashes = new uint[(int)count];
         for (var i = 0; i < hashes.Length; i++)
+        {
             hashes[i] = reader.ReadUInt32();
+        }
 
         return hashes;
     }
@@ -133,7 +143,9 @@ internal static class PsxHashEnumerator
     {
         var count = ReadUInt32Exact(reader, $"{description} count");
         if (count > (ulong)Array.MaxLength)
+        {
             throw new InvalidDataException($"PSX {description} count is too large");
+        }
 
         GetCountedBlockLength(reader, count, 36, trailingBytes, $"{description} list");
         var names = new string[(int)count];
@@ -152,7 +164,9 @@ internal static class PsxHashEnumerator
     {
         var remaining = GetRemaining(reader);
         if (remaining < trailingBytes || count > (remaining - trailingBytes) / recordSize)
+        {
             throw new InvalidDataException($"PSX {description} is truncated");
+        }
 
         return count * recordSize;
     }
@@ -168,7 +182,9 @@ internal static class PsxHashEnumerator
         RequireRemaining(reader, count, description);
         var bytes = reader.ReadBytes(count);
         if (bytes.Length != count)
+        {
             throw new InvalidDataException($"PSX {description} is truncated");
+        }
 
         return bytes;
     }
@@ -176,7 +192,9 @@ internal static class PsxHashEnumerator
     private static void RequireRemaining(BinaryReader reader, long byteCount, string description)
     {
         if (byteCount < 0 || byteCount > GetRemaining(reader))
+        {
             throw new InvalidDataException($"PSX {description} is truncated");
+        }
     }
 
     private static long GetRemaining(BinaryReader reader)
@@ -184,7 +202,9 @@ internal static class PsxHashEnumerator
         var position = reader.BaseStream.Position;
         var length = reader.BaseStream.Length;
         if (position < 0 || position > length)
+        {
             throw new InvalidDataException("PSX reader position is outside the file");
+        }
 
         return length - position;
     }
@@ -198,7 +218,9 @@ internal static class PsxHashEnumerator
             var requested = (int)Math.Min(byteCount, buffer.Length);
             var read = reader.Read(buffer[..requested]);
             if (read == 0)
+            {
                 throw new InvalidDataException($"PSX {description} is truncated");
+            }
 
             byteCount -= read;
         }
@@ -208,7 +230,9 @@ internal static class PsxHashEnumerator
     {
         var length = reader.BaseStream.Length;
         if (offset > length || requiredBytes > length - offset)
+        {
             throw new InvalidDataException($"PSX {description} is outside the file");
+        }
 
         reader.BaseStream.Seek(offset, SeekOrigin.Begin);
     }

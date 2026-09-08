@@ -33,7 +33,9 @@ internal static class N64AnimatedModelGate
         var profile = N64ModelPayloadProfile.TryResolve(
             shellData, renderBankData, renderBankId);
         if (!TryCreateBindingPlan(shell, meshes, profile, out var bindingPlan))
+        {
             return null;
+        }
 
         var bank = N64CompressedAnimationBank.TryParse(shellData);
         return bank == null ? null : new N64AnimatedModelPlan(bank, bindingPlan);
@@ -116,10 +118,14 @@ internal static class N64AnimatedModelGate
         bindingPlan = default;
 
         if (!TryCollectPlacements(shell, meshes, out var placements))
+        {
             return false;
+        }
 
         if (profile != null)
+        {
             return TryCreateProfileBindingPlan(shell, meshes, placements, profile, out bindingPlan);
+        }
 
         var vertexScaleFactor = N64ModelPayloadProfile.DefaultVertexScaleFactor(shell);
         var animated = N64GeometryBindingPlan.AnimatedGlobal(
@@ -188,13 +194,17 @@ internal static class N64AnimatedModelGate
     {
         placements = [];
         if (!shell.IsSuperModel || shell.Objects.Count == 0 || meshes.Count == 0)
+        {
             return false;
+        }
 
         var byNode = new Dictionary<int, N64RenderBankFile.N64RenderMesh>();
         foreach (var mesh in meshes)
         {
             if (!byNode.TryAdd(mesh.NodeIndex, mesh))
+            {
                 return false;
+            }
         }
 
         var placedNodes = new HashSet<int>();
@@ -209,12 +219,17 @@ internal static class N64AnimatedModelGate
             // A repeated node has no unique placement ownership. Its runtime
             // selection semantics are not proven for either animated mode.
             if (!placedNodes.Add(mesh.NodeIndex))
+            {
                 return false;
+            }
+
             placements.Add((objectIndex, mesh));
         }
 
         if (placements.Count == 0)
+        {
             return false;
+        }
 
         return true;
     }

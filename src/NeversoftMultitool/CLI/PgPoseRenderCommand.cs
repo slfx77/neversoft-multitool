@@ -28,7 +28,10 @@ public static class PgPoseRenderCommand
             "Assemble a selected Proving Ground clip phase from original body cells");
         command.Arguments.Add(input);
         foreach (var option in new Option[] { output, clip, phase, mirror, viewport, x, y, cameraX, cameraY })
+        {
             command.Options.Add(option);
+        }
+
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
             new PgPoseState(result.GetValue(clip), result.GetValue(phase), result.GetValue(mirror), result.GetValue(x),
                 result.GetValue(y),
@@ -46,7 +49,10 @@ public static class PgPoseRenderCommand
             var file = PgBodyFile.Read(input, token);
             var plan = PgPoseRenderer.Plan(file, state, nativeViewport, token);
             if (file.Data.Package != sourceHash)
+            {
                 throw new InvalidDataException("Held original and parsed body snapshots disagree.");
+            }
+
             var pngPath = Path.Combine(output, "pose.png");
             var jsonPath = Path.Combine(output, "pose.json");
             var sources = PrepareSources(input, token);
@@ -103,7 +109,11 @@ public static class PgPoseRenderCommand
         try
         {
             const int maximum = 16 * 1024 * 1024;
-            if (stream.Length > maximum) throw new InvalidDataException("Original PG JAR exceeds 16 MiB.");
+            if (stream.Length > maximum)
+            {
+                throw new InvalidDataException("Original PG JAR exceeds 16 MiB.");
+            }
+
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var buffer = new byte[65_536];
             long total = 0;
@@ -111,14 +121,25 @@ public static class PgPoseRenderCommand
             {
                 token.ThrowIfCancellationRequested();
                 var count = stream.Read(buffer);
-                if (count == 0) break;
+                if (count == 0)
+                {
+                    break;
+                }
+
                 total += count;
-                if (total > maximum) throw new InvalidDataException("Original PG JAR grew beyond 16 MiB.");
+                if (total > maximum)
+                {
+                    throw new InvalidDataException("Original PG JAR grew beyond 16 MiB.");
+                }
+
                 hash.AppendData(buffer.AsSpan(0, count));
             }
 
             if (total != stream.Length)
+            {
                 throw new InvalidDataException("Original PG JAR changed during its bounded hash.");
+            }
+
             token.ThrowIfCancellationRequested();
             sourceHash = Convert.ToHexStringLower(hash.GetHashAndReset());
             stream.Position = 0;
@@ -145,7 +166,9 @@ public static class PgPoseRenderCommand
             originals.Add(path);
             bytes = checked(bytes + new FileInfo(path).Length);
             if (originals.Count > 4096 || bytes > 256L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Adjacent PG source inventory exceeds its count or byte budget.");
+            }
         }
 
         return SourceSafeOutputFile.PrepareSources(originals, token);
@@ -157,14 +180,21 @@ public static class PgPoseRenderCommand
         {
             token.ThrowIfCancellationRequested();
             if (Length + buffer.Length > 8 * 1024 * 1024)
+            {
                 throw new InvalidDataException("PG pose manifest exceeds 8 MiB.");
+            }
+
             base.Write(buffer);
         }
 
         public override void Write(byte[] buffer, int offset, int count)
         {
             token.ThrowIfCancellationRequested();
-            if (Length + count > 8 * 1024 * 1024) throw new InvalidDataException("PG pose manifest exceeds 8 MiB.");
+            if (Length + count > 8 * 1024 * 1024)
+            {
+                throw new InvalidDataException("PG pose manifest exceeds 8 MiB.");
+            }
+
             base.Write(buffer, offset, count);
         }
     }

@@ -35,7 +35,11 @@ public static class Thps4J2meSpriteCommand
                 ? Directory.GetFiles(input).Where(path => path.EndsWith(".box", StringComparison.OrdinalIgnoreCase))
                     .Order(StringComparer.Ordinal).ToArray()
                 : [input];
-            if (paths.Length == 0) throw new InvalidDataException("No THPS4 BOX files were found.");
+            if (paths.Length == 0)
+            {
+                throw new InvalidDataException("No THPS4 BOX files were found.");
+            }
+
             var protectedPaths = paths.SelectMany(path =>
             {
                 var source = new FileSystemAssetSource(path);
@@ -80,10 +84,13 @@ public static class Thps4J2meSpriteCommand
                 {
                     var canvas = file.GetCanvas(animation);
                     for (var tick = 0; tick < animation.Frames.Count; tick++)
+                    {
                         WriteImage(
                             Path.Combine(directory, "animations", $"animation_{animation.Index:D3}",
                                 $"tick_{tick:D3}.png"),
                             canvas.Width, canvas.Height, file.RenderFrame(animation.Frames[tick], canvas));
+                    }
+
                     animations.Add(new Thps4J2meExportAnimation(animation.Index, animation.Frames, canvas));
                     animationCount++;
                 }
@@ -92,10 +99,13 @@ public static class Thps4J2meSpriteCommand
                 var assetSource = new FileSystemAssetSource(path);
                 sourceHashes[stem + ".box"] = Convert.ToHexStringLower(SHA256.HashData(assetSource.ReadBytes()));
                 foreach (var extension in new[] { ".seq", ".png" })
+                {
                     sourceHashes[stem + extension] = Convert.ToHexStringLower(SHA256.HashData(
                         assetSource.TryReadCompanion(stem + extension)
                         ?? throw new InvalidDataException(
                             $"THPS4 J2ME companion {stem + extension} disappeared during export.")));
+                }
+
                 var manifest = new Thps4J2meSpriteManifest(Path.GetFullPath(path), sourceHashes, file.CellWidth,
                     file.CellHeight,
                     file.RawStarts, file.Sprites, animations,

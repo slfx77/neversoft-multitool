@@ -71,19 +71,23 @@ internal static class GbaLevelGeometryWriter
 
         GbaLaterLevelArt.LaterLevel? later = null;
         foreach (var candidate in GbaLaterLevelArt.FindLevels(rom))
+        {
             if (candidate.LevelRecordOffset == trueRecord)
             {
                 later = candidate;
                 break;
             }
+        }
 
         GbaThps3LevelArt.Thps3Level? thps3 = null;
         foreach (var candidate in GbaThps3LevelArt.FindLevels(rom))
+        {
             if (candidate.LevelRecordOffset == trueRecord)
             {
                 thps3 = candidate;
                 break;
             }
+        }
 
         IGbaCollisionGrid grid;
         GbaLevelImages.GbaLevelRender art;
@@ -159,22 +163,34 @@ internal static class GbaLevelGeometryWriter
         var live = new bool[w * h];
         var boundaryCells = 0;
         for (var gy = 0; gy < h; gy++)
-        for (var gx = 0; gx < w; gx++)
+        {
+            for (var gx = 0; gx < w; gx++)
         {
             var index = gy * w + gx;
             // Judged by the material's own sampled surface, never the raw
             // base-height word — material 30 stores something else there, and
             // trusting it punched holes where real objects stand.
             var outOfBounds = GbaCollisionRenderer.IsOutOfBounds(rom, grid, gx, gy);
-            if (outOfBounds) boundaryCells++;
-            live[index] = !outOfBounds || showBoundary;
+            if (outOfBounds)
+                {
+                    boundaryCells++;
+                }
+
+                live[index] = !outOfBounds || showBoundary;
             if (!live[index])
-                continue;
-            var samples = grid.SampleCell(rom, gx, gy, step);
+                {
+                    continue;
+                }
+
+                var samples = grid.SampleCell(rom, gx, gy, step);
             var values = new double[samples.Length];
             for (var i = 0; i < samples.Length; i++)
-                values[i] = samples[i] / Fixed;
-            heights[index] = values;
+                {
+                    values[i] = samples[i] / Fixed;
+                }
+
+                heights[index] = values;
+        }
         }
 
         var origin = exactOrigin ?? CentreProjectionOnArt(grid, heights, live, art);
@@ -191,37 +207,49 @@ internal static class GbaLevelGeometryWriter
         var grazedIndices = new List<int>();
 
         for (var gy = 0; gy < h; gy++)
-        for (var gx = 0; gx < w; gx++)
+        {
+            for (var gx = 0; gx < w; gx++)
         {
             var index = gy * w + gx;
             if (!live[index])
-                continue;
-            var values = heights[index];
+                {
+                    continue;
+                }
+
+                var values = heights[index];
 
             // Top surface: Sub×Sub quads over the engine's sampled heights.
             for (var j = 0; j < Sub; j++)
-            for (var i = 0; i < Sub; i++)
+                {
+                    for (var i = 0; i < Sub; i++)
             {
                 var a = SurfaceVertex(gx, gy, i, j, values[j * step + i], origin, art);
                 var b = SurfaceVertex(gx, gy, i + 1, j, values[j * step + i + 1], origin, art);
                 var c = SurfaceVertex(gx, gy, i + 1, j + 1, values[(j + 1) * step + i + 1], origin, art);
                 var d = SurfaceVertex(gx, gy, i, j + 1, values[(j + 1) * step + i], origin, art);
                 if (IsUndrawnQuad(undrawn, art, a, b, c, d))
-                    continue;
+                        {
+                            continue;
+                        }
 
-                // Slope across this quad, in world units per world unit.
-                var span = GbaLevelArtProjection.WorldUnitsPerCell / Sub;
+                        // Slope across this quad, in world units per world unit.
+                        var span = GbaLevelArtProjection.WorldUnitsPerCell / Sub;
                 var slopeX = (values[j * step + i + 1] - values[j * step + i]) / span;
                 var slopeY = (values[(j + 1) * step + i] - values[j * step + i]) / span;
                 if (GbaLevelArtProjection.IsGrazing(slopeX, slopeY))
-                    AddQuad(grazedVertices, grazedIndices, a, b, c, d);
-                else
-                    AddQuad(vertices, indices, a, b, c, d);
-            }
+                        {
+                            AddQuad(grazedVertices, grazedIndices, a, b, c, d);
+                        }
+                        else
+                        {
+                            AddQuad(vertices, indices, a, b, c, d);
+                        }
+                    }
+                }
 
-            // Vertical skirts down to each neighbour's surface (a short lip at the
-            // grid boundary), so ledges and walls are solid in the viewer.
-            foreach (var (dx, dy) in (ReadOnlySpan<(int, int)>)[(1, 0), (0, 1), (-1, 0), (0, -1)])
+                // Vertical skirts down to each neighbour's surface (a short lip at the
+                // grid boundary), so ledges and walls are solid in the viewer.
+                foreach (var (dx, dy) in (ReadOnlySpan<(int, int)>)[(1, 0), (0, 1), (-1, 0), (0, -1)])
             {
                 var nx = gx + dx;
                 var ny = gy + dy;
@@ -268,17 +296,23 @@ internal static class GbaLevelGeometryWriter
                     lo1 = Math.Min(lo1, hi1);
                     lo2 = Math.Min(lo2, hi2);
                     if (hi1 - lo1 < 1e-4 && hi2 - lo2 < 1e-4)
-                        continue;
+                        {
+                            continue;
+                        }
 
-                    var a = SurfaceVertex(gx, gy, ea.I, ea.J, hi1, origin, art);
+                        var a = SurfaceVertex(gx, gy, ea.I, ea.J, hi1, origin, art);
                     var b = SurfaceVertex(gx, gy, eb.I, eb.J, hi2, origin, art);
                     var c = SurfaceVertex(gx, gy, eb.I, eb.J, lo2, origin, art);
                     var d = SurfaceVertex(gx, gy, ea.I, ea.J, lo1, origin, art);
                     if (IsUndrawnQuad(undrawn, art, a, b, c, d))
-                        continue;
-                    AddQuad(vertices, indices, a, b, c, d);
+                        {
+                            continue;
+                        }
+
+                        AddQuad(vertices, indices, a, b, c, d);
                 }
             }
+        }
         }
 
         var mesh = new ModelMesh { Name = native.LevelName };
@@ -357,12 +391,16 @@ internal static class GbaLevelGeometryWriter
         double maxX = double.MinValue, maxY = double.MinValue;
         var step = Sub + 1;
         for (var gy = 0; gy < grid.Height; gy++)
-        for (var gx = 0; gx < grid.Width; gx++)
+        {
+            for (var gx = 0; gx < grid.Width; gx++)
         {
             var index = gy * grid.Width + gx;
             if (!live[index])
-                continue;
-            var values = heights[index];
+                {
+                    continue;
+                }
+
+                var values = heights[index];
             foreach (var (i, j) in (ReadOnlySpan<(int, int)>)[(0, 0), (Sub, 0), (0, Sub), (Sub, Sub)])
             {
                 var (wx, wy) = GbaLevelArtProjection.CellSamplePosition(gx, gy, i, j, Sub);
@@ -373,9 +411,13 @@ internal static class GbaLevelGeometryWriter
                 maxY = Math.Max(maxY, projected.Y);
             }
         }
+        }
 
         if (minX > maxX)
+        {
             throw new InvalidDataException("The collision complex has no drawable cells");
+        }
+
         return ((art.Width - minX - maxX) / 2.0, (art.Height - minY - maxY) / 2.0);
     }
 
@@ -407,7 +449,10 @@ internal static class GbaLevelGeometryWriter
         ModelVertex a, ModelVertex b, ModelVertex c, ModelVertex d)
     {
         if (undrawn == null)
+        {
             return false;
+        }
+
         return GbaLevelArtCoverage.IsUndrawn(undrawn, art.Width, art.Height, a.TexCoord.X, a.TexCoord.Y)
                && GbaLevelArtCoverage.IsUndrawn(undrawn, art.Width, art.Height, b.TexCoord.X, b.TexCoord.Y)
                && GbaLevelArtCoverage.IsUndrawn(undrawn, art.Width, art.Height, c.TexCoord.X, c.TexCoord.Y)
@@ -422,7 +467,9 @@ internal static class GbaLevelGeometryWriter
         var normal = Vector3.Cross(b.Position - a.Position, c.Position - a.Position);
         normal = normal.LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(normal);
         if (normal.Y < 0)
+        {
             normal = -normal;
+        }
 
         ModelVertex With(ModelVertex vtx)
         {

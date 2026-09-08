@@ -54,7 +54,10 @@ public sealed partial class TextureTab : UserControl, IDisposable
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _inputDir = path;
         InputPathText.Text = _inputDir;
@@ -69,12 +72,17 @@ public sealed partial class TextureTab : UserControl, IDisposable
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _inputDir = Path.GetDirectoryName(path) ?? "";
         InputPathText.Text = path;
         if (_inputDir.Length > 0)
+        {
             DefaultOutputToInput(_inputDir);
+        }
 
         await RunScan(
             $"Scanning {Path.GetFileName(path)}...",
@@ -116,13 +124,19 @@ public sealed partial class TextureTab : UserControl, IDisposable
                 SetScanIndicator(true, $"{statusPrefix} {count} {progressNoun}"));
 
             var result = await Task.Run(() => scan(progress, token), token);
-            if (_disposed || token.IsCancellationRequested) return;
+            if (_disposed || token.IsCancellationRequested)
+            {
+                return;
+            }
 
             if (result.Unsupported.Count > 0)
             {
                 var proceed = await ScanSummaryDialog.ShowIfNeeded(
                     XamlRoot, result.Supported.Count, result.Unsupported);
-                if (!proceed) return;
+                if (!proceed)
+                {
+                    return;
+                }
             }
 
             foreach (var entry in result.Supported)
@@ -149,9 +163,15 @@ public sealed partial class TextureTab : UserControl, IDisposable
         finally
         {
             if (!_disposed)
+            {
                 SetScanIndicator(false, "");
+            }
+
             if (ReferenceEquals(_scanCts, cts))
+            {
                 _scanCts = null;
+            }
+
             cts.Dispose();
         }
     }
@@ -161,7 +181,9 @@ public sealed partial class TextureTab : UserControl, IDisposable
         ScanProgressRing.IsActive = scanning;
         ScanProgressRing.Visibility = scanning ? Visibility.Visible : Visibility.Collapsed;
         if (scanning && statusText.Length > 0)
+        {
             MainWindow.Instance?.SetStatus(statusText);
+        }
     }
 
     private void RunCountEnumeration()
@@ -176,10 +198,17 @@ public sealed partial class TextureTab : UserControl, IDisposable
 
             void Flush()
             {
-                if (pendingUpdates.IsEmpty) return;
+                if (pendingUpdates.IsEmpty)
+                {
+                    return;
+                }
+
                 var batch = new List<(PsxFileEntry Entry, int Count)>();
                 while (pendingUpdates.TryDequeue(out var update))
+                {
                     batch.Add(update);
+                }
+
                 dispatcher.TryEnqueue(() =>
                 {
                     foreach (var (entry, count) in batch)
@@ -208,7 +237,9 @@ public sealed partial class TextureTab : UserControl, IDisposable
 
                     pendingUpdates.Enqueue((entry, count));
                     if (Interlocked.Increment(ref processed) % 64 == 0)
+                    {
                         Flush();
+                    }
                 });
 
             Flush();
@@ -218,7 +249,10 @@ public sealed partial class TextureTab : UserControl, IDisposable
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _outputDir = path;
         _outputManuallySet = true;
@@ -229,7 +263,9 @@ public sealed partial class TextureTab : UserControl, IDisposable
     private void DefaultOutputToInput(string dir)
     {
         if (_outputManuallySet)
+        {
             return;
+        }
 
         _outputDir = dir;
         OutputPathText.Text = dir;
@@ -248,19 +284,33 @@ public sealed partial class TextureTab : UserControl, IDisposable
 
     private void ExpandCollapse_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: PsxFileEntry parent }) return;
-        if (!parent.IsExpandable) return;
+        if (sender is not Button { Tag: PsxFileEntry parent })
+        {
+            return;
+        }
+
+        if (!parent.IsExpandable)
+        {
+            return;
+        }
 
         if (parent.IsExpanded)
+        {
             CollapseEntry(parent);
+        }
         else
+        {
             ExpandEntry(parent);
+        }
     }
 
     private void ExpandEntry(PsxFileEntry parent)
     {
         var parentIndex = _items.IndexOf(parent);
-        if (parentIndex < 0 || parent.IsExpanded) return;
+        if (parentIndex < 0 || parent.IsExpanded)
+        {
+            return;
+        }
 
         EnsureChildren(parent);
         if (parent.CachedChildren!.Count == 1)
@@ -274,23 +324,33 @@ public sealed partial class TextureTab : UserControl, IDisposable
 
         parent.IsExpanded = true;
         for (var i = 0; i < parent.CachedChildren!.Count; i++)
+        {
             _items.Insert(parentIndex + 1 + i, parent.CachedChildren[i]);
+        }
     }
 
     private void CollapseEntry(PsxFileEntry parent)
     {
         var parentIndex = _items.IndexOf(parent);
-        if (parentIndex < 0 || !parent.IsExpanded) return;
+        if (parentIndex < 0 || !parent.IsExpanded)
+        {
+            return;
+        }
 
         parent.IsExpanded = false;
         var removeIndex = parentIndex + 1;
         while (removeIndex < _items.Count && _items[removeIndex].IsChildEntry)
+        {
             _items.RemoveAt(removeIndex);
+        }
     }
 
     private static void EnsureChildren(PsxFileEntry parent)
     {
-        if (parent.CachedChildren != null) return;
+        if (parent.CachedChildren != null)
+        {
+            return;
+        }
 
         try
         {
@@ -305,7 +365,10 @@ public sealed partial class TextureTab : UserControl, IDisposable
 
     private async void ExpandAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_parentFiles.Count == 0) return;
+        if (_parentFiles.Count == 0)
+        {
+            return;
+        }
 
         // Children enumerate lazily (each parse opens the file) — build them
         // off-thread, then rebuild the flat list in one pass.
@@ -313,7 +376,9 @@ public sealed partial class TextureTab : UserControl, IDisposable
         await Task.Run(() =>
         {
             foreach (var parent in parents)
+            {
                 EnsureChildren(parent);
+            }
         });
 
         _items.Clear();
@@ -321,29 +386,43 @@ public sealed partial class TextureTab : UserControl, IDisposable
         {
             _items.Add(parent);
             if (!parent.HasTextures || parent.CachedChildren is not { Count: > 1 } children)
+            {
                 continue;
+            }
 
             parent.IsExpanded = true;
             foreach (var child in children)
+            {
                 _items.Add(child);
+            }
         }
     }
 
     private void CollapseAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_parentFiles.Count == 0) return;
+        if (_parentFiles.Count == 0)
+        {
+            return;
+        }
 
         foreach (var parent in _parentFiles)
+        {
             parent.IsExpanded = false;
+        }
 
         _items.Clear();
         foreach (var parent in _parentFiles)
+        {
             _items.Add(parent);
+        }
     }
 
     private async void ExtractButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_parentFiles.Count == 0 || string.IsNullOrEmpty(_outputDir)) return;
+        if (_parentFiles.Count == 0 || string.IsNullOrEmpty(_outputDir))
+        {
+            return;
+        }
 
         var imageOutputs = _parentFiles.Where(entry => entry.Format is TextureFileFormat.StandardImage
                 or TextureFileFormat.InfospaceImages or TextureFileFormat.GbcImages)
@@ -411,7 +490,10 @@ public sealed partial class TextureTab : UserControl, IDisposable
                 await semaphore.WaitAsync(token);
                 try
                 {
-                    if (token.IsCancellationRequested) return;
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
 
                     dispatcher.TryEnqueue(() => entry.Status = ExtractionStatus.Processing);
 
@@ -491,16 +573,26 @@ public sealed partial class TextureTab : UserControl, IDisposable
                 // same as the chevron path.
                 DispatcherQueue.TryEnqueue(async () =>
                 {
-                    if (_disposed) return;
+                    if (_disposed)
+                    {
+                        return;
+                    }
 
                     await Task.Run(() => EnsureChildren(parent));
-                    if (_disposed) return;
+                    if (_disposed)
+                    {
+                        return;
+                    }
 
                     if (!parent.IsExpanded)
+                    {
                         ExpandEntry(parent);
+                    }
 
                     if (parent.CachedChildren is { Count: > 0 } children)
+                    {
                         await LoadTexturePreview(children[0]);
+                    }
                 });
                 return;
 
@@ -549,7 +641,10 @@ public sealed partial class TextureTab : UserControl, IDisposable
                 () => TextureTabTextureOperations.GetPreviewRgba(source, textureIndex, format, token),
                 token);
 
-            if (_disposed || token.IsCancellationRequested) return;
+            if (_disposed || token.IsCancellationRequested)
+            {
+                return;
+            }
 
             if (result != null)
             {

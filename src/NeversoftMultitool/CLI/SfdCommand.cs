@@ -90,7 +90,7 @@ public static class SfdCommand
 
         if (convertOverride == null)
         {
-            var ffmpegPath = SfdConverter.FindFfmpeg();
+            var ffmpegPath = SfdConverter.FindFfmpeg(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (ffmpegPath == null)
             {
@@ -124,7 +124,7 @@ public static class SfdCommand
                 totalConverted++;
                 if (verbose)
                 {
-                    var probe = convertOverride == null ? SfdConverter.Probe(file) : null;
+                    var probe = convertOverride == null ? SfdConverter.Probe(file, cancellationToken) : null;
                     cancellationToken.ThrowIfCancellationRequested();
                     var info = probe != null
                         ? $"{probe.ResolutionDisplay}, {probe.DurationDisplay}"

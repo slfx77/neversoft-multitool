@@ -27,7 +27,10 @@ public sealed partial class AudioConverterTab
         foreach (var parent in _parentFiles)
         {
             parent.N64Session?.Dispose();
-            if (parent.N64Session != null) parent.CachedChildren = null;
+            if (parent.N64Session != null)
+            {
+                parent.CachedChildren = null;
+            }
         }
     }
 

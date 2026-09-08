@@ -15,7 +15,11 @@ internal static class MeshGuiFileFilterPolicy
     /// </summary>
     public static bool Matches(string? relativePath, string? fileName, string? filterText)
     {
-        if (string.IsNullOrEmpty(filterText)) return true;
+        if (string.IsNullOrEmpty(filterText))
+        {
+            return true;
+        }
+
         var haystack = string.IsNullOrEmpty(relativePath) ? fileName : relativePath;
         return haystack?.Contains(filterText, StringComparison.OrdinalIgnoreCase) == true;
     }

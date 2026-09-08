@@ -20,13 +20,18 @@ internal static class SkaAnimationWriter
         bool resetScaleToIdentity = false)
     {
         if ((uint)skeletonIndex >= (uint)document.Skeletons.Count)
+        {
             return;
+        }
 
         var skeleton = document.Skeletons[skeletonIndex];
         foreach (var (name, animation) in animations)
         {
             if (animation.BoneTracks.Length == 0)
+            {
                 continue;
+            }
+
             if (boneIndexMap is SkaQbKeyBoneMap qbKeyMap &&
                 animation.BoneTracks.Length != qbKeyMap.SourceBoneCount)
             {
@@ -41,7 +46,10 @@ internal static class SkaAnimationWriter
                                                           || native.BoneCount != skeleton.Bones.Count
                                                           || skeleton.Bones.Where((bone, index) =>
                                                               bone.ParentIndex != native.Parents[index]).Any()))
+            {
                 throw new InvalidDataException("Native PSP pose data cannot be retargeted or partially bound.");
+            }
+
             var modelAnimation = new ModelAnimation
             {
                 Name = name, NativePspPose = animation.NativePspPose, NativePspSkeletonIndex = skeletonIndex
@@ -51,7 +59,9 @@ internal static class SkaAnimationWriter
                 var track = animation.BoneTracks[trackIndex];
                 var boneIndex = ResolveBoneIndex(boneIndexMap, trackIndex);
                 if ((uint)boneIndex >= (uint)skeleton.Bones.Count)
+                {
                     continue;
+                }
 
                 AddRotationChannel(modelAnimation, skeletonIndex, boneIndex,
                     skeleton.Bones[boneIndex], track.RotationKeys, composition, preserveConstantChannels);
@@ -74,14 +84,19 @@ internal static class SkaAnimationWriter
             }
 
             if (modelAnimation.Channels.Count > 0)
+            {
                 document.Animations.Add(modelAnimation);
+            }
         }
     }
 
     private static int ResolveBoneIndex(IReadOnlyList<int>? boneIndexMap, int trackIndex)
     {
         if (boneIndexMap == null)
+        {
             return trackIndex;
+        }
+
         return (uint)trackIndex < (uint)boneIndexMap.Count ? boneIndexMap[trackIndex] : -1;
     }
 
@@ -95,7 +110,9 @@ internal static class SkaAnimationWriter
         bool preserveConstantChannels)
     {
         if (keys.Length == 0 || (!preserveConstantChannels && IsRotationPlaceholder(keys)))
+        {
             return;
+        }
 
         var bindRotation = ExtractBindRotation(bone);
         var times = new float[keys.Length];
@@ -105,15 +122,21 @@ internal static class SkaAnimationWriter
         {
             var q = Quaternion.Normalize(keys[i].Rotation);
             if (composition == SkaCompositionMode.BindComposed)
+            {
                 q = Quaternion.Normalize(Quaternion.Multiply(bindRotation, q));
+            }
             else if (composition == SkaCompositionMode.Thps3Runtime)
+            {
                 q = Quaternion.Conjugate(q);
+            }
 
             if (i > 0)
             {
                 var dot = q.X * previous.X + q.Y * previous.Y + q.Z * previous.Z + q.W * previous.W;
                 if (dot < 0f)
+                {
                     q = new Quaternion(-q.X, -q.Y, -q.Z, -q.W);
+                }
             }
 
             times[i] = keys[i].Time;
@@ -146,7 +169,9 @@ internal static class SkaAnimationWriter
         bool preserveConstantChannels = false)
     {
         if (keys.Length == 0 || (!preserveConstantChannels && IsTranslationPlaceholder(keys)))
+        {
             return;
+        }
 
         var bindTranslation = ExtractBindTranslation(bone);
         var anchor = keys[0].Translation;
@@ -158,11 +183,18 @@ internal static class SkaAnimationWriter
             // bone's neutral translation; other formats store absolute values.
             Vector3 t;
             if (additive)
+            {
                 t = bindTranslation + keys[i].Translation;
+            }
             else if (composition == SkaCompositionMode.BindComposed)
+            {
                 t = bindTranslation + (keys[i].Translation - anchor);
+            }
             else
+            {
                 t = keys[i].Translation;
+            }
+
             times[i] = keys[i].Time;
             var offset = i * 3;
             values[offset] = t.X;
@@ -207,7 +239,9 @@ internal static class SkaAnimationWriter
     public static IReadOnlyList<int>? BuildRwDffBoneIndexMap(RwSkinData? skin)
     {
         if (skin == null)
+        {
             return null;
+        }
 
         // RW DFF stores Skin PLG bones in a HAnim-traversal order that may not
         // match the parent-chain order used by the rest of the IR. Build a
@@ -221,7 +255,10 @@ internal static class SkaAnimationWriter
         {
             var target = skin.Bones[source].Index;
             if (target < 0 || target >= n || seen[target])
+            {
                 return null;
+            }
+
             seen[target] = true;
             permutation[target] = source;
         }
@@ -229,7 +266,9 @@ internal static class SkaAnimationWriter
         for (var i = 0; i < n; i++)
         {
             if (permutation[i] != i)
+            {
                 return permutation;
+            }
         }
 
         return null;

@@ -289,7 +289,10 @@ public static class PsxAnimTraceCommand
 
         var gltfParentIndices = new int[boneCount];
         for (var i = 0; i < boneCount; i++)
+        {
             gltfParentIndices[i] = skeleton.Bones[i].ParentIndex;
+        }
+
         var engineParentIndices = BuildPsxEngineParentIndices(psxFile, boneCount);
 
         var bindWorld = MaterialiseBindWorldTranslations(skeleton, gltfParentIndices, boneCount);
@@ -324,7 +327,10 @@ public static class PsxAnimTraceCommand
             fps, time, psxFile, baseTranslationDivisor, transDivisorScale, exporterDivisor,
             remap);
         if (!string.IsNullOrWhiteSpace(glbInfo))
+        {
             AnsiConsole.MarkupLine(glbInfo);
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         PrintTraceTable(
@@ -483,14 +489,21 @@ public static class PsxAnimTraceCommand
         table.AddColumn("Engine active-div");
         table.AddColumn("Engine base-div");
         if (glbSample != null)
+        {
             table.AddColumn("GLB");
+        }
 
         foreach (var pair in interestingPairs)
         {
             if (pair.A >= skeleton.Bones.Count || pair.B >= skeleton.Bones.Count)
+            {
                 continue;
+            }
+
             if (!selected.Contains(pair.A) && !selected.Contains(pair.B))
+            {
                 continue;
+            }
 
             var engineA = EngineTarget(engineWorldRaw, pair.A, frame, exporterDivisor);
             var engineB = EngineTarget(engineWorldRaw, pair.B, frame, exporterDivisor);
@@ -528,7 +541,9 @@ public static class PsxAnimTraceCommand
     {
         info = "";
         if (string.IsNullOrWhiteSpace(glbPath))
+        {
             return null;
+        }
 
         if (!File.Exists(glbPath))
         {
@@ -553,7 +568,9 @@ public static class PsxAnimTraceCommand
             var node = model.LogicalNodes.FirstOrDefault(n =>
                 string.Equals(n.Name, boneName, StringComparison.OrdinalIgnoreCase));
             if (node == null)
+            {
                 continue;
+            }
 
             var world = GlbModelLoader.EvaluateAnimatedWorldMatrixForTesting(node, animation, time);
             sample[bone] = new Vector3(world.M41, world.M42, world.M43);
@@ -617,7 +634,9 @@ public static class PsxAnimTraceCommand
         var glbBounds = LoadGlbVertexBounds(
             glbPath, glbAnimIndex, time, boneCount, out var glbInfo);
         if (!string.IsNullOrWhiteSpace(glbInfo))
+        {
             AnsiConsole.MarkupLine(glbInfo);
+        }
 
         var selected = new HashSet<int>(bones);
         var table = new Table().Border(TableBorder.Rounded)
@@ -626,12 +645,17 @@ public static class PsxAnimTraceCommand
         table.AddColumn("Count");
         table.AddColumn("Bind");
         if (glbBounds != null)
+        {
             table.AddColumn("GLB");
+        }
+
         table.AddColumn("Export no-trans");
         table.AddColumn("Engine bindT");
         table.AddColumn("Engine animT");
         if (glbBounds != null)
+        {
             table.AddColumn("GLB-engine");
+        }
 
         for (var bone = 0; bone < boneCount; bone++)
         {
@@ -650,14 +674,18 @@ public static class PsxAnimTraceCommand
             };
 
             if (glbBounds != null)
+            {
                 row.Add(FormatBounds(glbBounds[bone]));
+            }
 
             row.Add(FormatBounds(exporterNoTransBounds[bone]));
             row.Add(FormatBounds(engineBindBounds[bone]));
             row.Add(FormatBounds(engineAnimBounds[bone]));
 
             if (glbBounds != null)
+            {
                 row.Add(FormatBoundsDelta(glbBounds[bone], engineAnimBounds[bone]));
+            }
 
             table.AddRow(row.ToArray());
         }
@@ -678,7 +706,9 @@ public static class PsxAnimTraceCommand
         int[] sourceParentIndices)
     {
         if (!string.IsNullOrWhiteSpace(order.Diagnostic))
+        {
             AnsiConsole.MarkupLine($"[yellow]render anim-order:[/] {Markup.Escape(order.Diagnostic)}");
+        }
 
         if (order.IsIdentity)
         {
@@ -699,7 +729,9 @@ public static class PsxAnimTraceCommand
         for (var target = 0; target < order.TargetPartToSourceSlot.Length; target++)
         {
             if (!selected.Contains(target))
+            {
                 continue;
+            }
 
             var source = order.TargetPartToSourceSlot[target];
             var targetParent = target < targetParentIndices.Length
@@ -809,7 +841,9 @@ public static class PsxAnimTraceCommand
         for (var part = 0; part < partCount; part++)
         {
             if (!selected.Contains(part) || bindBounds[part].Count == 0)
+            {
                 continue;
+            }
 
             table.AddRow(
                 $"{part}:{Markup.Escape(skeleton.Bones[part].Name)}",
@@ -833,7 +867,9 @@ public static class PsxAnimTraceCommand
     {
         sourceSlot = -1;
         if ((uint)targetPart >= (uint)order.TargetPartToSourceSlot.Length)
+        {
             return false;
+        }
 
         sourceSlot = order.TargetPartToSourceSlot[targetPart];
         return sourceSlot >= 0 && sourceSlot < sourceCount;
@@ -861,15 +897,21 @@ public static class PsxAnimTraceCommand
         for (var objectIndex = 0; objectIndex < psxFile.Objects.Count && objectIndex < partCount; objectIndex++)
         {
             if (alternateLeafObjects.Contains(objectIndex))
+            {
                 continue;
+            }
 
             var meshIndex = PsxMeshSemantics.GetCharacterMeshIndex(psxFile, objectIndex);
             if (meshIndex < 0 || meshIndex >= psxFile.Meshes.Count || lodVariants.Contains(meshIndex))
+            {
                 continue;
+            }
 
             var mesh = psxFile.Meshes[meshIndex];
             if (mesh.Faces.Count == 0)
+            {
                 continue;
+            }
 
             var objectOffset = PsxMeshSemantics.GetObjectOffset(psxFile, psxFile.Objects[objectIndex]);
             foreach (var face in mesh.Faces)
@@ -878,7 +920,9 @@ public static class PsxAnimTraceCommand
                 {
                     var vertexIndex = GetPsxFaceVertexIndex(face, slot);
                     if (vertexIndex >= mesh.VertexCount || vertexIndex >= mesh.Vertices.Count)
+                    {
                         continue;
+                    }
 
                     var vertex = mesh.Vertices[(int)vertexIndex];
                     var localPosition = new Vector3(vertex.X, vertex.Y, vertex.Z);
@@ -886,7 +930,9 @@ public static class PsxAnimTraceCommand
                     {
                         var resolved = PsxCharacterMeshResolver.ResolveVertex(psxFile, meshIndex, vertexIndex);
                         if (resolved.AttachmentResolved)
+                        {
                             localPosition = resolved.WorldPosition - objectOffset;
+                        }
                     }
 
                     samples.Add(new PsxRenderPartVertexSample(
@@ -907,7 +953,9 @@ public static class PsxAnimTraceCommand
     {
         var bounds = CreateBoundsArray(partCount);
         foreach (var sample in samples)
+        {
             AddToBounds(bounds, sample.PartIndex, transform(sample));
+        }
 
         return bounds;
     }
@@ -921,7 +969,9 @@ public static class PsxAnimTraceCommand
     {
         info = "";
         if (string.IsNullOrWhiteSpace(glbPath))
+        {
             return null;
+        }
 
         if (!File.Exists(glbPath))
         {
@@ -945,7 +995,9 @@ public static class PsxAnimTraceCommand
         foreach (var node in model.LogicalNodes)
         {
             if (node.Mesh == null || node.Skin == null)
+            {
                 continue;
+            }
 
             var skin = node.Skin;
             var jointWorldTransforms = new Matrix4x4[skin.JointsCount];
@@ -963,7 +1015,9 @@ public static class PsxAnimTraceCommand
                 var jointsAccessor = prim.GetVertexAccessor("JOINTS_0");
                 var weightsAccessor = prim.GetVertexAccessor("WEIGHTS_0");
                 if (posAccessor == null || jointsAccessor == null || weightsAccessor == null)
+                {
                     continue;
+                }
 
                 var positions = posAccessor.AsVector3Array();
                 var joints = jointsAccessor.AsVector4Array();
@@ -973,7 +1027,9 @@ public static class PsxAnimTraceCommand
                 {
                     var joint = SelectDominantJoint(joints[i], weights[i]);
                     if (joint < 0 || joint >= boneCount)
+                    {
                         continue;
+                    }
 
                     var skinned = Vector3.Zero;
                     ApplyGlbJointWeight(
@@ -1056,11 +1112,15 @@ public static class PsxAnimTraceCommand
         for (var objectIndex = 0; objectIndex < psxFile.Objects.Count; objectIndex++)
         {
             if (alternateLeafObjects.Contains(objectIndex))
+            {
                 continue;
+            }
 
             var meshIndex = PsxMeshSemantics.GetCharacterMeshIndex(psxFile, objectIndex);
             if (meshIndex < 0 || meshIndex >= psxFile.Meshes.Count || lodVariants.Contains(meshIndex))
+            {
                 continue;
+            }
 
             var mesh = psxFile.Meshes[meshIndex];
             foreach (var face in mesh.Faces)
@@ -1069,12 +1129,16 @@ public static class PsxAnimTraceCommand
                 {
                     var vertexIndex = GetPsxFaceVertexIndex(face, slot);
                     if (vertexIndex >= mesh.VertexCount)
+                    {
                         continue;
+                    }
 
                     var resolved = PsxCharacterMeshResolver.ResolveVertex(psxFile, meshIndex, vertexIndex);
                     var jointIndex = resolved.SourceObjectIndex >= 0 ? resolved.SourceObjectIndex : objectIndex;
                     if (jointIndex < 0 || jointIndex >= boneCount)
+                    {
                         continue;
+                    }
 
                     samples.Add(new PsxBindVertexSample(
                         jointIndex,
@@ -1092,7 +1156,9 @@ public static class PsxAnimTraceCommand
         yield return 1;
         yield return 2;
         if (!face.IsQuad)
+        {
             yield break;
+        }
 
         yield return 1;
         yield return 3;
@@ -1126,7 +1192,9 @@ public static class PsxAnimTraceCommand
     {
         var bounds = CreateBoundsArray(boneCount);
         foreach (var sample in samples)
+        {
             AddToBounds(bounds, sample.BoneIndex, transform(sample));
+        }
 
         return bounds;
     }
@@ -1135,14 +1203,19 @@ public static class PsxAnimTraceCommand
     {
         var bounds = new BoundsAccumulator[count];
         for (var i = 0; i < bounds.Length; i++)
+        {
             bounds[i] = BoundsAccumulator.Empty;
+        }
+
         return bounds;
     }
 
     private static void AddToBounds(BoundsAccumulator[] bounds, int index, Vector3 value)
     {
         if (index < 0 || index >= bounds.Length)
+        {
             return;
+        }
 
         var accumulator = bounds[index];
         accumulator.Include(value);
@@ -1158,7 +1231,9 @@ public static class PsxAnimTraceCommand
     {
         var localTranslations = new Vector3[boneCount];
         for (var bone = 0; bone < boneCount; bone++)
+        {
             localTranslations[bone] = ExtractTranslation(skeleton.Bones[bone].LocalTransform);
+        }
 
         var localRotations = MaterialiseExporterLocalRotations(
             parentIndices, boneCount, engineLocalRotations, frame);
@@ -1193,7 +1268,9 @@ public static class PsxAnimTraceCommand
         var worldMatrices = new Matrix4x4[localTranslations.Length];
         var computed = new bool[localTranslations.Length];
         for (var bone = 0; bone < localTranslations.Length; bone++)
+        {
             MaterialiseWorldMatrix(parentIndices, localTranslations, localRotations, worldMatrices, computed, bone);
+        }
 
         return worldMatrices;
     }
@@ -1207,7 +1284,9 @@ public static class PsxAnimTraceCommand
         int bone)
     {
         if (computed[bone])
+        {
             return worldMatrices[bone];
+        }
 
         var local =
             Matrix4x4.CreateFromQuaternion(localRotations[bone])
@@ -1225,7 +1304,10 @@ public static class PsxAnimTraceCommand
     {
         var local = new Vector3[boneCount];
         for (var bone = 0; bone < boneCount; bone++)
+        {
             local[bone] = ExtractTranslation(skeleton.Bones[bone].LocalTransform);
+        }
+
         return local;
     }
 
@@ -1252,7 +1334,10 @@ public static class PsxAnimTraceCommand
         var world = new Vector3[boneCount];
         var computed = new bool[boneCount];
         for (var bone = 0; bone < boneCount; bone++)
+        {
             MaterialiseBindWorldTranslation(bindLocal, parentIndices, world, computed, bone);
+        }
+
         return world;
     }
 
@@ -1264,7 +1349,9 @@ public static class PsxAnimTraceCommand
         int bone)
     {
         if (computed[bone])
+        {
             return world[bone];
+        }
 
         var parent = parentIndices[bone];
         world[bone] = IsUsableParent(parent, bone, bindLocal.Length)
@@ -1328,7 +1415,9 @@ public static class PsxAnimTraceCommand
         int frame)
     {
         if (computed[bone])
+        {
             return world[bone, frame];
+        }
 
         var rawTranslation = animation.GetBoneTranslation(bone, frame);
         var parent = parentIndices[bone];
@@ -1391,7 +1480,9 @@ public static class PsxAnimTraceCommand
         int bone)
     {
         if (computed[bone])
+        {
             return worldMatrices[bone];
+        }
 
         var local =
             Matrix4x4.CreateFromQuaternion(localRotations[bone])
@@ -1448,7 +1539,9 @@ public static class PsxAnimTraceCommand
         {
             var target = remap.SourceToTarget[source];
             if (target < 0 || target >= boneCount)
+            {
                 continue;
+            }
 
             if (targetToSource[target] >= 0)
             {
@@ -1463,7 +1556,9 @@ public static class PsxAnimTraceCommand
         for (var target = 0; target < targetToSource.Length; target++)
         {
             if (targetToSource[target] >= 0)
+            {
                 continue;
+            }
 
             targetToSource[target] = target;
             missingTargets++;
@@ -1483,7 +1578,9 @@ public static class PsxAnimTraceCommand
     private static bool IsSameAsset(AssetSource a, AssetSource b)
     {
         if (ReferenceEquals(a, b))
+        {
             return true;
+        }
 
         if (!string.IsNullOrWhiteSpace(a.FileSystemPath)
             && !string.IsNullOrWhiteSpace(b.FileSystemPath))
@@ -1505,7 +1602,9 @@ public static class PsxAnimTraceCommand
     private static List<int> ResolveBones(string? bonesSpec, int boneCount)
     {
         if (string.IsNullOrWhiteSpace(bonesSpec))
+        {
             bonesSpec = "0,1,4,16-18";
+        }
 
         var result = new SortedSet<int>();
         foreach (var rawPart in bonesSpec.Split(
@@ -1521,18 +1620,25 @@ public static class PsxAnimTraceCommand
                 }
 
                 if (end < start)
+                {
                     (start, end) = (end, start);
+                }
+
                 for (var i = start; i <= end; i++)
                 {
                     if ((uint)i < (uint)boneCount)
+                    {
                         result.Add(i);
+                    }
                 }
 
                 continue;
             }
 
             if (int.TryParse(rawPart, out var bone) && (uint)bone < (uint)boneCount)
+            {
                 result.Add(bone);
+            }
         }
 
         return result.ToList();
@@ -1541,7 +1647,9 @@ public static class PsxAnimTraceCommand
     private static HashSet<int>? ResolveOptionalBones(string? bonesSpec, int boneCount)
     {
         if (string.IsNullOrWhiteSpace(bonesSpec))
+        {
             return null;
+        }
 
         var bones = ResolveBones(bonesSpec, boneCount);
         return bones.Count == 0
@@ -1578,7 +1686,9 @@ public static class PsxAnimTraceCommand
     private static string FormatBounds(BoundsAccumulator bounds)
     {
         if (bounds.Count == 0)
+        {
             return "[grey]-[/]";
+        }
 
         return $"c {FormatVector(bounds.Center)}\ne {FormatVector(bounds.Extents)}";
     }
@@ -1586,7 +1696,9 @@ public static class PsxAnimTraceCommand
     private static string FormatBoundsDelta(BoundsAccumulator a, BoundsAccumulator b)
     {
         if (a.Count == 0 || b.Count == 0)
+        {
             return "[grey]-[/]";
+        }
 
         return $"c {FormatDelta(a.Center - b.Center)}\ne {FormatDelta(a.Extents - b.Extents)}";
     }
@@ -1601,11 +1713,18 @@ public static class PsxAnimTraceCommand
         var max = Math.Max(Math.Abs(value.X), Math.Max(Math.Abs(value.Y), Math.Abs(value.Z)));
         string color;
         if (max < 0.01f)
+        {
             color = "green";
+        }
         else if (max < 0.25f)
+        {
             color = "yellow";
+        }
         else
+        {
             color = "red";
+        }
+
         return $"[{color}]{Markup.Escape(FormatVector(value))}[/]";
     }
 
@@ -1634,7 +1753,9 @@ public static class PsxAnimTraceCommand
                 for (var i = 0; i < TargetPartToSourceSlot.Length; i++)
                 {
                     if (TargetPartToSourceSlot[i] != i)
+                    {
                         return false;
+                    }
                 }
 
                 return true;

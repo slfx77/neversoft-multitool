@@ -14,21 +14,34 @@ internal static class N64SoundToolsFxInputResolver
         if (classification == "N64 ROM")
         {
             if (!string.IsNullOrWhiteSpace(pointerPath))
+            {
                 throw new InvalidDataException(
                     "--pointer is not accepted for a ROM input; the unique carved PTR/BFX binding is used");
+            }
 
             var rom = File.ReadAllBytes(input);
             if (!N64AssetCarver.TryCarve(rom, out var assets))
+            {
                 throw new InvalidDataException("the ROM has no supported Edge of Reality master asset directory");
+            }
+
             return SelectCarvedSources(assets);
         }
 
         if (classification is not null)
+        {
             throw new InvalidDataException(classification);
+        }
+
         if (string.IsNullOrWhiteSpace(pointerPath))
+        {
             throw new InvalidDataException("a standalone BFX input requires an explicit --pointer PTR path");
+        }
+
         if (!File.Exists(pointerPath))
+        {
             throw new FileNotFoundException("paired PTR file not found", pointerPath);
+        }
 
         var fxBankData = File.ReadAllBytes(input);
         var pointerData = File.ReadAllBytes(pointerPath);

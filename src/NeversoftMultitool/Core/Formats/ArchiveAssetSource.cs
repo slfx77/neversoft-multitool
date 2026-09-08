@@ -69,7 +69,10 @@ public sealed class ArchiveAssetSource : AssetSource
         foreach (var ext in extensions)
         {
             var bytes = TryReadCompanion(stem + ext);
-            if (bytes != null) return bytes;
+            if (bytes != null)
+            {
+                return bytes;
+            }
         }
 
         return null;
@@ -80,14 +83,18 @@ public sealed class ArchiveAssetSource : AssetSource
         var basename = GetEntryBasename(nameWithExtension);
         var candidates = Backend.FindAllByName(basename);
         if (candidates.Count == 0)
+        {
             return null;
+        }
 
         // Archives such as THAW DATAP.WAD contain same-named male/female CAS
         // textures. The game resolves those relative to the model directory;
         // a flat first-wins lookup silently binds the other model's texture.
         var sameDirectory = FindSameDirectoryCompanionEntry(basename, out var foundInDirectory);
         if (foundInDirectory)
+        {
             return sameDirectory;
+        }
 
         // Preserve the legacy flat fallback only when archive-wide ownership
         // is unambiguous. Multiple remote matches have no safe first choice.
@@ -112,7 +119,10 @@ public sealed class ArchiveAssetSource : AssetSource
             }
 
             if (foundInDirectory)
+            {
                 return null;
+            }
+
             foundInDirectory = true;
             sameDirectory = candidate;
         }
@@ -123,7 +133,9 @@ public sealed class ArchiveAssetSource : AssetSource
     private static string GetEntryDirectory(ArchiveEntry entry)
     {
         if (!string.IsNullOrEmpty(entry.Directory))
+        {
             return entry.Directory.Replace('\\', '/').Trim('/');
+        }
 
         var normalized = entry.Name.Replace('\\', '/');
         var separator = normalized.LastIndexOf('/');

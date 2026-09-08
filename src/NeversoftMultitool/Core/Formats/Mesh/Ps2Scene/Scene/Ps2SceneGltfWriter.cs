@@ -42,10 +42,16 @@ public static class Ps2SceneGltfWriter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         var (model, triangles) = Build(ps2Scene, textureProvider);
-        if (triangles == 0) return 0;
+        if (triangles == 0)
+        {
+            return 0;
+        }
+
         GltfNormalSmoother.SmoothNormals(model);
         model.SaveGLB(outputPath);
         return triangles;
@@ -61,13 +67,19 @@ public static class Ps2SceneGltfWriter
 
         foreach (var group in ps2Scene.MeshGroups)
         {
-            if (group.Meshes.Count == 0) continue;
+            if (group.Meshes.Count == 0)
+            {
+                continue;
+            }
 
             var groupName = QbKey.QbKey.TryResolve(group.Checksum) ?? $"group_{group.Checksum:X8}";
 
             foreach (var mesh in group.Meshes)
             {
-                if (mesh.Vertices.Length < 3) continue;
+                if (mesh.Vertices.Length < 3)
+                {
+                    continue;
+                }
 
                 if (!dedupByMaterial.TryGetValue(mesh.MaterialChecksum, out var dedup))
                 {
@@ -77,7 +89,10 @@ public static class Ps2SceneGltfWriter
 
                 var gltfMesh = BuildMesh(groupName, mesh,
                     ps2Scene.Materials, materialCache, textureProvider, out var tris, dedup);
-                if (tris == 0) continue;
+                if (tris == 0)
+                {
+                    continue;
+                }
 
                 totalTriangles += tris;
                 var node = new NodeBuilder(groupName);
@@ -97,10 +112,16 @@ public static class Ps2SceneGltfWriter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         var (model, triangles) = BuildSkinned(ps2Scene, skeleton, textureProvider);
-        if (triangles == 0) return 0;
+        if (triangles == 0)
+        {
+            return 0;
+        }
+
         GltfNormalSmoother.SmoothNormals(model);
         model.SaveGLB(outputPath);
         return triangles;
@@ -143,11 +164,18 @@ public static class Ps2SceneGltfWriter
 
         foreach (var mesh in ps2Scene.MeshGroups.SelectMany(g => g.Meshes))
         {
-            if (mesh.Vertices.Length < 3) continue;
+            if (mesh.Vertices.Length < 3)
+            {
+                continue;
+            }
 
             var material = GetOrCreateMaterial(ps2Scene.Materials, mesh.MaterialChecksum,
                 materialCache, textureProvider);
-            if (material == null) continue;
+            if (material == null)
+            {
+                continue;
+            }
+
             var prim = gltfMesh.UsePrimitive(material);
 
             var tris = Ps2SceneGltfSkinningSupport.AddSkinnedTriangleStrip(prim, mesh.Vertices,
@@ -156,7 +184,9 @@ public static class Ps2SceneGltfWriter
         }
 
         if (totalTriangles > 0)
+        {
             scene.AddSkinnedMesh(gltfMesh, Matrix4x4.Identity, jointNodes);
+        }
 
         return (scene.ToGltf2(), totalTriangles);
     }
@@ -189,7 +219,10 @@ public static class Ps2SceneGltfWriter
                 // sub-strip. Only reset stripStart on the FIRST restart in a consecutive sequence
                 // so the second restart vertex still counts toward the 2-vertex strip lead-in.
                 if (resetOnRestart && !lastWasRestart)
+                {
                     stripStart = i;
+                }
+
                 lastWasRestart = true;
                 continue;
             }
@@ -198,7 +231,9 @@ public static class Ps2SceneGltfWriter
 
             var localIndex = i - stripStart;
             if (localIndex < 2)
+            {
                 continue;
+            }
 
             VERTEX va, vb, vc;
             Ps2Vertex pa, pb, pc;
@@ -222,7 +257,9 @@ public static class Ps2SceneGltfWriter
             }
 
             if (IsDegenerate(pa, pb, pc))
+            {
                 continue;
+            }
 
             if (!float.IsPositiveInfinity(maxTriangleEdgeLength) &&
                 MaxTriangleEdgeLength(pa, pb, pc) > maxTriangleEdgeLength)
@@ -234,7 +271,9 @@ public static class Ps2SceneGltfWriter
             {
                 var key = SortedTriangleKey(pa.Position, pb.Position, pc.Position);
                 if (!dedup.Add(key))
+                {
                     continue;
+                }
             }
 
             prim.AddTriangle(va, vb, vc);
@@ -254,15 +293,31 @@ public static class Ps2SceneGltfWriter
 
     private static (Vector3, Vector3, Vector3) SortedTriangleKey(Vector3 a, Vector3 b, Vector3 c)
     {
-        if (Compare(a, b) > 0) (a, b) = (b, a);
-        if (Compare(b, c) > 0) (b, c) = (c, b);
-        if (Compare(a, b) > 0) (a, b) = (b, a);
+        if (Compare(a, b) > 0)
+        {
+            (a, b) = (b, a);
+        }
+
+        if (Compare(b, c) > 0)
+        {
+            (b, c) = (c, b);
+        }
+
+        if (Compare(a, b) > 0)
+        {
+            (a, b) = (b, a);
+        }
+
         return (a, b, c);
 
         static int Compare(Vector3 x, Vector3 y)
         {
             var cmp = x.X.CompareTo(y.X);
-            if (cmp != 0) return cmp;
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+
             cmp = x.Y.CompareTo(y.Y);
             return cmp != 0 ? cmp : x.Z.CompareTo(y.Z);
         }
@@ -345,7 +400,9 @@ public static class Ps2SceneGltfWriter
         MeshChecksumTextureResolver? textureProvider)
     {
         if (cache.TryGetValue(matChecksum, out var existing))
+        {
             return existing;
+        }
 
         var mat = materials.FirstOrDefault(m => m.Checksum == matChecksum);
         var matName = mat != null
@@ -368,7 +425,9 @@ public static class Ps2SceneGltfWriter
         }
 
         if (mat != null)
+        {
             ApplyAlphaMode(builder, mat);
+        }
 
         cache[matChecksum] = builder;
         return builder;
@@ -379,10 +438,14 @@ public static class Ps2SceneGltfWriter
     {
         var pngBytes = textureProvider(mat.TextureChecksum);
         if (pngBytes == null)
+        {
             return TextureResult.None;
+        }
 
         if (IsSolidColorTexture(pngBytes))
+        {
             return TextureResult.Placeholder;
+        }
 
         builder.WithChannelImage(KnownChannel.BaseColor, new MemoryImage(pngBytes));
 
@@ -405,7 +468,9 @@ public static class Ps2SceneGltfWriter
     private static bool IsSolidColorTexture(byte[] pngBytes)
     {
         if (pngBytes.Length > 1024)
+        {
             return false;
+        }
 
         using var img = Image.Load<Rgba32>(pngBytes);
         var firstPixel = img[0, 0];
@@ -414,7 +479,9 @@ public static class Ps2SceneGltfWriter
             for (var x = 0; x < img.Width; x++)
             {
                 if (img[x, y] != firstPixel)
+                {
                     return false;
+                }
             }
         }
 
@@ -430,7 +497,10 @@ public static class Ps2SceneGltfWriter
         if (!isTransparent)
         {
             if (mat.AlphaRef >= 1)
+            {
                 builder.WithAlpha(AlphaMode.MASK, mat.AlphaRef / 255f);
+            }
+
             return;
         }
 
@@ -447,14 +517,18 @@ public static class Ps2SceneGltfWriter
         // Check if this is a high-opacity fixed-blend that should be OPAQUE.
         var fixedOpacity = mat.FixedBlendOpacity;
         if (fixedOpacity.HasValue && fixedOpacity.Value >= FixBlendOpaqueThreshold / 128f)
+        {
             return;
+        }
 
         builder.WithAlpha(AlphaMode.BLEND);
 
         // Apply fixed-blend opacity from RegALPHA if available.
         // E.g., ghost models use FIX=50 → 39% opacity.
         if (fixedOpacity.HasValue)
+        {
             builder.WithBaseColor(new Vector4(1f, 1f, 1f, fixedOpacity.Value));
+        }
     }
 
     private enum TextureResult

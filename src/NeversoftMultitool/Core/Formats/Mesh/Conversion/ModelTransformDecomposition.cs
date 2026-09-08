@@ -19,7 +19,8 @@ internal static class ModelTransformDecomposition
         rotation = default;
         translation = default;
         if (!IsFinite(transform)
-            || transform.M14 != 0f || transform.M24 != 0f || transform.M34 != 0f || transform.M44 != 1f
+            || !transform.M14.Equals(0f) || !transform.M24.Equals(0f)
+            || !transform.M34.Equals(0f) || !transform.M44.Equals(1f)
             || !Matrix4x4.Decompose(transform, out scale, out rotation, out translation))
         {
             return false;
@@ -38,7 +39,9 @@ internal static class ModelTransformDecomposition
                          * Matrix4x4.CreateFromQuaternion(rotation)
                          * Matrix4x4.CreateTranslation(translation);
         if (!IsFinite(recomposed) || translation != transform.Translation)
+        {
             return false;
+        }
 
         ReadOnlySpan<float> source =
         [
@@ -75,7 +78,9 @@ internal static class ModelTransformDecomposition
         foreach (var coefficient in coefficients)
         {
             if (!float.IsFinite(coefficient))
+            {
                 return false;
+            }
         }
 
         return true;

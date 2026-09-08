@@ -33,7 +33,10 @@ public static class P8AnimationCommand
             "Export a selected Project 8 authored path-segment timeline and timed sprites");
         command.Arguments.Add(input);
         foreach (var option in new Option[] { output, level, strip, segment, milliseconds, viewport, cameraX, cameraY })
+        {
             command.Options.Add(option);
+        }
+
         command.SetAction((result, token) =>
         {
             try
@@ -55,10 +58,17 @@ public static class P8AnimationCommand
 
     internal static int[] ParseMilliseconds(string text)
     {
-        if (text.Length > 65_536) throw new InvalidDataException("Path-time argument exceeds its bounded size");
+        if (text.Length > 65_536)
+        {
+            throw new InvalidDataException("Path-time argument exceeds its bounded size");
+        }
+
         var parts = text.Split(',', StringSplitOptions.TrimEntries);
         if (parts.Length is < 1 or > P8AnimationTimeline.MaximumSamples)
+        {
             throw new InvalidDataException("Select 1–4,096 path times");
+        }
+
         return parts.Select(part => int.Parse(part, NumberStyles.None, CultureInfo.InvariantCulture)).ToArray();
     }
 
@@ -72,7 +82,10 @@ public static class P8AnimationCommand
             limits ??= new Limits();
             if (limits.MaximumPixels is < 1 or > 16_777_216 || limits.MaximumRasterWork is < 1 or > 67_108_864 ||
                 limits.MaximumManifestBytes is < 1 or > 64L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Only lower P8 animation output limits may be selected");
+            }
+
             input = Path.GetFullPath(input);
             output = Path.GetFullPath(output);
             using var original = OpenSource(input, out var sourceHash, token);
@@ -99,12 +112,22 @@ public static class P8AnimationCommand
                 // Undefined source intervals reject the complete selected export before any output.
                 var plan = P8PoseAssemblyRenderer.Plan(file, request, token);
                 if (plan.Pose.Phase != sample.NormalizedPhase)
+                {
                     throw new InvalidDataException("Native clock and evaluator phases disagree");
+                }
+
                 pixels = checked(pixels + (long)plan.View.Width * plan.View.Height);
-                foreach (var draw in plan.Draws) work = checked(work + (long)draw.Width * draw.Height);
+                foreach (var draw in plan.Draws)
+                {
+                    work = checked(work + (long)draw.Width * draw.Height);
+                }
+
                 if (pixels > limits.MaximumPixels || work > limits.MaximumRasterWork)
+                {
                     throw new InvalidDataException(
                         "Complete timeline exceeds the aggregate image-pixel or raster-work budget");
+                }
+
                 plans.Add(plan);
             }
 
@@ -179,7 +202,11 @@ public static class P8AnimationCommand
         try
         {
             const int maximum = 16 * 1024 * 1024;
-            if (stream.Length > maximum) throw new InvalidDataException("Original P8 JAR exceeds 16 MiB");
+            if (stream.Length > maximum)
+            {
+                throw new InvalidDataException("Original P8 JAR exceeds 16 MiB");
+            }
+
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var buffer = new byte[65_536];
             long total = 0;
@@ -187,14 +214,25 @@ public static class P8AnimationCommand
             {
                 token.ThrowIfCancellationRequested();
                 var count = stream.Read(buffer);
-                if (count == 0) break;
+                if (count == 0)
+                {
+                    break;
+                }
+
                 total += count;
-                if (total > maximum) throw new InvalidDataException("Original P8 JAR grew beyond 16 MiB");
+                if (total > maximum)
+                {
+                    throw new InvalidDataException("Original P8 JAR grew beyond 16 MiB");
+                }
+
                 hash.AppendData(buffer.AsSpan(0, count));
             }
 
             if (total != stream.Length)
+            {
                 throw new InvalidDataException("Original P8 JAR changed during its bounded hash");
+            }
+
             token.ThrowIfCancellationRequested();
             sourceHash = Convert.ToHexStringLower(hash.GetHashAndReset());
             stream.Position = 0;
@@ -220,7 +258,9 @@ public static class P8AnimationCommand
             originals.Add(path);
             total = checked(total + new FileInfo(path).Length);
             if (originals.Count > 4096 || total > 256L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Adjacent P8 source inventory exceeds 4,096 files or 256 MiB");
+            }
         }
 
         return SourceSafeOutputFile.PrepareSources(originals, token);
@@ -251,14 +291,21 @@ public static class P8AnimationCommand
         {
             token.ThrowIfCancellationRequested();
             if (Length + buffer.Length > limit)
+            {
                 throw new InvalidDataException("P8 animation manifest exceeds its byte budget");
+            }
+
             base.Write(buffer);
         }
 
         public override void Write(byte[] buffer, int offset, int count)
         {
             token.ThrowIfCancellationRequested();
-            if (Length + count > limit) throw new InvalidDataException("P8 animation manifest exceeds its byte budget");
+            if (Length + count > limit)
+            {
+                throw new InvalidDataException("P8 animation manifest exceeds its byte budget");
+            }
+
             base.Write(buffer, offset, count);
         }
     }

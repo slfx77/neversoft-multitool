@@ -98,13 +98,21 @@ public static class GbaLevelArtProjection
         {
             var record = table + index * Thps3OriginRecordStride;
             if (record < 0 || record + Thps3OriginRecordStride > rom.Length)
+            {
                 return null;
+            }
+
             var id = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(record, 4));
             if (id < Thps3LevelIdBase || id >= Thps3LevelIdEnd)
+            {
                 continue;
+            }
+
             var origin = ReadRawOrigin(rom, record + Thps3OriginField);
             if (origin != null)
+            {
                 return origin;
+            }
         }
 
         return null;
@@ -117,17 +125,29 @@ public static class GbaLevelArtProjection
     public static (double X, double Y)? TryReadThps4Origin(ReadOnlySpan<byte> rom, GbaLaterLevelArt.LaterLevel level)
     {
         if (rom.Length < 0xB0 || Encoding.ASCII.GetString(rom.Slice(0xAC, 4)) != Thps4GameCode)
+        {
             return null;
+        }
+
         var parentTable = Thps4ParentTable - (int)RomBase;
         var delta = level.LevelRecordOffset - parentTable;
         if (delta < 0 || delta % Thps4ParentRecordStride != 0)
+        {
             return null;
+        }
+
         var slot = delta / Thps4ParentRecordStride;
         if (slot >= Thps4SlotCount)
+        {
             return null;
+        }
+
         var record = Thps4OriginTable - (int)RomBase + slot * Thps4OriginRecordStride;
         if (record + Thps4OriginRecordStride > rom.Length)
+        {
             return null;
+        }
+
         return ReadRawOrigin(rom, record + Thps4OriginField);
     }
 
@@ -138,7 +158,10 @@ public static class GbaLevelArtProjection
         var px = x / (double)RawPerPixel;
         var py = y / (double)RawPerPixel;
         if (px is < MinOriginPixels or > MaxOriginPixels || py is < MinOriginPixels or > MaxOriginPixels)
+        {
             return null;
+        }
+
         return (px, py);
     }
 
@@ -149,7 +172,9 @@ public static class GbaLevelArtProjection
     public static (double X, double Y)? TryReadOrigin(ReadOnlySpan<byte> rom, int trueRecordOffset)
     {
         if (trueRecordOffset < 0 || trueRecordOffset + OriginField + 8 > rom.Length)
+        {
             return null;
+        }
 
         var x = BinaryPrimitives.ReadInt32LittleEndian(rom.Slice(trueRecordOffset + OriginField, 4));
         var y = BinaryPrimitives.ReadInt32LittleEndian(rom.Slice(trueRecordOffset + OriginField + 4, 4));

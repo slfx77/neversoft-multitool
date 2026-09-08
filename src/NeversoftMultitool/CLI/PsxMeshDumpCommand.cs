@@ -55,7 +55,9 @@ public static class PsxMeshDumpCommand
 
             var directory = Path.GetDirectoryName(jsonPath);
             if (!string.IsNullOrEmpty(directory))
+            {
                 Directory.CreateDirectory(directory);
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             File.WriteAllText(jsonPath, json);

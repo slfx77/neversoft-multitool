@@ -41,7 +41,9 @@ internal static class Thps3Ps2LevelManifest
     {
         resolved = null;
         if (string.IsNullOrWhiteSpace(bspPath) || !File.Exists(bspPath))
+        {
             return false;
+        }
 
         var fullBspPath = Path.GetFullPath(bspPath);
         if (!TryFindRuntimeRoot(fullBspPath, out _, out var preRoot, out var manifestPath)
@@ -62,7 +64,9 @@ internal static class Thps3Ps2LevelManifest
         }
 
         if (!TryParse(qb, out var entries))
+        {
             return false;
+        }
 
         string[] runtimeBspFiles;
         try
@@ -82,21 +86,31 @@ internal static class Thps3Ps2LevelManifest
         {
             var main = FindUniqueRuntimeAsset(runtimeBspFiles, preRoot, entry.LevelAssetPath);
             if (main == null || !PathsEqual(main, fullBspPath))
+            {
                 continue;
+            }
+
             if (selected != null)
+            {
                 return false;
+            }
+
             selected = entry;
             selectedMain = main;
         }
 
         if (selected == null || selectedMain == null)
+        {
             return false;
+        }
 
         var sky = selected.SkyAssetPath == null
             ? null
             : FindUniqueRuntimeAsset(runtimeBspFiles, preRoot, selected.SkyAssetPath);
         if (selected.SkyAssetPath != null && sky == null)
+        {
             return false;
+        }
 
         resolved = new Resolved(selected, manifestPath, selectedMain, sky);
         return true;
@@ -128,7 +142,9 @@ internal static class Thps3Ps2LevelManifest
             }
 
             if (!levelPaths.Add(geometry.LevelAssetPath))
+            {
                 return false;
+            }
 
             parsed.Add(new Entry(
                 master.DisplayName,
@@ -163,7 +179,9 @@ internal static class Thps3Ps2LevelManifest
         }
 
         if (matches.Count != 1)
+        {
             return false;
+        }
 
         var (start, closedAt) = matches[0];
         var depth = 1;
@@ -182,7 +200,10 @@ internal static class Thps3Ps2LevelManifest
             }
 
             if (tokens[i].Type != QbTokenType.StartStruct)
+            {
                 continue;
+            }
+
             if (depth != 1 || !TryFindContainerEnd(tokens, i, out var structEnd)
                            || structEnd > closedAt)
             {
@@ -190,14 +211,22 @@ internal static class Thps3Ps2LevelManifest
             }
 
             if (!TryReadMasterStruct(qb, i, structEnd, out var entry, out var include))
+            {
                 return false;
+            }
+
             if (include)
+            {
                 entries.Add(entry!);
+            }
+
             i = structEnd;
         }
 
         if (entries.Count == 0)
+        {
             return false;
+        }
 
         var scripts = new HashSet<uint>();
         return entries.All(entry => scripts.Add(entry.LoadScriptChecksum));
@@ -230,20 +259,31 @@ internal static class Thps3Ps2LevelManifest
             {
                 depth--;
                 if (depth < 1)
+                {
                     return false;
+                }
+
                 continue;
             }
 
             if (depth != 1 || token.Type != QbTokenType.Name)
+            {
                 continue;
+            }
 
             if (token.NameChecksum == DebugLevelKey)
+            {
                 debug = true;
+            }
             else if (token.NameChecksum == NotPs2LevelKey)
+            {
                 notPs2 = true;
+            }
 
             if (i + 2 >= end || qb.Tokens[i + 1].Type != QbTokenType.Equals)
+            {
                 continue;
+            }
 
             var value = qb.Tokens[i + 2];
             if (token.NameChecksum == LevelNameKey)
@@ -259,21 +299,31 @@ internal static class Thps3Ps2LevelManifest
             else if (token.NameChecksum == LoadScriptKey)
             {
                 if (loadScript.HasValue || value.Type is not (QbTokenType.Name or QbTokenType.Enum))
+                {
                     return false;
+                }
+
                 loadScript = value.NameChecksum;
             }
         }
 
         if (displayName == null || !loadScript.HasValue)
+        {
             return false;
+        }
 
         include = !debug && !notPs2;
         if (!include)
+        {
             return true;
+        }
 
         var scriptName = qb.ResolveName(loadScript.Value);
         if (!IsIdentifier(scriptName))
+        {
             return false;
+        }
+
         entry = new MasterEntry(displayName, loadScript.Value, scriptName);
         return true;
     }
@@ -287,7 +337,10 @@ internal static class Thps3Ps2LevelManifest
         for (var i = 0; i < tokens.Count; i++)
         {
             if (tokens[i].Type != QbTokenType.KeywordScript)
+            {
                 continue;
+            }
+
             if (i + 1 >= tokens.Count || tokens[i + 1].Type != QbTokenType.Name)
             {
                 scripts = new Dictionary<uint, (int, int)>();
@@ -296,7 +349,10 @@ internal static class Thps3Ps2LevelManifest
 
             var end = i + 2;
             while (end < tokens.Count && tokens[end].Type != QbTokenType.KeywordEndScript)
+            {
                 end++;
+            }
+
             if (end >= tokens.Count || !parsed.TryAdd(tokens[i + 1].NameChecksum, (i + 2, end)))
             {
                 scripts = new Dictionary<uint, (int, int)>();
@@ -341,23 +397,35 @@ internal static class Thps3Ps2LevelManifest
                     return false;
                 case QbTokenType.KeywordElse:
                     if (path.Count == 0)
+                    {
                         return false;
+                    }
+
                     path[^1] = path[^1] with { Arm = path[^1].Arm + 1 };
                     continue;
                 case QbTokenType.KeywordEndIf:
                     if (path.Count == 0)
+                    {
                         return false;
+                    }
+
                     path.RemoveAt(path.Count - 1);
                     continue;
             }
 
             if (token.Type != QbTokenType.Name)
+            {
                 continue;
+            }
+
             var statementEnd = FindStatementEnd(qb.Tokens, i + 1, end);
             if (token.NameChecksum == LoadLevelGeometryKey)
             {
                 if (!TryReadGeometryCall(qb, i, statementEnd, path, out var geometry))
+                {
                     return false;
+                }
+
                 geometryCalls.Add(geometry);
             }
             else if (token.NameChecksum == SetBackgroundColorKey
@@ -368,17 +436,23 @@ internal static class Thps3Ps2LevelManifest
         }
 
         if (path.Count != 0 || geometryCalls.Count == 0)
+        {
             return false;
+        }
 
         var mainPaths = geometryCalls
             .Select(static call => call.LevelAssetPath)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (mainPaths.Length != 1)
+        {
             return false;
+        }
 
         if (!TrySelectSinglePlayerGeometry(geometryCalls, out selected))
+        {
             return false;
+        }
 
         var preSets = geometryCalls
             .Select(static call => call.PreSet)
@@ -386,7 +460,10 @@ internal static class Thps3Ps2LevelManifest
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (preSets.Length > 1)
+        {
             return false;
+        }
+
         selected = selected with { PreSet = preSets.FirstOrDefault() };
 
         // A background call applies to the selected flow only when its lexical
@@ -420,7 +497,10 @@ internal static class Thps3Ps2LevelManifest
         if (geometryCalls.Count == 1)
         {
             if (geometryCalls[0].BranchPath.Count != 0)
+            {
                 return false;
+            }
+
             selected = geometryCalls[0];
             return true;
         }
@@ -454,7 +534,10 @@ internal static class Thps3Ps2LevelManifest
     {
         var end = FindStatementEnd(tokens, start, limit);
         if (start >= end || end - start != 1 || tokens[start].Type != QbTokenType.Name)
+        {
             return false;
+        }
+
         return tokens[start].NameChecksum is var checksum
                && (checksum == InMultiPlayerGameKey || checksum == InNetGameKey);
     }
@@ -475,18 +558,25 @@ internal static class Thps3Ps2LevelManifest
         {
             var token = qb.Tokens[i];
             if (token.Type != QbTokenType.Name || qb.Tokens[i + 1].Type != QbTokenType.Equals)
+            {
                 continue;
+            }
 
             var value = qb.Tokens[i + 2];
             if (token.NameChecksum == LevelKey)
             {
                 if (level != null || !TryReadPathString(value, false, out level))
+                {
                     return false;
+                }
             }
             else if (token.NameChecksum == SkyKey)
             {
                 if (sawSky || !TryReadPathString(value, true, out var parsedSky))
+                {
                     return false;
+                }
+
                 sawSky = true;
                 sky = parsedSky.Length == 0 ? null : parsedSky;
             }
@@ -503,7 +593,10 @@ internal static class Thps3Ps2LevelManifest
         }
 
         if (level == null || !sawSky)
+        {
             return false;
+        }
+
         call = new GeometryCall(callIndex, level, sky, preSet, branchPath.ToArray());
         return true;
     }
@@ -560,26 +653,44 @@ internal static class Thps3Ps2LevelManifest
 
             var value = qb.Tokens[i + 2].IntValue;
             if (value is < 0 or > 255)
+            {
                 return false;
+            }
+
             if (token.NameChecksum == RedKey)
             {
-                if (red.HasValue) return false;
+                if (red.HasValue)
+                {
+                    return false;
+                }
+
                 red = value;
             }
             else if (token.NameChecksum == GreenKey)
             {
-                if (green.HasValue) return false;
+                if (green.HasValue)
+                {
+                    return false;
+                }
+
                 green = value;
             }
             else if (token.NameChecksum == BlueKey)
             {
-                if (blue.HasValue) return false;
+                if (blue.HasValue)
+                {
+                    return false;
+                }
+
                 blue = value;
             }
         }
 
         if (!red.HasValue || !green.HasValue || !blue.HasValue)
+        {
             return false;
+        }
+
         var packed = (uint)((red.Value << 16) | (green.Value << 8) | blue.Value);
         call = new BackgroundCall(callIndex, packed, branchPath.ToArray());
         return true;
@@ -590,7 +701,9 @@ internal static class Thps3Ps2LevelManifest
         for (var i = start; i < limit; i++)
         {
             if (tokens[i].Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
+            {
                 return i;
+            }
         }
 
         return limit;
@@ -599,11 +712,16 @@ internal static class Thps3Ps2LevelManifest
     private static bool IsPrefix(IReadOnlyList<BranchArm> candidate, IReadOnlyList<BranchArm> selected)
     {
         if (candidate.Count > selected.Count)
+        {
             return false;
+        }
+
         for (var i = 0; i < candidate.Count; i++)
         {
             if (candidate[i] != selected[i])
+            {
                 return false;
+            }
         }
 
         return true;
@@ -613,10 +731,16 @@ internal static class Thps3Ps2LevelManifest
     {
         normalized = string.Empty;
         if (token.Type is not (QbTokenType.String or QbTokenType.LocalString))
+        {
             return false;
+        }
+
         var value = token.StringValue ?? string.Empty;
         if (value.Length == 0)
+        {
             return allowEmpty;
+        }
+
         return TryNormalizeAssetPath(value, out normalized);
     }
 
@@ -624,7 +748,10 @@ internal static class Thps3Ps2LevelManifest
     {
         normalized = string.Empty;
         if (value.Length > 260 || Path.IsPathRooted(value))
+        {
             return false;
+        }
+
         var parts = value.Replace('\\', '/').Split('/');
         if (parts.Length != 3
             || !parts[0].Equals("Levels", StringComparison.OrdinalIgnoreCase)
@@ -659,7 +786,9 @@ internal static class Thps3Ps2LevelManifest
         for (var i = start; i < tokens.Count; i++)
         {
             if (tokens[i].Type is QbTokenType.StartStruct or QbTokenType.StartArray)
+            {
                 depth++;
+            }
             else if (tokens[i].Type is QbTokenType.EndStruct or QbTokenType.EndArray)
             {
                 depth--;
@@ -670,10 +799,14 @@ internal static class Thps3Ps2LevelManifest
                 }
 
                 if (depth < 0)
+                {
                     return false;
+                }
             }
             else if (tokens[i].Type == QbTokenType.EndOfFile)
+            {
                 return false;
+            }
         }
 
         return false;
@@ -776,7 +909,10 @@ internal static class Thps3Ps2LevelManifest
     private static bool IsIdentifier(string value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 128)
+        {
             return false;
+        }
+
         return value.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
     }
 

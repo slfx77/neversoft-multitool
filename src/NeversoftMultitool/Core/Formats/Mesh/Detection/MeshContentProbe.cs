@@ -97,10 +97,14 @@ internal static class MeshContentProbe
         }
 
         if (data.Length < 12)
+        {
             return TooSmall(route);
+        }
 
         if (NextGenSceneFile.IsNextGenScene(data))
+        {
             return route with { RequiresContentProbe = false, DisplayFormat = "Next-Gen Scene" };
+        }
 
         if (NgcSceneFile.IsNgcScene(data))
         {
@@ -113,10 +117,14 @@ internal static class MeshContentProbe
         }
 
         if (ThawSceneFile.IsThawScene(data))
+        {
             return route with { RequiresContentProbe = false, DisplayFormat = "THAW Scene" };
+        }
 
         if (XbxSceneFile.IsXbxScene(data))
+        {
             return route with { RequiresContentProbe = false, DisplayFormat = "Xbox Scene" };
+        }
 
         var v0 = BitConverter.ToUInt32(data, 0);
         var v1 = BitConverter.ToUInt32(data, 4);
@@ -130,7 +138,9 @@ internal static class MeshContentProbe
     private static MeshFileRoute ResolveSuffixedPs2Scene(MeshFileRoute route, byte[] data, long fileSize)
     {
         if (data.Length < 12)
+        {
             return TooSmall(route);
+        }
 
         if (Ps2SceneFile.IsPs2Scene(data))
         {
@@ -145,17 +155,23 @@ internal static class MeshContentProbe
         }
 
         if (ThawPs2SkinFile.IsThawPs2Skin(data, fileSize))
+        {
             return Resolved(route, Ps2SceneSubFormat.ThawSkin, "THAW/Pre-compiled PS2 Scene");
+        }
 
         // PakSkin/PakMdl also ship under .skin.ps2/.mdl.ps2 in PAK-extracted trees.
         // The four PS2 predicates are mutually exclusive by construction
         // (IsPakMdl and IsPakSkin each exclude the others), so ladder order here
         // is immaterial — see ThawPs2SkinFile.IsPakSkin and Ps2GeomFile.IsPakMdl.
         if (ThawPs2SkinFile.IsPakSkin(data))
+        {
             return Resolved(route, Ps2SceneSubFormat.PakSkin, "PAK Skin (THAW PS2)");
+        }
 
         if (Ps2GeomFile.IsPakMdl(data))
+        {
             return Resolved(route, Ps2SceneSubFormat.PakMdl, "PAK MDL (THAW PS2)");
+        }
 
         var matVer = BitConverter.ToUInt32(data, 0);
         var meshVer = BitConverter.ToUInt32(data, 4);
@@ -176,7 +192,9 @@ internal static class MeshContentProbe
     private static MeshFileRoute ResolveAmbiguousScene(MeshFileRoute route, byte[] data, long fileSize)
     {
         if (data.Length < 12)
+        {
             return TooSmall(route);
+        }
 
         if (PspGeMeshFile.ContainsMagic(data))
         {
@@ -199,19 +217,27 @@ internal static class MeshContentProbe
         }
 
         if (ThawSceneFile.IsThawScene(data))
+        {
             return Scene(route, "THAW Scene");
+        }
 
         if (data.Length >= 256)
         {
             if (ThawPs2SkinFile.IsPakSkin(data))
+            {
                 return Ps2(route, Ps2SceneSubFormat.PakSkin, "PAK Skin (THAW PS2)");
+            }
 
             if (string.Equals(route.Suffix, ".mdl", StringComparison.Ordinal) && Ps2GeomFile.IsPakMdl(data))
+            {
                 return Ps2(route, Ps2SceneSubFormat.PakMdl, "PAK MDL (THAW PS2)");
+            }
         }
 
         if (ThawPs2SkinFile.IsThawPs2Skin(data, fileSize))
+        {
             return Ps2(route, Ps2SceneSubFormat.ThawSkin, "THAW/Pre-compiled PS2 Scene");
+        }
 
         if (Ps2SceneFile.IsPs2Scene(data))
         {
@@ -226,7 +252,9 @@ internal static class MeshContentProbe
         }
 
         if (XbxSceneFile.IsXbxScene(data))
+        {
             return Scene(route, "Xbox Scene");
+        }
 
         return MeshFileRoute.Rejected(
             route.Suffix,
@@ -253,7 +281,9 @@ internal static class MeshContentProbe
     private static MeshFileRoute ResolveCollision(MeshFileRoute route, byte[] data, long fileSize)
     {
         if (data.Length < 4)
+        {
             return TooSmall(route);
+        }
 
         if (string.Equals(route.Suffix, ".col.ngc", StringComparison.Ordinal))
         {
@@ -354,7 +384,9 @@ internal static class MeshContentProbe
     private static MeshFileRoute ResolvePsx(MeshFileRoute route, byte[] data)
     {
         if (data.Length < 4)
+        {
             return TooSmall(route);
+        }
 
         var version = BitConverter.ToUInt16(data, 0);
         var magic = BitConverter.ToUInt16(data, 2);
@@ -371,7 +403,9 @@ internal static class MeshContentProbe
     {
         const int headerSize = 12;
         if (data.Length < headerSize || fileSize < headerSize)
+        {
             return TooSmall(route);
+        }
 
         var chunkType = BitConverter.ToUInt32(data, 0);
         if (chunkType != expected)

@@ -33,7 +33,9 @@ internal sealed class ScriptDecompilerTabExporter : IDisposable
         ProgressBar exportProgress)
     {
         if (parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
+        {
             return;
+        }
 
         CancellationTokenSource cts;
         lock (_operationGate)
@@ -56,7 +58,9 @@ internal sealed class ScriptDecompilerTabExporter : IDisposable
             foreach (var file in parentFiles)
             {
                 if (file is BaseFileEntry baseEntry)
+                {
                     baseEntry.Status = ExtractionStatus.Pending;
+                }
             }
 
             exportButton.Visibility = Visibility.Collapsed;

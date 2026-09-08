@@ -40,7 +40,10 @@ public sealed partial class HashReviewerTab : UserControl
     private async void BuildsBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _buildsDir = path;
         BuildsDirText.Text = _buildsDir;
@@ -57,7 +60,10 @@ public sealed partial class HashReviewerTab : UserControl
         InitializeWithWindow.Initialize(picker, hwnd);
 
         var file = await picker.PickSingleFileAsync();
-        if (file == null) return;
+        if (file == null)
+        {
+            return;
+        }
 
         _candidatesPath = file.Path;
         CandidatesPathText.Text = _candidatesPath;
@@ -71,7 +77,9 @@ public sealed partial class HashReviewerTab : UserControl
     private void TryLoadAndStart()
     {
         if (string.IsNullOrEmpty(_buildsDir) || string.IsNullOrEmpty(_candidatesPath))
+        {
             return;
+        }
 
         try
         {
@@ -184,7 +192,9 @@ public sealed partial class HashReviewerTab : UserControl
         {
             var idx = _reviewQueue.FindIndex(e => e.HashHex == _session.CurrentHash);
             if (idx >= 0)
+            {
                 _currentIndex = idx;
+            }
         }
     }
 
@@ -341,7 +351,10 @@ public sealed partial class HashReviewerTab : UserControl
 
     private void AcceptCandidate_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string name }) AcceptName(name);
+        if (sender is Button { Tag: string name })
+        {
+            AcceptName(name);
+        }
     }
 
     private void ManualAccept_Click(object sender, RoutedEventArgs e)
@@ -366,7 +379,9 @@ public sealed partial class HashReviewerTab : UserControl
     private void AcceptName(string name)
     {
         if (_currentIndex < 0 || _currentIndex >= _reviewQueue.Count)
+        {
             return;
+        }
 
         var entry = _reviewQueue[_currentIndex];
         _session.Confirmed[entry.HashHex] = name;
@@ -376,7 +391,9 @@ public sealed partial class HashReviewerTab : UserControl
         // Remove from queue and advance
         _reviewQueue.RemoveAt(_currentIndex);
         if (_currentIndex >= _reviewQueue.Count)
+        {
             _currentIndex = _reviewQueue.Count - 1;
+        }
 
         SaveSession();
         NavigateToCurrentHash();
@@ -385,14 +402,18 @@ public sealed partial class HashReviewerTab : UserControl
     private void SkipHash_Click(object sender, RoutedEventArgs e)
     {
         if (_currentIndex < 0 || _currentIndex >= _reviewQueue.Count)
+        {
             return;
+        }
 
         var entry = _reviewQueue[_currentIndex];
         _session.Skipped.Add(entry.HashHex);
 
         _reviewQueue.RemoveAt(_currentIndex);
         if (_currentIndex >= _reviewQueue.Count)
+        {
             _currentIndex = _reviewQueue.Count - 1;
+        }
 
         SaveSession();
         NavigateToCurrentHash();

@@ -32,9 +32,14 @@ internal static class RwBspCollisionGeometryWriter
         foreach (var section in world.Sections)
         {
             if (section.Triangles.Length == 0)
+            {
                 continue;
+            }
+
             if (section.TriangleCollisionFlags.Length != section.Triangles.Length)
+            {
                 return false;
+            }
 
             for (var triangleIndex = 0;
                  triangleIndex < section.Triangles.Length;
@@ -42,7 +47,9 @@ internal static class RwBspCollisionGeometryWriter
             {
                 var triangle = section.Triangles[triangleIndex];
                 if (!HasValidIndices(section, triangle))
+                {
                     return false;
+                }
 
                 if (!ModelDocumentGeometryAdapter.IsDegenerate(
                         section.Vertices[triangle.V0],
@@ -67,7 +74,9 @@ internal static class RwBspCollisionGeometryWriter
     internal static int PopulateOverlay(ModelDocument document, RwBspWorld world)
     {
         if (!CanPopulate(world))
+        {
             return 0;
+        }
 
         var groups = new SortedDictionary<ushort, GeometryGroup>();
         foreach (var section in world.Sections)
@@ -78,7 +87,9 @@ internal static class RwBspCollisionGeometryWriter
             {
                 var triangle = section.Triangles[triangleIndex];
                 if (!HasValidIndices(section, triangle))
+                {
                     continue;
+                }
 
                 var flag = section.TriangleCollisionFlags[triangleIndex];
                 if (!groups.TryGetValue(flag, out var group))
@@ -98,7 +109,9 @@ internal static class RwBspCollisionGeometryWriter
 
         var triangleCount = groups.Values.Sum(static group => group.Indices.Count / 3);
         if (triangleCount == 0)
+        {
             return 0;
+        }
 
         var materialIndex = document.Materials.Count;
         document.Materials.Add(new RenderMaterial

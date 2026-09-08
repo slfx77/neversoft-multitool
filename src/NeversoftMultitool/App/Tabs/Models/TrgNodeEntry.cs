@@ -16,14 +16,34 @@ public sealed class TrgNodeEntry : IListEntry
         get
         {
             var parts = new List<string>();
-            if (Node.Name != null) parts.Add(Node.Name);
-            if (Node.SubTypeName != null) parts.Add(Node.SubTypeName);
-            else if (Node.PickupTypeName != null) parts.Add(Node.PickupTypeName);
-            else if (Node.CameraModeName != null) parts.Add(Node.CameraModeName);
+            if (Node.Name != null)
+            {
+                parts.Add(Node.Name);
+            }
+
+            if (Node.SubTypeName != null)
+            {
+                parts.Add(Node.SubTypeName);
+            }
+            else if (Node.PickupTypeName != null)
+            {
+                parts.Add(Node.PickupTypeName);
+            }
+            else if (Node.CameraModeName != null)
+            {
+                parts.Add(Node.CameraModeName);
+            }
+
             if (Node.LightParams is { } lp)
+            {
                 parts.Add($"RGB({lp.Color1R},{lp.Color1G},{lp.Color1B})");
+            }
+
             if (Node.Position != null)
+            {
                 parts.Add($"({Node.Position.X:F1}, {Node.Position.Y:F1}, {Node.Position.Z:F1})");
+            }
+
             return parts.Count > 0 ? string.Join(" | ", parts) : "";
         }
     }

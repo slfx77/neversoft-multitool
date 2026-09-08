@@ -23,12 +23,21 @@ internal static class GbcAudioEventsThps3Export
         string? outputDirectory, CancellationToken token)
     {
         if ((uint)music >= GbcThps3AudioSequencer.PrimarySlotCount)
+        {
             throw new ArgumentOutOfRangeException(nameof(music),
                 "THPS3 primary slot must be 0..6; primary0 initializes");
+        }
+
         if (effect.HasValue && (uint)effect.Value >= GbcThps3AudioSequencer.SecondarySlotCount)
+        {
             throw new ArgumentOutOfRangeException(nameof(effect), "THPS3 effect slot must be 0..31");
+        }
+
         if (updates is < 1 or > GbcAudioEventsCommand.MaximumVBlanks)
+        {
             throw new ArgumentOutOfRangeException(nameof(updates));
+        }
+
         var catalog = GbcThps3AudioCatalog.Load(rom, token);
         var driver = catalog.Drivers.Single(row => row.Bank == GbcThps3AudioSequencer.DriverBank);
         var primaryCatalog = driver.Sequences.Select(row => row with { ExtentPolicy = CatalogExtentPolicy }).ToArray();
@@ -44,11 +53,24 @@ internal static class GbcAudioEventsThps3Export
         {
             token.ThrowIfCancellationRequested();
             var path = ArchiveExtractionPath.GetContainedPath(root, name, "THPS3 audio events");
-            if (!destinations.TryAdd(name, path)) throw new InvalidDataException("Duplicate THPS3 audio output");
-            if (Directory.Exists(path)) throw new InvalidDataException("THPS3 audio destination is a directory");
+            if (!destinations.TryAdd(name, path))
+            {
+                throw new InvalidDataException("Duplicate THPS3 audio output");
+            }
+
+            if (Directory.Exists(path))
+            {
+                throw new InvalidDataException("THPS3 audio destination is a directory");
+            }
+
             for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+            {
                 if (File.Exists(parent))
+                {
                     throw new InvalidDataException("THPS3 audio destination parent is a file");
+                }
+            }
+
             sources.RejectAliases(path);
         }
 
@@ -63,7 +85,11 @@ internal static class GbcAudioEventsThps3Export
         {
             token.ThrowIfCancellationRequested();
             var remaining = GbcAudioEventsCommand.MaximumEvents - eventCount;
-            if (remaining < 1) throw new InvalidDataException("THPS3 audio export exceeds 65,536 register events");
+            if (remaining < 1)
+            {
+                throw new InvalidDataException("THPS3 audio export exceeds 65,536 register events");
+            }
+
             var result =
                 sequencer.AdvanceUpdate(new GbcThps3AudioSequencer.ExecutionBounds(MaxRegisterWrites: remaining),
                     token);
@@ -108,8 +134,11 @@ internal static class GbcAudioEventsThps3Export
         }
 
         foreach (var file in files)
+        {
             SourceSafeOutputFile.WriteTransactionally(file.Path, sources,
                 temporary => File.WriteAllBytes(temporary, file.Bytes), token);
+        }
+
         AnsiConsole.MarkupLine(
             $"Exported [green]{eventCount}[/] untimed THPS3 register events over [green]{updates}[/] explicit driver updates to [green]{Markup.Escape(root)}[/]");
         return 0;
@@ -118,7 +147,10 @@ internal static class GbcAudioEventsThps3Export
         {
             token.ThrowIfCancellationRequested();
             if (bytes.Length > GbcAudioEventsCommand.MaximumOutputBytes - total)
+            {
                 throw new InvalidDataException("THPS3 audio export exceeds 32 MiB");
+            }
+
             total += bytes.Length;
             files.Add((destinations[name], bytes));
             artifacts.Add(new Artifact(name, bytes.Length, Hash(bytes)));

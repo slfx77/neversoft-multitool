@@ -26,7 +26,9 @@ internal static class NgcTexC8Decoder
         var tileRows = ((long)height + 3) / 4;
         var indexBytes = tileColumns * tileRows * 32;
         if (indexBytes + PaletteBytes > data.Length)
+        {
             throw new InvalidDataException("C8 data truncated");
+        }
 
         var palette = new byte[256 * 4];
         var paletteData = data.Slice((int)indexBytes, PaletteBytes);
@@ -50,7 +52,10 @@ internal static class NgcTexC8Decoder
                         var y = tileY + row;
                         var x = tileX + column;
                         if (y >= height || x >= width)
+                        {
                             continue;
+                        }
+
                         palette.AsSpan(index * 4, 4).CopyTo(pixels.AsSpan((y * width + x) * 4, 4));
                     }
                 }

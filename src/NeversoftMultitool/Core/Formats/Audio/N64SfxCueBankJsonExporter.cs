@@ -33,7 +33,10 @@ internal static class N64SfxCueBankJsonExporter
         ArgumentException.ThrowIfNullOrWhiteSpace(inputSource);
         ArgumentNullException.ThrowIfNull(banks);
         if (selectionBasis is not (ExplicitFileSelection or StrictRomStructuralScanSelection))
+        {
             throw new ArgumentException("Unknown N64 SFX cue selection basis", nameof(selectionBasis));
+        }
+
         if (compiledAliasMap is null != effectBankBinding is null)
         {
             throw new ArgumentException(

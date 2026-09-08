@@ -165,27 +165,85 @@ internal static class MeshConverterTabFileConverter
 
     private static ModelSourceKind GetSourceKind(MeshFileEntry entry)
     {
-        if (entry.IsCol) return ModelSourceKind.Collision;
-        if (entry.IsPakWorldzone) return ModelSourceKind.Ps2Worldzone;
-        if (entry.IsPs2Scene) return ModelSourceKind.Ps2Scene;
-        if (entry.IsPs2Geom) return ModelSourceKind.Ps2Geom;
-        if (entry.IsXbxScene) return ModelSourceKind.XbxScene;
-        if (entry.IsRwBsp) return ModelSourceKind.RenderWareBsp;
-        if (entry.IsRwDff) return ModelSourceKind.RenderWareDff;
-        if (entry.IsN64Model) return ModelSourceKind.N64Model;
-        if (entry.IsGbaLevel) return ModelSourceKind.GbaLevel;
-        if (entry.IsGbaModel) return ModelSourceKind.GbaModel;
-        if (entry.IsNdsCollision) return ModelSourceKind.NdsCollision;
-        if (entry.IsNdsLevel) return ModelSourceKind.NdsLevel;
-        if (entry.IsNdsGeometry) return ModelSourceKind.NdsModel;
-        if (entry.IsPsx) return ModelSourceKind.Psx;
+        if (entry.IsCol)
+        {
+            return ModelSourceKind.Collision;
+        }
+
+        if (entry.IsPakWorldzone)
+        {
+            return ModelSourceKind.Ps2Worldzone;
+        }
+
+        if (entry.IsPs2Scene)
+        {
+            return ModelSourceKind.Ps2Scene;
+        }
+
+        if (entry.IsPs2Geom)
+        {
+            return ModelSourceKind.Ps2Geom;
+        }
+
+        if (entry.IsXbxScene)
+        {
+            return ModelSourceKind.XbxScene;
+        }
+
+        if (entry.IsRwBsp)
+        {
+            return ModelSourceKind.RenderWareBsp;
+        }
+
+        if (entry.IsRwDff)
+        {
+            return ModelSourceKind.RenderWareDff;
+        }
+
+        if (entry.IsN64Model)
+        {
+            return ModelSourceKind.N64Model;
+        }
+
+        if (entry.IsGbaLevel)
+        {
+            return ModelSourceKind.GbaLevel;
+        }
+
+        if (entry.IsGbaModel)
+        {
+            return ModelSourceKind.GbaModel;
+        }
+
+        if (entry.IsNdsCollision)
+        {
+            return ModelSourceKind.NdsCollision;
+        }
+
+        if (entry.IsNdsLevel)
+        {
+            return ModelSourceKind.NdsLevel;
+        }
+
+        if (entry.IsNdsGeometry)
+        {
+            return ModelSourceKind.NdsModel;
+        }
+
+        if (entry.IsPsx)
+        {
+            return ModelSourceKind.Psx;
+        }
+
         return ModelSourceKind.Ddm;
     }
 
     private static string GetOutputStem(MeshFileEntry entry)
     {
         if (entry.IsN64Model)
+        {
             return MeshTypeDetector.GetN64BundleStem(entry.FileName);
+        }
 
         return MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName);
     }
@@ -214,7 +272,10 @@ internal static class MeshConverterTabFileConverter
         {
             var skeBytes = entry.Source.TryReadCompanion(stem + extension);
             if (skeBytes == null)
+            {
                 continue;
+            }
+
             try
             {
                 return SkeletonFile.Parse(skeBytes);

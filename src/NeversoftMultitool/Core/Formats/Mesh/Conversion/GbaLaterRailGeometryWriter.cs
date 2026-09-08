@@ -61,20 +61,29 @@ internal static class GbaLaterRailGeometryWriter
             }
 
             if (approximate)
+            {
                 approximated++;
+            }
+
             var target = rail.IsConditional ? conditional : main;
             for (var i = 0; i + 1 < points.Count; i++)
             {
                 var a = ToGlb(points[i], scale);
                 var b = ToGlb(points[i + 1], scale);
                 if (a != b)
+                {
                     GbaRailGeometryWriter.AddBar(target.Vertices, target.Indices, a, b, radius);
+                }
             }
 
             if (rail.IsConditional)
+            {
                 drawnConditional++;
+            }
             else
+            {
                 drawn++;
+            }
         }
 
         if (drawn > 0)
@@ -138,7 +147,9 @@ internal static class GbaLaterRailGeometryWriter
             case GbaLaterRailNetwork.RailKind.Arc:
             case GbaLaterRailNetwork.RailKind.ArcVariant:
                 if (rail.HasCornerCentre)
+                {
                     return ArcPath(rail);
+                }
                 // A record the arc handler owns whose centre is not a corner: the
                 // chord is the honest fallback, and it is counted.
                 approximate = true;

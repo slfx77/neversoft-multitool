@@ -8,8 +8,16 @@ internal static class NokiaOtaOutputProtection
 {
     internal static bool IsCandidate(string path)
     {
-        if (Path.GetExtension(path).Equals(".ott", StringComparison.OrdinalIgnoreCase)) return true;
-        if (!MobileAudioFormatSupport.NeedsContentProbe(path)) return false;
+        if (Path.GetExtension(path).Equals(".ott", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!MobileAudioFormatSupport.NeedsContentProbe(path))
+        {
+            return false;
+        }
+
         try
         {
             using var stream = File.OpenRead(path);
@@ -27,7 +35,11 @@ internal static class NokiaOtaOutputProtection
         CancellationToken token = default)
     {
         var outputs = destinations.ToArray();
-        if (outputs.Length == 0) return;
+        if (outputs.Length == 0)
+        {
+            return;
+        }
+
         var paths = sources.Select(source => source.FileSystemPath
                                              ?? (source as ArchiveAssetSource)?.Backend.ArchivePath)
             .Where(path => path != null).Select(path => Path.GetFullPath(path!))
@@ -40,8 +52,12 @@ internal static class NokiaOtaOutputProtection
         {
             token.ThrowIfCancellationRequested();
             if (directory != null)
+            {
                 foreach (var path in Directory.EnumerateFiles(directory))
+                {
                     allSources.Add(path);
+                }
+            }
         }
 
         var prepared = SourceSafeOutputFile.PrepareSources(allSources, token);

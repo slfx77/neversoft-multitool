@@ -63,7 +63,9 @@ public static class GbaLaterCollisionSurface
     public static Grid? TryLoad(ReadOnlySpan<byte> rom, int parentRecordOffset)
     {
         if (parentRecordOffset < 0 || parentRecordOffset + 4 > rom.Length)
+        {
             return null;
+        }
 
         Grid? found = null;
         var end = Math.Min(rom.Length - 4, parentRecordOffset + ParentScanBytes);
@@ -71,12 +73,21 @@ public static class GbaLaterCollisionSurface
         {
             var pointer = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(field, 4));
             if (!IsRomPointer(rom, pointer))
+            {
                 continue;
+            }
+
             var candidate = TryLoadHeader(rom, (int)(pointer - RomBase));
             if (candidate == null)
+            {
                 continue;
+            }
+
             if (found != null && found.HeaderOffset != candidate.HeaderOffset)
+            {
                 return null; // fail closed if a parent ever becomes ambiguous
+            }
+
             found = candidate;
         }
 
@@ -108,33 +119,51 @@ public static class GbaLaterCollisionSurface
     {
         var product = delta * DiagonalScale;
         if (product < 0)
+        {
             product += 0x7FFF; // the ROM's signed round-towards-zero correction
+        }
+
         return (product >> 15) + HalfCell;
     }
 
     private static Grid? TryLoadHeader(ReadOnlySpan<byte> rom, int header)
     {
         if (header < 0 || header + HeaderBytes > rom.Length)
+        {
             return null;
+        }
+
         var widthValue = ReadU32(rom, header);
         var heightValue = ReadU32(rom, header + 4);
         if (widthValue is < 4 or > 128 || heightValue is < 4 or > 128)
+        {
             return null;
+        }
+
         var width = (int)widthValue;
         var height = (int)heightValue;
 
         for (var i = 0; i < HeaderPointerCount; i++)
+        {
             if (!IsRomPointer(rom, ReadU32(rom, header + 8 + i * 4)))
+            {
                 return null;
+            }
+        }
 
         var gridOffset = (int)(ReadU32(rom, header + 8) - RomBase);
         var recordsOffset = (int)(ReadU32(rom, header + 0x0C) - RomBase);
         var surfacesOffset = (int)(ReadU32(rom, header + 0x10) - RomBase);
         var cellCount = checked(width * height);
         if (gridOffset != header + HeaderBytes || gridOffset + cellCount * 2 > rom.Length)
+        {
             return null;
+        }
+
         if (recordsOffset != Align4(gridOffset + cellCount * 2) || recordsOffset >= surfacesOffset)
+        {
             return null;
+        }
 
         var cellRecords = new int[cellCount];
         var maxRecord = 0;
@@ -149,9 +178,14 @@ public static class GbaLaterCollisionSurface
         // prevents unrelated pointer-rich structures from validating accidentally.
         var seen = new bool[maxRecord + 1];
         foreach (var record in cellRecords)
+        {
             seen[record] = true;
+        }
+
         if (seen.Any(value => !value))
+        {
             return null;
+        }
 
         var revision = ValidateLaterRecords(rom, recordsOffset, surfacesOffset, maxRecord)
             ? CellRevision.Underground
@@ -159,7 +193,9 @@ public static class GbaLaterCollisionSurface
                 ? CellRevision.Thps4
                 : (CellRevision?)null;
         if (revision == null)
+        {
             return null;
+        }
 
         var recordBytes = revision == CellRevision.Thps4 ? Thps4CellBytes : LaterCellBytes;
         var records = new byte[maxRecord + 1][];
@@ -172,7 +208,10 @@ public static class GbaLaterCollisionSurface
         }
 
         if (surfacesOffset + (long)(maxSurface + 1) * SurfaceBytes > rom.Length)
+        {
             return null;
+        }
+
         var surfaces = new byte[maxSurface + 1][];
         var accessors = new uint[maxSurface + 1];
         for (var i = 0; i < surfaces.Length; i++)
@@ -183,7 +222,9 @@ public static class GbaLaterCollisionSurface
             {
                 var function = BinaryPrimitives.ReadUInt32LittleEndian(surfaces[i].AsSpan(slot * 4, 4));
                 if ((function & 1) == 0 || !IsRomPointer(rom, function & ~1u))
+                {
                     return null;
+                }
             }
 
             accessors[i] = BinaryPrimitives.ReadUInt32LittleEndian(surfaces[i]) & ~1u;
@@ -191,7 +232,10 @@ public static class GbaLaterCollisionSurface
 
         var runtime = TryGetRuntimeState(rom);
         if (runtime == null)
+        {
             return null;
+        }
+
         return new Grid(
             header, width, height, revision.Value, cellRecords, records, surfaces, accessors,
             RomBase + (uint)surfacesOffset,
@@ -208,6 +252,7 @@ public static class GbaLaterCollisionSurface
     private static RuntimeState? TryGetRuntimeState(ReadOnlySpan<byte> rom)
     {
         if (HasGameCodePrefix(rom, "AT6"u8))
+        {
             return new RuntimeState(
                 0x02000910,
                 Bytes: new Dictionary<uint, byte>
@@ -217,18 +262,29 @@ public static class GbaLaterCollisionSurface
                     [0x0200085C] = 0,
                     [0x0200085E] = 0
                 });
+        }
+
         if (HasGameCodePrefix(rom, "BTO"u8))
+        {
             return new RuntimeState(0x0200D0D0);
+        }
+
         if (HasGameCodePrefix(rom, "B2T"u8))
+        {
             return TryGetPinnedRuntimeFunctionWord(
                 rom, 0x02007BE4, 0x0805003D, out var thug2Words)
                 ? new RuntimeState(0, thug2Words)
                 : null;
+        }
+
         if (HasGameCodePrefix(rom, "BH9"u8))
+        {
             return TryGetPinnedRuntimeFunctionWord(
                 rom, 0x0200820C, 0x0804E3FD, out var sk8landWords)
                 ? new RuntimeState(0, sk8landWords)
                 : null;
+        }
+
         return null;
     }
 
@@ -261,7 +317,10 @@ public static class GbaLaterCollisionSurface
         ReadOnlySpan<byte> rom, int records, int surfaces, int maxRecord)
     {
         if (records + (long)(maxRecord + 1) * LaterCellBytes > surfaces)
+        {
             return false;
+        }
+
         for (var i = 0; i <= maxRecord; i++)
         {
             var record = rom.Slice(records + i * LaterCellBytes, LaterCellBytes);
@@ -269,7 +328,9 @@ public static class GbaLaterCollisionSurface
                 || BinaryPrimitives.ReadUInt16LittleEndian(record[12..14]) > 12
                 || BinaryPrimitives.ReadUInt16LittleEndian(record[14..16]) != 0
                 || BinaryPrimitives.ReadUInt16LittleEndian(record[18..20]) != 0)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -279,12 +340,20 @@ public static class GbaLaterCollisionSurface
         ReadOnlySpan<byte> rom, int records, int surfaces, int maxRecord)
     {
         if (records + (long)(maxRecord + 1) * Thps4CellBytes > surfaces)
+        {
             return false;
+        }
+
         for (var i = 0; i <= maxRecord; i++)
+        {
             // The byte following the shape carries per-cell flags; it is not part
             // of the dispatcher index (several THPS4 levels set it to 0x04).
             if (rom[records + i * Thps4CellBytes + 10] > 12)
+            {
                 return false;
+            }
+        }
+
         return true;
     }
 
@@ -369,12 +438,16 @@ public static class GbaLaterCollisionSurface
         {
             ValidateCell(x, y);
             if (samples <= 0 || samples > 65)
+            {
                 throw new ArgumentOutOfRangeException(nameof(samples));
+            }
 
             var recordIndex = _cellRecordIndex[y * Width + x];
             var key = (recordIndex, samples);
             if (_cache.TryGetValue(key, out var cached))
+            {
                 return cached;
+            }
 
             var cell = CellAt(x, y);
             var surface = _surfaces[cell.HeightSurface];
@@ -451,15 +524,22 @@ public static class GbaLaterCollisionSurface
         {
             var samples = SampleCell(rom, x, y, 3);
             for (var i = 1; i < samples.Length; i++)
+            {
                 if (samples[i] != samples[0])
+                {
                     return true;
+                }
+            }
+
             return false;
         }
 
         private void ValidateCell(int x, int y)
         {
             if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
+            {
                 throw new ArgumentOutOfRangeException($"collision cell ({x}, {y})");
+            }
         }
     }
 

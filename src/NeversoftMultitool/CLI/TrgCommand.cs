@@ -81,7 +81,10 @@ public static class TrgCommand
                 var outputPath = outputPaths[fileIndex];
                 var outputDir = Path.GetDirectoryName(outputPath);
                 if (!string.IsNullOrEmpty(outputDir))
+                {
                     Directory.CreateDirectory(outputDir);
+                }
+
                 trg.WriteJson(outputPath);
 
                 totalParsed++;
@@ -115,7 +118,10 @@ public static class TrgCommand
         var summary = $"Parsed [green]{totalParsed}[/]/{files.Length} files " +
                       $"({totalNodes} nodes) in {stopwatch.Elapsed.TotalSeconds:F2}s";
         if (errors > 0)
+        {
             summary += $" ([red]{errors} errors[/])";
+        }
+
         AnsiConsole.MarkupLine(summary);
 
         return errors > 0 ? 1 : 0;

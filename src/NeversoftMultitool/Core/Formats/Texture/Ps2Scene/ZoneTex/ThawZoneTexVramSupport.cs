@@ -9,7 +9,9 @@ internal static class ThawZoneTexVramSupport
     {
         var firstGif = FindFirstGifAdBlock(data);
         if (firstGif < 0)
+        {
             firstGif = 0;
+        }
 
         var descriptors = new List<VramUploadDescriptor>();
         for (var off = 0; off + 80 <= data.Length; off += 16)
@@ -21,13 +23,17 @@ internal static class ThawZoneTexVramSupport
             var flg = (int)((lo >> 58) & 3);
             var nreg = (int)((lo >> 60) & 0xF);
             if (nreg == 0)
+            {
                 nreg = 16;
+            }
 
             if (flg == 0 && nreg == 1 && hi == 0x0E && nloop is >= 1 and <= 20)
             {
                 var blockEnd = off + 16 + nloop * 16;
                 if (blockEnd > data.Length)
+                {
                     continue;
+                }
 
                 uint dbp = 0;
                 uint dbw = 0;
@@ -68,7 +74,9 @@ internal static class ThawZoneTexVramSupport
                     var dataSize = GetTransferSizeBytes(dpsm, rrw, rrh);
                     var dataSizeAligned = (dataSize + 15) & ~15;
                     if (!TryReadImageTag(data, blockEnd, out var imageDataSize))
+                    {
                         continue;
+                    }
 
                     var dataOffset = blockEnd + 16;
                     if (imageDataSize >= dataSizeAligned && dataOffset + imageDataSize <= data.Length)
@@ -126,7 +134,9 @@ internal static class ThawZoneTexVramSupport
         {
             var clutBpp = Ps2TexPixelDecoder.GetBitsPerPixel(cpsm) / 8;
             if (clutBpp > 0)
+            {
                 UnswizzleClutCsm1(clut, clutBpp);
+            }
         }
 
         return clut;
@@ -213,7 +223,9 @@ internal static class ThawZoneTexVramSupport
             // pool at 0x3590-0x359F).
             clut = cookedClut ?? FetchClut(vram, psm, cbp, cpsm, csm);
             if (clut == null)
+            {
                 return null;
+            }
         }
 
         return Ps2TexPixelDecoder.DecodePixels(
@@ -264,10 +276,14 @@ internal static class ThawZoneTexVramSupport
             var flg = (int)((lo >> 58) & 3);
             var nreg = (int)((lo >> 60) & 0xF);
             if (nreg == 0)
+            {
                 nreg = 16;
+            }
 
             if (flg != 0 || nreg != 1 || hi != 0x0E || nloop is < 3 or > 20)
+            {
                 continue;
+            }
 
             var hasBlt = false;
             var hasTrx = false;
@@ -275,16 +291,25 @@ internal static class ThawZoneTexVramSupport
             {
                 var regAddr = BitConverter.ToUInt64(data[(off + 16 + i * 16 + 8)..]);
                 if (regAddr == 0x50)
+                {
                     hasBlt = true;
+                }
+
                 if (regAddr == 0x52)
+                {
                     hasTrx = true;
+                }
             }
 
             if (!hasBlt || !hasTrx)
+            {
                 continue;
+            }
 
             if (TryReadImageTag(data, off + 16 + nloop * 16, out _))
+            {
                 return off;
+            }
         }
 
         return -1;
@@ -296,7 +321,9 @@ internal static class ThawZoneTexVramSupport
     {
         var vram = new Ps2GsVram(gifQwordWordOrder ?? Ps2GifQwordWordOrder.Identity);
         foreach (var upload in uploads)
+        {
             vram.WriteRect(upload.Dbp, upload.Dbw, upload.Dpsm, upload.Width, upload.Height, upload.PixelData);
+        }
 
         return vram;
     }
@@ -317,13 +344,17 @@ internal static class ThawZoneTexVramSupport
     {
         imageDataSize = 0;
         if (offset + 16 > data.Length)
+        {
             return false;
+        }
 
         var lo = BitConverter.ToUInt64(data[offset..]);
         var hi = BitConverter.ToUInt64(data[(offset + 8)..]);
         var flg = (int)((lo >> 58) & 3);
         if (flg != 2 || hi != 0)
+        {
             return false;
+        }
 
         imageDataSize = (int)(lo & 0x7FFF) * 16;
         return imageDataSize > 0;
@@ -338,10 +369,14 @@ internal static class ThawZoneTexVramSupport
                 var posA = (group * 32 + 8 + i) * entrySize;
                 var posB = (group * 32 + 16 + i) * entrySize;
                 if (posA + entrySize > clut.Length || posB + entrySize > clut.Length)
+                {
                     return;
+                }
 
                 for (var j = 0; j < entrySize; j++)
+                {
                     (clut[posA + j], clut[posB + j]) = (clut[posB + j], clut[posA + j]);
+                }
             }
         }
     }
@@ -352,7 +387,9 @@ internal static class ThawZoneTexVramSupport
         out uint sourceDataOffset)
     {
         if (TryResolveRefUploadPixelData(data, descriptor, out var pixelData, out sourceDataOffset))
+        {
             return pixelData;
+        }
 
         sourceDataOffset = (uint)descriptor.ImageDataOffset;
         return data.Slice(descriptor.ImageDataOffset, descriptor.DataSize).ToArray();
@@ -367,7 +404,9 @@ internal static class ThawZoneTexVramSupport
         pixelData = [];
         sourceDataOffset = 0;
         if (descriptor.ImageDataOffset + 16 > data.Length)
+        {
             return false;
+        }
 
         var tag = BitConverter.ToUInt32(data[descriptor.ImageDataOffset..]);
         var source = BitConverter.ToUInt32(data[(descriptor.ImageDataOffset + 4)..]);
@@ -376,13 +415,20 @@ internal static class ThawZoneTexVramSupport
 
         var qwc = (descriptor.DataSize + 15) >> 4;
         if (tag >> 28 != 3 || endTag >> 28 != 5 || zero != 0)
+        {
             return false;
+        }
+
         if ((tag & 0xFFFF) != qwc || (endTag & 0xFFFF) != qwc)
+        {
             return false;
+        }
 
         var resolvedOffset = (int)(source & 0x00FFFFFF);
         if (resolvedOffset < 0 || resolvedOffset + descriptor.DataSize > data.Length)
+        {
             return false;
+        }
 
         pixelData = data.Slice(resolvedOffset, descriptor.DataSize).ToArray();
         sourceDataOffset = (uint)resolvedOffset;

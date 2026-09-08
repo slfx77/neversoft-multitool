@@ -31,7 +31,9 @@ internal static class GbaLevelArtCoverage
     {
         var count = width * height;
         if (count <= 0 || rgba.Length < count * 4)
+        {
             return null;
+        }
 
         var black = new bool[count];
         var anyBlack = false;
@@ -40,13 +42,18 @@ internal static class GbaLevelArtCoverage
             // Alpha is ignored: the compositor writes opaque pixels throughout,
             // and it is the colour that says whether a tile was drawn.
             if (rgba[i * 4] != 0 || rgba[i * 4 + 1] != 0 || rgba[i * 4 + 2] != 0)
+            {
                 continue;
+            }
+
             black[i] = true;
             anyBlack = true;
         }
 
         if (!anyBlack)
+        {
             return null;
+        }
 
         var undrawn = new bool[count];
         var queue = new Queue<int>();
@@ -77,10 +84,25 @@ internal static class GbaLevelArtCoverage
             var index = queue.Dequeue();
             var x = index % width;
             var y = index / width;
-            if (x > 0) Seed(index - 1);
-            if (x + 1 < width) Seed(index + 1);
-            if (y > 0) Seed(index - width);
-            if (y + 1 < height) Seed(index + width);
+            if (x > 0)
+            {
+                Seed(index - 1);
+            }
+
+            if (x + 1 < width)
+            {
+                Seed(index + 1);
+            }
+
+            if (y > 0)
+            {
+                Seed(index - width);
+            }
+
+            if (y + 1 < height)
+            {
+                Seed(index + width);
+            }
         }
 
         return undrawn;
@@ -95,7 +117,10 @@ internal static class GbaLevelArtCoverage
         var x = (int)(u * width);
         var y = (int)(v * height);
         if (x < 0 || y < 0 || x >= width || y >= height)
+        {
             return true;
+        }
+
         return mask[y * width + x];
     }
 }

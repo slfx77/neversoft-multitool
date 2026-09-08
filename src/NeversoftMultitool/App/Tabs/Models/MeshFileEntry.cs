@@ -104,7 +104,11 @@ public class MeshFileEntry : BaseFileEntry
         get => _xbxSkeletonSelection;
         set
         {
-            if (ReferenceEquals(_xbxSkeletonSelection, value)) return;
+            if (ReferenceEquals(_xbxSkeletonSelection, value))
+            {
+                return;
+            }
+
             _xbxSkeletonSelection = value;
             SkeletonBoneCount = null;
             SkeletonProbed = false;
@@ -273,7 +277,11 @@ public class MeshFileEntry : BaseFileEntry
         get => _isChecked;
         set
         {
-            if (_isChecked == value) return;
+            if (_isChecked == value)
+            {
+                return;
+            }
+
             _isChecked = value;
             OnPropertyChanged();
         }

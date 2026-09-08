@@ -32,7 +32,11 @@ public static class UserSettings
     {
         get
         {
-            if (!OperatingSystem.IsWindows()) return null;
+            if (!OperatingSystem.IsWindows())
+            {
+                return null;
+            }
+
             lock (Sync)
             {
                 using var key = Registry.CurrentUser.OpenSubKey(_subKeyPath);
@@ -42,14 +46,22 @@ public static class UserSettings
         }
         set
         {
-            if (!OperatingSystem.IsWindows()) return;
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
             lock (Sync)
             {
                 using var key = Registry.CurrentUser.CreateSubKey(_subKeyPath);
                 if (string.IsNullOrWhiteSpace(value))
+                {
                     key.DeleteValue(BlenderPathValueName, false);
+                }
                 else
+                {
                     key.SetValue(BlenderPathValueName, value.Trim());
+                }
             }
 
             Changed?.Invoke();
@@ -64,7 +76,11 @@ public static class UserSettings
     {
         get
         {
-            if (!OperatingSystem.IsWindows()) return 1.0;
+            if (!OperatingSystem.IsWindows())
+            {
+                return 1.0;
+            }
+
             lock (Sync)
             {
                 using var key = Registry.CurrentUser.OpenSubKey(_subKeyPath);
@@ -77,13 +93,21 @@ public static class UserSettings
         }
         set
         {
-            if (!OperatingSystem.IsWindows()) return;
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
             var clamped = NormalizePlayerVolume(value);
             lock (Sync)
             {
                 // Skip no-op writes: Changed listeners re-probe Blender and
                 // rebuild UI state, so a same-value write is never free.
-                if (Math.Abs(PlayerVolume - clamped) < 0.0005) return;
+                if (Math.Abs(PlayerVolume - clamped) < 0.0005)
+                {
+                    return;
+                }
+
                 using var key = Registry.CurrentUser.CreateSubKey(_subKeyPath);
                 key.SetValue(
                     PlayerVolumeValueName,
@@ -110,7 +134,11 @@ public static class UserSettings
 
     private static string? ReadPath(string name)
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
         lock (Sync)
         {
             using var key = Registry.CurrentUser.OpenSubKey(_subKeyPath);
@@ -121,12 +149,22 @@ public static class UserSettings
 
     private static void WritePath(string name, string? value)
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         lock (Sync)
         {
             using var key = Registry.CurrentUser.CreateSubKey(_subKeyPath);
-            if (string.IsNullOrWhiteSpace(value)) key.DeleteValue(name, false);
-            else key.SetValue(name, value.Trim());
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                key.DeleteValue(name, false);
+            }
+            else
+            {
+                key.SetValue(name, value.Trim());
+            }
         }
 
         Changed?.Invoke();

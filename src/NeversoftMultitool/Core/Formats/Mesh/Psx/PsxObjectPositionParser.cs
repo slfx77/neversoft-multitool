@@ -19,20 +19,26 @@ public static class PsxObjectPositionParser
     {
         using var stream = File.OpenRead(psxFilePath);
         if (stream.Length - stream.Position < HeaderSize)
+        {
             return null;
+        }
 
         using var reader = new BinaryReader(stream);
 
         var magic = reader.ReadBytes(4);
         if (!PsxLibrary.IsValidMagic(magic))
+        {
             return null;
+        }
 
         reader.ReadUInt32(); // ptrMeta — not needed for positions
         var objectCount = reader.ReadUInt32();
 
         var objectTableSize = (long)objectCount * EntrySize;
         if (objectCount > int.MaxValue || objectTableSize > stream.Length - stream.Position)
+        {
             return null;
+        }
 
         var positions = new List<PsxObjectPosition>((int)objectCount);
 
@@ -40,7 +46,9 @@ public static class PsxObjectPositionParser
         {
             var entry = reader.ReadBytes(EntrySize);
             if (entry.Length != EntrySize)
+            {
                 return null;
+            }
 
             // Int32 fixed-point positions at byte offsets 4, 8, 12
             var rawX = BitConverter.ToInt32(entry, 4);

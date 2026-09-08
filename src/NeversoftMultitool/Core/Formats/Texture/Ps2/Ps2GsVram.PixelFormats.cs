@@ -74,7 +74,10 @@ internal sealed partial class Ps2GsVram
 
         var offset = ColumnOffset4[y % 16, x % 32];
         var addr = (int)(tbp * 64) + page * 2048 + block * 64 + (offset >> 3);
-        if (addr < 0 || addr >= VramWords) return 0;
+        if (addr < 0 || addr >= VramWords)
+        {
+            return 0;
+        }
 
         var vramWord = _vram[addr];
         var shift = (offset & 0x7) * 4;
@@ -95,7 +98,10 @@ internal sealed partial class Ps2GsVram
 
         var offset = ColumnOffset8[y % 16, x % 16];
         var addr = (int)(tbp * 64) + page * 2048 + block * 64 + (offset >> 2);
-        if (addr < 0 || addr >= VramWords) return 0;
+        if (addr < 0 || addr >= VramWords)
+        {
+            return 0;
+        }
 
         var vramWord = _vram[addr];
         return (byte)((vramWord >> ((offset & 0x3) * 8)) & 0xFF);
@@ -111,7 +117,11 @@ internal sealed partial class Ps2GsVram
             {
                 var pixelIdx = y * rrw + x;
                 var byteIdx = pixelIdx / 2;
-                if (byteIdx >= data.Length) return;
+                if (byteIdx >= data.Length)
+                {
+                    return;
+                }
+
                 var nibble = (data[byteIdx] >> ((pixelIdx & 1) * 4)) & 0xF;
                 WriteNibblePSMT4(dbp, dbw, dsax + x, dsay + y, nibble);
             }
@@ -130,7 +140,10 @@ internal sealed partial class Ps2GsVram
 
         var offset = ColumnOffset4[y % 16, x % 32];
         var addr = (int)(dbp * 64) + page * 2048 + block * 64 + (offset >> 3);
-        if (addr < 0 || addr >= VramWords) return;
+        if (addr < 0 || addr >= VramWords)
+        {
+            return;
+        }
 
         var shift = (offset & 0x7) * 4;
         _vram[addr] = (_vram[addr] & ~(0xFu << shift)) | ((uint)(nibble & 0xF) << shift);
@@ -145,7 +158,11 @@ internal sealed partial class Ps2GsVram
         {
             for (var x = 0; x < rrw; x++)
             {
-                if (srcOff >= data.Length) return;
+                if (srcOff >= data.Length)
+                {
+                    return;
+                }
+
                 WriteBytePSMT8(dbp, dbw, dsax + x, dsay + y, data[srcOff++]);
             }
         }
@@ -163,7 +180,10 @@ internal sealed partial class Ps2GsVram
 
         var offset = ColumnOffset8[y % 16, x % 16];
         var addr = (int)(dbp * 64) + page * 2048 + block * 64 + (offset >> 2);
-        if (addr < 0 || addr >= VramWords) return;
+        if (addr < 0 || addr >= VramWords)
+        {
+            return;
+        }
 
         var shift = (offset & 0x3) * 8;
         _vram[addr] = (_vram[addr] & ~(0xFFu << shift)) | ((uint)value << shift);

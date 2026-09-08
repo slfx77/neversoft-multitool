@@ -37,25 +37,45 @@ public static class NokiaOtaAudio
     public static Song Parse(ReadOnlySpan<byte> data)
     {
         if (data.Length is < 7 or > 65536)
+        {
             throw new InvalidDataException("OTA tone length is outside the supported range.");
+        }
+
         var bits = new Bits(data);
         if (bits.Read(8) != 2 || bits.Read(7) != 0x25)
+        {
             throw new InvalidDataException("Expected Nokia OTA ringing-tone programming command.");
+        }
+
         bits.Align();
         if (bits.Read(7) != 0x1d || bits.Read(3) != 1)
+        {
             throw new InvalidDataException("Only Nokia OTA Latin-1 basic songs are supported.");
+        }
+
         var title = new char[bits.Read(4)];
-        for (var i = 0; i < title.Length; i++) title[i] = (char)bits.Read(8);
+        for (var i = 0; i < title.Length; i++)
+        {
+            title[i] = (char)bits.Read(8);
+        }
+
         var patterns = new Pattern[bits.Read(8)];
         var defined = new bool[4];
         for (var p = 0; p < patterns.Length; p++)
         {
-            if (bits.Read(3) != 0) throw new InvalidDataException("Invalid OTA pattern header.");
+            if (bits.Read(3) != 0)
+            {
+                throw new InvalidDataException("Invalid OTA pattern header.");
+            }
+
             var id = bits.Read(2);
             var repeats = bits.Read(4);
             var instructions = new Instruction[bits.Read(8)];
             if (instructions.Length == 0 && !defined[id])
+            {
                 throw new InvalidDataException("OTA pattern references an undefined pattern.");
+            }
+
             for (var i = 0; i < instructions.Length; i++)
             {
                 var op = (Op)bits.Read(3);
@@ -65,7 +85,10 @@ public static class NokiaOtaAudio
                     var duration = bits.Read(3);
                     var modifier = bits.Read(2);
                     if (pitch > 12 || duration > 5)
+                    {
                         throw new InvalidDataException("Reserved OTA note or duration.");
+                    }
+
                     instructions[i] = new Instruction(op, pitch, duration, modifier);
                 }
                 else
@@ -77,18 +100,28 @@ public static class NokiaOtaAudio
                     };
                     var value = bits.Read(width);
                     if (op == Op.Style && value == 3)
+                    {
                         throw new InvalidDataException("Reserved OTA articulation style.");
+                    }
+
                     instructions[i] = new Instruction(op, value);
                 }
             }
 
-            if (instructions.Length != 0) defined[id] = true;
+            if (instructions.Length != 0)
+            {
+                defined[id] = true;
+            }
+
             patterns[p] = new Pattern(id, repeats, instructions);
         }
 
         bits.Align();
         if (bits.Read(8) != 0 || !bits.AtEnd)
+        {
             throw new InvalidDataException("OTA tone must end with its command terminator and no trailing data.");
+        }
+
         return new Song(new string(title), patterns);
     }
 
@@ -107,11 +140,19 @@ public static class NokiaOtaAudio
         foreach (var pattern in song.Patterns)
         {
             if (pattern.Repeats == 15)
+            {
                 throw new InvalidDataException(
                     "Infinite OTA pattern repeats require a bounded playback selection; WAV export is unsupported.");
-            if (pattern.Instructions.Length != 0) definitions[pattern.Id] = pattern.Instructions;
+            }
+
+            if (pattern.Instructions.Length != 0)
+            {
+                definitions[pattern.Id] = pattern.Instructions;
+            }
+
             var instructions = definitions[pattern.Id];
             for (var repeat = 0; repeat <= pattern.Repeats; repeat++)
+            {
                 foreach (var instruction in instructions)
                 {
                     switch (instruction.Operation)
@@ -132,8 +173,10 @@ public static class NokiaOtaAudio
                                              + 240L * SampleRate * modifierNumerator * (frameDenominator / gcd);
                             frameDenominator *= factor;
                             if (frameNumerator > MaxSeconds * SampleRate * frameDenominator || notes.Count >= 65536)
+                            {
                                 throw new InvalidDataException(
                                     "OTA playback exceeds the ten-minute or 65,536-note limit.");
+                            }
                             // Exact rational accumulation preserves half-sample ties and avoids note-by-note drift.
                             var end = (int)((2 * frameNumerator + frameDenominator) / (2 * frameDenominator));
                             var count = end - start;
@@ -146,15 +189,24 @@ public static class NokiaOtaAudio
                             break;
                     }
                 }
+            }
         }
 
-        if (start == 0) throw new InvalidDataException("OTA song has no timed notes or rests.");
+        if (start == 0)
+        {
+            throw new InvalidDataException("OTA song has no timed notes or rests.");
+        }
+
         return new Timeline(song, notes.ToArray(), start);
     }
 
     public static Timeline? Probe(ReadOnlySpan<byte> data)
     {
-        if (!HasMagic(data)) return null;
+        if (!HasMagic(data))
+        {
+            return null;
+        }
+
         try
         {
             return ReadTimeline(data);
@@ -169,14 +221,20 @@ public static class NokiaOtaAudio
     public static short[] Synthesize(Timeline timeline)
     {
         if (timeline.FrameCount is < 1 or > MaxSeconds * SampleRate)
+        {
             throw new ArgumentException("OTA timeline exceeds the output limit.", nameof(timeline));
+        }
+
         var pcm = new short[timeline.FrameCount];
         foreach (var note in timeline.Notes)
         {
             if (note.StartFrame < 0 || note.FrameCount < 0 || note.StartFrame > pcm.Length - note.FrameCount
                 || note.AudibleFrames < 0 || note.AudibleFrames > note.FrameCount
                 || note.Pitch is < 0 or > 12 || note.Scale is < 0 or > 3 || note.Volume is < 0 or > 15)
+            {
                 throw new ArgumentException("Invalid OTA timeline note.", nameof(timeline));
+            }
+
             var ramp = Math.Min(SampleRate / 500, note.AudibleFrames / 2);
             var phaseStep = 2 * Math.PI * note.FrequencyHz / SampleRate;
             var gain = 12000 * note.Volume / 15.0;
@@ -253,18 +311,29 @@ public static class NokiaOtaAudio
 
         public int Read(int count)
         {
-            if (count > _data.Length * 8 - _position) throw new InvalidDataException("Truncated OTA tone.");
+            if (count > _data.Length * 8 - _position)
+            {
+                throw new InvalidDataException("Truncated OTA tone.");
+            }
+
             var value = 0;
             for (var i = 0; i < count; i++, _position++)
+            {
                 value = (value << 1) | ((_data[_position / 8] >> (7 - _position % 8)) & 1);
+            }
+
             return value;
         }
 
         public void Align()
         {
             while ((_position & 7) != 0)
+            {
                 if (Read(1) != 0)
+                {
                     throw new InvalidDataException("Nonzero OTA command padding.");
+                }
+            }
         }
     }
 }

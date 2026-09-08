@@ -56,7 +56,9 @@ internal static class GbaLevelEntityMarkers
     {
         var entities = GbaLevelEntityTable.TryRead(rom, trueRecordOffset);
         if (entities == null || entities.Count == 0)
+        {
             return 0;
+        }
 
         var table = GbaGapTable.Find(rom);
         var byId = GbaGapTable.ByIdOf(table);
@@ -69,7 +71,9 @@ internal static class GbaLevelEntityMarkers
             var cellX = entity.WorldX / GbaLevelEntityTable.RawUnitsPerCell;
             var cellY = entity.WorldY / GbaLevelEntityTable.RawUnitsPerCell;
             if (cellX < 0 || cellY < 0 || cellX >= grid.Width || cellY >= grid.Height)
+            {
                 continue;
+            }
 
             // Sub-cell offset, carried into the accessor's own coordinate space.
             var u = entity.WorldX % GbaLevelEntityTable.RawUnitsPerCell
@@ -100,7 +104,9 @@ internal static class GbaLevelEntityMarkers
         }
 
         if (placed == 0)
+        {
             return 0;
+        }
 
         foreach (var (category, buffers) in groups.OrderBy(g => g.Key, StringComparer.Ordinal))
         {
@@ -150,7 +156,9 @@ internal static class GbaLevelEntityMarkers
         ];
 
         foreach (var point in points)
+        {
             vertices.Add(new ModelVertex(point, Vector3.UnitY, Vector4.One, Vector2.Zero));
+        }
 
         for (var i = 0; i < 4; i++)
         {

@@ -57,7 +57,10 @@ public static class ZodiacNativeCommand
             foreach (var level in source.Levels)
             {
                 foreach (var block in Blocks(level))
+                {
                     Add(level.Name + "/" + block.Name + ".bin", () => block.Data);
+                }
+
                 Add(level.Name + "/rails.bin", () => level.Rails.SelectMany(rail => rail.Data).ToArray());
                 if (level.Mask != null)
                 {
@@ -69,7 +72,11 @@ public static class ZodiacNativeCommand
 
             foreach (var binding in bindings ?? [])
             {
-                if (!binding.DimensionsMatch) continue; // Shop artwork is a separate atlas.
+                if (!binding.DimensionsMatch)
+                {
+                    continue; // Shop artwork is a separate atlas.
+                }
+
                 var level = source.Levels.Single(level => level.Index == binding.Projection.Index);
                 Add(level.Name + "/scene.png", () =>
                 {
@@ -98,7 +105,11 @@ public static class ZodiacNativeCommand
             void Add(string relative, Func<byte[]> content)
             {
                 var path = ArchiveExtractionPath.GetContainedPath(root, relative, "Zodiac native data");
-                if (!unique.Add(path)) throw new InvalidDataException("Duplicate Zodiac native output path");
+                if (!unique.Add(path))
+                {
+                    throw new InvalidDataException("Duplicate Zodiac native output path");
+                }
+
                 protectedSources.RejectAliases(path);
                 outputs.Add((path, content));
             }
@@ -119,8 +130,15 @@ public static class ZodiacNativeCommand
         yield return level.RailNodes;
         if (level.Mask != null)
         {
-            foreach (var block in level.Mask.Blocks) yield return block;
-            if (level.Mask.DepthTable != null) yield return level.Mask.DepthTable;
+            foreach (var block in level.Mask.Blocks)
+            {
+                yield return block;
+            }
+
+            if (level.Mask.DepthTable != null)
+            {
+                yield return level.Mask.DepthTable;
+            }
         }
     }
 
@@ -195,8 +213,10 @@ public static class ZodiacNativeCommand
                             w.WriteString("railOutputName", level.Name + "/rails.svg");
                         }
                         else
+                        {
                             w.WriteString("unmatchedReason",
                                 "Native shop parent is 240x160; its 480x960 scene member is an atlas. No scene projection overlay is assigned.");
+                        }
                     }
 
                     w.WriteEndObject();
@@ -270,7 +290,11 @@ public static class ZodiacNativeCommand
                         w.WriteNumber("index", i);
                         w.WriteNumber("decodedByteOffset", i * 12);
                         w.WriteStartArray("bounds");
-                        for (var j = 0; j < 4; j++) w.WriteNumberValue(rec[j]);
+                        for (var j = 0; j < 4; j++)
+                        {
+                            w.WriteNumberValue(rec[j]);
+                        }
+
                         w.WriteEndArray();
                         w.WriteNumber("gridStride", rec[4]);
                         w.WriteBoolean("terminal", rec[5] != 0);
@@ -315,7 +339,11 @@ public static class ZodiacNativeCommand
                 foreach (var pointers in level.CellRails)
                 {
                     w.WriteStartArray();
-                    foreach (var pointer in pointers) w.WriteNumberValue(pointer);
+                    foreach (var pointer in pointers)
+                    {
+                        w.WriteNumberValue(pointer);
+                    }
+
                     w.WriteEndArray();
                 }
 
@@ -356,19 +384,30 @@ public static class ZodiacNativeCommand
         token.ThrowIfCancellationRequested();
         var length = stream.Length;
         if (length < 0 || length > maximumBytes)
+        {
             throw new InvalidDataException("Zodiac input exceeds its snapshot size bound");
+        }
+
         var bytes = new byte[(int)length];
         var position = 0;
         while (position < bytes.Length)
         {
             token.ThrowIfCancellationRequested();
             var count = stream.Read(bytes, position, Math.Min(65536, bytes.Length - position));
-            if (count == 0) throw new InvalidDataException("Zodiac input changed length during its snapshot read");
+            if (count == 0)
+            {
+                throw new InvalidDataException("Zodiac input changed length during its snapshot read");
+            }
+
             position += count;
         }
 
         token.ThrowIfCancellationRequested();
-        if (stream.ReadByte() != -1) throw new InvalidDataException("Zodiac input grew during its snapshot read");
+        if (stream.ReadByte() != -1)
+        {
+            throw new InvalidDataException("Zodiac input grew during its snapshot read");
+        }
+
         return bytes;
     }
 
@@ -380,15 +419,26 @@ public static class ZodiacNativeCommand
             .Distinct(StringComparer.OrdinalIgnoreCase);
         long totalBytes = 0;
         foreach (var directory in directories)
-        foreach (var path in Directory.EnumerateFiles(directory))
+        {
+            foreach (var path in Directory.EnumerateFiles(directory))
         {
             token.ThrowIfCancellationRequested();
-            if (!files.Add(path)) continue;
-            if (files.Count > 16384)
-                throw new InvalidDataException("Zodiac adjacent-source inventory exceeds 16,384 files");
-            totalBytes += new FileInfo(path).Length;
+            if (!files.Add(path))
+                {
+                    continue;
+                }
+
+                if (files.Count > 16384)
+                {
+                    throw new InvalidDataException("Zodiac adjacent-source inventory exceeds 16,384 files");
+                }
+
+                totalBytes += new FileInfo(path).Length;
             if (totalBytes > 512L * 1024 * 1024)
-                throw new InvalidDataException("Zodiac adjacent-source inventory exceeds 512 MiB");
+                {
+                    throw new InvalidDataException("Zodiac adjacent-source inventory exceeds 512 MiB");
+                }
+            }
         }
 
         return files.Order(StringComparer.OrdinalIgnoreCase).ToArray();

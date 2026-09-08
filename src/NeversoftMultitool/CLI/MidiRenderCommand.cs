@@ -37,7 +37,11 @@ public static class MidiRenderCommand
         int? sequenceIndex = null, CancellationToken token = default)
     {
         var stem = Path.GetFileNameWithoutExtension(input);
-        if (sequenceIndex.HasValue) stem += $"_sequence_{sequenceIndex.Value:D3}";
+        if (sequenceIndex.HasValue)
+        {
+            stem += $"_sequence_{sequenceIndex.Value:D3}";
+        }
+
         var result = MidiAudio.ConvertToWav(new FileSystemAssetSource(input), stem, output,
             new MidiRenderOptions(library, soundfont), sequenceIndex, token);
         AnsiConsole.MarkupLine(result.Success

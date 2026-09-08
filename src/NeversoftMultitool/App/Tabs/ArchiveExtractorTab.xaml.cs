@@ -40,12 +40,18 @@ public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
     {
         var picker = new FileOpenPicker();
         foreach (var extension in ArchiveExtractorRoute.PickerExtensions)
+        {
             picker.FileTypeFilter.Add(extension);
+        }
+
         var hwnd = WindowNative.GetWindowHandle(MainWindow.Instance);
         InitializeWithWindow.Initialize(picker, hwnd);
 
         var file = await picker.PickSingleFileAsync();
-        if (file == null) return;
+        if (file == null)
+        {
+            return;
+        }
 
         _archivePath = file.Path;
         InputPathText.Text = _archivePath;
@@ -215,7 +221,10 @@ public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _outputDir = path;
         _outputManuallySet = true;
@@ -234,7 +243,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
     private async void ExtractButton_Click(object sender, RoutedEventArgs e)
     {
         if (_files.Count == 0 || string.IsNullOrEmpty(_outputDir) || string.IsNullOrEmpty(_archivePath))
+        {
             return;
+        }
 
         var previousCts = _cts;
         if (previousCts != null)
@@ -278,9 +289,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
                     dispatcher.TryEnqueue(() =>
                     {
                         if (current - 1 < fileEntries.Count)
+                        {
                             fileEntries[current - 1].Status = ExtractionStatus.Done;
+                        }
+
                         if (current < fileEntries.Count)
+                        {
                             fileEntries[current].Status = ExtractionStatus.Processing;
+                        }
 
                         ExtractionProgress.Value = (double)current / total * 100;
                     });
@@ -352,7 +368,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
             foreach (var file in fileEntries)
             {
                 if (file.Status == ExtractionStatus.Pending || file.Status == ExtractionStatus.Processing)
+                {
                     file.Status = ExtractionStatus.Done;
+                }
             }
 
             stopwatch.Stop();

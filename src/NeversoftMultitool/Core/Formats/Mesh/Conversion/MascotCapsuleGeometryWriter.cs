@@ -38,10 +38,15 @@ public static class MascotCapsuleGeometryWriter
             {
                 positions[vertex] = Vector3.Transform(model.Vertices[vertex].ToVector3(), matrices[i]);
                 if (!Finite(positions[vertex]))
+                {
                     throw new InvalidDataException("Nonfinite MBAC static vertex transform");
+                }
+
                 if (normals.Length > 0)
+                {
                     normals[vertex] =
                         Normalize(Vector3.TransformNormal(model.Normals[vertex].ToVector3(), matrices[i]));
+                }
             }
         }
 
@@ -111,7 +116,10 @@ public static class MascotCapsuleGeometryWriter
                 }
 
                 indices.AddRange([start, start + 1, start + 2]);
-                if (polygon.Indices.Length == 4) indices.AddRange([start + 2, start + 1, start + 3]);
+                if (polygon.Indices.Length == 4)
+                {
+                    indices.AddRange([start + 2, start + 1, start + 3]);
+                }
             }
 
             var mesh = new ModelMesh { Name = $"pattern_{group.Key.PatternIndex:D2}_flags_{materialFlags:X4}" };

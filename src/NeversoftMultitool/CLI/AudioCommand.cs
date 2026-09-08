@@ -178,11 +178,15 @@ public static class AudioCommand
 
         Directory.CreateDirectory(output);
         if (extensionlessFiles.Count > 0)
+        {
             AnsiConsole.MarkupLine(
                 $"Found [green]{audioFiles.Count}[/] audio file(s) " +
                 $"({extensionlessFiles.Count} detected as headerless audio)");
+        }
         else
+        {
             AnsiConsole.MarkupLine($"Found [green]{audioFiles.Count}[/] audio file(s)");
+        }
 
         var stopwatch = Stopwatch.StartNew();
         var totalConverted = 0;
@@ -228,9 +232,14 @@ public static class AudioCommand
             }
 
             if (verbose)
+            {
                 ReportFile(filename, result);
+            }
+
             if (result.Notice != null)
+            {
                 AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: {Markup.Escape(result.Notice)}");
+            }
         }
 
         stopwatch.Stop();
@@ -267,27 +276,44 @@ public static class AudioCommand
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (SmafAudio.IsCandidate(file))
+        {
             return SmafAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory,
                 cancellationToken);
+        }
+
         if (MidiAudio.IsCandidate(file))
+        {
             return MidiAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory, midiOptions,
                 token: cancellationToken);
+        }
+
         if (MobileAudioFormatSupport.NeedsContentProbe(file))
         {
             try
             {
                 var data = File.ReadAllBytes(file);
                 if (ZodiacSoundBank.HasSupportedFileName(file))
+                {
                     return ZodiacSoundBank.ConvertToWav(data, outputStem, outputDirectory);
+                }
+
                 if (KvagAudio.HasMagic(data))
+                {
                     return KvagAudio.ConvertToWav(data, outputStem, outputDirectory, sampleRate);
+                }
+
                 if (extension == ".ott" || NokiaOtaAudio.HasMagic(data))
+                {
                     return NokiaOtaAudio.ConvertToWav(data, outputStem, outputDirectory);
+                }
+
                 var format = data.AsSpan().StartsWith("OggS"u8) ? "OGG"
                     : data.AsSpan().StartsWith("#!AMR"u8) ? "AMR"
                     : extension == ".mp3" ? "MP3" : MobileAudioFormatSupport.Probe(data)?.Format;
                 if (format != null)
+                {
                     return MobileAudioFormatSupport.ConvertToWav(format, data, outputStem, outputDirectory)!;
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -295,31 +321,47 @@ public static class AudioCommand
             }
 
             if (extension is ".amr" or ".kvag" or ".dat")
+            {
                 return new AudioConvertResult { ErrorMessage = "Invalid or unsupported mobile audio" };
+            }
         }
 
         if (extension == ".xmawad")
+        {
             return ThawXmaBank.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
+        }
 
         if (extension == ".lateaudio")
+        {
             return LatePlatformAudio.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
+        }
 
         if (extension == ".fsb")
+        {
             return Fsb3AudioBank.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
+        }
 
         if (extension == ".dee")
+        {
             return Thps4PcDeeAudio.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
+        }
 
         if (extension == ".smo")
+        {
             return Thps4PcSmoAudio.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
+        }
 
         if (extension == ".pmf")
+        {
             return PsmfAudioExtractor.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
+        }
 
         // Both ordinary and disambiguated output stems must keep physical DSP
         // input streaming and retain its source identity for safe publication.
         if (extension.Length == 0)
+        {
             return ConvertHeaderlessAudio(file, outputStem, outputDirectory, sampleRate, cancellationToken);
+        }
 
         var standardFormat = StandardAudioFormatSupport.DetectFormat(extension);
         if (standardFormat != null)
@@ -371,13 +413,17 @@ public static class AudioCommand
         }
 
         if (extension == ".sfx")
+        {
             return SfxExtractor.ExtractToWav(file, outputStem, outputDirectory);
+        }
 
 
         // SEQ needs its same-stem sibling VAB, so it converts by path even when
         // the output stem is disambiguated.
         if (extension == ".seq")
+        {
             return SeqExtractor.ConvertToWav(file, outputDirectory, outputStem, cancellationToken);
+        }
 
         try
         {
@@ -418,9 +464,15 @@ public static class AudioCommand
             .Where(path =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (ZodiacSoundBank.HasSupportedFileName(path)) return true;
+                if (ZodiacSoundBank.HasSupportedFileName(path))
+                {
+                    return true;
+                }
+
                 if (LatePlatformAudio.HasSupportedFileName(path))
+                {
                     return LatePlatformAudio.Probe(path, cancellationToken) != null;
+                }
 
                 if (ThawXmaBank.HasSupportedFileName(path)
                     || Fsb3AudioBank.HasSupportedFileName(path))
@@ -447,7 +499,10 @@ public static class AudioCommand
         try
         {
             if (WiiDspAudio.Probe(filePath, cancellationToken) != null)
+            {
                 return true;
+            }
+
             var data = File.ReadAllBytes(filePath);
             cancellationToken.ThrowIfCancellationRequested();
             return data.Length > 0 && data.Length % 16 == 0 && VagDecoder.Probe(data) != null;
@@ -470,7 +525,10 @@ public static class AudioCommand
         try
         {
             if (WiiDspAudio.Probe(filePath, cancellationToken) != null)
+            {
                 return WiiDspAudio.ConvertToWav(filePath, outputStem, outputDirectory, cancellationToken);
+            }
+
             var data = File.ReadAllBytes(filePath);
             cancellationToken.ThrowIfCancellationRequested();
             return VagDecoder.ConvertToWav(data, outputStem, outputDirectory, sampleRate);
@@ -494,7 +552,9 @@ public static class AudioCommand
     private static AudioConvertResult ConvertVid1Audio(string file, string outputDirectory)
     {
         if (!IsVid1(file))
+        {
             return NotVid1();
+        }
 
         return Vid1AudioExtractor.ConvertToWav(file, outputDirectory);
     }
@@ -502,7 +562,9 @@ public static class AudioCommand
     private static AudioConvertResult ConvertVid1Audio(byte[] data, string outputStem, string outputDirectory)
     {
         if (data.Length < 4 || data[0] != 'V' || data[1] != 'I' || data[2] != 'D' || data[3] != '1')
+        {
             return NotVid1();
+        }
 
         return Vid1AudioExtractor.ConvertToWav(data, outputStem, outputDirectory);
     }

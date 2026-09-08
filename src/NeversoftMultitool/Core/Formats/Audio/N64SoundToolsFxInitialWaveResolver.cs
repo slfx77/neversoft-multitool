@@ -51,7 +51,10 @@ public static class N64SoundToolsFxInitialWaveResolver
         }
 
         if ((uint)localWaveIndex >= (uint)bank.LocalWaveMap.Count)
+        {
             return null;
+        }
+
         var localBinding = bank.LocalWaveMap[localWaveIndex];
         if (localBinding.LocalWaveIndex != localWaveIndex ||
             localBinding.PointerWaveIndex >= pointerBank.Waves.Count)
@@ -61,7 +64,9 @@ public static class N64SoundToolsFxInitialWaveResolver
 
         var pointerDescriptor = pointerBank.Waves[localBinding.PointerWaveIndex];
         if (pointerDescriptor.Index != localBinding.PointerWaveIndex)
+        {
             return null;
+        }
 
         return new N64SoundToolsFxInitialWaveBinding(
             component.Index,
@@ -81,7 +86,9 @@ public static class N64SoundToolsFxInitialWaveResolver
         value = 0;
         encodedLength = 0;
         if ((uint)offset >= (uint)data.Count)
+        {
             return false;
+        }
 
         var first = data[offset];
         if ((first & 0x80) == 0)
@@ -92,7 +99,9 @@ public static class N64SoundToolsFxInitialWaveResolver
         }
 
         if (offset + 1 >= data.Count)
+        {
             return false;
+        }
 
         value = ((first & 0x7F) << 8) | data[offset + 1];
         encodedLength = 2;

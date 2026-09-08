@@ -146,11 +146,15 @@ public static class GbaDhjModelCommand
                 CancellationToken = cancellationToken
             });
             if (result.OutputPaths.Count == 0)
+            {
                 continue;
+            }
 
             written++;
             if (verbose)
+            {
                 ReportModel(model, name, document, pose, animate);
+            }
         }
 
         ReportSummary(written, dir, poseLibrary, clipIndex, frameIndex, animate);
@@ -171,26 +175,37 @@ public static class GbaDhjModelCommand
         bool animate)
     {
         if (selectedIndex is < 0 || selectedIndex >= models.Count)
+        {
             return $"Model index must be between 0 and {models.Count - 1}";
+        }
+
         if (poseLibraries.Count != 1)
+        {
             return $"Expected one Downhill Jam pose directory, found {poseLibraries.Count}";
+        }
 
         var library = poseLibraries[0];
         if (clipIndex < 0 || clipIndex >= library.ClipCount)
+        {
             return $"Pose clip must be between 0 and {library.ClipCount - 1}";
+        }
 
         // Every clip of a discovered directory states its own frame count in the
         // u32 in front of it, the final one included, so this only refuses a
         // library whose length was never decoded rather than guessed at.
         var frameCount = library.ClipFrameCounts[clipIndex];
         if (frameCount < 1)
+        {
             return $"Pose clip {clipIndex} has no decoded frame count";
+        }
 
         // --animate always starts at the clip's own frame 0, because that frame is
         // the base mesh every morph target is a delta from. Silently ignoring an
         // explicit --frame would export something other than what was asked for.
         if (animate && frameIndex != 0)
+        {
             return "--frame selects a single pose and cannot be combined with --animate";
+        }
 
         return frameIndex < 0 || frameIndex >= frameCount
             ? $"Pose frame must be between 0 and {frameCount - 1} for clip {clipIndex}"

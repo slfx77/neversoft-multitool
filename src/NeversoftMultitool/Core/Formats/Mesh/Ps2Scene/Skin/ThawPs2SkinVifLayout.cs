@@ -12,16 +12,22 @@ internal static class ThawPs2SkinVifLayout
         var setupStarts = FindSetupBoundaries(data, searchStart, searchEnd);
         var rawFlushOffsets = FindRawSetupBoundaryFlushOffsets(data, searchStart, searchEnd);
         if (rawFlushOffsets.Count == 0)
+        {
             return (searchStart, setupStarts);
+        }
 
         var fallbackVifStart = rawFlushOffsets[0] + 4;
         var needsFallbackStart = setupStarts.Count == 0 || fallbackVifStart < setupStarts[0];
         if (!needsFallbackStart)
+        {
             return (searchStart, setupStarts);
+        }
 
         var rescannedSetupStarts = FindSetupBoundaries(data, fallbackVifStart, searchEnd);
         if (rescannedSetupStarts.Count > 0)
+        {
             return (fallbackVifStart, rescannedSetupStarts);
+        }
 
         var rawDirectOffsets = rawFlushOffsets
             .Select(flushOffset => flushOffset + 4)
@@ -45,7 +51,9 @@ internal static class ThawPs2SkinVifLayout
             else if (command is 0x50 or 0x51)
             {
                 if (previousWasFlush)
+                {
                     setupStarts.Add(position);
+                }
 
                 previousWasFlush = false;
             }
@@ -73,11 +81,15 @@ internal static class ThawPs2SkinVifLayout
         {
             var word = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
             if (word is not (0x10000000 or 0x11000000))
+            {
                 continue;
+            }
 
             var nextCommand = data[offset + 7] & 0x7F;
             if (nextCommand is 0x50 or 0x51)
+            {
                 directOffsets.Add(offset + 4);
+            }
         }
 
         return directOffsets;
@@ -86,7 +98,9 @@ internal static class ThawPs2SkinVifLayout
     internal static int VifNextCode(byte[] data, int offset, int end)
     {
         if (offset >= end || offset + 4 > data.Length)
+        {
             return end;
+        }
 
         var cmd = data[offset + 3];
         if ((cmd & 0x60) != 0x60)
@@ -120,11 +134,15 @@ internal static class ThawPs2SkinVifLayout
         {
             var word = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
             if (word is not (0x10000000 or 0x11000000))
+            {
                 continue;
+            }
 
             var nextCommand = data[offset + 7] & 0x7F;
             if (nextCommand is 0x50 or 0x51)
+            {
                 flushOffsets.Add(offset);
+            }
         }
 
         return flushOffsets;

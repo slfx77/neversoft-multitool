@@ -55,7 +55,10 @@ public static class NdsModelSetBounds
         foreach (var piece in pieces)
         {
             if (piece.IsCameraRig)
+            {
                 continue;
+            }
+
             var half = piece.DeclaredExtent * 0.5f;
             min = Vector3.Min(min, piece.DeclaredCentre - half);
             max = Vector3.Max(max, piece.DeclaredCentre + half);
@@ -63,7 +66,9 @@ public static class NdsModelSetBounds
         }
 
         if (measured != 0)
+        {
             return true;
+        }
 
         min = Vector3.Zero;
         max = Vector3.Zero;

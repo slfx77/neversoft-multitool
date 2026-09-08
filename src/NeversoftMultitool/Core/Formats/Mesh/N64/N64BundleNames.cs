@@ -80,11 +80,15 @@ public static class N64BundleNames
         foreach (var hash in meshNameHashes)
         {
             if (hash >= MinimumMeshNameHash)
+            {
                 distinct.Add(hash);
+            }
         }
 
         if (distinct.Count == 0)
+        {
             return null;
+        }
 
         Span<byte> word = stackalloc byte[4];
         var digest = FnvBasis;
@@ -103,7 +107,10 @@ public static class N64BundleNames
     private static ulong Absorb(ulong digest, ReadOnlySpan<byte> bytes)
     {
         foreach (var b in bytes)
+        {
             digest = (digest ^ b) * FnvPrime;
+        }
+
         return digest;
     }
 
@@ -133,16 +140,23 @@ public static class N64BundleNames
     public static string? TryResolve(ulong key)
     {
         if (!Names.TryGetValue(key, out var names) || names.Length == 0)
+        {
             return null;
+        }
+
         if (names.Length == 1)
+        {
             return names[0];
+        }
 
         var prefixLength = names[0].Length;
         foreach (var name in names)
         {
             prefixLength = Math.Min(prefixLength, CommonPrefixLength(names[0], name));
             if (prefixLength == 0)
+            {
                 return null;
+            }
         }
 
         var prefix = names[0][..prefixLength];
@@ -154,7 +168,10 @@ public static class N64BundleNames
         var limit = Math.Min(a.Length, b.Length);
         var i = 0;
         while (i < limit && a[i] == b[i])
+        {
             i++;
+        }
+
         return i;
     }
 
@@ -200,7 +217,9 @@ public static class N64BundleNames
         }
 
         if (shell == null || shell.MeshNameHashes.Length == 0)
+        {
             return null;
+        }
 
         var key = ComputeKey(shell.MeshNameHashes);
         return key == null ? null : new ShellIdentity(key.Value, ResolveAll(key.Value));
@@ -212,21 +231,29 @@ public static class N64BundleNames
         var assembly = typeof(N64BundleNames).Assembly;
         using var stream = assembly.GetManifestResourceStream("N64BundleNames.txt");
         if (stream == null)
+        {
             return dict.ToFrozenDictionary();
+        }
 
         using var reader = new StreamReader(stream);
         while (reader.ReadLine() is { } line)
         {
             // Format: KEY(16 hex)=stem[|stem...]; '#' comments.
             if (line.Length == 0 || line[0] == '#')
+            {
                 continue;
+            }
 
             var eq = line.IndexOf('=');
             if (eq < 1 || eq >= line.Length - 1)
+            {
                 continue;
+            }
 
             if (!ulong.TryParse(line.AsSpan(0, eq), NumberStyles.HexNumber, null, out var key))
+            {
                 continue;
+            }
 
             dict.TryAdd(key, line[(eq + 1)..].Split('|', StringSplitOptions.RemoveEmptyEntries));
         }

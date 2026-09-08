@@ -52,13 +52,17 @@ internal static class SfxExactStemOwnership
             .Select(assignment =>
             {
                 if (assignment.BankIndex is { } exactBankIndex)
+                {
                     return new SfxCueOwnership(assignment.Cue.Index, exactBankIndex);
+                }
 
                 // A same-stem bank set that is ambiguous is intentionally
                 // fail-closed. Do not let a cross-stem score silently redirect
                 // that sheet to an unrelated bank.
                 if (assignment.HasExactBankCandidates)
+                {
                     return new SfxCueOwnership(assignment.Cue.Index, null);
+                }
 
                 var aliasBankIndex = SelectAliasBank(assignment.Cue, anchors, candidatesByIndex);
                 return new SfxCueOwnership(
@@ -89,11 +93,13 @@ internal static class SfxExactStemOwnership
         IReadOnlyDictionary<int, ParsedCandidate> candidatesByIndex)
     {
         if (!TryParseCues(target.CueData, out var targetCues))
+        {
             return null;
+        }
 
         // Multiple anchored sheets may describe one bank. Collapse them to a
-        // distinct bank identity and retain that bank's strongest sheet score;
-        // otherwise duplicate sheets would create a false runner-up tie.
+        // distinct bank identity and retain that bank's strongest sheet score.
+        // Otherwise duplicate sheets would create a false runner-up tie.
         var ordered = anchors
             .Where(anchor => anchor.Directory == target.Directory)
             .GroupBy(static anchor => anchor.BankIndex)
@@ -109,7 +115,9 @@ internal static class SfxExactStemOwnership
             .ThenBy(static candidate => candidate.BankIndex)
             .ToArray();
         if (ordered.Length == 0)
+        {
             return null;
+        }
 
         var best = ordered[0];
         var secondBestScore = ordered.Length > 1 ? ordered[1].Score : int.MaxValue;
@@ -135,13 +143,20 @@ internal static class SfxExactStemOwnership
     private static int? SelectBank(IReadOnlyList<ParsedCandidate>? candidates)
     {
         if (candidates == null)
+        {
             return null;
+        }
 
         var kat = candidates.Where(static candidate => candidate.Kind == AssetKind.Kat).ToArray();
         if (kat.Length == 1)
+        {
             return kat[0].Index;
+        }
+
         if (kat.Length > 1)
+        {
             return null;
+        }
 
         var vab = candidates.Where(static candidate => candidate.Kind == AssetKind.Vab).ToArray();
         return vab.Length == 1 ? vab[0].Index : null;

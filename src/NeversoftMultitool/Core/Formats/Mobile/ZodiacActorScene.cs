@@ -24,7 +24,10 @@ public static class ZodiacActorScene
         ArgumentNullException.ThrowIfNull(archive);
         token.ThrowIfCancellationRequested();
         if (prc.Length > 16 * 1024 * 1024 || archive.Length > 128 * 1024 * 1024)
+        {
             throw new InvalidDataException("Zodiac actor source exceeds its carrier bound");
+        }
+
         var native = ZodiacNativeData.Parse(prc, token);
         var scenes = ZodiacProjection.ReadSceneArchive(native.ArmImage, archive, token).ToArray();
         var entries = ZodiacArchive.GetFileList(archive);
@@ -33,21 +36,33 @@ public static class ZodiacActorScene
         {
             var selected = entries.Where(entry => entry.FullName == name).ToArray();
             if (selected.Length != 1 || selected[0].Size > 16 * 1024 * 1024)
+            {
                 throw new InvalidDataException("Missing, ambiguous or oversized Zodiac actor member: " + name);
+            }
+
             return ZodiacLvc.Decompress(
                 archive.AsSpan(checked((int)selected[0].Offset), checked((int)selected[0].Size)), token);
         }
 
         var modelBank = Member("modldata.lvc");
         if (Hash(modelBank) != "8b20e9e22a1c902f7e8836d9fd38aff03f049ed529659a4158a4033a1c888ea3")
+        {
             throw new NotSupportedException("Zodiac actor model bank revision is unverified");
+        }
+
         var bank = ZodiacModelBank.Parse(modelBank, token);
         var rider = bank[0].Model;
         if (ZodiacRiderAppearance.TryCreate(rider.Data) == null)
+        {
             throw new NotSupportedException("Zodiac actor model revision is unverified");
+        }
+
         var textures = Member("textures.lvc");
         if (Hash(textures) != ZodiacRiderAppearance.TextureBankSha256)
+        {
             throw new NotSupportedException("Zodiac actor texture revision is unverified");
+        }
+
         return new Assets(native, scenes, rider, textures);
     }
 
@@ -73,7 +88,10 @@ public static class ZodiacActorScene
         for (var field = 8; field < 48; field += 4)
         {
             var other = I32(image, level.HeaderOffset + field);
-            if (other > offset) limit = Math.Min(limit, other);
+            if (other > offset)
+            {
+                limit = Math.Min(limit, other);
+            }
         }
 
         var records = new List<Start>();
@@ -81,10 +99,21 @@ public static class ZodiacActorScene
         while (true)
         {
             if (at < 0 || at > limit - 4 || records.Count >= 65536)
+            {
                 throw new InvalidDataException("Unterminated Zodiac start table");
+            }
+
             var flags = unchecked((uint)I32(image, at));
-            if (flags == 0) break;
-            if (at > limit - 16) throw new InvalidDataException("Zodiac start record enters another native pool");
+            if (flags == 0)
+            {
+                break;
+            }
+
+            if (at > limit - 16)
+            {
+                throw new InvalidDataException("Zodiac start record enters another native pool");
+            }
+
             var stored = new ZodiacNativeData.Point(I16(image, at + 8), I16(image, at + 10), I16(image, at + 12));
             records.Add(new Start(records.Count, at, flags, image[at + 4], stored,
                 new ZodiacNativeData.Point(stored.X << 8, stored.Y << 8, stored.Z << 8),
@@ -123,10 +152,15 @@ public static class ZodiacActorScene
     {
         var result = new int[9];
         for (var row = 0; row < 3; row++)
-        for (var column = 0; column < 3; column++)
-            result[row * 3 + column] = unchecked((int)(((long)left[row * 3] * right[column]
+        {
+            for (var column = 0; column < 3; column++)
+            {
+                result[row * 3 + column] = unchecked((int)(((long)left[row * 3] * right[column]
                                                         + (long)left[row * 3 + 1] * right[3 + column] +
                                                         (long)left[row * 3 + 2] * right[6 + column]) >> 30));
+            }
+        }
+
         return result;
     }
 
@@ -207,7 +241,10 @@ public static class ZodiacActorScene
     {
         token.ThrowIfCancellationRequested();
         if (gates.Length != 32 || gates.Any(value => value > 1))
+        {
             throw new ArgumentException("Expected 32 binary gates");
+        }
+
         var ax = left & ~15;
         var ay = top & ~15;
         var cx = (ax + 8) / 64;
@@ -221,25 +258,43 @@ public static class ZodiacActorScene
                 [left & 15, top & 15], [cx, cy], u, depth, visited.ToArray(), selected), pixels);
         }
 
-        if (mask == null) return Result("no-mask");
+        if (mask == null)
+        {
+            return Result("no-mask");
+        }
+
         var width = mask.Width / 64;
         var height = mask.Height / 64;
-        if ((uint)cx >= width || (uint)cy >= height) return Result("outside-map");
+        if ((uint)cx >= width || (uint)cy >= height)
+        {
+            return Result("outside-map");
+        }
+
         var map = mask.Blocks[0].Data;
         var objects = mask.Blocks[1].Data;
         var first = I16(map, (cy * width + cx) * 2);
-        if (first < 0) return Result("empty-cell");
+        if (first < 0)
+        {
+            return Result("empty-cell");
+        }
+
         var profiles = (mask.DepthProfiles ?? []).ToDictionary(profile => profile.RelativeOffset);
         for (var index = (int)first; index < first + 4096; index++)
         {
             token.ThrowIfCancellationRequested();
             if (index >= objects.Length / 12)
+            {
                 throw new InvalidDataException("Actor mask chain exceeds its object pool");
+            }
+
             var rec = objects.AsSpan(index * 12, 12).ToArray();
             var gate = rec[6];
             var relative = U16(rec, 10) & ~1;
             if (gate >= gates.Length || !profiles.TryGetValue(relative, out var profile))
+            {
                 throw new InvalidDataException("Actor mask gate/profile reference is unavailable");
+            }
+
             var predicate = "disabled";
             var available = true;
             var passes = false;
@@ -252,7 +307,11 @@ public static class ZodiacActorScene
 
             visited.Add(new Decision(index, rec, gate, gates[gate] != 0, relative, profile.Offset,
                 profile.Data.ToArray(), predicate, lookahead));
-            if (!available) return Result("unavailable-final-lookahead");
+            if (!available)
+            {
+                return Result("unavailable-final-lookahead");
+            }
+
             if (passes)
             {
                 var grids = mask.Blocks[2].Data;
@@ -263,22 +322,35 @@ public static class ZodiacActorScene
                 {
                     token.ThrowIfCancellationRequested();
                     var ly = top + y - cy * 64 - rec[1];
-                    if (ly < 0 || ly >= rec[3] - rec[1]) continue;
+                    if (ly < 0 || ly >= rec[3] - rec[1])
+                    {
+                        continue;
+                    }
+
                     for (var x = 0; x < 64; x++)
                     {
                         var lx = left + x - cx * 64 - rec[0];
-                        if (lx < 0 || lx >= rec[2] - rec[0]) continue;
+                        if (lx < 0 || lx >= rec[2] - rec[0])
+                        {
+                            continue;
+                        }
+
                         var meta = U16(grids, (start + ly / 32 * rec[4] + lx / 32) * 2);
                         var element = U16(metas, meta * 8 + (ly / 16 % 2 * 2 + lx / 16 % 2) * 2);
                         if (element != 0 && (U16(elements, element * 32 + ly % 16 * 2) & (1 << (lx % 16))) != 0)
+                        {
                             pixels[y * 64 + x] = 255;
+                        }
                     }
                 }
 
                 return Result("selected", index);
             }
 
-            if (rec[5] != 0) return Result("no-passing-object");
+            if (rec[5] != 0)
+            {
+                return Result("no-passing-object");
+            }
         }
 
         throw new InvalidDataException("Actor mask chain exceeds its work bound");
@@ -293,10 +365,17 @@ public static class ZodiacActorScene
     internal static (bool Available, bool Passes, Lookahead? Lookahead) EvaluateProfile(
         ZodiacNativeData.DepthProfile profile, ZodiacNativeData.Block? pool, int u, int v)
     {
-        if (profile.TryEvaluate(u, v, out var passes)) return (true, passes, null);
+        if (profile.TryEvaluate(u, v, out var passes))
+        {
+            return (true, passes, null);
+        }
+
         var relative = (long)profile.Offset - (pool?.Offset ?? 0) + profile.Data.Length;
         if (pool == null || relative < 0 || relative > pool.Data.Length - 4)
+        {
             return (false, false, null);
+        }
+
         var at = (int)relative;
         var du = I16(pool.Data, at);
         var dv = I16(pool.Data, at + 2);
@@ -311,14 +390,21 @@ public static class ZodiacActorScene
 
         // The native count check rejects when U reaches this final raw interval end.
         // It does not continue looking through subsequent records indefinitely.
-        if (u >= unchecked(currentU + du)) return (true, false, lookahead);
+        if (u >= unchecked(currentU + du))
+        {
+            return (true, false, lookahead);
+        }
+
         return (true, unchecked(dv * (u - currentU)) <= unchecked(du * (v - currentV)), lookahead);
     }
 
     internal static byte[] RasterPreview(Pose pose, byte[] texture, CancellationToken token = default)
     {
         if (texture.Length != 64 * 64 * 4 || pose.Faces.Length > 512 || pose.DrawOrder.Length > 512)
+        {
             throw new InvalidDataException("Actor preview exceeds its texture or triangle budget");
+        }
+
         var output = new byte[4096 * 4];
         foreach (var index in pose.DrawOrder)
         {
@@ -332,7 +418,11 @@ public static class ZodiacActorScene
             }
 
             var denominator = Edge(p[0], p[1], p[2][0], p[2][1]);
-            if (denominator == 0) continue;
+            if (denominator == 0)
+            {
+                continue;
+            }
+
             for (var y = Math.Max(0, p.Min(point => point[1]) / 2);
                  y <= Math.Min(63, p.Max(point => point[1]) / 2);
                  y++)
@@ -352,7 +442,11 @@ public static class ZodiacActorScene
                         c = -c;
                     }
 
-                    if (a < 0 || b < 0 || c < 0) continue;
+                    if (a < 0 || b < 0 || c < 0)
+                    {
+                        continue;
+                    }
+
                     var u = Math.Clamp(
                         ((long)a * face.Data[4] + (long)b * face.Data[6] + (long)c * face.Data[8]) /
                         (Math.Abs(denominator) * 4L), 0, 63);
@@ -360,7 +454,10 @@ public static class ZodiacActorScene
                         ((long)a * face.Data[5] + (long)b * face.Data[7] + (long)c * face.Data[9]) /
                         (Math.Abs(denominator) * 4L), 0, 63);
                     var at = checked((int)(v * 64 + u) * 4);
-                    if (texture[at + 3] != 0) texture.AsSpan(at, 4).CopyTo(output.AsSpan((y * 64 + x) * 4, 4));
+                    if (texture[at + 3] != 0)
+                    {
+                        texture.AsSpan(at, 4).CopyTo(output.AsSpan((y * 64 + x) * 4, 4));
+                    }
                 }
             }
         }
@@ -375,20 +472,29 @@ public static class ZodiacActorScene
         token.ThrowIfCancellationRequested();
         if (width < 1 || height < 1 || (long)width * height > 32_000_000 ||
             background.Length != (long)width * height * 4)
+        {
             throw new InvalidDataException("Actor scene canvas exceeds its pixel bound");
+        }
+
         ArgumentNullException.ThrowIfNull(actor);
         var pixels = background.ToArray();
         for (var y = 0; y < 64; y++)
         {
             token.ThrowIfCancellationRequested();
             var py = actor.Metadata.Occlusion.TopLeft[1] + y;
-            if ((uint)py >= height) continue;
+            if ((uint)py >= height)
+            {
+                continue;
+            }
+
             for (var x = 0; x < 64; x++)
             {
                 var px = actor.Metadata.Occlusion.TopLeft[0] + x;
                 var at = (y * 64 + x) * 4;
                 if ((uint)px < width && actor.VisibleActorRgba[at + 3] != 0)
+                {
                     actor.VisibleActorRgba.AsSpan(at, 4).CopyTo(pixels.AsSpan((py * width + px) * 4, 4));
+                }
             }
         }
 
@@ -580,15 +686,27 @@ public static class ZodiacActorScene
             ArgumentNullException.ThrowIfNull(options);
             token.ThrowIfCancellationRequested();
             if ((uint)options.Level >= 9 || options.Level == 7)
+            {
                 throw new ArgumentOutOfRangeException(nameof(options),
                     "Choose a gameplay level 0..6 or 8; the shop image is an unmatched atlas");
+            }
+
             if (options.StartMask == 0 || (uint)options.Frame >= model.FrameCount)
+            {
                 throw new ArgumentOutOfRangeException(nameof(options),
                     "Start mask must be nonzero and frame must address the rider payload");
+            }
+
             if (options.RawPosition != null && options.StartIndex != null)
+            {
                 throw new ArgumentException("Explicit raw position and authored start index are mutually exclusive");
+            }
+
             if (options.RawPosition != null && options.Heading == null)
+            {
                 throw new ArgumentException("An explicit raw position requires an explicit source heading byte");
+            }
+
             var table = starts[options.Level];
             Start? start = null;
             if (options.RawPosition == null)
@@ -617,12 +735,18 @@ public static class ZodiacActorScene
             // explicit positions would no longer describe a coherent exported image.
             if (left < short.MinValue || top < short.MinValue || left > short.MaxValue - 80 ||
                 top > short.MaxValue - 80)
+            {
                 throw new NotSupportedException("Explicit actor position exceeds the signed native rectangle domain");
+            }
+
             var gates = InitializerGates();
             foreach (var pair in options.GateOverrides ?? new Dictionary<int, byte>())
             {
                 if ((uint)pair.Key >= 32 || pair.Value > 1)
+                {
                     throw new ArgumentException("Gate overrides require indices 0..31 and byte values 0 or 1");
+                }
+
                 gates[pair.Key] = pair.Value;
             }
 
@@ -632,11 +756,17 @@ public static class ZodiacActorScene
             var visible = actor.ToArray();
             var covered = 0;
             for (var pixel = 0; pixel < coverage.Length; pixel++)
+            {
                 if (coverage[pixel] != 0)
                 {
-                    if (visible[pixel * 4 + 3] != 0) covered++;
+                    if (visible[pixel * 4 + 3] != 0)
+                    {
+                        covered++;
+                    }
+
                     visible.AsSpan(pixel * 4, 4).Clear();
                 }
+            }
 
             var outside = pose.Faces.SelectMany(face => face.Corners)
                 .Count(point => point[0] < 0 || point[0] >= 64 || point[1] < 0 || point[1] >= 64);

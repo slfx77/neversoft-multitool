@@ -106,9 +106,14 @@ internal static class PsxGltfVertexCarriers
         var height = (int)MathF.Round(
             DecodeSecondTexCoordComponent(sizeCarrier.Y));
         if (width == 0 && height == 0)
+        {
             return null;
+        }
+
         if (width <= 0 || height <= 0)
+        {
             throw new InvalidDataException("Invalid PS1 texture-wibble size carrier.");
+        }
 
         var packed = DecodeSecondTexCoordComponent(waveCarrier.Y);
         var (uAmplitude, uPhase, vAmplitude, vPhase) =
@@ -128,6 +133,8 @@ internal static class PsxGltfVertexCarriers
     private static void ValidateNibble(byte value, string parameterName)
     {
         if (value > 0x0F)
+        {
             throw new ArgumentOutOfRangeException(parameterName, value, "Wibble values must fit in four bits.");
+        }
     }
 }

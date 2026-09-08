@@ -45,7 +45,9 @@ internal sealed class ScriptArchiveCatalog : IDisposable
     public void Dispose()
     {
         if (_disposed)
+        {
             return;
+        }
 
         _disposed = true;
         DisposeFileSystems(_ownedFileSystems);
@@ -101,7 +103,9 @@ internal sealed class ScriptArchiveCatalog : IDisposable
 
                     var nested = fileSystem.TryOpenNested(entry);
                     if (nested == null)
+                    {
                         continue;
+                    }
 
                     owned.Add(nested);
                     pending.Enqueue(nested);
@@ -126,6 +130,8 @@ internal sealed class ScriptArchiveCatalog : IDisposable
         // Nested filesystems retain reload delegates into their parents. Release
         // children first and the root last so no live child observes a closed root.
         for (var index = fileSystems.Count - 1; index >= 0; index--)
+        {
             fileSystems[index].Dispose();
+        }
     }
 }

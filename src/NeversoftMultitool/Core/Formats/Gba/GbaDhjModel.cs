@@ -60,7 +60,9 @@ public static class GbaDhjModel
     public static IReadOnlyList<ModelInfo> FindModels(ReadOnlySpan<byte> rom)
     {
         if (!IsDownhillJam(rom))
+        {
             return [];
+        }
 
         var result = new List<ModelInfo>();
         for (var offset = 0; offset + HeaderSize <= rom.Length; offset += 4)
@@ -72,7 +74,9 @@ public static class GbaDhjModel
             }
 
             if (TryReadModel(rom, offset, result.Count) is { } model)
+            {
                 result.Add(model);
+            }
         }
 
         return result;
@@ -85,7 +89,9 @@ public static class GbaDhjModel
     public static IReadOnlyList<PoseLibraryInfo> FindPoseLibraries(ReadOnlySpan<byte> rom)
     {
         if (!IsDownhillJam(rom))
+        {
             return [];
+        }
 
         var result = new List<PoseLibraryInfo>();
         for (var header = 0; header <= rom.Length - 0x14; header += 4)
@@ -100,7 +106,9 @@ public static class GbaDhjModel
 
             var clipCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(header + 0xE, 2));
             if (clipCount is < 2 or > 512 || header > rom.Length - 0x10 - clipCount * 4)
+            {
                 continue;
+            }
 
             var relativeBase = header + 4;
             var expectedFirstRelative = 0x10 + clipCount * 4;
@@ -123,7 +131,9 @@ public static class GbaDhjModel
             }
 
             if (!valid)
+            {
                 continue;
+            }
 
             // Every clip STATES its own frame count in the u32 immediately before
             // its offset (see PoseLibraryInfo).  A clip that has a following
@@ -167,7 +177,9 @@ public static class GbaDhjModel
             }
 
             if (!valid)
+            {
                 continue;
+            }
 
             result.Add(new PoseLibraryInfo(header, offsets, frameCounts));
         }
@@ -206,16 +218,23 @@ public static class GbaDhjModel
         int frameIndex)
     {
         if ((uint)clipIndex >= (uint)library.ClipCount)
+        {
             throw new ArgumentOutOfRangeException(nameof(clipIndex));
+        }
         // FindPoseLibraries only ever reports a positive stated frame count, so
         // this rejects a hand-built PoseLibraryInfo rather than a discovered one —
         // a caller that synthesises a clip with no decoded length still fails
         // closed instead of reading pose records out of unrelated ROM data.
         var frameCount = library.ClipFrameCounts[clipIndex];
         if (frameCount < 1)
+        {
             throw new InvalidDataException("The Downhill Jam pose clip has no decoded frame count");
+        }
+
         if ((uint)frameIndex >= (uint)frameCount)
+        {
             throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        }
 
         return ReadPoseFrame(rom, library.ClipOffsets[clipIndex] + frameIndex * PoseRecordSize);
     }
@@ -257,7 +276,9 @@ public static class GbaDhjModel
     private static ModelInfo? TryReadModel(ReadOnlySpan<byte> rom, int header, int index)
     {
         if (header < 0 || header + HeaderSize > rom.Length)
+        {
             return null;
+        }
 
         var vertexCounts = ReadCounts(rom, header + 4);
         var faceCounts = ReadCounts(rom, header + FaceCountsOffset);
@@ -273,17 +294,24 @@ public static class GbaDhjModel
         // broad lower bound keeps the content gate useful without baking in this
         // one retail build's exact census.
         if (vertexCount is < 32 or > byte.MaxValue || faceCount is < 16 or > 4096)
+        {
             return null;
+        }
 
         var vertexData = header + HeaderSize;
         var faceDataLong = vertexData + (long)vertexCount * VertexRecordSize;
         var endLong = faceDataLong + (long)faceCount * FaceRecordSize;
         if (faceDataLong > int.MaxValue || endLong + 4 > rom.Length)
+        {
             return null;
+        }
+
         var faceData = (int)faceDataLong;
         var end = (int)endLong;
         if (BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(end, 4)) != Terminator)
+        {
             return null;
+        }
 
         var highest = -1;
         for (var i = 0; i < faceCount; i++)
@@ -293,13 +321,18 @@ public static class GbaDhjModel
             {
                 var vertex = rom[at + corner];
                 if (vertex >= vertexCount)
+                {
                     return null;
+                }
+
                 highest = Math.Max(highest, vertex);
             }
         }
 
         if (highest + 1 != vertexCount)
+        {
             return null;
+        }
 
         return new ModelInfo(
             index, header, vertexCounts, faceCounts, vertexData, faceData, end + 4);
@@ -309,7 +342,10 @@ public static class GbaDhjModel
     {
         var result = new ushort[GroupCount];
         for (var i = 0; i < result.Length; i++)
+        {
             result[i] = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + i * 2, 2));
+        }
+
         return result;
     }
 
@@ -324,7 +360,9 @@ public static class GbaDhjModel
     private static void ValidateRange(ReadOnlySpan<byte> rom, int offset, int length)
     {
         if (offset < 0 || length < 0 || offset > rom.Length - length)
+        {
             throw new InvalidDataException("Downhill Jam model points outside the ROM");
+        }
     }
 
     public sealed record ModelInfo(

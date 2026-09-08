@@ -178,11 +178,20 @@ public static class PsxAnimExportCommand
             var blenderHelper = parseResult.GetValue(blenderHelperOption);
             var verbose = parseResult.GetValue(verboseOption);
             if (!MeshExportCliOptions.ValidateFormat(formatValue, out var format))
+            {
                 return Task.FromResult(1);
+            }
+
             if (!TryParseBoneList(transBones, "--trans-bones", out var translationBoneFilter))
+            {
                 return Task.FromResult(1);
+            }
+
             if (!TryParseBoneList(flatBones, "--psx-flat-bones", out var flatBoneFilter))
+            {
                 return Task.FromResult(1);
+            }
+
             var opts = new PsxAnimationOptions(
                 noRot,
                 noTrans,
@@ -206,7 +215,10 @@ public static class PsxAnimExportCommand
     private static PsxRotationCompose ParseRotCompose(string s)
     {
         if (Enum.TryParse<PsxRotationCompose>(s, true, out var compose))
+        {
             return compose;
+        }
+
         AnsiConsole.MarkupLine(
             $"[yellow]Warning:[/] Unknown --rot-compose value '{Markup.Escape(s)}'; using YXZ.");
         return PsxRotationCompose.YXZ;
@@ -215,7 +227,9 @@ public static class PsxAnimExportCommand
     private static float SanitizeRotationScale(float value)
     {
         if (float.IsFinite(value) && value >= 0f)
+        {
             return value;
+        }
 
         AnsiConsole.MarkupLine(
             $"[yellow]Warning:[/] Invalid --rot-scale value '{value}'; using 1.0.");
@@ -225,7 +239,9 @@ public static class PsxAnimExportCommand
     private static float SanitizePositiveScale(float value, string optionName)
     {
         if (float.IsFinite(value) && value > 0f)
+        {
             return value;
+        }
 
         AnsiConsole.MarkupLine(
             $"[yellow]Warning:[/] Invalid {optionName} value '{value}'; using 1.0.");
@@ -239,7 +255,9 @@ public static class PsxAnimExportCommand
     {
         boneFilter = null;
         if (string.IsNullOrWhiteSpace(value))
+        {
             return true;
+        }
 
         var parsed = new HashSet<int>();
         foreach (var rawPart in value.Split(',',
@@ -259,7 +277,10 @@ public static class PsxAnimExportCommand
                 }
 
                 for (var bone = start; bone <= end; bone++)
+                {
                     parsed.Add(bone);
+                }
+
                 continue;
             }
 
@@ -274,7 +295,9 @@ public static class PsxAnimExportCommand
         }
 
         if (parsed.Count == 0)
+        {
             return true;
+        }
 
         boneFilter = parsed;
         return true;

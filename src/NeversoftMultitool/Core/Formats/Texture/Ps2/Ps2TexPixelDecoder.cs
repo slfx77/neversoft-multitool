@@ -34,11 +34,15 @@ internal static class Ps2TexPixelDecoder
         bool rawGsAlpha = false)
     {
         if (width <= 0 || height <= 0)
+        {
             return null;
+        }
 
         var pixelCount = (long)width * height;
         if (pixelCount > Array.MaxLength / 4L)
+        {
             return null;
+        }
 
         var requiredBytes = psm switch
         {
@@ -50,7 +54,9 @@ internal static class Ps2TexPixelDecoder
             _ => -1
         };
         if (requiredBytes < 0 || requiredBytes > texData.Length)
+        {
             return null;
+        }
 
         if (psm is PSMT8 or PSMT4
             && (cpsm is not PSMCT32 and not PSMCT16 || clut == null))
@@ -82,12 +88,16 @@ internal static class Ps2TexPixelDecoder
         }
 
         if (flipVertical)
+        {
             FlipVertical(pixels, width, height);
+        }
 
         // If every pixel has alpha=0 after decoding, the texture doesn't use alpha --
         // set all to 255 so it doesn't appear fully transparent in PNG output
         if (fixAllZeroAlpha)
+        {
             FixAllZeroAlpha(pixels);
+        }
 
         return pixels;
     }
@@ -171,12 +181,16 @@ internal static class Ps2TexPixelDecoder
         for (var i = 3; i < pixels.Length; i += 4)
         {
             if (pixels[i] != 0)
+            {
                 return; // found non-zero alpha, texture uses alpha channel
+            }
         }
 
         // All alpha = 0 -> force opaque
         for (var i = 3; i < pixels.Length; i += 4)
+        {
             pixels[i] = 255;
+        }
     }
 
     private static void DecodePsmct32(ReadOnlySpan<byte> src, byte[] dst, int width, int height, bool rawGsAlpha)
@@ -303,7 +317,9 @@ internal static class Ps2TexPixelDecoder
         var gsAlpha = alphaBitSet ? (byte)((texa >> 32) & 0xFF) : (byte)(texa & 0xFF);
         var aem = ((texa >> 15) & 1) != 0;
         if (aem && !alphaBitSet && (pixel & 0x7FFF) == 0)
+        {
             gsAlpha = 0;
+        }
 
         return ScaleAlpha(gsAlpha, rawGsAlpha);
     }

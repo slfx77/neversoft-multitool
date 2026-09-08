@@ -38,7 +38,9 @@ internal static class PspCutSkinRigResolver
     {
         map = null;
         if (string.IsNullOrWhiteSpace(cutPath))
+        {
             return false;
+        }
 
         ArchiveAssetBackend? backend = null;
         try
@@ -293,7 +295,9 @@ internal static class PspCutSkinRigResolver
 
         var count = BinaryPrimitives.ReadInt32LittleEndian(payload[4..]);
         if (count < 0 || payload.Length != 8L + count * 20L)
+        {
             return false;
+        }
 
         declarations = new List<Declaration>(count);
         for (var index = 0; index < count; index++)
@@ -320,7 +324,9 @@ internal static class PspCutSkinRigResolver
     {
         binding = null;
         if (!TryRead(cutPath, out var map))
+        {
             return false;
+        }
 
         return TryResolve(map!, skinNameChecksum, out binding);
     }
@@ -337,7 +343,9 @@ internal static class PspCutSkinRigResolver
             .Take(2)
             .ToArray();
         if (matches.Length != 1)
+        {
             return false;
+        }
 
         binding = matches[0];
         return true;
@@ -361,7 +369,9 @@ internal static class PspCutSkinRigResolver
             .Take(2)
             .ToArray();
         if (matches.Length != 1)
+        {
             return false;
+        }
 
         binding = matches[0];
         return true;
@@ -420,7 +430,9 @@ internal static class PspCutSkinRigResolver
             .Take(2)
             .ToArray();
         if (skeletonMatches.Length != 1)
+        {
             return false;
+        }
 
         try
         {
@@ -436,7 +448,9 @@ internal static class PspCutSkinRigResolver
             if (!HasCompleteCompatibleJointRange(mesh, skeleton.Bones.Length)
                 || !XbxGeometryWriter.CanEmitExplicitSkin(
                     mesh.Scene, skeleton, 1f))
+            {
                 return false;
+            }
 
             prepared = new PreparedBinding(ownership, skeleton);
             return true;
@@ -458,7 +472,9 @@ internal static class PspCutSkinRigResolver
     internal static bool HasCompleteCompatibleJointRange(PspGeMeshFile mesh, int boneCount)
     {
         if (boneCount <= 0 || mesh.Summary.WeightedVertexCount <= 0)
+        {
             return false;
+        }
 
         var foundPositive = false;
         foreach (var sector in mesh.Scene.Sectors)
@@ -468,7 +484,9 @@ internal static class PspCutSkinRigResolver
                 foreach (var vertex in primitive.Vertices)
                 {
                     if (!vertex.HasSkinData)
+                    {
                         continue;
+                    }
 
                     var positiveCount = 0;
                     if (!IsCompatibleLane(vertex.BoneIndex0, vertex.BoneWeight0, boneCount, ref positiveCount)
@@ -498,9 +516,14 @@ internal static class PspCutSkinRigResolver
         ref int positiveCount)
     {
         if (!float.IsFinite(weight) || weight < 0f)
+        {
             return false;
-        if (weight == 0f)
+        }
+
+        if (weight.Equals(0f))
+        {
             return true;
+        }
 
         positiveCount++;
         return positiveCount <= 4 && joint >= 0 && joint < boneCount;
@@ -516,7 +539,10 @@ internal static class PspCutSkinRigResolver
             .Take(2)
             .ToArray();
         if (matches.Length == 0)
+        {
             return true;
+        }
+
         if (matches.Length != 1
             || !matches[0].IsNameValue
             || matches[0].Value is not uint name)

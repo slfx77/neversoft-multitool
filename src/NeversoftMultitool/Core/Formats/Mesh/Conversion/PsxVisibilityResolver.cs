@@ -20,7 +20,9 @@ internal static class PsxVisibilityResolver
                 : PsxTriggerVisibilityResolver.FindVisibilityGroups(source, fileName, file);
 
         if (definitions.Count == 0)
+        {
             return PsxVisibilitySelection.Empty;
+        }
 
         var descriptors = new List<ModelVisibilityGroup>(definitions.Count);
         var hiddenObjects = new HashSet<int>();
@@ -68,7 +70,9 @@ internal static class PsxVisibilityResolver
     {
         var alternateLeaves = PsxMeshSemantics.FindAlternateLeafObjectGroups(file);
         if (alternateLeaves.Count == 0)
+        {
             return [];
+        }
 
         var definitions = new List<PsxVisibilityGroupDefinition>(alternateLeaves.Count);
         var assetHash = QbKey.QbKey.Hash(

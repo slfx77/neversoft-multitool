@@ -58,12 +58,15 @@ public static class GbaSpriteArt
             var paletteAddress = ReadU32(rom, tableOffset + i * 8);
             var artAddress = ReadU32(rom, tableOffset + i * 8 + 4);
             if (!GbaBiosLz77.TryDecompress(rom, (int)(artAddress - RomBase), out var art, out _))
+            {
                 continue;
+            }
 
             var palette = ReadRawPalette16(rom, (int)(paletteAddress - RomBase));
             var rgba = new byte[GbaDeck.Width * GbaDeck.Height * 4];
             for (var y = 0; y < GbaDeck.Height; y++)
-            for (var x = 0; x < GbaDeck.Width; x++)
+            {
+                for (var x = 0; x < GbaDeck.Width; x++)
             {
                 // Two stacked 32×64 halves of 32 tiles each, 1D order, 4 tiles/row.
                 var half = y / 64;
@@ -71,6 +74,7 @@ public static class GbaSpriteArt
                 var b = art[tile * 32 + y % 8 * 4 + x % 8 / 2];
                 var index = (x & 1) == 0 ? b & 0xF : b >> 4;
                 WriteRgba(rgba, (y * GbaDeck.Width + x) * 4, palette, index);
+            }
             }
 
             decks.Add(new GbaDeck(i, artAddress, rgba));
@@ -85,7 +89,9 @@ public static class GbaSpriteArt
         var portraits = new List<GbaPortrait>();
         var palette = FindSelectPalette(rom);
         if (palette == null)
+        {
             return portraits;
+        }
 
         var (tableOffset, count) = FindCharacterTable(rom);
         for (var i = 0; i < count; i++)
@@ -93,16 +99,20 @@ public static class GbaSpriteArt
             var portraitAddress = ReadU32(rom, tableOffset + i * 0x4C + 4);
             if (!GbaBiosLz77.TryDecompress(rom, (int)(portraitAddress - RomBase), out var art, out _)
                 || art.Length != 1024)
+            {
                 continue;
+            }
 
             var rgba = new byte[GbaPortrait.Size * GbaPortrait.Size * 4];
             for (var y = 0; y < GbaPortrait.Size; y++)
-            for (var x = 0; x < GbaPortrait.Size; x++)
+            {
+                for (var x = 0; x < GbaPortrait.Size; x++)
             {
                 // 16 8bpp tiles, 1D order, 4 tiles/row.
                 var tile = y / 8 * 4 + x / 8;
                 var index = art[tile * 64 + y % 8 * 8 + x % 8];
                 WriteRgba(rgba, (y * GbaPortrait.Size + x) * 4, palette, index);
+            }
             }
 
             portraits.Add(new GbaPortrait(i, rgba));
@@ -120,7 +130,9 @@ public static class GbaSpriteArt
         var photos = new List<GbaVenuePhoto>();
         var palette = FindSelectPalette(rom);
         if (palette == null)
+        {
             return photos;
+        }
 
         var seen = new HashSet<uint>();
         var levels = GbaLevelImages.FindLevels(rom);
@@ -131,19 +143,26 @@ public static class GbaSpriteArt
             {
                 var address = ReadU32(rom, trueRecord + 0x44 + slot * 4);
                 if (address < RomBase || address >= RomBase + (uint)rom.Length || !seen.Add(address))
+                {
                     continue;
+                }
+
                 if (!GbaBiosLz77.TryDecompress(rom, (int)(address - RomBase), out var art, out _)
                     || art.Length != 4096)
+                {
                     continue;
+                }
 
                 var rgba = new byte[GbaVenuePhoto.Size * GbaVenuePhoto.Size * 4];
                 for (var y = 0; y < GbaVenuePhoto.Size; y++)
-                for (var x = 0; x < GbaVenuePhoto.Size; x++)
+                {
+                    for (var x = 0; x < GbaVenuePhoto.Size; x++)
                 {
                     // 64 8bpp tiles, 1D order, 8 tiles/row.
                     var tile = y / 8 * 8 + x / 8;
                     var index = art[tile * 64 + y % 8 * 8 + x % 8];
                     WriteRgba(rgba, (y * GbaVenuePhoto.Size + x) * 4, palette, index);
+                }
                 }
 
                 photos.Add(new GbaVenuePhoto(levelIndex, slot, address, rgba));
@@ -162,14 +181,21 @@ public static class GbaSpriteArt
         for (var offset = 0; offset + 8 <= rom.Length; offset += 4)
         {
             if (!IsDeckRecord(rom, offset))
+            {
                 continue;
+            }
             // Only measure maximal runs once, from their true start.
             if (offset >= 8 && IsDeckRecord(rom, offset - 8))
+            {
                 continue;
+            }
 
             var count = 1;
             while (IsDeckRecord(rom, offset + count * 8))
+            {
                 count++;
+            }
+
             if (count > bestCount)
             {
                 bestCount = count;
@@ -183,18 +209,32 @@ public static class GbaSpriteArt
     private static bool IsDeckRecord(ReadOnlySpan<byte> rom, int offset)
     {
         if (offset + 8 > rom.Length)
+        {
             return false;
+        }
+
         var paletteAddress = ReadU32(rom, offset);
         var artAddress = ReadU32(rom, offset + 4);
         if (paletteAddress < RomBase || paletteAddress + 32 > RomBase + (uint)rom.Length)
+        {
             return false;
+        }
+
         if (artAddress < RomBase || artAddress >= RomBase + (uint)rom.Length)
+        {
             return false;
+        }
+
         var artOffset = (int)(artAddress - RomBase);
         if (!GbaBiosLz77.TryDecompress(rom, artOffset, out var art, out var compressedLength))
+        {
             return false;
+        }
+
         if (art.Length != 2048)
+        {
             return false;
+        }
         // The palette is the raw 32 bytes at the art stream's own aligned end.
         return paletteAddress == RomBase + (uint)((artOffset + compressedLength + 3) & ~3);
     }
@@ -208,13 +248,21 @@ public static class GbaSpriteArt
         for (var offset = 0; offset + 8 <= rom.Length; offset += 4)
         {
             if (!IsCharacterRecord(rom, offset))
+            {
                 continue;
+            }
+
             if (offset >= 0x4C && IsCharacterRecord(rom, offset - 0x4C))
+            {
                 continue;
+            }
 
             var count = 1;
             while (IsCharacterRecord(rom, offset + count * 0x4C))
+            {
                 count++;
+            }
+
             if (count > bestCount)
             {
                 bestCount = count;
@@ -228,13 +276,22 @@ public static class GbaSpriteArt
     private static bool IsCharacterRecord(ReadOnlySpan<byte> rom, int offset)
     {
         if (offset + 8 > rom.Length)
+        {
             return false;
+        }
+
         var colourAddress = ReadU32(rom, offset);
         var portraitAddress = ReadU32(rom, offset + 4);
         if (colourAddress < RomBase || colourAddress >= RomBase + (uint)rom.Length)
+        {
             return false;
+        }
+
         if (portraitAddress < RomBase || portraitAddress >= RomBase + (uint)rom.Length)
+        {
             return false;
+        }
+
         return GbaBiosLz77.TryDecompress(rom, (int)(colourAddress - RomBase), out var colour, out _)
                && colour.Length == 2496
                && GbaBiosLz77.TryDecompress(rom, (int)(portraitAddress - RomBase), out var portrait, out _)
@@ -257,9 +314,14 @@ public static class GbaSpriteArt
             if (rom[i] == 0x10 && GbaBiosLz77.TryDecompress(rom, i, out var payload, out var compressedLength))
             {
                 if (payload.Length == 200)
+                {
                     shortPalettes.Add(payload);
+                }
                 else if (payload.Length == 512)
+                {
                     fullCandidates.Add(payload);
+                }
+
                 i += (compressedLength + 3) & ~3;
                 continue;
             }
@@ -268,10 +330,14 @@ public static class GbaSpriteArt
         }
 
         foreach (var full in fullCandidates)
-        foreach (var half in shortPalettes)
+        {
+            foreach (var half in shortPalettes)
         {
             if (full.AsSpan(0, 200).SequenceEqual(half))
-                return ToRgbaPalette(full);
+                {
+                    return ToRgbaPalette(full);
+                }
+            }
         }
 
         return null;
@@ -301,7 +367,10 @@ public static class GbaSpriteArt
     private static void WriteRgba(byte[] rgba, int at, byte[] palette, int index)
     {
         if (index == 0 || index * 4 + 3 >= palette.Length)
+        {
             return; // transparent (rgba is zero-initialised)
+        }
+
         rgba[at] = palette[index * 4];
         rgba[at + 1] = palette[index * 4 + 1];
         rgba[at + 2] = palette[index * 4 + 2];

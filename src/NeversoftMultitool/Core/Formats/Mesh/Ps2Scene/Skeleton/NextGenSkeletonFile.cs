@@ -99,7 +99,9 @@ public static class NextGenSkeletonFile
     {
         layout = default;
         if (data.Length < HeaderSize)
+        {
             return false;
+        }
 
         var reader = new EndianSpanReader(data, true);
         if (reader.U16(0) != 1 || reader.U16(2) != HeaderSize ||
@@ -110,7 +112,9 @@ public static class NextGenSkeletonFile
 
         var rawNumBones = reader.U32(4);
         if (rawNumBones is 0 or > MaxBones)
+        {
             return false;
+        }
 
         var numBones = (int)rawNumBones;
         var translationOffset = HeaderSize;
@@ -144,7 +148,10 @@ public static class NextGenSkeletonFile
         {
             var name = reader.U32(namesOffset + index * 4);
             if (name == 0 || !nameToIndex.TryAdd(name, index))
+            {
                 return false;
+            }
+
             names[index] = name;
             parents[index] = reader.U32(parentsOffset + index * 4);
 
@@ -154,14 +161,18 @@ public static class NextGenSkeletonFile
             var tw = reader.F32(translationOffset + index * 16 + 12);
             if (!IsFinite(tx, ty, tz, tw) ||
                 reader.U32(translationOffset + index * 16 + 12) != 0x3F800000)
+            {
                 return false;
+            }
 
             var qx = reader.F32(quaternionOffset + index * 16);
             var qy = reader.F32(quaternionOffset + index * 16 + 4);
             var qz = reader.F32(quaternionOffset + index * 16 + 8);
             var qw = reader.F32(quaternionOffset + index * 16 + 12);
             if (!IsFinite(qx, qy, qz, qw))
+            {
                 return false;
+            }
 
             var inverseBindOffset = matrixOffset + index * 64;
             var inverseBind = ReadMatrix(reader, inverseBindOffset);
@@ -193,7 +204,9 @@ public static class NextGenSkeletonFile
             if (flip == 0)
             {
                 if (flipIndex != uint.MaxValue)
+                {
                     return false;
+                }
             }
             else if (!nameToIndex.TryGetValue(flip, out var resolvedFlipIndex) ||
                      flipIndex != resolvedFlipIndex)
@@ -219,13 +232,17 @@ public static class NextGenSkeletonFile
         for (var offset = flagsOffset + numBones; offset < data.Length; offset++)
         {
             if (data[offset] != 0)
+            {
                 return false;
+            }
         }
 
         for (var index = 0; index < numBones; index++)
         {
             if (!IsKnownBoneFlags(data[flagsOffset + index]))
+            {
                 return false;
+            }
         }
 
         layout = new Layout(

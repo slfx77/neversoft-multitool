@@ -29,7 +29,10 @@ public sealed class SmafTimeline
         token.ThrowIfCancellationRequested();
         if (file.Tracks.Count is < 1 or > 4 || file.Voices.Count is < 1 or > 16 ||
             file.Tracks.Sum(t => (long)t.Events.Count) > SmafFile.MaximumEvents)
+        {
             throw Invalid("Invalid source inventory");
+        }
+
         var tracks = file.Tracks.OrderBy(t => t.Number).ToArray();
         var positions = new int[tracks.Length];
         var octave = Enumerable.Repeat(4, 16).ToArray();
@@ -52,12 +55,19 @@ public sealed class SmafTimeline
         {
             token.ThrowIfCancellationRequested();
             if (++preparedCount > MaximumCommands || command.Milliseconds is < 0 or > SmafFile.MaximumMilliseconds)
+            {
                 throw Invalid("Prepared commands exceed their count or time budget");
+            }
+
             queue.Add(new Queued(command, insertion++, trackIndex));
             queue.Sort((a, b) => a.Command.Milliseconds != b.Command.Milliseconds
                 ? a.Command.Milliseconds.CompareTo(b.Command.Milliseconds)
                 : a.Insertion.CompareTo(b.Insertion));
-            if (offs.Count > 64) throw Invalid("Pending gates exceed their bounded inventory");
+            if (offs.Count > 64)
+            {
+                throw Invalid("Pending gates exceed their bounded inventory");
+            }
+
             maximumPending = Math.Max(maximumPending, offs.Count);
         }
 
@@ -66,12 +76,24 @@ public sealed class SmafTimeline
             token.ThrowIfCancellationRequested();
             var track = tracks[index];
             var position = positions[index];
-            if (position >= track.Events.Count) return;
+            if (position >= track.Events.Count)
+            {
+                return;
+            }
+
             var source = track.Events[position];
             positions[index]++;
-            if (source.Kind == "end") return;
+            if (source.Kind == "end")
+            {
+                return;
+            }
+
             var channel = source.Channel < 0 ? -1 : source.Channel + (track.Number - 1) * 4;
-            if (channel is < -1 or > 15) throw Invalid("Invalid source channel");
+            if (channel is < -1 or > 15)
+            {
+                throw Invalid("Invalid source channel");
+            }
+
             var command = new Command(-1, track.Number, [source.Order], [source.Offset], source.Milliseconds,
                 source.Kind, channel, source.Value, 0, -1, 0);
             switch (source.Kind)
@@ -79,14 +101,27 @@ public sealed class SmafTimeline
                 case "bank": banks[channel] = source.Value; break;
                 case "program":
                     if (!voiceMap.TryGetValue((banks[channel], source.Value), out var voice))
+                    {
                         throw Invalid("Program change does not resolve to an authored voice");
+                    }
+
                     selectedVoices[channel] = voice;
                     command = command with { VoiceIndex = voice };
                     break;
                 case "octave_shift":
-                    if (source.Value <= 4) octave[channel] = source.Value + 4;
-                    else if (source.Value is >= 129 and <= 132) octave[channel] = 132 - source.Value;
-                    else throw Invalid("Invalid octave shift");
+                    if (source.Value <= 4)
+                    {
+                        octave[channel] = source.Value + 4;
+                    }
+                    else if (source.Value is >= 129 and <= 132)
+                    {
+                        octave[channel] = 132 - source.Value;
+                    }
+                    else
+                    {
+                        throw Invalid("Invalid octave shift");
+                    }
+
                     break;
                 case "expression_short":
                     command = command with
@@ -97,17 +132,24 @@ public sealed class SmafTimeline
                 case "modulation":
                     var value = source.Value;
                     if (source.Kind == "modulation_short")
+                    {
                         value = value <= 11
                             ? (value - 1) * 8
                             : value switch
                             {
                                 12 => 96, 13 => 112, 14 => 127, _ => throw Invalid("Invalid shortened modulation")
                             };
+                    }
+
                     var depth = value == 0 ? 0 : value <= 16 ? 1 : value <= 48 ? 2 : value <= 80 ? 3 : 4;
                     command = command with { Kind = "modulation", Value = depth };
                     break;
                 case "note":
-                    if (selectedVoices[channel] < 0) throw Invalid("Note precedes its authored voice binding");
+                    if (selectedVoices[channel] < 0)
+                    {
+                        throw Invalid("Note precedes its authored voice binding");
+                    }
+
                     var key = ((source.Octave + octave[channel]) * 12 + source.Note) & 255;
                     key = key < 12 ? 0 : key > 139 ? 127 : key - 12;
                     command = command with
@@ -126,7 +168,10 @@ public sealed class SmafTimeline
 
                     // The initial supported complete-score profile has no gates past EOF.
                     if (source.Milliseconds + command.GateMilliseconds > file.DurationMilliseconds)
+                    {
                         throw Invalid("Authored note gate exceeds the complete score timeline");
+                    }
+
                     Enqueue(offs, command with
                     {
                         Kind = "note_off", Value = 0,
@@ -139,7 +184,10 @@ public sealed class SmafTimeline
                     var fields = Extended(payload);
                     channel = fields.Channel;
                     if (channel / 4 != track.Number - 1)
+                    {
                         throw Invalid("Cross-track direct control is outside the verified profile");
+                    }
+
                     (fields.Register == 11 ? low : high)[channel] = fields.Value;
                     var nextPosition = positions[index];
                     if (nextPosition < track.Events.Count)
@@ -153,7 +201,10 @@ public sealed class SmafTimeline
                             {
                                 if (next.SourceHex.Length != 20 ||
                                     !next.SourceHex.StartsWith("00fff006", StringComparison.Ordinal))
+                                {
                                     throw Invalid("Invalid paired exclusive framing");
+                                }
+
                                 (nextFields.Register == 11 ? low : high)[channel] = nextFields.Value;
                                 positions[index]++;
                                 command = command with
@@ -165,7 +216,11 @@ public sealed class SmafTimeline
                         }
                     }
 
-                    if (selectedVoices[channel] < 0) throw Invalid("Direct note precedes its authored voice binding");
+                    if (selectedVoices[channel] < 0)
+                    {
+                        throw Invalid("Direct note precedes its authored voice binding");
+                    }
+
                     var on = (high[channel] & 32) != 0;
                     command = command with
                     {
@@ -173,7 +228,11 @@ public sealed class SmafTimeline
                         VoiceIndex = selectedVoices[channel], Value = on ? 127 : 0,
                         Kind = on ? "direct_on" : "direct_off_queued"
                     };
-                    if (!on) Enqueue(offs, command with { Kind = "direct_off" }, null);
+                    if (!on)
+                    {
+                        Enqueue(offs, command with { Kind = "direct_off" }, null);
+                    }
+
                     break;
                 case "volume":
                 case "pan":
@@ -185,7 +244,11 @@ public sealed class SmafTimeline
             Enqueue(pending, command, index);
         }
 
-        for (var i = 0; i < tracks.Length; i++) Prepare(i);
+        for (var i = 0; i < tracks.Length; i++)
+        {
+            Prepare(i);
+        }
+
         while (pending.Count != 0 || offs.Count != 0)
         {
             token.ThrowIfCancellationRequested();
@@ -203,10 +266,16 @@ public sealed class SmafTimeline
                 maximumCount = Math.Max(maximumCount, counters[channel]);
                 command = command with { Retrigger = counters[channel] == 1 };
             }
-            else if (command.Kind is "note_off" or "direct_off") counters[channel] = 0;
+            else if (command.Kind is "note_off" or "direct_off")
+            {
+                counters[channel] = 0;
+            }
 
             commands.Add(command with { Order = commands.Count, NoteCounter = channel >= 0 ? counters[channel] : 0 });
-            if (queued.TrackIndex is { } next) Prepare(next);
+            if (queued.TrackIndex is { } next)
+            {
+                Prepare(next);
+            }
         }
 
         return new SmafTimeline(commands, replaced, file.DurationMilliseconds, maximumPending, maximumCount, counters);
@@ -216,7 +285,10 @@ public sealed class SmafTimeline
     {
         if (data.Length != 6 || data[0] != 0x43 || data[1] != 3 || data[2] != 0x90 || data[5] != 247 ||
             data[3] >> 4 is not (11 or 12) || (data[3] >> 4 == 12 && data[4] > 63))
+        {
             throw Invalid("Invalid extended pitch command");
+        }
+
         return (data[3] & 15, data[3] >> 4, data[4]);
     }
 

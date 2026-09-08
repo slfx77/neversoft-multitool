@@ -84,11 +84,15 @@ public sealed class ZoneTextureCatalog
     {
         catalog = null;
         if (texPath == null)
+        {
             return false;
+        }
 
         var texFiles = ZoneTextureProviderBuilder.GetTexFiles(texPath);
         if (texFiles.Count == 0)
+        {
             return false;
+        }
 
         var mainPath = File.Exists(texPath) ? Path.GetFullPath(texPath) : null;
         var byteSources = new List<ZoneTexSource>(texFiles.Count);
@@ -124,7 +128,9 @@ public sealed class ZoneTextureCatalog
     {
         catalog = null;
         if (texSources.Count == 0)
+        {
             return false;
+        }
 
         var textureCache = new Dictionary<uint, Ps2Texture>();
         var sources = new List<SourceInfo>();
@@ -151,12 +157,16 @@ public sealed class ZoneTextureCatalog
                     foreach (var entry in PakArchive.GetTypedEntries(data))
                     {
                         if (entry.TypeHash is not (0x2B0A3095u /* .stex */ or 0x8BFA5E8Eu /* .tex */))
+                        {
                             continue;
+                        }
 
                         var off = entry.Entry.Offset;
                         var size = entry.Entry.Size;
                         if (off < 0 || size <= 0 || off + size > data.Length)
+                        {
                             continue;
+                        }
 
                         var entryBytes = new byte[size];
                         Array.Copy(data, off, entryBytes, 0, (int)size);
@@ -194,7 +204,9 @@ public sealed class ZoneTextureCatalog
         }
 
         if (zoneTexCount == 0 || textureCache.Count == 0 || entries.Count == 0)
+        {
             return false;
+        }
 
         log?.Invoke($"Decoded {textureCache.Count} textures from {zoneTexCount} zone TEX file(s)");
         catalog = new ZoneTextureCatalog(textureCache, sources, entries);
@@ -346,48 +358,85 @@ public sealed class ZoneTextureCatalog
                     ZoneTextureProviderBuilder.MakeTex0IdentityKey(entryRecord.Entry.Tex0) == identityKey)
                 .ToList();
             if (TryResolveByGroup(identityMatches, groupChecksum, out entry, out groupMode))
+            {
                 return MakeResolution(entry, $"entry_{groupMode}_exact");
+            }
+
             if (TryResolveUnique(identityMatches, out entry))
+            {
                 return MakeResolution(entry, "entry_exact");
+            }
 
             var tbpCbpMatches = hintedEntries
                 .Where(entryRecord => GetTbp(entryRecord.Entry.Tex0) == tbp && GetCbp(entryRecord.Entry.Tex0) == cbp)
                 .ToList();
             if (TryResolveByGroup(tbpCbpMatches, groupChecksum, out entry, out groupMode))
+            {
                 return MakeResolution(entry, $"entry_{groupMode}_tbp_cbp");
+            }
+
             if (TryResolveUnique(tbpCbpMatches, out entry))
+            {
                 return MakeResolution(entry, "entry_tbp_cbp");
+            }
         }
 
         if (TryResolveByGroup(entriesBySourceIdentity, (source.Index, identityKey), groupChecksum,
                 out entry, out groupMode))
+        {
             return MakeResolution(entry, $"same_source_{groupMode}_exact");
+        }
+
         if (TryResolveUnique(entriesBySourceIdentity, (source.Index, identityKey), out entry))
+        {
             return MakeResolution(entry, "same_source_exact");
+        }
+
         if (TryResolveUnique(entriesByIdentity, identityKey, out entry))
+        {
             return MakeResolution(entry, "unique_exact");
+        }
+
         if (TryResolveByGroup(entriesBySourceTbpCbp, (source.Index, tbp, cbp), groupChecksum,
                 out entry, out groupMode))
+        {
             return MakeResolution(entry, $"same_source_{groupMode}_tbp_cbp");
+        }
+
         if (TryResolveUnique(entriesBySourceTbpCbp, (source.Index, tbp, cbp), out entry))
+        {
             return MakeResolution(entry, "same_source_tbp_cbp");
+        }
 
         if (source.Index != mainSource.Index)
         {
             if (TryResolveByGroup(entriesBySourceIdentity, (mainSource.Index, identityKey), groupChecksum,
                     out entry, out groupMode))
+            {
                 return MakeResolution(entry, $"main_source_{groupMode}_exact");
+            }
+
             if (TryResolveUnique(entriesBySourceIdentity, (mainSource.Index, identityKey), out entry))
+            {
                 return MakeResolution(entry, "main_source_exact");
+            }
+
             if (TryResolveByGroup(entriesBySourceTbpCbp, (mainSource.Index, tbp, cbp), groupChecksum,
                     out entry, out groupMode))
+            {
                 return MakeResolution(entry, $"main_source_{groupMode}_tbp_cbp");
+            }
+
             if (TryResolveUnique(entriesBySourceTbpCbp, (mainSource.Index, tbp, cbp), out entry))
+            {
                 return MakeResolution(entry, "main_source_tbp_cbp");
+            }
         }
 
         if (TryResolveUnique(entriesByTbpCbp, (tbp, cbp), out entry))
+        {
             return MakeResolution(entry, "unique_tbp_cbp");
+        }
 
         return new Ps2GeomTextureResolution(0, "unresolved", "", "");
     }
@@ -404,7 +453,9 @@ public sealed class ZoneTextureCatalog
         {
             var png = GetPng(checksum);
             if (png == null)
+            {
                 continue;
+            }
 
             File.WriteAllBytes(Path.Combine(textureDir, $"{checksum:X8}.png"), png);
         }
@@ -480,7 +531,9 @@ public sealed class ZoneTextureCatalog
     private byte[]? GetPng(uint checksum)
     {
         if (pngCache.TryGetValue(checksum, out var cached))
+        {
             return cached;
+        }
 
         if (!textureCache.TryGetValue(checksum, out var texture) || texture.Pixels == null)
         {
@@ -504,7 +557,9 @@ public sealed class ZoneTextureCatalog
     private byte[]? GetPng(uint checksum, ulong texa)
     {
         if (!textureCache.TryGetValue(checksum, out var texture) || texture.Pixels == null)
+        {
             return null;
+        }
 
         var formatRespectsTexa = TextureFormatRespectsTexa(texture.Psm, texture.Cpsm);
 
@@ -512,12 +567,16 @@ public sealed class ZoneTextureCatalog
         // when the leaf carried no inline TEXA write and the format actually
         // consumes TEXA. See UnsetTexaDeterministicDefault remark above.
         if (formatRespectsTexa && texa == 0)
+        {
             texa = UnsetTexaDeterministicDefault;
+        }
 
         var normalizedTexa = formatRespectsTexa ? texa : 0UL;
         var key = (checksum, normalizedTexa);
         if (texaPngCache.TryGetValue(key, out var cached))
+        {
             return cached;
+        }
 
         // The legacy decoder bakes the (TA0=0 TA1=128 AEM=0) rule into its
         // RGBA output (alpha=0 on pixel-value-0, 0xFF otherwise), so both
@@ -555,9 +614,16 @@ public sealed class ZoneTextureCatalog
     private static bool TextureFormatRespectsTexa(uint psm, uint cpsm)
     {
         // PSMCT16 (0x02) / PSMCT16S (0x0A) / PSMCT24 (0x01) direct textures
-        if (psm is 0x01 or 0x02 or 0x0A) return true;
+        if (psm is 0x01 or 0x02 or 0x0A)
+        {
+            return true;
+        }
         // PSMT4 (0x14) / PSMT8 (0x13) sampling a 16-bit CLUT
-        if (psm is 0x13 or 0x14 && cpsm is 0x02 or 0x0A) return true;
+        if (psm is 0x13 or 0x14 && cpsm is 0x02 or 0x0A)
+        {
+            return true;
+        }
+
         return false;
     }
 
@@ -576,12 +642,19 @@ public sealed class ZoneTextureCatalog
             var bit15WasZero = rgba[i + 3] == 0;
             byte alpha;
             if (bit15WasZero)
+            {
                 alpha = ta0;
+            }
             else
+            {
                 alpha = ta1;
+            }
             // AEM (16-bit only): force alpha=0 when RGB are all zero.
             if (aem && rgba[i] == 0 && rgba[i + 1] == 0 && rgba[i + 2] == 0)
+            {
                 alpha = 0;
+            }
+
             rgba[i + 3] = alpha;
         }
 
@@ -592,7 +665,9 @@ public sealed class ZoneTextureCatalog
     private SourceInfo? FindSource(string? sourceHint)
     {
         if (string.IsNullOrWhiteSpace(sourceHint))
+        {
             return null;
+        }
 
         var fullPath = File.Exists(sourceHint) ? Path.GetFullPath(sourceHint) : sourceHint;
         return sources.FirstOrDefault(source =>
@@ -611,7 +686,9 @@ public sealed class ZoneTextureCatalog
         Action<string>? log)
     {
         if (!ThawZoneTexFile.IsThawZoneTex(data))
+        {
             return;
+        }
 
         zoneTexCount++;
         var textures = ThawZoneTexFile.DecodeAllFromFile(data);
@@ -619,7 +696,9 @@ public sealed class ZoneTextureCatalog
         var primaryGroupIndices = ParsePrimaryGroupIndices(data);
 
         foreach (var texture in textures)
+        {
             textureCache.TryAdd(texture.Checksum, texture);
+        }
 
         foreach (var entry in headerEntries)
         {
@@ -650,11 +729,15 @@ public sealed class ZoneTextureCatalog
         {
             var groupOffset = primaryStart + i * 0x50 + 0x08;
             if (groupOffset + sizeof(uint) > data.Length)
+            {
                 break;
+            }
 
             var groupChecksum = BinaryPrimitives.ReadUInt32LittleEndian(data[groupOffset..]);
             if (groupChecksum != 0)
+            {
                 map.TryAdd(groupChecksum, (uint)i + 1);
+            }
         }
 
         return map;
@@ -671,19 +754,25 @@ public sealed class ZoneTextureCatalog
         entry = default;
         groupMode = "";
         if (groupChecksum == 0 || !map.TryGetValue(key, out var candidates) || candidates.Count == 0)
+        {
             return false;
+        }
 
         var groupMatches = candidates
             .Where(candidate => MatchesGroup(candidate, groupChecksum))
             .ToList();
         if (groupMatches.Count == 0)
+        {
             return false;
+        }
 
         var distinct = groupMatches
             .GroupBy(static candidate => candidate.Entry.Checksum)
             .ToList();
         if (distinct.Count != 1)
+        {
             return false;
+        }
 
         entry = OrderCandidates(distinct[0]).First();
         groupMode = entry.Entry.GroupChecksum == groupChecksum ? "group" : "material_group";
@@ -699,19 +788,25 @@ public sealed class ZoneTextureCatalog
         entry = default;
         groupMode = "";
         if (groupChecksum == 0 || candidates.Count == 0)
+        {
             return false;
+        }
 
         var groupMatches = candidates
             .Where(candidate => MatchesGroup(candidate, groupChecksum))
             .ToList();
         if (groupMatches.Count == 0)
+        {
             return false;
+        }
 
         var distinct = groupMatches
             .GroupBy(static candidate => candidate.Entry.Checksum)
             .ToList();
         if (distinct.Count != 1)
+        {
             return false;
+        }
 
         entry = OrderCandidates(distinct[0]).First();
         groupMode = entry.Entry.GroupChecksum == groupChecksum ? "group" : "material_group";
@@ -726,13 +821,17 @@ public sealed class ZoneTextureCatalog
     {
         entry = default;
         if (!map.TryGetValue(key, out var candidates) || candidates.Count == 0)
+        {
             return false;
+        }
 
         var distinct = candidates
             .GroupBy(static candidate => candidate.Entry.Checksum)
             .ToList();
         if (distinct.Count != 1)
+        {
             return false;
+        }
 
         entry = OrderCandidates(distinct[0]).First();
         return true;
@@ -744,13 +843,17 @@ public sealed class ZoneTextureCatalog
     {
         entry = default;
         if (candidates.Count == 0)
+        {
             return false;
+        }
 
         var distinct = candidates
             .GroupBy(static candidate => candidate.Entry.Checksum)
             .ToList();
         if (distinct.Count != 1)
+        {
             return false;
+        }
 
         entry = OrderCandidates(distinct[0]).First();
         return true;
@@ -759,10 +862,14 @@ public sealed class ZoneTextureCatalog
     private List<EntryRecord> FindEntryHintEntries(string? sourceHint)
     {
         if (string.IsNullOrWhiteSpace(sourceHint))
+        {
             return [];
+        }
 
         if (!sourceHint.Contains("::", StringComparison.Ordinal))
+        {
             return [];
+        }
 
         return entries
             .Where(entry => string.Equals(entry.EntryLabel, sourceHint, StringComparison.OrdinalIgnoreCase))

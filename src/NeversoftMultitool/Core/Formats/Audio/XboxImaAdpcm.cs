@@ -63,12 +63,16 @@ public static class XboxImaAdpcm
     public static short[] Decode(ReadOnlySpan<byte> data, int channels)
     {
         if (channels is not (1 or 2))
+        {
             throw new ArgumentOutOfRangeException(nameof(channels), channels, "Xbox ADPCM supports 1 or 2 channels");
+        }
 
         var blockAlign = BlockAlignPerChannel * channels;
         var blocks = data.Length / blockAlign;
         if (blocks == 0)
+        {
             return [];
+        }
 
         for (var block = 0; block < blocks; block++)
         {

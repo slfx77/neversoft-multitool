@@ -31,7 +31,9 @@ internal static class PsxSplineAppendageGeometry
     {
         var structural = FindStructuralControllerChains(psxFile);
         if (structural.Count != 1)
+        {
             return structural;
+        }
 
         var animations = DecodeEmbeddedAnimationEvidence(
             source, sourceBytes, psxFile.Objects.Count);
@@ -63,11 +65,15 @@ internal static class PsxSplineAppendageGeometry
         // mistaking ordinary cube props (including control.psx) for splines.
         var firstController = psxFile.Objects.Count;
         while (firstController > 0 && IsControllerCube(psxFile, firstController - 1))
+        {
             firstController--;
+        }
 
         var controllerCount = psxFile.Objects.Count - firstController;
         if (controllerCount is not ControllersPerChain and not 4 * ControllersPerChain)
+        {
             return [];
+        }
 
         var chains = new List<PsxSplineControllerChain>(controllerCount / ControllersPerChain);
         for (var start = firstController; start < psxFile.Objects.Count; start += ControllersPerChain)
@@ -108,7 +114,9 @@ internal static class PsxSplineAppendageGeometry
         IReadOnlyList<PsxAnimation> animations)
     {
         if (animations.Count == 0)
+        {
             return [];
+        }
 
         var endpointObjectIndex = chain.ObjectIndices[^1];
         var parentIndex = psxFile.Objects[endpointObjectIndex].ParentIndex;
@@ -122,7 +130,9 @@ internal static class PsxSplineAppendageGeometry
             .Take(2)
             .ToArray();
         if (candidates.Length != 1)
+        {
             return [];
+        }
 
         return [chain with { EmbeddedTipObjectIndex = candidates[0] }];
     }
@@ -169,7 +179,9 @@ internal static class PsxSplineAppendageGeometry
             // endpoint relationship. Equality above proves that a non-zero
             // endpoint track is shared by the candidate tip as well.
             if (animation.IsTranslationAnimated(endpointObjectIndex))
+            {
                 sawSharedTranslationTrack = true;
+            }
 
             if (animation.FrameCount > 1
                 && animation.IsRotationAnimated(tipObjectIndex)
@@ -189,7 +201,9 @@ internal static class PsxSplineAppendageGeometry
     {
         var bank = PsxAnimationBank.TryProbe(source, sourceBytes, boneCount);
         if (bank == null || bank.BoneCount != boneCount)
+        {
             return [];
+        }
 
         var selections = PsxAnimationBank.ResolveSelections(
             bank.AnimFile, -1, null, null);
@@ -218,12 +232,16 @@ internal static class PsxSplineAppendageGeometry
         MeshChecksumTextureResolver? textureProvider)
     {
         if (textureProvider == null)
+        {
             return null;
+        }
 
         for (var meshIndex = clawFile.Meshes.Count - 1; meshIndex >= 0; meshIndex--)
         {
             if (FindMappedTubeTextureHash(clawFile, meshIndex, textureProvider) is { } mapped)
+            {
                 return mapped;
+            }
         }
 
         return FindUnusedSquareTextureHash(clawFile, textureProvider);
@@ -235,7 +253,9 @@ internal static class PsxSplineAppendageGeometry
         MeshChecksumTextureResolver? textureProvider)
     {
         if (textureProvider == null)
+        {
             return null;
+        }
 
         return FindMappedTubeTextureHash(clawFile, meshIndex, textureProvider)
                ?? FindUnusedSquareTextureHash(clawFile, textureProvider);
@@ -247,7 +267,9 @@ internal static class PsxSplineAppendageGeometry
         MeshChecksumTextureResolver textureProvider)
     {
         if (meshIndex < 0 || meshIndex >= clawFile.Meshes.Count)
+        {
             return null;
+        }
 
         var renderedTextureHashes = clawFile.Meshes
             .SelectMany(static mesh => mesh.Faces)
@@ -264,7 +286,10 @@ internal static class PsxSplineAppendageGeometry
         {
             var textureHash = faceRead.TextureHash;
             if (textureHash == 0 || renderedTextureHashes.Contains(textureHash))
+            {
                 continue;
+            }
+
             if (faceRead.IsAccepted
                 || !string.Equals(
                     faceRead.RejectionReason,
@@ -277,7 +302,9 @@ internal static class PsxSplineAppendageGeometry
 
             var pngBytes = textureProvider(textureHash);
             if (!IsSquareSplineTexture(pngBytes))
+            {
                 continue;
+            }
 
             return textureHash;
         }
@@ -321,12 +348,16 @@ internal static class PsxSplineAppendageGeometry
         MeshChecksumTextureResolver? textureProvider)
     {
         if (textureProvider == null || tipPlacements.Count != 1)
+        {
             return null;
+        }
 
         var objectIndex = tipPlacements.Keys.Single();
         var meshIndex = PsxMeshSemantics.GetCharacterMeshIndex(psxFile, objectIndex);
         if (meshIndex < 0 || meshIndex >= psxFile.Meshes.Count)
+        {
             return null;
+        }
 
         var candidates = psxFile.Meshes[meshIndex].Faces
             .Where(static face => face.IsTextured && face.TextureHash != 0)
@@ -342,7 +373,9 @@ internal static class PsxSplineAppendageGeometry
     {
         var vertexCount = (faceRead.Flags & 0x0010) == 0 ? 4 : 3;
         if (faceRead.TextureCoordinates.Count < vertexCount)
+        {
             return false;
+        }
 
         // PSX quads are emitted as (0,2,1) and (1,2,3). Treating their four
         // slots as a polygon can report zero for the valid strip ordering
@@ -379,7 +412,9 @@ internal static class PsxSplineAppendageGeometry
         IReadOnlyList<PsxSplineControllerChain> chains)
     {
         if (chains.Count != 1 || chains[0].EmbeddedTipObjectIndex is not { } objectIndex)
+        {
             return new Dictionary<int, PsxSplineTipPlacement>();
+        }
 
         return new Dictionary<int, PsxSplineTipPlacement>
         {
@@ -405,7 +440,9 @@ internal static class PsxSplineAppendageGeometry
     {
         var meshIndex = PsxMeshSemantics.GetCharacterMeshIndex(psxFile, objectIndex);
         if (meshIndex < 0 || meshIndex >= psxFile.Meshes.Count)
+        {
             return false;
+        }
 
         var mesh = psxFile.Meshes[meshIndex];
         if (mesh.Vertices.Count != 8
@@ -549,7 +586,9 @@ internal static class PsxSplineAppendageGeometry
     {
         ArgumentNullException.ThrowIfNull(tipMesh);
         if (tipMesh.Vertices.Count == 0)
+        {
             return 1;
+        }
 
         // Spline tips are authored around their attachment origin with local Z
         // as their longitudinal axis. The claw's mounting block is the short
@@ -566,7 +605,9 @@ internal static class PsxSplineAppendageGeometry
         int forwardSign = 1)
     {
         if (forwardSign is not (-1 or 1))
+        {
             throw new ArgumentOutOfRangeException(nameof(forwardSign));
+        }
 
         var centers = BuildSmoothedSamples(chain)
             .Select(static sample => sample.Center)
@@ -607,7 +648,9 @@ internal static class PsxSplineAppendageGeometry
             var animationIndex = availableAnimations.FindIndex(animation =>
                 string.Equals(animation.Name, clip.Name, StringComparison.Ordinal));
             if (animationIndex < 0)
+            {
                 continue;
+            }
 
             var modelAnimation = availableAnimations[animationIndex];
             availableAnimations.RemoveAt(animationIndex);
@@ -627,7 +670,9 @@ internal static class PsxSplineAppendageGeometry
                     .Distinct()
                     .ToArray();
                 if (parentIndices.Length != 1)
+                {
                     continue;
+                }
 
                 ApplyGeneratedFrameRotations(
                     modelAnimation, skeletonIndex, skeleton, chain);
@@ -649,7 +694,9 @@ internal static class PsxSplineAppendageGeometry
         var timeline = translationChannels.Values.FirstOrDefault()?.Times;
         if (timeline is not { Length: > 0 }
             || translationChannels.Count != chain.ObjectIndices.Count)
+        {
             return;
+        }
 
         var bindFrames = BuildTransportFrames(chain.Centers);
         var valuesByBone = chain.ObjectIndices.ToDictionary(
@@ -700,7 +747,9 @@ internal static class PsxSplineAppendageGeometry
 
                 var previous = previousByBone[boneIndex];
                 if (frame > 0 && Quaternion.Dot(previous, rotation) < 0f)
+                {
                     rotation = new Quaternion(-rotation.X, -rotation.Y, -rotation.Z, -rotation.W);
+                }
 
                 var values = valuesByBone[boneIndex];
                 var offset = frame * 4;
@@ -734,15 +783,22 @@ internal static class PsxSplineAppendageGeometry
     private static Vector3 SampleTranslation(ModelAnimationChannel channel, float time)
     {
         if (channel.Times.Length == 1 || time <= channel.Times[0])
+        {
             return ReadTranslation(channel.Values, 0);
+        }
 
         var last = channel.Times.Length - 1;
         if (time >= channel.Times[last])
+        {
             return ReadTranslation(channel.Values, last);
+        }
 
         var upper = Array.BinarySearch(channel.Times, time);
         if (upper >= 0)
+        {
             return ReadTranslation(channel.Values, upper);
+        }
+
         upper = ~upper;
         var lower = upper - 1;
         var span = channel.Times[upper] - channel.Times[lower];
@@ -804,7 +860,9 @@ internal static class PsxSplineAppendageGeometry
     {
         ArgumentNullException.ThrowIfNull(centers);
         if (centers.Count < 2)
+        {
             throw new ArgumentException("At least two centers are required.", nameof(centers));
+        }
 
         var frames = new (Vector3 Normal, Vector3 Binormal)[centers.Count];
         var firstTangent = GetTangent(centers, 0);
@@ -816,7 +874,9 @@ internal static class PsxSplineAppendageGeometry
             var previous = frames[index - 1];
             var normal = previous.Normal - tangent * Vector3.Dot(previous.Normal, tangent);
             if (normal.LengthSquared() < 1e-8f)
+            {
                 normal = previous.Binormal - tangent * Vector3.Dot(previous.Binormal, tangent);
+            }
 
             if (normal.LengthSquared() < 1e-8f)
             {
@@ -826,7 +886,10 @@ internal static class PsxSplineAppendageGeometry
 
             normal = Vector3.Normalize(normal);
             if (Vector3.Dot(normal, previous.Normal) < 0f)
+            {
                 normal = -normal;
+            }
+
             frames[index] = (
                 normal,
                 Vector3.Normalize(Vector3.Cross(tangent, normal)));

@@ -23,7 +23,10 @@ public static class XbxTextureLoader
         {
             var texFiles = GetTexFiles(texPath);
             foreach (var tf in texFiles)
+            {
                 ParseTexIntoCache(tf, cache, parsedFiles);
+            }
+
             return cache;
         }
 
@@ -33,7 +36,9 @@ public static class XbxTextureLoader
         {
             var texFiles = CompanionSearch.FindAllByExtension(commonRoot, TexExtensions);
             foreach (var tf in texFiles)
+            {
                 ParseTexIntoCache(tf, cache, parsedFiles);
+            }
         }
 
         return cache;
@@ -45,23 +50,37 @@ public static class XbxTextureLoader
     public static Dictionary<uint, Ps2Texture>? TryLoadCompanionTex(string inputFile, string stem)
     {
         var dir = Path.GetDirectoryName(inputFile);
-        if (dir == null) return null;
+        if (dir == null)
+        {
+            return null;
+        }
 
         var texFile = CompanionSearch.FindCompanion(dir, stem, TexExtensions, TexDirNames);
-        if (texFile == null) return null;
+        if (texFile == null)
+        {
+            return null;
+        }
 
         try
         {
             var result = XbxTexFile.Parse(texFile);
             if (!result.Success)
+            {
                 result = ThawTexFile.Parse(texFile);
-            if (!result.Success) return null;
+            }
+
+            if (!result.Success)
+            {
+                return null;
+            }
 
             var cache = new Dictionary<uint, Ps2Texture>();
             foreach (var tex in result.Textures)
             {
                 if (tex.Pixels != null)
+                {
                     cache.TryAdd(tex.Checksum, tex);
+                }
             }
 
             return cache;
@@ -75,19 +94,30 @@ public static class XbxTextureLoader
     private static void ParseTexIntoCache(string texFile,
         Dictionary<uint, Ps2Texture> cache, HashSet<string> parsedFiles)
     {
-        if (!parsedFiles.Add(texFile)) return;
+        if (!parsedFiles.Add(texFile))
+        {
+            return;
+        }
 
         try
         {
             var result = XbxTexFile.Parse(texFile);
             if (!result.Success)
+            {
                 result = ThawTexFile.Parse(texFile); // Try THAW 0xABADD00D format
-            if (!result.Success) return;
+            }
+
+            if (!result.Success)
+            {
+                return;
+            }
 
             foreach (var tex in result.Textures)
             {
                 if (tex.Pixels != null)
+                {
                     cache.TryAdd(tex.Checksum, tex);
+                }
             }
         }
         catch
@@ -99,7 +129,9 @@ public static class XbxTextureLoader
     private static List<string> GetTexFiles(string path)
     {
         if (File.Exists(path))
+        {
             return [path];
+        }
 
         if (Directory.Exists(path))
         {

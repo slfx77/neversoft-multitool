@@ -49,9 +49,16 @@ public sealed class GbcThps3AudioCatalog
     {
         token.ThrowIfCancellationRequested();
         if (rom.Length != SupportedRomBytes)
+        {
             throw new InvalidDataException("Unverified THPS3 GBC audio cartridge");
+        }
+
         var bytes = rom.ToArray();
-        if (Hash(bytes) != SupportedSha256) throw new InvalidDataException("Unverified THPS3 GBC audio cartridge");
+        if (Hash(bytes) != SupportedSha256)
+        {
+            throw new InvalidDataException("Unverified THPS3 GBC audio cartridge");
+        }
+
         GbcCartridgeHeader.Read(bytes);
         var selectors = new GameSelector[GameSelectorCount];
         for (var index = 0; index < selectors.Length; index++)
@@ -59,7 +66,11 @@ public sealed class GbcThps3AudioCatalog
             token.ThrowIfCancellationRequested();
             var at = 0x2140 + index * 2;
             var flags = bytes[at];
-            if ((flags & ~0x83) != 0) throw new InvalidDataException("Unknown THPS3 audio selector flags");
+            if ((flags & ~0x83) != 0)
+            {
+                throw new InvalidDataException("Unknown THPS3 audio selector flags");
+            }
+
             selectors[index] = new GameSelector(index, Source(bytes, 0, at, 2), flags, bytes[at + 1],
                 (flags & 1) != 0 ? 0xC974 : 0xC975, true, (flags & 1) == 0,
                 (flags & 0x80) != 0 ? 0x3D : 0x3F, (byte)((flags & 0x80) | ((flags >> 1) & 1)),
@@ -76,14 +87,20 @@ public sealed class GbcThps3AudioCatalog
             var pointer = BinaryPrimitives.ReadUInt16LittleEndian(raw[1..]);
             var blocks = BinaryPrimitives.ReadUInt16LittleEndian(raw[3..]);
             if (raw[0] > 1 || blocks is < 1 or > 1024 || raw[5] is not (0x3D or 0x3E))
+            {
                 throw new InvalidDataException("Invalid THPS3 wave descriptor");
+            }
+
             streams[index] = new WaveStream(index, descriptor, raw[0],
                 Source(bytes, raw[5], pointer, blocks * WaveBlockBytes),
                 blocks, blocks * 32, Array.Empty<Overlap>(), StreamExtentPolicy);
         }
 
         if (streams.Where(stream => stream.Source.Bank == 0x3D).Min(stream => stream.Source.Address) != 0x54EE)
+        {
             throw new InvalidDataException("THPS3 stream table no longer ends at its first referenced payload");
+        }
+
         for (var index = 0; index < streams.Length; index++)
         {
             var item = streams[index];
@@ -121,7 +138,11 @@ public sealed class GbcThps3AudioCatalog
     public byte[] ReadSequenceDescriptor(int bank, int index)
     {
         var driver = GetDriver(bank);
-        if ((uint)index >= driver.Sequences.Count) throw new ArgumentOutOfRangeException(nameof(index));
+        if ((uint)index >= driver.Sequences.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         return Copy(driver.Sequences[index].Source);
     }
 
@@ -151,7 +172,11 @@ public sealed class GbcThps3AudioCatalog
     public SourceBlock GetBlock(int streamIndex, int blockIndex)
     {
         var stream = GetStream(streamIndex);
-        if ((uint)blockIndex >= stream.Blocks) throw new ArgumentOutOfRangeException(nameof(blockIndex));
+        if ((uint)blockIndex >= stream.Blocks)
+        {
+            throw new ArgumentOutOfRangeException(nameof(blockIndex));
+        }
+
         return new SourceBlock(streamIndex, blockIndex, Source(_rom, stream.Source.Bank,
             stream.Source.Address + blockIndex * WaveBlockBytes, WaveBlockBytes));
     }
@@ -176,7 +201,9 @@ public sealed class GbcThps3AudioCatalog
             var displacement = pointer - stream.Source.Address;
             if (stream.Source.Bank == bank && displacement >= 0 && displacement < stream.Source.Bytes
                 && displacement % WaveBlockBytes == 0 && remaining == stream.Blocks - displacement / WaveBlockBytes)
+            {
                 return GetBlock(stream.Index, displacement / WaveBlockBytes);
+            }
         }
 
         throw new InvalidDataException("Native wave pointer/count does not resolve within a verified stream");
@@ -211,12 +238,19 @@ public sealed class GbcThps3AudioCatalog
             var range = Source(rom, bank, first + index * 14, 14);
             var raw = rom.AsSpan(range.RomOffset, range.Bytes);
             var mask = raw[1];
-            if ((mask & 0xF0) != 0) throw new InvalidDataException("Unknown THPS3 sequence channel mask");
+            if ((mask & 0xF0) != 0)
+            {
+                throw new InvalidDataException("Unknown THPS3 sequence channel mask");
+            }
+
             var channels = new Channel[4];
             var cursor = 2;
             for (var channel = 0; channel < channels.Length; channel++)
             {
-                if ((mask & (1 << channel)) == 0) channels[channel] = new Channel(channel, false, null, null);
+                if ((mask & (1 << channel)) == 0)
+                {
+                    channels[channel] = new Channel(channel, false, null, null);
+                }
                 else
                 {
                     var pointer = BinaryPrimitives.ReadUInt16LittleEndian(raw[cursor..]);
@@ -250,7 +284,11 @@ public sealed class GbcThps3AudioCatalog
             var raw = rom.AsSpan(range.RomOffset, range.Bytes);
             var pointer = BinaryPrimitives.ReadUInt16LittleEndian(raw[1..]);
             Source(rom, bank, pointer, 1);
-            if (raw[3] is not (2 or 3)) throw new InvalidDataException("Unknown THPS3 secondary effect channel");
+            if (raw[3] is not (2 or 3))
+            {
+                throw new InvalidDataException("Unknown THPS3 secondary effect channel");
+            }
+
             secondary[index] = new SecondaryEffect(bank == 0x3D ? 31 : index, range, raw[0], pointer, raw[3],
                 raw[3] == 2 ? "pulse2" : "noise", SecondaryExtentPolicy);
         }
@@ -265,7 +303,10 @@ public sealed class GbcThps3AudioCatalog
         var limit = bank == 0 ? 0x4000 : 0x8000;
         if (bank is < 0 or >= 64 || address < (bank == 0 ? 0 : 0x4000)
                                  || address > limit || bytes < 0 || bytes > limit - address)
+        {
             throw new InvalidDataException("THPS3 audio source range leaves its ROM bank");
+        }
+
         var offset = bank == 0 ? address : bank * 0x4000 + address - 0x4000;
         return new SourceRange(bank, address, offset, bytes, Hash(rom.AsSpan(offset, bytes)));
     }

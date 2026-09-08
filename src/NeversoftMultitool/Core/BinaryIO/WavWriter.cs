@@ -13,12 +13,21 @@ public static class WavWriter
         ArgumentOutOfRangeException.ThrowIfNegative(sampleFrames);
         var blockAlign = (long)channels * sizeof(short);
         if (blockAlign > ushort.MaxValue)
+        {
             throw new ArgumentOutOfRangeException(nameof(channels), "PCM format exceeds WAV header field limits.");
+        }
+
         var byteRate = sampleRate * blockAlign;
         if (byteRate > uint.MaxValue)
+        {
             throw new ArgumentOutOfRangeException(nameof(channels), "PCM format exceeds WAV header field limits.");
+        }
+
         if (sampleFrames > (uint.MaxValue - 36L) / blockAlign)
+        {
             throw new ArgumentOutOfRangeException(nameof(sampleFrames), "PCM payload exceeds the WAV RIFF size limit.");
+        }
+
         var dataBytes = sampleFrames * blockAlign;
         using var writer = new BinaryWriter(destination, Encoding.UTF8, true);
         writer.Write("RIFF"u8);
@@ -112,7 +121,9 @@ public static class WavWriter
 
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         using var stream = File.Create(outputPath);
         using var writer = new BinaryWriter(stream);
@@ -141,7 +152,9 @@ public static class WavWriter
         writer.Write(byteData);
 
         if (loop is not { } wavLoop)
+        {
             return;
+        }
 
         // RIFF smpl uses an inclusive loop end. A play count of zero means
         // infinite playback, which is also the only N64 ALADPCM loop form the

@@ -34,14 +34,18 @@ internal static class PspCutAnimationCatalog
         {
             if (!PspCutSkinRigResolver.TryRead(backend, out var skinRigs)
                 || skinRigs == null || skinRigs.Bindings.Count == 0)
+            {
                 return false;
+            }
 
             var cifEntries = backend.Entries.Where(static entry =>
                 entry.Name.EndsWith(".cif2", StringComparison.OrdinalIgnoreCase)).ToArray();
             if (cifEntries.Length != 1
                 || backend.Entries.Any(static entry =>
                     entry.Name.EndsWith(".cif", StringComparison.OrdinalIgnoreCase)))
+            {
                 return false;
+            }
 
             var cif = QbStructBuffer.Parse(ReadExact(backend, cifEntries[0]));
             if (!TryField(cif, FieldVersion, out var version) || version.Value is not (2 or 3)
@@ -53,7 +57,9 @@ internal static class PspCutAnimationCatalog
                                                               || !TryField(cif, FieldDuration, out var durationField)
                                                               || durationField.Value is not float duration ||
                                                               !float.IsFinite(duration) || duration < 0)
+            {
                 return false;
+            }
 
             // Include external/non-skinned declarations in the collision guard:
             // an unsupported object must not donate its clip to a supported one.
@@ -64,14 +70,19 @@ internal static class PspCutAnimationCatalog
                     || !TryField(fields, FieldObjectName, out var field)
                     || !field.IsNameValue || field.Value is not uint key
                     || key == 0 || !objectKeys.Add(key))
+                {
                     return false;
+                }
             }
 
             var cameraEntries = backend.Entries.Where(static entry =>
                     entry.Name.EndsWith(".cam", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(static entry => entry.Crc).ToArray();
             if (cameraEntries.Length == 0)
+            {
                 return false;
+            }
+
             var segments = new List<Segment>(cameraEntries.Length);
             for (var index = 0; index < cameraEntries.Length; index++)
             {
@@ -79,18 +90,30 @@ internal static class PspCutAnimationCatalog
                 // key once per transition; count alone cannot prove this domain.
                 var entry = cameraEntries[index];
                 if (entry.Crc != (uint)index)
+                {
                     return false;
+                }
+
                 var data = ReadExact(backend, entry);
                 if (data.Length < 28 || BitConverter.ToUInt32(data, 0) != 1)
+                {
                     return false;
+                }
+
                 var camera = SkaFile.ParseLegacyExact(data);
                 if (!camera.IsCameraData || !camera.IsPlatformFormat
                                          || camera.BoneTracks.Length != 1 || !float.IsFinite(camera.Duration)
                                          || camera.Duration < 0)
+                {
                     return false;
+                }
+
                 var track = camera.BoneTracks[0];
                 if (track.RotationKeys.Length == 0 || track.TranslationKeys.Length == 0)
+                {
                     return false;
+                }
+
                 ValidateTimes(track.RotationKeys.Select(static key => key.Time));
                 ValidateTimes(track.TranslationKeys.Select(static key => key.Time));
                 var start = Math.Min(track.RotationKeys[0].Time, track.TranslationKeys[0].Time);
@@ -98,12 +121,17 @@ internal static class PspCutAnimationCatalog
                 if (start < 0 || end < start || !SameEndpoint(end, camera.Duration)
                     || (end > duration && !SameEndpoint(end, duration))
                     || (index > 0 && start <= segments[^1].EndTime))
+                {
                     return false;
+                }
+
                 segments.Add(new Segment(index, start, end));
             }
 
             if (!SameEndpoint(segments[^1].EndTime, duration))
+            {
                 return false;
+            }
 
             var skas = backend.Entries.Where(static entry =>
                     entry.Name.EndsWith(".ska", StringComparison.OrdinalIgnoreCase))
@@ -111,23 +139,31 @@ internal static class PspCutAnimationCatalog
                 .ToDictionary(static group => group.Key, static group => group.ToArray());
             var claims = new Dictionary<uint, int>();
             foreach (var key in skas.Keys)
-            foreach (var segment in segments)
+            {
+                foreach (var segment in segments)
             {
                 // Bound the cross-product by physical TOC entries, not by a
                 // possibly much larger number of unreferenced CIF objects.
                 var objectKey = unchecked(key - 10u * (uint)segment.Index);
                 if (objectKeys.Contains(objectKey))
-                    claims[key] = claims.GetValueOrDefault(key) + 1;
+                    {
+                        claims[key] = claims.GetValueOrDefault(key) + 1;
+                    }
+                }
             }
 
             var clips = new List<Clip>();
             foreach (var owner in skinRigs.Bindings)
-            foreach (var segment in segments)
+            {
+                foreach (var segment in segments)
             {
                 var key = AnimationKey(owner.SkinNameChecksum, segment.Index);
                 if (skas.TryGetValue(key, out var entries) && entries.Length == 1
                                                            && claims[key] == 1)
-                    clips.Add(new Clip(owner, segment, entries[0]));
+                    {
+                        clips.Add(new Clip(owner, segment, entries[0]));
+                    }
+                }
             }
 
             map = new Map(skinRigs, segments.AsReadOnly(), clips.AsReadOnly());
@@ -145,7 +181,10 @@ internal static class PspCutAnimationCatalog
         ArchiveAssetSource source, int? boneCount, CancellationToken cancellationToken)
     {
         if (!PspCutObjectMotionCatalog.TryRead(source.Backend, out var motion) || motion == null)
+        {
             return [];
+        }
+
         var map = motion.AnimationCatalog;
         var results = new List<AnimationProbe>();
         foreach (var clip in map.Clips)
@@ -153,11 +192,17 @@ internal static class PspCutAnimationCatalog
             cancellationToken.ThrowIfCancellationRequested();
             if (!MatchesSkin(source, clip.Owner)
                 || !PspCutAnimationImport.TryGetPlacement(motion, clip, out _, out _))
+            {
                 continue;
+            }
+
             var clipSource = new ArchiveAssetSource(source.Backend, clip.Entry);
             var probe = SkaFile.TryProbe(clipSource.ReadBytes());
             if (probe == null)
+            {
                 continue;
+            }
+
             results.Add(new AnimationProbe(clipSource,
                 $"Segment {clip.Segment.Index:D2} ({clip.Entry.Name})",
                 clip.Segment.EndTime - clip.Segment.StartTime,
@@ -189,13 +234,19 @@ internal static class PspCutAnimationCatalog
     internal static SkaAnimation DecodeGlobal(Map map, Clip clip, int boneCount)
     {
         if (!map.Clips.Any(candidate => ReferenceEquals(candidate, clip)))
+        {
             throw new InvalidDataException("PSP clip does not belong to the selected CUT catalog.");
+        }
+
         var backend = map.SkinRigs.SourceBackend;
         var source = new ArchiveAssetSource(backend, clip.Entry);
         var data = source.ReadBytes();
         if (data.Length < 28 || BitConverter.ToUInt32(data, 0) != 1
                              || BitConverter.ToUInt32(data, 4) is not (0x06919000u or 0x06919100u))
+        {
             throw new InvalidDataException("Unsupported Remix CUT animation profile.");
+        }
+
         var table = SkaArchiveCompressionTableResolver.TryResolve(source)
                     ?? throw new InvalidDataException("Remix animation compression tables are missing.");
         // These exact scalar profiles already enforce every allocation/count,
@@ -203,7 +254,10 @@ internal static class PspCutAnimationCatalog
         var animation = SkaFile.Parse(data, table);
         if (animation.BoneTracks.Length != boneCount || animation.CustomKeys.Length != 0
                                                      || !SameEndpoint(animation.Duration, clip.Segment.EndTime))
+        {
             throw new InvalidDataException("Remix clip does not match its authored rig/segment.");
+        }
+
         return animation;
     }
 
@@ -211,23 +265,40 @@ internal static class PspCutAnimationCatalog
     {
         if (!float.IsFinite(segment.StartTime) || !float.IsFinite(segment.EndTime)
                                                || segment.StartTime < 0 || segment.EndTime < segment.StartTime)
+        {
             throw new InvalidDataException("Invalid PSP animation time window.");
+        }
+
         if (animation.CustomKeys.Length != 0)
+        {
             throw new InvalidDataException("PSP local-segment export does not discard custom animation events.");
+        }
+
         var tracks = new SkaBoneTrack[animation.BoneTracks.Length];
         for (var index = 0; index < tracks.Length; index++)
         {
             var track = animation.BoneTracks[index];
             if (track.TranslationKeys.Length == 0)
+            {
                 throw new InvalidDataException("Remix CUT profiles require a nonempty T stream for every bone.");
+            }
+
             ValidateTimes(track.RotationKeys.Select(static key => key.Time));
             ValidateTimes(track.TranslationKeys.Select(static key => key.Time));
             foreach (var key in track.RotationKeys)
+            {
                 _ = Normalize(key.Rotation);
+            }
+
             foreach (var key in track.TranslationKeys)
+            {
                 if (!float.IsFinite(key.Translation.X) || !float.IsFinite(key.Translation.Y)
                                                        || !float.IsFinite(key.Translation.Z))
+                {
                     throw new InvalidDataException("Invalid PSP translation.");
+                }
+            }
+
             var qTimes = WindowTimes(track.RotationKeys.Select(static key => key.Time), segment);
             var tTimes = WindowTimes(track.TranslationKeys.Select(static key => key.Time), segment);
             tracks[index] = new SkaBoneTrack
@@ -259,10 +330,17 @@ internal static class PspCutAnimationCatalog
 
     internal static Quaternion SampleRotation(SkaRotationKey[] keys, float time)
     {
-        if (keys.Length == 0) return Quaternion.Identity;
+        if (keys.Length == 0)
+        {
+            return Quaternion.Identity;
+        }
+
         var next = NextKey(keys, time, static key => key.Time);
         if (next <= 0)
+        {
             return Normalize(next == 0 ? keys[0].Rotation : keys[^1].Rotation);
+        }
+
         var previous = keys[next - 1];
         var current = keys[next];
         // Interior samples in the raw and cached PSP evaluators use shortest-path
@@ -280,7 +358,11 @@ internal static class PspCutAnimationCatalog
     internal static Vector3 SampleTranslation(SkaTranslationKey[] keys, float time)
     {
         var next = NextKey(keys, time, static key => key.Time);
-        if (next <= 0) return next == 0 ? keys[0].Translation : keys[^1].Translation;
+        if (next <= 0)
+        {
+            return next == 0 ? keys[0].Translation : keys[^1].Translation;
+        }
+
         var previous = keys[next - 1];
         var current = keys[next];
         return Vector3.Lerp(previous.Translation, current.Translation,
@@ -291,7 +373,10 @@ internal static class PspCutAnimationCatalog
     {
         var length = value.LengthSquared();
         if (!float.IsFinite(length) || length <= 0)
+        {
             throw new InvalidDataException("Invalid PSP quaternion.");
+        }
+
         return Quaternion.Normalize(value);
     }
 
@@ -302,8 +387,14 @@ internal static class PspCutAnimationCatalog
         while (low < high)
         {
             var middle = low + (high - low) / 2;
-            if (getTime(keys[middle]) < time) low = middle + 1;
-            else high = middle;
+            if (getTime(keys[middle]) < time)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
         }
 
         return low == keys.Length ? -1 : low;
@@ -315,7 +406,10 @@ internal static class PspCutAnimationCatalog
         foreach (var time in times)
         {
             if (!float.IsFinite(time) || time < 0 || time <= previous)
+            {
                 throw new InvalidDataException("PSP keys must have finite, strictly increasing times.");
+            }
+
             previous = time;
         }
     }
@@ -336,7 +430,10 @@ internal static class PspCutAnimationCatalog
     {
         var data = backend.ReadEntryBytes(entry);
         if (data.LongLength != entry.Size)
+        {
             throw new InvalidDataException("Truncated PSP CUT member.");
+        }
+
         return data;
     }
 

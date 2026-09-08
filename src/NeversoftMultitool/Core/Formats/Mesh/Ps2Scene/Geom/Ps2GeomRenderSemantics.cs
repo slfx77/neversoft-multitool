@@ -23,7 +23,9 @@ internal static class Ps2GeomRenderSemantics
     internal static float ComputeWorldzoneMaterialDepthBias(Ps2GeomLeaf leaf, string alphaMode, int passIndex = 0)
     {
         if (leaf.IsBillboard)
+        {
             return 0f;
+        }
 
         var modeBias = alphaMode switch
         {
@@ -37,7 +39,9 @@ internal static class Ps2GeomRenderSemantics
             _ => passIndex > 0 ? WorldzoneOpaqueOverlayDepthBias * passIndex : 0f
         };
         if (modeBias <= 0f)
+        {
             return 0f;
+        }
 
         var groupBias = leaf.GroupChecksum is > 0u and <= 0xFFu
             ? leaf.GroupChecksum * WorldzoneRenderGroupSpacing
@@ -74,21 +78,29 @@ internal static class Ps2GeomRenderSemantics
         var isOpaqueEquivalent = alphaBlend is 0x00 or 0x0A or 0x1A;
 
         if (isAdditive || isSubtractive || isStandardBlend)
+        {
             return "BLEND";
+        }
 
         if (isFixedStandardBlend)
         {
             if (fixValue < FixBlendOpaqueThreshold)
+            {
                 return "BLEND";
+            }
 
             return alphaTestMask ? "MASK" : "OPAQUE";
         }
 
         if (UsesDestinationAlphaBlend(alphaBlend))
+        {
             return alphaTestMask ? "MASK" : "OPAQUE";
+        }
 
         if (alphaTestMask)
+        {
             return "MASK";
+        }
 
         return isOpaqueEquivalent ? "OPAQUE" : "BLEND";
     }
@@ -96,15 +108,26 @@ internal static class Ps2GeomRenderSemantics
     internal static uint GetWorldzoneRenderOrderKey(Ps2GeomLeaf leaf)
     {
         if (leaf.GroupChecksum is > 0 and <= 0xFF)
+        {
             return leaf.GroupChecksum;
+        }
 
         var alphaBlend = (byte)(leaf.DmaAlpha1 & 0xFF);
         if (alphaBlend is 0x0A or 0x1A or 0x00)
+        {
             return 0x0100;
+        }
+
         if (IsStandardSourceAlphaBlend(alphaBlend))
+        {
             return 0x0200;
+        }
+
         if (UsesDestinationAlphaBlend(alphaBlend))
+        {
             return 0x0300;
+        }
+
         return 0x0400;
     }
 
@@ -126,10 +149,14 @@ internal static class Ps2GeomRenderSemantics
     {
         var name = QbKeyTable.TryResolve(leaf.Checksum);
         if (name == null)
+        {
             return Ps2GeomRenderLayer.Base;
+        }
 
         if (name.Contains("nightoff", StringComparison.OrdinalIgnoreCase))
+        {
             return Ps2GeomRenderLayer.DayOverlay;
+        }
 
         return name.Contains("nighton", StringComparison.OrdinalIgnoreCase)
             ? Ps2GeomRenderLayer.NightOverlay
@@ -155,9 +182,15 @@ internal static class Ps2GeomRenderSemantics
             if (group != null)
             {
                 if (group.Contains("nighton", StringComparison.OrdinalIgnoreCase))
+                {
                     return Ps2GeomRenderLayer.NightOverlay;
+                }
+
                 if (group.Contains("nightoff", StringComparison.OrdinalIgnoreCase))
+                {
                     return Ps2GeomRenderLayer.DayOverlay;
+                }
+
                 return Ps2GeomRenderLayer.Base;
             }
         }
@@ -179,9 +212,15 @@ internal static class Ps2GeomRenderSemantics
         var cField = (alphaBlend >> 4) & 0x03;
         var dField = (alphaBlend >> 6) & 0x03;
         if (aField == 0 && bField == 2 && dField == 1 && cField is 0 or 2)
+        {
             return "additive";
+        }
+
         if (aField == 2 && bField == 0 && dField == 1 && cField is 0 or 2)
+        {
             return "subtractive";
+        }
+
         return "none";
     }
 
@@ -231,10 +270,14 @@ internal static class Ps2GeomRenderSemantics
         invertMask = false;
 
         if (cField != 1)
+        {
             return false;
+        }
 
         if (aField == 0 && bField == 1 && dField == 1)
+        {
             return true;
+        }
 
         if (aField == 1 && bField == 0 && dField == 0)
         {
@@ -249,11 +292,15 @@ internal static class Ps2GeomRenderSemantics
     {
         var ateEnabled = (test & 0x1UL) != 0;
         if (!ateEnabled)
+        {
             return false;
+        }
 
         var atst = (int)((test >> 1) & 0x7);
         if (atst == 1) // ATST_ALWAYS is a pass-through.
+        {
             return false;
+        }
 
         // GEQUAL vs AREF=0 always passes — THUG mesh.cpp:402 programs
         // ATE=1/AGEQUAL/AREF unconditionally for every material, so this
@@ -262,7 +309,9 @@ internal static class Ps2GeomRenderSemantics
         // chrome envmap stripe).
         var arefValue = (int)((test >> 4) & 0xFF);
         if (atst == 5 && arefValue == 0)
+        {
             return false;
+        }
 
         var afail = (int)((test >> 12) & 0x3);
         return afail is 0 or 2;
@@ -278,7 +327,9 @@ internal static class Ps2GeomRenderSemantics
     internal static bool HasDeliberateAlphaTestCutoff(ulong test)
     {
         if (!UsesAlphaTestMask(test))
+        {
             return false;
+        }
 
         var atst = (int)((test >> 1) & 0x7);
         var aref = (int)((test >> 4) & 0xFF);
@@ -295,7 +346,9 @@ internal static class Ps2GeomRenderSemantics
         var aref = (int)((test >> 4) & 0xFF);
         var atst = (int)((test >> 1) & 0x7);
         if (atst == 6) // ATST_GREATER is exclusive: pass when alpha > AREF.
+        {
             aref = Math.Min(255, aref + 1);
+        }
 
         // Two-domain rule: exported PNG alpha is rescaled ×255/128 (GS 128 =
         // opaque), so the cutoff must live in the same domain — AREF/128, not

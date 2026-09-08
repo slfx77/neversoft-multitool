@@ -84,7 +84,9 @@ public static class WgtCommand
             try
             {
                 if (!TryGetPlatform(file, out var platform))
+                {
                     throw new InvalidDataException("Unsupported WGT platform suffix");
+                }
 
                 var document = CutsceneWeightMapFile.Parse(File.ReadAllBytes(file), platform);
                 var outputPath = GetOutputPath(input, file, output);
@@ -120,9 +122,14 @@ public static class WgtCommand
     private static string[] FindFiles(string input)
     {
         if (File.Exists(input))
+        {
             return IsSupportedFile(input) ? [input] : [];
+        }
+
         if (!Directory.Exists(input))
+        {
             return [];
+        }
 
         return Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories)
             .Where(IsSupportedFile)

@@ -62,8 +62,8 @@ public sealed class MeshModelParser : IModelParser
                 request.Source,
                 request.FileName,
                 request.SourceKind,
-                request.CancellationToken,
-                request.WorldzoneScale);
+                request.WorldzoneScale,
+                request.CancellationToken);
             request.CancellationToken.ThrowIfCancellationRequested();
         }
 
@@ -100,7 +100,10 @@ public sealed class MeshModelParser : IModelParser
                 binding.RenderableTriangleCount);
             var added = NgcCollisionGeometryWriter.Populate(ngcDocument, collision, binding);
             if (added <= 0)
+            {
                 throw new InvalidDataException("GameCube collision contains no renderable triangles");
+            }
+
             ngcDocument.NativeMetadata.Add(new CollisionRenderMetadata(collision.Objects.Length));
             ngcDocument.NativeMetadata.Add(new NgcCollisionRenderMetadata(
                 companionName,
@@ -157,7 +160,9 @@ public sealed class MeshModelParser : IModelParser
     {
         var ddmPath = request.Source.FileSystemPath;
         if (ddmPath == null)
+        {
             return ParseDdm(request);
+        }
 
         var companionPsx = MeshCompanionResolver.ResolveCompanionPath(
             request.Source,
@@ -165,7 +170,9 @@ public sealed class MeshModelParser : IModelParser
             ".psx",
             request.PsxPath);
         if (companionPsx == null)
+        {
             return ParseDdm(request);
+        }
 
         var objectsDdm = request.Source.TryResolveCompanionPath(request.OutputStem + "_o.ddm");
         var objectsPsx = objectsDdm != null
@@ -191,7 +198,10 @@ public sealed class MeshModelParser : IModelParser
             request.Source, request.OutputStem);
         var objectSky = DdmSkyClassifier.Classify(objectDdm, trigger);
         if (PsxSkyDomeClassifier.FindSkyColor(trigger) is { } skyColor)
+        {
             document.NativeMetadata.Add(new PsxSkyBackdropMetadata(skyColor));
+        }
+
         DdmGeometryWriter.PopulateDdmPlacedLevel(
             document,
             levelDdm,
@@ -279,7 +289,9 @@ public sealed class MeshModelParser : IModelParser
         }
 
         if (!NdsModelCompanions.TryReadSetIds(request.Source, out var idA, out _))
+        {
             throw new InvalidOperationException("The entry does not name a DS model set");
+        }
 
         var container = archive.Backend.FileSystem;
         var textures = NdsTextureLookup.Build(container, request.CancellationToken);
@@ -346,13 +358,17 @@ public sealed class MeshModelParser : IModelParser
     {
         var wanted = request.NdsAnimationIndices;
         if (!request.IncludeAllNdsAnimations && (wanted == null || wanted.Count == 0))
+        {
             return [];
+        }
 
         var picked = new List<(string, NdsAnimationFile)>();
         foreach (var (index, clip) in NdsModelCompanions.ReadClips(request.Source))
         {
             if (request.IncludeAllNdsAnimations || wanted!.Contains(index))
+            {
                 picked.Add(($"anim_{index}", clip));
+            }
         }
 
         return picked;
@@ -374,14 +390,19 @@ public sealed class MeshModelParser : IModelParser
                       "must stay beside the ROM they were carved from");
         var trueRecord = GbaLevelCarver.FindRecordOffset(rom, record);
         if (trueRecord < 0)
+        {
             throw new InvalidOperationException("The level record does not belong to the companion ROM");
+        }
 
         var levelName = request.OutputStem;
         var location = "";
         foreach (var carved in GbaLevelCarver.ListLevels(rom))
         {
             if (!carved.EntryName.EndsWith(Path.GetFileName(request.FileName), StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             levelName = carved.Name;
             location = carved.Location;
             break;
@@ -409,11 +430,19 @@ public sealed class MeshModelParser : IModelParser
         // roster record, THPS3's 0x14 rider-directory record, and THPS4's 8-byte
         // model-directory record.
         if (record.Length == GbaThps3RiderModel.DirectoryRecordSize)
+        {
             return ParseGbaThps3Rider(request, record, rom);
+        }
+
         if (record.Length == GbaThps4RiderModel.DirectoryRecordSize)
+        {
             return ParseGbaThps4Model(request, record, rom);
+        }
+
         if (record.Length == GbaS3dModel.HeaderSize)
+        {
             return ParseGbaS3dModel(request, record, rom);
+        }
 
         var model = GbaSkaterModel.TryLocate(rom)
                     ?? throw new InvalidOperationException("The companion ROM does not carry the skater model");
@@ -421,7 +450,10 @@ public sealed class MeshModelParser : IModelParser
         var at = rom.AsSpan().IndexOf(record);
         if (at < model.CharacterTableOffset || (at - model.CharacterTableOffset) % 0x4C != 0
                                             || (at - model.CharacterTableOffset) / 0x4C >= model.CharacterCount)
+        {
             throw new InvalidOperationException("The character record does not belong to the companion ROM");
+        }
+
         var characterIndex = (at - model.CharacterTableOffset) / 0x4C;
         var name = GbaSkaterModel.TryGetCharacterName(rom, model, characterIndex) ?? request.OutputStem;
 
@@ -435,7 +467,10 @@ public sealed class MeshModelParser : IModelParser
         // export several files.
         var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;
         if (clip < 0 || !GbaAnimatedModelWriter.TryPopulate(document, native, clip))
+        {
             GbaModelGeometryWriter.Populate(document, native);
+        }
+
         return document;
     }
 
@@ -448,7 +483,9 @@ public sealed class MeshModelParser : IModelParser
         var model = GbaThps3RiderModel.TryLocate(rom)
                     ?? throw new InvalidOperationException("The companion ROM does not carry the THPS3 rider");
         if (!rom.AsSpan(model.DirectoryOffset, GbaThps3RiderModel.DirectoryRecordSize).SequenceEqual(record))
+        {
             throw new InvalidOperationException("The rider record does not belong to the companion ROM");
+        }
 
         var native = new GbaThps3RiderNativeSource(record, rom);
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.GbaModel, native);
@@ -457,7 +494,10 @@ public sealed class MeshModelParser : IModelParser
         // and a request naming no exportable clip is the plain static export.
         var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;
         if (clip < 0 || !GbaThps3RiderAnimatedWriter.TryPopulate(document, native, clip))
+        {
             GbaThps3RiderGeometryWriter.Populate(document, native);
+        }
+
         return document;
     }
 
@@ -473,7 +513,10 @@ public sealed class MeshModelParser : IModelParser
 
         var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;
         if (clip < 0 || !GbaThps4RiderAnimatedWriter.TryPopulate(document, native, clip))
+        {
             GbaThps4RiderGeometryWriter.Populate(document, native);
+        }
+
         return document;
     }
 
@@ -489,14 +532,20 @@ public sealed class MeshModelParser : IModelParser
 
         var clip = request.GbaAnimationIndices is { Count: > 0 } selection ? selection[0] : -1;
         if (clip < 0 || !GbaS3dAnimatedWriter.TryPopulate(document, native, clip))
+        {
             GbaS3dGeometryWriter.Populate(document, native);
+        }
+
         return document;
     }
 
     private static ModelDocument ParsePsx(MeshImportRequest request)
     {
         if (request.NgageStartupSelection != null && !request.IncludeLevelObjects)
+        {
             throw new ArgumentException("Explicit N-Gage startup selection requires level-object composition");
+        }
+
         var psxData = request.Source.ReadBytes();
         // Banks bake pulses like every region (the engine ticks the obj
         // region every frame — see PsxSurfaceAnimationReader).
@@ -574,9 +623,11 @@ public sealed class MeshModelParser : IModelParser
 
         if (request.IncludeLevelObjects
             && !PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(psxFile))
+        {
             PopulatePsxLevelObjectCompanion(
                 document, request, geometryContext, psxFile,
                 visibility.HiddenObjectIndices);
+        }
 
         if (request.PsxAnimationOptions is { } animationOptions
             && document.Skeletons.Count > 0)
@@ -648,7 +699,9 @@ public sealed class MeshModelParser : IModelParser
         }
         else if (!MeshCompanionResolver.TryResolvePsxLevelCompanions(
                      request.Source, request.FileName, out companions))
+        {
             return;
+        }
 
         try
         {
@@ -663,7 +716,9 @@ public sealed class MeshModelParser : IModelParser
             // below — a domeless region (skny_2's SkNY_O2 bank carries no
             // background object) still has its authored night-blue clear.
             if (PsxSkyDomeClassifier.FindSkyColor(trg) is { } backdropColor)
+            {
                 document.NativeMetadata.Add(new PsxSkyBackdropMetadata(backdropColor));
+            }
 
             // Terrain query over the level's own render geometry (the surface the
             // engine ray-casts) so grounded POWERUP pickups reseat onto the floor.
@@ -783,14 +838,18 @@ public sealed class MeshModelParser : IModelParser
             request.CancellationToken.ThrowIfCancellationRequested();
             var bank = PsxMeshFile.Parse(resolution.BankBytes);
             if (bank == null || PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(bank))
+            {
                 return;
+            }
 
             request.CancellationToken.ThrowIfCancellationRequested();
             var sky = PsxSkyDomeClassifier.ClassifyExplicitRegistrationsOnly(
                 bank,
                 resolution.Trigger);
             if (sky == null || sky.ObjectIndices.Count == 0)
+            {
                 return;
+            }
 
             var anchor = sky.AnchorNodePosition != null
                 ? PsxLevelObjectPlacementResolver.CreateNodeTranslation(
@@ -875,7 +934,9 @@ public sealed class MeshModelParser : IModelParser
             var resolved = PsxPlacedTrafficResolver.Resolve(
                 request.Source, trg, levelTranslationDivisor);
             if (resolved.Count == 0)
+            {
                 return;
+            }
 
             var assetHash = QbKey.QbKey.Hash(levelStem.ToUpperInvariant());
             var scripted = resolved
@@ -908,7 +969,9 @@ public sealed class MeshModelParser : IModelParser
                 .Where(placement => placement.InitiallyCreated || scriptedEnabled)
                 .ToArray();
             if (selectedPlacements.Length == 0)
+            {
                 return;
+            }
 
             var emittedTraffic = false;
             foreach (var sourceGroup in selectedPlacements.GroupBy(static placement => placement.Source))
@@ -922,7 +985,9 @@ public sealed class MeshModelParser : IModelParser
             }
 
             if (emittedTraffic)
+            {
                 ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
+            }
         }
         catch (Exception ex)
         {
@@ -945,7 +1010,9 @@ public sealed class MeshModelParser : IModelParser
         try
         {
             if (placements.Count == 0)
+            {
                 return false;
+            }
 
             MeshChecksumTextureResolver? textureProvider = null;
             try
@@ -975,8 +1042,10 @@ public sealed class MeshModelParser : IModelParser
             {
                 var placement = placements[placementIndex];
                 if (!IsFinite(placement.RootTransform))
+                {
                     throw new InvalidDataException(
                         $"Traffic BADDY {placement.TriggerNodeIndex} has a non-finite root transform.");
+                }
 
                 var instanceName =
                     $"traffic_{sourceStem}_{placement.TriggerNodeIndex:D4}_{placementIndex:D3}";
@@ -1101,7 +1170,9 @@ public sealed class MeshModelParser : IModelParser
         PsxPlacedTrafficSource source)
     {
         if (!source.MeshFile.HasHierarchy)
+        {
             return null;
+        }
 
         try
         {
@@ -1146,7 +1217,9 @@ public sealed class MeshModelParser : IModelParser
         {
             var companionName = companions.BankCompanionName;
             if (request.Source.TryReadCompanion(companionName) is not { } companionBytes)
+            {
                 return;
+            }
 
             // Banks bake colour pulses like every other region: the engine's
             // M3d_RenderSetup ticks M3d_PreprocessPulsingColours for the obj
@@ -1161,12 +1234,16 @@ public sealed class MeshModelParser : IModelParser
             // source, so the raw palette rendered them black (user report).
             var bank = PsxMeshFile.Parse(companionBytes);
             if (bank == null || PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(bank))
+            {
                 return;
+            }
 
             var resolved = PsxLevelObjectPlacementResolver.ResolveDetailed(
                 trg, bank, companions.ApplyTriggerOverlay);
             if (resolved.Placements.Count == 0)
+            {
                 return;
+            }
 
             // "What If?" easter-egg spawns (C_IF_WHAT_IF-guarded PLATFORM
             // nodes, e.g. l2a1's rooftop motorcycle) exist in-game only when
@@ -1177,7 +1254,9 @@ public sealed class MeshModelParser : IModelParser
             var bankPlacements = PsxWhatIfContentGate.Apply(
                 document, request.VisibilityOverrides, assetHash, resolved);
             if (bankPlacements.Count == 0)
+            {
                 return;
+            }
 
             var remainingBank = bankPlacements;
             if (items != null
@@ -1300,10 +1379,14 @@ public sealed class MeshModelParser : IModelParser
     private static bool DrivingAnimationsAreV1Absolute(MeshImportRequest request)
     {
         if (request.PsxAnimationClips is { Count: > 0 } clips)
+        {
             return clips.All(static clip => clip.Animation.AbsoluteWorldTranslations);
+        }
 
         if (request.PsxDecodedAnimations is { Count: > 0 } animations)
+        {
             return animations.All(static entry => entry.Animation.AbsoluteWorldTranslations);
+        }
 
         return false;
     }
@@ -1358,9 +1441,13 @@ public sealed class MeshModelParser : IModelParser
                 ? ThawPs2SkinningTransfer.TryApplyFromBytes(scene, pcBytes, skeleton)
                 : null;
             if (transferred is { SkinnedVertexCount: > 0 })
+            {
                 scene = transferred.Scene;
+            }
             else
+            {
                 skeleton = null;
+            }
         }
 
         var document = ModelDocument.CreateNative(
@@ -1505,7 +1592,9 @@ public sealed class MeshModelParser : IModelParser
     private static Ps2Tex0ChecksumResolver? BuildPs2GeomTex0Resolver(byte[]? companionTexData)
     {
         if (companionTexData == null)
+        {
             return null;
+        }
 
         var vramMap = Ps2VramAllocator.BuildMapping(companionTexData);
         if (vramMap.Count == 0)
@@ -1524,7 +1613,10 @@ public sealed class MeshModelParser : IModelParser
         foreach (var ((_, tbp, cbp), checksum) in vramMap)
         {
             if (ambiguous.Contains((tbp, cbp)))
+            {
                 continue;
+            }
+
             if (byTbpCbp.TryGetValue((tbp, cbp), out var existing))
             {
                 if (existing != checksum)
@@ -1543,7 +1635,10 @@ public sealed class MeshModelParser : IModelParser
         {
             var key = Ps2VramAllocator.DecodeTex0Key(dmaTex0, groupChecksum);
             if (vramMap.TryGetValue(key, out var checksum))
+            {
                 return checksum;
+            }
+
             return byTbpCbp.TryGetValue((key.Tbp, key.Cbp), out var fallback) ? fallback : 0u;
         };
     }
@@ -2095,7 +2190,10 @@ public sealed class MeshModelParser : IModelParser
         cancellationToken.ThrowIfCancellationRequested();
         var sceneName = Path.GetFileName(sceneSource.EntryName);
         if (!sceneName.EndsWith(".geom.ps2", StringComparison.OrdinalIgnoreCase))
+        {
             throw new InvalidDataException("THUG2 PS2 scene has no canonical GEOM suffix");
+        }
+
         var stem = sceneName[..^".geom.ps2".Length];
         var expectedName = stem + ".tex.ps2";
 
@@ -2103,7 +2201,9 @@ public sealed class MeshModelParser : IModelParser
         {
             var directory = Path.GetDirectoryName(Path.GetFullPath(scenePath));
             if (directory == null || !Directory.Exists(directory))
+            {
                 return null;
+            }
 
             string? match = null;
             foreach (var candidate in Directory.EnumerateFiles(directory))
@@ -2116,13 +2216,18 @@ public sealed class MeshModelParser : IModelParser
                 }
 
                 if (match != null)
+                {
                     throw new InvalidDataException(
                         $"Ambiguous same-owner THUG2 PS2 texture companion: {expectedName}");
+                }
+
                 match = candidate;
             }
 
             if (match == null)
+            {
                 return null;
+            }
 
             var bytes = File.ReadAllBytes(match);
             cancellationToken.ThrowIfCancellationRequested();
@@ -2130,7 +2235,9 @@ public sealed class MeshModelParser : IModelParser
         }
 
         if (sceneSource is not ArchiveAssetSource archive)
+        {
             return null;
+        }
 
         var selectedDirectory = ArchiveEntryDirectory(archive.Entry);
         ArchiveEntry? archiveMatch = null;
@@ -2146,13 +2253,18 @@ public sealed class MeshModelParser : IModelParser
             }
 
             if (archiveMatch != null)
+            {
                 throw new InvalidDataException(
                     $"Ambiguous same-owner THUG2 PS2 texture companion: {expectedName}");
+            }
+
             archiveMatch = candidate;
         }
 
         if (archiveMatch == null)
+        {
             return null;
+        }
 
         var archiveBytes = archive.Backend.ReadEntryBytes(archiveMatch);
         cancellationToken.ThrowIfCancellationRequested();
@@ -2199,7 +2311,10 @@ public sealed class MeshModelParser : IModelParser
             {
                 byte[]? extractedBytes = null;
                 if (packagedTexturePath != null)
+                {
                     extractedBytes = File.ReadAllBytes(packagedTexturePath);
+                }
+
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var rawBytes = ThugPs2LevelManifest.ReadRawPackagedTexture(
@@ -2248,14 +2363,19 @@ public sealed class MeshModelParser : IModelParser
         textureProvider = null;
         tex0Resolver = null;
         if (textureBytes == null)
+        {
             return;
+        }
 
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             textureProvider = MeshCompanionResolver.BuildPs2TextureProvider(textureBytes);
             if (scene.Leaves.Any(static leaf => leaf.TextureChecksum == 0))
+            {
                 tex0Resolver = BuildPs2GeomTex0Resolver(textureBytes);
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception ex) when (ex is InvalidDataException
@@ -2298,7 +2418,9 @@ public sealed class MeshModelParser : IModelParser
             var byteSources = ZoneTextureProviderBuilder.GetTexByteSources(
                 archiveSource.Backend, archiveSource.Entry);
             if (ZoneTextureCatalog.TryBuild(byteSources, out textureCatalog) && textureCatalog != null)
+            {
                 textureSourceHint = archiveSource.Entry.FullName;
+            }
         }
         else
         {
@@ -2342,16 +2464,6 @@ public sealed class MeshModelParser : IModelParser
         return document;
     }
 
-    /// <summary>
-    ///     A PlayStation 3 next-gen scene keeps its attribute and index blocks in a
-    ///     sibling VRAM file; every other platform stores them inline and gets null.
-    /// </summary>
-    private static byte[]? ReadNextGenVramCompanion(MeshImportRequest request)
-    {
-        var companion = NextGenSceneFile.GetVramCompanionName(request.FileName);
-        return companion is null ? null : request.Source.TryReadCompanion(companion);
-    }
-
     private static ModelDocument ParseXbxScene(MeshImportRequest request)
     {
         var data = request.Source.ReadBytes();
@@ -2367,9 +2479,14 @@ public sealed class MeshModelParser : IModelParser
         PspLevelFile? pspLevel = null;
         PspGeMeshFile? pspMesh = null;
         if (request.FileName.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
+        {
             pspLevel = PspLevelFile.Parse(data);
+        }
         else if (!isThps4PcDat)
+        {
             _ = PspGeMeshFile.TryParse(data, out pspMesh);
+        }
+
         var scene = true switch
         {
             _ when isThps4PcDat => Thps4PcDatSceneFile.Parse(data),
@@ -2467,7 +2584,10 @@ public sealed class MeshModelParser : IModelParser
         if (request.IncludeAllPspCutAnimations || request.PspCutAnimationIndices is { Count: > 0 })
         {
             if (pspMesh == null)
+            {
                 throw new InvalidDataException("PSP CUT animation selection requires a native PSP skin.");
+            }
+
             pspAnimations = PspCutAnimationImport.Prepare(request, pspMesh);
             explicitSkeleton = pspAnimations.Skeleton;
         }
@@ -2486,7 +2606,9 @@ public sealed class MeshModelParser : IModelParser
                 : null);
 
         if (pspLevel != null)
+        {
             AttachPspLevelMipImages(document, pspLevel, 0);
+        }
 
         if (pspMesh != null)
         {
@@ -2507,7 +2629,10 @@ public sealed class MeshModelParser : IModelParser
         if (pspAnimations is { Animations.Count: > 0 })
         {
             if (document.Skeletons.Count != 1)
+            {
                 throw new InvalidDataException("The authored PSP animation rig did not bind to its complete skin.");
+            }
+
             SkaAnimationWriter.PopulateSkaAnimations(document, 0, pspAnimations.Animations,
                 preserveConstantChannels: true, resetScaleToIdentity: true);
         }
@@ -2567,7 +2692,9 @@ public sealed class MeshModelParser : IModelParser
             for (var i = 0; i < scene.Materials.Length && i < document.Materials.Count; i++)
             {
                 if (scene.Materials[i].Sorted)
+                {
                     document.Materials[i].AlphaMode = ModelAlphaMode.Blend;
+                }
             }
         }
 
@@ -2600,7 +2727,9 @@ public sealed class MeshModelParser : IModelParser
                     + (composition.IsNetworkVariant ? "_net" : string.Empty),
                     composition.LevelTexturePath);
             if (effectiveLevelTextureProvider == null || skyTextureProvider == null)
+            {
                 return false;
+            }
 
             var composed = ModelDocument.CreateNative(
                 request.OutputStem,
@@ -2621,7 +2750,9 @@ public sealed class MeshModelParser : IModelParser
                 primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0),
                 textureNamePrefix: "sky__");
             if (composed.TriangleCount <= 0)
+            {
                 return false;
+            }
 
             var skyTriangles = composed.TriangleCount;
             var levelMaterialStart = AppendXbxMaterials(composed, levelScene, "level__");
@@ -2637,7 +2768,9 @@ public sealed class MeshModelParser : IModelParser
                 "level__",
                 textureNamePrefix: "level__");
             if (composed.TriangleCount <= skyTriangles)
+            {
                 return false;
+            }
 
             composed.NativeMetadata.Add(new Thug2XbxLevelCompositionMetadata(
                 SourceLayoutName(composition.SourceLayout),
@@ -2689,7 +2822,9 @@ public sealed class MeshModelParser : IModelParser
     {
         document = null!;
         if (composition.SkyScenePath == null)
+        {
             return false;
+        }
 
         XbxScene.XbxScene skyScene;
         XbxScene.XbxScene? shellScene = null;
@@ -2790,9 +2925,14 @@ public sealed class MeshModelParser : IModelParser
         try
         {
             if (composition.SkyScenePath != null)
+            {
                 sky = PspLevelFile.Parse(File.ReadAllBytes(composition.SkyScenePath));
+            }
+
             if (composition.OuterShellScenePath != null)
+            {
                 shell = PspLevelFile.Parse(File.ReadAllBytes(composition.OuterShellScenePath));
+            }
 
             var levelProvider = new MeshChecksumTextureResolver(level.ResolveTexture);
             document = ModelDocument.CreateNative(
@@ -2883,15 +3023,18 @@ public sealed class MeshModelParser : IModelParser
         int firstTexture)
     {
         // Local resource checksums restart in each level container. Restrict
-        // this join to textures just appended by this exact main/sky/shell;
-        // equal base PNGs or checksums in another layer do not prove ownership.
+        // this join to textures just appended by this exact main/sky/shell.
+        // Equal base PNGs or checksums in another layer do not prove ownership.
         var nativeTextures = owner.Textures.ToDictionary(static texture => texture.Checksum);
         for (var index = firstTexture; index < document.Textures.Count; index++)
         {
             var texture = document.Textures[index];
             if (texture.NativeChecksum is not { } checksum
                 || !nativeTextures.TryGetValue(checksum, out var nativeTexture))
+            {
                 throw new InvalidDataException("PSP level texture lost its exact mip resource owner.");
+            }
+
             texture.NativePspMipLevels = nativeTexture.MipLevels;
             PspGeMipChainExport.Validate(texture);
         }
@@ -2907,7 +3050,9 @@ public sealed class MeshModelParser : IModelParser
              index++)
         {
             if (scene.Materials[index].Sorted)
+            {
                 document.Materials[materialStartIndex + index].AlphaMode = ModelAlphaMode.Blend;
+            }
         }
     }
 
@@ -2963,7 +3108,9 @@ public sealed class MeshModelParser : IModelParser
         XbxMeshSkeletonDomain domain)
     {
         if (request.PreparedSkeleton != null)
+        {
             return ResolveCompatiblePreparedMeshSkeleton(request, domain);
+        }
 
         return TryLoadExplicitXbxSkeleton(
             request.SkeletonPath,
@@ -2995,7 +3142,9 @@ public sealed class MeshModelParser : IModelParser
         XbxMeshSkeletonDomain domain)
     {
         if (request.PreparedSkeleton == null)
+        {
             return null;
+        }
 
         var sourceName = request.PreparedSkeletonSourceName ?? string.Empty;
         var isXen = sourceName.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase);
@@ -3055,8 +3204,8 @@ public sealed class MeshModelParser : IModelParser
         XbxMeshSkeletonDomain domain = XbxMeshSkeletonDomain.Legacy)
     {
         // Skin emission on this route is intentionally caller-explicit. Callers
-        // provide an exact file or a directory containing an exact-stem companion;
-        // a missing, malformed, or unrelated skeleton preserves historical rigid
+        // provide an exact file or a directory containing an exact-stem companion.
+        // A missing, malformed, or unrelated skeleton preserves historical rigid
         // output. No implicit rig discovery or bone-count inference is permitted.
         // PSP and later skins accept one caller-named file only. A directory
         // would turn the mesh stem into an ownership guess, which both corpora
@@ -3076,7 +3225,9 @@ public sealed class MeshModelParser : IModelParser
                     : [".ske.ps2", ".ske.xbx", ".ske.ngc", ".ske"],
                 ["SKE", "Skeletons"]);
         if (resolvedPath == null)
+        {
             return null;
+        }
 
         var fileName = Path.GetFileName(resolvedPath);
         var validName = domain switch
@@ -3219,7 +3370,9 @@ public sealed class MeshModelParser : IModelParser
             manifestEntry.SkyAssetPath,
             manifestEntry.BackgroundColor));
         if (manifestEntry.BackgroundColor is { } backgroundColor)
+        {
             document.NativeMetadata.Add(new PsxSkyBackdropMetadata(backgroundColor));
+        }
 
         return document;
     }
@@ -3290,7 +3443,10 @@ public sealed class MeshModelParser : IModelParser
         {
             var existingSceneCount = Math.Min(SceneCount, document.Scenes.Count);
             for (var i = 0; i < existingSceneCount; i++)
+            {
                 Truncate(document.Scenes[i].RootNodeIndices, SceneRootCounts[i]);
+            }
+
             Truncate(document.Scenes, SceneCount);
             Truncate(document.Nodes, NodeCount);
             Truncate(document.Meshes, MeshCount);
@@ -3306,7 +3462,9 @@ public sealed class MeshModelParser : IModelParser
         private static void Truncate<T>(List<T> values, int count)
         {
             if (values.Count > count)
+            {
                 values.RemoveRange(count, values.Count - count);
+            }
         }
     }
 }

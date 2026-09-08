@@ -66,13 +66,17 @@ public sealed class N64BootImage
         ArgumentNullException.ThrowIfNull(boot);
         var body = N64LightRig.TryFindBodyOffset(boot, out var ambientPointer);
         if (body < 0)
+        {
             return null;
+        }
 
         // The ambient body is the first structure the display list points at,
         // so its RAM address minus its file offset is where the image starts.
         var maskedPointer = ambientPointer & SegmentMask;
         if (maskedPointer < (uint)body)
+        {
             return null;
+        }
 
         var loadBase = maskedPointer - (uint)body;
         return new N64BootImage(boot, loadBase);
@@ -89,11 +93,15 @@ public sealed class N64BootImage
         var masked = virtualAddress & SegmentMask;
         var maskedBase = LoadBase & SegmentMask;
         if (masked < maskedBase)
+        {
             return false;
+        }
 
         var candidate = masked - maskedBase;
         if (candidate >= (uint)_data.Length)
+        {
             return false;
+        }
 
         offset = (int)candidate;
         return true;
@@ -108,15 +116,22 @@ public sealed class N64BootImage
     public string? TryReadCString(uint virtualAddress, int maxLength = 64)
     {
         if (!TryGetOffset(virtualAddress, out var offset))
+        {
             return null;
+        }
 
         var limit = Math.Min(offset + maxLength, _data.Length);
         for (var i = offset; i < limit; i++)
         {
             if (_data[i] == 0)
+            {
                 return i == offset ? null : Encoding.ASCII.GetString(_data, offset, i - offset);
+            }
+
             if (_data[i] is < 0x20 or > 0x7E)
+            {
                 return null;
+            }
         }
 
         return null;

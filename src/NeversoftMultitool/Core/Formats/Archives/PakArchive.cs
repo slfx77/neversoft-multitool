@@ -151,9 +151,21 @@ public static class PakArchive
     /// </summary>
     private static string? GetBeSourceSuffix(string? pathOrName)
     {
-        if (pathOrName == null) return null;
-        if (pathOrName.Contains(".xen", StringComparison.OrdinalIgnoreCase)) return ".xen";
-        if (pathOrName.Contains(".ps3", StringComparison.OrdinalIgnoreCase)) return ".ps3";
+        if (pathOrName == null)
+        {
+            return null;
+        }
+
+        if (pathOrName.Contains(".xen", StringComparison.OrdinalIgnoreCase))
+        {
+            return ".xen";
+        }
+
+        if (pathOrName.Contains(".ps3", StringComparison.OrdinalIgnoreCase))
+        {
+            return ".ps3";
+        }
+
         return null;
     }
 
@@ -168,14 +180,20 @@ public static class PakArchive
     internal static (byte[] Data, PakWrapperCodec Codec) DecodeWrapper(byte[] raw)
     {
         if (IsPakTable(raw))
+        {
             return (raw, PakWrapperCodec.None);
+        }
 
         if (TryInflate(raw, out var inflated) && IsPakTable(inflated))
+        {
             return (inflated, PakWrapperCodec.Deflate);
+        }
 
         var lzss = LzssDecoder.DecodeToEnd(raw);
         if (IsPakTable(lzss))
+        {
             return (lzss, PakWrapperCodec.Lzss);
+        }
 
         return (raw, PakWrapperCodec.None);
     }
@@ -211,7 +229,10 @@ public static class PakArchive
         {
             case PakWrapperCodec.Deflate:
                 if (TryInflate(rawPab, out var inflated))
+                {
                     return inflated;
+                }
+
                 throw new InvalidDataException(
                     "PAK companion .pab did not inflate with the archive's deflate wrapper.");
             case PakWrapperCodec.Lzss:
@@ -264,7 +285,9 @@ public static class PakArchive
     public static bool IsPakArchive(byte[] data)
     {
         if (IsPakTable(data))
+        {
             return true;
+        }
 
         var (_, codec) = DecodeWrapper(data);
         return codec != PakWrapperCodec.None;
@@ -279,18 +302,26 @@ public static class PakArchive
     private static bool IsPakTable(byte[] data, bool bigEndian)
     {
         if (data.Length < CompactEntrySize)
+        {
             return false;
+        }
 
         for (var i = CompactEntrySize; i <= data.Length - 4; i += 4)
         {
             if (!IsSentinel(ReadU32(data, i, bigEndian)))
+            {
                 continue;
+            }
 
             if (LooksLikeEntryAt(data, i - CompactEntrySize, false, i, bigEndian))
+            {
                 return true;
+            }
 
             if (LooksLikeEntryAt(data, i - FullEntrySize, true, i, bigEndian))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -323,7 +354,9 @@ public static class PakArchive
 
         var (sentinelPositions, bigEndian) = FindSentinelPositions(data);
         if (sentinelPositions.Count == 0)
+        {
             return entries;
+        }
 
         var context = new PakContext(bigEndian, beSourceSuffix);
         foreach (var sentinelPos in sentinelPositions)
@@ -357,7 +390,9 @@ public static class PakArchive
         {
             var members = group.ToList();
             if (members.Count < 2)
+            {
                 continue;
+            }
 
             var ordinal = 0;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -368,7 +403,10 @@ public static class PakArchive
                 var extension = dot >= 0 ? entry.Name[dot..] : "";
                 var candidate = $"{stem}_{entry.Offset:X8}{extension}";
                 while (!seen.Add(candidate))
+                {
                     candidate = $"{stem}_{entry.Offset:X8}_{ordinal++}{extension}";
+                }
+
                 entry.Name = candidate;
             }
         }
@@ -400,7 +438,9 @@ public static class PakArchive
 
         var (sentinelPositions, bigEndian) = FindSentinelPositions(data);
         if (sentinelPositions.Count == 0)
+        {
             return typedEntries;
+        }
 
         var context = new PakContext(bigEndian, beSourceSuffix);
         foreach (var sentinelPos in sentinelPositions)
@@ -423,14 +463,19 @@ public static class PakArchive
         {
             var parsed = TryReadTypedEntry(data, current, sentinelPos, hasPab, context);
             if (parsed is null)
+            {
                 break;
+            }
 
             // A handful of shipped tables contain a legitimate zero-byte
             // placeholder between ordinary entries (Project 8 PS3 cas_fem is
             // one). It occupies a table slot but has no extractable payload.
             // Keep walking without exposing an unusable ArchiveEntry.
             if (parsed.Value.Typed.Entry.Size != 0)
+            {
                 output.Add(parsed.Value.Typed);
+            }
+
             current += parsed.Value.EntrySize;
         }
     }
@@ -441,18 +486,24 @@ public static class PakArchive
         var bigEndian = context.BigEndian;
         var fileType = ReadU32(data, current, bigEndian);
         if (IsSentinel(fileType))
+        {
             return null;
+        }
 
         var flags = ReadU32(data, current + 0x1C, bigEndian);
         if (!IsValidPakFlags(flags))
+        {
             return null;
+        }
 
         var offset = ReadU32(data, current + 0x04, bigEndian);
         var length = ReadU32(data, current + 0x08, bigEndian);
         var inCompanion = IsCompanionResident(flags, context);
         var resolved = inCompanion ? offset : current + offset;
         if (!inCompanion && resolved <= sentinelPos)
+        {
             return null;
+        }
 
         var hasFilename = HasEmbeddedFilename(flags);
         var entrySize = hasFilename ? FullEntrySize : CompactEntrySize;
@@ -487,7 +538,9 @@ public static class PakArchive
         token.ThrowIfCancellationRequested();
         var entries = GetFileList(pakPath);
         if (entries.Count == 0)
+        {
             return;
+        }
 
         var archiveName = Path.GetFileNameWithoutExtension(pakPath);
         var (pakData, wrapperCodec) = DecodeWrapper(File.ReadAllBytes(pakPath));
@@ -498,7 +551,9 @@ public static class PakArchive
         var pabPath = GetPabPath(pakPath);
         byte[]? pabData = null;
         if (HasCompanionData(pakPath))
+        {
             pabData = DecodeCompanion(File.ReadAllBytes(pabPath), wrapperCodec);
+        }
 
         var outputRoot = Path.GetFullPath(outputDir);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(
@@ -511,7 +566,10 @@ public static class PakArchive
             token.ThrowIfCancellationRequested();
             var entry = entries[i];
             if (entry.Size <= 0)
+            {
                 throw new InvalidDataException($"PAK entry '{entry.FullName}' has invalid size {entry.Size}.");
+            }
+
             if (!TryResolveEntryData(entry, pakData, pabData, out var sourceData, out var position))
             {
                 throw new InvalidDataException(
@@ -550,7 +608,9 @@ public static class PakArchive
 
             var exportDir = Path.GetDirectoryName(exportPath);
             if (!string.IsNullOrEmpty(exportDir))
+            {
                 Directory.CreateDirectory(exportDir);
+            }
 
             File.WriteAllBytes(exportPath, fileData);
 
@@ -566,7 +626,10 @@ public static class PakArchive
         if (entry.InCompanion)
         {
             if (pabData == null)
+            {
                 return false;
+            }
+
             sourceData = pabData;
         }
         else if (!IsRangeWithin(position, entry.Size, pakData.LongLength) && pabData != null)
@@ -595,12 +658,16 @@ public static class PakArchive
 
         var apkIndex = name.IndexOf(".apk", StringComparison.OrdinalIgnoreCase);
         if (apkIndex >= 0)
+        {
             return Path.Combine(dir, name[..apkIndex] + ".mpk" + name[(apkIndex + 4)..]);
+        }
 
         // Find ".pak" in the filename (case-insensitive)
         var pakIndex = name.IndexOf(".pak", StringComparison.OrdinalIgnoreCase);
         if (pakIndex < 0)
+        {
             return Path.ChangeExtension(pakPath, ".pab");
+        }
 
         var newName = name[..pakIndex] + ".pab" + name[(pakIndex + 4)..];
         return Path.Combine(dir, newName);
@@ -614,7 +681,9 @@ public static class PakArchive
     {
         var pabPath = GetPabPath(pakPath);
         if (!File.Exists(pabPath))
+        {
             return false;
+        }
 
         return new FileInfo(pabPath).Length > CompactEntrySize;
     }
@@ -631,11 +700,15 @@ public static class PakArchive
             for (var i = 0; i <= data.Length - CompactEntrySize; i += 4)
             {
                 if (IsSentinel(ReadU32(data, i, bigEndian)) && i + CompactEntrySize <= data.Length)
+                {
                     positions.Add(i);
+                }
             }
 
             if (positions.Count > 0)
+            {
                 return (positions, bigEndian);
+            }
         }
 
         return ([], false);
@@ -676,11 +749,15 @@ public static class PakArchive
     {
         newPos = pos;
         if (pos < entrySize)
+        {
             return false;
+        }
 
         var candidatePos = pos - entrySize;
         if (!LooksLikeEntryAt(data, candidatePos, hasFilename, pos, bigEndian))
+        {
             return false;
+        }
 
         newPos = candidatePos;
         return true;
@@ -696,11 +773,15 @@ public static class PakArchive
         {
             var fileType = ReadU32(data, current, bigEndian);
             if (IsSentinel(fileType))
+            {
                 break;
+            }
 
             var flags = ReadU32(data, current + 0x1C, bigEndian);
             if (!IsValidPakFlags(flags))
+            {
                 break;
+            }
 
             var offset = ReadU32(data, current + 0x04, bigEndian);
             var length = ReadU32(data, current + 0x08, bigEndian);
@@ -711,7 +792,9 @@ public static class PakArchive
             var inCompanion = IsCompanionResident(flags, context);
             var resolved = inCompanion ? offset : current + offset;
             if (!inCompanion && resolved <= sentinelPos)
+            {
                 break;
+            }
 
             // Zero-byte table records are placeholders, not terminators. They
             // still consume their compact/full table slot and later entries are
@@ -747,7 +830,9 @@ public static class PakArchive
     private static bool LooksLikeEntryAt(byte[] data, int pos, bool hasFilename, int nextPos, bool bigEndian)
     {
         if (pos < 0 || pos + CompactEntrySize > data.Length)
+        {
             return false;
+        }
 
         var candidateType = ReadU32(data, pos, bigEndian);
         var candidateFlags = ReadU32(data, pos + 0x1C, bigEndian);
@@ -769,7 +854,9 @@ public static class PakArchive
         // strict Xenon offset semantics are applied at parse time via PakContext.
         if (!IsCompanionResident(ReadU32(data, pos + 0x1C, bigEndian), new PakContext(bigEndian, null)) &&
             pos + offset <= nextPos)
+        {
             return false;
+        }
 
         if (hasFilename && !LooksLikeFilename(data, pos + CompactEntrySize))
         {
@@ -805,12 +892,16 @@ public static class PakArchive
     private static bool LooksLikeFilename(byte[] data, int filenameOffset)
     {
         if (filenameOffset < 0 || filenameOffset + 160 > data.Length)
+        {
             return false;
+        }
 
         var fnBytes = data.AsSpan(filenameOffset, 160);
         var nullIdx = fnBytes.IndexOf((byte)0);
         if (nullIdx <= 0)
+        {
             return false;
+        }
 
         var hasDirectorySeparator = false;
         var hasDot = false;
@@ -818,12 +909,18 @@ public static class PakArchive
         {
             var b = fnBytes[i];
             if (b is < 0x20 or > 0x7E)
+            {
                 return false;
+            }
 
             if (b is (byte)'\\' or (byte)'/')
+            {
                 hasDirectorySeparator = true;
+            }
             else if (b == (byte)'.')
+            {
                 hasDot = true;
+            }
         }
 
         return hasDirectorySeparator && hasDot;
@@ -855,13 +952,17 @@ public static class PakArchive
     {
         var bigEndian = context.BigEndian;
         if (bigEndian && !context.Xenon)
+        {
             return ReadU32(data, entryPos + 0x0C, bigEndian);
+        }
 
         if (bigEndian)
         {
             var gcStyle = ReadU32(data, entryPos + 0x0C, bigEndian);
             if (gcStyle != 0)
+            {
                 return gcStyle;
+            }
         }
 
         var nameOnlyCrc = ReadU32(data, entryPos + 0x14, bigEndian);
@@ -876,11 +977,15 @@ public static class PakArchive
         // .qb.xen), which also keeps extracted files routing to the big-endian
         // parsers.
         if (context.BigEndian)
+        {
             extension += context.BePlatformSuffix;
+        }
 
         var resolved = QbKey.QbKey.TryResolve(nameCrc);
         if (resolved != null)
+        {
             return (resolved + extension, "");
+        }
 
         var identifier = nameCrc != 0 ? $"{nameCrc:X8}" : $"{offset:X8}";
         return (identifier + extension, "");

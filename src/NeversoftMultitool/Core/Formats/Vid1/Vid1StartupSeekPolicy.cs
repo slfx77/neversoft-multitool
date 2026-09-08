@@ -32,7 +32,9 @@ internal static class Vid1StartupSeekPolicy
         bool startHandledBefore)
     {
         if (targetPresentationIndex != 0 || repositionPending)
+        {
             return false;
+        }
 
         // Non-empty queue: trust its contents. Empty queue: only the very
         // first start is guaranteed to be decoding from frame 0 (a later

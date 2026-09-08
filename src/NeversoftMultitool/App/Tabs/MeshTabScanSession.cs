@@ -60,7 +60,9 @@ internal sealed class MeshTabScanSession
         foreach (var entry in _entries)
         {
             if (MeshScanSlicing.Includes(slice, entry.LevelFacts))
+            {
                 target.Add(entry);
+            }
         }
     }
 

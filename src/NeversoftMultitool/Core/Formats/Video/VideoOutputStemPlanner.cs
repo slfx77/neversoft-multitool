@@ -17,7 +17,9 @@ public static class VideoOutputStemPlanner
     {
         ArgumentNullException.ThrowIfNull(inputs);
         if (inputs.Count == 0)
+        {
             return [];
+        }
 
         var items = inputs.Select((input, index) =>
         {
@@ -37,7 +39,9 @@ public static class VideoOutputStemPlanner
                      .Where(static group => group.Count() > 1))
         {
             foreach (var item in group)
+            {
                 needsSuffix[item.Index] = true;
+            }
         }
 
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -84,7 +88,9 @@ public static class VideoOutputStemPlanner
         {
             var proposed = suffix == 1 ? candidate : $"{candidate}_{suffix}";
             if (used.Add(proposed))
+            {
                 return proposed;
+            }
         }
 
         throw new InvalidOperationException($"Could not allocate a unique output stem for {candidate}");
@@ -105,12 +111,17 @@ public static class VideoOutputStemPlanner
         foreach (var segment in path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             if (segment == ".")
+            {
                 continue;
+            }
 
             if (segment == "..")
             {
                 if (segments.Count > 0)
+                {
                     segments.RemoveAt(segments.Count - 1);
+                }
+
                 continue;
             }
 
@@ -133,10 +144,14 @@ public static class VideoOutputStemPlanner
             .Normalize(NormalizationForm.FormC);
 
         if (string.IsNullOrWhiteSpace(cleaned) || cleaned is "." or "..")
+        {
             cleaned = "video";
+        }
 
         if (IsReservedDeviceName(cleaned))
+        {
             cleaned = "_" + cleaned;
+        }
 
         if (cleaned.Length > MaxBaseStemCharacters)
         {
@@ -144,7 +159,10 @@ public static class VideoOutputStemPlanner
             var prefixLength = MaxBaseStemCharacters - ShortHashCharacters - 1;
             if (char.IsHighSurrogate(cleaned[prefixLength - 1])
                 && char.IsLowSurrogate(cleaned[prefixLength]))
+            {
                 prefixLength--;
+            }
+
             cleaned = $"{cleaned[..prefixLength]}_{hash}";
         }
 
@@ -161,7 +179,9 @@ public static class VideoOutputStemPlanner
             || device.Equals("CLOCK$", StringComparison.OrdinalIgnoreCase)
             || device.Equals("CONIN$", StringComparison.OrdinalIgnoreCase)
             || device.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase))
+        {
             return true;
+        }
 
         return device.Length == 4
                && (device.StartsWith("COM", StringComparison.OrdinalIgnoreCase)

@@ -30,7 +30,9 @@ public static class NdsCartManifests
     {
         var geometry = GroupGeometry(container);
         if (geometry.Count == 0)
+        {
             return new Dictionary<uint, NdsModelSetManifest>();
+        }
 
         return NdsModelSetManifest.Locate(CodeRegions(cart), geometry)
             .ToDictionary(m => m.IdA);
@@ -82,13 +84,19 @@ public static class NdsCartManifests
         {
             var name = GobNames.TryResolve(entry.Crc);
             if (NdsModelSet.TryParseGeometryName(name, out var idA, out var idB))
+            {
                 pairs.Add((idA, idB));
+            }
             else if (NdsModelSet.TryParseAnimationName(name, out var animationId))
+            {
                 animationIds.Add(animationId);
+            }
         }
 
         if (pairs.Count == 0 || animationIds.Count == 0)
+        {
             return new Dictionary<(uint, uint), uint>();
+        }
 
         // One pass per image, recording where each id is and how often.
         var sites = new Dictionary<uint, (uint IdA, uint IdB)?>();
@@ -101,7 +109,10 @@ public static class NdsCartManifests
             {
                 var value = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(i * 4));
                 if (!animationIds.Contains(value))
+                {
                     continue;
+                }
+
                 if (!seen.Add(value))
                 {
                     ambiguous.Add(value);
@@ -121,13 +132,21 @@ public static class NdsCartManifests
         foreach (var (animationId, target) in sites)
         {
             if (target == null || ambiguous.Contains(animationId))
+            {
                 continue;
+            }
+
             if (!claims.TryAdd(target.Value, animationId))
+            {
                 contested.Add(target.Value);
+            }
         }
 
         foreach (var target in contested)
+        {
             claims.Remove(target);
+        }
+
         return claims;
     }
 
@@ -139,7 +158,10 @@ public static class NdsCartManifests
         foreach (var entry in cart.Entries)
         {
             if (!string.Equals(entry.Directory, SystemDirectory, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             if (!entry.Name.StartsWith("arm9", StringComparison.OrdinalIgnoreCase)
                 && !entry.Name.StartsWith("overlay9", StringComparison.OrdinalIgnoreCase))
             {
@@ -169,9 +191,15 @@ public static class NdsCartManifests
         foreach (var entry in container.Entries)
         {
             if (!NdsModelSet.TryParseGeometryName(GobNames.TryResolve(entry.Crc), out var idA, out var idB))
+            {
                 continue;
+            }
+
             if (!sets.TryGetValue(idA, out var list))
+            {
                 sets[idA] = list = [];
+            }
+
             list.Add(idB);
         }
 

@@ -48,7 +48,11 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
+
         _disposed = true;
         DisposeBackends(_ownedBackends);
     }
@@ -117,7 +121,11 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
                     }
 
                     var nested = backend.TryOpenNested(entry);
-                    if (nested == null) continue;
+                    if (nested == null)
+                    {
+                        continue;
+                    }
+
                     owned.Add(nested);
                     pending.Enqueue(nested);
                 }
@@ -141,6 +149,8 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
         // Children retain reload closures into their parents. Dispose in the
         // opposite order they were opened so the root handle is always last.
         for (var index = backends.Count - 1; index >= 0; index--)
+        {
             backends[index].FileSystem.Dispose();
+        }
     }
 }
