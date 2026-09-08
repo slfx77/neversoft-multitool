@@ -16,7 +16,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     </para>
 ///     <para>
 ///         The static parts translate but do not rotate: the five bytes beside
-///         each translation are undecoded (see <see cref="GbaS3dModel" />), so a clip
+///         each translation are undecoded (see <see cref="GbaS3DModel" />), so a clip
 ///         moves them to the right place with the wrong orientation.
 ///     </para>
 ///     <para>
@@ -25,7 +25,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///         transition rule is decoded and none is emitted.
 ///     </para>
 /// </summary>
-internal static class GbaS3dAnimatedWriter
+internal static class GbaS3DAnimatedWriter
 {
     public const float FramesPerSecond = 60f;
 
@@ -34,26 +34,26 @@ internal static class GbaS3dAnimatedWriter
     ///     false when the clip cannot be exported, having added NOTHING — the
     ///     caller then populates the plain static document instead.
     /// </summary>
-    public static bool TryPopulate(ModelDocument document, GbaS3dNativeSource native, int clipIndex)
+    public static bool TryPopulate(ModelDocument document, GbaS3DNativeSource native, int clipIndex)
     {
-        GbaS3dModel.ModelInfo model;
+        GbaS3DModel.ModelInfo model;
         try
         {
-            model = GbaS3dGeometryWriter.Locate(native);
+            model = GbaS3DGeometryWriter.Locate(native);
         }
         catch (InvalidDataException)
         {
             return false;
         }
 
-        var clips = GbaS3dModel.ReadClips(model);
+        var clips = GbaS3DModel.ReadClips(model);
         if (clipIndex < 0 || clipIndex >= clips.Count || clips[clipIndex].FrameCount == 0)
         {
             return false;
         }
 
-        var frames = GbaS3dModel.ClipFrames(clips[clipIndex]);
-        var basePose = GbaS3dGeometryWriter.PoseOf(model, frames[0]);
+        var frames = GbaS3DModel.ClipFrames(clips[clipIndex]);
+        var basePose = GbaS3DGeometryWriter.PoseOf(model, frames[0]);
 
         // Targets are keyed by POSE: a hold reuses one, and a frame whose pose IS
         // the base contributes none (an all-zero target would be dropped on write
@@ -64,7 +64,7 @@ internal static class GbaS3dAnimatedWriter
         var deltas = new List<Vector3[]>();
         foreach (var frame in frames.Distinct())
         {
-            var pose = GbaS3dGeometryWriter.PoseOf(model, frame);
+            var pose = GbaS3DGeometryWriter.PoseOf(model, frame);
             var delta = new Vector3[pose.Length];
             var moved = false;
             for (var i = 0; i < pose.Length; i++)
@@ -91,7 +91,7 @@ internal static class GbaS3dAnimatedWriter
         }
 
         var name = ClipName(clipIndex);
-        GbaS3dGeometryWriter.Populate(document, native,
+        GbaS3DGeometryWriter.Populate(document, native,
             targetFrames.Count == 0
                 ? null
                 : new GbaMorphTargets([.. targetFrames], [.. deltas], name));

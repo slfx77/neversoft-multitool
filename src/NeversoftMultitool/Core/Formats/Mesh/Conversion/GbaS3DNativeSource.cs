@@ -8,5 +8,5 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     Shares <see cref="ModelSourceKind.GbaModel" /> with the three earlier
 ///     carts; the parser tells them apart by record length.
 /// </summary>
-public sealed record GbaS3dNativeSource(byte[] Record, byte[] Rom)
+public sealed record GbaS3DNativeSource(byte[] Record, byte[] Rom)
     : ModelNativeSource(ModelSourceKind.GbaModel);

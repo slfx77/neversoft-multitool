@@ -331,13 +331,13 @@ internal static class BlendPackageWriter
     }
 
     private static byte[]? BuildColourPulseCodes(
-        IReadOnlyList<ModelVertex> vertices,
+        ModelVertex[] vertices,
         IReadOnlyList<BlendColourPulseChannelManifest> channels,
         IReadOnlyDictionary<int, byte> codeMap)
     {
-        var result = new byte[vertices.Count];
+        var result = new byte[vertices.Length];
         var hasPulse = false;
-        for (var i = 0; i < vertices.Count; i++)
+        for (var i = 0; i < vertices.Length; i++)
         {
             var vertex = vertices[i];
             if (!codeMap.TryGetValue(vertex.ColourPulseChannel, out var code) ||

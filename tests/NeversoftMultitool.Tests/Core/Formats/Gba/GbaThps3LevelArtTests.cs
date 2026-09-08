@@ -86,7 +86,7 @@ public sealed class GbaThps3LevelArtTests(TestPaths paths)
         foreach (var (path, data) in carve.Take(9))
         {
             Assert.Equal(GbaThps3LevelArt.LevelRecordStride, data.Length);
-            var source = GbaLevel2dSource.TryCreate(data, rom, Path.GetFileName(path));
+            var source = GbaLevel2DSource.TryCreate(data, rom, Path.GetFileName(path));
             Assert.NotNull(source);
             Assert.Equal([Level2dLayer.Art, Level2dLayer.CollisionHeightfield], source.Layers);
             if (source.Render(Level2dLayer.Art) != null)

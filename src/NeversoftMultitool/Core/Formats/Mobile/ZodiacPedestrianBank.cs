@@ -412,7 +412,7 @@ public sealed class ZodiacPedestrianBank
             U32(bank, start + 4), components.AsReadOnly());
     }
 
-    private IReadOnlyList<LevelPlacements> ReadPlacements(CancellationToken token)
+    private ReadOnlyCollection<LevelPlacements> ReadPlacements(CancellationToken token)
     {
         string[] names = ["cal_coll", "alcatraz", "kona", "shipyard", "zoo", "london", "zone", "skatshop", "cellblock"];
         var headers = Enumerable.Range(0, 9).Select(index => Offset(arm, U32(arm, 0xA39D0 + index * 60 + 52), 48))

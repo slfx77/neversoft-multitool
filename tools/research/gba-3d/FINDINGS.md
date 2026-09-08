@@ -2072,7 +2072,7 @@ arms, shirts, jeans and legible deck brands ("almost", "BOOTLEG"); the per-mater
 palette-region purity of the rider's authored UVs is 0.94-0.98 against 0.51-0.83
 for transposed/flipped/row-shuffled pages, and THUG's own 16-point material sample
 table at `0x0805D214` lands 11 of 13 rider materials inside their UV footprints
-(permutation control max 6). Shipped as `GbaS3dRiderTexturePage`, one profile
+(permutation control max 6). Shipped as `GbaS3DRiderTexturePage`, one profile
 per cart selected on the game code and accepted only when its closure holds on
 the image. Not read out: the decal lists' fixed-add rule (THUG2/Sk8land), the
 two 72-colour `flags = 0xFFFFFFFF` options, and a live capture for any of the

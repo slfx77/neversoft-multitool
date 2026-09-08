@@ -6,7 +6,7 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
 /// <summary>A source-owned initial GBC level background, with a separate native diagnostic where decoded.</summary>
-public sealed class GbcLevel2dSource : ILevel2dSource
+public sealed class GbcLevel2DSource : ILevel2DSource
 {
     public const string EntrySuffix = ".lvl.gbc";
 
@@ -17,7 +17,7 @@ public sealed class GbcLevel2dSource : ILevel2dSource
     private readonly Func<CancellationToken, Image<Rgba32>> _renderBackground;
     private readonly Func<CancellationToken, Image<Rgba32>>? _renderDiagnostic;
 
-    private GbcLevel2dSource(int levelIndex, string name, int width, int height, string titleLabel,
+    private GbcLevel2DSource(int levelIndex, string name, int width, int height, string titleLabel,
         string romSha256, Func<CancellationToken, Image<Rgba32>> renderBackground,
         Func<CancellationToken, Image<Rgba32>>? renderDiagnostic = null)
     {
@@ -44,7 +44,7 @@ public sealed class GbcLevel2dSource : ILevel2dSource
     public string DisplayName { get; }
     public IReadOnlyList<Level2dLayer> Layers => _renderDiagnostic == null ? ArtOnly : AvailableLayers;
 
-    public Level2dRender? Render(Level2dLayer layer)
+    public Level2DRender? Render(Level2dLayer layer)
     {
         using var image = RenderImage(layer, CancellationToken.None);
         if (image == null)
@@ -54,7 +54,7 @@ public sealed class GbcLevel2dSource : ILevel2dSource
 
         var rgba = new byte[checked(image.Width * image.Height * 4)];
         image.CopyPixelDataTo(rgba);
-        return new Level2dRender(image.Width, image.Height, rgba);
+        return new Level2DRender(image.Width, image.Height, rgba);
     }
 
     /// <summary>A name hint for synthetic rows; LoadLevels separately proves cartridge identity.</summary>
@@ -70,14 +70,14 @@ public sealed class GbcLevel2dSource : ILevel2dSource
     }
 
     /// <summary>All rows share one immutable cartridge catalog, never a mutable live emulator state.</summary>
-    public static IReadOnlyList<GbcLevel2dSource> LoadLevels(ReadOnlySpan<byte> rom,
+    public static IReadOnlyList<GbcLevel2DSource> LoadLevels(ReadOnlySpan<byte> rom,
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         if (GbcThps1LevelCatalog.IsSupported(rom))
         {
             var thps1 = GbcThps1LevelCatalog.Load(rom, token);
-            return Array.AsReadOnly(thps1.Levels.Select(level => new GbcLevel2dSource(level.Index, level.Name,
+            return Array.AsReadOnly(thps1.Levels.Select(level => new GbcLevel2DSource(level.Index, level.Name,
                 level.PixelWidth, level.PixelHeight, "THPS1", thps1.RomSha256,
                 cancellation => thps1.RenderBackground(level.Index, cancellation))).ToArray());
         }
@@ -85,13 +85,13 @@ public sealed class GbcLevel2dSource : ILevel2dSource
         if (GbcThps2LevelCatalog.IsSupported(rom))
         {
             var thps2 = GbcThps2LevelCatalog.Load(rom, token);
-            return Array.AsReadOnly(thps2.Levels.Select(level => new GbcLevel2dSource(level.Index, level.Name,
+            return Array.AsReadOnly(thps2.Levels.Select(level => new GbcLevel2DSource(level.Index, level.Name,
                 level.PixelWidth, level.PixelHeight, "THPS2", thps2.RomSha256,
                 cancellation => thps2.RenderBackground(level.Index, cancellation))).ToArray());
         }
 
         var catalog = GbcThps3LevelCatalog.Load(rom, token);
-        return Array.AsReadOnly(catalog.Levels.Select(level => new GbcLevel2dSource(level.Index, level.Name,
+        return Array.AsReadOnly(catalog.Levels.Select(level => new GbcLevel2DSource(level.Index, level.Name,
             level.PixelWidth, level.PixelHeight, "THPS3", catalog.RomSha256,
             cancellation => catalog.RenderBackground(level.Index, cancellation),
             cancellation => catalog.RenderCollisionDiagnostic(level.Index, cancellation))).ToArray());

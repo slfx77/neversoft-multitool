@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 ///     its levels ARE pre-rendered isometric art, and building a collision surface to
 ///     look at one is a detour through a lossier representation.
 /// </remarks>
-public interface ILevel2dSource
+public interface ILevel2DSource
 {
     /// <summary>The layers this level can render, in display order. Never empty.</summary>
     IReadOnlyList<Level2dLayer> Layers { get; }
@@ -21,5 +21,5 @@ public interface ILevel2dSource
     ///     Render one layer, or null when this level cannot produce it. Callers must
     ///     treat null as "nothing to show", never as an error.
     /// </summary>
-    Level2dRender? Render(Level2dLayer layer);
+    Level2DRender? Render(Level2dLayer layer);
 }

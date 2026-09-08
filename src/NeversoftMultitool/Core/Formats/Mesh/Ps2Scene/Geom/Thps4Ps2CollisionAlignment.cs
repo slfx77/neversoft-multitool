@@ -186,7 +186,7 @@ internal static class Thps4Ps2CollisionAlignment
 
     private static bool HasCoordinateAnchor(
         IReadOnlyDictionary<uint, List<Vector3>> renderObjects,
-        IReadOnlyDictionary<uint, ColObject> collisionObjects,
+        Dictionary<uint, ColObject> collisionObjects,
         CancellationToken cancellationToken)
     {
         // VIF encodes positions at 1/16 unit; half a step (1/32) is enough

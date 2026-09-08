@@ -1,6 +1,6 @@
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
-public sealed record Thps4J2meDrawSlot(
+public sealed record Thps4J2MeDrawSlot(
     int Index,
     string Asset,
     string Role,

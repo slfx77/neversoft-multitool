@@ -63,7 +63,7 @@ public static class GbaRiderClips
         if (s3d != null)
         {
             var entries = new List<Entry>(s3d.ClipCount);
-            foreach (var clip in GbaS3dModel.ReadClips(s3d))
+            foreach (var clip in GbaS3DModel.ReadClips(s3d))
             {
                 entries.Add(new Entry(clip.Index, clip.FrameCount, clip.FrameCount, null));
             }
@@ -93,20 +93,20 @@ public static class GbaRiderClips
     ///     The S3D model whose header this record is, or the cart's rider
     ///     (the only multi-part model) when none is given.
     /// </summary>
-    private static GbaS3dModel.ModelInfo? TryFindS3dModel(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
+    private static GbaS3DModel.ModelInfo? TryFindS3dModel(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
     {
         // FindModels needs the array; the span here is always over one.
-        var models = GbaS3dModel.FindModels(rom.ToArray());
+        var models = GbaS3DModel.FindModels(rom.ToArray());
         if (models.Count == 0)
         {
             return null;
         }
 
-        if (record.Length == GbaS3dModel.HeaderSize)
+        if (record.Length == GbaS3DModel.HeaderSize)
         {
             foreach (var model in models)
             {
-                if (rom.Slice(model.Offset, GbaS3dModel.HeaderSize).SequenceEqual(record))
+                if (rom.Slice(model.Offset, GbaS3DModel.HeaderSize).SequenceEqual(record))
                 {
                     return model;
                 }

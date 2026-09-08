@@ -48,27 +48,27 @@ public sealed class GbaS3dRiderTexturePageTests(TestPaths paths)
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        var profile = GbaS3dRiderTexturePage.Locate(rom!);
+        var profile = GbaS3DRiderTexturePage.Locate(rom!);
         Assert.NotNull(profile);
         Assert.Equal(code, profile!.GameCode);
-        Assert.Equal(sizes, GbaS3dRiderTexturePage.Sizes(rom!, profile));
-        Assert.Equal(bases, GbaS3dRiderTexturePage.Bases(rom!, profile).Take(6));
+        Assert.Equal(sizes, GbaS3DRiderTexturePage.Sizes(rom!, profile));
+        Assert.Equal(bases, GbaS3DRiderTexturePage.Bases(rom!, profile).Take(6));
         Assert.Equal(256, bases[5] + sizes[5]);
 
         // The other two profiles do not close on this image.
-        foreach (var other in GbaS3dRiderTexturePage.Profiles.Where(p => p != profile))
-            Assert.False(GbaS3dRiderTexturePage.ClosureHolds(rom!, other), other.GameCode);
+        foreach (var other in GbaS3DRiderTexturePage.Profiles.Where(p => p != profile))
+            Assert.False(GbaS3DRiderTexturePage.ClosureHolds(rom!, other), other.GameCode);
 
         Assert.Equal(
             options,
-            Enumerable.Range(0, profile.SlotCount).Select(s => GbaS3dRiderTexturePage.OptionCount(rom!, profile, s)));
+            Enumerable.Range(0, profile.SlotCount).Select(s => GbaS3DRiderTexturePage.OptionCount(rom!, profile, s)));
 
         var arts = new HashSet<uint>();
         for (var slot = 0; slot < profile.SlotCount; slot++)
         {
-            for (var i = 0; i < GbaS3dRiderTexturePage.OptionCount(rom!, profile, slot); i++)
+            for (var i = 0; i < GbaS3DRiderTexturePage.OptionCount(rom!, profile, slot); i++)
             {
-                var option = GbaS3dRiderTexturePage.ReadOption(rom!, profile, slot, i);
+                var option = GbaS3DRiderTexturePage.ReadOption(rom!, profile, slot, i);
                 Assert.NotNull(option);
                 foreach (var part in option.Value.Parts)
                     arts.Add(part.Art);
@@ -77,27 +77,27 @@ public sealed class GbaS3dRiderTexturePageTests(TestPaths paths)
 
         for (var i = 0; i < profile.DeckCount; i++)
         {
-            if (GbaS3dRiderTexturePage.ReadDeckEntry(rom!, profile, i) is { } deck)
+            if (GbaS3DRiderTexturePage.ReadDeckEntry(rom!, profile, i) is { } deck)
                 arts.Add(deck.Art);
         }
 
         Assert.Equal(distinctArts, arts.Count);
         Assert.All(arts, art =>
         {
-            var pixels = GbaS3dRiderTexturePage.TryReadPartPixels(rom!, art);
+            var pixels = GbaS3DRiderTexturePage.TryReadPartPixels(rom!, art);
             Assert.NotNull(pixels);
             Assert.Equal(GbaRiderPage.Size * GbaRiderPage.Size, pixels!.Length);
         });
 
         // The first pro's page: body parts in the roster's order plus the deck.
-        var page = GbaS3dRiderTexturePage.TryBuildRider(rom!);
+        var page = GbaS3DRiderTexturePage.TryBuildRider(rom!);
         Assert.NotNull(page);
         Assert.Equal([0, 3, 2, 1, 5], page!.Value.Parts.Select(p => p.PartId));
         Assert.Equal(painted, page.Value.Indices.Count(v => v != 0));
 
         // Every painted texel lies in its own part's palette window, and the
         // window's colours are present.
-        var sizeList = GbaS3dRiderTexturePage.Sizes(rom!, profile);
+        var sizeList = GbaS3DRiderTexturePage.Sizes(rom!, profile);
         foreach (var part in page.Value.Parts)
         {
             Assert.Equal(sizeList[part.PartId], part.Colours.Count);
@@ -118,7 +118,7 @@ public sealed class GbaS3dRiderTexturePageTests(TestPaths paths)
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        var models = GbaS3dModel.FindModels(rom!);
+        var models = GbaS3DModel.FindModels(rom!);
         var rider = models.First(m => m.Parts.Count > 1);
         var single = models.First(m => m.Parts.Count == 1);
 
@@ -135,12 +135,12 @@ public sealed class GbaS3dRiderTexturePageTests(TestPaths paths)
         Assert.All(plain.Materials, m => Assert.EndsWith("_debug", m.Name, StringComparison.Ordinal));
     }
 
-    private static ModelDocument Export(byte[] rom, GbaS3dModel.ModelInfo model)
+    private static ModelDocument Export(byte[] rom, GbaS3DModel.ModelInfo model)
     {
-        var record = rom.AsSpan(model.Offset, GbaS3dModel.HeaderSize).ToArray();
-        var native = new GbaS3dNativeSource(record, rom);
+        var record = rom.AsSpan(model.Offset, GbaS3DModel.HeaderSize).ToArray();
+        var native = new GbaS3DNativeSource(record, rom);
         var document = ModelDocument.CreateNative("rider", ModelSourceKind.GbaModel, native);
-        GbaS3dGeometryWriter.Populate(document, native);
+        GbaS3DGeometryWriter.Populate(document, native);
         return document;
     }
 }

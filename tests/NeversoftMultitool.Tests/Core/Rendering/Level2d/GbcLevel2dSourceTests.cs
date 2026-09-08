@@ -12,7 +12,7 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
     [Fact]
     public void EverySourceBoundRowMatchesIndependentBackgroundAndDiagnosticPixels()
     {
-        var levels = GbcLevel2dSource.LoadLevels(LoadRom());
+        var levels = GbcLevel2DSource.LoadLevels(LoadRom());
         using var golden = LoadGolden();
         Assert.Equal(9, levels.Count);
         Assert.Equal(9, levels.Select(level => level.EntryName).Distinct().Count());
@@ -20,7 +20,7 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
         {
             var expected = golden.RootElement.GetProperty("levels")[level.LevelIndex];
             Assert.Equal(expected.GetProperty("name").GetString(), level.DisplayName);
-            Assert.True(Level2dViewPolicy.DefaultsToTwoDimensional(level.EntryName));
+            Assert.True(Level2DViewPolicy.DefaultsToTwoDimensional(level.EntryName));
             Assert.Equal([Level2dLayer.Art, Level2dLayer.CollisionDiagnostic], level.Layers);
             foreach (var layer in level.Layers)
             {
@@ -33,9 +33,9 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
             Assert.Null(level.Render(Level2dLayer.CollisionOverArt));
         }
 
-        Assert.Equal("Collision diagnostic", Level2dViewPolicy.LayerLabel(Level2dLayer.CollisionDiagnostic));
-        Assert.Equal("_collision-diagnostic", Level2dViewPolicy.LayerStemSuffix(Level2dLayer.CollisionDiagnostic));
-        Assert.False(GbcLevel2dSource.Supports("game.gbc"));
+        Assert.Equal("Collision diagnostic", Level2DViewPolicy.LayerLabel(Level2dLayer.CollisionDiagnostic));
+        Assert.Equal("_collision-diagnostic", Level2DViewPolicy.LayerStemSuffix(Level2dLayer.CollisionDiagnostic));
+        Assert.False(GbcLevel2DSource.Supports("game.gbc"));
         var facts = default(MeshLevelFacts) with { IsGbcLevel = true };
         Assert.True(MeshScanSlicing.Includes(MeshScanSlice.Levels, facts));
         Assert.False(MeshScanSlicing.Includes(MeshScanSlice.Models, facts));
@@ -45,17 +45,17 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
     public void CartridgeIdentityCancellationAndImmutableSnapshotsGateTheSources()
     {
         var rom = LoadRom();
-        var level = GbcLevel2dSource.LoadLevels(rom)[1];
+        var level = GbcLevel2DSource.LoadLevels(rom)[1];
         var baseline = level.Render(Level2dLayer.Art)!.Value;
         var expectedHash = Hash(baseline.Rgba);
         rom[^1] ^= 1;
-        Assert.False(GbcLevel2dSource.IsSupported(rom));
-        Assert.Throws<InvalidDataException>(() => GbcLevel2dSource.LoadLevels(rom));
-        Assert.Throws<InvalidDataException>(() => GbcLevel2dSource.LoadLevels(new byte[48]));
+        Assert.False(GbcLevel2DSource.IsSupported(rom));
+        Assert.Throws<InvalidDataException>(() => GbcLevel2DSource.LoadLevels(rom));
+        Assert.Throws<InvalidDataException>(() => GbcLevel2DSource.LoadLevels(new byte[48]));
         baseline.Rgba.AsSpan().Fill(255);
         Assert.Equal(expectedHash, Hash(level.Render(Level2dLayer.Art)!.Value.Rgba));
         Assert.Throws<OperationCanceledException>(() =>
-            GbcLevel2dSource.LoadLevels(rom, new CancellationToken(true)));
+            GbcLevel2DSource.LoadLevels(rom, new CancellationToken(true)));
         Assert.Throws<NotSupportedException>(() =>
             ((IList<Level2dLayer>)level.Layers)[0] = Level2dLayer.CollisionOverArt);
     }
@@ -73,18 +73,18 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
             var copy = Path.Combine(root, "same-bytes.png");
             File.WriteAllBytes(input, rom);
             File.WriteAllBytes(copy, rom);
-            var level = GbcLevel2dSource.LoadLevels(rom)[1];
+            var level = GbcLevel2DSource.LoadLevels(rom)[1];
             using var golden = LoadGolden();
             var expected = golden.RootElement.GetProperty("levels")[1];
             foreach (var layer in level.Layers)
             {
                 var target = Path.Combine(root, "export",
-                    level.DisplayName + Level2dViewPolicy.LayerStemSuffix(layer) + ".png");
+                    level.DisplayName + Level2DViewPolicy.LayerStemSuffix(layer) + ".png");
                 level.WritePng(layer, target, [input]);
                 using var image = Image.Load<Rgba32>(target);
                 var pixels = new byte[image.Width * image.Height * 4];
                 image.CopyPixelDataTo(pixels);
-                CheckPixels(expected, layer, new Level2dRender(image.Width, image.Height, pixels));
+                CheckPixels(expected, layer, new Level2DRender(image.Width, image.Height, pixels));
             }
 
             Assert.Throws<InvalidDataException>(() => level.WritePng(Level2dLayer.Art, input, [input]));
@@ -112,7 +112,7 @@ public sealed class GbcLevel2dSourceTests(TestPaths paths)
         }
     }
 
-    private static void CheckPixels(JsonElement expected, Level2dLayer layer, Level2dRender render)
+    private static void CheckPixels(JsonElement expected, Level2dLayer layer, Level2DRender render)
     {
         Assert.Equal(expected.GetProperty("pixelWidth").GetInt32(), render.Width);
         Assert.Equal(expected.GetProperty("pixelHeight").GetInt32(), render.Height);

@@ -106,7 +106,7 @@ public static class ArchiveTypeDetector
             ".apk" => PakArchive.IsPakArchive(filePath) ? "PAK (GC)" : "PAK (raw)",
             ".zip" => QZipArchive.IsZip(filePath) ? "ZIP" : "ZIP (raw)",
             ".jar" => JarArchive.IsJar(filePath) ? "JAR" : "JAR (raw)",
-            ".raw" => J2meResourceArchive.IsArchive(filePath) ? "J2ME Resources" : "J2ME Resources (raw)",
+            ".raw" => J2MeResourceArchive.IsArchive(filePath) ? "J2ME Resources" : "J2ME Resources (raw)",
             ".dat" => ZodiacArchive.IsArchive(filePath) ? "Zodiac DAT" : "DAT (raw)",
             ".0" => JamdatArchive.IsArchive(filePath) ? "JAMDAT" : "JAMDAT (raw)",
             ".dz" => DtrzArchive.IsArchive(filePath) ? "DTRZ" : "DTRZ (raw)",
@@ -146,7 +146,7 @@ public static class ArchiveTypeDetector
             ".bon" => ArchiveAssetType.Bon,
             ".zip" => QZipArchive.IsZip(path) ? ArchiveAssetType.Zip : null,
             ".jar" => JarArchive.IsJar(path) ? ArchiveAssetType.Jar : null,
-            ".raw" => J2meResourceArchive.IsArchive(path) ? ArchiveAssetType.J2meResource : null,
+            ".raw" => J2MeResourceArchive.IsArchive(path) ? ArchiveAssetType.J2meResource : null,
             ".dat" => ZodiacArchive.IsArchive(path) ? ArchiveAssetType.Zodiac : null,
             ".0" => JamdatArchive.IsArchive(path) ? ArchiveAssetType.Jamdat : null,
             ".dz" => DtrzArchive.IsArchive(path) ? ArchiveAssetType.Dtrz : null,
@@ -193,7 +193,7 @@ public static class ArchiveTypeDetector
             // cart -> GOB -> SDAT; this lets a browsing caller do the same.
             ".sdat" => SdatArchive.IsSdat(data.AsSpan()) ? ArchiveAssetType.Sdat : null,
             ".jar" => JarArchive.IsJar(data) ? ArchiveAssetType.Jar : null,
-            ".raw" => J2meResourceArchive.IsResourceFileName(entryName) && J2meResourceArchive.IsArchive(data)
+            ".raw" => J2MeResourceArchive.IsResourceFileName(entryName) && J2MeResourceArchive.IsArchive(data)
                 ? ArchiveAssetType.J2meResource
                 : null,
             ".dat" => ZodiacArchive.IsArchive(data) ? ArchiveAssetType.Zodiac : null,

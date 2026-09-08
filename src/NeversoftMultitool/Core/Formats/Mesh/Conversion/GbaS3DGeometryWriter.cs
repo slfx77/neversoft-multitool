@@ -10,13 +10,13 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     frame's translation. Faces group into one primitive per material byte, and
 ///     every corner carries its authored 6.2 fixed-point texel of the library's
 ///     64×64 page — composited at load, and rebuilt from the ROM for the rider by
-///     <see cref="GbaS3dRiderTexturePage" /> for one stated pro. Where no page can
+///     <see cref="GbaS3DRiderTexturePage" /> for one stated pro. Where no page can
 ///     be built (the single-part models share none) the materials are
 ///     <b>diagnostic</b> colours named as such. Normals are computed facets; the
 ///     format stores none, and the static parts' rotation is exposed but never
 ///     applied.
 /// </summary>
-internal static class GbaS3dGeometryWriter
+internal static class GbaS3DGeometryWriter
 {
     /// <summary>Model-unit → GLB scale, matching the other GBA riders.</summary>
     public const float Scale = 2f;
@@ -24,11 +24,11 @@ internal static class GbaS3dGeometryWriter
     private const int StaticFrame = 0;
 
     public static void Populate(
-        ModelDocument document, GbaS3dNativeSource native, GbaMorphTargets? morphTargets = null)
+        ModelDocument document, GbaS3DNativeSource native, GbaMorphTargets? morphTargets = null)
     {
         var model = Locate(native);
         var name = ModelName(model);
-        var faces = GbaS3dModel.ReadFaces(model);
+        var faces = GbaS3DModel.ReadFaces(model);
         var bases = PartBases(model);
         var pose = PoseOf(model, StaticFrame);
         var normals = morphTargets == null ? null : AverageVertexNormals(faces, bases, pose);
@@ -36,7 +36,7 @@ internal static class GbaS3dGeometryWriter
         // The rider's page: which pro a record is drawn as is runtime state, so
         // the first pro is a STATED choice. Single-part models share no page.
         int? pageTexture = null;
-        if (model.Parts.Count > 1 && GbaS3dRiderTexturePage.TryBuildRider(native.Rom) is { } page)
+        if (model.Parts.Count > 1 && GbaS3DRiderTexturePage.TryBuildRider(native.Rom) is { } page)
         {
             document.Textures.Add(new ModelTexture
             {
@@ -82,11 +82,11 @@ internal static class GbaS3dGeometryWriter
     }
 
     /// <summary>The model whose header this carved record is, located by content.</summary>
-    internal static GbaS3dModel.ModelInfo Locate(GbaS3dNativeSource native)
+    internal static GbaS3DModel.ModelInfo Locate(GbaS3DNativeSource native)
     {
-        foreach (var model in GbaS3dModel.FindModels(native.Rom))
+        foreach (var model in GbaS3DModel.FindModels(native.Rom))
         {
-            if (native.Rom.AsSpan(model.Offset, GbaS3dModel.HeaderSize).SequenceEqual(native.Record))
+            if (native.Rom.AsSpan(model.Offset, GbaS3DModel.HeaderSize).SequenceEqual(native.Record))
             {
                 return model;
             }
@@ -99,13 +99,13 @@ internal static class GbaS3dGeometryWriter
     ///     The model's export name, from its ROM address so the six-plus
     ///     models of a cart stay distinguishable.
     /// </summary>
-    internal static string ModelName(GbaS3dModel.ModelInfo model)
+    internal static string ModelName(GbaS3DModel.ModelInfo model)
     {
         return model.Parts.Count > 1 ? "rider" : $"model_{model.Offset:X6}";
     }
 
     /// <summary>Each part's base into the flat pose array; faces index part-local.</summary>
-    internal static int[] PartBases(GbaS3dModel.ModelInfo model)
+    internal static int[] PartBases(GbaS3DModel.ModelInfo model)
     {
         var bases = new int[model.Parts.Count];
         var total = 0;
@@ -123,13 +123,13 @@ internal static class GbaS3dGeometryWriter
     ///     vertices, then each static part's stored vertices moved by that frame's
     ///     translation. The rotation beside it is deliberately not applied.
     /// </summary>
-    internal static Vector3[] PoseOf(GbaS3dModel.ModelInfo model, int frame)
+    internal static Vector3[] PoseOf(GbaS3DModel.ModelInfo model, int frame)
     {
         var pose = new List<Vector3>(model.VertexCount);
         for (var part = 0; part < model.Parts.Count; part++)
         {
-            var vertices = GbaS3dModel.ReadPartVertices(model, part, frame);
-            var rigid = GbaS3dModel.ReadRigidPose(model, part, frame);
+            var vertices = GbaS3DModel.ReadPartVertices(model, part, frame);
+            var rigid = GbaS3DModel.ReadRigidPose(model, part, frame);
             var (dx, dy, dz) = rigid == null ? (0, 0, 0) : (rigid.Value.X, rigid.Value.Y, rigid.Value.Z);
             foreach (var v in vertices)
             {
@@ -146,9 +146,9 @@ internal static class GbaS3dGeometryWriter
         return new Vector3(x * Scale, z * Scale, -y * Scale);
     }
 
-    internal static Vector2 ToTexCoord(GbaS3dModel.TexCoord t)
+    internal static Vector2 ToTexCoord(GbaS3DModel.TexCoord t)
     {
-        return new Vector2(t.U / (4f * GbaS3dModel.TexturePageSize), t.V / (4f * GbaS3dModel.TexturePageSize));
+        return new Vector2(t.U / (4f * GbaS3DModel.TexturePageSize), t.V / (4f * GbaS3DModel.TexturePageSize));
     }
 
     private static Vector4 DiagnosticColour(int material)
@@ -170,7 +170,7 @@ internal static class GbaS3dGeometryWriter
 
     private static void AppendFace(
         List<ModelVertex> vertices, List<int> indices, List<int>? sources,
-        Vector3[] pose, Vector3[]? normals, int[] bases, GbaS3dModel.Face face)
+        Vector3[] pose, Vector3[]? normals, int[] bases, GbaS3DModel.Face face)
     {
         var s0 = bases[face.Part] + face.V0;
         var s1 = bases[face.Part] + face.V1;
@@ -202,7 +202,7 @@ internal static class GbaS3dGeometryWriter
     }
 
     private static Vector3[] AverageVertexNormals(
-        List<GbaS3dModel.Face> faces, int[] bases, Vector3[] pose)
+        List<GbaS3DModel.Face> faces, int[] bases, Vector3[] pose)
     {
         var normals = new Vector3[pose.Length];
         foreach (var face in faces)

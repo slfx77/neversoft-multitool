@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 /// <summary>
 ///     Pins the <c>S3D</c> version-11 models of THUG, THUG2 and American Sk8land:
 ///     the closure ladder that locates them, the per-cart census, and the export.
-///     Every number was derived by closure arithmetic (see <see cref="GbaS3dModel" />).
+///     Every number was derived by closure arithmetic (see <see cref="GbaS3DModel" />).
 /// </summary>
 public sealed class GbaS3dModelTests(TestPaths paths)
 {
@@ -39,7 +39,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        var models = GbaS3dModel.FindModels(rom!);
+        var models = GbaS3DModel.FindModels(rom!);
         Assert.Equal(expectedModels, models.Count);
 
         var rider = Assert.Single(models, m => m.Offset == riderOffset);
@@ -55,7 +55,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
             Assert.Equal(1, model.Parts.Count(p => !p.IsStatic));
 
             // Faces index their own part, and the top index is touched.
-            foreach (var group in GbaS3dModel.ReadFaces(model).GroupBy(f => f.Part))
+            foreach (var group in GbaS3DModel.ReadFaces(model).GroupBy(f => f.Part))
             {
                 var part = model.Parts[group.Key];
                 var corners = group.SelectMany(f => new[] { f.V0, f.V1, f.V2 }).ToList();
@@ -65,7 +65,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
 
             // Clips partition the pool exactly and none is empty.
             var position = 0;
-            foreach (var clip in GbaS3dModel.ReadClips(model))
+            foreach (var clip in GbaS3DModel.ReadClips(model))
             {
                 Assert.Equal(position, clip.FrameStart);
                 Assert.True(clip.FrameCount > 0);
@@ -90,7 +90,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        Assert.All(GbaS3dModel.FindModels(rom!), model =>
+        Assert.All(GbaS3DModel.FindModels(rom!), model =>
             Assert.Equal("S3D", Encoding.ASCII.GetString(rom.AsSpan(model.Offset, 3))));
     }
 
@@ -103,7 +103,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
     {
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
-        Assert.Empty(GbaS3dModel.FindModels(rom!));
+        Assert.Empty(GbaS3DModel.FindModels(rom!));
     }
 
     /// <summary>
@@ -121,8 +121,8 @@ public sealed class GbaS3dModelTests(TestPaths paths)
             "Tony Hawk's Pro Skater 3 (2002-3-15, GBA - Final)", "Tony Hawk's Pro Skater 3 (USA, Europe).gba");
         Assert.SkipWhen(thug == null || sk8 == null || thps3 == null, "GBA ROM samples not available");
 
-        var thugRider = GbaS3dModel.FindModels(thug!).Single(m => m.Offset == 0x4A53C4);
-        var sk8Rider = GbaS3dModel.FindModels(sk8!).Single(m => m.Offset == 0x4135E4);
+        var thugRider = GbaS3DModel.FindModels(thug!).Single(m => m.Offset == 0x4A53C4);
+        var sk8Rider = GbaS3DModel.FindModels(sk8!).Single(m => m.Offset == 0x4135E4);
         Assert.Equal(thugRider.TotalBytes, sk8Rider.TotalBytes);
         Assert.True(
             thug.AsSpan(thugRider.Offset, thugRider.TotalBytes)
@@ -130,7 +130,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
             "THUG and Sk8land should ship the same rider byte for byte");
 
         // Part 2 is 24 vertices and is THPS3's deck.
-        var deck = GbaS3dModel.ReadPartVertices(thugRider, 2, 0);
+        var deck = GbaS3DModel.ReadPartVertices(thugRider, 2, 0);
         var thps3Model = GbaThps3RiderModel.TryLocate(thps3!)!;
         var thps3Deck = GbaThps3RiderModel.ReadDeckVertices(thps3!, thps3Model);
         Assert.Equal(24, deck.Length);
@@ -149,27 +149,27 @@ public sealed class GbaS3dModelTests(TestPaths paths)
     {
         var rom = Thug;
         Assert.SkipWhen(rom == null, "THUG GBA ROM sample not available");
-        var rider = GbaS3dModel.FindModels(rom!).Single(m => m.Offset == 0x4A53C4);
+        var rider = GbaS3DModel.FindModels(rom!).Single(m => m.Offset == 0x4A53C4);
 
         // Colours 142/143 belong to the cart alone.
-        var faces = GbaS3dModel.ReadFaces(rider);
+        var faces = GbaS3DModel.ReadFaces(rider);
         Assert.All(faces.Where(f => f.Material is 142 or 143), f => Assert.Equal(3, f.Part));
         Assert.Equal(34, faces.Count(f => f.Part == 3));
         Assert.All(faces.Where(f => f.Part == 3), f => Assert.Contains(f.Material, (byte[])[142, 143]));
 
         var moved = Enumerable.Range(0, rider.FrameCount)
-            .Where(f => !(GbaS3dModel.ReadRigidPose(rider, 3, f) is { X: -1, Y: -3, Z: 0 }))
+            .Where(f => !(GbaS3DModel.ReadRigidPose(rider, 3, f) is { X: -1, Y: -3, Z: 0 }))
             .ToList();
         Assert.Equal(133, moved.Count);
 
         // The frames that lift it clear (z = 21) are exactly the last five clips.
         var lifted = Enumerable.Range(0, rider.FrameCount)
-            .Where(f => GbaS3dModel.ReadRigidPose(rider, 3, f)!.Value.Z == 21)
+            .Where(f => GbaS3DModel.ReadRigidPose(rider, 3, f)!.Value.Z == 21)
             .ToList();
         Assert.Equal(105, lifted.Count);
         Assert.Equal(Enumerable.Range(5711, 105), lifted);
 
-        var clips = GbaS3dModel.ReadClips(rider);
+        var clips = GbaS3DModel.ReadClips(rider);
         var riding = clips
             .Where(c => lifted.Contains(c.FrameStart))
             .Select(c => c.Index)
@@ -181,11 +181,11 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         // reads 15 inside the riding clips exactly as it does outside them — which
         // is why the export keeps the cart rather than hiding it.
         Assert.All(lifted, f =>
-            Assert.Equal(15, GbaS3dModel.ReadRigidPose(rider, 3, f)!.Value.RawRotation[4]));
+            Assert.Equal(15, GbaS3DModel.ReadRigidPose(rider, 3, f)!.Value.RawRotation[4]));
         Assert.Equal(
             5809,
             Enumerable.Range(0, rider.FrameCount)
-                .Count(f => GbaS3dModel.ReadRigidPose(rider, 3, f)!.Value.RawRotation[4] == 15));
+                .Count(f => GbaS3DModel.ReadRigidPose(rider, 3, f)!.Value.RawRotation[4] == 15));
     }
 
     [CorpusFact]
@@ -193,12 +193,12 @@ public sealed class GbaS3dModelTests(TestPaths paths)
     {
         var rom = Thug;
         Assert.SkipWhen(rom == null, "THUG GBA ROM sample not available");
-        var rider = GbaS3dModel.FindModels(rom!).Single(m => m.Offset == 0x4A53C4);
-        var record = rom.AsSpan(rider.Offset, GbaS3dModel.HeaderSize).ToArray();
-        var native = new GbaS3dNativeSource(record, rom!);
+        var rider = GbaS3DModel.FindModels(rom!).Single(m => m.Offset == 0x4A53C4);
+        var record = rom.AsSpan(rider.Offset, GbaS3DModel.HeaderSize).ToArray();
+        var native = new GbaS3DNativeSource(record, rom!);
 
         var document = ModelDocument.CreateNative("00_rider", ModelSourceKind.GbaModel, native);
-        GbaS3dGeometryWriter.Populate(document, native);
+        GbaS3DGeometryWriter.Populate(document, native);
         Assert.Equal(300, document.TriangleCount);
         // The rider wears its rebuilt page now, so nothing is a diagnostic colour.
         Assert.All(document.Materials, m => Assert.DoesNotContain("_debug", m.Name, StringComparison.Ordinal));
@@ -210,16 +210,16 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         });
 
         var animated = ModelDocument.CreateNative("00_rider", ModelSourceKind.GbaModel, native);
-        Assert.True(GbaS3dAnimatedWriter.TryPopulate(animated, native, 3));
+        Assert.True(GbaS3DAnimatedWriter.TryPopulate(animated, native, 3));
         var animation = Assert.Single(animated.Animations);
         Assert.Equal("anim_3", animation.Name);
         Assert.Equal(300, animated.TriangleCount);
         Assert.Equal(
-            GbaS3dModel.ReadClips(rider)[3].FrameCount, animation.MorphChannel!.Times.Length);
+            GbaS3DModel.ReadClips(rider)[3].FrameCount, animation.MorphChannel!.Times.Length);
 
         // Fail-closed on a clip this model does not have.
         var beyond = ModelDocument.CreateNative("00_rider", ModelSourceKind.GbaModel, native);
-        Assert.False(GbaS3dAnimatedWriter.TryPopulate(beyond, native, 9999));
+        Assert.False(GbaS3DAnimatedWriter.TryPopulate(beyond, native, 9999));
         Assert.Empty(beyond.Meshes);
     }
 
@@ -234,7 +234,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         GbaLevelCarver.ExtractFiles(romPath!, temp.Path);
         var models = Directory.GetFiles(Path.Combine(temp.Path, "models"), "*.chr.gba");
         Assert.Equal(9, models.Length);
-        Assert.All(models, m => Assert.Equal(GbaS3dModel.HeaderSize, new FileInfo(m).Length));
+        Assert.All(models, m => Assert.Equal(GbaS3DModel.HeaderSize, new FileInfo(m).Length));
         Assert.Contains(models, m => Path.GetFileName(m) == "00_rider.chr.gba");
 
         var document = new MeshModelParser().Parse(new MeshImportRequest

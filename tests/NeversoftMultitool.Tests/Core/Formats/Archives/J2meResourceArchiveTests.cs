@@ -17,8 +17,8 @@ public class J2meResourceArchiveTests
         ];
         var bundle = CreateBundle((17, 0, png), (66, 3, midi), (98, 0, []), (43, 2, [2, 74, 58]));
 
-        Assert.True(J2meResourceArchive.IsArchive(bundle));
-        var entries = J2meResourceArchive.GetFileList(bundle);
+        Assert.True(J2MeResourceArchive.IsArchive(bundle));
+        var entries = J2MeResourceArchive.GetFileList(bundle);
 
         Assert.Equal(4, entries.Count);
         Assert.Equal("resource_017_type_00.png", entries[0].Name);
@@ -60,8 +60,8 @@ public class J2meResourceArchiveTests
             case "trailer": bundle[24] = 1; break;
         }
 
-        Assert.False(J2meResourceArchive.IsArchive(bundle));
-        Assert.Throws<InvalidDataException>(() => J2meResourceArchive.GetFileList(bundle));
+        Assert.False(J2MeResourceArchive.IsArchive(bundle));
+        Assert.Throws<InvalidDataException>(() => J2MeResourceArchive.GetFileList(bundle));
     }
 
     [Fact]
@@ -69,18 +69,18 @@ public class J2meResourceArchiveTests
     {
         // table.raw's length-prefixed (resource-id, bundle-number) pairs are not archive records.
         byte[] table = [0, 0, 0, 6, 177, 4, 158, 4, 157, 4];
-        Assert.False(J2meResourceArchive.IsArchive(table));
-        Assert.False(J2meResourceArchive.IsArchive([]));
-        Assert.False(J2meResourceArchive.IsArchive(new byte[] { 0, 0, 0, 1, 0 }));
+        Assert.False(J2MeResourceArchive.IsArchive(table));
+        Assert.False(J2MeResourceArchive.IsArchive([]));
+        Assert.False(J2MeResourceArchive.IsArchive(new byte[] { 0, 0, 0, 1, 0 }));
         var bundle = CreateBundle((16, 0, [1, 2, 3]));
         for (var length = 0; length < bundle.Length; length++)
-            Assert.False(J2meResourceArchive.IsArchive(bundle.AsSpan(0, length)));
+            Assert.False(J2MeResourceArchive.IsArchive(bundle.AsSpan(0, length)));
     }
 
     [Fact]
     public void GetFileList_TypeDoesNotInventAnExtension()
     {
-        var entries = J2meResourceArchive.GetFileList(CreateBundle(
+        var entries = J2MeResourceArchive.GetFileList(CreateBundle(
             (1, 3, "not MIDI"u8.ToArray()), (2, 0, "PNG"u8.ToArray()),
             (3, 6, [.. "MMMD"u8, 0, 0, 0, 255])));
         Assert.All(entries, entry => Assert.EndsWith(".bin", entry.Name, StringComparison.Ordinal));
@@ -91,7 +91,7 @@ public class J2meResourceArchiveTests
     {
         var tone = Convert.FromHexString("024a3a4004000d1c5a06e08350270000");
         var bundle = CreateBundle((1, 2, tone), (2, 2, tone[..^1]), (3, 0, tone), (4, 2, [2, 74, 58]));
-        var entries = J2meResourceArchive.GetFileList(bundle);
+        var entries = J2MeResourceArchive.GetFileList(bundle);
         Assert.Equal(new[] { ".ott", ".bin", ".ott", ".bin" }, entries.Select(item => Path.GetExtension(item.Name)));
         Assert.Equal(tone, bundle.AsSpan((int)entries[0].Offset, (int)entries[0].Size).ToArray());
         Assert.Equal(tone, bundle.AsSpan((int)entries[2].Offset, (int)entries[2].Size).ToArray());
@@ -111,9 +111,9 @@ public class J2meResourceArchiveTests
             File.WriteAllBytes(source, CreateBundle((16, 0, [9, 8, 7]), (17, 0, [])));
             var progress = new List<(int Done, int Total)>();
 
-            Assert.True(J2meResourceArchive.IsArchive(source));
-            Assert.Equal(2, J2meResourceArchive.GetFileList(source).Count);
-            J2meResourceArchive.ExtractFiles(source, output, (done, total) => progress.Add((done, total)),
+            Assert.True(J2MeResourceArchive.IsArchive(source));
+            Assert.Equal(2, J2MeResourceArchive.GetFileList(source).Count);
+            J2MeResourceArchive.ExtractFiles(source, output, (done, total) => progress.Add((done, total)),
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(new byte[] { 9, 8, 7 },
@@ -139,7 +139,7 @@ public class J2meResourceArchiveTests
             var bundle = CreateBundle((16, 0, [1]), (17, 0, [2]));
             bundle[24] = 255;
             File.WriteAllBytes(source, bundle);
-            Assert.Throws<InvalidDataException>(() => J2meResourceArchive.ExtractFiles(source, output));
+            Assert.Throws<InvalidDataException>(() => J2MeResourceArchive.ExtractFiles(source, output));
             Assert.False(Directory.Exists(output));
         }
         finally
@@ -153,7 +153,7 @@ public class J2meResourceArchiveTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        Assert.Throws<OperationCanceledException>(() => J2meResourceArchive.ExtractFiles(
+        Assert.Throws<OperationCanceledException>(() => J2MeResourceArchive.ExtractFiles(
             "does-not-exist.raw", "unused", token: cancellation.Token));
     }
 

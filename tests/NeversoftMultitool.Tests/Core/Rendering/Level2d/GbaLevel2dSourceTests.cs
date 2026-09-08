@@ -31,7 +31,7 @@ public sealed class GbaLevel2dSourceTests(TestPaths paths)
         var rom = File.ReadAllBytes(romPath!);
         var carve = GbaLevelCarver.Carve(rom);
 
-        var source = GbaLevel2dSource.TryCreate(carve[0].Data, rom, "0_hangar.lvl.gba");
+        var source = GbaLevel2DSource.TryCreate(carve[0].Data, rom, "0_hangar.lvl.gba");
         Assert.NotNull(source);
 
         // The ROM names its own level; the carved entry name is only the join key.
@@ -74,7 +74,7 @@ public sealed class GbaLevel2dSourceTests(TestPaths paths)
         for (var i = 0; i < levels.Count; i++)
         {
             var entryName = Path.GetFileName(carve[i].Path);
-            var source = GbaLevel2dSource.TryCreate(carve[i].Data, rom, entryName);
+            var source = GbaLevel2DSource.TryCreate(carve[i].Data, rom, entryName);
             Assert.NotNull(source);
             Assert.Equal(levels[i].Name, source.DisplayName);
 
@@ -101,16 +101,16 @@ public sealed class GbaLevel2dSourceTests(TestPaths paths)
         var foreign = new byte[GbaLevelCarver.LevelRecordSize];
         for (var i = 0; i < foreign.Length; i++) foreign[i] = (byte)(i * 7 + 3);
 
-        Assert.Null(GbaLevel2dSource.TryCreate(foreign, rom, "impostor.lvl.gba"));
+        Assert.Null(GbaLevel2DSource.TryCreate(foreign, rom, "impostor.lvl.gba"));
     }
 
     [Fact]
     public void OnlyCarvedGbaLevelsAdvertiseA2dView()
     {
-        Assert.True(GbaLevel2dSource.Supports("0_hangar.lvl.gba"));
-        Assert.False(GbaLevel2dSource.Supports("13_spider_man.chr.gba"));
-        Assert.False(GbaLevel2dSource.Supports("l1a1_g.psx"));
-        Assert.False(GbaLevel2dSource.Supports("skateshop.bsp"));
+        Assert.True(GbaLevel2DSource.Supports("0_hangar.lvl.gba"));
+        Assert.False(GbaLevel2DSource.Supports("13_spider_man.chr.gba"));
+        Assert.False(GbaLevel2DSource.Supports("l1a1_g.psx"));
+        Assert.False(GbaLevel2DSource.Supports("skateshop.bsp"));
     }
 
     private static string Sha(byte[] data)

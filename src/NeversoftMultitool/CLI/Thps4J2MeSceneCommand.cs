@@ -7,7 +7,7 @@ using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
 
-public static class Thps4J2meSceneCommand
+public static class Thps4J2MeSceneCommand
 {
     public static Command Create()
     {
@@ -61,20 +61,20 @@ public static class Thps4J2meSceneCommand
             }
 
             var protectedSources = SourceSafeOutputFile.PrepareSources(sourcePaths, token);
-            var file = Thps4J2meSceneFile.Read(directory, token);
+            var file = Thps4J2MeSceneFile.Read(directory, token);
             var indices = sceneIndex.HasValue ? new[] { sceneIndex.Value } : [0, 1];
             var previews = indices.Select(index => file.Render(index, facing, sequence, step, token)).ToArray();
             var outputs = new List<(string Path, byte[] Data)>();
             foreach (var preview in previews)
             {
-                var name = Thps4J2meSceneFile.BackgroundNames[preview.SceneIndex];
+                var name = Thps4J2MeSceneFile.BackgroundNames[preview.SceneIndex];
                 foreach (var (layer, pixels) in new[]
                          {
                              ("background", preview.Background), ("rider", preview.Rider), ("scene", preview.Composite)
                          })
                 {
                     outputs.Add((Path.Combine(output, name, layer + ".png"), ImageWriter.WritePngToMemory(
-                        Thps4J2meSceneFile.Width, Thps4J2meSceneFile.Height, pixels)));
+                        Thps4J2MeSceneFile.Width, Thps4J2MeSceneFile.Height, pixels)));
                 }
             }
 
@@ -111,7 +111,7 @@ public static class Thps4J2meSceneCommand
         }
     }
 
-    private static byte[] Manifest(Thps4J2meSceneFile file, Thps4J2meScenePreview[] previews,
+    private static byte[] Manifest(Thps4J2MeSceneFile file, Thps4J2MeScenePreview[] previews,
         string directory, string[] sourcePaths, CancellationToken token)
     {
         using var stream = new MemoryStream();
@@ -120,8 +120,8 @@ public static class Thps4J2meSceneCommand
             w.WriteStartObject();
             w.WriteNumber("schemaVersion", 1);
             w.WriteString("format", "THPS4 J2ME Down2Mobile 1.0.0 authored scene");
-            w.WriteNumber("width", Thps4J2meSceneFile.Width);
-            w.WriteNumber("height", Thps4J2meSceneFile.Height);
+            w.WriteNumber("width", Thps4J2MeSceneFile.Width);
+            w.WriteNumber("height", Thps4J2MeSceneFile.Height);
             w.WriteString("coordinateEvidence",
                 "c.l resets al/aV to 27*256,75*256. c.run uses (al>>8)-20,(aV>>8)-30; i adds BOX.x/y; the normal rider j instance adds (30,39), yielding (37,84)+BOX.x/y. Background is the native 176x208 image; device centering is excluded.");
             w.WriteString("timing",
@@ -130,9 +130,9 @@ public static class Thps4J2meSceneCommand
                 "d.a(Graphics,Image) restores old bounds in reverse instance order, then draws visible slots in increasing index order.");
             w.WriteString("limitations",
                 "Defined background/normal-rider pose at the authored reset position. HUD and UI remain separate constructor metadata; runtime visibility, movement and menu state are not selected. Seven damaged special BOX sets are preserved without repair or inferred valid animation. Environment and sky are baked into the two background images.");
-            Pair("resetWorld", Thps4J2meSceneFile.ResetWorldX, Thps4J2meSceneFile.ResetWorldY);
-            Pair("resetFixedPoint", Thps4J2meSceneFile.ResetWorldX << 8, Thps4J2meSceneFile.ResetWorldY << 8);
-            Pair("riderAnchorBeforeBox", Thps4J2meSceneFile.RiderAnchorX, Thps4J2meSceneFile.RiderAnchorY);
+            Pair("resetWorld", Thps4J2MeSceneFile.ResetWorldX, Thps4J2MeSceneFile.ResetWorldY);
+            Pair("resetFixedPoint", Thps4J2MeSceneFile.ResetWorldX << 8, Thps4J2MeSceneFile.ResetWorldY << 8);
+            Pair("riderAnchorBeforeBox", Thps4J2MeSceneFile.RiderAnchorX, Thps4J2MeSceneFile.RiderAnchorY);
             w.WriteStartArray("verifiedInputs");
             foreach (var source in file.Sources)
             {
@@ -158,7 +158,7 @@ public static class Thps4J2meSceneCommand
 
             w.WriteEndArray();
             w.WriteStartArray("drawSlots");
-            foreach (var slot in Thps4J2meSceneFile.DrawSlots)
+            foreach (var slot in Thps4J2MeSceneFile.DrawSlots)
             {
                 w.WriteStartObject();
                 w.WriteNumber("index", slot.Index);
@@ -177,7 +177,7 @@ public static class Thps4J2meSceneCommand
             w.WriteStartArray("scenes");
             foreach (var preview in previews)
             {
-                var name = Thps4J2meSceneFile.BackgroundNames[preview.SceneIndex];
+                var name = Thps4J2MeSceneFile.BackgroundNames[preview.SceneIndex];
                 w.WriteStartObject();
                 w.WriteNumber("index", preview.SceneIndex);
                 w.WriteString("backgroundSource", preview.BackgroundName);

@@ -178,7 +178,7 @@ public static class GbaRiderTexturePage
 
             var basePalette = PaletteBase(rom, paletteIndex);
             var colours = ReadColours(rom, paletteAt, art);
-            for (var i = 0; i < colours.Count && basePalette + i < palette.Length; i++)
+            for (var i = 0; i < colours.Length && basePalette + i < palette.Length; i++)
             {
                 palette[basePalette + i] = colours[i];
             }
@@ -252,7 +252,7 @@ public static class GbaRiderTexturePage
     }
 
     /// <summary>The BGR555 colours stored immediately before a part's art.</summary>
-    private static IReadOnlyList<ushort> ReadColours(ReadOnlySpan<byte> rom, uint paletteAt, uint art)
+    private static ushort[] ReadColours(ReadOnlySpan<byte> rom, uint paletteAt, uint art)
     {
         // The block ends with four zero bytes the loader does not upload.
         var bytes = (int)(art - paletteAt);

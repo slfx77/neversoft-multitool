@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
-public sealed record Thps4J2meSprite(
+public sealed record Thps4J2MeSprite(
     int Index,
     int X,
     int Y,

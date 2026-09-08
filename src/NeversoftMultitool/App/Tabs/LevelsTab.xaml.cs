@@ -45,7 +45,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private string _filesFilterText = "";
 
     /// <summary>The 2D source for the selected level, or null when it has no picture.</summary>
-    private ILevel2dSource? _level2d;
+    private ILevel2DSource? _level2d;
 
     private Level2dLayer _level2dLayer = Level2dLayer.Art;
     private MeshConverterTabPreview? _preview;
@@ -608,7 +608,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             {
                 LayerCombo.Items.Add(new ComboBoxItem
                 {
-                    Content = Level2dViewPolicy.LayerLabel(layer),
+                    Content = Level2DViewPolicy.LayerLabel(layer),
                     Tag = layer
                 });
             }
@@ -622,7 +622,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         var wantTwoD = _level2d != null
                        && (imageOnly || (_userChoseTwoDimensional
                                          ?? (entry != null &&
-                                             Level2dViewPolicy.DefaultsToTwoDimensional(entry.FileName))));
+                                             Level2DViewPolicy.DefaultsToTwoDimensional(entry.FileName))));
         ViewModeSelector.SelectedItem = wantTwoD ? View2dItem : View3dItem;
         View2dItem.IsEnabled = _level2d != null;
         View3dItem.IsEnabled = !imageOnly;
@@ -631,14 +631,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         ApplyViewMode();
     }
 
-    private static ILevel2dSource? TryCreateLevel2dSource(MeshFileEntry? entry)
+    private static ILevel2DSource? TryCreateLevel2dSource(MeshFileEntry? entry)
     {
         if (entry?.GbcLevelSource is { } gbc)
         {
             return gbc;
         }
 
-        if (entry == null || !Level2dViewPolicy.Supports(entry.FileName))
+        if (entry == null || !Level2DViewPolicy.Supports(entry.FileName))
         {
             return null;
         }
@@ -648,7 +648,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             var rom = entry.Source.TryReadCompanion(GbaLevelCarver.RomEntryName);
             return rom == null
                 ? null
-                : GbaLevel2dSource.TryCreate(entry.Source.ReadBytes(), rom, entry.FileName);
+                : GbaLevel2DSource.TryCreate(entry.Source.ReadBytes(), rom, entry.FileName);
         }
         catch (Exception)
         {
@@ -685,14 +685,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         {
             ImageViewer.Clear();
             MainWindow.Instance?.SetStatus(
-                $"{_level2d.DisplayName}: no {Level2dViewPolicy.LayerLabel(_level2dLayer)} to show.");
+                $"{_level2d.DisplayName}: no {Level2DViewPolicy.LayerLabel(_level2dLayer)} to show.");
             return;
         }
 
         ImageViewer.SetSource(
             BitmapHelper.CreateFromRgba(render.Value.Width, render.Value.Height, render.Value.Rgba));
         MainWindow.Instance?.SetStatus(
-            $"{_level2d.DisplayName} - {Level2dViewPolicy.LayerLabel(_level2dLayer)} "
+            $"{_level2d.DisplayName} - {Level2DViewPolicy.LayerLabel(_level2dLayer)} "
             + $"{render.Value.Width} x {render.Value.Height} px");
     }
 
@@ -1112,8 +1112,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         if (FilesListView.SelectedItem is MeshFileEntry { GbcLevelSource: { } gbc } gbcEntry)
         {
             var layer = _level2dLayer;
-            var gbcStem = gbc.EntryName[..^GbcLevel2dSource.EntrySuffix.Length]
-                          + Level2dViewPolicy.LayerStemSuffix(layer);
+            var gbcStem = gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
+                          + Level2DViewPolicy.LayerStemSuffix(layer);
             var gbcTarget = await FilePickerHelper.PickSaveFileAsync(gbcStem, ("PNG image", [".png"]));
             if (gbcTarget == null)
             {
@@ -1144,7 +1144,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                        FilesListView.SelectedItem is MeshFileEntry entry
                            ? entry.FileName
                            : _level2d.DisplayName)
-                   + Level2dViewPolicy.LayerStemSuffix(_level2dLayer);
+                   + Level2DViewPolicy.LayerStemSuffix(_level2dLayer);
 
         var target = await FilePickerHelper.PickSaveFileAsync(stem, ("PNG image", [".png"]));
         if (target == null)

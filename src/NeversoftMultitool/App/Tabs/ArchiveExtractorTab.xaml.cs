@@ -100,9 +100,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
                     _archiveType = "JAR";
                     entries = JarArchive.GetFileList(_archivePath);
                     break;
-                case ".raw" when J2meResourceArchive.IsArchive(_archivePath):
+                case ".raw" when J2MeResourceArchive.IsArchive(_archivePath):
                     _archiveType = "J2ME Resources";
-                    entries = J2meResourceArchive.GetFileList(_archivePath);
+                    entries = J2MeResourceArchive.GetFileList(_archivePath);
                     break;
                 case ".dat" when ZodiacArchive.IsArchive(_archivePath):
                     _archiveType = "Zodiac DAT";
@@ -332,7 +332,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
                         JarArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
                         break;
                     case "J2ME Resources":
-                        J2meResourceArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
+                        J2MeResourceArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
                         break;
                     case "Zodiac DAT":
                         ZodiacArchive.ExtractFiles(archivePath, outputDir, onProgress, token);

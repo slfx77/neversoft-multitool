@@ -441,7 +441,7 @@ internal static class MeshCompanionResolver
 
     private static bool TryReadUniqueSameOwnerCompanion(
         AssetSource source,
-        IReadOnlySet<string> acceptedBasenames,
+        HashSet<string> acceptedBasenames,
         out OwnedPsxCompanion companion,
         CancellationToken cancellationToken)
     {

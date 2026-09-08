@@ -301,7 +301,7 @@ public static class DhjAnimationCommand
         }
     }
 
-    private static IReadOnlyList<DhjOmittedTriangle> FindCoincident(MascotCapsuleModel model, uint mask,
+    private static List<DhjOmittedTriangle> FindCoincident(MascotCapsuleModel model, uint mask,
         Matrix4x4[] transforms, CancellationToken token)
     {
         var positions = new Vector3[model.Vertices.Length];

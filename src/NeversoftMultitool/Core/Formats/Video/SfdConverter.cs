@@ -178,7 +178,7 @@ public static partial class SfdConverter
             var stderr = process.StandardError.ReadToEndAsync(deadline.Token);
             var input = stdinData == null
                 ? Task.CompletedTask
-                : Task.Run(() => WriteProcessInputAsync(process, stdinData, deadline.Token));
+                : Task.Run(() => WriteProcessInputAsync(process, stdinData, deadline.Token), deadline.Token);
             pendingIo = Task.WhenAll(stdout, stderr, input, process.WaitForExitAsync(deadline.Token));
             await pendingIo.WaitAsync(deadline.Token).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
@@ -212,7 +212,8 @@ public static partial class SfdConverter
                         process.Kill(true);
                     }
 
-                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                    await process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(2), cancellationToken)
+                        .ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
                                                or TimeoutException or NotSupportedException)
@@ -226,7 +227,7 @@ public static partial class SfdConverter
             {
                 try
                 {
-                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -747,7 +748,7 @@ public static partial class SfdConverter
         }
         finally
         {
-            ioCancellation.Cancel();
+            await ioCancellation.CancelAsync().ConfigureAwait(false);
             if (started)
             {
                 try

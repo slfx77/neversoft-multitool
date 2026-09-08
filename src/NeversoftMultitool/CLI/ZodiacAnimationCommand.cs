@@ -336,7 +336,7 @@ public static class ZodiacAnimationCommand
         return result;
     }
 
-    private static IReadOnlyList<string> CollectSources(IEnumerable<string> selected, CancellationToken token)
+    private static string[] CollectSources(IEnumerable<string> selected, CancellationToken token)
     {
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long bytes = 0;

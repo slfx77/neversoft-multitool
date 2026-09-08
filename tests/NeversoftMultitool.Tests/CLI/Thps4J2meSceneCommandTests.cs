@@ -18,9 +18,9 @@ public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
             Directory.CreateDirectory(source);
             File.WriteAllBytes(Path.Combine(source, "c.class"), [0xCA, 0xFE, 0xBA, 0xBE]);
             var output = Path.Combine(root, "export");
-            Assert.Equal(1, Thps4J2meSceneCommand.Execute(source, output));
+            Assert.Equal(1, Thps4J2MeSceneCommand.Execute(source, output));
             Assert.False(Directory.Exists(output));
-            Assert.Equal(1, Thps4J2meSceneCommand.Execute(source, output, token: new CancellationToken(true)));
+            Assert.Equal(1, Thps4J2MeSceneCommand.Execute(source, output, token: new CancellationToken(true)));
             Assert.False(Directory.Exists(output));
         });
     }
@@ -35,7 +35,7 @@ public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
             var before = Directory.GetFiles(source, "*", SearchOption.AllDirectories)
                 .ToDictionary(path => path, File.ReadAllBytes);
             var output = Path.Combine(root, "export");
-            Assert.Equal(0, Thps4J2meSceneCommand.Execute(source, output));
+            Assert.Equal(0, Thps4J2MeSceneCommand.Execute(source, output));
             Assert.Equal(6, Directory.GetFiles(output, "*.png", SearchOption.AllDirectories).Length);
             using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "scene.json")));
             var manifest = json.RootElement;
@@ -77,19 +77,19 @@ public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
             var background = Path.Combine(source, "cal.png");
             var original = File.ReadAllBytes(background);
             File.WriteAllBytes(background, ImageWriter.WritePngToMemory(1, 1, [1, 2, 3, 255]));
-            Assert.Equal(1, Thps4J2meSceneCommand.Execute(source, output));
+            Assert.Equal(1, Thps4J2MeSceneCommand.Execute(source, output));
             Assert.False(Directory.Exists(output));
             File.WriteAllBytes(background, original);
             var collision = Path.Combine(output, "cal", "scene.png");
             Directory.CreateDirectory(Path.GetDirectoryName(collision)!);
             var damaged = File.ReadAllBytes(Path.Combine(source, "ss2l.box"));
             File.WriteAllBytes(collision, damaged);
-            Assert.Equal(1, Thps4J2meSceneCommand.Execute(source, output));
+            Assert.Equal(1, Thps4J2MeSceneCommand.Execute(source, output));
             Assert.False(Directory.Exists(Path.Combine(output, "alc")));
             Assert.Equal(damaged, File.ReadAllBytes(collision));
             Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
             File.WriteAllText(Path.Combine(source, "scene.json"), "protected adjacent original");
-            Assert.Equal(1, Thps4J2meSceneCommand.Execute(source, source));
+            Assert.Equal(1, Thps4J2MeSceneCommand.Execute(source, source));
             Assert.False(Directory.Exists(Path.Combine(source, "alc")));
             Assert.Equal("protected adjacent original", File.ReadAllText(Path.Combine(source, "scene.json")));
         });
@@ -102,13 +102,13 @@ public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
         InDirectory(root =>
         {
             var output = Path.Combine(root, "export");
-            Assert.Equal(0, Thps4J2meSceneCommand.Execute(corpus, output, 1, 0));
+            Assert.Equal(0, Thps4J2MeSceneCommand.Execute(corpus, output, 1, 0));
             Assert.Equal(3, Directory.GetFiles(output, "*.png", SearchOption.AllDirectories).Length);
             Assert.False(Directory.Exists(Path.Combine(output, "alc")));
             var decoded = StandardImageFile.Parse(File.ReadAllBytes(Path.Combine(output, "cal", "scene.png")));
             Assert.Equal("60802430329cf57d7fb5d9e6161037721466109bfdf740a6fc60010652ee96a1",
                 Hash(decoded.Textures[0].Pixels!));
-            Assert.Equal(1, Thps4J2meSceneCommand.Execute(corpus, Path.Combine(root, "bad"), facing: 2));
+            Assert.Equal(1, Thps4J2MeSceneCommand.Execute(corpus, Path.Combine(root, "bad"), facing: 2));
             Assert.False(Directory.Exists(Path.Combine(root, "bad")));
         });
     }

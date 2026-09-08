@@ -228,7 +228,7 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
                 // THPS4 carves its directory entry; the v11 carts have no
                 // directory, so the record is the model's own header.
                 Assert.Equal(
-                    isThps4 ? GbaThps4RiderModel.DirectoryRecordSize : GbaS3dModel.HeaderSize,
+                    isThps4 ? GbaThps4RiderModel.DirectoryRecordSize : GbaS3DModel.HeaderSize,
                     data.Length);
                 continue;
             }
@@ -236,7 +236,7 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
             Assert.EndsWith(GbaLevelCarver.LevelSuffix, path);
             Assert.Equal(GbaLaterLevelArt.ArtRecordStride, data.Length);
 
-            var source = GbaLevel2dSource.TryCreate(data, rom, Path.GetFileName(path));
+            var source = GbaLevel2DSource.TryCreate(data, rom, Path.GetFileName(path));
             Assert.NotNull(source);
             Assert.Equal(
                 [Level2dLayer.Art, Level2dLayer.CollisionHeightfield], source.Layers);

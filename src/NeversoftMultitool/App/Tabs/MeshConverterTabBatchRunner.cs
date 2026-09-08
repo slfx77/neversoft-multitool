@@ -666,7 +666,7 @@ internal sealed class MeshConverterTabBatchRunner(
         }
     }
 
-    private static IReadOnlyDictionary<MeshFileEntry, XbxSkeletonSelection?> CaptureSkeletonSelections(
+    private static Dictionary<MeshFileEntry, XbxSkeletonSelection?> CaptureSkeletonSelections(
         IReadOnlyList<MeshFileEntry> entries) =>
         entries.ToDictionary(
             static entry => entry,

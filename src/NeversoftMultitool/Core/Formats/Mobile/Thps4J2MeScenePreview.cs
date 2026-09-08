@@ -1,6 +1,6 @@
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
-public sealed record Thps4J2meScenePreview(
+public sealed record Thps4J2MeScenePreview(
     int SceneIndex,
     string BackgroundName,
     int Facing,

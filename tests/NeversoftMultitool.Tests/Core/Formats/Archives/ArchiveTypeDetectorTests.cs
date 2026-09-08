@@ -131,12 +131,12 @@ public sealed class ArchiveTypeDetectorTests
         var data = new byte[15];
         BinaryPrimitives.WriteUInt32BigEndian(data, 11);
         data[4] = 1;
-        Assert.True(J2meResourceArchive.IsArchive(data));
+        Assert.True(J2MeResourceArchive.IsArchive(data));
         Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("unrelated.raw", data));
         Assert.Null(ArchiveTypeDetector.DetectNestedAssetType("table.raw", data));
         Assert.Equal(ArchiveAssetType.J2meResource, ArchiveTypeDetector.DetectNestedAssetType("res2.raw", data));
-        Assert.False(J2meResourceArchive.IsResourceFileName("res.raw.ps2"));
-        Assert.False(J2meResourceArchive.IsResourceFileName("res01.raw"));
+        Assert.False(J2MeResourceArchive.IsResourceFileName("res.raw.ps2"));
+        Assert.False(J2MeResourceArchive.IsResourceFileName("res01.raw"));
     }
 
     private static string CreateTempPath(string extension)

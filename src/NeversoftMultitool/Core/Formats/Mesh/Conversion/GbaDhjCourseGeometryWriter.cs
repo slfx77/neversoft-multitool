@@ -297,7 +297,7 @@ internal static class GbaDhjCourseGeometryWriter
         ReadOnlySpan<byte> rom,
         GbaDhjCourse.CourseInfo course,
         ModelDocument document,
-        IDictionary<int, int> materials,
+        Dictionary<int, int> materials,
         int pageIndex,
         string name)
     {
@@ -329,7 +329,7 @@ internal static class GbaDhjCourseGeometryWriter
 
     private static int GetFlatMaterial(
         ModelDocument document,
-        IDictionary<int, int> materials,
+        Dictionary<int, int> materials,
         byte[] palette,
         int paletteIndex,
         string name)

@@ -302,7 +302,7 @@ internal static class Thps4PcLevelManifest
     }
 
     private static bool TryFindStructEnd(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         out int end)
     {

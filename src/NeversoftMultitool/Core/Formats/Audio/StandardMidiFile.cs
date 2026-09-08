@@ -166,7 +166,7 @@ public sealed class StandardMidiFile
         }
     }
 
-    private static IReadOnlyList<Event> ReadTrack(ReadOnlySpan<byte> raw, int track, ref int totalEvents,
+    private static List<Event> ReadTrack(ReadOnlySpan<byte> raw, int track, ref int totalEvents,
         CancellationToken token)
     {
         var cursor = new Cursor(raw);

@@ -796,16 +796,16 @@ internal static class ThugPs2LevelManifest
         var ordinaryCollision = FindCalls(collisionCalls, LevelKey);
         var networkCollision = FindCalls(collisionCalls, LevelKey, IsNetKey);
         var shellCollision = FindCalls(collisionCalls, OuterShellKey);
-        return ordinaryCollision.Count == 2
-               && networkCollision.Count == 1
-               && shellCollision.Count == 1
+        return ordinaryCollision.Length == 2
+               && networkCollision.Length == 1
+               && shellCollision.Length == 1
                && ordinaryCollision[0].TokenIndex < networkCollision[0].TokenIndex
                && networkCollision[0].TokenIndex < ordinaryCollision[1].TokenIndex
                && ordinaryCollision[1].TokenIndex < shellCollision[0].TokenIndex;
     }
 
     private static bool TryReadSceneCalls(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         int end,
         uint callChecksum,
@@ -851,7 +851,7 @@ internal static class ThugPs2LevelManifest
         return true;
     }
 
-    private static IReadOnlyList<SceneCall> FindCalls(
+    private static SceneCall[] FindCalls(
         IReadOnlyList<SceneCall> calls,
         uint valueChecksum,
         params uint[] exactFlags)
@@ -1144,7 +1144,7 @@ internal static class ThugPs2LevelManifest
     }
 
     private static bool TryGetScriptRange(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         QbItem item,
         out int start,
         out int end)
@@ -1157,7 +1157,7 @@ internal static class ThugPs2LevelManifest
     }
 
     private static bool TryFindEndScript(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         out int end)
     {
@@ -1185,7 +1185,7 @@ internal static class ThugPs2LevelManifest
     }
 
     private static bool TryFindContainerEnd(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         out int end)
     {
@@ -1232,7 +1232,7 @@ internal static class ThugPs2LevelManifest
         return false;
     }
 
-    private static int SkipLineTerminators(IReadOnlyList<QbToken> tokens, int index)
+    private static int SkipLineTerminators(List<QbToken> tokens, int index)
     {
         while (index < tokens.Count
                && tokens[index].Type is QbTokenType.EndOfLine
@@ -1244,7 +1244,7 @@ internal static class ThugPs2LevelManifest
         return index;
     }
 
-    private static int FindLineEnd(IReadOnlyList<QbToken> tokens, int start, int limit)
+    private static int FindLineEnd(List<QbToken> tokens, int start, int limit)
     {
         for (var index = start; index <= limit; index++)
         {
@@ -1261,7 +1261,7 @@ internal static class ThugPs2LevelManifest
     }
 
     private static bool ContainsName(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         int end,
         uint checksum)

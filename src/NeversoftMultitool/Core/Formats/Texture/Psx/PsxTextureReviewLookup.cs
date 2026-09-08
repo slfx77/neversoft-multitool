@@ -16,7 +16,7 @@ internal static class PsxTextureReviewLookup
         List<string> diagnostics)
     {
         var files = FindPsxFiles(buildsDir, fileNames);
-        if (files.Count == 0)
+        if (files.Length == 0)
         {
             diagnostics.Insert(0, $"No PSX files found for: {string.Join(", ", fileNames)}");
             return null;
@@ -55,7 +55,7 @@ internal static class PsxTextureReviewLookup
         return accepted;
     }
 
-    private static IReadOnlyList<string> FindPsxFiles(
+    private static string[] FindPsxFiles(
         string buildsDir,
         IReadOnlyList<string> fileNames)
     {

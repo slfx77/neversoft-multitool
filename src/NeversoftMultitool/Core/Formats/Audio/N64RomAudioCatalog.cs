@@ -17,7 +17,7 @@ internal sealed class N64RomAudioCatalog
     internal const int MaximumSampleRate = 192_000;
     private readonly N64SoundToolsBank _bank;
     private readonly N64CompiledSfxAliasMap? _compiledAliasMap;
-    private readonly IReadOnlyList<N64SfxCueBankSource> _cueBanks;
+    private readonly N64SfxCueBankSource[] _cueBanks;
     private readonly Dictionary<N64RomAudioEntryId, N64RomAudioEntry> _entries = [];
     private readonly N64SoundToolsFxBank _fxBank;
     private readonly byte[] _fxData;
@@ -48,7 +48,7 @@ internal sealed class N64RomAudioCatalog
     public string? CueMapUnavailableReason { get; }
 
     public int EffectCount => _fxBank.EffectCount;
-    public int CueBankCount => _cueBanks.Count;
+    public int CueBankCount => _cueBanks.Length;
 
     public static N64RomAudioCatalog Open(string romPath, CancellationToken cancellationToken = default)
     {
@@ -345,7 +345,7 @@ internal sealed class N64RomAudioCatalog
     {
         var matches = 0;
         var matchingIndex = -1;
-        for (var index = 0; index < _cueBanks.Count; index++)
+        for (var index = 0; index < _cueBanks.Length; index++)
         {
             if (!string.Equals(_cueBanks[index].Source, exactSource, StringComparison.Ordinal))
             {

@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 ///     Their table.raw companion is a resource-to-bundle lookup and is not an archive.
 ///     See docs/formats/mobile-later-j2me.md for loader evidence and corpus validation.
 /// </summary>
-public static class J2meResourceArchive
+public static class J2MeResourceArchive
 {
     private const int HeaderSize = 5;
     private const int RecordSize = 10;

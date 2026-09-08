@@ -123,12 +123,12 @@ internal static class BuildTreeCompanionLocator
         return BuildTreeProbeResult.Missing;
     }
 
-    private static BuildTreeProbeResult ReadEquivalentCandidates(IReadOnlyList<string> candidates)
+    private static BuildTreeProbeResult ReadEquivalentCandidates(string[] candidates)
     {
         // Enumeration and reads intentionally remain exception-transparent. A
         // partial scan cannot safely claim that one candidate is unique.
         var selected = File.ReadAllBytes(candidates[0]);
-        for (var index = 1; index < candidates.Count; index++)
+        for (var index = 1; index < candidates.Length; index++)
         {
             var candidate = File.ReadAllBytes(candidates[index]);
             if (!selected.AsSpan().SequenceEqual(candidate))

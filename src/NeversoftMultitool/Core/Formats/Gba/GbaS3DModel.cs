@@ -78,7 +78,7 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///         consumes it — the same position the two earlier carts' readers take.
 ///     </para>
 /// </summary>
-public static class GbaS3dModel
+public static class GbaS3DModel
 {
     /// <summary>The 37-word header, whose size the header itself states.</summary>
     public const int HeaderSize = 0x94;

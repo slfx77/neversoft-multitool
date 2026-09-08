@@ -225,7 +225,7 @@ public static class NextGenVramTwinLocator
         return required > 0;
     }
 
-    private static IReadOnlyList<PayloadReference> GetExistingExactCandidates(
+    private static List<PayloadReference> GetExistingExactCandidates(
         string dictionaryPath)
     {
         var directory = Path.GetDirectoryName(dictionaryPath);

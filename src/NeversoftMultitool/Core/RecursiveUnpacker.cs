@@ -120,8 +120,8 @@ public static class RecursiveUnpacker
             case ".jar" when JarArchive.IsJar(archivePath):
                 JarArchive.ExtractFiles(archivePath, outputDir, null, ct);
                 break;
-            case ".raw" when J2meResourceArchive.IsArchive(archivePath):
-                J2meResourceArchive.ExtractFiles(archivePath, outputDir, null, ct);
+            case ".raw" when J2MeResourceArchive.IsArchive(archivePath):
+                J2MeResourceArchive.ExtractFiles(archivePath, outputDir, null, ct);
                 break;
             case ".dat" when ZodiacArchive.IsArchive(archivePath):
                 ZodiacArchive.ExtractFiles(archivePath, outputDir, null, ct);

@@ -59,7 +59,7 @@ public sealed record PgAnimationFile(
         foreach (var entry in jar.Entries)
         {
             token.ThrowIfCancellationRequested();
-            if (!J2meResourceArchive.IsResourceFileName(entry.Name))
+            if (!J2MeResourceArchive.IsResourceFileName(entry.Name))
             {
                 continue;
             }

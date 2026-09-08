@@ -244,7 +244,7 @@ public static class GbaLevelCarver
             // THUG, THUG2 and Sk8land carry the S3D version-11 generation instead.
             // Their models have no directory entry to carve, so the record IS the
             // header, which the parser matches back by content.
-            var s3d = GbaS3dModel.FindModels(rom);
+            var s3d = GbaS3DModel.FindModels(rom);
             if (s3d.Count > 0)
             {
                 for (var i = 0; i < s3d.Count; i++)
@@ -252,7 +252,7 @@ public static class GbaLevelCarver
                     var name = s3d[i].Parts.Count > 1 ? "rider" : "model";
                     result.Add((
                         $"models/{i:D2}_{name}.chr.gba",
-                        rom.AsSpan(s3d[i].Offset, GbaS3dModel.HeaderSize).ToArray()));
+                        rom.AsSpan(s3d[i].Offset, GbaS3DModel.HeaderSize).ToArray()));
                 }
 
                 result.Add(("models/" + RomEntryName, rom));

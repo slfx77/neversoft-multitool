@@ -4,12 +4,12 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 ///     Whether a level can be shown as a picture, and whether it should be by
 ///     default.
 /// </summary>
-public static class Level2dViewPolicy
+public static class Level2DViewPolicy
 {
     /// <summary>Whether this level has an authored picture to show at all.</summary>
     public static bool Supports(string fileName)
     {
-        return GbaLevel2dSource.Supports(fileName) || GbcLevel2dSource.Supports(fileName);
+        return GbaLevel2DSource.Supports(fileName) || GbcLevel2DSource.Supports(fileName);
     }
 
     /// <summary>
