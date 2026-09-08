@@ -1,10 +1,10 @@
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Wiring checks, not executed WinUI, playback, bounded-allocation measurements,
-/// or native loop semantics. The DSP converter has separate behavioral tests.
-/// Archive AssetSource reads remain materialized; only physical DSP routes are
-/// asserted to bypass whole-source byte arrays here.
+///     Wiring checks, not executed WinUI, playback, bounded-allocation measurements,
+///     or native loop semantics. The DSP converter has separate behavioral tests.
+///     Archive AssetSource reads remain materialized; only physical DSP routes are
+///     asserted to bypass whole-source byte arrays here.
 /// </summary>
 public sealed class WiiDspRoutingSourceContractTests
 {
@@ -12,7 +12,8 @@ public sealed class WiiDspRoutingSourceContractTests
     public void SharedByteDispatcher_ForwardsTheCallerTokenToDsp()
     {
         var source = ReadSource("Core/Formats/Audio/HandheldAudioFormatSupport.cs");
-        Assert.Contains("\"DSP\" => WiiDspAudio.ConvertToWav(data, outputStem, outputDirectory, cancellationToken)", source);
+        Assert.Contains("\"DSP\" => WiiDspAudio.ConvertToWav(data, outputStem, outputDirectory, cancellationToken)",
+            source);
         Assert.DoesNotContain("WiiDspAudio.ConvertToWav(data, outputStem, outputDirectory)", source);
     }
 
@@ -91,6 +92,7 @@ public sealed class WiiDspRoutingSourceContractTests
             var failure = probe[probe.IndexOf("catch (Exception ex)", StringComparison.Ordinal)..];
             AssertBefore(failure, "cancellationToken.ThrowIfCancellationRequested();", "return false;");
         }
+
         var summary = Method(ReadSource("Core/FormatProbeAudio.cs"),
             "private static FormatProbe.FormatProbeResult ProbeHeaderlessAudio(");
         AssertBefore(summary, "WiiDspAudio.Probe(filePath)", "File.ReadAllBytes(filePath)");
@@ -111,11 +113,14 @@ public sealed class WiiDspRoutingSourceContractTests
         Assert.Contains("asset.Source.FileSystemPath is { } dspPath", scan);
         Assert.Contains("WiiDspAudio.Probe(dspPath, cancellationToken)", scan);
         Assert.Contains("var probeData = !isPhysicalDsp &&", scan);
-        Assert.Contains("AudioFormat = isPhysicalDsp ? \"DSP\"", scan);
+        Assert.Contains("AudioFormat = isPhysicalDsp", scan);
+        Assert.Contains("? \"DSP\"", scan);
         var metadata = Method(source, "private void StartAudioMetadataProbe()");
         Assert.Contains("entry.AudioFormat == \"DSP\" && entry.Source.FileSystemPath is { } dspPath", metadata);
-        AssertBefore(metadata, "WiiDspAudio.Probe(dspPath, token)?.DurationSeconds", "data = entry.Source.ReadBytes();");
-        Assert.Contains("else\n                    {\n                        data = entry.Source.ReadBytes();", metadata);
+        AssertBefore(metadata, "WiiDspAudio.Probe(dspPath, token)?.DurationSeconds",
+            "data = entry.Source.ReadBytes();");
+        Assert.Contains("else\n                    {\n                        data = entry.Source.ReadBytes();",
+            metadata);
         AssertBefore(metadata, "if (token.IsCancellationRequested || !_parentFiles.Contains(entry))",
             "entry.DurationSeconds = duration;");
     }
@@ -132,6 +137,7 @@ public sealed class WiiDspRoutingSourceContractTests
             var scan = Method(source, declaration);
             Assert.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", scan);
         }
+
         Assert.Contains("foreach (var entry in scan.Entries) entry.N64Session?.Dispose();",
             Method(source, "private async void InputBrowse_Click("));
         Assert.Contains("pendingPublication.Dispose()", Method(source, "private async void SelectArchive_Click("));
@@ -149,7 +155,8 @@ public sealed class WiiDspRoutingSourceContractTests
         AssertBefore(scan, "openedBackends.Add(backend)", "pending.Enqueue(backend)");
         AssertBefore(scan, "openedBackends.Add(nested)", "pending.Enqueue(nested)");
         AssertBefore(scan, "scan = BuildAudioScan(assets, token);", "publication = new PendingResourcePublication(");
-        AssertBefore(scan, "publication = new PendingResourcePublication(", "publicationQueued = DispatcherQueue.TryEnqueue(");
+        AssertBefore(scan, "publication = new PendingResourcePublication(",
+            "publicationQueued = DispatcherQueue.TryEnqueue(");
         Assert.Contains("() => DiscardUnpublishedAudioScan(openedBackends, completedScan), token", scan);
         AssertBefore(scan, "if (!pendingPublication.TryPublish()) return;", "_parentFiles.Add(entry)");
         var finalizer = scan[scan.LastIndexOf("finally", StringComparison.Ordinal)..];
@@ -162,7 +169,8 @@ public sealed class WiiDspRoutingSourceContractTests
         Assert.Contains("openedBackends[index].FileSystem.Dispose()", discard);
         // Successful scans retain ownership; no unsafe rescan-wide disposal of
         // backends that may still serve preview, metadata, or batch readers.
-        var begin = Method(ReadSource("App/Tabs/AudioConverterTabN64.cs"), "private CancellationToken BeginAudioScan()");
+        var begin = Method(ReadSource("App/Tabs/AudioConverterTabN64.cs"),
+            "private CancellationToken BeginAudioScan()");
         Assert.DoesNotContain("DiscardUnpublishedAudioScan", begin);
     }
 
@@ -192,12 +200,15 @@ public sealed class WiiDspRoutingSourceContractTests
 
     private static string ReadSource(string relativePath)
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory != null;
+             directory = directory.Parent)
         {
             if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
             return File.ReadAllText(Path.Combine(directory.FullName, "src", "NeversoftMultitool", relativePath))
                 .Replace("\r\n", "\n", StringComparison.Ordinal);
         }
+
         throw new DirectoryNotFoundException("Source checkout root was not found.");
     }
 }

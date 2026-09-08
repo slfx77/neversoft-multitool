@@ -10,6 +10,45 @@ public sealed class ProgramCommandRegistryTests
         "cas",
         "wgt",
         "pvr",
+        "image",
+        "j2me-images",
+        "zodiac-lvc",
+        "zodiac-model",
+        "zodiac-scene",
+        "zodiac-native",
+        "zodiac-actor-scene",
+        "zodiac-animation",
+        "zodiac-pedestrians",
+        "zodiac-fonts",
+        "gbc-bitmaps",
+        "gbc-sprites",
+        "gbc-sprite-animation",
+        "gbc-text",
+        "gbc-levels",
+        "gbc-audio-events",
+        "gbc-audio-streams",
+        "gbc-collision",
+        "thug-sprites",
+        "thug-scene",
+        "thps4-j2me-sprites",
+        "thps4-j2me-scene",
+        "thug-gamemidlet",
+        "thug-gamemidlet-scene",
+        "p8-scene",
+        "pg-scene",
+        "pg-body",
+        "pg-pose-render",
+        "pg-animation",
+        "p8-sprites",
+        "p8-poses",
+        "p8-pose-render",
+        "p8-animation",
+        "thaw-graph",
+        "thaw-scene",
+        "thaw-animation",
+        "mascot-model",
+        "dhj-scene",
+        "dhj-animation",
         "ngctex",
         "n64tex",
         "n64-audio-inspect",
@@ -19,6 +58,8 @@ public sealed class ProgramCommandRegistryTests
         "n64-audio-decode",
         "ddm",
         "audio",
+        "midi-render",
+        "smaf-render",
         "qbkey",
         "trg",
         "sfd",
@@ -26,6 +67,7 @@ public sealed class ProgramCommandRegistryTests
         "str",
         "mesh",
         "psx-mesh",
+        "ngage-scene",
         "psx-mesh-dump",
         "psxanim",
         "psx-anim-export",
@@ -53,7 +95,7 @@ public sealed class ProgramCommandRegistryTests
         "gba-dhj-model",
         "gba-level-entities",
         "nds-texture",
-        "nds-mesh"
+        "nds-mesh",
     ];
 
     [Fact]
@@ -64,7 +106,7 @@ public sealed class ProgramCommandRegistryTests
             .Select(static command => command.Name)
             .ToArray();
 
-        Assert.Equal(50, actualNames.Length);
+        Assert.Equal(92, actualNames.Length);
         Assert.Equal(ExpectedCommandNames, actualNames);
         Assert.Equal(
             actualNames.Length,
