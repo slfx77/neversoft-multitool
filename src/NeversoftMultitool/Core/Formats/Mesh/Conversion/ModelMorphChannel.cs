@@ -8,8 +8,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed class ModelMorphChannel
 {
-    /// <summary>Index into <see cref="ModelDocument.Meshes" /> of the mesh whose
-    ///     targets these weights drive.</summary>
+    /// <summary>
+    ///     Index into <see cref="ModelDocument.Meshes" /> of the mesh whose
+    ///     targets these weights drive.
+    /// </summary>
     public required int MeshIndex { get; init; }
 
     public required int TargetCount { get; init; }

@@ -55,6 +55,7 @@ public sealed class ThugGameMidletSceneFileTests
             fixture.Write8("segments", 2 + index * 8, 0);
             fixture.Write16("segments", 3 + index * 8, short.MaxValue);
         }
+
         var file = ThugGameMidletSceneFile.Parse(fixture.Resource);
         Assert.Equal(-1073938429, file.Segments[2].CumulativeEndXExclusive);
     }
@@ -81,7 +82,8 @@ public sealed class ThugGameMidletSceneFileTests
     public void NegativeNativeCounts_AreRejected(string section, int relative, bool wide)
     {
         var fixture = GameMidletSceneFixture.Create();
-        if (wide) fixture.Write16(section, relative, -1); else fixture.Write8(section, relative, 255);
+        if (wide) fixture.Write16(section, relative, -1);
+        else fixture.Write8(section, relative, 255);
         Assert.Throws<InvalidDataException>(() => ThugGameMidletSceneFile.Parse(fixture.Resource));
     }
 
@@ -132,8 +134,10 @@ public sealed class ThugGameMidletSceneFileTests
             case "last": fixture.Write16("adjacency", 6, 8); break;
             case "outside": fixture.Write16("adjacency", 4, 10); break;
             case "reference": fixture.Write8("adjacency", 8, 2); break;
-            case "trailing": fixture.ReplaceMetadata([.. ThugGameMidletFile.Parse(fixture.Resource).Metadata, 0]); break;
+            case "trailing":
+                fixture.ReplaceMetadata([.. ThugGameMidletFile.Parse(fixture.Resource).Metadata, 0]); break;
         }
+
         Assert.Throws<InvalidDataException>(() => ThugGameMidletSceneFile.Parse(fixture.Resource));
     }
 }
@@ -150,38 +154,85 @@ internal sealed class GameMidletSceneFixture
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
         writer.Write(resource.Metadata.AsSpan(0, resource.DescriptorTableEnd));
-        Start("definitions"); writer.Write((byte)2); writer.Write((short)2);
-        writer.Write((sbyte)0); Shorts(0, 0, 1, 1, 1, 1, 1); writer.Write(4);
-        writer.Write((sbyte)1); Shorts(-2, 3, 40, 5, 6, 7, 8); writer.Write(int.MinValue);
-        Start("backgrounds"); writer.Write((byte)1); writer.Write((sbyte)1);
-        writer.Write((sbyte)1); writer.Write((sbyte)-124); writer.Write((short)-30);
-        writer.Write((sbyte)12); writer.Write((sbyte)-5); writer.Write((sbyte)-6); Shorts(2, 3, 7, 9);
-        Start("layers"); writer.Write((sbyte)2);
+        Start("definitions");
+        writer.Write((byte)2);
+        writer.Write((short)2);
+        writer.Write((sbyte)0);
+        Shorts(0, 0, 1, 1, 1, 1, 1);
+        writer.Write(4);
+        writer.Write((sbyte)1);
+        Shorts(-2, 3, 40, 5, 6, 7, 8);
+        writer.Write(int.MinValue);
+        Start("backgrounds");
+        writer.Write((byte)1);
+        writer.Write((sbyte)1);
+        writer.Write((sbyte)1);
+        writer.Write((sbyte)-124);
+        writer.Write((short)-30);
+        writer.Write((sbyte)12);
+        writer.Write((sbyte)-5);
+        writer.Write((sbyte)-6);
+        Shorts(2, 3, 7, 9);
+        Start("layers");
+        writer.Write((sbyte)2);
         writer.Write(new byte[] { 0, 1, 2, 0 });
-        Start("segments"); writer.Write((sbyte)3);
-        writer.Write((sbyte)0); writer.Write((sbyte)0); Shorts(2, 4, 10);
-        writer.Write((sbyte)0); writer.Write((sbyte)-2); Shorts(5, -4, 11);
-        writer.Write((sbyte)1); writer.Write((sbyte)0); Shorts(3, 6, 12);
-        Start("instances"); writer.Write((short)2);
-        writer.Write((sbyte)1); Shorts(120, -12, 21, short.MinValue); writer.Write((sbyte)1); Shorts(30, 40, 50, -7, -8);
-        writer.Write((sbyte)1); Shorts(-120, 12, -21, 1024); writer.Write((sbyte)0); Shorts(3, 4, 5, 7, 8);
-        Start("adjacency"); writer.Write((short)9); Shorts(6, 8, 9); writer.Write(new byte[] { 1, 0, 1 });
+        Start("segments");
+        writer.Write((sbyte)3);
+        writer.Write((sbyte)0);
+        writer.Write((sbyte)0);
+        Shorts(2, 4, 10);
+        writer.Write((sbyte)0);
+        writer.Write((sbyte)-2);
+        Shorts(5, -4, 11);
+        writer.Write((sbyte)1);
+        writer.Write((sbyte)0);
+        Shorts(3, 6, 12);
+        Start("instances");
+        writer.Write((short)2);
+        writer.Write((sbyte)1);
+        Shorts(120, -12, 21, short.MinValue);
+        writer.Write((sbyte)1);
+        Shorts(30, 40, 50, -7, -8);
+        writer.Write((sbyte)1);
+        Shorts(-120, 12, -21, 1024);
+        writer.Write((sbyte)0);
+        Shorts(3, 4, 5, 7, 8);
+        Start("adjacency");
+        writer.Write((short)9);
+        Shorts(6, 8, 9);
+        writer.Write(new byte[] { 1, 0, 1 });
         fixture.ReplaceMetadata(stream.ToArray());
         return fixture;
 
-        void Start(string name) => fixture.Offsets.Add(name, checked((int)stream.Position));
-        void Shorts(params short[] values) { foreach (var value in values) writer.Write(value); }
+        void Start(string name)
+        {
+            fixture.Offsets.Add(name, checked((int)stream.Position));
+        }
+
+        void Shorts(params short[] values)
+        {
+            foreach (var value in values) writer.Write(value);
+        }
     }
 
-    internal void Write8(string section, int relative, byte value) => Resource[4 + Offsets[section] + relative] = value;
-    internal void Write16(string section, int relative, short value) =>
+    internal void Write8(string section, int relative, byte value)
+    {
+        Resource[4 + Offsets[section] + relative] = value;
+    }
+
+    internal void Write16(string section, int relative, short value)
+    {
         BinaryPrimitives.WriteInt16LittleEndian(Resource.AsSpan(4 + Offsets[section] + relative), value);
+    }
+
     internal void ReplaceMetadata(byte[] metadata)
     {
         var oldLength = BinaryPrimitives.ReadInt32LittleEndian(Resource);
         using var output = new MemoryStream();
         using var writer = new BinaryWriter(output);
-        writer.Write(metadata.Length); writer.Write(metadata); writer.Write(Resource.AsSpan(4 + oldLength));
+        writer.Write(metadata.Length);
+        writer.Write(metadata);
+        writer.Write(Resource.AsSpan(4 + oldLength));
         Resource = output.ToArray();
     }
 

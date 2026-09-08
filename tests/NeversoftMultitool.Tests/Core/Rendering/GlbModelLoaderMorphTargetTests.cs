@@ -6,6 +6,7 @@ using SharpGLTF.Materials;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 using SharpGLTF.Transforms;
+using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Tests.Core.Rendering;
@@ -36,7 +37,7 @@ public sealed class GlbModelLoaderMorphTargetTests
     [Fact]
     public void Load_AnimatedMorphWeights_BlendsTargetDeltasAtSampledTime()
     {
-        var model = BuildMorphingTriangle(linear: true);
+        var model = BuildMorphingTriangle(true);
         var animation = Assert.Single(model.LogicalAnimations);
 
         var atZero = Assert.Single(GlbModelLoader.Load(model, animation, 0f).Submeshes);
@@ -51,7 +52,7 @@ public sealed class GlbModelLoaderMorphTargetTests
     [Fact]
     public void Load_StepMorphSampler_HoldsThePreviousKeyframe()
     {
-        var model = BuildMorphingTriangle(linear: false);
+        var model = BuildMorphingTriangle(false);
         var animation = Assert.Single(model.LogicalAnimations);
 
         var atHalf = Assert.Single(GlbModelLoader.Load(model, animation, 0.5f).Submeshes);
@@ -64,7 +65,7 @@ public sealed class GlbModelLoaderMorphTargetTests
     [Fact]
     public void Load_StaticMeshMorphWeights_ApplyWithoutAnimation()
     {
-        var model = BuildMorphingTriangle(linear: true);
+        var model = BuildMorphingTriangle(true);
         model.LogicalMeshes[0].SetMorphWeights(SparseWeight8.Create(0f, 1f));
 
         var submesh = Assert.Single(GlbModelLoader.Load(model, null, 0f).Submeshes);
@@ -75,7 +76,7 @@ public sealed class GlbModelLoaderMorphTargetTests
     [Fact]
     public void Load_MorphTargetsWithAllWeightsZero_KeepsTheBasePose()
     {
-        var model = BuildMorphingTriangle(linear: true);
+        var model = BuildMorphingTriangle(true);
 
         var submesh = Assert.Single(GlbModelLoader.Load(model, null, 0f).Submeshes);
 
@@ -85,7 +86,7 @@ public sealed class GlbModelLoaderMorphTargetTests
     [Fact]
     public void Load_MorphTargetNormalDeltas_ApplyToShadingNormals()
     {
-        var model = BuildMorphingTriangle(linear: true, normalDelta: new Vector3(0f, 1f, -1f));
+        var model = BuildMorphingTriangle(true, new Vector3(0f, 1f, -1f));
         var animation = Assert.Single(model.LogicalAnimations);
 
         var atZero = Assert.Single(GlbModelLoader.Load(model, animation, 0f).Submeshes);
@@ -103,7 +104,7 @@ public sealed class GlbModelLoaderMorphTargetTests
     [Fact]
     public void RenderScene_MorphedFrames_ProduceDifferentPixels()
     {
-        var model = BuildMorphingTriangle(linear: true);
+        var model = BuildMorphingTriangle(true);
         var animation = Assert.Single(model.LogicalAnimations);
 
         using var first = RenderFixedCanvas(GlbModelLoader.Load(model, animation, 0f));
@@ -122,12 +123,12 @@ public sealed class GlbModelLoaderMorphTargetTests
             "Morph-animated frames rendered identically; the loader is showing the bind pose.");
     }
 
-    private static SixLabors.ImageSharp.Image<Rgba32> RenderFixedCanvas(RenderScene scene)
+    private static Image<Rgba32> RenderFixedCanvas(RenderScene scene)
     {
         // A fixed canvas with a shared reference extent keeps both frames on the
         // same projection, so a pixel difference means the geometry moved rather
         // than the auto-framing re-fitting around it.
-        return GlbRenderer.RenderScene(scene, longEdge: 64,
+        return GlbRenderer.RenderScene(scene, 64,
             fixedWidth: 32, fixedHeight: 32, referenceWidth: 16f, referenceHeight: 16f);
     }
 
@@ -160,7 +161,7 @@ public sealed class GlbModelLoaderMorphTargetTests
         {
             [0f] = SparseWeight8.Create(1f, 0f),
             [1f] = SparseWeight8.Create(0f, 1f)
-        }, morphCount: 2, linear);
+        }, 2, linear);
 
         return model;
     }

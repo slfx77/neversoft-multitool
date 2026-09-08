@@ -92,10 +92,12 @@ internal static class Ps2WorldzoneDebugDump
                 record.NodeCreatedAtStart ? "1" : "0",
                 Csv(record.NodeTodGroup == 0
                     ? ""
-                    : QbKeyTable.TryResolve(record.NodeTodGroup) ?? record.NodeTodGroup.ToString("X8", CultureInfo.InvariantCulture)),
+                    : QbKeyTable.TryResolve(record.NodeTodGroup) ??
+                      record.NodeTodGroup.ToString("X8", CultureInfo.InvariantCulture)),
                 Csv(record.NodeVariable == 0
                     ? ""
-                    : QbKeyTable.TryResolve(record.NodeVariable) ?? record.NodeVariable.ToString("X8", CultureInfo.InvariantCulture)),
+                    : QbKeyTable.TryResolve(record.NodeVariable) ??
+                      record.NodeVariable.ToString("X8", CultureInfo.InvariantCulture)),
                 record.Alpha1.ToString("X16", CultureInfo.InvariantCulture),
                 Invariant(alphaBlend & 0x03),
                 Invariant((alphaBlend >> 2) & 0x03),
@@ -128,14 +130,25 @@ internal static class Ps2WorldzoneDebugDump
         File.WriteAllText(path, sb.ToString());
     }
 
-    private static string Invariant(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string Invariant(float value)
+    {
+        return value.ToString("0.###", CultureInfo.InvariantCulture);
+    }
 
-    private static string Invariant(int value) => value.ToString(CultureInfo.InvariantCulture);
+    private static string Invariant(int value)
+    {
+        return value.ToString(CultureInfo.InvariantCulture);
+    }
 
-    private static string Invariant(uint value) => value.ToString(CultureInfo.InvariantCulture);
+    private static string Invariant(uint value)
+    {
+        return value.ToString(CultureInfo.InvariantCulture);
+    }
 
-    private static string Csv(string value) =>
-        value.Contains(',', StringComparison.Ordinal)
+    private static string Csv(string value)
+    {
+        return value.Contains(',', StringComparison.Ordinal)
             ? '"' + value.Replace("\"", "\"\"", StringComparison.Ordinal) + '"'
             : value;
+    }
 }

@@ -1,8 +1,8 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skin;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
-using System.Buffers.Binary;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Detection;
 

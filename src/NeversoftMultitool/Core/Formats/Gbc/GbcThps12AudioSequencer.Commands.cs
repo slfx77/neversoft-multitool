@@ -7,7 +7,12 @@ public sealed partial class GbcThps12AudioSequencer
         if ((_state[at] & 0x80) == 0) return;
         _music = at >= Music(0);
         _channel = (at - (_music ? Music(0) : Effect(0))) / 0x21;
-        if (_state[at + 1] != 0) { TickWait(at); return; }
+        if (_state[at + 1] != 0)
+        {
+            TickWait(at);
+            return;
+        }
+
         var pc = Word(at + 3);
         while (true)
         {
@@ -21,6 +26,7 @@ public sealed partial class GbcThps12AudioSequencer
                 MarkPitch(at);
                 continue;
             }
+
             if (opcode < 0x60)
             {
                 var target = opcode & 15;
@@ -31,14 +37,17 @@ public sealed partial class GbcThps12AudioSequencer
                     _state[at] |= 0x10;
                 }
                 else Put(at + 0x1C, (previous & 0xF0) | target);
+
                 continue;
             }
+
             if (opcode < 0x70)
             {
                 Put(at + 0x15, opcode & 15);
                 _state[at] = (byte)((_state[at] & 0xDF) | 0x40);
                 continue;
             }
+
             if (opcode < 0x80)
             {
                 if ((opcode & 8) == 0)
@@ -57,8 +66,10 @@ public sealed partial class GbcThps12AudioSequencer
                     Put(at + 0xB, (_state[at + 0xB] & 0x30) | (opcode & 3));
                     _state[at] |= 1;
                 }
+
                 continue;
             }
+
             if (opcode < 0xC0)
             {
                 if (opcode < 0xB0) NoteStart(at);
@@ -76,6 +87,7 @@ public sealed partial class GbcThps12AudioSequencer
                 TickWait(at);
                 return;
             }
+
             var command = opcode & 0xFE;
             int value;
             switch (command)
@@ -205,8 +217,14 @@ public sealed partial class GbcThps12AudioSequencer
             _state[at + 0xD] = _state[at + 0x1D] = 0;
             return;
         }
+
         if ((_state[at + 0xD] & 0x80) != 0) _state[at + 0xD] = 0x81;
-        if ((_state[at] & 0x20) != 0) { _state[at] |= 0x14; return; }
+        if ((_state[at] & 0x20) != 0)
+        {
+            _state[at] |= 0x14;
+            return;
+        }
+
         _state[at + 0x1C] &= 15;
         _state[at + 0x1D] = 1;
         _state[at + 0x1F] = 0;
@@ -227,6 +245,7 @@ public sealed partial class GbcThps12AudioSequencer
             if (_state[at + 0xA] != period) return;
             _state[at + 0xA] = 0;
         }
+
         Put(at + 0xB, (_state[at + 0xB] & 0x30) | ((_state[at + 0xB] + ((config & 0x40) != 0 ? 2 : 1)) & 3));
         _state[at] |= 1;
     }

@@ -39,6 +39,7 @@ public sealed class PspGeMipExportTests(TestPaths paths)
             portableImage.CopyPixelDataTo(pixels);
             Assert.Equal(document.Textures[0].NativePspMipLevels![0].Rgba, pixels);
         }
+
         for (var index = 0; index < chains.Length; index++)
         {
             Assert.Equal(index, chains[index].GetProperty("id").GetInt32());
@@ -56,6 +57,7 @@ public sealed class PspGeMipExportTests(TestPaths paths)
                 Assert.Equal(native.Rgba, pixels);
             }
         }
+
         Assert.Equal(new[] { 0, 1 }, root.GetProperty("materials").EnumerateArray()
             .Select(material => material.GetProperty("extras").GetProperty(PspGeMipChainExport.MaterialKey).GetInt32())
             .Order().ToArray());
@@ -128,8 +130,8 @@ public sealed class PspGeMipExportTests(TestPaths paths)
             // C=FIX, FIX=64 applies an actual 1/2 alpha conversion even though
             // the source already has meaningful alpha (43). A plain 0x48
             // additive recipe correctly leaves that source PNG unchanged.
-            Alpha: 0x4000000068UL, Test: null, Tex0: null, Tex1: null, Texa: null, Clamp: null,
-            TextureChecksum: 0, GroupChecksum: null, AlphaRef: null, Source: "synthetic-conflicting-recipe"));
+            0x4000000068UL, null, null, null, null, null,
+            0, null, null, "synthetic-conflicting-recipe"));
         if (hasNativeChain)
         {
             var error = Assert.Throws<InvalidDataException>(() => new GltfModelExporter().BuildGlbBytes(document));
@@ -163,6 +165,7 @@ public sealed class PspGeMipExportTests(TestPaths paths)
                 for (var x = 0; x < decoded.Width; x++)
                     Assert.Equal(new Rgba32(255, 17, 61, alpha), decoded[x, y]);
             }
+
             Assert.Equal(1, changedPngCount); // the conflict guard must not be tested vacuously
             Assert.Equal(new byte[] { 22, 43 }, alphas.Order().ToArray());
         }
@@ -199,7 +202,10 @@ public sealed class PspGeMipExportTests(TestPaths paths)
         var mesh = new ModelMesh { Name = "cards" };
         for (var i = 0; i < 2; i++)
         {
-            var levels = new[] { Mip(4, 4, 255, 17, 61, 43), Mip(2, 2, 0, i == 0 ? (byte)255 : (byte)0, i == 1 ? (byte)255 : (byte)0) };
+            var levels = new[]
+            {
+                Mip(4, 4, 255, 17, 61, 43), Mip(2, 2, 0, i == 0 ? (byte)255 : (byte)0, i == 1 ? (byte)255 : (byte)0)
+            };
             document.Textures.Add(new ModelTexture
             {
                 Name = "same-name", PngBytes = levels[0].GetPngBytes(), NativeChecksum = (uint)i,
@@ -208,24 +214,25 @@ public sealed class PspGeMipExportTests(TestPaths paths)
             var material = new RenderMaterial { Name = "same-name", TextureIndex = i, Unlit = true };
             if (provenance == "ge")
                 material.NativeMetadata.Add(new PspGeMaterialRenderMetadata((uint)i, (uint)i,
-                    new PspGeMaterialInfo(0, 1, 0, 0, 0x100, 0x104, 0, 0xFF0007, 0x32, null, null,
-                        MapMode: 0, TextureMode: 0x10001, LightingEnable: 0))
+                        new PspGeMaterialInfo(0, 1, 0, 0, 0x100, 0x104, 0, 0xFF0007, 0x32, null, null,
+                            0, TextureMode: 0x10001, LightingEnable: 0))
                     { BaseTextureDecoded = true, BaseTextureBound = true });
             else if (provenance == "level-xbx")
                 material.NativeMetadata.Add(new XbxMaterialRenderMetadata((uint)i, (uint)i,
-                    0, false, 0, 0, (uint)i, Pass0BlendMode: 0, PassCount: 1));
+                    0, false, 0, 0, (uint)i, 0, PassCount: 1));
             document.Materials.Add(material);
             mesh.Primitives.Add(new ModelPrimitive
             {
                 Name = "card-" + i, MaterialIndex = i, Indices = [0, 1, 2],
                 Vertices =
                 [
-                    new(new Vector3(i * 2, 0, 0), Vector3.UnitZ, Vector4.One, Vector2.Zero),
-                    new(new Vector3(i * 2 + 1, 0, 0), Vector3.UnitZ, Vector4.One, Vector2.UnitX),
-                    new(new Vector3(i * 2, 1, 0), Vector3.UnitZ, Vector4.One, Vector2.UnitY)
+                    new ModelVertex(new Vector3(i * 2, 0, 0), Vector3.UnitZ, Vector4.One, Vector2.Zero),
+                    new ModelVertex(new Vector3(i * 2 + 1, 0, 0), Vector3.UnitZ, Vector4.One, Vector2.UnitX),
+                    new ModelVertex(new Vector3(i * 2, 1, 0), Vector3.UnitZ, Vector4.One, Vector2.UnitY)
                 ]
             });
         }
+
         document.Meshes.Add(mesh);
         document.Nodes.Add(new ModelNode { Name = "cards", MeshIndex = 0 });
         return document;
@@ -236,8 +243,12 @@ public sealed class PspGeMipExportTests(TestPaths paths)
         var pixels = new byte[width * height * 4];
         for (var i = 0; i < pixels.Length; i += 4)
         {
-            pixels[i] = r; pixels[i + 1] = g; pixels[i + 2] = b; pixels[i + 3] = a;
+            pixels[i] = r;
+            pixels[i + 1] = g;
+            pixels[i + 2] = b;
+            pixels[i + 3] = a;
         }
+
         return new PspGeMeshTextureMip(width, height, pixels);
     }
 }

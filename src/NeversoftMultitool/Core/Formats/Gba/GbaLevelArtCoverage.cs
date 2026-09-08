@@ -2,21 +2,23 @@
 
 /// <summary>
 ///     Which pixels of a composited level's art the game actually draws.
-///
-///     <para>The collision grid is a rectangle, but a level's authored art is not:
-///     School II has a deep notch between its two building wings, and Rooftops and
-///     the Pool are smaller shapes inside their canvas. Surface cells over those
-///     regions have no art to sample, and rendered as flat black slabs — the
-///     "objects displaying black" a user reported. The art is the authority on
-///     where the level exists, so a cell it never draws is not emitted.</para>
-///
-///     <para>Undrawn is <b>pure black reachable from the canvas edge</b>, not merely
-///     pure black. That distinction is load-bearing: the drawn art does contain a
-///     few pure-black pixels of its own (20,178 in Rooftops, 1,497 in Warehouse),
-///     and dropping cells over those would punch holes in real geometry. Measured
-///     over the corpus, 99.991% of School II's black is border-reachable surround,
-///     and no drawn pixel in any level is pure black — the darkest sums to 8 of a
-///     possible 765.</para>
+///     <para>
+///         The collision grid is a rectangle, but a level's authored art is not:
+///         School II has a deep notch between its two building wings, and Rooftops and
+///         the Pool are smaller shapes inside their canvas. Surface cells over those
+///         regions have no art to sample, and rendered as flat black slabs — the
+///         "objects displaying black" a user reported. The art is the authority on
+///         where the level exists, so a cell it never draws is not emitted.
+///     </para>
+///     <para>
+///         Undrawn is <b>pure black reachable from the canvas edge</b>, not merely
+///         pure black. That distinction is load-bearing: the drawn art does contain a
+///         few pure-black pixels of its own (20,178 in Rooftops, 1,497 in Warehouse),
+///         and dropping cells over those would punch holes in real geometry. Measured
+///         over the corpus, 99.991% of School II's black is border-reachable surround,
+///         and no drawn pixel in any level is pure black — the darkest sums to 8 of a
+///         possible 765.
+///     </para>
 /// </summary>
 internal static class GbaLevelArtCoverage
 {
@@ -48,6 +50,7 @@ internal static class GbaLevelArtCoverage
 
         var undrawn = new bool[count];
         var queue = new Queue<int>();
+
         void Seed(int index)
         {
             if (black[index] && !undrawn[index])

@@ -8,7 +8,6 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 ///     <c>sound_stream.sdat</c> archive in the cart's Nitro filesystem, with real
 ///     names (<c>STRM_DRUMS_OF_FIRE</c>, <c>STRM_CALIFORNIA</c>, …) in the SDAT's
 ///     SYMB block.
-///
 ///     <c>HEAD</c> layout after the 16-byte Nitro file header:
 ///     <code>
 ///     0x18 u8  waveType (0 PCM8 / 1 PCM16 / 2 ADPCM)
@@ -26,7 +25,6 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 ///     0x38 u32 lastBlockLength
 ///     0x3C u32 lastBlockSamples
 ///     </code>
-///
 ///     The field reading is not assumed — it is pinned by an arithmetic identity
 ///     that holds for all 30 corpus tracks:
 ///     <c>(blockCount - 1) * samplesPerBlock + lastBlockSamples == sampleCount</c>.
@@ -37,6 +35,8 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 public sealed class StrmFile
 {
     private const int FileHeaderSize = 16;
+
+    private readonly byte[] _data;
 
     private StrmFile(NitroWaveType waveType, bool loops, int channels, int sampleRate, int sampleCount,
         int dataOffset, int blockCount, int blockLength, int samplesPerBlock, int lastBlockLength,
@@ -55,8 +55,6 @@ public sealed class StrmFile
         LastBlockSamples = lastBlockSamples;
         _data = data;
     }
-
-    private readonly byte[] _data;
 
     public NitroWaveType WaveType { get; }
     public bool Loops { get; }
@@ -121,8 +119,8 @@ public sealed class StrmFile
                 $"STRM block table describes {declared} samples but the header declares {sampleCount}.");
         }
 
-        var needed = (long)dataOffset + (long)(blockCount - 1) * blockLength * channels
-                     + (long)lastBlockLength * channels;
+        var needed = dataOffset + (long)(blockCount - 1) * blockLength * channels
+                                + lastBlockLength * channels;
         if (needed > data.Length + 1) // the corpus pads the final block by at most a byte
             throw new InvalidDataException(
                 $"STRM audio data needs {needed} bytes but the file is {data.Length}.");

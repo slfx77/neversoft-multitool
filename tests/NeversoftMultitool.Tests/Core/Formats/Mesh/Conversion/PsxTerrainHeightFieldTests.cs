@@ -8,8 +8,10 @@ public sealed class PsxTerrainHeightFieldTests
 {
     // Native engine space: +Y = DOWN, so a floor's up-normal has a NEGATIVE Y.
     // This winding (a -> b -> c) yields cross().Y < 0 = floor-facing.
-    private static (Vector3, Vector3, Vector3) Floor(float y) =>
-        (new Vector3(0, y, 0), new Vector3(100, y, 0), new Vector3(0, y, 100));
+    private static (Vector3, Vector3, Vector3) Floor(float y)
+    {
+        return (new Vector3(0, y, 0), new Vector3(100, y, 0), new Vector3(0, y, 100));
+    }
 
     [Fact]
     public void ReturnsFloorHeightUnderAPoint()
@@ -17,7 +19,7 @@ public sealed class PsxTerrainHeightFieldTests
         var field = PsxTerrainHeightField.Build([Floor(100f)]);
 
         Assert.False(field.IsEmpty);
-        Assert.True(field.TryGetGroundY(10f, 10f, nearNativeY: 90f, out var y));
+        Assert.True(field.TryGetGroundY(10f, 10f, 90f, out var y));
         Assert.Equal(100f, y, 3);
     }
 
@@ -27,7 +29,7 @@ public sealed class PsxTerrainHeightFieldTests
         var field = PsxTerrainHeightField.Build([Floor(100f)]);
 
         // (90,90) is outside the x+z <= 100 triangle footprint.
-        Assert.False(field.TryGetGroundY(90f, 90f, nearNativeY: 90f, out _));
+        Assert.False(field.TryGetGroundY(90f, 90f, 90f, out _));
     }
 
     [Fact]
@@ -56,10 +58,10 @@ public sealed class PsxTerrainHeightFieldTests
         // Two decks stacked in native space (larger Y = lower deck).
         var field = PsxTerrainHeightField.Build([Floor(50f), Floor(200f)]);
 
-        Assert.True(field.TryGetGroundY(10f, 10f, nearNativeY: 60f, out var upper));
+        Assert.True(field.TryGetGroundY(10f, 10f, 60f, out var upper));
         Assert.Equal(50f, upper, 3);
 
-        Assert.True(field.TryGetGroundY(10f, 10f, nearNativeY: 190f, out var lower));
+        Assert.True(field.TryGetGroundY(10f, 10f, 190f, out var lower));
         Assert.Equal(200f, lower, 3);
     }
 
@@ -68,7 +70,7 @@ public sealed class PsxTerrainHeightFieldTests
     {
         var field = PsxTerrainHeightField.Build([Floor(100f)]);
         // base at native Y 70 => the floor (100) sits below it (native +Y down).
-        Assert.True(field.TryGetRestingFloor(10f, 10f, baseNativeY: 70f, overhang: 8f, maxDrop: 4096f, out var y));
+        Assert.True(field.TryGetRestingFloor(10f, 10f, 70f, 8f, 4096f, out var y));
         Assert.Equal(100f, y, 3);
     }
 
@@ -83,7 +85,7 @@ public sealed class PsxTerrainHeightFieldTests
     public void RestingFloorPicksTheNearestFloorBelow()
     {
         var field = PsxTerrainHeightField.Build([Floor(100f), Floor(300f)]);
-        Assert.True(field.TryGetRestingFloor(10f, 10f, baseNativeY: 50f, overhang: 8f, maxDrop: 4096f, out var y));
+        Assert.True(field.TryGetRestingFloor(10f, 10f, 50f, 8f, 4096f, out var y));
         Assert.Equal(100f, y, 3);
     }
 
@@ -92,22 +94,22 @@ public sealed class PsxTerrainHeightFieldTests
     {
         var field = PsxTerrainHeightField.Build([Floor(100f)]);
         // Floor is 90 below the base but maxDrop is only 50 => not reachable.
-        Assert.False(field.TryGetRestingFloor(10f, 10f, baseNativeY: 10f, overhang: 8f, maxDrop: 50f, out _));
+        Assert.False(field.TryGetRestingFloor(10f, 10f, 10f, 8f, 50f, out _));
     }
 
     [Fact]
     public void BuildFromLevelKeepsFloorsAndRejectsCeilings()
     {
         // A floor-facing quad (native-up ny<0) is kept and queryable...
-        var floorField = PsxTerrainHeightField.BuildFromLevel(SingleQuadLevel(100f, reversed: false));
+        var floorField = PsxTerrainHeightField.BuildFromLevel(SingleQuadLevel(100f, false));
         Assert.False(floorField.IsEmpty);
-        Assert.True(floorField.TryGetRestingFloor(5f, 5f, baseNativeY: 50f, overhang: 8f, maxDrop: 4096f, out var y));
+        Assert.True(floorField.TryGetRestingFloor(5f, 5f, 50f, 8f, 4096f, out var y));
         Assert.Equal(100f, y, 3);
 
         // ...but the exact reverse winding is a ceiling (ny>0) and must be dropped,
         // so a grounded pickup can never snap up to an overhang above it. (This is
         // the production filter the old winding-agnostic version accepted.)
-        var ceilingField = PsxTerrainHeightField.BuildFromLevel(SingleQuadLevel(100f, reversed: true));
+        var ceilingField = PsxTerrainHeightField.BuildFromLevel(SingleQuadLevel(100f, true));
         Assert.True(ceilingField.IsEmpty);
     }
 
@@ -124,7 +126,7 @@ public sealed class PsxTerrainHeightFieldTests
         {
             Vertices = xz.Select(p => new PsxVertex { X = p.Item1, Y = y, Z = p.Item2 }).ToList(),
             Normals = [],
-            Faces = [new PsxFace { Index0 = 0, Index1 = 1, Index2 = 2, Index3 = 3, IsQuad = true }],
+            Faces = [new PsxFace { Index0 = 0, Index1 = 1, Index2 = 2, Index3 = 3, IsQuad = true }]
         };
         return new PsxMeshFile
         {
@@ -133,7 +135,7 @@ public sealed class PsxTerrainHeightFieldTests
             MeshNameHashes = [0u],
             TextureHashes = [],
             Version = 4,
-            TranslationDivisor = 1f,
+            TranslationDivisor = 1f
         };
     }
 }

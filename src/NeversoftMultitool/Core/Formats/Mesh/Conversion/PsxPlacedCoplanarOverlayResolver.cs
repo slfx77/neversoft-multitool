@@ -23,7 +23,6 @@ internal static class PsxPlacedCoplanarOverlayResolver
     ///     level geometry has already been emitted when the optional bank is
     ///     resolved, while a bank-selected overlay can still be split in its
     ///     own placement-aware writer pass.
-    ///
     ///     Exact duplicate transforms are classified once and expanded back to
     ///     their original placement indices. This prevents duplicate instances
     ///     from changing the detector's component/rank graph while retaining a
@@ -241,11 +240,13 @@ internal static class PsxPlacedCoplanarOverlayResolver
     /// </summary>
     private sealed class ScopeBuilder
     {
-        private readonly List<PsxMeshObject> _objects = [];
-        private readonly List<PsxMesh> _meshes = [];
         private readonly Dictionary<RenderedAppearance, uint> _appearanceIds = [];
+        private readonly List<PsxMesh> _meshes = [];
+        private readonly List<PsxMeshObject> _objects = [];
+
         private readonly Dictionary<PsxMeshFile, uint> _sourceFileIds =
             new(ReferenceEqualityComparer.Instance);
+
         private readonly Dictionary<PsxTextureWibble, uint> _textureWibbleIds =
             new(TextureWibbleComparer.Instance);
 
@@ -492,30 +493,3 @@ internal static class PsxPlacedCoplanarOverlayResolver
         }
     }
 }
-
-/// <summary>
-///     Placement-aware overlay key. A source face is deliberately insufficient:
-///     the same bank object may be emitted at several transforms and overlap the
-///     level at only one of them.
-/// </summary>
-internal readonly record struct PsxPlacedFaceInstanceKey(
-    int ObjectIndex,
-    int PlacementIndex,
-    int FaceIndex);
-
-internal readonly record struct PsxCrossFileCoplanarPair(
-    PsxFaceInstanceKey LevelFace,
-    PsxPlacedFaceInstanceKey BankFace,
-    float SharedAreaFraction,
-    float AdmittedTriangleSharedAreaFraction,
-    float PlaneDistanceDelta);
-
-internal readonly record struct PsxCrossFileCoplanarDetection(
-    PsxFaceInstanceKey LevelFace,
-    PsxPlacedFaceInstanceKey BankFace,
-    bool BankFaceSelected);
-
-internal sealed record PsxPlacedCoplanarOverlayResult(
-    IReadOnlyDictionary<PsxPlacedFaceInstanceKey, PsxCoplanarOverlayAssignment> Assignments,
-    IReadOnlyList<PsxCrossFileCoplanarPair> AcceptedPairs,
-    IReadOnlyList<PsxCrossFileCoplanarDetection> DetectedPairs);

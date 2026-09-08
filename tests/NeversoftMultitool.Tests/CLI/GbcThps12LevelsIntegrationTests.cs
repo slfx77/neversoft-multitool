@@ -18,14 +18,18 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
         {
             var output = Path.Combine(root, "export");
             Assert.Equal(0, GbcLevelsCommand.Execute(input, output));
-            using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-levels-manifest.json")));
-            using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, $"GbcThps{title}Levels.json")));
+            using var manifest =
+                JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-levels-manifest.json")));
+            using var golden =
+                JsonDocument.Parse(
+                    File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, $"GbcThps{title}Levels.json")));
             var expected = golden.RootElement.GetProperty(title == 1 ? "levels" : "stages");
             var rasters = manifest.RootElement.GetProperty("rasters");
             Assert.Equal(count, rasters.GetArrayLength());
             Assert.Equal(count, manifest.RootElement.GetProperty("catalog").GetProperty("levels").GetArrayLength());
             Assert.Equal(Hash(rom), manifest.RootElement.GetProperty("sourceSha256").GetString());
-            Assert.Equal(title == 1 ? "thps-gbc" : "thps2-gbc", manifest.RootElement.GetProperty("titleId").GetString());
+            Assert.Equal(title == 1 ? "thps-gbc" : "thps2-gbc",
+                manifest.RootElement.GetProperty("titleId").GetString());
             var sources = GbcLevel2dSource.LoadLevels(rom);
             Assert.Equal(count, sources.Count);
             foreach (var raster in rasters.EnumerateArray())
@@ -47,14 +51,17 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
                 Assert.Null(source.Render(Level2dLayer.CollisionDiagnostic));
                 Assert.Equal(expectedHash, Hash(source.Render(Level2dLayer.Art)!.Value.Rgba));
             }
+
             var artifacts = manifest.RootElement.GetProperty("artifacts");
-            Assert.Equal(artifacts.GetArrayLength() + 1, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+            Assert.Equal(artifacts.GetArrayLength() + 1,
+                Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
             foreach (var artifact in artifacts.EnumerateArray())
             {
                 var bytes = File.ReadAllBytes(Path.Combine(output, artifact.GetProperty("path").GetString()!));
                 Assert.Equal(artifact.GetProperty("bytes").GetInt32(), bytes.Length);
                 Assert.Equal(artifact.GetProperty("sha256").GetString(), Hash(bytes));
             }
+
             Assert.Equal(rom, File.ReadAllBytes(input));
         });
     }
@@ -81,7 +88,8 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
 
     private void WithSource(int title, Action<string, string, byte[]> action)
     {
-        var sample = paths.FindSampleFile($"Tony Hawk's Pro Skater{(title == 1 ? "" : " 2")} (GBC - Variants)", "game.gbc");
+        var sample = paths.FindSampleFile($"Tony Hawk's Pro Skater{(title == 1 ? "" : " 2")} (GBC - Variants)",
+            "game.gbc");
         Assert.SkipWhen(sample == null, $"THPS{title} GBC cartridge not available");
         var rom = File.ReadAllBytes(sample!);
         var parent = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput"));
@@ -95,7 +103,8 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
         }
         finally
         {
-            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(root)), parent, StringComparison.OrdinalIgnoreCase)
+            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(root)), parent,
+                    StringComparison.OrdinalIgnoreCase)
                 || !Path.GetFileName(root).StartsWith("gbc-scrolling-cli-test-", StringComparison.Ordinal)
                 || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0
                 || Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories)
@@ -105,5 +114,8 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
         }
     }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

@@ -12,8 +12,10 @@ public sealed class NokiaOtaAudioCorpusTests(TestPaths paths)
     public void AllLooseEmbeddedAndBundledToneLocationsMatchIndependentInstructionsAndRationalTimeline()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Imported mobile corpus unavailable.");
-        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "NokiaOtaAudio.json")));
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Imported mobile corpus unavailable.");
+        using var golden =
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "NokiaOtaAudio.json")));
         var locations = 0;
         var distinctNotes = 0;
         var distinctFrames = 0;
@@ -42,13 +44,16 @@ public sealed class NokiaOtaAudioCorpusTests(TestPaths paths)
                     Assert.Equal(source.GetProperty("offset").GetInt32(), entry.Offset);
                     bytes = bundle.ReadEntry(entry);
                 }
+
                 if (source.TryGetProperty("field", out var field))
                 {
                     Assert.Equal(source.GetProperty("classSha256").GetString(), Hash(bytes));
-                    var tone = Assert.Single(ThugGameMidletEmbeddedAudio.Parse(bytes).Tones.Where(t => t.Field == field.GetString()));
+                    var tone = Assert.Single(ThugGameMidletEmbeddedAudio.Parse(bytes).Tones
+                        .Where(t => t.Field == field.GetString()));
                     Assert.Equal(source.GetProperty("classFileOffset").GetInt32(), tone.ClassFileOffset);
                     bytes = tone.Bytes;
                 }
+
                 Assert.Equal(expected.GetProperty("sourceSha256").GetString(), Hash(bytes));
                 var actual = NokiaOtaAudio.ReadTimeline(bytes);
                 Assert.Equal(expected.GetProperty("frameCount").GetInt32(), actual.FrameCount);
@@ -56,11 +61,14 @@ public sealed class NokiaOtaAudioCorpusTests(TestPaths paths)
                 for (var i = 0; i < expectedNotes.Length; i++)
                 {
                     var n = expectedNotes[i];
-                    Assert.Equal(new NokiaOtaAudio.Note(n.GetProperty("pitch").GetInt32(), n.GetProperty("scale").GetInt32(),
-                        n.GetProperty("tempo").GetInt32(), n.GetProperty("volume").GetInt32(), n.GetProperty("style").GetInt32(),
+                    Assert.Equal(new NokiaOtaAudio.Note(n.GetProperty("pitch").GetInt32(),
+                        n.GetProperty("scale").GetInt32(),
+                        n.GetProperty("tempo").GetInt32(), n.GetProperty("volume").GetInt32(),
+                        n.GetProperty("style").GetInt32(),
                         n.GetProperty("startFrame").GetInt32(), n.GetProperty("frameCount").GetInt32(),
                         n.GetProperty("audibleFrames").GetInt32()), actual.Notes[i]);
                 }
+
                 var song = expected.GetProperty("song");
                 Assert.Equal(song.GetProperty("title").GetString(), actual.Song.Title);
                 var patterns = song.GetProperty("patterns").EnumerateArray().ToArray();
@@ -75,19 +83,25 @@ public sealed class NokiaOtaAudioCorpusTests(TestPaths paths)
                     for (var i = 0; i < instructions.Length; i++)
                     {
                         var instruction = instructions[i];
-                        var op = Enum.Parse<NokiaOtaAudio.Op>(instruction.GetProperty("op").GetString()!, ignoreCase: true);
+                        var op = Enum.Parse<NokiaOtaAudio.Op>(instruction.GetProperty("op").GetString()!, true);
                         var note = op == NokiaOtaAudio.Op.Note;
-                        Assert.Equal(new NokiaOtaAudio.Instruction(op, instruction.GetProperty(note ? "note" : "value").GetInt32(),
-                            note ? instruction.GetProperty("duration").GetInt32() : 0,
-                            note ? instruction.GetProperty("modifier").GetInt32() : 0), actual.Song.Patterns[p].Instructions[i]);
+                        Assert.Equal(new NokiaOtaAudio.Instruction(op,
+                                instruction.GetProperty(note ? "note" : "value").GetInt32(),
+                                note ? instruction.GetProperty("duration").GetInt32() : 0,
+                                note ? instruction.GetProperty("modifier").GetInt32() : 0),
+                            actual.Song.Patterns[p].Instructions[i]);
                     }
                 }
             }
         }
+
         Assert.Equal(79, locations);
         Assert.Equal(456, distinctNotes);
         Assert.Equal(1463060, distinctFrames);
     }
 
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+    private static string Hash(byte[] data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 }

@@ -262,7 +262,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
             new CompanionAvailabilitySource(), "l1a1_g.psx", out _));
         var legacyConsoleSource = new CompanionBytesSource(
             "l1a1_g.psx",
-            ("l1a1_t.trg", BuildV2SpoolEnvironmentTrg("different_g", versionMinor: 1)),
+            ("l1a1_t.trg", BuildV2SpoolEnvironmentTrg("different_g", 1)),
             ("l1a1.vab", []));
         Assert.True(MeshCompanionResolver.TryResolvePsxInlineCollisionLevel(
             legacyConsoleSource, "l1a1_g.psx", out var levelStem));
@@ -429,7 +429,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
     [Fact]
     public void SpiderManGeometryRole_MismatchedRegistrationNeedsLegacyVabMarker()
     {
-        var trigger = BuildV2SpoolEnvironmentTrg("different_g", versionMinor: 1);
+        var trigger = BuildV2SpoolEnvironmentTrg("different_g", 1);
         var withoutVab = new CompanionBytesSource(
             "l1a1_g.psx",
             ("l1a1_t.trg", trigger));
@@ -463,7 +463,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
             File.WriteAllBytes(zartPath, []);
             File.WriteAllBytes(
                 Path.Combine(tempDirectory, "ZART_T.TRG"),
-                BuildV2SpoolEnvironmentTrg("different_G", versionMinor: 1));
+                BuildV2SpoolEnvironmentTrg("different_G", 1));
             File.WriteAllBytes(Path.Combine(tempDirectory, "ZART.VAB"), []);
 
             var zart = new FileSystemAssetSource(zartPath);
@@ -483,7 +483,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         }
         finally
         {
-            Directory.Delete(tempDirectory, recursive: true);
+            Directory.Delete(tempDirectory, true);
         }
     }
 
@@ -545,7 +545,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
 
         var outOfRangeObject = CopyLevel(
             level,
-            objects: [new PsxMeshObject { MeshIndex = 1 }]);
+            [new PsxMeshObject { MeshIndex = 1 }]);
 
         var incompleteMesh = new PsxMesh
         {
@@ -759,6 +759,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
                 coverageMismatches.Add(
                     $"{build}: expected {ExpectedCoverage[build]}; actual {actualCoverage}");
             }
+
             totalFiles += accepted.Count;
             totalFamilies += familyCount;
             totalVisibleFaces += visibleFaces;
@@ -842,8 +843,8 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
                     runtimeSkipped++;
                 }
                 else if (!TryPosition(i0, out var a)
-                    || !TryPosition(i1, out var b)
-                    || !TryPosition(i2, out var c))
+                         || !TryPosition(i1, out var b)
+                         || !TryPosition(i2, out var c))
                 {
                     unresolved++;
                 }
@@ -857,8 +858,10 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
                 }
             }
 
-            bool IsSprite(uint index) =>
-                index < mesh.Vertices.Count && mesh.Vertices[(int)index].IsSpriteVertex;
+            bool IsSprite(uint index)
+            {
+                return index < mesh.Vertices.Count && mesh.Vertices[(int)index].IsSpriteVertex;
+            }
 
             bool TryPosition(uint index, out Vector3 position)
             {
@@ -876,24 +879,6 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
 
         return new TriangleAudit(raw, usable, unresolved, degenerate, runtimeSkipped, sprite);
     }
-
-    private readonly record struct TriangleAudit(
-        long Raw,
-        long Usable,
-        long Unresolved,
-        long Degenerate,
-        long RuntimeSkipped,
-        long Sprite);
-
-    private readonly record struct BuildCoverage(
-        int Files,
-        int Families,
-        long VisibleFaces,
-        long InvisibleFaces,
-        long RawTriangles,
-        long EmittedTriangles,
-        long DegenerateTriangles,
-        int CollisionFlagValues);
 
     private static PsxMeshFile CreateLevel()
     {
@@ -999,13 +984,13 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         int versionMinor = 0)
     {
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, true);
         writer.Write(0x4752545Fu); // _TRG
-        writer.Write((uint)(2 | versionMinor << 16));
-        writer.Write(1u);          // one node
-        writer.Write(16u);         // node offset
-        writer.Write((ushort)4);   // AUTOEXEC
-        writer.Write((ushort)0x80);// SpoolEnv
+        writer.Write((uint)(2 | (versionMinor << 16)));
+        writer.Write(1u); // one node
+        writer.Write(16u); // node offset
+        writer.Write((ushort)4); // AUTOEXEC
+        writer.Write((ushort)0x80); // SpoolEnv
         writer.Write(Encoding.ASCII.GetBytes(environmentStem));
         writer.Write((byte)0);
         if ((stream.Position & 1) != 0)
@@ -1023,7 +1008,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
 
         using var wad = new MemoryStream();
         using var hed = new MemoryStream();
-        using var writer = new BinaryWriter(hed, Encoding.ASCII, leaveOpen: true);
+        using var writer = new BinaryWriter(hed, Encoding.ASCII, true);
         foreach (var (name, data) in files)
         {
             var offset = (uint)wad.Length;
@@ -1041,22 +1026,51 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         return (wadPath, tempDirectory);
     }
 
+    private readonly record struct TriangleAudit(
+        long Raw,
+        long Usable,
+        long Unresolved,
+        long Degenerate,
+        long RuntimeSkipped,
+        long Sprite);
+
+    private readonly record struct BuildCoverage(
+        int Files,
+        int Families,
+        long VisibleFaces,
+        long InvisibleFaces,
+        long RawTriangles,
+        long EmittedTriangles,
+        long DegenerateTriangles,
+        int CollisionFlagValues);
+
     private sealed class CompanionAvailabilitySource(params string[] companionNames) : AssetSource
     {
         public override string DisplayName => "synthetic";
         public override string EntryName => "synthetic.psx";
 
-        public override byte[] ReadBytes() => [];
+        public override byte[] ReadBytes()
+        {
+            return [];
+        }
 
-        public override bool CompanionExists(string nameWithExtension) =>
-            companionNames.Contains(nameWithExtension, StringComparer.OrdinalIgnoreCase);
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return companionNames.Contains(nameWithExtension, StringComparer.OrdinalIgnoreCase);
+        }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension) => null;
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return null;
+        }
 
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) => null;
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return null;
+        }
     }
 
     private sealed class CompanionBytesSource(
@@ -1065,15 +1079,23 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
     {
         public override string DisplayName => entryName;
         public override string EntryName => entryName;
-        public override byte[] ReadBytes() => [];
 
-        public override bool CompanionExists(string nameWithExtension) =>
-            companions.Any(item => item.Name.Equals(
+        public override byte[] ReadBytes()
+        {
+            return [];
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return companions.Any(item => item.Name.Equals(
                 nameWithExtension, StringComparison.OrdinalIgnoreCase));
+        }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension) =>
-            companions.FirstOrDefault(item => item.Name.Equals(
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return companions.FirstOrDefault(item => item.Name.Equals(
                 nameWithExtension, StringComparison.OrdinalIgnoreCase)).Bytes;
+        }
 
         public override byte[]? TryReadCompanion(
             string stem,

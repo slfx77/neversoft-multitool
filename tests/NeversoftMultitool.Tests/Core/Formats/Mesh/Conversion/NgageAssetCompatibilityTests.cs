@@ -6,7 +6,6 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Trg;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -18,7 +17,8 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
     {
         var backend = OpenCorpus();
         using var archive = backend.FileSystem;
-        var files = backend.Entries.Where(entry => entry.Name.EndsWith(".trg", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var files = backend.Entries.Where(entry => entry.Name.EndsWith(".trg", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
         Assert.Equal(13, files.Length);
         var nodeCount = 0;
         var railCount = 0;
@@ -35,6 +35,7 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
                 Assert.NotNull(rail.Position);
                 Assert.NotNull(rail.TerrainType);
             }
+
             foreach (var node in file.Nodes.Where(node => node.RawHex != null))
             {
                 rawRecords.Add($"{Path.GetFileName(entry.Name).ToLowerInvariant()}:{node.Index}");
@@ -42,6 +43,7 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
                 else Assert.Equal("FFFF", node.RawHex);
             }
         }
+
         Assert.Equal(9_231, nodeCount);
         Assert.Equal(3_922, railCount);
         Assert.Equal(["skph_t.trg:733", "skph_t.trg:863"], rawRecords.Order());
@@ -67,7 +69,8 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
     {
         var backend = OpenCorpus();
         using var archive = backend.FileSystem;
-        var files = backend.Entries.Where(entry => entry.Name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var files = backend.Entries.Where(entry => entry.Name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
         Assert.Equal(88, files.Length);
         var geometryCount = 0;
         foreach (var entry in files)
@@ -79,14 +82,17 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
             {
                 Assert.True(mesh.StitchFailureCount == 0, entry.Name);
                 foreach (var vertex in mesh.Vertices)
-                    Assert.True(float.IsFinite(vertex.X) && float.IsFinite(vertex.Y) && float.IsFinite(vertex.Z), entry.Name);
+                    Assert.True(float.IsFinite(vertex.X) && float.IsFinite(vertex.Y) && float.IsFinite(vertex.Z),
+                        entry.Name);
                 foreach (var face in mesh.Faces.Concat(mesh.InvisibleFaces))
                 {
                     Assert.True(face.Index0 < mesh.Vertices.Count && face.Index1 < mesh.Vertices.Count &&
-                                face.Index2 < mesh.Vertices.Count && (!face.IsQuad || face.Index3 < mesh.Vertices.Count), entry.Name);
+                                face.Index2 < mesh.Vertices.Count &&
+                                (!face.IsQuad || face.Index3 < mesh.Vertices.Count), entry.Name);
                 }
             }
         }
+
         Assert.Equal(69, geometryCount);
     }
 
@@ -99,7 +105,8 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
         var directBanks = 0;
         var clips = 0;
         var frames = 0;
-        foreach (var entry in backend.Entries.Where(entry => entry.Name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase)))
+        foreach (var entry in backend.Entries.Where(entry =>
+                     entry.Name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase)))
         {
             var data = backend.ReadEntryBytes(entry);
             var mesh = PsxMeshFile.Parse(data);
@@ -120,7 +127,8 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
                     .Select(other => other.PoolOffset).DefaultIfEmpty(chunkLength).Min();
                 var bytes = file.Pool.Span[slot.PoolOffset..];
                 var consumed = file.IsDirectMatrix
-                    ? mesh.Objects.Count * PsxAnimDecoder.GetDirectMatrixStoredFrameCount(slot.FrameCount, slot.TweenFlag) * 24
+                    ? mesh.Objects.Count *
+                      PsxAnimDecoder.GetDirectMatrixStoredFrameCount(slot.FrameCount, slot.TweenFlag) * 24
                     : 0;
                 var animation = file.IsDirectMatrix
                     ? PsxAnimDecoder.DecodeDirectMatrix(bytes, mesh.Objects.Count, slot.FrameCount, slot.TweenFlag)
@@ -132,6 +140,7 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
                 frames += animation.FrameCount;
             }
         }
+
         Assert.Equal(26, banks);
         Assert.Equal(3, directBanks);
         Assert.Equal(950, clips);
@@ -164,7 +173,8 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
             var placement = Assert.Single(staticPlacements[index]);
             var obj = bank.Objects[index];
             var divisor = 4096f * bank.TranslationDivisor;
-            Assert.Equal(new Vector3(obj.RawX / divisor, -obj.RawY / divisor, -obj.RawZ / divisor), placement.Transform.Translation);
+            Assert.Equal(new Vector3(obj.RawX / divisor, -obj.RawY / divisor, -obj.RawZ / divisor),
+                placement.Transform.Translation);
         }
 
         var resolved = PsxLevelObjectPlacementResolver.Resolve(trg, bank);
@@ -174,15 +184,19 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
         {
             var node = trg.Nodes[placement.TriggerNodeIndex];
             Assert.NotNull(node.Position);
-            var expected = new Vector3(node.Position.RawX, -node.Position.RawY, -node.Position.RawZ) / bank.TranslationDivisor;
+            var expected = new Vector3(node.Position.RawX, -node.Position.RawY, -node.Position.RawZ) /
+                           bank.TranslationDivisor;
             Assert.Equal(expected, placement.Transform.Translation);
             Assert.True(Matrix4x4.Decompose(placement.Transform, out var scale, out var rotation, out _));
             Assert.InRange(Vector3.Distance(Vector3.One, scale), 0, 0.00001f);
             Assert.InRange(MathF.Abs(rotation.Length() - 1), 0, 0.00001f);
         }
+
         var level = Assert.IsType<PsxMeshFile>(PsxMeshFile.Parse(source.ReadBytes()));
         var items = Assert.IsType<PsxMeshFile>(PsxMeshFile.Parse(source.TryReadCompanion("items.psx")!));
-        Assert.Equal(pickups, PsxPowerupPlacementResolver.Resolve(trg, items, level.TranslationDivisor)?.Values.Sum(value => value.Count) ?? 0);
+        Assert.Equal(pickups,
+            PsxPowerupPlacementResolver.Resolve(trg, items, level.TranslationDivisor)?.Values
+                .Sum(value => value.Count) ?? 0);
     }
 
     [CorpusTheory]
@@ -192,7 +206,8 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
     {
         var backend = OpenCorpus();
         using var archive = backend.FileSystem;
-        Assert.True(MeshCompanionResolver.TryResolvePsxLevelCompanions(Source(backend, name), name, out var companions));
+        Assert.True(
+            MeshCompanionResolver.TryResolvePsxLevelCompanions(Source(backend, name), name, out var companions));
         Assert.Empty(companions.BankCompanionName);
     }
 
@@ -217,7 +232,8 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
 
         var source = Source(backend, name);
         Assert.True(MeshCompanionResolver.TryResolvePsxLevelCompanions(source, name, out var companions));
-        var bank = Assert.IsType<PsxMeshFile>(PsxMeshFile.Parse(source.TryReadCompanion(companions.BankCompanionName)!));
+        var bank = Assert.IsType<PsxMeshFile>(
+            PsxMeshFile.Parse(source.TryReadCompanion(companions.BankCompanionName)!));
         var level = Assert.IsType<PsxMeshFile>(PsxMeshFile.Parse(source.ReadBytes()));
         var trigger = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(source, companions.LevelStem);
         Assert.NotNull(trigger);
@@ -234,6 +250,7 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
             Assert.Equal(PsxMeshSemantics.ToGltfPosition(PsxMeshSemantics.GetObjectOffset(bank, bank.Objects[index])),
                 node.Transform.Translation);
         }
+
         Assert.Equal(PsxSkyDomeClassifier.FindSkyColor(trigger),
             document.NativeMetadata.OfType<PsxSkyBackdropMetadata>().SingleOrDefault()?.SkyColor);
     }
@@ -243,7 +260,8 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
     {
         var backend = OpenCorpus();
         using var archive = backend.FileSystem;
-        var entries = backend.Entries.Where(entry => entry.Name.EndsWith(".trg", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var entries = backend.Entries.Where(entry => entry.Name.EndsWith(".trg", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
         Assert.Equal(13, entries.Length);
         foreach (var entry in entries)
         {
@@ -257,6 +275,7 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
                 changed[offset] ^= 1;
                 Assert.False(NgageSceneProfile.IsKnownTriggerRevision(changed), $"{entry.Name}:{offset}");
             }
+
             Assert.False(NgageSceneProfile.IsKnownTriggerRevision(data.AsSpan(0, data.Length - 1)));
             Assert.False(NgageSceneProfile.IsKnownTriggerRevision(data.Concat(new byte[] { 0 }).ToArray()));
         }
@@ -286,7 +305,8 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
     private ArchiveAssetBackend OpenCorpus()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Imported mobile corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Imported mobile corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         var variant = catalog.RootElement.GetProperty("variants").EnumerateArray().FirstOrDefault(item =>
             item.GetProperty("status").GetString() == "imported" &&

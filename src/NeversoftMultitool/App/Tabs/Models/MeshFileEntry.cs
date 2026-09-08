@@ -157,6 +157,7 @@ public class MeshFileEntry : BaseFileEntry
 
     /// <summary>Set by the scanner when the model's clip library is non-empty.</summary>
     internal bool NdsHasClips { get; init; }
+
     internal bool IsRwDff => Format == "RW DFF";
     internal bool IsRwBsp => Format == "RW BSP";
     internal bool IsCol => Format == "COL";

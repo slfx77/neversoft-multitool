@@ -50,14 +50,18 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         Assert.True(File.Exists(record));
 
         var parser = new MeshModelParser();
-        MeshImportRequest Request(int? clip) => new()
+
+        MeshImportRequest Request(int? clip)
         {
-            Source = new FileSystemAssetSource(record),
-            FileName = "00_rider.chr.gba",
-            OutputStem = "00_rider",
-            SourceKind = ModelSourceKind.GbaModel,
-            GbaAnimationIndices = clip == null ? null : [clip.Value]
-        };
+            return new MeshImportRequest
+            {
+                Source = new FileSystemAssetSource(record),
+                FileName = "00_rider.chr.gba",
+                OutputStem = "00_rider",
+                SourceKind = ModelSourceKind.GbaModel,
+                GbaAnimationIndices = clip == null ? null : [clip.Value]
+            };
+        }
 
         // 239 declared faces: 166 body + 45 head + 28 deck. The 28 unclaimed ones
         // are deliberately not exported.
@@ -99,9 +103,12 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         var rom = File.ReadAllBytes(romPath!);
         var complex = GbaThps4RiderModel.TryLocate(rom)!;
 
-        byte[] Record(int index) => rom.AsSpan(
-            complex.DirectoryOffset + index * GbaThps4RiderModel.DirectoryRecordSize,
-            GbaThps4RiderModel.DirectoryRecordSize).ToArray();
+        byte[] Record(int index)
+        {
+            return rom.AsSpan(
+                complex.DirectoryOffset + index * GbaThps4RiderModel.DirectoryRecordSize,
+                GbaThps4RiderModel.DirectoryRecordSize).ToArray();
+        }
 
         Assert.Equal(202, GbaRiderClips.TryList(rom, Record(0))!.Count);
         Assert.Equal(1, GbaRiderClips.TryList(rom, Record(1))!.Count);
@@ -145,7 +152,7 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

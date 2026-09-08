@@ -47,7 +47,7 @@ internal static class ArchiveSourceRigDialog
         {
             var result = await dialog.ShowAsync();
             return result == ContentDialogResult.Primary
-                && !cancellationToken.IsCancellationRequested
+                   && !cancellationToken.IsCancellationRequested
                 ? list.SelectedItem as ArchiveSourceRigCandidate
                 : null;
         }

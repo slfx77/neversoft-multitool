@@ -15,7 +15,8 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
     public void All954OriginalLocationsMatchEveryIndependentlyTimedEventIn51DistinctStreams()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Imported mobile corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Imported mobile corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         var packages = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(v => v.GetProperty("status").GetString() == "imported")
@@ -44,13 +45,18 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
                         foreach (var entry in jar.Entries.Where(e => !e.FullName.EndsWith('/')))
                         {
                             using var encoded = entry.Open();
-                            using var bytes = new MemoryStream(); encoded.CopyTo(bytes);
-                            Assert.Equal(bytes.ToArray(), File.ReadAllBytes(Path.Combine(directory, "Contents", entry.FullName)));
+                            using var bytes = new MemoryStream();
+                            encoded.CopyTo(bytes);
+                            Assert.Equal(bytes.ToArray(),
+                                File.ReadAllBytes(Path.Combine(directory, "Contents", entry.FullName)));
                         }
-                        bundle = ThawGraphBundleFile.Parse(JamdatArchive.ReadData(Path.Combine(directory, "Contents", "game.0")),
+
+                        bundle = ThawGraphBundleFile.Parse(
+                            JamdatArchive.ReadData(Path.Combine(directory, "Contents", "game.0")),
                             File.ReadAllBytes(Path.Combine(directory, "Contents", "i.class")));
                         graphs.Add(package, bundle);
                     }
+
                     var match = Regex.Match(member, @"^graph:(\d+)/node:(\d+)@(\d+)$");
                     Assert.True(match.Success);
                     var node = bundle.Graphs[int.Parse(match.Groups[1].Value)].Nodes[int.Parse(match.Groups[2].Value)];
@@ -73,11 +79,13 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
                         var id = int.Parse(match.Groups[1].Value);
                         using var nested = jar.TryOpenNested(entry);
                         Assert.NotNull(nested);
-                        var resource = Assert.Single(nested.Entries.Where(e => e.Name.StartsWith($"resource_{id:D3}_", StringComparison.Ordinal)));
+                        var resource = Assert.Single(nested.Entries.Where(e =>
+                            e.Name.StartsWith($"resource_{id:D3}_", StringComparison.Ordinal)));
                         Assert.Equal(int.Parse(match.Groups[2].Value), resource.Offset);
                         raw = nested.ReadEntry(resource);
                     }
                 }
+
                 Assert.Equal(expected.GetProperty("bytes").GetInt32(), raw.Length);
                 Assert.Equal(expected.GetProperty("sha256").GetString(), Hash(raw));
                 var file = StandardMidiFile.Parse(raw);
@@ -86,13 +94,15 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
                 Assert.Equal(expected.GetProperty("trackCount").GetInt32(), file.Tracks.Count);
                 Assert.Equal(expected.GetProperty("eventCount").GetInt32(), file.Tracks.Sum(t => t.Events.Count));
                 Assert.False(file.HasNonConductorTempo);
-                Assert.Empty(file.OtherChunks); Assert.Empty(file.HeaderExtension);
+                Assert.Empty(file.OtherChunks);
+                Assert.Empty(file.HeaderExtension);
                 Assert.Equal(expected.GetProperty("eventDigest").GetString(), EventDigest(file));
                 Assert.Equal(expected.GetProperty("durationsSeconds").EnumerateArray()
                         .Select(e => new StandardMidiFile.Time(e[0].GetInt64(), e[1].GetInt64())),
                     file.Timelines.Select(t => t.Duration));
             }
         }
+
         Assert.Equal(954, locations);
     }
 
@@ -105,15 +115,27 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
             writer.Write(track.Events.Count);
             foreach (var e in track.Events)
             {
-                writer.Write(e.Track); writer.Write(e.Order); writer.Write(e.Delta); writer.Write(e.Tick);
-                writer.Write(e.Offset); writer.Write(e.EncodedLength); writer.Write((int)e.Status);
-                writer.Write(e.RunningStatus); writer.Write(e.MetaType);
-                writer.Write(e.Seconds.Numerator); writer.Write(e.Seconds.Denominator);
-                writer.Write(e.Payload.Length); writer.Write(e.Payload);
+                writer.Write(e.Track);
+                writer.Write(e.Order);
+                writer.Write(e.Delta);
+                writer.Write(e.Tick);
+                writer.Write(e.Offset);
+                writer.Write(e.EncodedLength);
+                writer.Write((int)e.Status);
+                writer.Write(e.RunningStatus);
+                writer.Write(e.MetaType);
+                writer.Write(e.Seconds.Numerator);
+                writer.Write(e.Seconds.Denominator);
+                writer.Write(e.Payload.Length);
+                writer.Write(e.Payload);
             }
         }
+
         return Hash(output.ToArray());
     }
 
-    private static string Hash(byte[] raw) => Convert.ToHexStringLower(SHA256.HashData(raw));
+    private static string Hash(byte[] raw)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(raw));
+    }
 }

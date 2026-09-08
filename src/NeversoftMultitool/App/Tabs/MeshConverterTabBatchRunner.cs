@@ -628,5 +628,4 @@ internal sealed class MeshConverterTabBatchRunner(
         entries.ToDictionary(
             static entry => entry,
             static entry => entry.XbxSkeletonSelection);
-
 }

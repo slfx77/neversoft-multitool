@@ -11,22 +11,26 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     frame the clip's tick→frame remap names — and glTF expresses exactly that,
 ///     so the clip's distinct frames become the mesh's targets and the tick
 ///     sequence becomes a weights track that selects one of them per tick.
-///
-///     <para>The base mesh is the pool's frame 0 (the same neutral pose the
-///     static export writes), so a target is the plain difference from it.</para>
-///
-///     <para><b>One clip per document.</b> A glTF weights track carries one value
-///     per target per key, so bundling all 217 clips would mean 4,772 targets and
-///     a weights array in the gigabytes; per clip it is ~22 targets and a few
-///     kilobytes. Callers wanting several clips export several files.</para>
-///
-///     <para>The 3 per-frame anchor bytes are the pose's AABB centre (measured
-///     200/200 sampled frames) — a render/cull pivot, deliberately NOT applied:
-///     the vertices already carry the full motion.</para>
-///
-///     <para><see cref="TicksPerSecond" /> is an explicit export policy, not a
-///     measured runtime property: GBA video runs 59.7275 Hz and the clip tick is
-///     assumed to advance once per hardware frame; 60 keeps key times exact.</para>
+///     <para>
+///         The base mesh is the pool's frame 0 (the same neutral pose the
+///         static export writes), so a target is the plain difference from it.
+///     </para>
+///     <para>
+///         <b>One clip per document.</b> A glTF weights track carries one value
+///         per target per key, so bundling all 217 clips would mean 4,772 targets and
+///         a weights array in the gigabytes; per clip it is ~22 targets and a few
+///         kilobytes. Callers wanting several clips export several files.
+///     </para>
+///     <para>
+///         The 3 per-frame anchor bytes are the pose's AABB centre (measured
+///         200/200 sampled frames) — a render/cull pivot, deliberately NOT applied:
+///         the vertices already carry the full motion.
+///     </para>
+///     <para>
+///         <see cref="TicksPerSecond" /> is an explicit export policy, not a
+///         measured runtime property: GBA video runs 59.7275 Hz and the clip tick is
+///         assumed to advance once per hardware frame; 60 keeps key times exact.
+///     </para>
 /// </summary>
 internal static class GbaAnimatedModelWriter
 {
@@ -50,7 +54,7 @@ internal static class GbaAnimatedModelWriter
             return false;
 
         var ticks = GbaSkaterModel.ClipFrames(rom, model, clips[clipIndex]);
-        var basePose = PoseOf(rom, model, frame: 0);
+        var basePose = PoseOf(rom, model, 0);
 
         // Targets are keyed by POSE, not by frame: a hold reuses one target
         // (73 of the 217 clips hold or reorder), and a frame whose pose IS the
@@ -80,7 +84,7 @@ internal static class GbaAnimatedModelWriter
 
         var name = clipName ?? GbaTrickClipName(rom, model, clips.Count, clipIndex);
         GbaModelGeometryWriter.Populate(document, native,
-            morphTargets: frames.Count == 0
+            frames.Count == 0
                 ? null
                 : new GbaMorphTargets([.. frames], [.. deltas], name));
 
@@ -115,14 +119,16 @@ internal static class GbaAnimatedModelWriter
         return true;
     }
 
-    /// <summary>The clip's exported name: the cart's own trick name where one
-    ///     trick uniquely owns the clip, else the synthetic label.</summary>
+    /// <summary>
+    ///     The clip's exported name: the cart's own trick name where one
+    ///     trick uniquely owns the clip, else the synthetic label.
+    /// </summary>
     public static string GbaTrickClipName(
         ReadOnlySpan<byte> rom, GbaSkaterModel.ModelInfo model, int clipCount, int clipIndex)
     {
         var names = GbaTricksFile.TryBuildClipNames(rom, clipCount);
         return names != null && names.TryGetValue(clipIndex, out var trick)
-            ? AnimationExportName.ForMesh(meshStem: string.Empty, trick)
+            ? AnimationExportName.ForMesh(string.Empty, trick)
             : $"anim_{clipIndex}";
     }
 
@@ -135,8 +141,10 @@ internal static class GbaAnimatedModelWriter
         return [.. pose];
     }
 
-    /// <summary>Exact identity of a pose delta. Coordinates are s8 scaled by a
-    ///     constant, so equality is exact — no tolerance is involved.</summary>
+    /// <summary>
+    ///     Exact identity of a pose delta. Coordinates are s8 scaled by a
+    ///     constant, so equality is exact — no tolerance is involved.
+    /// </summary>
     private static string PoseKey(Vector3[] delta)
     {
         return string.Create(null, $"{string.Join(',', delta.Select(static d => $"{d.X},{d.Y},{d.Z}"))}");
@@ -148,36 +156,5 @@ internal static class GbaAnimatedModelWriter
         for (var i = 0; i < pose.Length; i++)
             delta[i] = pose[i] - basePose[i];
         return delta;
-    }
-}
-
-/// <summary>
-///     One clip's morph targets in SOURCE-VERTEX order, for the geometry writer
-///     to redistribute onto each primitive's own corners.
-/// </summary>
-internal sealed record GbaMorphTargets(int[] Frames, Vector3[][] DeltasByTarget, string ClipName)
-{
-    /// <summary>
-    ///     Redistributes source-vertex deltas onto one primitive's own corners.
-    ///     <paramref name="sources" /> is the source-vertex index behind each of
-    ///     the primitive's emitted corners, in the same order.
-    /// </summary>
-    internal ModelMorphTarget[] ForPrimitive(IReadOnlyList<int> sources)
-    {
-        var targets = new ModelMorphTarget[DeltasByTarget.Length];
-        for (var t = 0; t < targets.Length; t++)
-        {
-            var source = DeltasByTarget[t];
-            var deltas = new Vector3[sources.Count];
-            for (var v = 0; v < sources.Count; v++)
-                deltas[v] = source[sources[v]];
-            targets[t] = new ModelMorphTarget
-            {
-                Name = $"{ClipName}_f{Frames[t]}",
-                PositionDeltas = deltas
-            };
-        }
-
-        return targets;
     }
 }

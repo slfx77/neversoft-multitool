@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
@@ -12,6 +11,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
 {
     private const string ThawX360 =
         "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
+
     private const uint SyntheticChecksum = 0x12345678;
 
     [Theory]
@@ -100,9 +100,9 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         WriteFile(firstSkin, [0x01]);
         WriteFile(secondSkin, [0x01]);
         WriteFile(Path.Combine(Path.GetDirectoryName(firstSkin)!, "hero.tex.xen"),
-            BuildSingleXenonArgbDictionary(red: 10));
+            BuildSingleXenonArgbDictionary(10));
         WriteFile(Path.Combine(Path.GetDirectoryName(secondSkin)!, "hero.tex.xen"),
-            BuildSingleXenonArgbDictionary(red: 90));
+            BuildSingleXenonArgbDictionary(90));
 
         var first = MeshCompanionResolver.BuildThawXenSkinTextureProvider(
             new FileSystemAssetSource(firstSkin), Path.GetFileName(firstSkin));
@@ -167,7 +167,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
     public void ArchiveOwner_DoesNotUseUniqueRemoteDirectoryFallback()
     {
         var (wadPath, tempDirectory) =
-            global::NeversoftMultitool.Tests.Core.Formats.ArchiveAssetSourceTests
+            ArchiveAssetSourceTests
                 .BuildWadOnDisk(
                     ("models/selected/hero.skin.skin.xen", new byte[] { 0x01 }),
                     ("models/remote/hero.tex.stex.xen",
@@ -190,7 +190,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         finally
         {
             backend?.FileSystem.Dispose();
-            Directory.Delete(tempDirectory, recursive: true);
+            Directory.Delete(tempDirectory, true);
         }
     }
 
@@ -198,7 +198,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
     public void ArchiveOwner_BindsExactSameDirectoryPackagedCompanion()
     {
         var (wadPath, tempDirectory) =
-            global::NeversoftMultitool.Tests.Core.Formats.ArchiveAssetSourceTests
+            ArchiveAssetSourceTests
                 .BuildWadOnDisk(
                     ("models/selected/hero.skin.skin.xen", new byte[] { 0x01 }),
                     ("models/selected/hero.tex.stex.xen",
@@ -220,7 +220,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         finally
         {
             backend?.FileSystem.Dispose();
-            Directory.Delete(tempDirectory, recursive: true);
+            Directory.Delete(tempDirectory, true);
         }
     }
 
@@ -228,7 +228,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
     public void ArchiveOwner_OutOfRangeSameDirectoryCompanionFailsClosed()
     {
         var (wadPath, tempDirectory) =
-            global::NeversoftMultitool.Tests.Core.Formats.ArchiveAssetSourceTests
+            ArchiveAssetSourceTests
                 .BuildWadOnDisk(
                     ("models/selected/hero.skin.skin.xen", new byte[] { 0x01 }),
                     ("models/selected/hero.tex.stex.xen",
@@ -252,7 +252,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         finally
         {
             backend?.FileSystem.Dispose();
-            Directory.Delete(tempDirectory, recursive: true);
+            Directory.Delete(tempDirectory, true);
         }
     }
 
@@ -464,7 +464,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         var auxOffset = tableOffset + recordSize;
         BinaryPrimitives.WriteUInt32BigEndian(
             data.AsSpan(auxOffset + auxStride - 20),
-            6u | 2u << 6);
+            6u | (2u << 6));
         data[payloadOffset + surfaceOffset] = 30;
         data[payloadOffset + surfaceOffset + 1] = 20;
         data[payloadOffset + surfaceOffset + 2] = red;
@@ -540,7 +540,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
                 data.AsSpan(recordOffset + 28), (uint)payloadOffset);
             BinaryPrimitives.WriteUInt32BigEndian(
                 data.AsSpan(auxOffset + auxStride - 20),
-                6u | 2u << 6);
+                6u | (2u << 6));
             data[payloadOffset + surfaceOffset] = (byte)(30 + index);
             data[payloadOffset + surfaceOffset + 1] = 20;
             data[payloadOffset + surfaceOffset + 2] = 10;
@@ -573,7 +573,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
-                    Directory.Delete(Path, recursive: true);
+                    Directory.Delete(Path, true);
             }
             catch
             {

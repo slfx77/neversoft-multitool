@@ -275,7 +275,7 @@ public static class DiscImageArchive
 
                         disc._kind = DiscKind.Wii;
                         disc._gcmStream = partition; // owns the underlying disc handle
-                        disc.Files = GcmFileSystem.ReadFileList(partition, offsetShift: 2);
+                        disc.Files = GcmFileSystem.ReadFileList(partition, 2);
                         return disc;
                     }
 

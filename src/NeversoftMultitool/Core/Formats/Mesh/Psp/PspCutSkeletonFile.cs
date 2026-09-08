@@ -42,8 +42,9 @@ internal static class PspCutSkeletonFile
             // The executable special-cases bone zero, then resolves every other
             // parent by its serialized name. Only the ordered, single-root
             // hierarchy observed in all 649 physical Remix CUT SKEs is admitted.
-            if (i == 0 ? parentName != 0
-                : !nameIndices.TryGetValue(parentName, out parentIndex) || parentIndex >= i)
+            if (i == 0
+                    ? parentName != 0
+                    : !nameIndices.TryGetValue(parentName, out parentIndex) || parentIndex >= i)
                 return false;
 
             var pose = data.AsSpan(12 + 12 * count + 32 * i, 32);
@@ -53,9 +54,9 @@ internal static class PspCutSkeletonFile
             // Serialized translation W is unused by the loader. Do not normalize
             // Q: ja_voltraman's Megabeast neutral bone 33 has |Q|^2 = 0.5458803.
             if (!float.IsFinite(rotation.X) || !float.IsFinite(rotation.Y)
-                || !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W)
-                || !float.IsFinite(translation.X) || !float.IsFinite(translation.Y)
-                || !float.IsFinite(translation.Z))
+                                            || !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W)
+                                            || !float.IsFinite(translation.X) || !float.IsFinite(translation.Y)
+                                            || !float.IsFinite(translation.Z))
                 return false;
 
             var neutral = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation);
@@ -73,7 +74,8 @@ internal static class PspCutSkeletonFile
             // IBM or an input to the recurrence. Keep singular/overflowing rigs
             // out of the skinning writer without repairing their authored pose.
             if (!IsFinite(neutral) || !IsFinite(inverseBind)
-                || !Matrix4x4.Invert(inverseBind, out var checkedInverse) || !IsFinite(checkedInverse))
+                                   || !Matrix4x4.Invert(inverseBind, out var checkedInverse) ||
+                                   !IsFinite(checkedInverse))
                 return false;
 
             bones[i] = new Ps2Bone
@@ -98,20 +100,31 @@ internal static class PspCutSkeletonFile
     ///     intentionally not an algebraic inverse, and applying it twice need
     ///     not restore the original translation. Input must be finite affine.
     /// </summary>
-    internal static Matrix4x4 InvertUniform(Matrix4x4 value) => new(
-        value.M11, value.M21, value.M31, 0f,
-        value.M12, value.M22, value.M32, 0f,
-        value.M13, value.M23, value.M33, 0f,
-        -(value.M41 * value.M11 + value.M42 * value.M12 + value.M43 * value.M13),
-        -(value.M41 * value.M21 + value.M42 * value.M22 + value.M43 * value.M23),
-        -(value.M41 * value.M31 + value.M42 * value.M32 + value.M43 * value.M33), 1f);
+    internal static Matrix4x4 InvertUniform(Matrix4x4 value)
+    {
+        return new Matrix4x4(
+            value.M11, value.M21, value.M31, 0f,
+            value.M12, value.M22, value.M32, 0f,
+            value.M13, value.M23, value.M33, 0f,
+            -(value.M41 * value.M11 + value.M42 * value.M12 + value.M43 * value.M13),
+            -(value.M41 * value.M21 + value.M42 * value.M22 + value.M43 * value.M23),
+            -(value.M41 * value.M31 + value.M42 * value.M32 + value.M43 * value.M33), 1f);
+    }
 
-    private static float ReadFloat(ReadOnlySpan<byte> data) =>
-        BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data));
+    private static float ReadFloat(ReadOnlySpan<byte> data)
+    {
+        return BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data));
+    }
 
-    private static bool IsFinite(Matrix4x4 value) =>
-        float.IsFinite(value.M11) && float.IsFinite(value.M12) && float.IsFinite(value.M13) && float.IsFinite(value.M14)
-        && float.IsFinite(value.M21) && float.IsFinite(value.M22) && float.IsFinite(value.M23) && float.IsFinite(value.M24)
-        && float.IsFinite(value.M31) && float.IsFinite(value.M32) && float.IsFinite(value.M33) && float.IsFinite(value.M34)
-        && float.IsFinite(value.M41) && float.IsFinite(value.M42) && float.IsFinite(value.M43) && float.IsFinite(value.M44);
+    private static bool IsFinite(Matrix4x4 value)
+    {
+        return float.IsFinite(value.M11) && float.IsFinite(value.M12) && float.IsFinite(value.M13) &&
+               float.IsFinite(value.M14)
+               && float.IsFinite(value.M21) && float.IsFinite(value.M22) && float.IsFinite(value.M23) &&
+               float.IsFinite(value.M24)
+               && float.IsFinite(value.M31) && float.IsFinite(value.M32) && float.IsFinite(value.M33) &&
+               float.IsFinite(value.M34)
+               && float.IsFinite(value.M41) && float.IsFinite(value.M42) && float.IsFinite(value.M43) &&
+               float.IsFinite(value.M44);
+    }
 }

@@ -18,11 +18,13 @@ public sealed class GbaLevelCommandTests(TestPaths paths)
         Directory.CreateDirectory(output);
         try
         {
-            Assert.True(GbaLevelCommand.WriteThps3LevelImages(rom, level, output, verbose: false));
-            foreach (var name in (ReadOnlySpan<string>)[
+            Assert.True(GbaLevelCommand.WriteThps3LevelImages(rom, level, output, false));
+            foreach (var name in (ReadOnlySpan<string>)
+                     [
                          "level_00.png",
                          "level_00_collision.png",
-                         "level_00_palette.png"])
+                         "level_00_palette.png"
+                     ])
             {
                 var path = Path.Combine(output, name);
                 Assert.True(File.Exists(path), name);
@@ -33,7 +35,7 @@ public sealed class GbaLevelCommandTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
-                Directory.Delete(output, recursive: true);
+                Directory.Delete(output, true);
         }
     }
 
@@ -50,12 +52,14 @@ public sealed class GbaLevelCommandTests(TestPaths paths)
         Directory.CreateDirectory(output);
         try
         {
-            Assert.True(GbaLevelCommand.WriteLaterLevelImages(rom, level, output, verbose: false));
-            foreach (var name in (ReadOnlySpan<string>)[
+            Assert.True(GbaLevelCommand.WriteLaterLevelImages(rom, level, output, false));
+            foreach (var name in (ReadOnlySpan<string>)
+                     [
                          "level_00.png",
                          "level_00_collision.png",
                          "level_00_occlusion.png",
-                         "level_00_palette.png"])
+                         "level_00_palette.png"
+                     ])
             {
                 var path = Path.Combine(output, name);
                 Assert.True(File.Exists(path), name);
@@ -66,7 +70,7 @@ public sealed class GbaLevelCommandTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
-                Directory.Delete(output, recursive: true);
+                Directory.Delete(output, true);
         }
     }
 }

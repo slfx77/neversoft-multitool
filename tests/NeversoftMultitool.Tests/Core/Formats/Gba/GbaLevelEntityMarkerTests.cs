@@ -1,7 +1,5 @@
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
@@ -47,9 +45,9 @@ public sealed class GbaLevelEntityMarkerTests(TestPaths paths)
         Assert.False(group.DefaultEnabled);
         Assert.False(group.IsEnabled);
         Assert.Contains("62 gaps and collectibles", group.Label);
-        Assert.True(GbaLevels.Group(hangar, GbaLevelEntityMarkers.GroupId).IsEnabled == false);
+        Assert.True(!GbaLevels.Group(hangar, GbaLevelEntityMarkers.GroupId).IsEnabled);
 
-        var on = Convert(rom, carve[0].Data, "Hangar", showEntities: true);
+        var on = Convert(rom, carve[0].Data, "Hangar", true);
         Assert.True(GbaLevels.Group(on, GbaLevelEntityMarkers.GroupId).IsEnabled);
         Assert.Equal(GbaLevels.MarkerTriangles(hangar), GbaLevels.MarkerTriangles(on));
 
@@ -96,9 +94,9 @@ public sealed class GbaLevelEntityMarkerTests(TestPaths paths)
             if (cellX >= grid!.Width || cellY >= grid.Height) continue;
 
             var u = entity.WorldX % GbaLevelEntityTable.RawUnitsPerCell
-                    * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
+                * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
             var v = entity.WorldY % GbaLevelEntityTable.RawUnitsPerCell
-                    * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
+                * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
             // The exact query IS the sampler, without the sample grid: on a sample
             // point the two must agree bit for bit. (They are not bounded by each
             // other off the grid - the accessor is an arbitrary function, and a

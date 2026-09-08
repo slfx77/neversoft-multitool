@@ -1,3 +1,5 @@
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
+
 namespace NeversoftMultitool.Core.Formats.Animation;
 
 /// <summary>
@@ -11,7 +13,7 @@ public sealed class SkaAnimation
     public required float Duration { get; init; }
     public required SkaBoneTrack[] BoneTracks { get; init; }
 
-    internal Mesh.Psp.PspNativePoseAnimation? NativePspPose { get; init; }
+    internal PspNativePoseAnimation? NativePspPose { get; init; }
 
     /// <summary>
     ///     Authored non-TRS events that follow the animation key streams.

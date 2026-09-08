@@ -18,18 +18,18 @@ public sealed class GltfCollisionGroupExtrasTests
         };
         Assert.Equal(3, PsxInlineCollisionGeometryWriter.PopulateOverlay(document, CreatePsxLevel()));
 
-        using var json = ExportJson(document, expectedTriangles: 3);
+        using var json = ExportJson(document, 3);
         var mesh = Assert.Single(json.RootElement.GetProperty("meshes").EnumerateArray());
 
         // The collision writer deliberately shares one material. Pin the
         // SharpGLTF merge that makes the mesh-level range table necessary.
-        AssertMergedIndexCount(json.RootElement, mesh, expectedTriangles: 3);
+        AssertMergedIndexCount(json.RootElement, mesh, 3);
         var groups = mesh.GetProperty("extras")
             .GetProperty("neversoftCollisionGroups");
         Assert.Collection(
             groups.EnumerateArray(),
-            group => AssertGroup(group, 0, 1, 0x1234, loaderInvisible: false),
-            group => AssertGroup(group, 1, 2, 0xBEEF, loaderInvisible: true));
+            group => AssertGroup(group, 0, 1, 0x1234, false),
+            group => AssertGroup(group, 1, 2, 0xBEEF, true));
     }
 
     [Fact]
@@ -42,10 +42,10 @@ public sealed class GltfCollisionGroupExtrasTests
         };
         Assert.Equal(3, RwBspCollisionGeometryWriter.PopulateOverlay(document, CreateRwWorld()));
 
-        using var json = ExportJson(document, expectedTriangles: 3);
+        using var json = ExportJson(document, 3);
         var mesh = Assert.Single(json.RootElement.GetProperty("meshes").EnumerateArray());
 
-        AssertMergedIndexCount(json.RootElement, mesh, expectedTriangles: 3);
+        AssertMergedIndexCount(json.RootElement, mesh, 3);
         var groups = mesh.GetProperty("extras")
             .GetProperty("neversoftCollisionGroups");
         Assert.Collection(
@@ -94,7 +94,7 @@ public sealed class GltfCollisionGroupExtrasTests
 
         Assert.Equal(expectedTriangles, triangles);
         Assert.NotNull(glbBytes);
-        using var stream = new MemoryStream(glbBytes, writable: false);
+        using var stream = new MemoryStream(glbBytes, false);
         using var reader = new BinaryReader(stream);
         Assert.Equal(0x46546C67u, reader.ReadUInt32());
         Assert.Equal(2u, reader.ReadUInt32());
@@ -159,8 +159,9 @@ public sealed class GltfCollisionGroupExtrasTests
 
     private static PsxFaceReadInfo CreateAcceptedFaceReadInfo(
         int rawFaceIndex,
-        ushort flags) =>
-        new()
+        ushort flags)
+    {
+        return new PsxFaceReadInfo
         {
             RawFaceIndex = rawFaceIndex,
             Offset = 0,
@@ -173,6 +174,7 @@ public sealed class GltfCollisionGroupExtrasTests
             IsAccepted = true,
             AcceptedFaceIndex = rawFaceIndex
         };
+    }
 
     private static RwBspWorld CreateRwWorld()
     {

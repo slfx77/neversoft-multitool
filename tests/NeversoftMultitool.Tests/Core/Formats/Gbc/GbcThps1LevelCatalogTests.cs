@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 
@@ -28,6 +27,7 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
             Assert.Equal(S(expected, "rgbaSha256"), Hash(rgba));
             pixels += (long)image.Width * image.Height;
         }
+
         Assert.Equal(20185088, pixels);
         Assert.Equal(10240, catalog.Levels[4].PixelHeight);
         Assert.Equal(1280, catalog.Levels[4].HeightTiles);
@@ -68,7 +68,8 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
             Assert.Equal(level.AttributesSha256, Hash(catalog.ReadAttributes(level.Index)));
             foreach (var chunk in level.Chunks)
             {
-                var reference = expected.GetProperty("chunks").EnumerateArray().Single(value => I(value, "index") == chunk.Index);
+                var reference = expected.GetProperty("chunks").EnumerateArray()
+                    .Single(value => I(value, "index") == chunk.Index);
                 Assert.Equal(I(reference, "pointerOffset"), chunk.Pointer.RomOffset);
                 Assert.Equal(S(reference, "pointerHex"), chunk.PointerHex);
                 Assert.Equal(I(reference, "bank"), chunk.Data.Bank);
@@ -80,7 +81,9 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
                 CheckSource(rom, chunk.Data);
                 chunks++;
             }
-            Assert.Equal(expected.GetProperty("referencedTransfers").EnumerateArray().Select(value => value.GetInt32()), level.ReferencedTransferIndices);
+
+            Assert.Equal(expected.GetProperty("referencedTransfers").EnumerateArray().Select(value => value.GetInt32()),
+                level.ReferencedTransferIndices);
             foreach (var transfer in level.Transfers)
             {
                 var reference = expected.GetProperty("orderedTransfers")[transfers % 9];
@@ -93,11 +96,13 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
                 Assert.Equal(I(reference, "count") * 16, transfer.Data.Bytes);
                 Assert.Equal(I(reference, "destination_address"), transfer.VramAddress);
                 Assert.Equal(I(reference, "bank_and_flag") >> 7, transfer.VramBank);
-                Assert.Equal(rom.AsSpan(transfer.Data.RomOffset, transfer.Data.Bytes).ToArray(), catalog.ReadTransferSource(level.Index, transfer.Index));
+                Assert.Equal(rom.AsSpan(transfer.Data.RomOffset, transfer.Data.Bytes).ToArray(),
+                    catalog.ReadTransferSource(level.Index, transfer.Index));
                 CheckSource(rom, transfer.Descriptor);
                 CheckSource(rom, transfer.Data);
                 transfers++;
             }
+
             Assert.Equal(I(expected, "scriptPointerOffset"), level.ScriptPointer.RomOffset);
             Assert.Equal(I(expected, "scriptOffset"), level.Script.RomOffset);
             Assert.Equal(28, catalog.ReadScript(level.Index).Length);
@@ -107,11 +112,14 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
             foreach (var evidence in level.SelectorEvidence)
             {
                 CheckSource(rom, evidence.Source);
-                Assert.Equal(evidence.Hex, Convert.ToHexStringLower(rom.AsSpan(evidence.Source.RomOffset, evidence.Source.Bytes)));
+                Assert.Equal(evidence.Hex,
+                    Convert.ToHexStringLower(rom.AsSpan(evidence.Source.RomOffset, evidence.Source.Bytes)));
             }
+
             Assert.Contains("Required prefix", level.MetatileExtentPolicy);
             Assert.Contains("vertical", level.GridOrder);
         }
+
         Assert.Equal(160, chunks);
         Assert.Equal(45, transfers);
     }
@@ -139,11 +147,12 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
             {
                 if (x < 0 || y < 0 || x >= level.PixelWidth || y >= level.PixelHeight) continue;
                 var cell = y / 8 * level.WidthTiles + x / 8;
-                var ring = (y / 8 & 31) * 32 + (x / 8 & 31);
+                var ring = ((y / 8) & 31) * 32 + ((x / 8) & 31);
                 Assert.Equal(nativeTiles[ring], tiles[cell]);
                 Assert.Equal(nativeAttributes[ring], attrs[cell]);
                 count++;
             }
+
             var actualPalette = catalog.ReadEffectivePalette(index);
             Assert.Equal(S(expected, "effectivePaletteHex"), Convert.ToHexStringLower(actualPalette));
             Assert.Equal(level.Palette.EffectiveSha256, Hash(actualPalette));
@@ -156,6 +165,7 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
             Assert.Equal(I(source, "source_offset"), level.Palette.RawSource.RomOffset);
             paletteDifferences += raw.Where((value, offset) => value != actualPalette[offset]).Count();
         }
+
         Assert.Equal(4096, count);
         Assert.True(paletteDifferences > 0);
     }
@@ -167,10 +177,13 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
         var catalog = GbcThps1LevelCatalog.Load(rom);
         var expectedTiles = catalog.Levels[4].TileIndicesSha256;
         Array.Fill(rom, (byte)0);
-        foreach (var data in new[] { catalog.ReadGrid(4), catalog.ReadChunkPointerTable(4), catalog.ReadChunk(4, 0),
+        foreach (var data in new[]
+                 {
+                     catalog.ReadGrid(4), catalog.ReadChunkPointerTable(4), catalog.ReadChunk(4, 0),
                      catalog.ReadMetatileDictionary(4), catalog.ReadTileIndices(4), catalog.ReadAttributes(4),
                      catalog.ReadRawPalette(4), catalog.ReadEffectivePalette(4), catalog.ReadTransferSource(4, 62),
-                     catalog.ReadScript(4), catalog.ReadDescriptor(4) }) Array.Fill(data, (byte)0);
+                     catalog.ReadScript(4), catalog.ReadDescriptor(4)
+                 }) Array.Fill(data, (byte)0);
         Assert.Equal(expectedTiles, Hash(catalog.ReadTileIndices(4)));
         Assert.Equal(catalog.Levels[4].Palette.EffectiveSha256, Hash(catalog.ReadEffectivePalette(4)));
         Assert.Equal(catalog.Levels[4].Grid.Sha256, Hash(catalog.ReadGrid(4)));
@@ -190,18 +203,36 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
     private static void CheckSource(byte[] rom, GbcThps1LevelCatalog.Source source)
     {
         Assert.Equal(source.Bank * 16384 + source.Address - (source.Bank == 0 ? 0 : 0x4000), source.RomOffset);
-        Assert.InRange(source.Address, source.Bank == 0 ? 0 : 0x4000, (source.Bank == 0 ? 0x4000 : 0x8000) - source.Bytes);
+        Assert.InRange(source.Address, source.Bank == 0 ? 0 : 0x4000,
+            (source.Bank == 0 ? 0x4000 : 0x8000) - source.Bytes);
         Assert.Equal(Hash(rom.AsSpan(source.RomOffset, source.Bytes)), source.Sha256);
         Assert.Equal(source.RomOffset + source.Bytes, source.RomEndExclusive);
     }
-    private JsonDocument Golden() => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps1Levels.json")));
+
+    private JsonDocument Golden()
+    {
+        return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps1Levels.json")));
+    }
+
     private byte[] Rom()
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS1 GBC cartridge not available");
         return File.ReadAllBytes(path!);
     }
-    private static int I(JsonElement value, string name) => value.GetProperty(name).GetInt32();
-    private static string S(JsonElement value, string name) => value.GetProperty(name).GetString()!;
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static int I(JsonElement value, string name)
+    {
+        return value.GetProperty(name).GetInt32();
+    }
+
+    private static string S(JsonElement value, string name)
+    {
+        return value.GetProperty(name).GetString()!;
+    }
+
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

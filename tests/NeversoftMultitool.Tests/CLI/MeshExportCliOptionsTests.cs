@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Detection;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -18,7 +17,7 @@ public sealed class MeshExportCliOptionsTests
         Assert.Throws<OperationCanceledException>(() => Export(
             input,
             output,
-            new CancellationToken(canceled: true)));
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -53,9 +52,9 @@ public sealed class MeshExportCliOptionsTests
             output,
             ModelSourceKind.Collision,
             MeshOutputFormat.Glb,
-            blenderHelperPath: null,
-            verbose: true,
-            cancellationToken: TestContext.Current.CancellationToken);
+            null,
+            true,
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result);
         Assert.True(Directory.Exists(output));
@@ -72,9 +71,9 @@ public sealed class MeshExportCliOptionsTests
             output,
             ModelSourceKind.Psx,
             MeshOutputFormat.Glb,
-            blenderHelperPath: null,
-            verbose: true,
-            cancellationToken: cancellationToken);
+            null,
+            true,
+            cancellationToken);
     }
 
     private sealed class TempDirectory : IDisposable
@@ -91,7 +90,7 @@ public sealed class MeshExportCliOptionsTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

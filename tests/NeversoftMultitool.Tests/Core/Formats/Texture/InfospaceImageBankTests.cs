@@ -14,8 +14,11 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
     public void TwoColorRuns_UseHighNibbleOneLowNibbleZeroAndIndexZeroTransparency()
     {
         var image = InfospaceImageBank.DecodeImage(Body(4, 1, [255, 0, 255, 255, 0, 255], [0x22]));
-        Assert.Equal(new byte[] { 255, 0, 255, 255, 255, 0, 255, 255,
-            255, 0, 255, 0, 255, 0, 255, 0 }, image.Pixels);
+        Assert.Equal(new byte[]
+        {
+            255, 0, 255, 255, 255, 0, 255, 255,
+            255, 0, 255, 0, 255, 0, 255, 0
+        }, image.Pixels);
         Assert.True(image.TransparentIndexZero);
     }
 
@@ -73,7 +76,8 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
     {
         var image = Body(1, 1, Palette(2), [0x10]);
         Assert.Equal(4096, InfospaceImageBank.Read(Bank(Enumerable.Repeat(image, 4096).ToArray())).Count);
-        Assert.Throws<InvalidDataException>(() => InfospaceImageBank.Read(Bank(Enumerable.Repeat(image, 4097).ToArray())));
+        Assert.Throws<InvalidDataException>(() =>
+            InfospaceImageBank.Read(Bank(Enumerable.Repeat(image, 4097).ToArray())));
     }
 
     [Fact]
@@ -93,7 +97,8 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
         Assert.Equal(1, image.GetProperty("height").GetInt32());
         Assert.Equal(2, image.GetProperty("paletteColors").GetInt32());
         Assert.Equal("two-color-nibble-runs", image.GetProperty("encoding").GetString());
-        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(records[0].Pixels)), image.GetProperty("rgbaSha256").GetString());
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(records[0].Pixels)),
+            image.GetProperty("rgbaSha256").GetString());
     }
 
     [Theory]
@@ -105,13 +110,16 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
     [InlineData("scene.bin", false)]
     [InlineData("resource_096_type_00.bin.ps2", false)]
     public void CandidateNames_StayWithinSynthesizedJ2meTypeZeroResources(string name, bool expected)
-        => Assert.Equal(expected, InfospaceImageBank.IsCandidateFileName(name));
+    {
+        Assert.Equal(expected, InfospaceImageBank.IsCandidateFileName(name));
+    }
 
     [Fact]
     public void ImportedP8Pg_All861Banks12427ImagesMatchIndependentDecoderHashes()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Mobile corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Mobile corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var banks = 0;
@@ -119,7 +127,8 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
         foreach (var variant in catalog.RootElement.GetProperty("variants").EnumerateArray())
         {
             if (variant.GetProperty("status").GetString() != "imported" ||
-                variant.GetProperty("title").GetProperty("id").GetString() is not ("thp8-j2me" or "thpg-j2me")) continue;
+                variant.GetProperty("title").GetProperty("id").GetString() is not ("thp8-j2me" or "thpg-j2me"))
+                continue;
             var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!);
             var packageId = Path.GetFileName(directory);
             using var jar = ArchiveFileSystem.TryOpen(Path.Combine(directory, "original.jar"));
@@ -129,11 +138,19 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
             {
                 using var nested = jar.TryOpenNested(entry);
                 if (nested?.Type != ArchiveAssetType.J2meResource) continue;
-                foreach (var resource in nested.Entries.Where(item => InfospaceImageBank.IsCandidateFileName(item.Name)))
+                foreach (var resource in
+                         nested.Entries.Where(item => InfospaceImageBank.IsCandidateFileName(item.Name)))
                 {
                     IReadOnlyList<InfospaceImageBank.ImageRecord> records;
-                    try { records = InfospaceImageBank.Read(nested.ReadEntry(resource)); }
-                    catch (InvalidDataException) { continue; }
+                    try
+                    {
+                        records = InfospaceImageBank.Read(nested.ReadEntry(resource));
+                    }
+                    catch (InvalidDataException)
+                    {
+                        continue;
+                    }
+
                     banks++;
                     packageBanks++;
                     foreach (var image in records)
@@ -143,9 +160,11 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
                     }
                 }
             }
+
             Assert.True(packageBanks > 0, directory);
             packages++;
         }
+
         Assert.Equal(164, packages);
         Assert.Equal(861, banks);
         Assert.Equal(12427, hashes.Count);
@@ -174,6 +193,7 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
             stream.WriteByte((byte)image.Length);
             stream.Write(image);
         }
+
         return stream.ToArray();
     }
 
@@ -185,5 +205,7 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
     }
 
     private static byte[] RedChannels(InfospaceImageBank.ImageRecord image)
-        => Enumerable.Range(0, image.Width * image.Height).Select(index => image.Pixels[index * 4]).ToArray();
+    {
+        return Enumerable.Range(0, image.Width * image.Height).Select(index => image.Pixels[index * 4]).ToArray();
+    }
 }

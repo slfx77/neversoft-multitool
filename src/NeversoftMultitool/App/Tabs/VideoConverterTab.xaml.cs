@@ -19,6 +19,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
     private readonly VideoConverterTabConversionController _conversionController = new();
     private readonly ObservableCollection<SfdFileEntry> _items = [];
+    private readonly DebouncedAction? _persistVolume;
     private readonly VideoConverterTabPreviewController _previewController;
     private bool _ffmpegAvailable;
     private string _inputDir = string.Empty;
@@ -26,7 +27,6 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
     private bool _outputManuallySet;
     private CancellationTokenSource? _probeCts;
     private bool _suppressVolumeEvents;
-    private readonly DebouncedAction? _persistVolume;
     private bool _videoDragging;
     private Point _videoDragStart;
     private double _videoDragStartH;

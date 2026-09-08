@@ -167,7 +167,7 @@ internal static class PsxPowerupPlacementResolver
             // A grounded POWERUP (GroundedCheck 0, or absent) reseats to
             // groundY - hover, matching the engine's CPowerUp ground-snap; an
             // explicitly non-grounded pickup keeps its authored spawn height.
-            float? hover = terrain != null && node.GroundedCheck is null or 0
+            var hover = terrain != null && node.GroundedCheck is null or 0
                 ? hoverWorldUnits
                 : null;
             list.Add(new PsxLevelObjectPlacement(

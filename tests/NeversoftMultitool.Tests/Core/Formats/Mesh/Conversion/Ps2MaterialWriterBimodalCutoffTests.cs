@@ -1,4 +1,3 @@
-using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using SixLabors.ImageSharp;
@@ -51,7 +50,7 @@ public sealed class Ps2MaterialWriterBimodalCutoffTests
     {
         // The worldzone writer pre-computes the mode and passes it as the
         // override — the cutoff rule must still see the bimodal texture.
-        var material = Apply(StandardBlendAlpha, EngineDefaultTest, alphaModeOverride: "MASK");
+        var material = Apply(StandardBlendAlpha, EngineDefaultTest, "MASK");
 
         Assert.Equal(ModelAlphaMode.Mask, material.AlphaMode);
         Assert.Equal(0.5f, material.AlphaCutoff);
@@ -63,7 +62,7 @@ public sealed class Ps2MaterialWriterBimodalCutoffTests
         // No blend programmed: MASK comes from the register alone, and the
         // texture-based floor must NOT apply — treating the default test as a
         // half-alpha cutout is exactly the 884d018 regression shape.
-        var material = Apply(alpha: 0x00, test: EngineDefaultTest);
+        var material = Apply(0x00, EngineDefaultTest);
 
         Assert.Equal(ModelAlphaMode.Mask, material.AlphaMode);
         Assert.Equal(1f / 128f, material.AlphaCutoff);

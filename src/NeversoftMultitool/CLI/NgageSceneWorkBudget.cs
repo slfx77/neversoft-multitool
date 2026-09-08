@@ -6,7 +6,6 @@ namespace NeversoftMultitool.CLI;
 internal static class NgageSceneWorkBudget
 {
     internal const long MaximumWork = 2_000_000;
-    internal sealed record Counts(int ObjectCount, long SourceWork, long PlacedWork, long MaximumObjectWork);
 
     // Read only bounded v4 tables, before PsxMeshFile can allocate or repeatedly
     // decode aliased mesh pointers. Counts include invisible faces and all LODs.
@@ -31,7 +30,9 @@ internal static class NgageSceneWorkBudget
             if (pointer > data.Length - 28L)
                 throw new InvalidDataException("N-Gage PSX mesh header is outside its member");
             var at = (int)pointer;
-            var vertices = U16(at + 2); var normals = U16(at + 4); var faces = U16(at + 6);
+            var vertices = U16(at + 2);
+            var normals = U16(at + 4);
+            var faces = U16(at + 6);
             if (at + 28L + 8L * (vertices + normals) > data.Length)
                 throw new InvalidDataException("N-Gage PSX vertex/normal table is truncated");
             // Every source polygon can produce two triangles. Count each
@@ -40,19 +41,30 @@ internal static class NgageSceneWorkBudget
             source += costs[i];
             Reject(source);
         }
-        long placed = 0; long maximumObject = 0;
+
+        long placed = 0;
+        long maximumObject = 0;
         for (var i = 0; i < objects; i++)
         {
             token.ThrowIfCancellationRequested();
             var mesh = U16(12 + i * 36 + 22);
             if (mesh >= costs.Length) throw new InvalidDataException("N-Gage PSX object references an absent mesh");
-            placed += costs[mesh]; maximumObject = Math.Max(maximumObject, costs[mesh]);
+            placed += costs[mesh];
+            maximumObject = Math.Max(maximumObject, costs[mesh]);
             Reject(placed);
         }
-        return new((int)objects, source, placed, maximumObject);
 
-        uint U32(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset, 4));
-        ushort U16(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset, 2));
+        return new Counts((int)objects, source, placed, maximumObject);
+
+        uint U32(int offset)
+        {
+            return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset, 4));
+        }
+
+        ushort U16(int offset)
+        {
+            return BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset, 2));
+        }
     }
 
     internal static long CheckScene(Counts geometry, Counts? bank, Counts? items, long maximumTrafficWork,
@@ -65,14 +77,19 @@ internal static class NgageSceneWorkBudget
         // nodes. Every stored bank object may substitute an items object.
         // This upper bound avoids running placement resolution to find its size.
         var work = checked(geometry.PlacedWork + (bank?.PlacedWork ?? 0)
-            + (long)(bank?.ObjectCount ?? 0) * (items?.MaximumObjectWork ?? 0)
-            + triggerNodes * ((bank?.MaximumObjectWork ?? 0) + (items?.MaximumObjectWork ?? 0) + maximumTrafficWork));
+                                               + (bank?.ObjectCount ?? 0) * (items?.MaximumObjectWork ?? 0)
+                                               + triggerNodes * ((bank?.MaximumObjectWork ?? 0) +
+                                                                 (items?.MaximumObjectWork ?? 0) + maximumTrafficWork));
         Reject(work);
         return work;
     }
 
     internal static void Reject(long work)
     {
-        if (work > MaximumWork) throw new InvalidDataException("N-Gage pre-expansion work budget exceeds two million vertex/normal/triangle operations");
+        if (work > MaximumWork)
+            throw new InvalidDataException(
+                "N-Gage pre-expansion work budget exceeds two million vertex/normal/triangle operations");
     }
+
+    internal sealed record Counts(int ObjectCount, long SourceWork, long PlacedWork, long MaximumObjectWork);
 }

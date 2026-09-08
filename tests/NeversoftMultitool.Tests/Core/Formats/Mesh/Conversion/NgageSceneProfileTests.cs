@@ -28,7 +28,8 @@ public sealed class NgageSceneProfileTests
     {
         var trigger = new TrgFile { FileName = "SkVans_T.trg" };
         Assert.False(NgageSceneProfile.UsesExplicitSkyBindings(new CompanionSource(null), trigger));
-        foreach (var error in new Exception[] { new IOException(), new UnauthorizedAccessException(), new InvalidDataException() })
+        foreach (var error in new Exception[]
+                     { new IOException(), new UnauthorizedAccessException(), new InvalidDataException() })
             Assert.False(NgageSceneProfile.UsesExplicitSkyBindings(new CompanionSource(null, error), trigger));
     }
 
@@ -36,10 +37,26 @@ public sealed class NgageSceneProfileTests
     {
         public override string DisplayName => "renamed-source";
         public override string EntryName => "renamed.psx";
-        public override byte[] ReadBytes() => [];
-        public override bool CompanionExists(string nameWithExtension) => bytes != null;
-        public override byte[]? TryReadCompanion(string nameWithExtension) => error == null ? bytes : throw error;
+
+        public override byte[] ReadBytes()
+        {
+            return [];
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return bytes != null;
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return error == null ? bytes : throw error;
+        }
+
         public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) => TryReadCompanion(stem);
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return TryReadCompanion(stem);
+        }
     }
 }

@@ -6,13 +6,14 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 /// <summary>Common bitmap selection for the source-proven THPS1, THPS2 and THPS3 image owners.</summary>
 public sealed class GbcBitmapCatalog
 {
-    public sealed record Entry(int Index, int SourceIndex, string Name, int Width, int Height,
-        int TilemapX, int TilemapY, string SourceKind = "static-map");
     private GbcBitmapCatalog(GbcThps1ScreenCatalog? thps1, GbcThps2ScreenCatalog? thps2,
         GbcThps3BitmapCatalog? thps3, GbcThps2HighColorCatalog? highColor = null,
         GbcThps3HighColorCatalog? thps3HighColor = null)
     {
-        Thps1 = thps1; Thps2 = thps2; Thps3 = thps3; Thps2HighColor = highColor;
+        Thps1 = thps1;
+        Thps2 = thps2;
+        Thps3 = thps3;
+        Thps2HighColor = highColor;
         Thps3HighColor = thps3HighColor;
         var entries = thps1 != null
             ? thps1.Screens.Select((screen, index) =>
@@ -21,22 +22,32 @@ public sealed class GbcBitmapCatalog
                 return new Entry(index, screen.MapIndex, screen.Name, map.WidthTiles * 8, map.HeightTiles * 8,
                     map.XTiles, map.YTiles);
             }).ToArray()
-            : thps2 != null ? thps2.Screens.Select((screen, index) =>
-            {
-                var map = thps2.Maps[screen.MapIndex];
-                return new Entry(index, screen.MapIndex, screen.Name, map.WidthTiles * 8, map.HeightTiles * 8,
-                    map.XTiles, map.YTiles);
-            }).ToArray()
-            : thps3!.Bitmaps.Select(bitmap => new Entry(bitmap.Index, bitmap.Index, bitmap.Name, 160, 144, 0, 0, "bitmap")).ToArray();
+            : thps2 != null
+                ? thps2.Screens.Select((screen, index) =>
+                {
+                    var map = thps2.Maps[screen.MapIndex];
+                    return new Entry(index, screen.MapIndex, screen.Name, map.WidthTiles * 8, map.HeightTiles * 8,
+                        map.XTiles, map.YTiles);
+                }).ToArray()
+                : thps3!.Bitmaps.Select(bitmap =>
+                    new Entry(bitmap.Index, bitmap.Index, bitmap.Name, 160, 144, 0, 0, "bitmap")).ToArray();
         if (highColor != null)
-            entries = [.. entries, new(entries.Length, 0, "highcolor_title", GbcThps2HighColorCatalog.Width,
-                GbcThps2HighColorCatalog.Height, 0, 0, "high-color")];
+            entries =
+            [
+                .. entries, new Entry(entries.Length, 0, "highcolor_title", GbcThps2HighColorCatalog.Width,
+                    GbcThps2HighColorCatalog.Height, 0, 0, "high-color")
+            ];
         if (thps3HighColor != null)
         {
             var start = entries.Length;
-            entries = [.. entries, .. thps3HighColor.Pictures.Select(picture => new Entry(start + picture.Index,
-                picture.Index, picture.Name, GbcThps3HighColorCatalog.Width, GbcThps3HighColorCatalog.Height, 0, 0, "high-color"))];
+            entries =
+            [
+                .. entries, .. thps3HighColor.Pictures.Select(picture => new Entry(start + picture.Index,
+                    picture.Index, picture.Name, GbcThps3HighColorCatalog.Width, GbcThps3HighColorCatalog.Height, 0, 0,
+                    "high-color"))
+            ];
         }
+
         Entries = Array.AsReadOnly(entries);
     }
 
@@ -49,22 +60,32 @@ public sealed class GbcBitmapCatalog
     public string TitleId => Thps1 != null ? "thps-gbc" : Thps2 != null ? "thps2-gbc" : "thps3-gbc";
     public string TitleLabel => Thps1 != null ? "THPS1" : Thps2 != null ? "THPS2" : "THPS3";
     public string RomSha256 => Thps1?.RomSha256 ?? Thps2?.RomSha256 ?? Thps3!.RomSha256;
-    public string RasterPolicy => Thps1 != null ? GbcThps1ScreenCatalog.RasterPolicy
-        : Thps2 != null ? "Source-owned ordinary CGB map layers plus one high-color title with its ROM scanline palette-half schedule; authored pixels before live fades, sprites or scene overlays"
-        : "Source-owned ordinary CGB bitmaps plus three high-color backgrounds with native scanline palette halves; authored backgrounds before scene overlays, with separate title-prompt source metadata";
+
+    public string RasterPolicy => Thps1 != null
+        ? GbcThps1ScreenCatalog.RasterPolicy
+        : Thps2 != null
+            ? "Source-owned ordinary CGB map layers plus one high-color title with its ROM scanline palette-half schedule; authored pixels before live fades, sprites or scene overlays"
+            : "Source-owned ordinary CGB bitmaps plus three high-color backgrounds with native scanline palette halves; authored backgrounds before scene overlays, with separate title-prompt source metadata";
+
     public string FormatLabel => $"{TitleLabel} GBC bitmaps ({Entries.Count} screens)";
 
-    public static bool IsSupported(ReadOnlySpan<byte> rom) =>
-        GbcThps1ScreenCatalog.IsSupported(rom) || GbcThps2ScreenCatalog.IsSupported(rom) || GbcThps3BitmapCatalog.IsSupported(rom);
+    public static bool IsSupported(ReadOnlySpan<byte> rom)
+    {
+        return GbcThps1ScreenCatalog.IsSupported(rom) || GbcThps2ScreenCatalog.IsSupported(rom) ||
+               GbcThps3BitmapCatalog.IsSupported(rom);
+    }
 
     public static GbcBitmapCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (GbcThps1ScreenCatalog.IsSupported(rom)) return new(GbcThps1ScreenCatalog.Load(rom, token), null, null);
-        if (GbcThps2ScreenCatalog.IsSupported(rom)) return new(null, GbcThps2ScreenCatalog.Load(rom, token), null,
-            GbcThps2HighColorCatalog.Load(rom, token));
-        if (GbcThps3BitmapCatalog.IsSupported(rom)) return new(null, null, GbcThps3BitmapCatalog.Load(rom, token), null,
-            GbcThps3HighColorCatalog.Load(rom, token));
+        if (GbcThps1ScreenCatalog.IsSupported(rom))
+            return new GbcBitmapCatalog(GbcThps1ScreenCatalog.Load(rom, token), null, null);
+        if (GbcThps2ScreenCatalog.IsSupported(rom))
+            return new GbcBitmapCatalog(null, GbcThps2ScreenCatalog.Load(rom, token), null,
+                GbcThps2HighColorCatalog.Load(rom, token));
+        if (GbcThps3BitmapCatalog.IsSupported(rom))
+            return new GbcBitmapCatalog(null, null, GbcThps3BitmapCatalog.Load(rom, token), null,
+                GbcThps3HighColorCatalog.Load(rom, token));
         throw new InvalidDataException("Unverified GBC bitmap cartridge identity");
     }
 
@@ -72,10 +93,22 @@ public sealed class GbcBitmapCatalog
     {
         token.ThrowIfCancellationRequested();
         if ((uint)index >= (uint)Entries.Count) throw new ArgumentOutOfRangeException(nameof(index));
-        if (Entries[index].SourceKind == "high-color") return Thps2HighColor != null ? Thps2HighColor.RenderBackground(token)
-            : Thps3HighColor!.RenderBackground(Entries[index].SourceIndex, token);
+        if (Entries[index].SourceKind == "high-color")
+            return Thps2HighColor != null
+                ? Thps2HighColor.RenderBackground(token)
+                : Thps3HighColor!.RenderBackground(Entries[index].SourceIndex, token);
         var sourceIndex = Entries[index].SourceIndex;
         return Thps1 != null ? Thps1.Render(sourceIndex, token)
             : Thps2 != null ? Thps2.Render(sourceIndex, token) : Thps3!.Render(sourceIndex, token);
     }
+
+    public sealed record Entry(
+        int Index,
+        int SourceIndex,
+        string Name,
+        int Width,
+        int Height,
+        int TilemapX,
+        int TilemapY,
+        string SourceKind = "static-map");
 }

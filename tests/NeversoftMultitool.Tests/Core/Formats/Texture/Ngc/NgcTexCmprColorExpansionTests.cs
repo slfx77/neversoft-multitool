@@ -7,7 +7,8 @@ public sealed class NgcTexCmprColorExpansionTests
     [Fact]
     public void DecodeToRgba_ReplicatesRgb565EndpointBits()
     {
-        byte[] subBlock = [
+        byte[] subBlock =
+        [
             0x22, 0x04, // RGB565 endpoint 0: r5=4, g6=16, b5=4
             0x00, 0x00, // Endpoint 1
             0x00, 0x00, 0x00, 0x00 // Every selector chooses endpoint 0

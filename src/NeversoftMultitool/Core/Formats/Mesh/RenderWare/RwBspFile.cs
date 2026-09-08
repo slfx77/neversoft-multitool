@@ -36,7 +36,7 @@ public static class RwBspFile
         // Some shipped worlds over-declare the outer container while still carrying a
         // complete, usable prefix. Preserve that salvage behavior, but never let the
         // declared extent move child parsing beyond the physical buffer.
-        var worldEnd = (int)Math.Min((long)offset + size, data.Length);
+        var worldEnd = (int)Math.Min(offset + size, data.Length);
 
         // World STRUCT: 52 bytes for version 0x0310
         if (!TryReadStruct(data, ref offset, worldEnd, out _, out var structSize))
@@ -49,7 +49,7 @@ public static class RwBspFile
                 $"World Struct is {structSize} bytes; expected at least 52");
         }
 
-        if ((long)structSize > worldEnd - structStart)
+        if (structSize > worldEnd - structStart)
         {
             throw new InvalidDataException(
                 $"World Struct declares {structSize} bytes beyond the World payload");
@@ -73,7 +73,7 @@ public static class RwBspFile
             if (!TryReadAnyChunk(data, ref offset, worldEnd, out var childType, out var childSize))
                 break;
 
-            var childEndLong = (long)offset + childSize;
+            var childEndLong = offset + childSize;
             if (childEndLong > worldEnd || childEndLong > data.Length)
                 break;
             var childEnd = (int)childEndLong;
@@ -122,7 +122,7 @@ public static class RwBspFile
         // PlaneSection STRUCT (24 bytes): sector type, value, leftIsAtomic, rightIsAtomic, leftValue, rightValue
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
             return;
-        if ((long)structSize > endOffset - offset)
+        if (structSize > endOffset - offset)
             return;
         offset += (int)structSize;
 
@@ -132,7 +132,7 @@ public static class RwBspFile
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var childSize))
                 break;
 
-            var childEndLong = (long)offset + childSize;
+            var childEndLong = offset + childSize;
             if (childEndLong > endOffset || childEndLong > data.Length)
                 break;
             var childEnd = (int)childEndLong;
@@ -167,7 +167,7 @@ public static class RwBspFile
 
         var structStart = offset;
         var pos = structStart;
-        if (structSize < 44 || (long)structSize > endOffset - pos)
+        if (structSize < 44 || structSize > endOffset - pos)
             return null;
 
         var matListWindowBase = BitConverter.ToInt32(data, pos);
@@ -190,7 +190,7 @@ public static class RwBspFile
             bytesPerVertex += 8;
 
         var requiredStructSize = 44L
-                                 + (long)numVertices * bytesPerVertex
+                                 + numVertices * bytesPerVertex
                                  + (long)numTriangles * 8;
         if (requiredStructSize > structSize)
             return null;
@@ -326,7 +326,7 @@ public static class RwBspFile
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var type, out var size))
                 return [];
 
-            var chunkEndLong = (long)offset + size;
+            var chunkEndLong = offset + size;
             if (chunkEndLong > endOffset || chunkEndLong > data.Length)
                 return [];
             var chunkEnd = (int)chunkEndLong;
@@ -343,7 +343,7 @@ public static class RwBspFile
                         return [];
                     }
 
-                    var pluginEndLong = (long)pluginOffset + pluginSize;
+                    var pluginEndLong = pluginOffset + pluginSize;
                     if (pluginEndLong > chunkEnd || pluginEndLong > data.Length)
                         return [];
                     var pluginEnd = (int)pluginEndLong;

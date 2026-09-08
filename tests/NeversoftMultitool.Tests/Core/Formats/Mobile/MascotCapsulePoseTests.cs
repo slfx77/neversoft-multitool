@@ -1,7 +1,6 @@
 using System.Numerics;
-using NeversoftMultitool.Core.Formats.Mobile;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Tests.Helpers;
+using NeversoftMultitool.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -19,7 +18,8 @@ public sealed class MascotCapsulePoseTests
         var before = MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 0, 4.999, "before");
         Assert.Single(before.Meshes);
         var after = MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 0, 5, "after");
-        Assert.Equal(2, after.Meshes.Count); Assert.Equal(3, after.TriangleCount);
+        Assert.Equal(2, after.Meshes.Count);
+        Assert.Equal(3, after.TriangleCount);
         var quad = after.Meshes.Single(mesh => mesh.Name.StartsWith("pattern_01")).Primitives.Single();
         Assert.Equal(new Vector3(8, 24, 0), quad.Vertices[3].Position);
         var fractional = MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 0, 5.5, "fractional");
@@ -36,9 +36,14 @@ public sealed class MascotCapsulePoseTests
         var model = MascotCapsuleModel.Parse(MascotModelFixture.Build());
         var actions = MascotCapsuleActionTable.Parse(MascotPoseFixture.Build());
         Assert.Throws<ArgumentException>(() => model.BuildPosedBoneTransforms([Matrix4x4.Identity]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 1, 0, "bad"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 0, 10.01, "bad"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 0, double.NaN, "bad"));
-        Assert.Throws<OperationCanceledException>(() => MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 0, 0, "bad", token: new CancellationToken(true)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 1, 0, "bad"));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 0, 10.01, "bad"));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 0, double.NaN, "bad"));
+        Assert.Throws<OperationCanceledException>(() =>
+            MascotCapsuleGeometryWriter.BuildPosedDocument(model, actions, 0, 0, "bad",
+                token: new CancellationToken(true)));
     }
 }

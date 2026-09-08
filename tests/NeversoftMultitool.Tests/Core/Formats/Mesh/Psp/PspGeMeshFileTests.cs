@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -135,7 +136,7 @@ public sealed class PspGeMeshFileTests(TestPaths paths)
         var data = CreateWeightedTrianglePayload(
             [2, 3, 4],
             [24, 26, 198],
-            addUnrelatedCalls: true);
+            true);
 
         var parsed = PspGeMeshFile.Parse(data);
 
@@ -169,7 +170,7 @@ public sealed class PspGeMeshFileTests(TestPaths paths)
             var (glbBytes, triangleCount) = new GltfModelExporter().BuildGlbBytes(document);
             Assert.Equal(1, triangleCount);
             Assert.True(glbBytes.Length > 12);
-            Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(glbBytes, 0, 4));
+            Assert.Equal("glTF", Encoding.ASCII.GetString(glbBytes, 0, 4));
         }
         finally
         {
@@ -491,10 +492,10 @@ public sealed class PspGeMeshFileTests(TestPaths paths)
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x08), 0x60);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x14), 0x60);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x18), 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x20), checked((uint)vertexBufferOffset));
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x24), checked((uint)(vertexStride * 3)));
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x20), checked(vertexBufferOffset));
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x24), checked(vertexStride * 3));
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x2C), displayListOffset);
-        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x30), checked((uint)displayListSize));
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x30), checked(displayListSize));
 
         WriteCommand(data, displayListOffset, 0x12, 0x138); // RGBA4444 + s8 normal + s16 position.
         WriteCommand(data, displayListOffset + 4, 0x04, (3u << 16) | 3u);

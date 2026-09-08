@@ -26,9 +26,9 @@ public sealed class PsxCommandTests
         Assert.Equal(1, PsxCommand.Execute(
             invalidInput,
             invalidOutput,
-            subdirs: true,
-            verbose: true,
-            noDds: true,
+            true,
+            true,
+            true,
             CancellationToken.None));
         Assert.Empty(Directory.EnumerateFiles(
             invalidOutput, "*", SearchOption.AllDirectories));
@@ -38,9 +38,9 @@ public sealed class PsxCommandTests
         Assert.Equal(1, PsxCommand.Execute(
             partialInput,
             partialOutput,
-            subdirs: true,
-            verbose: true,
-            noDds: true,
+            true,
+            true,
+            true,
             CancellationToken.None));
         AssertPng(Path.Combine(
             partialOutput, "[partial]", "[partial]_00000034.png"));
@@ -53,9 +53,9 @@ public sealed class PsxCommandTests
         Assert.Equal(1, PsxCommand.Execute(
             incompleteInput,
             incompleteOutput,
-            subdirs: true,
-            verbose: true,
-            noDds: true,
+            true,
+            true,
+            true,
             CancellationToken.None));
         Assert.Empty(Directory.EnumerateFiles(
             incompleteOutput, "*", SearchOption.AllDirectories));
@@ -77,9 +77,9 @@ public sealed class PsxCommandTests
         var result = PsxCommand.Execute(
             input,
             output,
-            subdirs: true,
-            verbose: true,
-            noDds: true,
+            true,
+            true,
+            true,
             CancellationToken.None);
 
         Assert.Equal(1, result);
@@ -107,9 +107,9 @@ public sealed class PsxCommandTests
         Assert.Equal(0, PsxCommand.Execute(
             input,
             output,
-            subdirs: true,
-            verbose: true,
-            noDds: true,
+            true,
+            true,
+            true,
             CancellationToken.None));
         AssertPng(Path.Combine(output, "[good]", "[good]_0000002C.png"));
         Assert.False(Directory.Exists(Path.Combine(output, "[skip]")));
@@ -147,10 +147,10 @@ public sealed class PsxCommandTests
         Assert.Throws<OperationCanceledException>(() => PsxCommand.Execute(
             cancelledInput,
             cancelledOutput,
-            subdirs: true,
-            verbose: true,
-            noDds: true,
-            new CancellationToken(canceled: true)));
+            true,
+            true,
+            true,
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(cancelledOutput));
     }
 
@@ -161,7 +161,7 @@ public sealed class PsxCommandTests
         WriteLibraryPrefix(writer, [0xDEADC0DE]);
         writer.Write(1u); // actual texture count
         writer.Write(0x48u); // pixel-data pointer
-        WriteRectangleHeader(writer, index: 0, pixelFormat: 0x0901, size: 4);
+        WriteRectangleHeader(writer, 0, 0x0901, 4);
         writer.Write((ushort)0xF800); // red, RGB565
         writer.Write((ushort)0x07E0); // green, RGB565
         writer.Flush();
@@ -177,14 +177,14 @@ public sealed class PsxCommandTests
         writer.Write(0x50u); // first pixel-data pointer
         writer.Write(0x70u); // second pixel-data pointer
 
-        WriteRectangleHeader(writer, index: 0, pixelFormat: 0x0901, size: 4);
+        WriteRectangleHeader(writer, 0, 0x0901, 4);
         writer.Write((ushort)0xF800);
         writer.Write((ushort)0x07E0);
 
         // The first texture has already been written when this source-valid header
         // shape reaches the intentionally unsupported encoding. PsxLibrary then
         // returns an error after rewriting TotalTextures=Written for the valid prefix.
-        WriteRectangleHeader(writer, index: 1, pixelFormat: 0x0001, size: 0);
+        WriteRectangleHeader(writer, 1, 0x0001, 0);
         writer.Flush();
         return stream.ToArray();
     }
@@ -287,7 +287,7 @@ public sealed class PsxCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using System.Text;
+using System.Text.RegularExpressions;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Tests.Core.Formats.Audio;
@@ -49,7 +51,7 @@ public sealed class SfdConverterTests
         var root = Path.Combine(Path.GetTempPath(), $"nmt-psmf-map-{Guid.NewGuid():N}");
         var outputDirectory = Path.Combine(root, "output");
         var inputPath = Path.Combine(root, "movie.pmf");
-        var input = PsmfTestBuilder.Create(frameCount: 2, frameSize: 568, splitPayload: true);
+        var input = PsmfTestBuilder.Create(2, 568, true);
         string? temporaryOma = null;
         Directory.CreateDirectory(root);
         File.WriteAllBytes(inputPath, input);
@@ -69,7 +71,7 @@ public sealed class SfdConverterTests
                     else
                         Assert.Contains($"-i \"{inputPath}\" -i", arguments, StringComparison.Ordinal);
 
-                    var match = System.Text.RegularExpressions.Regex.Match(
+                    var match = Regex.Match(
                         arguments,
                         "\\\"([^\\\"]+\\.oma)\\\"");
                     Assert.True(match.Success, arguments);
@@ -105,7 +107,7 @@ public sealed class SfdConverterTests
         finally
         {
             if (Directory.Exists(root))
-                Directory.Delete(root, recursive: true);
+                Directory.Delete(root, true);
         }
     }
 
@@ -155,7 +157,7 @@ public sealed class SfdConverterTests
         finally
         {
             if (Directory.Exists(root))
-                Directory.Delete(root, recursive: true);
+                Directory.Delete(root, true);
         }
     }
 
@@ -166,11 +168,13 @@ public sealed class SfdConverterTests
     {
         using var fixture = new ConversionFixture();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
         SfdProbeResult? CancelProbe()
         {
             cancellation.Cancel();
             return null;
         }
+
         SfdConverter.FfmpegRunner runner = (_, _, _, _, _, _, _) =>
             throw new InvalidOperationException("ffmpeg must not start after probe cancellation");
         var result = byteInput
@@ -268,7 +272,7 @@ public sealed class SfdConverterTests
     {
         using var fixture = new ConversionFixture();
         string? stagedPath = null;
-        var validMp4 = BuildMp4(majorBrand: "mp42");
+        var validMp4 = BuildMp4("mp42");
 
         SfdConverter.FfmpegRunner runner =
             (_, arguments, outputPath, _, _, _, stdinData) =>
@@ -292,7 +296,8 @@ public sealed class SfdConverterTests
     [InlineData("{}")]
     [InlineData("{\"streams\":[]}")]
     [InlineData("{\"streams\":[{\"codec_type\":\"subtitle\"}]}")]
-    [InlineData("{\"streams\":[{\"codec_type\":\"audio\",\"codec_name\":\"adx\",\"sample_rate\":\"44100\",\"channels\":2}]}")]
+    [InlineData(
+        "{\"streams\":[{\"codec_type\":\"audio\",\"codec_name\":\"adx\",\"sample_rate\":\"44100\",\"channels\":2}]}")]
     [InlineData("{\"streams\":[{\"codec_type\":\"video\",\"width\":0,\"height\":240}]}")]
     [InlineData("{\"streams\":[{\"codec_type\":\"video\",\"width\":320,\"height\":0}]}")]
     public void ParseProbeJson_WithoutUsableVideo_ReturnsNull(string json)
@@ -403,7 +408,7 @@ public sealed class SfdConverterTests
         var data = new byte[24];
         BinaryPrimitives.WriteUInt32BigEndian(data, (uint)data.Length);
         "ftyp"u8.CopyTo(data.AsSpan(4));
-        System.Text.Encoding.ASCII.GetBytes(majorBrand).CopyTo(data, 8);
+        Encoding.ASCII.GetBytes(majorBrand).CopyTo(data, 8);
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(12), 0x200);
         "isom"u8.CopyTo(data.AsSpan(16));
         "mp42"u8.CopyTo(data.AsSpan(20));
@@ -445,6 +450,12 @@ public sealed class SfdConverterTests
         public string OutputPath { get; }
         public byte[] ExistingBytes { get; }
 
+        public void Dispose()
+        {
+            if (Directory.Exists(_root))
+                Directory.Delete(_root, true);
+        }
+
         public SfdConvertResult Convert(
             bool byteInput,
             SfdConverter.FfmpegRunner runner,
@@ -469,12 +480,6 @@ public sealed class SfdConverterTests
                     runner,
                     previewQuality: previewQuality,
                     cancellationToken: cancellationToken);
-        }
-
-        public void Dispose()
-        {
-            if (Directory.Exists(_root))
-                Directory.Delete(_root, recursive: true);
         }
     }
 }

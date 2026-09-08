@@ -17,7 +17,8 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
         Assert.Equal(new[] { 0, 1 }, file.Animations[0].Frames);
         Assert.Equal(new[] { 1, 0 }, file.Animations[1].Frames);
         Assert.Equal((-2, 3, 1, 2, 0),
-            (file.Sprites[0].X, file.Sprites[0].Y, file.Sprites[0].Width, file.Sprites[0].Height, file.Sprites[0].SourceX));
+            (file.Sprites[0].X, file.Sprites[0].Y, file.Sprites[0].Width, file.Sprites[0].Height,
+                file.Sprites[0].SourceX));
         Assert.Equal(new byte[] { 1, 0, 0, 255, 5, 0, 0, 255 }, file.Sprites[0].Pixels);
         Assert.Equal(new byte[] { 3, 0, 0, 255, 4, 0, 0, 255 }, file.Sprites[1].Pixels);
     }
@@ -44,7 +45,9 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
     [InlineData(new byte[] { 2, 3, 5, 0, 1, 1, 0, 0 })]
     [InlineData(new byte[] { 2, 3, 5, 0, 128, 1, 0 })]
     public void RejectsInvalidSequenceLengthsAndReferences(byte[] seq)
-        => Assert.Throws<InvalidDataException>(() => SmallFile(seq));
+    {
+        Assert.Throws<InvalidDataException>(() => SmallFile(seq));
+    }
 
     [Fact]
     public void RejectsDamagedBoxWithoutNewlineRepairAndOutOfSheetBounds()
@@ -83,20 +86,26 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
             Assert.Equal(SmallBox(), File.ReadAllBytes(Path.Combine(root, "tl.box")));
             Assert.Equal(png, File.ReadAllBytes(Path.Combine(root, "TL.PNG")));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [CorpusFact]
     public void AllFourteenSetsMatchIndependentSpritesAndAnimationReferencesOrExplicitIntegrityFailures()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Imported THPS4 J2ME corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Imported THPS4 J2ME corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         var variant = Assert.Single(catalog.RootElement.GetProperty("variants").EnumerateArray().Where(item =>
-            item.GetProperty("status").GetString() == "imported" && item.GetProperty("title").GetProperty("id").GetString() == "thps4-j2me"));
+            item.GetProperty("status").GetString() == "imported" &&
+            item.GetProperty("title").GetProperty("id").GetString() == "thps4-j2me"));
         var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!, "Contents");
         Assert.NotNull(paths.GoldenFilesDir);
-        using var reference = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "Thps4J2meSprites.json")));
+        using var reference =
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "Thps4J2meSprites.json")));
         var good = 0;
         var bad = 0;
         foreach (var set in reference.RootElement.EnumerateArray())
@@ -109,33 +118,54 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
                 bad++;
                 continue;
             }
+
             var file = Thps4J2meSpriteFile.Read(source);
             using var spriteHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (var sprite in file.Sprites) spriteHash.AppendData(sprite.Pixels);
-            Assert.Equal(set.GetProperty("spriteRgbaSha256").GetString(), Convert.ToHexStringLower(spriteHash.GetHashAndReset()));
+            Assert.Equal(set.GetProperty("spriteRgbaSha256").GetString(),
+                Convert.ToHexStringLower(spriteHash.GetHashAndReset()));
             Assert.Equal(set.GetProperty("frames").GetArrayLength(), file.Sprites.Count);
             using var animationHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (var animation in file.Animations)
             {
                 var expected = set.GetProperty("animations")[animation.Index];
-                Assert.Equal(expected.GetProperty("frames").EnumerateArray().Select(frame => frame.GetInt32()), animation.Frames);
-                var bounds = expected.GetProperty("bounds").EnumerateArray().Select(value => value.GetInt32()).ToArray();
+                Assert.Equal(expected.GetProperty("frames").EnumerateArray().Select(frame => frame.GetInt32()),
+                    animation.Frames);
+                var bounds = expected.GetProperty("bounds").EnumerateArray().Select(value => value.GetInt32())
+                    .ToArray();
                 var canvas = file.GetCanvas(animation);
-                Assert.Equal(new Thps4J2meCanvas(bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]), canvas);
+                Assert.Equal(new Thps4J2meCanvas(bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]),
+                    canvas);
                 foreach (var frame in animation.Frames) animationHash.AppendData(file.RenderFrame(frame, canvas));
             }
-            Assert.Equal(set.GetProperty("animationRgbaSha256").GetString(), Convert.ToHexStringLower(animationHash.GetHashAndReset()));
+
+            Assert.Equal(set.GetProperty("animationRgbaSha256").GetString(),
+                Convert.ToHexStringLower(animationHash.GetHashAndReset()));
             good++;
         }
+
         Assert.Equal((7, 7), (good, bad));
     }
 
-    private static Thps4J2meSpriteFile SmallFile(byte[] seq) => Thps4J2meSpriteFile.Parse(SmallBox(), seq, SmallPng(), 2, 2);
-    private static byte[] SmallBox() => [2, 254, 3, 1, 2, 1, 255, 2, 1];
+    private static Thps4J2meSpriteFile SmallFile(byte[] seq)
+    {
+        return Thps4J2meSpriteFile.Parse(SmallBox(), seq, SmallPng(), 2, 2);
+    }
+
+    private static byte[] SmallBox()
+    {
+        return [2, 254, 3, 1, 2, 1, 255, 2, 1];
+    }
+
     private static byte[] SmallPng()
     {
         var rgba = new byte[4 * 2 * 4];
-        for (var index = 0; index < 8; index++) { rgba[index * 4] = (byte)(index + 1); rgba[index * 4 + 3] = 255; }
+        for (var index = 0; index < 8; index++)
+        {
+            rgba[index * 4] = (byte)(index + 1);
+            rgba[index * 4 + 3] = 255;
+        }
+
         return ImageWriter.WritePngToMemory(4, 2, rgba);
     }
 }

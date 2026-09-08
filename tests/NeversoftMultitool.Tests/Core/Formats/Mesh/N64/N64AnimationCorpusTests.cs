@@ -147,15 +147,15 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         }
 
         Assert.Equal(new Counts(
-            Animated: 155,
-            Direct: 97,
-            Compressed: 58,
-            GeometryGated: 155,
-            DirectGated: 97,
-            CompressedGated: 58,
-            DirectClips: 802,
-            DirectEligibleClips: 802,
-            CompressedClips: 2457), total);
+            155,
+            97,
+            58,
+            155,
+            97,
+            58,
+            802,
+            802,
+            2457), total);
         Assert.Equal(3_259, total.DirectEligibleClips + total.CompressedClips);
         Assert.Equal(802, decodedDirectClips);
         Assert.Equal(798, exactDirectPayloads);
@@ -269,6 +269,7 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
                     placementRelativeMatches++;
                 referencedCorners++;
             }
+
             referencedVertices += n64Positions.Length;
         }
 
@@ -439,22 +440,22 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         Assert.Null(N64AnimatedModelGate.TryOpen(
             mutatedShell, n64Shell, renderData, renderBankId, renderMeshes));
         Assert.Equal(8f, N64AnimatedModelGate.CreateStaticBindingPlan(
-            mutatedShell, n64Shell, renderData, renderBankId, renderMeshes)
+                mutatedShell, n64Shell, renderData, renderBankId, renderMeshes)
             .VertexScaleFactor);
         Assert.Null(N64AnimatedModelGate.TryOpen(
             n64Bytes, n64Shell, mutatedRender, renderBankId, renderMeshes));
         Assert.Equal(8f, N64AnimatedModelGate.CreateStaticBindingPlan(
-            n64Bytes, n64Shell, mutatedRender, renderBankId, renderMeshes)
+                n64Bytes, n64Shell, mutatedRender, renderBankId, renderMeshes)
             .VertexScaleFactor);
         Assert.Null(N64AnimatedModelGate.TryOpen(
             n64Bytes, n64Shell, renderData, renderBankId.Value + 1u, renderMeshes));
         Assert.Equal(8f, N64AnimatedModelGate.CreateStaticBindingPlan(
-            n64Bytes, n64Shell, renderData, renderBankId.Value + 1u, renderMeshes)
+                n64Bytes, n64Shell, renderData, renderBankId.Value + 1u, renderMeshes)
             .VertexScaleFactor);
         Assert.Null(N64AnimatedModelGate.TryOpen(
             n64Bytes, n64Shell, renderData, renderBankId, renderMeshes[..^1]));
         Assert.Equal(8f, N64AnimatedModelGate.CreateStaticBindingPlan(
-            n64Bytes, n64Shell, renderData, renderBankId, renderMeshes[..^1])
+                n64Bytes, n64Shell, renderData, renderBankId, renderMeshes[..^1])
             .VertexScaleFactor);
         for (var objectIndex = 0; objectIndex < renderMeshes.Length; objectIndex++)
         {
@@ -737,17 +738,6 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         int DirectEligibleClips = 0,
         int CompressedClips = 0)
     {
-        public static Counts operator +(Counts left, Counts right) => new(
-            left.Animated + right.Animated,
-            left.Direct + right.Direct,
-            left.Compressed + right.Compressed,
-            left.GeometryGated + right.GeometryGated,
-            left.DirectGated + right.DirectGated,
-            left.CompressedGated + right.CompressedGated,
-            left.DirectClips + right.DirectClips,
-            left.DirectEligibleClips + right.DirectEligibleClips,
-            left.CompressedClips + right.CompressedClips);
-
         public int Animated { get; set; } = Animated;
         public int Direct { get; set; } = Direct;
         public int Compressed { get; set; } = Compressed;
@@ -757,6 +747,20 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         public int DirectClips { get; set; } = DirectClips;
         public int DirectEligibleClips { get; set; } = DirectEligibleClips;
         public int CompressedClips { get; set; } = CompressedClips;
+
+        public static Counts operator +(Counts left, Counts right)
+        {
+            return new Counts(
+                left.Animated + right.Animated,
+                left.Direct + right.Direct,
+                left.Compressed + right.Compressed,
+                left.GeometryGated + right.GeometryGated,
+                left.DirectGated + right.DirectGated,
+                left.CompressedGated + right.CompressedGated,
+                left.DirectClips + right.DirectClips,
+                left.DirectEligibleClips + right.DirectEligibleClips,
+                left.CompressedClips + right.CompressedClips);
+        }
     }
 
     private sealed record RosettaPair(

@@ -16,10 +16,11 @@ internal static class FormatProbeAudio
                     $"{bank.Entries.Count} sound slots, {bank.DistinctStreamCount} distinct streams")
                 : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "Zodiac SFX",
                     "Invalid or truncated Zodiac sound bank");
-        if (MobileAudioFormatSupport.NeedsContentProbe(filePath) && MobileAudioFormatSupport.Probe(filePath) is { } mobile)
+        if (MobileAudioFormatSupport.NeedsContentProbe(filePath) &&
+            MobileAudioFormatSupport.Probe(filePath) is { } mobile)
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
                 $"{mobile.Format} Audio", $"{mobile.Channels} ch, {mobile.SampleRate} Hz, {mobile.DurationSeconds:F2} s"
-                + (mobile.RecoveryNote == null ? "" : $"; {mobile.RecoveryNote}"));
+                                          + (mobile.RecoveryNote == null ? "" : $"; {mobile.RecoveryNote}"));
 
         if (LatePlatformAudio.HasSupportedFileName(filePath))
             return ProbeLatePlatformFile(filePath);

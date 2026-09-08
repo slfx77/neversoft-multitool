@@ -27,14 +27,14 @@ public sealed class Thps4PcLevelCompositionTests(TestPaths paths)
         XbxGeometryWriter.PopulateXbxScene(
             document,
             sky,
-            textureProvider: null,
+            null,
             materialStartIndex: 0,
             namePrefix: "sky__",
             primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0));
         XbxGeometryWriter.PopulateXbxScene(
             document,
             level,
-            textureProvider: null,
+            null,
             materialStartIndex: 1);
 
         Assert.Equal(2, document.TriangleCount);
@@ -82,7 +82,7 @@ public sealed class Thps4PcLevelCompositionTests(TestPaths paths)
 
             var composition = Assert.Single(
                 document.NativeMetadata.OfType<Thps4PcLevelCompositionMetadata>());
-            Assert.Equal(Path.GetFileName(mainPath), composition.LevelSceneName, ignoreCase: true);
+            Assert.Equal(Path.GetFileName(mainPath), composition.LevelSceneName, true);
             Assert.EndsWith(Thps4PcDatSceneFile.SceneSuffix, composition.SkySceneName,
                 StringComparison.OrdinalIgnoreCase);
 
@@ -143,7 +143,7 @@ public sealed class Thps4PcLevelCompositionTests(TestPaths paths)
 
         var composition = Assert.Single(
             document.NativeMetadata.OfType<Thps4PcLevelCompositionMetadata>());
-        Assert.Equal("Hof_Skyscn.dat", composition.SkySceneName, ignoreCase: true);
+        Assert.Equal("Hof_Skyscn.dat", composition.SkySceneName, true);
         Assert.Single(document.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
 
         var (glb, triangleCount) = ModelExportService.BuildGlbBytes(document);
@@ -222,12 +222,15 @@ public sealed class Thps4PcLevelCompositionTests(TestPaths paths)
         };
     }
 
-    private static XbxVertex Vertex(Vector3 position) => new()
+    private static XbxVertex Vertex(Vector3 position)
     {
-        Position = position,
-        Normal = Vector3.UnitZ,
-        Color = Vector4.One,
-        HasNormal = true,
-        HasColor = true
-    };
+        return new XbxVertex
+        {
+            Position = position,
+            Normal = Vector3.UnitZ,
+            Color = Vector4.One,
+            HasNormal = true,
+            HasColor = true
+        };
+    }
 }

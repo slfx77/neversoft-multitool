@@ -5,33 +5,15 @@ using System.Text;
 namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 
 /// <summary>
-///     One gameplay entity a level places: the model set it draws, where it stands,
-///     and the rotation the file states but this codebase does not apply.
-/// </summary>
-/// <param name="ModelName">The model set's authored name — <c>skate_s</c>, <c>trashcan</c>.</param>
-/// <param name="Position">World position, in the same space as the level's geometry.</param>
-/// <param name="RotationDegrees">
-///     The record's rotation property when it carries one. RECORDED, NOT APPLIED: the
-///     values are degrees (100% land in [-180, 360] and almost all are multiples of 5)
-///     but which axis they turn about is not established, and a wrong axis would be
-///     worse than none.
-/// </param>
-public sealed record NdsEntityPlacement(
-    string ModelName, uint SetId, Vector3 Position, float? RotationDegrees);
-
-/// <summary>
 ///     Reads a level's placed entities out of its <c>&lt;Name&gt;_Collision.prp</c>.
-///
 ///     A <c>.prp</c> record is a property list of <c>{u32 tag, i32 value}</c> pairs
 ///     ending at <c>tag == 0</c>, and a value that is a reference is a signed offset
 ///     from the address of its OWN tag word. Parsing that way consumes every record
 ///     exactly against the header's offset table, which is what proves the grammar —
 ///     one wrong width desynchronises immediately.
-///
 ///     The reference is to a model set by NAME, as a plain C string. That is why
 ///     searching these files for an entity's id as a bare u32 correctly found nothing:
 ///     the id is never stored, only the name whose CRC-32 the id IS.
-///
 ///     <b>Tag numbers are per game</b> — the three carts compiled three separate
 ///     property enums, so the same property is tag 9 in one build and 5 in another.
 ///     Rather than table them, this DERIVES them per file and validates as it goes:
@@ -127,11 +109,9 @@ public static class NdsLevelEntities
 
     /// <summary>
     ///     Records as property lists, plus where the VALUE POOL begins.
-    ///
     ///     False when the header shape or the record tiling does not hold — the offset
     ///     table says where each record ends, so a grammar that does not land there
     ///     exactly is the wrong grammar.
-    ///
     ///     The pool boundary is not bookkeeping, it is a discriminator. A property
     ///     whose value is a reference points either at another RECORD or into the
     ///     pool, and only pool targets are data. Without that split a record reference
@@ -232,7 +212,6 @@ public static class NdsLevelEntities
     /// <summary>
     ///     The position property, identified WITHOUT any external oracle: it is the
     ///     pool-pointing property present on the most entity records.
-    ///
     ///     An earlier version scored candidates by how many of their targets landed
     ///     inside the level's own geometry box. That needed the level in hand, and it
     ///     was not even the discriminating fact — a reference tag points at a record

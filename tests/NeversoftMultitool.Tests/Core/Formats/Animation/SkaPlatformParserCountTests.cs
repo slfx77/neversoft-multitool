@@ -9,7 +9,7 @@ public sealed class SkaPlatformParserCountTests
     [Fact]
     public void ParsePlatform_TTrackCannotExceedDeclaredKeyTotal()
     {
-        var data = BuildSingleTranslationTrack(declaredTKeys: 0);
+        var data = BuildSingleTranslationTrack(0);
 
         var exception = Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
 
@@ -20,7 +20,7 @@ public sealed class SkaPlatformParserCountTests
     [Fact]
     public void ParsePlatform_ExactDeclaredTKeyTotalDecodesTrack()
     {
-        var animation = SkaFile.Parse(BuildSingleTranslationTrack(declaredTKeys: 1));
+        var animation = SkaFile.Parse(BuildSingleTranslationTrack(1));
 
         var track = Assert.Single(animation.BoneTracks);
         Assert.Empty(track.RotationKeys);
@@ -37,7 +37,7 @@ public sealed class SkaPlatformParserCountTests
         int componentOffset,
         uint componentBits)
     {
-        var data = BuildHighResolutionTracks(qKeyCount: 1, tKeyCount: 0);
+        var data = BuildHighResolutionTracks(1, 0);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32 + componentOffset), componentBits);
 
         var exception = Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
@@ -55,7 +55,7 @@ public sealed class SkaPlatformParserCountTests
         int componentOffset,
         uint componentBits)
     {
-        var data = BuildHighResolutionTracks(qKeyCount: 0, tKeyCount: 1);
+        var data = BuildHighResolutionTracks(0, 1);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32 + componentOffset), componentBits);
 
         var exception = Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
@@ -71,8 +71,8 @@ public sealed class SkaPlatformParserCountTests
     public void ParsePlatform_FiniteHighResolutionKey_DecodesTrack(bool isQuaternion)
     {
         var data = BuildHighResolutionTracks(
-            qKeyCount: isQuaternion ? 1 : 0,
-            tKeyCount: isQuaternion ? 0 : 1);
+            isQuaternion ? 1 : 0,
+            isQuaternion ? 0 : 1);
 
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(32), 60); // timestamp: 1 second
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(36), 0.25f);

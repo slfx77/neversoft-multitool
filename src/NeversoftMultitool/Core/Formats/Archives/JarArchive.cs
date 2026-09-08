@@ -4,9 +4,9 @@ using System.IO.Hashing;
 namespace NeversoftMultitool.Core.Formats.Archives;
 
 /// <summary>
-/// Java/J2ME packages read through their ZIP central directory, including data descriptors.
-/// QTex's deliberately tolerant local-header reader remains separate. Entry offsets here
-/// are central-directory ordinals, not byte ranges; reads must use this reader.
+///     Java/J2ME packages read through their ZIP central directory, including data descriptors.
+///     QTex's deliberately tolerant local-header reader remains separate. Entry offsets here
+///     are central-directory ordinals, not byte ranges; reads must use this reader.
 /// </summary>
 public static class JarArchive
 {
@@ -21,7 +21,8 @@ public static class JarArchive
             using var archive = ZipFile.OpenRead(path);
             return GetFileList(archive).Count > 0;
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
+                                       or NotSupportedException)
         {
             return false;
         }
@@ -35,7 +36,8 @@ public static class JarArchive
             using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
             return GetFileList(archive).Count > 0;
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException
+                                       or NotSupportedException)
         {
             return false;
         }
@@ -81,9 +83,10 @@ public static class JarArchive
                 Offset = index,
                 Size = entry.Length,
                 CompressedSize = entry.CompressedLength,
-                Crc = entry.Crc32,
+                Crc = entry.Crc32
             });
         }
+
         foreach (var path in paths.Keys)
         {
             for (var slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
@@ -92,6 +95,7 @@ public static class JarArchive
                     throw new InvalidDataException($"JAR file is also used as a directory: {path[..slash]}");
             }
         }
+
         if (!paths.TryGetValue("META-INF/MANIFEST.MF", out var manifestDirectory) || manifestDirectory)
             throw new InvalidDataException("JAR has no META-INF/MANIFEST.MF file.");
         return result;
@@ -115,6 +119,7 @@ public static class JarArchive
             if (count == 0) throw new InvalidDataException($"Truncated JAR member: {entry.FullName}");
             offset += count;
         }
+
         token.ThrowIfCancellationRequested();
         if (input.ReadByte() != -1 || Crc32.HashToUInt32(bytes) != member.Crc32)
             throw new InvalidDataException($"JAR member failed length/CRC validation: {entry.FullName}");
@@ -137,6 +142,7 @@ public static class JarArchive
             RejectReparseTraversal(destinations[index]);
             _ = ReadEntry(archive, entries[index], token);
         }
+
         for (var index = 0; index < entries.Count; index++)
         {
             token.ThrowIfCancellationRequested();
@@ -157,16 +163,19 @@ public static class JarArchive
                 segment.Any(character => char.IsControl(character) || "<>:\"|?*".Contains(character)))
                 throw new InvalidDataException($"Unsafe JAR member path: {path}");
         }
+
         _ = ArchiveExtractionPath.GetContainedPath(Path.GetTempPath(), path, "JAR member");
     }
 
     private static void RejectReparseTraversal(string path)
     {
-        for (var current = new FileInfo(path) as FileSystemInfo; current != null;
+        for (var current = new FileInfo(path) as FileSystemInfo;
+             current != null;
              current = current is DirectoryInfo directory ? directory.Parent : new FileInfo(current.FullName).Directory)
         {
             if (current.Exists && (current.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException($"Refusing JAR extraction through a filesystem link: {current.FullName}");
+                throw new InvalidDataException(
+                    $"Refusing JAR extraction through a filesystem link: {current.FullName}");
         }
     }
 }

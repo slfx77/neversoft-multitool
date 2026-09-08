@@ -16,13 +16,16 @@ internal sealed record N64ModelPayloadProfile(
     internal const int SpiderMapShellLength = 1_776;
     internal const int SpiderMapRenderBankLength = 41_552;
     internal const uint SpiderMapRenderBankId = 215;
+
     internal const string SpiderMapShellSha256 =
         "2712A50ED97F86E34B603FC8C6E736C2D8985FBC834DBAA5AFECA2BA9D0F2BD9";
+
     internal const string SpiderMapRenderBankSha256 =
         "F1439FD75A9448DF5DE15EC352749AFF9E55E50B5030707C7BB5D45776CEE65A";
 
     private static readonly byte[] SpiderMapShellDigest =
         Convert.FromHexString(SpiderMapShellSha256);
+
     private static readonly byte[] SpiderMapRenderBankDigest =
         Convert.FromHexString(SpiderMapRenderBankSha256);
 

@@ -7,7 +7,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 /// <summary>
 ///     Pins the DS level entity layer: the S-K-A-T-E letters, the trick orbs, the
 ///     pedestrians and props a level places.
-///
 ///     Two independent things make this a real check rather than a plausible parse.
 ///     Every placement names its model set as a STRING, and every one of those
 ///     strings re-hashes onto a set the container actually holds — a wrong record
@@ -59,7 +58,8 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
             foreach (var entry in gob!.Entries)
             {
                 if (!NdsModelSet.TryParseGeometryName(entry.Name.StartsWith(".\\", StringComparison.Ordinal)
-                        ? entry.Name : ".\\" + entry.Name, out var a, out _) || a != idA)
+                        ? entry.Name
+                        : ".\\" + entry.Name, out var a, out _) || a != idA)
                 {
                     continue;
                 }
@@ -187,7 +187,7 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
     {
         const float slack = 2f;
         return point.X >= box.Min.X - slack && point.X <= box.Max.X + slack
-            && point.Y >= box.Min.Y - slack && point.Y <= box.Max.Y + slack
-            && point.Z >= box.Min.Z - slack && point.Z <= box.Max.Z + slack;
+                                            && point.Y >= box.Min.Y - slack && point.Y <= box.Max.Y + slack
+                                            && point.Z >= box.Min.Z - slack && point.Z <= box.Max.Z + slack;
     }
 }

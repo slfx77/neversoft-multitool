@@ -196,31 +196,14 @@ public sealed class ScriptArchiveCatalogTests
             _disposalOrder = disposalOrder;
         }
 
+        public bool IsDisposed { get; private set; }
+
         public string DisplayPath { get; }
         public string ContainerPath { get; }
         public ArchiveAssetType Type { get; }
         public int NestingDepth { get; }
         public IArchiveFileSystem? Parent { get; }
         public IReadOnlyList<ArchiveEntry> Entries => _entries;
-        public bool IsDisposed { get; private set; }
-
-        public ArchiveEntry Add(string name, byte[] bytes, string directory = "")
-        {
-            var entry = new ArchiveEntry
-            {
-                Name = name,
-                Directory = directory,
-                Size = bytes.Length
-            };
-            _entries.Add(entry);
-            _bytes.Add(entry, bytes);
-            return entry;
-        }
-
-        public void AddNested(ArchiveEntry entry, IArchiveFileSystem child, Action? onOpen = null)
-        {
-            _nested.Add(entry, (child, onOpen));
-        }
 
         public byte[] ReadEntry(ArchiveEntry entry)
         {
@@ -235,13 +218,17 @@ public sealed class ScriptArchiveCatalogTests
                 normalized, StringComparison.OrdinalIgnoreCase));
         }
 
-        public ArchiveEntry? FindByName(string basename) =>
-            FindAllByName(basename).FirstOrDefault();
+        public ArchiveEntry? FindByName(string basename)
+        {
+            return FindAllByName(basename).FirstOrDefault();
+        }
 
-        public IReadOnlyList<ArchiveEntry> FindAllByName(string basename) =>
-            _entries.Where(entry => EntryBasename(entry.Name).Equals(
+        public IReadOnlyList<ArchiveEntry> FindAllByName(string basename)
+        {
+            return _entries.Where(entry => EntryBasename(entry.Name).Equals(
                     basename, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
+        }
 
         public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry)
         {
@@ -259,6 +246,24 @@ public sealed class ScriptArchiveCatalogTests
 
             IsDisposed = true;
             _disposalOrder.Add(DisplayPath);
+        }
+
+        public ArchiveEntry Add(string name, byte[] bytes, string directory = "")
+        {
+            var entry = new ArchiveEntry
+            {
+                Name = name,
+                Directory = directory,
+                Size = bytes.Length
+            };
+            _entries.Add(entry);
+            _bytes.Add(entry, bytes);
+            return entry;
+        }
+
+        public void AddNested(ArchiveEntry entry, IArchiveFileSystem child, Action? onOpen = null)
+        {
+            _nested.Add(entry, (child, onOpen));
         }
 
         private static string EntryBasename(string name)

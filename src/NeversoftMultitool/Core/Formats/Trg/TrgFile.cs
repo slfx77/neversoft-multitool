@@ -66,7 +66,7 @@ public sealed class TrgFile
 
         var origin = stream.Position;
         Span<byte> head = stackalloc byte[4];
-        var read = stream.ReadAtLeast(head, 4, throwOnEndOfStream: false);
+        var read = stream.ReadAtLeast(head, 4, false);
         stream.Position = origin;
         return read == 4 && BinaryPrimitives.ReadUInt32BigEndian(head) == Magic;
     }
@@ -152,6 +152,7 @@ public sealed class TrgFile
                 throw new InvalidDataException(
                     $"TRG node {runStart} has invalid size {nodeSizeValue}");
             }
+
             if (nodeSizeValue < sizeof(ushort))
             {
                 throw new InvalidDataException(

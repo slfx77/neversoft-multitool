@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Texture.N64;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Bmp;
@@ -8,7 +9,6 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Tga;
 using SixLabors.ImageSharp.Formats.Tiff;
 using SixLabors.ImageSharp.PixelFormats;
-using NeversoftMultitool.Core.Formats.Texture.N64;
 
 namespace NeversoftMultitool.Core.Formats.Rle;
 

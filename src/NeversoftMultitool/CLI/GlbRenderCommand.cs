@@ -269,7 +269,7 @@ public static class GlbRenderCommand
         // directories. The default beside-source layout is already collision-safe
         // and retains the filesystem enumeration order and historical names.
         var inputRoot = Directory.Exists(input) ? input : null;
-        IReadOnlyList<MeshOutputPathPlanner.PlannedOutput> outputPlan = output == null
+        var outputPlan = output == null
             ? files.Select(static file => new MeshOutputPathPlanner.PlannedOutput(
                 file,
                 "",

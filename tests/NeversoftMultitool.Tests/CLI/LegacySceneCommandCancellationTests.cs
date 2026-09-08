@@ -16,8 +16,8 @@ public sealed class LegacySceneCommandCancellationTests
         Assert.Throws<OperationCanceledException>(() => NgcColCommand.Execute(
             input,
             output,
-            verbose: true,
-            new CancellationToken(canceled: true)));
+            true,
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -45,7 +45,7 @@ public sealed class LegacySceneCommandCancellationTests
             "xbxscene" => XbxSceneCommand.Create(),
             _ => throw new ArgumentOutOfRangeException(nameof(commandName))
         };
-        string[] arguments = commandName == "ps2scene-worldzone"
+        var arguments = commandName == "ps2scene-worldzone"
             ? new[] { input, "-o", output, "--worldzone" }
             : [input, "-o", output];
         var parseResult = command.Parse(arguments);
@@ -74,7 +74,7 @@ public sealed class LegacySceneCommandCancellationTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

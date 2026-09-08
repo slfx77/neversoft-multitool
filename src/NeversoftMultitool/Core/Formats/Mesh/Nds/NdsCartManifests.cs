@@ -8,7 +8,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 ///     Reads a cart's model-set manifests: the ARM9 and overlay tables that declare
 ///     which geometry pieces belong to each set, paired with the container grouping
 ///     they have to reproduce.
-///
 ///     The manifests live in code, so they are only reachable when the caller has the
 ///     CART open. A bare extracted <c>.gob</c> carries no code and gets nothing —
 ///     which is why everything the manifests provide (authored piece names, the
@@ -56,14 +55,12 @@ public static class NdsCartManifests
     /// <summary>
     ///     Binds a model piece to the single clip it owns, for the carts that spell
     ///     animation with one opaque id per model rather than an indexed library.
-    ///
     ///     Those ids are recoverable no other way: they hash onto no authored name
     ///     (measured over every printable run in ARM9 and the overlays — 0 of 322 and
     ///     0 of 467, while the identical sweep names every geometry set and piece) and
     ///     they coincide with no geometry id. But the code that asks for the file has
     ///     to hold the id, and it holds it inside the record that also carries the
     ///     geometry pair — three and two words ahead of it.
-    ///
     ///     Fail-closed on both halves. An id is used only if it occurs EXACTLY once
     ///     across every code image, and only if the pair ahead of it is one the
     ///     container really holds. Measured: 322 of 322 Downhill Jam ids and 467 of

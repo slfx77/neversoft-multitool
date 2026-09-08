@@ -15,10 +15,10 @@ namespace NeversoftMultitool;
 /// </remarks>
 internal sealed class MeshTabScanSession
 {
+    private List<MeshFileEntry> _entries = [];
+
     /// <summary>Window-scoped: the tabs are created once and never leave the tree.</summary>
     public static MeshTabScanSession Instance { get; } = new();
-
-    private List<MeshFileEntry> _entries = [];
 
     /// <summary>What was scanned, for the tabs' path boxes and status lines.</summary>
     public string SourcePath { get; private set; } = "";

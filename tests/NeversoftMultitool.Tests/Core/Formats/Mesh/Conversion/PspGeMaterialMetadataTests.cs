@@ -5,7 +5,6 @@ using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
-using NeversoftMultitool.Tests.Helpers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using ParsedXbxScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
@@ -205,8 +204,10 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
         Assert.True(extras.GetProperty("lightingUnapplied").GetBoolean());
         Assert.True(extras.GetProperty("rgbDoublingUnapplied").GetBoolean());
 
-        static uint? NullableUInt(JsonElement element) =>
-            element.ValueKind == JsonValueKind.Null ? null : element.GetUInt32();
+        static uint? NullableUInt(JsonElement element)
+        {
+            return element.ValueKind == JsonValueKind.Null ? null : element.GetUInt32();
+        }
     }
 
     [Theory]
@@ -227,9 +228,11 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
         Assert.Equal(1, result.MaterialCount);
         Assert.Equal(textureCount, result.TextureCount);
         Assert.Equal(textureCount, json.RootElement.TryGetProperty("textures", out var textures)
-            ? textures.GetArrayLength() : 0);
+            ? textures.GetArrayLength()
+            : 0);
         Assert.Equal(textureCount, json.RootElement.TryGetProperty("images", out var images)
-            ? images.GetArrayLength() : 0);
+            ? images.GetArrayLength()
+            : 0);
         Assert.Equal(1, result.Triangles);
     }
 
@@ -275,7 +278,8 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
         var raw = json.RootElement.GetProperty("materials")[0];
         Assert.Equal("MASK", raw.GetProperty("alphaMode").GetString());
         Assert.Equal(material.AlphaCutoff, raw.TryGetProperty("alphaCutoff", out var cutoff)
-            ? cutoff.GetSingle() : 0.5f);
+            ? cutoff.GetSingle()
+            : 0.5f);
     }
 
     [Theory]
@@ -315,39 +319,51 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
         Assert.Equal(mag, sampler.GetProperty("magFilter").GetInt32());
     }
 
-    private static PspGeMaterialInfo DefaultState() => new(
-        CullEnable: 0, TextureEnable: 1, AlphaBlendEnable: 0, AlphaTestEnable: 0,
-        TextureFunction: 0x10100, TextureFilter: 0x107, TextureWrap: 0,
-        AlphaTest: 0xFF0207, Blend: 0x32, BlendFixA: null, BlendFixB: null,
-        MapMode: 0, MapLights: null, CullMode: 0, TextureMode: 0x30001);
+    private static PspGeMaterialInfo DefaultState()
+    {
+        return new PspGeMaterialInfo(
+            0, 1, 0, 0,
+            0x10100, 0x107, 0,
+            0xFF0207, 0x32, null, null,
+            0, null, 0, 0x30001);
+    }
 
     private static ModelDocument CreateDocument(PspGeMaterialInfo state, byte[] png)
     {
         const uint materialKey = 0x50535001;
         var scene = new ParsedXbxScene
         {
-            Materials = [new XbxMaterial
-            {
-                Checksum = materialKey, NameChecksum = materialKey, PspGe = state,
-                NumPasses = 1, AlphaCutoff = 200,
-                Passes = [new XbxPass { TextureChecksum = 0x50535002, BlendMode = 1 }]
-            }],
-            Links = [],
-            Sectors = [new XbxSector
-            {
-                Checksum = 1,
-                Meshes = [new XbxMesh
+            Materials =
+            [
+                new XbxMaterial
                 {
-                    MaterialChecksum = materialKey,
-                    Vertices =
+                    Checksum = materialKey, NameChecksum = materialKey, PspGe = state,
+                    NumPasses = 1, AlphaCutoff = 200,
+                    Passes = [new XbxPass { TextureChecksum = 0x50535002, BlendMode = 1 }]
+                }
+            ],
+            Links = [],
+            Sectors =
+            [
+                new XbxSector
+                {
+                    Checksum = 1,
+                    Meshes =
                     [
-                        new() { Position = Vector3.Zero, TexCoord = Vector2.Zero },
-                        new() { Position = Vector3.UnitX, TexCoord = Vector2.UnitX },
-                        new() { Position = Vector3.UnitY, TexCoord = Vector2.UnitY }
-                    ],
-                    FaceIndices = [0, 1, 2], IsPreTriangulated = true
-                }]
-            }]
+                        new XbxMesh
+                        {
+                            MaterialChecksum = materialKey,
+                            Vertices =
+                            [
+                                new XbxVertex { Position = Vector3.Zero, TexCoord = Vector2.Zero },
+                                new XbxVertex { Position = Vector3.UnitX, TexCoord = Vector2.UnitX },
+                                new XbxVertex { Position = Vector3.UnitY, TexCoord = Vector2.UnitY }
+                            ],
+                            FaceIndices = [0, 1, 2], IsPreTriangulated = true
+                        }
+                    ]
+                }
+            ]
         };
         var document = new ModelDocument { Name = "psp-ge", SourceKind = ModelSourceKind.XbxScene };
         document.Materials.Add(new RenderMaterial { Name = "psp-ge-material" });
@@ -381,7 +397,7 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
-                    Directory.Delete(Path, recursive: true);
+                    Directory.Delete(Path, true);
             }
             catch
             {

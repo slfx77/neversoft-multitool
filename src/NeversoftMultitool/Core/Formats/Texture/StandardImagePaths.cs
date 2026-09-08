@@ -7,7 +7,7 @@ public static class StandardImagePaths
 {
     public static string GetOutputPath(string outputRoot, string relativePath, bool createSubdirectories = true)
     {
-        var parts = relativePath.Replace('\\', '/').Split("::", StringSplitOptions.None);
+        var parts = relativePath.Replace('\\', '/').Split("::");
         if (parts.Length > 1)
             parts[0] = Path.GetFileName(parts[0]);
         var path = string.Join('/', parts);

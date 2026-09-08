@@ -3,7 +3,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 /// <summary>
 ///     Nintendo DS geometry-engine command opcodes, and how many 32-bit parameters
 ///     each takes.
-///
 ///     The parameter counts are what make a packed display list self-delimiting:
 ///     commands arrive four-to-a-word and their parameters follow in order, so one
 ///     wrong width desynchronises the stream within a few words. That is why an

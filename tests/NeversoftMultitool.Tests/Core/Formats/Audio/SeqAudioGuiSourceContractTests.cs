@@ -1,10 +1,10 @@
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Source-level contracts for the Windows Audio tab, which is excluded from the
-/// portable test target. These assert adapter wiring, not executed WinUI,
-/// MediaPlayer playback, rendered PCM correctness, or native PSY-Q fidelity.
-/// The shared SEQ adapter and synthesizer have separate behavioral tests.
+///     Source-level contracts for the Windows Audio tab, which is excluded from the
+///     portable test target. These assert adapter wiring, not executed WinUI,
+///     MediaPlayer playback, rendered PCM correctness, or native PSY-Q fidelity.
+///     The shared SEQ adapter and synthesizer have separate behavioral tests.
 /// </summary>
 public sealed class SeqAudioGuiSourceContractTests
 {
@@ -56,7 +56,8 @@ public sealed class SeqAudioGuiSourceContractTests
         var adapter = Between(ReadApp("AudioConverterTabOperations.cs"),
             "private static AudioConvertResult ConvertSeqSong(",
             "private static AudioConvertResult ConvertVabBank(");
-        Assert.Contains("SeqExtractor.ConvertToWav(entry.Source, data, outputStem, outputDir, cancellationToken)", adapter);
+        Assert.Contains("SeqExtractor.ConvertToWav(entry.Source, data, outputStem, outputDir, cancellationToken)",
+            adapter);
         Assert.DoesNotContain("TryReadCompanion", adapter);
         Assert.DoesNotContain("File.ReadAllBytes", adapter);
         Assert.DoesNotContain("FileSystemAssetSource", adapter);
@@ -100,21 +101,27 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.Contains("CancellationToken cancellationToken = default", guiPreview);
         Assert.Contains("ConvertFilePreview(parent, conversionDir, cancellationToken, midiOptions)", guiPreview);
         var filePreview = Method(operations, "private static string? ConvertFilePreview(");
-        Assert.Contains("CancellationToken cancellationToken,\n        MidiRenderOptions? midiOptions = null)", filePreview);
+        Assert.Contains("CancellationToken cancellationToken,\n        MidiRenderOptions? midiOptions = null)",
+            filePreview);
         Assert.Contains("ConvertSeqSong(parent, data, stem, tempDir, cancellationToken)", filePreview);
         var adapter = Method(operations, "private static AudioConvertResult ConvertSeqSong(");
         Assert.Contains("CancellationToken cancellationToken)", adapter);
-        Assert.Contains("SeqExtractor.ConvertToWav(entry.Source, data, outputStem, outputDir, cancellationToken)", adapter);
+        Assert.Contains("SeqExtractor.ConvertToWav(entry.Source, data, outputStem, outputDir, cancellationToken)",
+            adapter);
         Assert.DoesNotContain("CancellationToken.None", adapter);
         Assert.DoesNotContain("new CancellationTokenSource", adapter);
 
         var cli = ReadSource("CLI/AudioCommand.cs");
         var execute = Method(cli, "internal static int Execute(");
         Assert.Contains("CancellationToken cancellationToken = default", execute);
-        Assert.Contains("outputStems[fileIndex],\n                output,\n                sampleRate,\n                cancellationToken,\n                midiOptions)", execute);
+        Assert.Contains(
+            "outputStems[fileIndex],\n                output,\n                sampleRate,\n                cancellationToken,\n                midiOptions)",
+            execute);
         var convert = Method(cli, "private static AudioConvertResult ConvertFile(");
         Assert.Contains("CancellationToken cancellationToken,\n        MidiRenderOptions midiOptions)", convert);
-        Assert.Contains("\".seq\" => SeqExtractor.ConvertToWav(file, outputDirectory, cancellationToken: cancellationToken)", convert);
+        Assert.Contains(
+            "\".seq\" => SeqExtractor.ConvertToWav(file, outputDirectory, cancellationToken: cancellationToken)",
+            convert);
         Assert.Contains("SeqExtractor.ConvertToWav(file, outputDirectory, outputStem, cancellationToken)", convert);
         Assert.DoesNotContain("SeqExtractor.ConvertToWav(file, outputDirectory)", convert);
         Assert.DoesNotContain("SeqExtractor.ConvertToWav(file, outputDirectory, outputStem)", convert);
@@ -179,6 +186,7 @@ public sealed class SeqAudioGuiSourceContractTests
         {
             AssertBefore(unsupported, "if (!IsCurrentPreview(item, cts, token)) return;", mutation);
         }
+
         Assert.Contains("PreviewErrorText.Text = $\"Unsupported preview: {ex.Message}\"", unsupported);
         Assert.Contains("return;", unsupported);
         Assert.DoesNotContain("StartPlayback", unsupported);
@@ -202,7 +210,8 @@ public sealed class SeqAudioGuiSourceContractTests
         var afterFailure = preview[preview.IndexOf("catch (Exception ex)", StringComparison.Ordinal)..];
         Assert.Contains("if (!IsCurrentPreview(item, cts, token)) return;\n            if (wavPath != null)\n" +
                         "                _previewCache[cacheKey] = wavPath;", afterFailure);
-        var afterCache = afterFailure[afterFailure.IndexOf("_previewCache[cacheKey] = wavPath;", StringComparison.Ordinal)..];
+        var afterCache =
+            afterFailure[afterFailure.IndexOf("_previewCache[cacheKey] = wavPath;", StringComparison.Ordinal)..];
         AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token)) return;", "StartPlayback(wavPath)");
     }
 
@@ -226,6 +235,7 @@ public sealed class SeqAudioGuiSourceContractTests
         {
             AssertBefore(clear, "_previewCts = null", reset);
         }
+
         Assert.DoesNotContain("StartPlayback", clear);
         Assert.DoesNotContain("IsEnabled = true", clear);
 
@@ -260,16 +270,22 @@ public sealed class SeqAudioGuiSourceContractTests
         return source[start..end];
     }
 
-    private static string ReadApp(string relativePath) => ReadSource("App/Tabs/" + relativePath);
+    private static string ReadApp(string relativePath)
+    {
+        return ReadSource("App/Tabs/" + relativePath);
+    }
 
     private static string ReadSource(string relativePath)
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory != null;
+             directory = directory.Parent)
         {
             if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
             return File.ReadAllText(Path.Combine(directory.FullName, "src", "NeversoftMultitool", relativePath))
                 .Replace("\r\n", "\n", StringComparison.Ordinal);
         }
+
         throw new DirectoryNotFoundException("Source checkout root was not found.");
     }
 }

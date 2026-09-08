@@ -130,14 +130,14 @@ public sealed class SfdCommandTests
         Assert.Throws<OperationCanceledException>(() => SfdCommand.Execute(
             input,
             output,
-            verbose: true,
-            convertOverride: (_, _, _) =>
+            true,
+            (_, _, _) =>
             {
                 calls++;
                 cancellation.Cancel();
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
             },
-            cancellationToken: cancellation.Token));
+            cancellation.Token));
 
         Assert.Equal(1, calls);
         Assert.True(Directory.Exists(output));
@@ -152,9 +152,9 @@ public sealed class SfdCommandTests
         return SfdCommand.Execute(
             input,
             output,
-            verbose: true,
-            convertOverride: converter,
-            cancellationToken: TestContext.Current.CancellationToken);
+            true,
+            converter,
+            TestContext.Current.CancellationToken);
     }
 
     private sealed class TempDirectory : IDisposable
@@ -171,7 +171,7 @@ public sealed class SfdCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

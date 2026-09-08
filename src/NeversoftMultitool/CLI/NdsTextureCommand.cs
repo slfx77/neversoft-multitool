@@ -1,8 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
 using NeversoftMultitool.Core.BinaryIO;
-using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
 using Spectre.Console;
@@ -11,7 +9,6 @@ namespace NeversoftMultitool.CLI;
 
 /// <summary>
 ///     Decodes the Vicarious Visions DS carts' textures to PNG.
-///
 ///     A texture is split across two GOB files: a BANK holding the GX parameters
 ///     and palettes (<see cref="NdsTextureBank" />), and a separate texel blob the
 ///     loader names <c>.\%08x.texture.bin</c> from the bank record's id. This
@@ -86,7 +83,10 @@ public static class NdsTextureCommand
             }
         }
 
-        long? PixelLength(uint id) => byPixelId.TryGetValue(id, out var e) ? e.Size : null;
+        long? PixelLength(uint id)
+        {
+            return byPixelId.TryGetValue(id, out var e) ? e.Size : null;
+        }
 
         var banks = 0;
         var written = 0;

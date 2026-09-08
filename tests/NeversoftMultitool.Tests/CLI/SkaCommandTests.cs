@@ -23,8 +23,8 @@ public sealed class SkaCommandTests
         Assert.Throws<OperationCanceledException>(() => Execute(
             input,
             output,
-            verbose: true,
-            cancellationToken: new CancellationToken(canceled: true)));
+            true,
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -39,8 +39,8 @@ public sealed class SkaCommandTests
         Assert.Equal(1, Execute(
             input,
             output,
-            verbose: true,
-            cancellationToken: TestContext.Current.CancellationToken));
+            true,
+            TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(output));
     }
 
@@ -59,8 +59,8 @@ public sealed class SkaCommandTests
         Assert.Equal(0, Execute(
             temp.Path,
             output,
-            verbose: false,
-            cancellationToken: TestContext.Current.CancellationToken));
+            false,
+            TestContext.Current.CancellationToken));
 
         Assert.True(File.Exists(Path.Combine(output, "final", "shared.glb")));
         Assert.True(File.Exists(Path.Combine(output, "rev1", "shared.glb")));
@@ -77,11 +77,11 @@ public sealed class SkaCommandTests
             input,
             output,
             verbose,
-            skePath: null,
-            skinPath: null,
-            texPath: null,
-            sknPath: null,
-            animationSkePath: null,
+            null,
+            null,
+            null,
+            null,
+            null,
             cancellationToken: cancellationToken);
     }
 
@@ -120,7 +120,7 @@ public sealed class SkaCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

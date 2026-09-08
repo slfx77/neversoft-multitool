@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
@@ -151,6 +152,7 @@ public sealed class AudioProcessRunnerTests
             fixture.KillTrackedProcesses();
             await ObserveOwnedOperation(operation);
         }
+
         fixture.AssertTrackedProcessesExited();
     }
 
@@ -207,7 +209,7 @@ public sealed class AudioProcessRunnerTests
         var originalBytes = sourceBytes.ToArray();
         var command = fixture.TreeCommand(TreeBehavior.Quiet);
         var stages = new ConcurrentQueue<(string Input, string Output)>();
-        AudioPcmTranscoder transcoder = (string input, string output, out string error, CancellationToken token) =>
+        AudioPcmTranscoder transcoder = (input, output, out error, token) =>
         {
             error = "";
             // A valid but not-yet-published WAV already exists while the real
@@ -240,6 +242,7 @@ public sealed class AudioProcessRunnerTests
             }
             else
                 Assert.Equal(fixture.InputPath, stage.Input);
+
             fixture.AssertFilesUntouched();
             cancellation.Cancel();
 
@@ -311,7 +314,7 @@ public sealed class AudioProcessRunnerTests
         var command = fixture.Command("exit 0;", "exit 0");
         command.FileName = Path.Combine(fixture.DirectoryPath, "missing-audio-tool");
 
-        await Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(() =>
+        await Assert.ThrowsAsync<Win32Exception>(() =>
             AudioProcessRunner.RunAsync(command, CancellationToken.None));
 
         Assert.False(File.Exists(fixture.ProcessIdsPath));
@@ -342,7 +345,10 @@ public sealed class AudioProcessRunnerTests
 
     private static async Task ObserveOwnedOperation(Task operation)
     {
-        try { await operation.WaitAsync(TimeSpan.FromSeconds(8)); }
+        try
+        {
+            await operation.WaitAsync(TimeSpan.FromSeconds(8));
+        }
         catch
         {
             // Cleanup has canceled the operation and killed any tracked live
@@ -353,20 +359,34 @@ public sealed class AudioProcessRunnerTests
         }
     }
 
-    private enum TreeBehavior { Quiet, CloseStderr, ParentExit, InvalidStderr }
+    private static string PowerShellQuote(string value)
+    {
+        return value.Replace("'", "''", StringComparison.Ordinal);
+    }
+
+    private static string ShellQuote(string value)
+    {
+        return value.Replace("'", "'\"'\"'", StringComparison.Ordinal);
+    }
+
+    private enum TreeBehavior
+    {
+        Quiet,
+        CloseStderr,
+        ParentExit,
+        InvalidStderr
+    }
 
     // Adapted from the proven private SfdConverterRunnerTests fixture without
     // changing that fixture or widening video runner behavior.
     private sealed class AudioProcessFixture : IDisposable
     {
-        private readonly string _outputRoot;
-        private readonly string _shell;
-        private readonly string _releasePath;
-        private readonly string _inputPath;
-        private readonly string _outputPath;
-        private readonly byte[] _outputBytes;
-        private readonly List<Process> _tracked = [];
         private static readonly byte[] InputBytes = [0x52, 0x49, 0x46, 0x46, 3, 2, 1];
+        private readonly byte[] _outputBytes;
+        private readonly string _outputRoot;
+        private readonly string _releasePath;
+        private readonly string _shell;
+        private readonly List<Process> _tracked = [];
 
         internal AudioProcessFixture()
         {
@@ -384,26 +404,40 @@ public sealed class AudioProcessRunnerTests
             Directory.CreateDirectory(DirectoryPath);
             ProcessIdsPath = Path.Combine(DirectoryPath, "process-ids.txt");
             _releasePath = Path.Combine(DirectoryPath, "release.txt");
-            _inputPath = Path.Combine(DirectoryPath, "source.at3");
-            _outputPath = Path.Combine(DirectoryPath, "existing.wav");
-            File.WriteAllBytes(_inputPath, InputBytes);
-            WavWriter.WritePcm16(_outputPath, 22050, 1, [123, -456, 789, -1234]);
-            _outputBytes = File.ReadAllBytes(_outputPath);
+            InputPath = Path.Combine(DirectoryPath, "source.at3");
+            OutputPath = Path.Combine(DirectoryPath, "existing.wav");
+            File.WriteAllBytes(InputPath, InputBytes);
+            WavWriter.WritePcm16(OutputPath, 22050, 1, [123, -456, 789, -1234]);
+            _outputBytes = File.ReadAllBytes(OutputPath);
         }
 
         internal string DirectoryPath { get; }
         internal string ProcessIdsPath { get; }
-        internal string InputPath => _inputPath;
-        internal string OutputPath => _outputPath;
+        internal string InputPath { get; }
 
-        internal ProcessStartInfo Command(string windows, string unix) => Encode(
-            PublishWindows("$PID.ToString()") + windows,
-            PublishUnix("printf '%s' $$") + unix);
+        internal string OutputPath { get; }
+
+        public void Dispose()
+        {
+            KillTrackedProcesses();
+            foreach (var process in _tracked) process.Dispose();
+            var target = Path.GetFullPath(DirectoryPath);
+            Assert.Equal(_outputRoot, Path.GetDirectoryName(target));
+            Assert.StartsWith("audio-process-", Path.GetFileName(target));
+            if (Directory.Exists(target)) Directory.Delete(target, true);
+        }
+
+        internal ProcessStartInfo Command(string windows, string unix)
+        {
+            return Encode(
+                PublishWindows("$PID.ToString()") + windows,
+                PublishUnix("printf '%s' $$") + unix);
+        }
 
         internal ProcessStartInfo TreeCommand(TreeBehavior behavior)
         {
             var childArguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
-                Convert.ToBase64String(Encoding.Unicode.GetBytes("[Threading.Thread]::Sleep(60000)"));
+                                 Convert.ToBase64String(Encoding.Unicode.GetBytes("[Threading.Thread]::Sleep(60000)"));
             var windows = behavior == TreeBehavior.CloseStderr
                 ? "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; " +
                   "public static class AudioRunnerPipe { [DllImport(\"kernel32.dll\")] " +
@@ -416,33 +450,37 @@ public sealed class AudioProcessRunnerTests
                   "{ throw 'Could not remove stderr handle inheritance' }; "
                 : "";
             windows += "$childInfo = New-Object Diagnostics.ProcessStartInfo; " +
-                $"$childInfo.FileName = '{PowerShellQuote(_shell)}'; " +
-                $"$childInfo.Arguments = '{childArguments}'; " +
-                "$childInfo.UseShellExecute = $false; $childInfo.CreateNoWindow = $true; " +
-                // ParentExit intentionally leaves stderr inherited. The EOF
-                // profile isolates it and clears unrelated inherited copies.
-                (behavior == TreeBehavior.ParentExit ? "" : "$childInfo.RedirectStandardError = $true; ") +
-                "$childProcess = [Diagnostics.Process]::Start($childInfo); " +
-                PublishWindows("($PID.ToString() + ',' + $childProcess.Id)");
+                       $"$childInfo.FileName = '{PowerShellQuote(_shell)}'; " +
+                       $"$childInfo.Arguments = '{childArguments}'; " +
+                       "$childInfo.UseShellExecute = $false; $childInfo.CreateNoWindow = $true; " +
+                       // ParentExit intentionally leaves stderr inherited. The EOF
+                       // profile isolates it and clears unrelated inherited copies.
+                       (behavior == TreeBehavior.ParentExit ? "" : "$childInfo.RedirectStandardError = $true; ") +
+                       "$childProcess = [Diagnostics.Process]::Start($childInfo); " +
+                       PublishWindows("($PID.ToString() + ',' + $childProcess.Id)");
             var unix = (behavior == TreeBehavior.ParentExit ? "sleep 60 & " : "sleep 60 2>/dev/null & ") +
-                "child=$!; " + PublishUnix("printf '%s,%s' $$ $child");
+                       "child=$!; " + PublishUnix("printf '%s,%s' $$ $child");
             if (behavior != TreeBehavior.Quiet)
             {
                 windows += $"while (-not [IO.File]::Exists('{PowerShellQuote(_releasePath)}')) " +
-                    "{ [Threading.Thread]::Sleep(25) }; ";
+                           "{ [Threading.Thread]::Sleep(25) }; ";
                 unix += $"while test ! -f '{ShellQuote(_releasePath)}'; do sleep 0.025; done; ";
             }
+
             if (behavior == TreeBehavior.CloseStderr)
             {
                 windows += "[Console]::Error.Flush(); " +
-                    "if (-not [AudioRunnerPipe]::CloseHandle([AudioRunnerPipe]::GetStdHandle(-12))) { exit 29 }; ";
+                           "if (-not [AudioRunnerPipe]::CloseHandle([AudioRunnerPipe]::GetStdHandle(-12))) { exit 29 }; ";
                 unix += "exec 2>&-; ";
             }
+
             if (behavior == TreeBehavior.InvalidStderr)
             {
-                windows += "$errorBytes = [Console]::OpenStandardError(); $errorBytes.WriteByte(255); $errorBytes.Flush(); ";
+                windows +=
+                    "$errorBytes = [Console]::OpenStandardError(); $errorBytes.WriteByte(255); $errorBytes.Flush(); ";
                 unix += "printf '\\377' >&2; ";
             }
+
             return behavior == TreeBehavior.ParentExit
                 ? Encode(windows + "exit 0;", unix + "exit 0")
                 : Encode(windows + "[Threading.Thread]::Sleep(60000);", unix + "wait");
@@ -468,16 +506,21 @@ public sealed class AudioProcessRunnerTests
                 result.ArgumentList.Add("-c");
                 result.ArgumentList.Add(unix);
             }
+
             return result;
         }
 
-        private string PublishWindows(string value) =>
-            $"[IO.File]::WriteAllText('{PowerShellQuote(ProcessIdsPath)}.pending', {value}); " +
-            $"[IO.File]::Move('{PowerShellQuote(ProcessIdsPath)}.pending', '{PowerShellQuote(ProcessIdsPath)}'); ";
+        private string PublishWindows(string value)
+        {
+            return $"[IO.File]::WriteAllText('{PowerShellQuote(ProcessIdsPath)}.pending', {value}); " +
+                   $"[IO.File]::Move('{PowerShellQuote(ProcessIdsPath)}.pending', '{PowerShellQuote(ProcessIdsPath)}'); ";
+        }
 
-        private string PublishUnix(string command) =>
-            $"{command} > '{ShellQuote(ProcessIdsPath)}.pending'; " +
-            $"mv '{ShellQuote(ProcessIdsPath)}.pending' '{ShellQuote(ProcessIdsPath)}'; ";
+        private string PublishUnix(string command)
+        {
+            return $"{command} > '{ShellQuote(ProcessIdsPath)}.pending'; " +
+                   $"mv '{ShellQuote(ProcessIdsPath)}.pending' '{ShellQuote(ProcessIdsPath)}'; ";
+        }
 
         internal async Task WaitForReady()
         {
@@ -501,12 +544,15 @@ public sealed class AudioProcessRunnerTests
             }
         }
 
-        internal void Release() => File.WriteAllText(_releasePath, "continue");
+        internal void Release()
+        {
+            File.WriteAllText(_releasePath, "continue");
+        }
 
         internal void AssertFilesUntouched()
         {
-            Assert.Equal(InputBytes, File.ReadAllBytes(_inputPath));
-            Assert.Equal(_outputBytes, File.ReadAllBytes(_outputPath));
+            Assert.Equal(InputBytes, File.ReadAllBytes(InputPath));
+            Assert.Equal(_outputBytes, File.ReadAllBytes(OutputPath));
         }
 
         internal void AssertTrackedProcessesAlive()
@@ -519,7 +565,8 @@ public sealed class AudioProcessRunnerTests
         internal async Task WaitForParentExit()
         {
             Assert.Equal(2, _tracked.Count);
-            await _tracked[0].WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await _tracked[0].WaitForExitAsync()
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         }
 
         internal void AssertOnlyTrackedChildAlive()
@@ -546,13 +593,19 @@ public sealed class AudioProcessRunnerTests
                     using var process = Process.GetProcessById(id);
                     Assert.True(process.WaitForExit(1000), $"Completed shim {id} is still alive.");
                 }
-                catch (ArgumentException) { }
+                catch (ArgumentException)
+                {
+                }
             }
         }
 
-        private int[] ReadIds() => File.Exists(ProcessIdsPath)
-            ? File.ReadAllText(ProcessIdsPath).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()
-            : [];
+        private int[] ReadIds()
+        {
+            return File.Exists(ProcessIdsPath)
+                ? File.ReadAllText(ProcessIdsPath).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)
+                    .ToArray()
+                : [];
+        }
 
         internal void KillTrackedProcesses()
         {
@@ -560,25 +613,14 @@ public sealed class AudioProcessRunnerTests
             {
                 try
                 {
-                    if (!process.HasExited) process.Kill(entireProcessTree: true);
+                    if (!process.HasExited) process.Kill(true);
                     process.WaitForExit(2000);
                 }
-                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
-                                           or NotSupportedException) { }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
+                                               or NotSupportedException)
+                {
+                }
             }
         }
-
-        public void Dispose()
-        {
-            KillTrackedProcesses();
-            foreach (var process in _tracked) process.Dispose();
-            var target = Path.GetFullPath(DirectoryPath);
-            Assert.Equal(_outputRoot, Path.GetDirectoryName(target));
-            Assert.StartsWith("audio-process-", Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
-        }
     }
-
-    private static string PowerShellQuote(string value) => value.Replace("'", "''", StringComparison.Ordinal);
-    private static string ShellQuote(string value) => value.Replace("'", "'\"'\"'", StringComparison.Ordinal);
 }

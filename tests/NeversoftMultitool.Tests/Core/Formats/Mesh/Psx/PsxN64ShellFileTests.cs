@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.N64;
 
@@ -97,7 +98,7 @@ public sealed class PsxN64ShellFileTests(TestPaths paths)
             {
                 // Only an authored-empty shell may fail: objectCount is the BE
                 // u32 at +8 of the unswapped record.
-                var objectCount = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(
+                var objectCount = BinaryPrimitives.ReadUInt32BigEndian(
                     data.AsSpan(8));
                 Assert.True(objectCount == 0,
                     $"{path}: parse failed but objectCount is {objectCount}, not an empty shell");

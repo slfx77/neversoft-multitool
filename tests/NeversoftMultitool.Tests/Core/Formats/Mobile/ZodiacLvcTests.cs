@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -142,7 +141,8 @@ public sealed class ZodiacLvcTests(TestPaths paths)
         var directory = Path.Combine(root!, variants[0].GetProperty("outputPath").GetString()!);
         var archivePath = Directory.GetFiles(directory, "THSL.dat", SearchOption.AllDirectories).Single();
         var archive = File.ReadAllBytes(archivePath);
-        var entries = ZodiacArchive.GetFileList(archive).Where(entry => entry.Name.EndsWith(".lvc", StringComparison.Ordinal))
+        var entries = ZodiacArchive.GetFileList(archive)
+            .Where(entry => entry.Name.EndsWith(".lvc", StringComparison.Ordinal))
             .ToArray();
         Assert.Equal(16, entries.Length);
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -154,6 +154,7 @@ public sealed class ZodiacLvcTests(TestPaths paths)
             decodedLength += data.Length;
             digest.AppendData(data);
         }
+
         Assert.Equal(15149771, decodedLength);
         Assert.Equal("c70ac9ed4511d55db531b332ddb733670e128f177aff15c4e3fd01d3a62f34ef",
             Convert.ToHexStringLower(digest.GetHashAndReset()));

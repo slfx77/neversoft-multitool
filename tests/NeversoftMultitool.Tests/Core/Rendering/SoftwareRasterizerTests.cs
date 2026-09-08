@@ -60,13 +60,13 @@ public sealed class SoftwareRasterizerTests
     [Fact]
     public void RasterizeTriangle_MaskedMaterialWithZeroFactorAlpha_PreservesColorAndDepth()
     {
-        AssertZeroAlphaFragmentIsDiscarded(baseColorAlpha: 0f, vertexAlpha: 1f, hasVertexColors: false);
+        AssertZeroAlphaFragmentIsDiscarded(0f, 1f, false);
     }
 
     [Fact]
     public void RasterizeTriangle_MaskedMaterialWithZeroVertexAlpha_PreservesColorAndDepth()
     {
-        AssertZeroAlphaFragmentIsDiscarded(baseColorAlpha: 1f, vertexAlpha: 0f, hasVertexColors: true);
+        AssertZeroAlphaFragmentIsDiscarded(1f, 0f, true);
     }
 
     [Theory]

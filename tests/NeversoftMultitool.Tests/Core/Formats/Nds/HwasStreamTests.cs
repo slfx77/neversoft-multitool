@@ -8,7 +8,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Nds;
 ///     Pins the studio's own DS streaming format — the Downhill Jam and Proving
 ///     Ground soundtracks, which are the only music in those carts and were
 ///     unreachable before.
-///
 ///     The corpus checks lean on things the audio itself asserts rather than on
 ///     golden bytes: the header's size identities are exact, and the per-block codec
 ///     reset shows up as block boundaries being SMOOTHER than ordinary audio. Decode
@@ -53,7 +52,7 @@ public sealed class HwasStreamTests(TestPaths paths)
         // block continues climbing from where the first ended.
         var payload = new byte[128];
         Array.Fill(payload, (byte)0x77);
-        var stream = HwasStream.Parse(BuildStream(payload, blockSize: 64));
+        var stream = HwasStream.Parse(BuildStream(payload, 64));
         var samples = stream.Decode();
         Assert.Equal(samples[0], samples[64 * 2]);
         Assert.True(samples[64 * 2 - 1] > samples[64 * 2]);

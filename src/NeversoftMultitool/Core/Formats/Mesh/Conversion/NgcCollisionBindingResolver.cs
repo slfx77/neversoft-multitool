@@ -1,6 +1,6 @@
 using System.Numerics;
-using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using ParsedXbxScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 
@@ -15,18 +15,23 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class NgcCollisionBindingResolver
 {
     internal const string CollisionSuffix = ".col.ngc";
+
     // The authored collision bounds are quantized to the same 1/32-unit grid
     // used by NGC position streams. The corpus needs this tolerance for both
     // static MDL and skin winners; smaller epsilon sweeps reject real pairs.
     private const float BoundsTolerance = 1f / 32f;
     private static readonly string[] SceneSuffixes = [".mdl.ngc", ".skin.ngc", ".scn.ngc"];
 
-    public static bool IsCollisionName(string fileName) =>
-        Path.GetFileName(fileName).EndsWith(CollisionSuffix, StringComparison.OrdinalIgnoreCase);
+    public static bool IsCollisionName(string fileName)
+    {
+        return Path.GetFileName(fileName).EndsWith(CollisionSuffix, StringComparison.OrdinalIgnoreCase);
+    }
 
-    public static bool IsSceneName(string fileName) =>
-        SceneSuffixes.Any(suffix =>
+    public static bool IsSceneName(string fileName)
+    {
+        return SceneSuffixes.Any(suffix =>
             Path.GetFileName(fileName).EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+    }
 
     public static bool HasRenderableCompanionForScene(AssetSource source, string sceneFileName)
     {
@@ -174,9 +179,9 @@ internal static class NgcCollisionBindingResolver
         {
             foreach (var face in obj.Faces)
             {
-                if ((uint)face.V0 >= (uint)positions.Length
-                    || (uint)face.V1 >= (uint)positions.Length
-                    || (uint)face.V2 >= (uint)positions.Length)
+                if (face.V0 >= (uint)positions.Length
+                    || face.V1 >= (uint)positions.Length
+                    || face.V2 >= (uint)positions.Length)
                 {
                     return false;
                 }
@@ -202,10 +207,14 @@ internal static class NgcCollisionBindingResolver
         return renderableTriangles > 0;
     }
 
-    private static bool Inside(Vector3 point, Vector4 min, Vector4 max) =>
-        point.X >= min.X - BoundsTolerance && point.X <= max.X + BoundsTolerance
-        && point.Y >= min.Y - BoundsTolerance && point.Y <= max.Y + BoundsTolerance
-        && point.Z >= min.Z - BoundsTolerance && point.Z <= max.Z + BoundsTolerance;
+    private static bool Inside(Vector3 point, Vector4 min, Vector4 max)
+    {
+        return point.X >= min.X - BoundsTolerance && point.X <= max.X + BoundsTolerance
+                                                  && point.Y >= min.Y - BoundsTolerance &&
+                                                  point.Y <= max.Y + BoundsTolerance
+                                                  && point.Z >= min.Z - BoundsTolerance &&
+                                                  point.Z <= max.Z + BoundsTolerance;
+    }
 
     private static bool TryReadSceneCompanion(
         AssetSource source,
@@ -221,8 +230,9 @@ internal static class NgcCollisionBindingResolver
         if (source is ArchiveAssetSource archive)
         {
             return TryReadUniqueTypedArchivePeer(
-                archive, requireSelectedCollision: true, out name, out bytes);
+                archive, true, out name, out bytes);
         }
+
         if (source is not FileSystemAssetSource)
             return false;
 
@@ -255,8 +265,9 @@ internal static class NgcCollisionBindingResolver
         if (source is ArchiveAssetSource archive)
         {
             return TryReadUniqueTypedArchivePeer(
-                archive, requireSelectedCollision: false, out name, out bytes);
+                archive, false, out name, out bytes);
         }
+
         if (source is not FileSystemAssetSource)
             return false;
 
@@ -322,19 +333,10 @@ internal static class NgcCollisionBindingResolver
         return separator < 0 ? string.Empty : normalized[..separator].Trim('/');
     }
 
-    private static bool IsExpectedFailure(Exception ex) =>
-        ex is InvalidDataException or IOException or UnauthorizedAccessException
+    private static bool IsExpectedFailure(Exception ex)
+    {
+        return ex is InvalidDataException or IOException or UnauthorizedAccessException
             or OverflowException or ArgumentException or IndexOutOfRangeException
             or NotSupportedException;
+    }
 }
-
-internal enum NgcCollisionPositionPoolKind
-{
-    StaticScene,
-    SkinObjectLists
-}
-
-internal sealed record NgcCollisionPositionBinding(
-    NgcCollisionPositionPoolKind PoolKind,
-    Vector3[] Positions,
-    int RenderableTriangleCount);

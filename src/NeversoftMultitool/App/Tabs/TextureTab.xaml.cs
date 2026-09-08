@@ -13,8 +13,10 @@ public sealed partial class TextureTab : UserControl, IDisposable
     // .nds/.gob: the DS carts keep essentially all content in the GOB container,
     // which opens in place inside a cart or beside its .gfc once extracted.
     private static readonly string[] ArchiveExtensions =
-        [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".nds", ".gob",
-            ".jar", ".raw", ".dat", ".dz", ".0", ".gbc"];
+    [
+        ".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".nds", ".gob",
+        ".jar", ".raw", ".dat", ".dz", ".0", ".gbc"
+    ];
 
     private readonly ObservableCollection<IListEntry> _items = [];
     private readonly List<PsxFileEntry> _parentFiles = [];
@@ -350,15 +352,16 @@ public sealed partial class TextureTab : UserControl, IDisposable
                     string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath,
                     CreateSubDirsCheckbox.IsChecked == true, Core.Formats.Gbc.GbcTextureSourceCache.Get(entry.Source))
                 : entry.Format == TextureFileFormat.InfospaceImages
-                ? Core.Formats.Texture.InfospaceImageBank.GetOutputDirectory(_outputDir,
-                    string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath,
-                    CreateSubDirsCheckbox.IsChecked == true)
-                : Core.Formats.Texture.StandardImagePaths.GetOutputPath(_outputDir,
-                    string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath,
-                    CreateSubDirsCheckbox.IsChecked == true));
+                    ? Core.Formats.Texture.InfospaceImageBank.GetOutputDirectory(_outputDir,
+                        string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath,
+                        CreateSubDirsCheckbox.IsChecked == true)
+                    : Core.Formats.Texture.StandardImagePaths.GetOutputPath(_outputDir,
+                        string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath,
+                        CreateSubDirsCheckbox.IsChecked == true));
         if (imageOutputs.GroupBy(path => path, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
         {
-            MainWindow.Instance?.SetStatus("Image output names overlap. Enable Create Subdirectories or select a narrower input folder.");
+            MainWindow.Instance?.SetStatus(
+                "Image output names overlap. Enable Create Subdirectories or select a narrower input folder.");
             return;
         }
 
@@ -553,7 +556,7 @@ public sealed partial class TextureTab : UserControl, IDisposable
                 var (rgba, width, height) = result.Value;
                 TexturePreview.SetSource(BitmapHelper.CreateFromRgba(width, height, rgba));
                 PreviewInfoText.Text = $"{texture.PaletteType}\n{texture.NameDisplay}"
-                    + (texture.AnchorDisplay is { } anchor ? $"\n{anchor}" : "");
+                                       + (texture.AnchorDisplay is { } anchor ? $"\n{anchor}" : "");
             }
             else
             {

@@ -39,8 +39,10 @@ internal static class NextGenMeshTable
     ///     must not be manufactured from a nearby descriptor-shaped byte run.
     /// </summary>
     internal static bool TryFindExact(
-        byte[] data, int scene, out int table, out int count) =>
-        TryReadStated(data, scene, out table, out count);
+        byte[] data, int scene, out int table, out int count)
+    {
+        return TryReadStated(data, scene, out table, out count);
+    }
 
     private static bool TryReadStated(byte[] data, int scene, out int table, out int count)
     {
@@ -54,7 +56,7 @@ internal static class NextGenMeshTable
         if (declaredCount == 0 || declaredCount > 0xFFFF)
             return false;
 
-        var candidate = scene + (long)declaredOffset;
+        var candidate = scene + declaredOffset;
         var span = (long)declaredCount * SMeshRecordSize;
         if (candidate < scene || candidate + span > data.Length)
             return false;
@@ -132,7 +134,7 @@ internal static class NextGenMeshTable
         if (pointer == uint.MaxValue)
             return IsInlineMeshRecord(data, scene, record, vertexCount);
 
-        var descriptor = scene + (long)pointer;
+        var descriptor = scene + pointer;
         if (descriptor > int.MaxValue || !descriptors.Contains((int)descriptor))
             return false;
 
@@ -163,7 +165,7 @@ internal static class NextGenMeshTable
         if (byteSize % (uint)vertexCount != 0 || byteSize / (uint)vertexCount < 12)
             return false;
 
-        var start = scene + (long)block + BlockHeaderSize;
+        var start = scene + block + BlockHeaderSize;
         return start >= 0 && byteSize <= data.Length - start;
     }
 }

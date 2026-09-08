@@ -11,11 +11,10 @@ public sealed class BinaryReaderExtensionsTests
         bool containsEarlyNull)
     {
         byte[] bytes = containsEarlyNull ? [(byte)'A', 0] : [(byte)'A', (byte)'B'];
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         using var reader = new BinaryReader(stream);
 
-        var exception = Assert.Throws<EndOfStreamException>(
-            () => reader.ReadFixedString(3));
+        var exception = Assert.Throws<EndOfStreamException>(() => reader.ReadFixedString(3));
 
         Assert.Equal(
             "Expected 3 bytes for fixed-length string, but read 2.",
@@ -27,7 +26,7 @@ public sealed class BinaryReaderExtensionsTests
     public void ReadFixedString_ExactFieldWithNull_ConsumesFullFieldOnly()
     {
         byte[] bytes = [(byte)'A', 0, (byte)'X', (byte)'Y', 0x7F];
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         using var reader = new BinaryReader(stream);
 
         var value = reader.ReadFixedString(4);
@@ -40,7 +39,7 @@ public sealed class BinaryReaderExtensionsTests
     [Fact]
     public void ReadFixedString_ExactFieldWithoutNull_ReturnsWholeField()
     {
-        using var stream = new MemoryStream("ABCD"u8.ToArray(), writable: false);
+        using var stream = new MemoryStream("ABCD"u8.ToArray(), false);
         using var reader = new BinaryReader(stream);
 
         var value = reader.ReadFixedString(4);
@@ -52,7 +51,7 @@ public sealed class BinaryReaderExtensionsTests
     [Fact]
     public void ReadFixedString_ZeroLength_ReturnsEmptyWithoutConsumingInput()
     {
-        using var stream = new MemoryStream([(byte)'A'], writable: false);
+        using var stream = new MemoryStream([(byte)'A'], false);
         using var reader = new BinaryReader(stream);
 
         var value = reader.ReadFixedString(0);

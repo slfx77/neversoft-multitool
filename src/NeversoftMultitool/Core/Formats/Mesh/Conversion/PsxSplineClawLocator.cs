@@ -20,8 +20,8 @@ internal static class PsxSplineClawLocator
         FileSystemDiscoveries = new(StringComparer.OrdinalIgnoreCase);
 
     private static readonly ConditionalWeakTable<
-        ArchiveAssetBackend,
-        ConcurrentDictionary<string, Lazy<ResolvedClaw?>>>
+            ArchiveAssetBackend,
+            ConcurrentDictionary<string, Lazy<ResolvedClaw?>>>
         ArchiveDiscoveries = new();
 
     internal static ResolvedClaw? Locate(AssetSource characterSource)

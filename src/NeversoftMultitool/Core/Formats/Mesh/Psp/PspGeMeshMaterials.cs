@@ -11,13 +11,13 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
 {
     private const uint MaterialBase = 0x50535001;
     private const uint TextureBase = 0x50540001;
+    private readonly Dictionary<MaterialKey, uint> _materialByKey = [];
     private readonly uint?[] _registers = new uint?[256];
     private readonly Dictionary<TextureKey, PspGeMeshTexture> _textureByKey = [];
-    private readonly Dictionary<MaterialKey, uint> _materialByKey = [];
-    private bool _textureDirty = true;
-    private uint _textureChecksum;
-    private uint? _loadedPalettePointer;
     private int _loadedPaletteBytes;
+    private uint? _loadedPalettePointer;
+    private uint _textureChecksum;
+    private bool _textureDirty = true;
 
     public List<XbxMaterial> Materials { get; } = [];
     public List<PspGeMeshTexture> Textures { get; } = [];
@@ -45,6 +45,7 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             _loadedPalettePointer = pointer;
             _loadedPaletteBytes = bytes;
         }
+
         if (_registers[command] == argument)
             return;
         _registers[command] = argument;
@@ -69,9 +70,11 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
                     _textureByKey.Add(key, texture);
                     Textures.Add(texture);
                 }
+
                 _textureChecksum = texture.Checksum;
                 _textureDirty = false;
             }
+
             checksum = _textureChecksum;
         }
 
@@ -79,9 +82,9 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             _registers[0x1D], _registers[0x1E], _registers[0x21], _registers[0x22],
             _registers[0xC9], _registers[0xC6], _registers[0xC7], _registers[0xDB],
             _registers[0xDF], _registers[0xE0], _registers[0xE1],
-            MapMode: _registers[0xC0], MapLights: _registers[0xC1], CullMode: _registers[0x9B],
-            TextureMode: _registers[0xC2], LightingEnable: _registers[0x17],
-            MaterialSpecularColor: _registers[0x57], MaterialSpecularExponentRaw: _registers[0x5B]);
+            _registers[0xC0], _registers[0xC1], _registers[0x9B],
+            _registers[0xC2], _registers[0x17],
+            _registers[0x57], _registers[0x5B]);
         var materialKey = new MaterialKey(checksum, info);
         if (_materialByKey.TryGetValue(materialKey, out var materialChecksum))
             return materialChecksum;
@@ -90,16 +93,18 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
         var wrap = info.TextureWrap ?? 0;
         if ((wrap & 0xFFFEFE) != 0)
             throw new InvalidDataException($"PSP GE texture wrap 0x{wrap:X6} is unsupported");
-        XbxPass[] passes = checksum == 0 ? [] :
-        [
-            new XbxPass
-            {
-                TextureChecksum = checksum,
-                UAddressing = (wrap & 1) != 0 ? 3u : 0u,
-                VAddressing = (wrap & 0x100) != 0 ? 3u : 0u,
-                FilteringMode = info.TextureFilter ?? 0
-            }
-        ];
+        XbxPass[] passes = checksum == 0
+            ? []
+            :
+            [
+                new XbxPass
+                {
+                    TextureChecksum = checksum,
+                    UAddressing = (wrap & 1) != 0 ? 3u : 0u,
+                    VAddressing = (wrap & 0x100) != 0 ? 3u : 0u,
+                    FilteringMode = info.TextureFilter ?? 0
+                }
+            ];
         Materials.Add(new XbxMaterial
         {
             Checksum = materialChecksum,
@@ -130,7 +135,7 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             throw new InvalidDataException($"PSP GE embedded CLUT mode 0x{clutMode:X6} is unsupported");
 
         var palettePointer = _loadedPalettePointer
-            ?? throw new InvalidDataException("PSP GE texture-enabled draw has no loaded palette");
+                             ?? throw new InvalidDataException("PSP GE texture-enabled draw has no loaded palette");
         var paletteBytes = _loadedPaletteBytes;
         CheckRange(palettePointer, paletteBytes, blobLength, "palette");
         var mipCount = checked((int)(mode >> 16) + 1);
@@ -160,6 +165,7 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             else if (widthExponent != Math.Max(0, baseWidthExponent - mip)
                      || heightExponent != Math.Max(0, baseHeightExponent - mip))
                 throw new InvalidDataException("PSP GE embedded mip dimensions do not descend from mip zero");
+
             var width = 1 << widthExponent;
             var height = 1 << heightExponent;
             if (bufferWidth < width)
@@ -173,6 +179,7 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             CheckRange(pointer, encodedBytes, blobLength, $"mip {mip}");
             levels[mip] = new TextureLevel(pointer, width, height, rowBytes, encodedBytes);
         }
+
         return new TextureKey((int)format, palettePointer, paletteBytes, levels);
     }
 
@@ -187,7 +194,7 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
         for (var mip = 0; mip < key.Levels.Length; mip++)
         {
             var level = key.Levels[mip];
-            byte[]? rgba = buildPixels ? new byte[checked(level.Width * level.Height * 4)] : null;
+            var rgba = buildPixels ? new byte[checked(level.Width * level.Height * 4)] : null;
             var packed = blob.Slice(checked((int)level.Pointer), level.EncodedBytes);
             for (var y = 0; y < level.Height; y++)
             for (var x = 0; x < level.Width; x++)
@@ -200,27 +207,38 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
                 if (rgba != null)
                     palette.Slice(index * 4, 4).CopyTo(rgba.AsSpan((y * level.Width + x) * 4, 4));
             }
+
             mipLevels[mip] = new PspGeMeshTextureMip(level.Width, level.Height, rgba);
         }
+
         return new PspGeMeshTexture(checksum, key.Format, mipLevels);
     }
 
-    private uint Required(int command) => _registers[command]
-        ?? throw new InvalidDataException($"PSP GE texture-enabled draw has no register {command:X2}");
+    private uint Required(int command)
+    {
+        return _registers[command]
+               ?? throw new InvalidDataException($"PSP GE texture-enabled draw has no register {command:X2}");
+    }
 
     private static void CheckRange(uint pointer, int size, int length, string name)
     {
         if ((pointer & 15) != 0 || (ulong)pointer + (uint)size > (ulong)length)
-            throw new InvalidDataException($"PSP GE embedded {name} is outside/aligned incorrectly in its texture blob");
+            throw new InvalidDataException(
+                $"PSP GE embedded {name} is outside/aligned incorrectly in its texture blob");
     }
 
     private readonly record struct MaterialKey(uint TextureChecksum, PspGeMaterialInfo State);
+
     private readonly record struct TextureLevel(uint Pointer, int Width, int Height, int RowBytes, int EncodedBytes);
+
     private sealed record TextureKey(int Format, uint PalettePointer, int PaletteBytes, TextureLevel[] Levels)
     {
-        public bool Equals(TextureKey? other) => other != null && Format == other.Format
-            && PalettePointer == other.PalettePointer && PaletteBytes == other.PaletteBytes
-            && Levels.AsSpan().SequenceEqual(other.Levels);
+        public bool Equals(TextureKey? other)
+        {
+            return other != null && Format == other.Format
+                                 && PalettePointer == other.PalettePointer && PaletteBytes == other.PaletteBytes
+                                 && Levels.AsSpan().SequenceEqual(other.Levels);
+        }
 
         public override int GetHashCode()
         {

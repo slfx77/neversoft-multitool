@@ -35,6 +35,7 @@ public sealed class SourceSafeOutputSnapshotTests
                 temporary => File.WriteAllText(temporary, "exported content"));
             Assert.Equal("exported content", File.ReadAllText(output));
         }
+
         Assert.Equal(1, enumerationCount);
 
         IEnumerable<string> EnumerateSources()
@@ -76,12 +77,15 @@ public sealed class SourceSafeOutputSnapshotTests
                 Directory.CreateSymbolicLink(directoryAlias, fixture.Root);
                 File.CreateSymbolicLink(fileAlias, source);
             }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
+            catch (Exception ex) when
+                (ex is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
             {
                 Assert.Skip("Symbolic-link creation is unavailable: " + ex.Message);
             }
+
             var sources = SourceSafeOutputFile.PrepareSources([source]);
-            Assert.Throws<InvalidDataException>(() => sources.RejectAliases(Path.Combine(directoryAlias, "source.bin")));
+            Assert.Throws<InvalidDataException>(() =>
+                sources.RejectAliases(Path.Combine(directoryAlias, "source.bin")));
             Assert.Throws<InvalidDataException>(() => sources.RejectAliases(fileAlias));
             Assert.Equal("protected source", File.ReadAllText(source));
         }
@@ -94,14 +98,24 @@ public sealed class SourceSafeOutputSnapshotTests
 
     private sealed class Fixture : IDisposable
     {
-        internal string Root { get; } = Path.Combine(Path.GetTempPath(), "NsMultitool_SourceSnapshot_" + Guid.NewGuid().ToString("N"));
-        internal Fixture() => Directory.CreateDirectory(Root);
+        internal Fixture()
+        {
+            Directory.CreateDirectory(Root);
+        }
+
+        internal string Root { get; } =
+            Path.Combine(Path.GetTempPath(), "NsMultitool_SourceSnapshot_" + Guid.NewGuid().ToString("N"));
+
+        public void Dispose()
+        {
+            Directory.Delete(Root, true);
+        }
+
         internal string File(string name, string content)
         {
             var path = Path.Combine(Root, name);
             System.IO.File.WriteAllText(path, content);
             return path;
         }
-        public void Dispose() => Directory.Delete(Root, true);
     }
 }

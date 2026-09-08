@@ -2,7 +2,6 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -10,10 +9,16 @@ public sealed class DhjSceneCommandTests(TestPaths paths) : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "dhj-scene-" + Guid.NewGuid().ToString("N"));
 
+    public void Dispose()
+    {
+        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+    }
+
     [Fact]
     public void UnrecognizedProfileAndCancellationCreateNoOutputs()
     {
-        var input = Path.Combine(_root, "source"); Directory.CreateDirectory(input);
+        var input = Path.Combine(_root, "source");
+        Directory.CreateDirectory(input);
         File.WriteAllBytes(Path.Combine(input, "bi.class"), [0]);
         var output = Path.Combine(_root, "output");
         Assert.Equal(1, DhjSceneCommand.Execute(input, output));
@@ -24,7 +29,8 @@ public sealed class DhjSceneCommandTests(TestPaths paths) : IDisposable
     [CorpusFact]
     public void KnownSourceProfileExportsBodySkyAndFullReflectionFreeMetadata()
     {
-        var input = Prepare(); var output = Path.Combine(_root, "output");
+        var input = Prepare();
+        var output = Path.Combine(_root, "output");
         Assert.Equal(0, DhjSceneCommand.Execute(input, output));
         Assert.True(File.Exists(Path.Combine(output, "sample", "scene.glb")));
         Assert.True(File.Exists(Path.Combine(output, "sample", "sky.glb")));
@@ -43,7 +49,8 @@ public sealed class DhjSceneCommandTests(TestPaths paths) : IDisposable
     public void AdjacentOriginalOutputAliasAndMalformedLaterTrackRejectWholePlan()
     {
         var input = Prepare();
-        var original = Path.Combine(input, "sample", "scene.json"); Directory.CreateDirectory(Path.GetDirectoryName(original)!);
+        var original = Path.Combine(input, "sample", "scene.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(original)!);
         File.WriteAllText(original, "original source");
         Assert.Equal(1, DhjSceneCommand.Execute(input, input));
         Assert.False(File.Exists(Path.Combine(input, "sample", "scene.glb")));
@@ -58,20 +65,27 @@ public sealed class DhjSceneCommandTests(TestPaths paths) : IDisposable
     private string Prepare()
     {
         const string package = "1e3351f3dbe14b5def750b977a2b6df78b2a114b1ace68cf976dc82994ee4c04";
-        var path = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants", package, "original.jar");
+        var path = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants",
+            package, "original.jar");
         Assert.SkipWhen(!File.Exists(path), "Imported Downhill Jam source-profile classes unavailable.");
         Assert.Equal(package, Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path))));
-        var input = Path.Combine(_root, "source"); Directory.CreateDirectory(input);
+        var input = Path.Combine(_root, "source");
+        Directory.CreateDirectory(input);
         using var archive = ZipFile.OpenRead(path);
         foreach (var member in DhjSceneFixture.ProfileMembers)
         {
-            using var source = archive.GetEntry(member)!.Open(); using var target = File.Create(Path.Combine(input, member)); source.CopyTo(target);
+            using var source = archive.GetEntry(member)!.Open();
+            using var target = File.Create(Path.Combine(input, member));
+            source.CopyTo(target);
         }
+
         foreach (var pair in DhjSceneFixture.Resources())
         {
-            var file = Path.Combine(input, pair.Key); Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllBytes(file, pair.Value);
+            var file = Path.Combine(input, pair.Key);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, pair.Value);
         }
+
         return input;
     }
-    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 }

@@ -3,14 +3,6 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats;
 
-internal enum ScriptOutputKind
-{
-    Qb,
-    Trg
-}
-
-internal readonly record struct ScriptOutputPathInput(string SourcePath, ScriptOutputKind Kind);
-
 /// <summary>
 ///     Assigns one flat output filename to each script in a batch without allowing
 ///     platform-suffixed inputs to overwrite one another.

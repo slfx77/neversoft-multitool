@@ -6,7 +6,6 @@ using NeversoftMultitool.Core.Formats.Mesh.Ddm;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Trg;
 using NeversoftMultitool.Core.QbKey;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -249,15 +248,18 @@ public sealed class DdmSkyCompositionTests(TestPaths paths)
             node.Commands?.Any(static command => command.Opcode == 0xAB) == true).Position!;
         var expectedAnchor = new Vector3(-anchor.RawX, -anchor.RawY, anchor.RawZ);
         Assert.All(document.Nodes.Where(static node =>
-            node.Name.StartsWith("sky__", StringComparison.Ordinal)),
+                node.Name.StartsWith("sky__", StringComparison.Ordinal)),
             node => Assert.Equal(expectedAnchor, node.Transform.Translation));
     }
 
-    private static TrgCommand Background(uint checksum) => new()
+    private static TrgCommand Background(uint checksum)
     {
-        Opcode = 0xAB,
-        Args = ["0x" + checksum.ToString("X8", CultureInfo.InvariantCulture)]
-    };
+        return new TrgCommand
+        {
+            Opcode = 0xAB,
+            Args = ["0x" + checksum.ToString("X8", CultureInfo.InvariantCulture)]
+        };
+    }
 
     private static DdmObject CreateTriangle(string name)
     {

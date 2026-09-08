@@ -45,7 +45,6 @@ internal static class PsxGeometryHelpers
     }
 
 
-
     internal static (Vector4 C0, Vector4 C1, Vector4 C2, Vector4 C3) ComputePsxFaceColors(
         ushort version,
         PsxFace face,
@@ -122,7 +121,6 @@ internal static class PsxGeometryHelpers
     ///     NORMAL with the RGB register pinned to white, so the result is the
     ///     light alone and the authored colour is not an input at all (see
     ///     <see cref="PsxEngineLight" /> for the disassembly this rests on).
-    ///
     ///     The engine shades per NORMAL, not per vertex; a face's corner normal
     ///     is resolved the same way the exporter resolves the exported NORMAL,
     ///     so the baked colour and the shipped geometry agree.

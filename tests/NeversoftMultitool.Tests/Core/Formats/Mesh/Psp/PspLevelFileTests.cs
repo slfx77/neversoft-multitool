@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Security.Cryptography;
+using System.Text;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
@@ -15,10 +16,13 @@ public sealed class PspLevelFileTests(TestPaths paths)
 {
     private const string RemixBuild =
         "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
+
     private const string Project8FinalBuild =
         "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
+
     private const string Project8Rev1Build =
         "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
+
     private const string Thug2WindowsBuild =
         "Tony Hawks Underground 2 (2004-10-4, Windows - Final)";
 
@@ -87,7 +91,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
             Assert.Equal(ModelAlphaMode.Blend, Assert.Single(document.Materials).AlphaMode);
             var (glb, triangles) = new GltfModelExporter().BuildGlbBytes(document);
             Assert.Equal(2, triangles);
-            Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(glb, 0, 4));
+            Assert.Equal("glTF", Encoding.ASCII.GetString(glb, 0, 4));
         }
         finally
         {
@@ -306,7 +310,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
                 metadata => metadata is PsxSkyRenderMetadata));
         var (glb, triangles) = new GltfModelExporter().BuildGlbBytes(document);
         Assert.Equal(document.TriangleCount, triangles);
-        Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(glb, 0, 4));
+        Assert.Equal("glTF", Encoding.ASCII.GetString(glb, 0, 4));
         Assert.True(glb.Length > 20_000);
     }
 
@@ -328,7 +332,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
             Assert.NotEmpty(world.Textures);
             var (worldGlb, worldTriangles) = new GltfModelExporter().BuildGlbBytes(world);
             Assert.Equal(7_349, worldTriangles);
-            Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(worldGlb, 0, 4));
+            Assert.Equal("glTF", Encoding.ASCII.GetString(worldGlb, 0, 4));
         }
 
         var skyPath = Path.Combine(paths.SampleBuildsDir!, Project8FinalBuild,
@@ -343,7 +347,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
                 metadata => metadata is PsxSkyRenderMetadata));
         var (skyGlb, skyTriangles) = new GltfModelExporter().BuildGlbBytes(sky);
         Assert.Equal(96, skyTriangles);
-        Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(skyGlb, 0, 4));
+        Assert.Equal("glTF", Encoding.ASCII.GetString(skyGlb, 0, 4));
     }
 
     private string[] FindLevelFiles(string build)
@@ -458,8 +462,9 @@ public sealed class PspLevelFileTests(TestPaths paths)
             data[texture + i * 4 + 2] = (byte)(i + 2);
             data[texture + i * 4 + 3] = 255;
         }
+
         for (var i = 0; i < 128; i++)
-            data[texture + 64 + i] = (byte)(((i * 2 + 1) & 0xF) << 4 | (i * 2 & 0xF));
+            data[texture + 64 + i] = (byte)((((i * 2 + 1) & 0xF) << 4) | ((i * 2) & 0xF));
 
         var vertices = texture + textureBlobBytes + 16;
         WriteFixedVertex(data, vertices, 16384, 8192, 0, 0, 0);
@@ -538,7 +543,10 @@ public sealed class PspLevelFileTests(TestPaths paths)
                + checked((int)ReadU32(data, 0x10));
     }
 
-    private static int GetTextureCommandOffset(byte[] data) => GetVertexReturnOffset(data) + 4;
+    private static int GetTextureCommandOffset(byte[] data)
+    {
+        return GetVertexReturnOffset(data) + 4;
+    }
 
     private static int GetPrimitiveStreamOffset(byte[] data)
     {
@@ -554,7 +562,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
 
     private static void WriteCommand(byte[] data, int offset, int index, byte command, uint argument)
     {
-        WriteU32(data, offset + index * 4, (uint)command << 24 | argument & 0x00FFFFFF);
+        WriteU32(data, offset + index * 4, ((uint)command << 24) | (argument & 0x00FFFFFF));
     }
 
     private static void WriteU16(byte[] data, int offset, int value)

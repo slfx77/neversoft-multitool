@@ -9,8 +9,10 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 public sealed class GbcLevel2dSource : ILevel2dSource
 {
     public const string EntrySuffix = ".lvl.gbc";
+
     private static readonly IReadOnlyList<Level2dLayer> AvailableLayers =
         Array.AsReadOnly(new[] { Level2dLayer.Art, Level2dLayer.CollisionDiagnostic });
+
     private static readonly IReadOnlyList<Level2dLayer> ArtOnly = Array.AsReadOnly(new[] { Level2dLayer.Art });
     private readonly Func<CancellationToken, Image<Rgba32>> _renderBackground;
     private readonly Func<CancellationToken, Image<Rgba32>>? _renderDiagnostic;
@@ -22,7 +24,8 @@ public sealed class GbcLevel2dSource : ILevel2dSource
         LevelIndex = levelIndex;
         DisplayName = name;
         var stem = new string(name.Select(value => char.IsAsciiLetterOrDigit(value)
-            ? char.ToLowerInvariant(value) : '_').ToArray()).Trim('_');
+            ? char.ToLowerInvariant(value)
+            : '_').ToArray()).Trim('_');
         EntryName = $"level_{levelIndex:D2}_{stem}{EntrySuffix}";
         Width = width;
         Height = height;
@@ -33,19 +36,34 @@ public sealed class GbcLevel2dSource : ILevel2dSource
     }
 
     public int LevelIndex { get; }
-    public string DisplayName { get; }
     public string EntryName { get; }
     public int Width { get; }
     public int Height { get; }
     public string TitleLabel { get; }
     public string RomSha256 { get; }
+    public string DisplayName { get; }
     public IReadOnlyList<Level2dLayer> Layers => _renderDiagnostic == null ? ArtOnly : AvailableLayers;
 
-    /// <summary>A name hint for synthetic rows; LoadLevels separately proves cartridge identity.</summary>
-    public static bool Supports(string fileName) => fileName.EndsWith(EntrySuffix, StringComparison.OrdinalIgnoreCase);
+    public Level2dRender? Render(Level2dLayer layer)
+    {
+        using var image = RenderImage(layer, CancellationToken.None);
+        if (image == null) return null;
+        var rgba = new byte[checked(image.Width * image.Height * 4)];
+        image.CopyPixelDataTo(rgba);
+        return new Level2dRender(image.Width, image.Height, rgba);
+    }
 
-    public static bool IsSupported(ReadOnlySpan<byte> rom) =>
-        GbcThps1LevelCatalog.IsSupported(rom) || GbcThps2LevelCatalog.IsSupported(rom) || GbcThps3LevelCatalog.IsSupported(rom);
+    /// <summary>A name hint for synthetic rows; LoadLevels separately proves cartridge identity.</summary>
+    public static bool Supports(string fileName)
+    {
+        return fileName.EndsWith(EntrySuffix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsSupported(ReadOnlySpan<byte> rom)
+    {
+        return GbcThps1LevelCatalog.IsSupported(rom) || GbcThps2LevelCatalog.IsSupported(rom) ||
+               GbcThps3LevelCatalog.IsSupported(rom);
+    }
 
     /// <summary>All rows share one immutable cartridge catalog, never a mutable live emulator state.</summary>
     public static IReadOnlyList<GbcLevel2dSource> LoadLevels(ReadOnlySpan<byte> rom,
@@ -59,6 +77,7 @@ public sealed class GbcLevel2dSource : ILevel2dSource
                 level.PixelWidth, level.PixelHeight, "THPS1", thps1.RomSha256,
                 cancellation => thps1.RenderBackground(level.Index, cancellation))).ToArray());
         }
+
         if (GbcThps2LevelCatalog.IsSupported(rom))
         {
             var thps2 = GbcThps2LevelCatalog.Load(rom, token);
@@ -66,20 +85,12 @@ public sealed class GbcLevel2dSource : ILevel2dSource
                 level.PixelWidth, level.PixelHeight, "THPS2", thps2.RomSha256,
                 cancellation => thps2.RenderBackground(level.Index, cancellation))).ToArray());
         }
+
         var catalog = GbcThps3LevelCatalog.Load(rom, token);
         return Array.AsReadOnly(catalog.Levels.Select(level => new GbcLevel2dSource(level.Index, level.Name,
             level.PixelWidth, level.PixelHeight, "THPS3", catalog.RomSha256,
             cancellation => catalog.RenderBackground(level.Index, cancellation),
             cancellation => catalog.RenderCollisionDiagnostic(level.Index, cancellation))).ToArray());
-    }
-
-    public Level2dRender? Render(Level2dLayer layer)
-    {
-        using var image = RenderImage(layer, CancellationToken.None);
-        if (image == null) return null;
-        var rgba = new byte[checked(image.Width * image.Height * 4)];
-        image.CopyPixelDataTo(rgba);
-        return new(image.Width, image.Height, rgba);
     }
 
     /// <summary>Publish one native-resolution layer after protecting the cartridge or enclosing archive.</summary>
@@ -90,7 +101,8 @@ public sealed class GbcLevel2dSource : ILevel2dSource
         var sources = TransactionalOutputFile.PrepareSources(protectedSources, token);
         sources.RejectAliases(target);
         using var image = RenderImage(layer, token)
-            ?? throw new ArgumentException("This GBC level does not provide the requested layer", nameof(layer));
+                          ?? throw new ArgumentException("This GBC level does not provide the requested layer",
+                              nameof(layer));
         using var stream = new MemoryStream();
         image.SaveAsPng(stream);
         if (stream.Length > 32 * 1024 * 1024)
@@ -100,10 +112,13 @@ public sealed class GbcLevel2dSource : ILevel2dSource
             temporary => File.WriteAllBytes(temporary, encoded), token);
     }
 
-    private Image<Rgba32>? RenderImage(Level2dLayer layer, CancellationToken token) => layer switch
+    private Image<Rgba32>? RenderImage(Level2dLayer layer, CancellationToken token)
     {
-        Level2dLayer.Art => _renderBackground(token),
-        Level2dLayer.CollisionDiagnostic => _renderDiagnostic?.Invoke(token),
-        _ => null
-    };
+        return layer switch
+        {
+            Level2dLayer.Art => _renderBackground(token),
+            Level2dLayer.CollisionDiagnostic => _renderDiagnostic?.Invoke(token),
+            _ => null
+        };
+    }
 }

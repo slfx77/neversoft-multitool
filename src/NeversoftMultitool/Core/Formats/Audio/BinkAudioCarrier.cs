@@ -2,20 +2,6 @@ using System.Buffers.Binary;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-internal enum BinkAudioCarrierProfile
-{
-    Thps4Dee,
-    Thps4Smo
-}
-
-internal sealed record BinkAudioCarrierInfo(
-    int SampleRate,
-    int Channels,
-    uint FrameCount,
-    double DurationSeconds,
-    uint LargestFrameSize,
-    uint MaximumDecodedAudioSize);
-
 /// <summary>
 ///     Parser for the two measured THPS4-PC audio-only Bink dialects. The
 ///     exact 4x4/15 fps/one-track layout prevents ordinary Bink movies from

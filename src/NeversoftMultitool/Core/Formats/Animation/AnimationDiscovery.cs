@@ -1,6 +1,6 @@
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
-using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
@@ -170,9 +170,11 @@ internal static class AnimationDiscovery
     ///     being selectable in directory mode but retaining a stray platform
     ///     extension in its output name (or vice versa).
     /// </summary>
-    internal static string? GetSkaSuffix(string path) =>
-        SkaSuffixes.FirstOrDefault(suffix =>
+    internal static string? GetSkaSuffix(string path)
+    {
+        return SkaSuffixes.FirstOrDefault(suffix =>
             path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+    }
 
     public static bool IsPsxAnimationBankFileName(string path)
     {

@@ -138,6 +138,7 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
                     Assert.False(PspGeMeshFile.ContainsMagic(bytes));
                     continue;
                 }
+
                 Assert.NotNull(mesh);
                 accepted++;
                 vertices += mesh.Summary.VertexCount;
@@ -179,9 +180,11 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
                     parsedSpecular[parsedPair] = parsedSpecular.GetValueOrDefault(parsedPair) + 1;
                     draws++;
                 }
+
                 Assert.Equal(parsedDraws.Length, drawIndex);
             }
         }
+
         Assert.Equal(9509, accepted);
         Assert.Equal(543, rejected);
         Assert.Equal(6894277L, vertices);
@@ -199,8 +202,11 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
         Assert.Equal(9492L, rawSpecular.Where(pair => pair.Key.Exponent != 0).Sum(pair => pair.Value));
     }
 
-    private static bool IsCandidate(string path) => new[] { ".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl" }
-        .Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+    private static bool IsCandidate(string path)
+    {
+        return new[] { ".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl" }
+            .Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+    }
 
     private static byte[] Build(params uint[][] beforeDraws)
     {
@@ -211,6 +217,7 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
             commands.Add(Command(4, 0x30003));
             commands.Add(Command(0xFF, 0));
         }
+
         commands.Add(Command(0x0B, 0));
         const int dl = 0x60;
         var vb = dl + commands.Count * 4;
@@ -231,11 +238,22 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
             BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(offset + 6), vertex == 1 ? (short)16 : (short)0);
             BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(offset + 10), vertex == 2 ? (short)16 : (short)0);
         }
+
         return bytes;
     }
 
-    private static uint Command(int opcode, uint argument) => checked((uint)opcode << 24) | argument;
-    private static uint ReadU32(byte[] bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
-    private static void WriteU32(byte[] bytes, int offset, uint value) =>
+    private static uint Command(int opcode, uint argument)
+    {
+        return checked((uint)opcode << 24) | argument;
+    }
+
+    private static uint ReadU32(byte[] bytes, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
+    }
+
+    private static void WriteU32(byte[] bytes, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
+    }
 }

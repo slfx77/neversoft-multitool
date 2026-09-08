@@ -6,8 +6,8 @@ using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
-using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -24,6 +24,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static partial class CollisionOverlayResolver
 {
     private const uint PakCollisionTypeHash = 0x72A6D78C; // QbKey(".col")
+
+    private static StringComparison PathComparison => OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase
+        : StringComparison.Ordinal;
 
     /// <summary>
     ///     Returns true when an inline collision payload is structurally usable
@@ -229,11 +233,11 @@ internal static partial class CollisionOverlayResolver
             CollisionGeometryWriter.PopulateCollision(
                 document,
                 scene,
-                asOverlay: true,
-                positionScale: sourceKind == ModelSourceKind.XbxScene
+                true,
+                sourceKind == ModelSourceKind.XbxScene
                     ? xbxCoordinateScale
                     : 1f,
-                cancellationToken: cancellationToken);
+                cancellationToken);
             var added = CountDocumentTriangles(document) - before;
             if (added <= 0)
             {
@@ -253,12 +257,12 @@ internal static partial class CollisionOverlayResolver
             throw;
         }
         catch (Exception ex) when (ex is InvalidDataException
-                                   or IOException
-                                   or UnauthorizedAccessException
-                                   or OverflowException
-                                   or ArgumentException
-                                   or IndexOutOfRangeException
-                                   or NotSupportedException)
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or OverflowException
+                                       or ArgumentException
+                                       or IndexOutOfRangeException
+                                       or NotSupportedException)
         {
             // Optional composition must never make an otherwise readable level
             // fail. The standalone COL route remains available for diagnostics.
@@ -325,7 +329,7 @@ internal static partial class CollisionOverlayResolver
             CollisionGeometryWriter.PopulateCollision(
                 document,
                 collision,
-                asOverlay: true,
+                true,
                 cancellationToken: cancellationToken);
             var added = CountDocumentTriangles(document) - before;
             if (added <= 0)
@@ -618,9 +622,9 @@ internal static partial class CollisionOverlayResolver
             CollisionGeometryWriter.PopulateCollision(
                 document,
                 collision,
-                asOverlay: true,
-                positionScale: positionScale,
-                cancellationToken: cancellationToken);
+                true,
+                positionScale,
+                cancellationToken);
             var added = CountDocumentTriangles(document) - before;
             if (added <= 0)
             {
@@ -860,7 +864,7 @@ internal static partial class CollisionOverlayResolver
             CollisionGeometryWriter.PopulateCollision(
                 document,
                 collision,
-                asOverlay: true,
+                true,
                 cancellationToken: cancellationToken);
             var added = CountDocumentTriangles(document) - before;
             if (added <= 0)
@@ -1125,9 +1129,9 @@ internal static partial class CollisionOverlayResolver
             CollisionGeometryWriter.PopulateCollision(
                 document,
                 collision,
-                asOverlay: true,
-                positionScale: positionScale,
-                cancellationToken: cancellationToken);
+                true,
+                positionScale,
+                cancellationToken);
             var added = CountDocumentTriangles(document) - before;
             if (added <= 0)
             {
@@ -1341,7 +1345,7 @@ internal static partial class CollisionOverlayResolver
             }
 
             var typedEntries = PakArchive.GetTypedEntries(
-                packageData, hasPab: false, sourceName: packageName);
+                packageData, false, packageName);
             cancellationToken.ThrowIfCancellationRequested();
             using var fileSystem = ArchiveFileSystem.TryOpen(
                 packageData, packageName, packageName);
@@ -1372,9 +1376,9 @@ internal static partial class CollisionOverlayResolver
                     || !HasExactLittleEndianCollisionLayout(
                         data,
                         parsed,
-                        expectedVersion: 10,
-                        allowSupersectorBlock: true,
-                        cancellationToken: cancellationToken))
+                        10,
+                        true,
+                        cancellationToken))
                     return false;
 
                 if (HasRenderableTriangle(parsed, cancellationToken))
@@ -1428,24 +1432,28 @@ internal static partial class CollisionOverlayResolver
     internal static bool HasExactThugPs2V9CollisionLayout(
         ReadOnlySpan<byte> data,
         ColScene scene,
-        CancellationToken cancellationToken = default) =>
-        HasExactLittleEndianCollisionLayout(
+        CancellationToken cancellationToken = default)
+    {
+        return HasExactLittleEndianCollisionLayout(
             data,
             scene,
-            expectedVersion: 9,
-            allowSupersectorBlock: false,
-            cancellationToken: cancellationToken);
+            9,
+            false,
+            cancellationToken);
+    }
 
     internal static bool HasExactV10CollisionLayout(
         ReadOnlySpan<byte> data,
         ColScene scene,
-        CancellationToken cancellationToken = default) =>
-        HasExactLittleEndianCollisionLayout(
+        CancellationToken cancellationToken = default)
+    {
+        return HasExactLittleEndianCollisionLayout(
             data,
             scene,
-            expectedVersion: 10,
-            allowSupersectorBlock: false,
-            cancellationToken: cancellationToken);
+            10,
+            false,
+            cancellationToken);
+    }
 
     private static bool HasExactLittleEndianCollisionLayout(
         ReadOnlySpan<byte> data,
@@ -1512,7 +1520,7 @@ internal static partial class CollisionOverlayResolver
                         + (long)declaredSmallFaces * smallFaceSize;
         if (requireExactPoolPartition)
         {
-            var objectHeaderEnd = (long)objectBase + (long)declaredObjects * objectSize;
+            var objectHeaderEnd = objectBase + (long)declaredObjects * objectSize;
             var vertexBase = Align16(objectHeaderEnd);
             var intensityBase = vertexBase + vertexBytes;
             var faceBase = Align4(intensityBase + declaredVertices);
@@ -1543,8 +1551,8 @@ internal static partial class CollisionOverlayResolver
             var smallFaces = data[objectOffset + 10];
             var smallVertices = data[objectOffset + 11];
             if (smallFaces > 1 || smallVertices > 1
-                || vertexCount != scene.Objects[index].Vertices.Length
-                || faceCount != scene.Objects[index].Faces.Length)
+                               || vertexCount != scene.Objects[index].Vertices.Length
+                               || faceCount != scene.Objects[index].Faces.Length)
             {
                 return false;
             }
@@ -1563,7 +1571,7 @@ internal static partial class CollisionOverlayResolver
                     var vertexStride = smallVertices == 0
                         ? floatVertexSize
                         : fixedVertexSize;
-                    var vertexEnd = (long)firstVertexOffset
+                    var vertexEnd = firstVertexOffset
                                     + (long)vertexCount * vertexStride;
                     if (firstVertexOffset < 0
                         || firstVertexOffset % vertexStride != 0
@@ -1585,7 +1593,7 @@ internal static partial class CollisionOverlayResolver
                 if (faceCount != 0)
                 {
                     var faceStride = smallFaces == 0 ? largeFaceSize : smallFaceSize;
-                    var faceEnd = (long)firstFaceOffset + (long)faceCount * faceStride;
+                    var faceEnd = firstFaceOffset + (long)faceCount * faceStride;
                     if (firstFaceOffset < 0
                         || (firstFaceOffset & 1) != 0
                         || faceEnd > faceBytes)
@@ -1626,9 +1634,9 @@ internal static partial class CollisionOverlayResolver
             {
                 if ((faceOrdinal++ & 0xFFF) == 0)
                     cancellationToken.ThrowIfCancellationRequested();
-                if ((uint)face.V0 >= (uint)vertexCount
-                    || (uint)face.V1 >= (uint)vertexCount
-                    || (uint)face.V2 >= (uint)vertexCount)
+                if ((uint)face.V0 >= vertexCount
+                    || (uint)face.V1 >= vertexCount
+                    || (uint)face.V2 >= vertexCount)
                 {
                     return false;
                 }
@@ -1641,9 +1649,9 @@ internal static partial class CollisionOverlayResolver
                && actualLargeFaces == declaredLargeFaces
                && actualSmallFaces == declaredSmallFaces
                && (!requireExactPoolPartition
-                   || FormsExactPartition(vertexRanges!, vertexBytes)
-                   && FormsExactPartition(intensityRanges!, declaredVertices)
-                   && FormsExactPartition(faceRanges!, faceBytes));
+                   || (FormsExactPartition(vertexRanges!, vertexBytes)
+                       && FormsExactPartition(intensityRanges!, declaredVertices)
+                       && FormsExactPartition(faceRanges!, faceBytes)));
     }
 
     private static bool FormsExactPartition(
@@ -1662,9 +1670,15 @@ internal static partial class CollisionOverlayResolver
         return cursor == expectedLength;
     }
 
-    private static long Align16(long value) => (value + 15) & ~15L;
+    private static long Align16(long value)
+    {
+        return (value + 15) & ~15L;
+    }
 
-    private static long Align4(long value) => (value + 3) & ~3L;
+    private static long Align4(long value)
+    {
+        return (value + 3) & ~3L;
+    }
 
     private static bool TryGetSceneBounds(
         XbxScene.XbxScene scene,
@@ -1735,10 +1749,12 @@ internal static partial class CollisionOverlayResolver
         Vector3 leftMin,
         Vector3 leftMax,
         Vector3 rightMin,
-        Vector3 rightMax) =>
-        leftMin.X <= rightMax.X && leftMax.X >= rightMin.X
-        && leftMin.Y <= rightMax.Y && leftMax.Y >= rightMin.Y
-        && leftMin.Z <= rightMax.Z && leftMax.Z >= rightMin.Z;
+        Vector3 rightMax)
+    {
+        return leftMin.X <= rightMax.X && leftMax.X >= rightMin.X
+                                       && leftMin.Y <= rightMax.Y && leftMax.Y >= rightMin.Y
+                                       && leftMin.Z <= rightMax.Z && leftMax.Z >= rightMin.Z;
+    }
 
     private static bool PathsHaveSameDirectory(string left, string right)
     {
@@ -1748,10 +1764,6 @@ internal static partial class CollisionOverlayResolver
                && rightDirectory != null
                && string.Equals(leftDirectory, rightDirectory, PathComparison);
     }
-
-    private static StringComparison PathComparison => OperatingSystem.IsWindows()
-        ? StringComparison.OrdinalIgnoreCase
-        : StringComparison.Ordinal;
 
     private static bool HasSupportedInlinePsx(
         AssetSource source,
@@ -1973,8 +1985,8 @@ internal static partial class CollisionOverlayResolver
 
             document.NativeMetadata.Add(new CollisionOverlayRenderMetadata(
                 companionName,
-                ObjectCount: 1,
-                TriangleCount: added));
+                1,
+                added));
             document.NativeMetadata.Add(new NdsCollisionOverlayRenderMetadata(
                 collision.Version,
                 collision.Vertices.Count,
@@ -2048,6 +2060,7 @@ internal static partial class CollisionOverlayResolver
             if (string.Equals(pair.Value, levelName, StringComparison.Ordinal))
                 levelNameMatches++;
         }
+
         if (levelNameMatches != 1)
             return false;
 
@@ -2072,6 +2085,7 @@ internal static partial class CollisionOverlayResolver
                 matches.Add(entry);
             }
         }
+
         if (matches.Count != 1)
             return false;
 
@@ -2113,8 +2127,10 @@ internal static partial class CollisionOverlayResolver
         return separator >= 0 ? value[(separator + 1)..] : value;
     }
 
-    private static string NormalizeArchivePath(string value) =>
-        value.Replace('\\', '/').Trim('/');
+    private static string NormalizeArchivePath(string value)
+    {
+        return value.Replace('\\', '/').Trim('/');
+    }
 
     private static bool TryPopulateInlinePsx(
         ModelDocument document,
@@ -2243,8 +2259,9 @@ internal static partial class CollisionOverlayResolver
         }
     }
 
-    private static bool IsOptionalCollisionFailure(Exception exception) =>
-        exception is InvalidDataException
+    private static bool IsOptionalCollisionFailure(Exception exception)
+    {
+        return exception is InvalidDataException
             or IOException
             or UnauthorizedAccessException
             or OverflowException
@@ -2252,6 +2269,7 @@ internal static partial class CollisionOverlayResolver
             or IndexOutOfRangeException
             or KeyNotFoundException
             or NotSupportedException;
+    }
 
     private static bool TryPopulateNgc(
         ModelDocument document,
@@ -2283,8 +2301,8 @@ internal static partial class CollisionOverlayResolver
                 document,
                 collision,
                 binding,
-                asOverlay: true,
-                positionScale: positionScale);
+                true,
+                positionScale);
             if (added <= 0)
             {
                 mutation.Value.Restore(document);
@@ -2303,12 +2321,12 @@ internal static partial class CollisionOverlayResolver
             return true;
         }
         catch (Exception ex) when (ex is InvalidDataException
-                                   or IOException
-                                   or UnauthorizedAccessException
-                                   or OverflowException
-                                   or ArgumentException
-                                   or IndexOutOfRangeException
-                                   or NotSupportedException)
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or OverflowException
+                                       or ArgumentException
+                                       or IndexOutOfRangeException
+                                       or NotSupportedException)
         {
             mutation?.Restore(document);
             return false;
@@ -2335,7 +2353,7 @@ internal static partial class CollisionOverlayResolver
                 return false;
             }
 
-            var collision = PsxMeshFile.Parse(data, bakeColourPulses: false);
+            var collision = PsxMeshFile.Parse(data, false);
             if (collision is not { Version: 0x06, IsSuperModel: false })
                 return false;
 
@@ -2355,13 +2373,13 @@ internal static partial class CollisionOverlayResolver
             return true;
         }
         catch (Exception ex) when (ex is InvalidDataException
-                                   or IOException
-                                   or UnauthorizedAccessException
-                                   or OverflowException
-                                   or ArgumentException
-                                   or IndexOutOfRangeException
-                                   or KeyNotFoundException
-                                   or NotSupportedException)
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or OverflowException
+                                       or ArgumentException
+                                       or IndexOutOfRangeException
+                                       or KeyNotFoundException
+                                       or NotSupportedException)
         {
             mutation?.Restore(document);
             return false;
@@ -2401,9 +2419,9 @@ internal static partial class CollisionOverlayResolver
                 exists = CompanionExistsInSameOwner(source, candidate);
             }
             catch (Exception ex) when (ex is IOException
-                                       or UnauthorizedAccessException
-                                       or ArgumentException
-                                       or NotSupportedException)
+                                           or UnauthorizedAccessException
+                                           or ArgumentException
+                                           or NotSupportedException)
             {
                 return null;
             }
@@ -2440,9 +2458,9 @@ internal static partial class CollisionOverlayResolver
                    && CompanionExistsInSameOwner(source, stem + "_t.trg");
         }
         catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException)
         {
             return false;
         }
@@ -2473,7 +2491,7 @@ internal static partial class CollisionOverlayResolver
         return count == 1;
     }
 
-    private static string ArchiveDirectory(Archives.ArchiveEntry entry)
+    private static string ArchiveDirectory(ArchiveEntry entry)
     {
         if (!string.IsNullOrEmpty(entry.Directory))
             return entry.Directory.Replace('\\', '/').Trim('/');
@@ -2556,10 +2574,12 @@ internal static partial class CollisionOverlayResolver
         return [];
     }
 
-    private static bool IsDelimiterFreeSuffix(string fileName, string suffix) =>
-        fileName.Length > suffix.Length
-        && fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
-        && !fileName.EndsWith('.' + suffix, StringComparison.OrdinalIgnoreCase);
+    private static bool IsDelimiterFreeSuffix(string fileName, string suffix)
+    {
+        return fileName.Length > suffix.Length
+               && fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+               && !fileName.EndsWith('.' + suffix, StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool MatchesPlatformEncoding(string companionName, ReadOnlySpan<byte> data)
     {
@@ -2608,10 +2628,12 @@ internal static partial class CollisionOverlayResolver
         return false;
     }
 
-    private static int CountDocumentTriangles(ModelDocument document) =>
-        document.Meshes
+    private static int CountDocumentTriangles(ModelDocument document)
+    {
+        return document.Meshes
             .SelectMany(static mesh => mesh.Primitives)
             .Sum(static primitive => primitive.TriangleCount);
+    }
 
     private readonly record struct DocumentMutationSnapshot(
         int MaterialCount,
@@ -2622,8 +2644,9 @@ internal static partial class CollisionOverlayResolver
         int TriangleCount,
         int[] SceneRootCounts)
     {
-        public static DocumentMutationSnapshot Capture(ModelDocument document) =>
-            new(
+        public static DocumentMutationSnapshot Capture(ModelDocument document)
+        {
+            return new DocumentMutationSnapshot(
                 document.Materials.Count,
                 document.Meshes.Count,
                 document.Nodes.Count,
@@ -2631,6 +2654,7 @@ internal static partial class CollisionOverlayResolver
                 document.NativeMetadata.Count,
                 document.TriangleCount,
                 document.Scenes.Select(static scene => scene.RootNodeIndices.Count).ToArray());
+        }
 
         public void Restore(ModelDocument document)
         {
@@ -2652,18 +2676,3 @@ internal static partial class CollisionOverlayResolver
         }
     }
 }
-
-/// <summary>Records the exact collision source composed into a render document.</summary>
-public sealed record CollisionOverlayRenderMetadata(
-    string CompanionName,
-    int ObjectCount,
-    int TriangleCount)
-    : NativeRenderMetadata("collision-overlay");
-
-/// <summary>Preserves the DS collision world's exact source counts and version.</summary>
-public sealed record NdsCollisionOverlayRenderMetadata(
-    int Version,
-    int VertexCount,
-    int FaceCount,
-    int EdgeCount)
-    : NativeRenderMetadata("nds_collision_overlay");

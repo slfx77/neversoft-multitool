@@ -3,8 +3,6 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 
-using NeversoftMultitool.Tests.Helpers;
-
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
 /// <summary>
@@ -96,7 +94,6 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
     ///     A level's collision grid is a rectangle, but its authored art is not:
     ///     School II has a deep notch between its building wings. Cells the art
     ///     never draws used to emit as flat black slabs.
-    ///
     ///     "Undrawn" is pure black REACHABLE FROM THE CANVAS EDGE, never merely
     ///     pure black — the drawn art contains black pixels of its own, and
     ///     dropping cells over those would punch holes in real geometry.
@@ -176,7 +173,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
                 if (rawSaysWall == isWall)
                     continue;
                 if (rawSaysWall)
-                    gained++;   // playfield the raw word hid: staircases, benches
+                    gained++; // playfield the raw word hid: staircases, benches
                 else
                     rejected++; // kill wall the raw word let through
             }

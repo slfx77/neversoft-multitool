@@ -3,28 +3,6 @@ using System.Buffers.Binary;
 namespace NeversoftMultitool.Core.BinaryIO;
 
 /// <summary>
-///     The parsed <c>fmt </c>/<c>data</c> pair of a RIFF/WAVE container.
-/// </summary>
-/// <param name="FormatTag">wFormatTag: 1 = PCM, 0x0069 = Xbox ADPCM.</param>
-/// <param name="AvgBytesPerSec">
-///     nAvgBytesPerSec as stored. NOT trustworthy as a byte rate — THUG2 PC
-///     <c>.snd</c> files repurpose this field to carry the DECODED byte count.
-/// </param>
-/// <param name="SamplesPerBlock">
-///     wSamplesPerBlock, or 0 when the fmt chunk does not declare at least two extension bytes.
-/// </param>
-public readonly record struct RiffWaveInfo(
-    int FormatTag,
-    int Channels,
-    int SampleRate,
-    int AvgBytesPerSec,
-    int BlockAlign,
-    int BitsPerSample,
-    int SamplesPerBlock,
-    int DataOffset,
-    int DataLength);
-
-/// <summary>
 ///     Minimal RIFF/WAVE chunk walker, written against the real Neversoft corpus
 ///     rather than the spec, because the shipped files break the spec in two ways
 ///     that a naive reader trips over:
@@ -144,7 +122,7 @@ public static class RiffWaveReader
             var declaredLength = BinaryPrimitives.ReadUInt32LittleEndian(
                 buffer.AsSpan(info.DataOffset - sizeof(uint), sizeof(uint)));
             var availableLength = Math.Max(0L, stream.Length - info.DataOffset);
-            var dataLength = Math.Min((long)declaredLength, availableLength);
+            var dataLength = Math.Min(declaredLength, availableLength);
             info = info with { DataLength = (int)Math.Min(dataLength, int.MaxValue) };
             return true;
         }

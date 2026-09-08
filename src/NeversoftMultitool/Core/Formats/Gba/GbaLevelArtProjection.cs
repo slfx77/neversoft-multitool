@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Gba;
 
@@ -115,7 +116,7 @@ public static class GbaLevelArtProjection
     /// </summary>
     public static (double X, double Y)? TryReadThps4Origin(ReadOnlySpan<byte> rom, GbaLaterLevelArt.LaterLevel level)
     {
-        if (rom.Length < 0xB0 || System.Text.Encoding.ASCII.GetString(rom.Slice(0xAC, 4)) != Thps4GameCode)
+        if (rom.Length < 0xB0 || Encoding.ASCII.GetString(rom.Slice(0xAC, 4)) != Thps4GameCode)
             return null;
         var parentTable = Thps4ParentTable - (int)RomBase;
         var delta = level.LevelRecordOffset - parentTable;
@@ -157,18 +158,22 @@ public static class GbaLevelArtProjection
 
     /// <summary>Project a world point onto the level's art.</summary>
     public static (double X, double Y) Project(
-        (double X, double Y) origin, double worldX, double worldY, double worldZ) =>
-        (origin.X + PixelsPerUnitX * (worldY - worldX),
+        (double X, double Y) origin, double worldX, double worldY, double worldZ)
+    {
+        return (origin.X + PixelsPerUnitX * (worldY - worldX),
             origin.Y + PixelsPerUnitY * (worldX + worldY) + PixelsPerUnitZ * worldZ);
+    }
 
     /// <summary>
     ///     The world position of a sub-sample within a collision cell, where
     ///     <paramref name="i" /> and <paramref name="j" /> run 0..<paramref name="subDivisions" />.
     /// </summary>
     public static (double X, double Y) CellSamplePosition(
-        int gridX, int gridY, int i, int j, int subDivisions) =>
-        ((gridX + (double)i / subDivisions) * WorldUnitsPerCell,
+        int gridX, int gridY, int i, int j, int subDivisions)
+    {
+        return ((gridX + (double)i / subDivisions) * WorldUnitsPerCell,
             (gridY + (double)j / subDivisions) * WorldUnitsPerCell);
+    }
 
     /// <summary>
     ///     How much art area one unit of world area covers, given the surface's
@@ -189,8 +194,10 @@ public static class GbaLevelArtProjection
     ///     wavy" is. It is a property of the projection, not of any approximation
     ///     this tool makes.
     /// </remarks>
-    public static double ProjectedAreaPerWorldArea(double slopeX, double slopeY) =>
-        256.0 * (slopeX + slopeY - 1.0);
+    public static double ProjectedAreaPerWorldArea(double slopeX, double slopeY)
+    {
+        return 256.0 * (slopeX + slopeY - 1.0);
+    }
 
     /// <summary>
     ///     Whether a surface of this slope is at or past the fold, where the art
@@ -202,6 +209,8 @@ public static class GbaLevelArtProjection
     ///     levels, quads on the near side average well under one art pixel of
     ///     mapping error, while quads past it average 5-17 px and reach 268.
     /// </remarks>
-    public static bool IsGrazing(double slopeX, double slopeY) =>
-        ProjectedAreaPerWorldArea(slopeX, slopeY) >= 0.0;
+    public static bool IsGrazing(double slopeX, double slopeY)
+    {
+        return ProjectedAreaPerWorldArea(slopeX, slopeY) >= 0.0;
+    }
 }

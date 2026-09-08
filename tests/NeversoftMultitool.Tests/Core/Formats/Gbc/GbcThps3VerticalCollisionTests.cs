@@ -19,8 +19,13 @@ public sealed class GbcThps3VerticalCollisionTests(TestPaths paths)
                 Assert.Throws<InvalidDataException>(() => Run(collision, row));
                 rejected++;
             }
-            else { Equal(row, Run(collision, row)); successes++; }
+            else
+            {
+                Equal(row, Run(collision, row));
+                successes++;
+            }
         }
+
         Assert.Equal(3751, successes);
         Assert.Equal(26, rejected);
         Assert.Equal(2302138, golden.RootElement.GetProperty("totals").GetProperty("instructions").GetInt32());
@@ -47,7 +52,7 @@ public sealed class GbcThps3VerticalCollisionTests(TestPaths paths)
         Assert.True(original.Steps.Count > 1);
         Equal(row, Run(collision, row, original.Steps.Count));
         Assert.Throws<InvalidDataException>(() => Run(collision, row, original.Steps.Count - 1));
-        Assert.Throws<OperationCanceledException>(() => Run(collision, row, token: new(true)));
+        Assert.Throws<OperationCanceledException>(() => Run(collision, row, token: new CancellationToken(true)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Run(collision, row, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Run(collision, row, 4097));
         Assert.Throws<ArgumentOutOfRangeException>(() => collision.SearchVertical(9, 64, 64, 0, 0));
@@ -57,9 +62,13 @@ public sealed class GbcThps3VerticalCollisionTests(TestPaths paths)
     }
 
     private static GbcThps3Collision.VerticalResult Run(GbcThps3Collision collision, JsonElement row,
-        int? limit = null, CancellationToken token = default) => collision.SearchVertical(I(row, "level"),
+        int? limit = null, CancellationToken token = default)
+    {
+        return collision.SearchVertical(I(row, "level"),
             (ushort)I(row, "x"), (ushort)I(row, "y"), (byte)I(row, "plane"),
             (ushort)I(row, "heightReduction"), limit ?? I(row, "limit"), token);
+    }
+
     private static void Equal(JsonElement row, GbcThps3Collision.VerticalResult result)
     {
         var returned = row.GetProperty("returned");
@@ -75,7 +84,7 @@ public sealed class GbcThps3VerticalCollisionTests(TestPaths paths)
         Assert.Equal(row.GetProperty("queries").GetArrayLength(), queries.Length);
         Assert.Equal(row.GetProperty("columns").GetArrayLength(), columns.Length);
         Assert.Equal(Enumerable.Range(0, result.Steps.Count), result.Steps.Select(step => step.Index));
-        foreach (var step in result.Steps) Assert.True((step.Query is null) != (step.Column is null));
+        foreach (var step in result.Steps) Assert.True(step.Query is null != step.Column is null);
         for (var i = 0; i < queries.Length; i++)
         {
             var expected = row.GetProperty("queries")[i];
@@ -87,6 +96,7 @@ public sealed class GbcThps3VerticalCollisionTests(TestPaths paths)
             Assert.Equal(Flags(expected.GetProperty("flags")), queries[i].Classification!.Value.Flags);
             Assert.Equal(Flags(expected.GetProperty("beforeFlags")), queries[i].BeforeFlags);
         }
+
         for (var i = 0; i < columns.Length; i++)
         {
             var expected = row.GetProperty("columns")[i];
@@ -103,14 +113,28 @@ public sealed class GbcThps3VerticalCollisionTests(TestPaths paths)
             Assert.Equal(I(output, "HL"), column.HL);
         }
     }
+
     private GbcThps3Collision Collision()
     {
         var file = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(file is null, "THPS3 GBC cartridge is unavailable");
-        return new(GbcThps3LevelCatalog.Load(File.ReadAllBytes(file!)));
+        return new GbcThps3Collision(GbcThps3LevelCatalog.Load(File.ReadAllBytes(file!)));
     }
-    private JsonDocument Golden() => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3VerticalCollision.json")));
-    private static int I(JsonElement value, string name) => value.GetProperty(name).GetInt32();
-    private static GbcThps3Collision.SearchFlags Flags(JsonElement value) => new((byte)I(value, "D7CC"),
-        (byte)I(value, "D7CD"), (byte)I(value, "D7CE"), (byte)I(value, "D7D1"));
+
+    private JsonDocument Golden()
+    {
+        return JsonDocument.Parse(
+            File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3VerticalCollision.json")));
+    }
+
+    private static int I(JsonElement value, string name)
+    {
+        return value.GetProperty(name).GetInt32();
+    }
+
+    private static GbcThps3Collision.SearchFlags Flags(JsonElement value)
+    {
+        return new GbcThps3Collision.SearchFlags((byte)I(value, "D7CC"),
+            (byte)I(value, "D7CD"), (byte)I(value, "D7CE"), (byte)I(value, "D7D1"));
+    }
 }

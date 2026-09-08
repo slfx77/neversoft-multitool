@@ -113,7 +113,7 @@ public static class At3Decoder
             return NotAt3();
         try
         {
-            using var source = new MemoryStream(data, writable: false);
+            using var source = new MemoryStream(data, false);
             var playback = At3RiffPlaybackWindow.Read(source, cancellationToken);
             RiffWaveInfo wave = default;
             if (playback == null && !TryReadLayout(data, out wave))

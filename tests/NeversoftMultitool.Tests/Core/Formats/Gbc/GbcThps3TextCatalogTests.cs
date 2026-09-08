@@ -20,7 +20,8 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
             var code = row.GetProperty("codepoint").GetInt32();
             var glyph = catalog.FontSheets[sheet].Glyphs[code - 32];
             Assert.Equal(row.GetProperty("width").GetByte(), glyph.StoredWidth);
-            Assert.Equal(Convert.FromHexString(row.GetProperty("rawHex").GetString()!), catalog.ReadGlyphSource(sheet, code));
+            Assert.Equal(Convert.FromHexString(row.GetProperty("rawHex").GetString()!),
+                catalog.ReadGlyphSource(sheet, code));
             foreach (var raster in row.GetProperty("rasters").EnumerateArray())
             {
                 using var image = catalog.RenderGlyph(sheet, code, raster.GetProperty("style").GetInt32());
@@ -30,15 +31,19 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
                 count++;
             }
         }
+
         Assert.Equal(512, count);
         foreach (var style in golden.RootElement.GetProperty("styles").EnumerateArray())
             Assert.Equal(Convert.FromHexString(style.GetProperty("nativePaletteHex").GetString()!),
                 catalog.ReadNativePalette(style.GetProperty("index").GetInt32()));
         var source = golden.RootElement.GetProperty("source");
-        Assert.Equal(source.GetProperty("template").GetProperty("hex").GetString(), Convert.ToHexStringLower(catalog.ReadSource(catalog.Template)));
-        Assert.Equal(source.GetProperty("widthTable").GetProperty("hex").GetString(), Convert.ToHexStringLower(catalog.ReadSource(catalog.WidthTable)));
+        Assert.Equal(source.GetProperty("template").GetProperty("hex").GetString(),
+            Convert.ToHexStringLower(catalog.ReadSource(catalog.Template)));
+        Assert.Equal(source.GetProperty("widthTable").GetProperty("hex").GetString(),
+            Convert.ToHexStringLower(catalog.ReadSource(catalog.WidthTable)));
         for (var sheet = 0; sheet < 2; sheet++)
-            Assert.Equal(source.GetProperty("fontSheets")[sheet].GetProperty("hex").GetString(), Convert.ToHexStringLower(catalog.ReadFontSource(sheet)));
+            Assert.Equal(source.GetProperty("fontSheets")[sheet].GetProperty("hex").GetString(),
+                Convert.ToHexStringLower(catalog.ReadFontSource(sheet)));
     }
 
     [Fact]
@@ -50,15 +55,20 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
         foreach (var row in golden.RootElement.GetProperty("cases").EnumerateArray())
         foreach (var style in Enumerable.Range(0, 4))
         {
-            var composition = catalog.ComposeText(row.GetProperty("first").GetString()!, row.GetProperty("second").GetString()!, style);
-            Assert.Equal(row.GetProperty("effectiveLines").EnumerateArray().Select(value => value.GetString()), composition.EffectiveLines);
-            Assert.Equal(row.GetProperty("lineWidths").EnumerateArray().Select(value => value.GetInt32()), composition.LineWidths);
+            var composition = catalog.ComposeText(row.GetProperty("first").GetString()!,
+                row.GetProperty("second").GetString()!, style);
+            Assert.Equal(row.GetProperty("effectiveLines").EnumerateArray().Select(value => value.GetString()),
+                composition.EffectiveLines);
+            Assert.Equal(row.GetProperty("lineWidths").EnumerateArray().Select(value => value.GetInt32()),
+                composition.LineWidths);
             Assert.Equal(row.GetProperty("width").GetInt32(), composition.MeasuredWidth);
             Assert.Equal(row.GetProperty("pieceCount").GetInt32(), composition.PieceCount);
-            Assert.Equal(row.GetProperty("fullTemplateHex").GetString(), Convert.ToHexStringLower(composition.ReadFullTemplate()));
+            Assert.Equal(row.GetProperty("fullTemplateHex").GetString(),
+                Convert.ToHexStringLower(composition.ReadFullTemplate()));
             Assert.Equal(row.GetProperty("artHex").GetString(), Convert.ToHexStringLower(composition.ReadArt()));
             Assert.Equal(8 + composition.PieceCount * 3, composition.ReadActiveTemplate().Length);
-            foreach (var raster in row.GetProperty("rasters").EnumerateArray().Where(value => value.GetProperty("style").GetInt32() == style))
+            foreach (var raster in row.GetProperty("rasters").EnumerateArray()
+                         .Where(value => value.GetProperty("style").GetInt32() == style))
             {
                 var flip = raster.GetProperty("flip").GetByte();
                 var layout = composition.GetLayout(flip);
@@ -73,6 +83,7 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
                 count++;
             }
         }
+
         Assert.Equal(4240, count);
     }
 
@@ -94,8 +105,12 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
                 {
                     var pixel = atlas[index % 8 * 8 + x, index / 8 * 8 + y];
                     var at = (y * 8 + x) * 4;
-                    bytes[at] = pixel.R; bytes[at + 1] = pixel.G; bytes[at + 2] = pixel.B; bytes[at + 3] = pixel.A;
+                    bytes[at] = pixel.R;
+                    bytes[at + 1] = pixel.G;
+                    bytes[at + 2] = pixel.B;
+                    bytes[at + 3] = pixel.A;
                 }
+
                 Assert.Equal(golden.RootElement.GetProperty("glyphs")[sheet * 64 + index].GetProperty("rasters")[style]
                     .GetProperty("rgbaSha256").GetString(), Hash(bytes));
             }
@@ -128,6 +143,7 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
                 lines[action.Line].RemoveAt(action.Index);
             }
         }
+
         Assert.Equal(lines.Select(line => new string(line.ToArray())), composition.EffectiveLines);
         Assert.All(composition.LineWidths, width => Assert.InRange(width, 0, 64));
         Assert.Equal(new[] { "", "!" }, catalog.ComposeText("", "!").EffectiveLines);
@@ -164,9 +180,10 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadGlyphSource(2, 32));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadGlyphSource(0, 96));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderText("A", "", flip: 1));
-        Assert.Throws<OperationCanceledException>(() => catalog.ComposeText("A", "", token: new(true)));
-        Assert.Throws<OperationCanceledException>(() => catalog.RenderAtlas(0, token: new(true)));
-        Assert.Throws<OperationCanceledException>(() => GbcThps3TextCatalog.Load(rom, new(true)));
+        Assert.Throws<OperationCanceledException>(() =>
+            catalog.ComposeText("A", "", token: new CancellationToken(true)));
+        Assert.Throws<OperationCanceledException>(() => catalog.RenderAtlas(0, token: new CancellationToken(true)));
+        Assert.Throws<OperationCanceledException>(() => GbcThps3TextCatalog.Load(rom, new CancellationToken(true)));
         rom[^1] ^= 1;
         Assert.Throws<InvalidDataException>(() => GbcThps3TextCatalog.Load(rom));
         Assert.Throws<InvalidDataException>(() => GbcThps3TextCatalog.Load(new byte[16]));
@@ -178,8 +195,17 @@ public sealed class GbcThps3TextCatalogTests(TestPaths paths)
         Assert.SkipWhen(path is null, "THPS3 GBC cartridge not available");
         return File.ReadAllBytes(path!);
     }
-    private JsonDocument Golden() => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Text.json")));
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private JsonDocument Golden()
+    {
+        return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Text.json")));
+    }
+
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
+
     private static string PixelHash(Image<Rgba32> image)
     {
         var pixels = new byte[image.Width * image.Height * 4];

@@ -49,7 +49,7 @@ public static class ThawSkeletonFile
     /// </summary>
     public static bool IsExactBigEndianThawSkeleton(byte[] data)
     {
-        return IsExactThawSkeleton(data, bigEndian: true);
+        return IsExactThawSkeleton(data, true);
     }
 
     /// <summary>
@@ -60,7 +60,7 @@ public static class ThawSkeletonFile
     /// </summary>
     public static bool IsExactLittleEndianThawSkeleton(byte[] data)
     {
-        return IsExactThawSkeleton(data, bigEndian: false);
+        return IsExactThawSkeleton(data, false);
     }
 
     private static bool IsExactThawSkeleton(byte[] data, bool bigEndian)
@@ -72,8 +72,8 @@ public static class ThawSkeletonFile
             return IsValid(reader) && IsSemanticallyValid(reader);
         }
         catch (Exception ex) when (ex is ArgumentOutOfRangeException
-                                   or IndexOutOfRangeException
-                                   or OverflowException)
+                                       or IndexOutOfRangeException
+                                       or OverflowException)
         {
             return false;
         }
@@ -229,6 +229,7 @@ public static class ThawSkeletonFile
         // Parent entries need not be serialized before their children, but the
         // graph must terminate at a root and never cycle.
         var visitState = new byte[numBones];
+
         bool Visit(int index)
         {
             if (visitState[index] == 2) return true;
@@ -270,8 +271,9 @@ public static class ThawSkeletonFile
         return true;
     }
 
-    private static Matrix4x4 ReadMatrix(EndianSpanReader reader, int offset) =>
-        new(
+    private static Matrix4x4 ReadMatrix(EndianSpanReader reader, int offset)
+    {
+        return new Matrix4x4(
             reader.F32(offset), reader.F32(offset + 4),
             reader.F32(offset + 8), reader.F32(offset + 12),
             reader.F32(offset + 16), reader.F32(offset + 20),
@@ -280,16 +282,21 @@ public static class ThawSkeletonFile
             reader.F32(offset + 40), reader.F32(offset + 44),
             reader.F32(offset + 48), reader.F32(offset + 52),
             reader.F32(offset + 56), reader.F32(offset + 60));
+    }
 
-    private static bool IsFinite(float x, float y, float z, float w) =>
-        float.IsFinite(x) && float.IsFinite(y)
-        && float.IsFinite(z) && float.IsFinite(w);
+    private static bool IsFinite(float x, float y, float z, float w)
+    {
+        return float.IsFinite(x) && float.IsFinite(y)
+                                 && float.IsFinite(z) && float.IsFinite(w);
+    }
 
-    private static bool IsFinite(Matrix4x4 value) =>
-        IsFinite(value.M11, value.M12, value.M13, value.M14)
-        && IsFinite(value.M21, value.M22, value.M23, value.M24)
-        && IsFinite(value.M31, value.M32, value.M33, value.M34)
-        && IsFinite(value.M41, value.M42, value.M43, value.M44);
+    private static bool IsFinite(Matrix4x4 value)
+    {
+        return IsFinite(value.M11, value.M12, value.M13, value.M14)
+               && IsFinite(value.M21, value.M22, value.M23, value.M24)
+               && IsFinite(value.M31, value.M32, value.M33, value.M34)
+               && IsFinite(value.M41, value.M42, value.M43, value.M44);
+    }
 
     public static Ps2Skeleton Parse(string filePath)
     {

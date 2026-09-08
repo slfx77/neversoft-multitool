@@ -17,6 +17,7 @@ internal static class N64RomAudioSelectors
             if (N64SoundToolsBank.HasPointerMagic(asset.Data) && IsValidPointer(asset.Data))
                 pointers.Add(asset);
         }
+
         if (pointers.Count != 1)
             throw new InvalidDataException(
                 $"ROM carve must contain exactly one structurally valid Sound Tools PTR; found {pointers.Count} PTR");
@@ -28,11 +29,13 @@ internal static class N64RomAudioSelectors
             if (N64SoundToolsBank.HasWaveMagic(asset.Data) && IsValidPair(pointer.Data, asset.Data))
                 waves.Add(asset);
         }
+
         if (waves.Count != 1)
             throw new InvalidDataException(
                 $"ROM carve must contain exactly one structurally valid Sound Tools WBK; found {waves.Count} WBK");
         var wave = waves[0];
-        return new(pointer.Data, wave.Data, Path.GetFileName(pointer.Path), Path.GetFileName(wave.Path));
+        return new N64RomAudioWaveSources(pointer.Data, wave.Data, Path.GetFileName(pointer.Path),
+            Path.GetFileName(wave.Path));
     }
 
     internal static N64RomAudioFxSources SelectFxSources(
@@ -53,11 +56,12 @@ internal static class N64RomAudioSelectors
             if (N64SoundToolsFxBank.TryParse(asset.Data, pointerBank, out var bank))
                 candidates.Add((asset, bank!));
         }
+
         if (candidates.Count != 1)
             throw new InvalidDataException(
                 $"ROM carve must contain exactly one structurally valid Sound Tools BFX; found {candidates.Count}");
         var candidate = candidates[0];
-        return new(candidate.Asset.Data, pointer.Data, Path.GetFileName(candidate.Asset.Path),
+        return new N64RomAudioFxSources(candidate.Asset.Data, pointer.Data, Path.GetFileName(candidate.Asset.Path),
             Path.GetFileName(pointer.Path), candidate.Bank, pointerBank);
     }
 
@@ -73,28 +77,36 @@ internal static class N64RomAudioSelectors
             cancellationToken.ThrowIfCancellationRequested();
             // Exact structural scan also retains legacy banks named .bin.
             if (N64SfxCueBank.TryParse(asset.Data, out var bank))
-                banks.Add(new(asset.Path, bank!));
+                banks.Add(new N64SfxCueBankSource(asset.Path, bank!));
         }
+
         banks.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Source, right.Source));
         return banks;
     }
 
     private static bool IsValidPointer(ReadOnlySpan<byte> data)
     {
-        try { N64SoundToolsBank.ParsePointer(data); return true; }
-        catch (InvalidDataException) { return false; }
+        try
+        {
+            N64SoundToolsBank.ParsePointer(data);
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
     }
 
     private static bool IsValidPair(ReadOnlySpan<byte> pointer, ReadOnlySpan<byte> wave)
     {
-        try { N64SoundToolsBank.Parse(pointer, wave); return true; }
-        catch (InvalidDataException) { return false; }
+        try
+        {
+            N64SoundToolsBank.Parse(pointer, wave);
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
     }
 }
-
-internal sealed record N64RomAudioWaveSources(
-    byte[] PointerData, byte[] WaveData, string PointerSource, string WaveSource);
-
-internal sealed record N64RomAudioFxSources(
-    byte[] FxBankData, byte[] PointerData, string FxBankSource, string PointerSource,
-    N64SoundToolsFxBank FxBank, N64SoundToolsPointerBank PointerBank);

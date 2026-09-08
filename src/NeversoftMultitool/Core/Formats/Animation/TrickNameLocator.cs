@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
@@ -25,6 +24,8 @@ public static class TrickNameLocator
 
     private static readonly ConcurrentDictionary<string, TricksFile?> Cache = new(
         StringComparer.OrdinalIgnoreCase);
+
+    private static readonly Dictionary<int, string> EmptyNames = [];
 
     /// <summary>
     ///     Slot names for a bank, or an empty map when no compatible trick table
@@ -55,14 +56,13 @@ public static class TrickNameLocator
         };
     }
 
-    private static readonly Dictionary<int, string> EmptyNames = [];
-
     private static TricksFile? Locate(AssetSource bankSource)
     {
         if (bankSource.FileSystemPath is { } fsPath)
         {
             var dir = Path.GetDirectoryName(Path.GetFullPath(fsPath));
-            for (var depth = 0; depth <= MaxAncestorDepth && !string.IsNullOrEmpty(dir);
+            for (var depth = 0;
+                 depth <= MaxAncestorDepth && !string.IsNullOrEmpty(dir);
                  depth++, dir = Path.GetDirectoryName(dir))
             {
                 var candidate = Path.Combine(dir, TricksFileName);

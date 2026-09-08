@@ -68,7 +68,7 @@ public sealed class RwBspCollisionGeometryWriterTests(TestPaths paths)
         var world = CreateWorld(
             [new RwTriangle(0, 1, 2, 0)],
             [0x0010],
-            declaredTriangleCount: 2);
+            2);
         var document = new ModelDocument
         {
             Name = "test",

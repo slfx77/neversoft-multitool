@@ -24,7 +24,7 @@ public sealed class TrgCommandTests
         File.WriteAllBytes(goodPath, good);
         File.WriteAllBytes(badPath, bad);
 
-        var result = TrgCommand.Execute(input, output, verbose: true, CancellationToken.None);
+        var result = TrgCommand.Execute(input, output, true, CancellationToken.None);
 
         Assert.Equal(1, result);
         Assert.Equal(goodJsonPath, Assert.Single(Directory.EnumerateFiles(output, "*.json")));
@@ -52,9 +52,9 @@ public sealed class TrgCommandTests
         Directory.CreateDirectory(empty);
 
         Assert.Equal(1, TrgCommand.Execute(
-            missing, missingOutput, verbose: true, CancellationToken.None));
+            missing, missingOutput, true, CancellationToken.None));
         Assert.Equal(0, TrgCommand.Execute(
-            empty, emptyOutput, verbose: true, CancellationToken.None));
+            empty, emptyOutput, true, CancellationToken.None));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
     }
@@ -72,7 +72,7 @@ public sealed class TrgCommandTests
         File.WriteAllBytes(Path.Combine(nestedInput, "level.trg.ps2"), BuildTerminatorTrg());
 
         var result = TrgCommand.Execute(
-            input, output, verbose: true, CancellationToken.None);
+            input, output, true, CancellationToken.None);
 
         Assert.Equal(0, result);
         var naturalPath = Path.Combine(nestedOutput, "level.trg.json");
@@ -118,7 +118,7 @@ public sealed class TrgCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

@@ -10,6 +10,7 @@ public sealed class SkaAnimationBindingPlanTests(TestPaths paths)
 {
     private const string ThawGcBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const string Thug2Ps2Build =
         "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
 
@@ -108,19 +109,19 @@ public sealed class SkaAnimationBindingPlanTests(TestPaths paths)
     public void OperationControlState_SupersedingOperationCannotStrandRigButtonsDisabled()
     {
         var active = AnimationPanelOperationControlState.Create(
-            characterReady: true,
-            isEmbeddedOnlyCharacter: false,
-            supportsSourceRig: true,
-            targetSkeletonKnown: true,
-            sourceRigSelected: true,
-            operationActive: true);
+            true,
+            false,
+            true,
+            true,
+            true,
+            true);
         var restored = AnimationPanelOperationControlState.Create(
-            characterReady: true,
-            isEmbeddedOnlyCharacter: false,
-            supportsSourceRig: true,
-            targetSkeletonKnown: true,
-            sourceRigSelected: true,
-            operationActive: false);
+            true,
+            false,
+            true,
+            true,
+            true,
+            false);
 
         Assert.Equal(new AnimationPanelOperationControlState(false, false, false, false), active);
         Assert.Equal(new AnimationPanelOperationControlState(true, true, true, true), restored);
@@ -134,12 +135,12 @@ public sealed class SkaAnimationBindingPlanTests(TestPaths paths)
     public void OperationControlState_EmbeddedOnlyCharacterKeepsExternalSourcesDisabled()
     {
         var state = AnimationPanelOperationControlState.Create(
-            characterReady: true,
-            isEmbeddedOnlyCharacter: true,
-            supportsSourceRig: false,
-            targetSkeletonKnown: true,
-            sourceRigSelected: false,
-            operationActive: false);
+            true,
+            true,
+            false,
+            true,
+            false,
+            false);
 
         Assert.Equal(new AnimationPanelOperationControlState(false, false, false, false), state);
     }
@@ -166,19 +167,19 @@ public sealed class SkaAnimationBindingPlanTests(TestPaths paths)
     public void CharacterPolicy_SourceRigControlsPreservePs2AndAddExactNativeTargets()
     {
         Assert.True(SkaCharacterAnimationPolicy.SupportsSourceRig(
-            isPs2SceneCharacter: true, hasExactXbxTarget: false));
+            true, false));
         Assert.True(SkaCharacterAnimationPolicy.SupportsSourceRig(
-            isPs2SceneCharacter: false, hasExactXbxTarget: true));
+            false, true));
         Assert.False(SkaCharacterAnimationPolicy.SupportsSourceRig(
-            isPs2SceneCharacter: false, hasExactXbxTarget: false));
+            false, false));
 
         var thawIdle = AnimationPanelOperationControlState.Create(
-            characterReady: true,
-            isEmbeddedOnlyCharacter: false,
-            supportsSourceRig: true,
-            targetSkeletonKnown: true,
-            sourceRigSelected: false,
-            operationActive: false);
+            true,
+            false,
+            true,
+            true,
+            false,
+            false);
         Assert.Equal(
             new AnimationPanelOperationControlState(true, true, true, false),
             thawIdle);
@@ -188,29 +189,29 @@ public sealed class SkaAnimationBindingPlanTests(TestPaths paths)
     public void CharacterPolicy_LaterTargetsRequireExclusivePlatformMatchedSourceProvenance()
     {
         var laterXen = SkaCharacterAnimationPolicy.ResolveExactXbxTarget(
-            isThawXenSkin: false,
-            isLaterXenSkin: true,
-            isLaterPs3Skin: false,
-            selectedSkeletonSourceName: "ZONES/global.pak/0059b561.SKE.XEN",
-            selectedSkeletonIsExactThawXen: false,
-            selectedSkeletonIsExactLaterXen: true,
-            selectedSkeletonIsExactLaterPs3: false);
+            false,
+            true,
+            false,
+            "ZONES/global.pak/0059b561.SKE.XEN",
+            false,
+            true,
+            false);
         var laterPs3 = SkaCharacterAnimationPolicy.ResolveExactXbxTarget(
-            isThawXenSkin: false,
-            isLaterXenSkin: false,
-            isLaterPs3Skin: true,
-            selectedSkeletonSourceName: "0059B561.ske.ps3",
-            selectedSkeletonIsExactThawXen: false,
-            selectedSkeletonIsExactLaterXen: false,
-            selectedSkeletonIsExactLaterPs3: true);
+            false,
+            false,
+            true,
+            "0059B561.ske.ps3",
+            false,
+            false,
+            true);
         var contradictory = SkaCharacterAnimationPolicy.ResolveExactXbxTarget(
-            isThawXenSkin: false,
-            isLaterXenSkin: true,
-            isLaterPs3Skin: false,
-            selectedSkeletonSourceName: "0059B561.ske.xen",
-            selectedSkeletonIsExactThawXen: true,
-            selectedSkeletonIsExactLaterXen: true,
-            selectedSkeletonIsExactLaterPs3: false);
+            false,
+            true,
+            false,
+            "0059B561.ske.xen",
+            true,
+            true,
+            false);
 
         Assert.Equal(SkaCharacterAnimationTargetDomain.LaterXen, laterXen);
         Assert.Equal(SkaCharacterAnimationTargetDomain.LaterPs3, laterPs3);
@@ -221,12 +222,12 @@ public sealed class SkaAnimationBindingPlanTests(TestPaths paths)
         var skeleton = BuildSkeleton([0x100u]);
         var xenSource = new SkaAnimationSourceRig(
             "human.ske.xen", skeleton, "ZONES/global.pak/human.SKE.XEN",
-            IsExactLaterXen: true);
+            true);
         var ps3Source = new SkaAnimationSourceRig(
             "human.ske.ps3", skeleton, "human.ske.ps3", IsExactLaterPs3: true);
         var contradictorySource = new SkaAnimationSourceRig(
             "human.ske.xen", skeleton, "human.ske.xen",
-            IsExactLaterXen: true, IsExactLaterPs3: true);
+            true, true);
         Assert.True(SkaCharacterAnimationPolicy.HasCompatibleExactLaterSourceRig(
             laterXen, xenSource));
         Assert.False(SkaCharacterAnimationPolicy.HasCompatibleExactLaterSourceRig(
@@ -268,8 +269,10 @@ public sealed class SkaAnimationBindingPlanTests(TestPaths paths)
         Assert.Equal(16, plan.BoneMap[17]);
     }
 
-    private string CorpusPath(string build, params string[] parts) =>
-        Path.Combine([paths.SampleBuildsDir!, build, .. parts]);
+    private string CorpusPath(string build, params string[] parts)
+    {
+        return Path.Combine([paths.SampleBuildsDir!, build, .. parts]);
+    }
 
     private static Ps2Skeleton BuildSkeleton(uint[] names, int[]? parents = null)
     {
@@ -329,12 +332,28 @@ public sealed class SkaAnimationBindingPlanTests(TestPaths paths)
     {
         public override string DisplayName => name;
         public override string EntryName => name;
-        public override byte[] ReadBytes() => bytes;
-        public override bool CompanionExists(string nameWithExtension) => false;
-        public override byte[]? TryReadCompanion(string nameWithExtension) => null;
+
+        public override byte[] ReadBytes()
+        {
+            return bytes;
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return false;
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return null;
+        }
+
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) => null;
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return null;
+        }
     }
 }

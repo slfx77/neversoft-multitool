@@ -9,7 +9,7 @@ public sealed class N64AudioInspectCommandTests
     public void Execute_CanonicalOutputPathsCannotOverwritePointerOrWaveSources()
     {
         using var temp = new TempDirectory();
-        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(pointerTail: 6, waveTail: 1);
+        var (pointerData, waveData) = N64SoundToolsBankTests.BuildPair(6, 1);
         var pointerPath = Path.Combine(temp.Path, "bank.ptr.n64");
         var wavePath = Path.Combine(temp.Path, "waves.wbk");
         File.WriteAllBytes(pointerPath, pointerData);
@@ -39,9 +39,9 @@ public sealed class N64AudioInspectCommandTests
 
         Assert.Throws<OperationCanceledException>(() => N64AudioInspectCommand.Execute(
             input,
-            wavePath: null,
-            jsonPath: output,
-            cancellationToken: cancellation.Token));
+            null,
+            output,
+            cancellation.Token));
 
         Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
         Assert.False(File.Exists(output));
@@ -62,7 +62,7 @@ public sealed class N64AudioInspectCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

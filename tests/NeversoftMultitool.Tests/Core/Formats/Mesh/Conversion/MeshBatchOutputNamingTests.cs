@@ -32,7 +32,7 @@ public class MeshBatchOutputNamingTests
         var plan = MeshOutputPathPlanner.Plan(
             displayPaths,
             MeshBatchOutputNaming.RenderStem,
-            inputRoot: null);
+            null);
         var outputs = plan
             .Select(item => Path.Combine(item.Subdirectory, item.Stem))
             .ToArray();

@@ -7,6 +7,7 @@ public sealed class SfxCueResolverTerminationTests
 {
     private const string NonzeroAfterTerminatorError =
         "SFX cue table has nonzero data after its terminator";
+
     private const string NonzeroAfterZeroPaddingError =
         "SFX cue table has nonzero data after a zero-padding record";
 
@@ -25,7 +26,7 @@ public sealed class SfxCueResolverTerminationTests
     {
         var data = CreateCueTable(48);
         WriteTerminator(data, 16);
-        WriteCue(data, 32, program: 2);
+        WriteCue(data, 32, 2);
 
         AssertRejected(data, NonzeroAfterTerminatorError);
     }
@@ -44,7 +45,7 @@ public sealed class SfxCueResolverTerminationTests
     public void TryParseCues_FullZeroRecordRejectsLaterNonzeroRecord()
     {
         var data = CreateCueTable(48);
-        WriteCue(data, 32, program: 2);
+        WriteCue(data, 32, 2);
 
         AssertRejected(data, NonzeroAfterZeroPaddingError);
     }
@@ -81,7 +82,7 @@ public sealed class SfxCueResolverTerminationTests
     private static byte[] CreateCueTable(int length)
     {
         var data = new byte[length];
-        WriteCue(data, 0, program: 1);
+        WriteCue(data, 0, 1);
         return data;
     }
 

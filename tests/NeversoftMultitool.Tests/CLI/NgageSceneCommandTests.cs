@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
-using NeversoftMultitool.Tests.Helpers;
+using SharpGLTF.Schema2;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -9,10 +9,16 @@ public sealed class NgageSceneCommandTests(TestPaths paths) : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ngage-scene-" + Guid.NewGuid().ToString("N"));
 
+    public void Dispose()
+    {
+        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+    }
+
     [Fact]
     public void InvalidStateProfileAndCancellationCreateNoOutput()
     {
-        var input = Path.Combine(_root, "input"); Directory.CreateDirectory(input);
+        var input = Path.Combine(_root, "input");
+        Directory.CreateDirectory(input);
         var output = Path.Combine(_root, "output");
         Assert.Equal(1, NgageSceneCommand.Execute(input, output, players: 3));
         Assert.Equal(1, NgageSceneCommand.Execute(input, output));
@@ -23,8 +29,9 @@ public sealed class NgageSceneCommandTests(TestPaths paths) : IDisposable
     [CorpusFact]
     public void OriginalArchiveExportsExplicitVeniceBankAndReflectionFreeProvenance()
     {
-        var input = NgageStartupFixture.PathToArchive(paths); var output = Path.Combine(_root, "output");
-        Assert.Equal(0, NgageSceneCommand.Execute(input, output, "SkVen_2.psx", 1, 0));
+        var input = NgageStartupFixture.PathToArchive(paths);
+        var output = Path.Combine(_root, "output");
+        Assert.Equal(0, NgageSceneCommand.Execute(input, output, "SkVen_2.psx"));
         var folder = Path.Combine(output, "SkVen_2");
         var glb = File.ReadAllBytes(Path.Combine(folder, "scene.glb"));
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "scene.json")));
@@ -50,7 +57,7 @@ public sealed class NgageSceneCommandTests(TestPaths paths) : IDisposable
             Assert.Equal(3, meshes[index.GetInt32()].GetProperty("exportLocalSeparation").GetArrayLength());
         });
         using var stream = new MemoryStream(glb);
-        var exported = SharpGLTF.Schema2.ModelRoot.ReadGLB(stream);
+        var exported = ModelRoot.ReadGLB(stream);
         Assert.All(exported.LogicalMeshes, mesh => Assert.Contains(meshes,
             source => source.GetProperty("name").GetString() == mesh.Name));
     }
@@ -58,19 +65,28 @@ public sealed class NgageSceneCommandTests(TestPaths paths) : IDisposable
     [CorpusFact]
     public void AdjacentOriginalAliasAndMalformedLaterRootRejectTheWholeOutputPlan()
     {
-        var archive = NgageStartupFixture.Open(paths); using var fs = archive.FileSystem;
-        var input = Path.Combine(_root, "input"); Directory.CreateDirectory(input);
-        using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "NgageStartup.json")));
-        var geometryNames = golden.RootElement.GetProperty("roots").EnumerateArray().Select(root => root.GetProperty("geometry").GetString()!)
+        var archive = NgageStartupFixture.Open(paths);
+        using var fs = archive.FileSystem;
+        var input = Path.Combine(_root, "input");
+        Directory.CreateDirectory(input);
+        using var golden =
+            JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "NgageStartup.json")));
+        var geometryNames = golden.RootElement.GetProperty("roots").EnumerateArray()
+            .Select(root => root.GetProperty("geometry").GetString()!)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in archive.Entries)
         {
-            if (!entry.Name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase) && !entry.Name.EndsWith(".trg", StringComparison.OrdinalIgnoreCase)) continue;
-            if (geometryNames.Contains(entry.Name) && !entry.Name.Equals("SkVans.psx", StringComparison.OrdinalIgnoreCase)
-                && !entry.Name.Equals("SkWare.psx", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!entry.Name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase) &&
+                !entry.Name.EndsWith(".trg", StringComparison.OrdinalIgnoreCase)) continue;
+            if (geometryNames.Contains(entry.Name) && !entry.Name.Equals("SkVans.psx",
+                                                       StringComparison.OrdinalIgnoreCase)
+                                                   && !entry.Name.Equals("SkWare.psx",
+                                                       StringComparison.OrdinalIgnoreCase)) continue;
             File.WriteAllBytes(Path.Combine(input, entry.Name), archive.ReadEntryBytes(entry));
         }
-        var original = Path.Combine(input, "SkVans", "scene.glb"); Directory.CreateDirectory(Path.GetDirectoryName(original)!);
+
+        var original = Path.Combine(input, "SkVans", "scene.glb");
+        Directory.CreateDirectory(Path.GetDirectoryName(original)!);
         File.WriteAllText(original, "original adjacent source");
         Assert.Equal(1, NgageSceneCommand.Execute(input, input, "SkVans.psx"));
         Assert.Equal("original adjacent source", File.ReadAllText(original));
@@ -80,6 +96,4 @@ public sealed class NgageSceneCommandTests(TestPaths paths) : IDisposable
         Assert.Equal(1, NgageSceneCommand.Execute(input, output));
         Assert.False(Directory.Exists(output));
     }
-
-    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 }

@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -47,12 +46,15 @@ public sealed class ZodiacHalfwordRleTests(TestPaths paths)
         {
             var count = Math.Min(127, remaining);
             commands.Add((byte)(0x80 | count));
-            commands.Add(0xE0); commands.Add(0x03);
+            commands.Add(0xE0);
+            commands.Add(0x03);
             remaining -= count;
         }
+
         var entry = new ZodiacTextureBank.Entry("overlay", 0, [0, 0, 0, 0], 4, Stream(32768, [.. commands]));
         var image = ZodiacTextureBank.DecodeImage(entry);
-        Assert.Equal(128, image.Width); Assert.Equal(128, image.Height);
+        Assert.Equal(128, image.Width);
+        Assert.Equal(128, image.Height);
         Assert.Equal(new byte[] { 255, 0, 255, 0, 255, 0, 0, 255, 0, 255, 0, 255 }, image.Rgba[..12]);
     }
 
@@ -69,12 +71,15 @@ public sealed class ZodiacHalfwordRleTests(TestPaths paths)
             Assert.Equal(32768, decoded.Length);
             digest.AppendData(decoded);
             var image = ZodiacTextureBank.DecodeImage(entry);
-            Assert.Equal(128, image.Width); Assert.Equal(128, image.Height);
+            Assert.Equal(128, image.Width);
+            Assert.Equal(128, image.Height);
             var transparent = 0;
             for (var pixel = 0; pixel < 16384; pixel++)
-                if (image.Rgba[pixel * 4 + 3] == 0) transparent++;
+                if (image.Rgba[pixel * 4 + 3] == 0)
+                    transparent++;
             Assert.InRange(transparent, 15000, 16383);
         }
+
         Assert.Equal("e6f8ac2135890055b8bf809c1cd2c12055f07feed0c68f02a17373d2469cd92a",
             Convert.ToHexStringLower(digest.GetHashAndReset()));
         Assert.All(textures, entry => Assert.True(entry.IsGbaPage || entry.IsOverlay));

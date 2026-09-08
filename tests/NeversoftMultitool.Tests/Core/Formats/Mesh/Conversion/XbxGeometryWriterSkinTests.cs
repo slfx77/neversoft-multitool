@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -15,14 +14,85 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
 {
     private const string Thug2XboxBuild =
         "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+
     private const string ThawPcBuild =
         "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+
     private const string ThawGcBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const string ThawX360Build =
         "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
+
     private const string P8Ps3Build =
         "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+
+    private const string NgcBlendInspectionScript = """
+                                                    import bpy
+                                                    import json
+                                                    import sys
+
+                                                    report_path = sys.argv[sys.argv.index('--') + 1]
+                                                    scene = bpy.context.scene
+                                                    armatures = [obj for obj in scene.objects if obj.type == 'ARMATURE']
+                                                    armature = armatures[0] if len(armatures) == 1 else None
+                                                    bound_meshes = []
+                                                    if armature is not None:
+                                                        bound_meshes = [
+                                                            obj for obj in scene.objects
+                                                            if obj.type == 'MESH' and any(
+                                                                modifier.type == 'ARMATURE' and modifier.object == armature
+                                                                for modifier in obj.modifiers
+                                                            )
+                                                        ]
+
+                                                    triangle_count = 0
+                                                    for obj in bound_meshes:
+                                                        obj.data.calc_loop_triangles()
+                                                        triangle_count += len(obj.data.loop_triangles)
+
+                                                    rest_bone_error = 0.0
+                                                    if armature is not None:
+                                                        for pose_bone in armature.pose.bones:
+                                                            rest_bone = armature.data.bones[pose_bone.name]
+                                                            rest_bone_error = max(
+                                                                rest_bone_error,
+                                                                max(
+                                                                    abs(pose_bone.matrix[row][column] - rest_bone.matrix_local[row][column])
+                                                                    for row in range(4)
+                                                                    for column in range(4)
+                                                                ),
+                                                            )
+
+                                                    scene.frame_set(scene.frame_start)
+                                                    bpy.context.view_layer.update()
+                                                    depsgraph = bpy.context.evaluated_depsgraph_get()
+                                                    rest_vertex_delta = 0.0
+                                                    for obj in bound_meshes:
+                                                        evaluated = obj.evaluated_get(depsgraph)
+                                                        evaluated_mesh = evaluated.to_mesh()
+                                                        if len(evaluated_mesh.vertices) != len(obj.data.vertices):
+                                                            rest_vertex_delta = float('inf')
+                                                        else:
+                                                            for index, vertex in enumerate(obj.data.vertices):
+                                                                source_world = obj.matrix_world @ vertex.co
+                                                                evaluated_world = evaluated.matrix_world @ evaluated_mesh.vertices[index].co
+                                                                rest_vertex_delta = max(
+                                                                    rest_vertex_delta,
+                                                                    (evaluated_world - source_world).length,
+                                                                )
+                                                        evaluated.to_mesh_clear()
+
+                                                    with open(report_path, 'w', encoding='utf-8') as stream:
+                                                        json.dump({
+                                                            'Armatures': len(armatures),
+                                                            'Bones': len(armature.data.bones) if armature is not None else 0,
+                                                            'ArmatureModifiedMeshes': len(bound_meshes),
+                                                            'Triangles': triangle_count,
+                                                            'RestBoneError': rest_bone_error,
+                                                            'RestVertexDelta': rest_vertex_delta,
+                                                        }, stream)
+                                                    """;
 
     [Theory]
     [InlineData("Xbox (THUG2)", true)]
@@ -72,15 +142,15 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
     {
         Assert.True(XbxSkeletonEligibility.Supports(
             "PS3 (Project 8)",
-            hasSkinnedSectors: true,
+            true,
             isLaterPs3Skin: true));
         Assert.False(XbxSkeletonEligibility.Supports(
             "PS3 (Project 8)",
-            hasSkinnedSectors: true,
+            true,
             isLaterXenSkin: true));
         Assert.False(XbxSkeletonEligibility.Supports(
             "Xbox 360 (Project 8/Proving Ground)",
-            hasSkinnedSectors: true,
+            true,
             isLaterPs3Skin: true));
     }
 
@@ -156,27 +226,27 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.Equal(
             new XbxSkeletonControlState(false, false, false),
             XbxSkeletonControlState.Create(
-                eligibleEntrySelected: false,
-                skeletonSelected: true,
-                operationActive: false));
+                false,
+                true,
+                false));
         Assert.Equal(
             new XbxSkeletonControlState(true, true, false),
             XbxSkeletonControlState.Create(
-                eligibleEntrySelected: true,
-                skeletonSelected: false,
-                operationActive: false));
+                true,
+                false,
+                false));
         Assert.Equal(
             new XbxSkeletonControlState(true, true, true),
             XbxSkeletonControlState.Create(
-                eligibleEntrySelected: true,
-                skeletonSelected: true,
-                operationActive: false));
+                true,
+                true,
+                false));
         Assert.Equal(
             new XbxSkeletonControlState(true, false, false),
             XbxSkeletonControlState.Create(
-                eligibleEntrySelected: true,
-                skeletonSelected: true,
-                operationActive: true));
+                true,
+                true,
+                true));
     }
 
     [Fact]
@@ -187,10 +257,10 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             "human.ske.xen",
             skeleton,
             "chars/human.ske.xen",
-            IsExactThawXen: true);
+            true);
 
         var captured = XbxPreparedSkeletonRequest.Create(
-            supportsExplicitXbxSkeleton: true,
+            true,
             selection);
 
         Assert.Same(skeleton, captured.Skeleton);
@@ -199,50 +269,50 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.False(captured.IsExactLaterXen);
         Assert.False(captured.IsExactLaterPs3);
         Assert.Equal(default, XbxPreparedSkeletonRequest.Create(
-            supportsExplicitXbxSkeleton: false,
+            false,
             selection));
         Assert.Equal(default, XbxPreparedSkeletonRequest.Create(
-            supportsExplicitXbxSkeleton: true,
-            selection: null));
+            true,
+            null));
     }
 
     [Fact]
     public void GuiCoordinateScale_AppliesOnlyToWorldzonesInMixedBatch()
     {
         Assert.Equal(2f, MeshGuiCoordinateScalePolicy.Resolve(
-            isPakWorldzone: true, requestedScale: 2f));
+            true, 2f));
         Assert.Equal(1f, MeshGuiCoordinateScalePolicy.Resolve(
-            isPakWorldzone: false, requestedScale: 2f));
+            false, 2f));
     }
 
     [Fact]
     public void GuiRenderPolicy_RebuildsEligibleExplicitSkeletonEntries()
     {
         Assert.False(MeshGuiRenderPolicy.IsSkeletonPreviewPending(
-            hasPreviewEntry: false,
-            isSameEntry: true,
-            isSameSelection: true));
+            false,
+            true,
+            true));
         Assert.True(MeshGuiRenderPolicy.IsSkeletonPreviewPending(
-            hasPreviewEntry: true,
-            isSameEntry: true,
-            isSameSelection: true));
+            true,
+            true,
+            true));
         Assert.False(MeshGuiRenderPolicy.RequiresEntryRebuild(
-            isPakWorldzone: false,
-            hasSupportedLevelObjectCompanion: false,
-            supportsExplicitXbxSkeleton: false));
+            false,
+            false,
+            false));
         Assert.True(MeshGuiRenderPolicy.RequiresEntryRebuild(
-            isPakWorldzone: false,
-            hasSupportedLevelObjectCompanion: false,
-            supportsExplicitXbxSkeleton: true));
+            false,
+            false,
+            true));
     }
 
     [Fact]
     public void RootOnlySkeleton_AllZeroPackedVerticesBindToRootDespiteHasSkinDataFalse()
     {
         var scene = CreateTriangleScene(
-            CreateVertex(Vector3.Zero, hasSkinData: false),
-            CreateVertex(Vector3.UnitX, hasSkinData: false),
-            CreateVertex(Vector3.UnitY, hasSkinData: false));
+            CreateVertex(Vector3.Zero, false),
+            CreateVertex(Vector3.UnitX, false),
+            CreateVertex(Vector3.UnitY, false));
 
         var document = BuildDocument(scene, BuildSkeleton(1));
 
@@ -256,13 +326,13 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
     [Fact]
     public void PositiveOutOfRangeJoint_FailsClosedToByteIdenticalRigidOutput()
     {
-        var bad = CreateVertex(Vector3.Zero, true, joint0: 1, weight0: 1f);
+        var bad = CreateVertex(Vector3.Zero, true, 1, 1f);
         var scene = CreateTriangleScene(
             bad,
             CreateVertex(Vector3.UnitX, false),
             CreateVertex(Vector3.UnitY, false));
 
-        AssertRigidByteParity(scene, BuildSkeleton(1), coordinateScale: 1f);
+        AssertRigidByteParity(scene, BuildSkeleton(1), 1f);
     }
 
     [Fact]
@@ -270,11 +340,10 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
     {
         var weighted = CreateVertex(
             Vector3.Zero,
-            hasSkinData: true,
-            joint0: 0,
-            weight0: 2f,
-            joint3: 999,
-            weight3: 0f);
+            true,
+            0,
+            2f,
+            999);
         var scene = CreateTriangleScene(
             weighted,
             CreateVertex(Vector3.UnitX, false),
@@ -294,7 +363,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
     {
         var weighted = CreateVertex(
             Vector3.Zero,
-            hasSkinData: true,
+            true,
             weight0: float.Epsilon);
         var scene = CreateTriangleScene(
             weighted,
@@ -317,9 +386,9 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             CreateVertex(Vector3.Zero, true, weight0: 1f),
             CreateVertex(Vector3.UnitX, false),
             CreateVertex(Vector3.UnitY, false),
-            CreateVertex(Vector3.One, true, joint0: 99, weight0: 1f)
+            CreateVertex(Vector3.One, true, 99, 1f)
         };
-        var scene = CreateScene(CreateSector(vertices, [0, 1, 2], isSkinned: true));
+        var scene = CreateScene(CreateSector(vertices, [0, 1, 2], true));
 
         var document = BuildDocument(scene, BuildSkeleton(1));
 
@@ -339,9 +408,9 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             CreateVertex(Vector3.Zero, true, weight0: 1f),
             CreateVertex(Vector3.UnitX, true, weight0: 1f),
             CreateVertex(Vector3.UnitY, true, weight0: 1f),
-            CreateVertex(Vector3.One, true, joint0: 4, weight0: 1f)
+            CreateVertex(Vector3.One, true, 4, 1f)
         };
-        var sector = CreateSector(vertices, [0, 1, 2], isSkinned: true);
+        var sector = CreateSector(vertices, [0, 1, 2], true);
         var scene = new ParsedXbxScene
         {
             Materials = [],
@@ -350,7 +419,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             NativeSkinProfile = profile
         };
 
-        AssertRigidByteParity(scene, BuildSkeleton(4), coordinateScale: 1f);
+        AssertRigidByteParity(scene, BuildSkeleton(4), 1f);
     }
 
     [Theory]
@@ -399,12 +468,12 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             CreateVertex(Vector3.Zero, true, weight0: 1f),
             CreateVertex(Vector3.UnitX, false),
             CreateVertex(Vector3.UnitY, false),
-            CreateVertex(Vector3.One, true, joint0: 99, weight0: 1f)
+            CreateVertex(Vector3.One, true, 99, 1f)
         };
         var scene = CreateScene(CreateSector(
             vertices,
             [0, 1, 2, 0, 0, 3],
-            isSkinned: true));
+            true));
 
         var document = BuildDocument(scene, BuildSkeleton(1));
 
@@ -438,7 +507,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         var scene = CreateScene(CreateSector(
             vertices,
             [0, 1, 2, 3, 4, 5],
-            isSkinned: true));
+            true));
 
         var document = BuildDocument(scene, BuildSkeleton(5));
 
@@ -457,7 +526,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             CreateVertex(Vector3.UnitX, true, weight0: 1f),
             CreateVertex(Vector3.UnitY, true, weight0: 1f));
 
-        AssertRigidByteParity(scene, BuildSkeleton(1), coordinateScale: 2f);
+        AssertRigidByteParity(scene, BuildSkeleton(1), 2f);
     }
 
     [Fact]
@@ -483,7 +552,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             CreateVertex(Vector3.Zero, true, weight0: 1f),
             CreateVertex(Vector3.UnitX, true, weight0: 1f),
             CreateVertex(Vector3.UnitY, true, weight0: 1f),
-            isSkinnedSector: false);
+            false);
 
         var document = BuildDocument(scene, BuildSkeleton(1));
 
@@ -501,17 +570,17 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
                 CreateVertex(Vector3.UnitY, false)
             ],
             [0, 1, 2],
-            isSkinned: true,
-            checksum: 1);
+            true,
+            1);
         var malformedRigid = CreateSector(
             [
-                CreateVertex(Vector3.Zero, true, joint0: 99, weight0: 1f),
+                CreateVertex(Vector3.Zero, true, 99, 1f),
                 CreateVertex(Vector3.UnitX, false),
                 CreateVertex(Vector3.UnitY, false)
             ],
             [0, 1, 2],
-            isSkinned: false,
-            checksum: 2);
+            false,
+            2);
 
         var document = BuildDocument(CreateScene(valid, malformedRigid), BuildSkeleton(1));
 
@@ -531,17 +600,17 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
                 CreateVertex(Vector3.UnitY, false)
             ],
             [0, 1, 2],
-            isSkinned: true,
-            checksum: 1);
+            true,
+            1);
         var invalid = CreateSector(
             [
-                CreateVertex(Vector3.Zero, true, joint0: 1, weight0: 1f),
+                CreateVertex(Vector3.Zero, true, 1, 1f),
                 CreateVertex(Vector3.UnitX, false),
                 CreateVertex(Vector3.UnitY, false)
             ],
             [0, 1, 2],
-            isSkinned: true,
-            checksum: 2);
+            true,
+            2);
 
         var scene = CreateScene(valid, invalid);
         var document = BuildDocument(scene, BuildSkeleton(1));
@@ -549,7 +618,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.Empty(document.Skeletons);
         Assert.All(document.Meshes.SelectMany(mesh => mesh.Primitives),
             primitive => Assert.Null(primitive.Skin));
-        AssertRigidByteParity(scene, BuildSkeleton(1), coordinateScale: 1f);
+        AssertRigidByteParity(scene, BuildSkeleton(1), 1f);
     }
 
     [CorpusFact]
@@ -564,7 +633,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.Equal(46, parsed.TotalVertices);
         Assert.Equal(45, parsed.TotalTriangles);
 
-        var rigid = ParseReal(skinPath!, skeletonPath: null);
+        var rigid = ParseReal(skinPath!, null);
         Assert.Empty(rigid.Skeletons);
         Assert.All(rigid.Meshes.SelectMany(mesh => mesh.Primitives),
             primitive => Assert.Null(primitive.Skin));
@@ -592,7 +661,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         var preparedSkeleton = SkeletonAssetLoader.Parse(
             Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
         var prepared = ParseReal(
-            skinPath!, skeletonPath: null, preparedSkeleton: preparedSkeleton);
+            skinPath!, null, preparedSkeleton);
         Assert.Equal(4, Assert.Single(prepared.Skeletons).Bones.Count);
     }
 
@@ -613,13 +682,13 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
 
         var skeleton = SkeletonAssetLoader.Parse(
             Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
-        var rigid = ParseReal(skinPath, skeletonPath: null);
+        var rigid = ParseReal(skinPath, null);
         var authorized = ParseReal(
             skinPath,
-            skeletonPath: null,
-            preparedSkeleton: skeleton,
-            preparedSkeletonSourceName: Path.GetFileName(skeletonPath),
-            preparedSkeletonIsExactThawXen: true);
+            null,
+            skeleton,
+            Path.GetFileName(skeletonPath),
+            true);
 
         Assert.Equal(45, authorized.TriangleCount);
         Assert.Equal(4, Assert.Single(authorized.Skeletons).Bones.Count);
@@ -630,8 +699,8 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         foreach (var rejected in new[]
                  {
                      ParseReal(skinPath, null, skeleton),
-                     ParseReal(skinPath, null, skeleton, "later.ske.xen", false),
-                     ParseReal(skinPath, null, skeleton, "legacy.ske.xbx", false),
+                     ParseReal(skinPath, null, skeleton, "later.ske.xen"),
+                     ParseReal(skinPath, null, skeleton, "legacy.ske.xbx"),
                      ParseReal(skinPath, null, skeleton, "rig.ske.ps3", true)
                  })
         {
@@ -654,7 +723,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.Equal(46, parsed.TotalVertices);
         Assert.Equal(45, parsed.TotalTriangles);
 
-        var rigid = ParseReal(skinPath!, skeletonPath: null);
+        var rigid = ParseReal(skinPath!, null);
         Assert.Empty(rigid.Skeletons);
         Assert.All(rigid.Meshes.SelectMany(mesh => mesh.Primitives),
             primitive => Assert.Null(primitive.Skin));
@@ -690,7 +759,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.Equal(45, parsed.TotalTriangles);
         Assert.Contains(parsed.Sectors, static sector => sector.IsSkinned);
 
-        var rigid = ParseReal(skinPath!, skeletonPath: null);
+        var rigid = ParseReal(skinPath!, null);
         Assert.Empty(rigid.Skeletons);
         Assert.All(rigid.Meshes.SelectMany(mesh => mesh.Primitives),
             primitive => Assert.Null(primitive.Skin));
@@ -699,7 +768,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         var preparedSkeleton = SkeletonAssetLoader.Parse(
             Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
         var prepared = ParseReal(
-            skinPath!, skeletonPath: null, preparedSkeleton: preparedSkeleton);
+            skinPath!, null, preparedSkeleton);
 
         Assert.Equal(45, prepared.TriangleCount);
         var skeleton = Assert.Single(prepared.Skeletons);
@@ -732,7 +801,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.SkipWhen(!File.Exists(skinPath) || !File.Exists(skeletonPath),
             "Project 8 PS3 pigeon skin/VRAM/rig fixtures are unavailable");
 
-        var rigid = ParseReal(skinPath, skeletonPath: null);
+        var rigid = ParseReal(skinPath, null);
         var direct = ParseReal(skinPath, skeletonPath);
         Assert.Empty(rigid.Skeletons);
         var skeleton = Assert.Single(direct.Skeletons);
@@ -751,15 +820,15 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
         var prepared = ParseReal(
             skinPath,
-            skeletonPath: null,
-            preparedSkeleton: parsedSkeleton,
-            preparedSkeletonSourceName: Path.GetFileName(skeletonPath),
+            null,
+            parsedSkeleton,
+            Path.GetFileName(skeletonPath),
             preparedSkeletonIsExactLaterPs3: true);
         var rejectedXenProvenance = ParseReal(
             skinPath,
-            skeletonPath: null,
-            preparedSkeleton: parsedSkeleton,
-            preparedSkeletonSourceName: "anl_pigeon.ske.xen",
+            null,
+            parsedSkeleton,
+            "anl_pigeon.ske.xen",
             preparedSkeletonIsExactLaterXen: true);
 
         var exporter = new GltfModelExporter();
@@ -794,7 +863,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         var preparedSkeleton = SkeletonAssetLoader.Parse(
             Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
         var document = ParseReal(
-            skinPath!, skeletonPath: null, preparedSkeleton: preparedSkeleton);
+            skinPath!, null, preparedSkeleton);
 
         using var temp = new BlendTempDirectory();
         var result = ModelExportService.Export(document, new MeshExportRequest
@@ -884,7 +953,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
     {
         var document = new ModelDocument { Name = "xbx_skin", SourceKind = ModelSourceKind.XbxScene };
         XbxGeometryWriter.PopulateXbxScene(
-            document, scene, textureProvider: null, coordinateScale, skeleton);
+            document, scene, null, coordinateScale, skeleton);
         return document;
     }
 
@@ -1068,73 +1137,6 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         int Triangles,
         float RestBoneError,
         float RestVertexDelta);
-
-    private const string NgcBlendInspectionScript = """
-        import bpy
-        import json
-        import sys
-
-        report_path = sys.argv[sys.argv.index('--') + 1]
-        scene = bpy.context.scene
-        armatures = [obj for obj in scene.objects if obj.type == 'ARMATURE']
-        armature = armatures[0] if len(armatures) == 1 else None
-        bound_meshes = []
-        if armature is not None:
-            bound_meshes = [
-                obj for obj in scene.objects
-                if obj.type == 'MESH' and any(
-                    modifier.type == 'ARMATURE' and modifier.object == armature
-                    for modifier in obj.modifiers
-                )
-            ]
-
-        triangle_count = 0
-        for obj in bound_meshes:
-            obj.data.calc_loop_triangles()
-            triangle_count += len(obj.data.loop_triangles)
-
-        rest_bone_error = 0.0
-        if armature is not None:
-            for pose_bone in armature.pose.bones:
-                rest_bone = armature.data.bones[pose_bone.name]
-                rest_bone_error = max(
-                    rest_bone_error,
-                    max(
-                        abs(pose_bone.matrix[row][column] - rest_bone.matrix_local[row][column])
-                        for row in range(4)
-                        for column in range(4)
-                    ),
-                )
-
-        scene.frame_set(scene.frame_start)
-        bpy.context.view_layer.update()
-        depsgraph = bpy.context.evaluated_depsgraph_get()
-        rest_vertex_delta = 0.0
-        for obj in bound_meshes:
-            evaluated = obj.evaluated_get(depsgraph)
-            evaluated_mesh = evaluated.to_mesh()
-            if len(evaluated_mesh.vertices) != len(obj.data.vertices):
-                rest_vertex_delta = float('inf')
-            else:
-                for index, vertex in enumerate(obj.data.vertices):
-                    source_world = obj.matrix_world @ vertex.co
-                    evaluated_world = evaluated.matrix_world @ evaluated_mesh.vertices[index].co
-                    rest_vertex_delta = max(
-                        rest_vertex_delta,
-                        (evaluated_world - source_world).length,
-                    )
-            evaluated.to_mesh_clear()
-
-        with open(report_path, 'w', encoding='utf-8') as stream:
-            json.dump({
-                'Armatures': len(armatures),
-                'Bones': len(armature.data.bones) if armature is not None else 0,
-                'ArmatureModifiedMeshes': len(bound_meshes),
-                'Triangles': triangle_count,
-                'RestBoneError': rest_bone_error,
-                'RestVertexDelta': rest_vertex_delta,
-            }, stream)
-        """;
 
     private sealed class BlendTempDirectory : IDisposable
     {

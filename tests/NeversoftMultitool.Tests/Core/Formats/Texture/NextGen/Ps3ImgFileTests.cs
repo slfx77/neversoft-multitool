@@ -12,6 +12,7 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
 {
     private const string Project8Build =
         "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+
     private const string ProvingGroundBuild =
         "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)";
 
@@ -104,7 +105,7 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Single(result.Textures);
         Assert.Equal("SAMPLE.imv.PS3", source.LastCompanionRequest,
-            ignoreCase: true);
+            true);
     }
 
     [Fact]
@@ -135,7 +136,7 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -172,7 +173,7 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -190,13 +191,13 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
                 SolidBlock(0x88, 0x07E0));
 
             Assert.Equal(0, XbxTexCommand.Execute(
-                descriptorPath, output, verbose: false,
+                descriptorPath, output, false,
                 TestContext.Current.CancellationToken));
             Assert.True(File.Exists(Path.Combine(output, "green.png")));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -319,7 +320,7 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
     {
         var baseFormat = (byte)(format & ~0x20);
         var blockBytes = baseFormat == 0x86 ? 8 : 16;
-        var payloadSize = checked(((width + 3) / 4) * ((height + 3) / 4) * blockBytes);
+        var payloadSize = checked((width + 3) / 4 * ((height + 3) / 4) * blockBytes);
         var descriptor = new byte[Ps3ImgFile.DescriptorSize];
         BinaryPrimitives.WriteUInt32BigEndian(descriptor, Ps3ImgFile.Magic);
         BinaryPrimitives.WriteUInt32BigEndian(descriptor.AsSpan(0x04), 0x55434F44);
@@ -392,7 +393,11 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
         public string? LastCompanionRequest { get; private set; }
         public override string DisplayName => "memory::" + entryName;
         public override string EntryName => entryName;
-        public override byte[] ReadBytes() => data;
+
+        public override byte[] ReadBytes()
+        {
+            return data;
+        }
 
         public override bool CompanionExists(string nameWithExtension)
         {

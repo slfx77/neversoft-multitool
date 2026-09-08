@@ -1,14 +1,5 @@
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Metadata for one THPS4-PC <c>.smo</c> Bink-DCT soundtrack.</summary>
-public sealed record Thps4PcSmoAudioProbeResult(
-    int SampleRate,
-    int Channels,
-    uint FrameCount,
-    double DurationSeconds,
-    uint LargestFrameSize,
-    uint MaximumDecodedAudioSize);
-
 /// <summary>
 ///     Strict reader and WAV converter for THPS4 PC soundtrack carriers. These
 ///     are complete BIKi containers, not SMO metadata; an exact 4x4 placeholder

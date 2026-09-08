@@ -41,7 +41,7 @@ internal static class GbaEmbeddedAnimationDiscovery
                     clipSource.DisplayName,
                     clip.TickCount / GbaAnimatedModelWriter.TicksPerSecond,
                     boneCount,
-                    MatchesSkeleton: true,
+                    true,
                     // DISTINCT frames, not ticks: a clip that holds one pose for
                     // 30 ticks is a single-frame pose, and the pane's
                     // "Hide single-frame poses" filter should treat it as one.

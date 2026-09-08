@@ -1,14 +1,6 @@
 using System.Buffers.Binary;
-using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
-
-/// <summary>Validated metadata for a standard Nintendo DSP-ADPCM stream.</summary>
-public sealed record WiiDspAudioProbeResult(
-    int SampleCount,
-    int SampleRate,
-    bool IsLooping,
-    double DurationSeconds);
 
 /// <summary>
 ///     Decodes the headered, mono Nintendo DSP-ADPCM streams used by the Wii
@@ -26,7 +18,10 @@ public static partial class WiiDspAudio
     private const int InitialHistory1Offset = 0x40;
     private const int InitialHistory2Offset = 0x42;
 
-    public static bool IsWiiDsp(ReadOnlySpan<byte> data) => Probe(data) != null;
+    public static bool IsWiiDsp(ReadOnlySpan<byte> data)
+    {
+        return Probe(data) != null;
+    }
 
     /// <summary>
     ///     Validates the whole stored stream without decoding it. In addition
@@ -44,7 +39,7 @@ public static partial class WiiDspAudio
         for (var offset = 0; offset < encoded.Length; offset += FrameSize)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if ((encoded[offset] >> 4) > 7)
+            if (encoded[offset] >> 4 > 7)
                 return null;
         }
 
@@ -61,7 +56,8 @@ public static partial class WiiDspAudio
         if (!TryReadHeader(data, out var header))
             throw new InvalidDataException("Not a complete Nintendo DSP-ADPCM stream");
         if (header.SampleCount > Array.MaxLength)
-            throw new InvalidDataException("DSP PCM exceeds the array-returning decoder limit; use streaming WAV conversion.");
+            throw new InvalidDataException(
+                "DSP PCM exceeds the array-returning decoder limit; use streaming WAV conversion.");
 
         Span<short> coefficients = stackalloc short[16];
         for (var index = 0; index < coefficients.Length; index++)
@@ -96,8 +92,10 @@ public static partial class WiiDspAudio
         byte[] data,
         string outputStem,
         string outputDirectory,
-        CancellationToken cancellationToken = default) =>
-        ConvertBytesToWav(data, outputStem, outputDirectory, [], cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        return ConvertBytesToWav(data, outputStem, outputDirectory, [], cancellationToken);
+    }
 
     private static bool TryReadHeader(ReadOnlySpan<byte> data, out DspHeader header)
     {

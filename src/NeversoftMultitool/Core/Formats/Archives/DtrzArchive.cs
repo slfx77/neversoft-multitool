@@ -21,7 +21,8 @@ public static class DtrzArchive
             _ = GetFileList(path);
             return true;
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
+                                       or ArgumentException)
         {
             return false;
         }
@@ -90,6 +91,7 @@ public static class DtrzArchive
                     throw Invalid($"entry '{entry.Name}' decoded shorter than declared");
                 position += read;
             }
+
             if (decoder.ReadByte() != -1)
                 throw Invalid($"entry '{entry.Name}' decoded longer than declared");
             token.ThrowIfCancellationRequested();
@@ -153,6 +155,7 @@ public static class DtrzArchive
                     (totalSize += sizes[i]) > MaxTotalBytes)
                     throw Invalid($"unsupported size or compression at entry {i}");
             }
+
             if (offsets[0] != dataStart)
                 throw Invalid("first payload does not follow the directory");
 
@@ -176,6 +179,7 @@ public static class DtrzArchive
                     Size = sizes[i], CompressedSize = encodedSize - MemberHeader.Length, IsCompressed = true
                 });
             }
+
             return entries;
         }
         catch (EndOfStreamException ex)
@@ -196,16 +200,23 @@ public static class DtrzArchive
             {
                 var path = Encoding.ASCII.GetString(bytes.ToArray()).Replace('\\', '/');
                 if (path.Length == 0 || path.Split('/').Any(component => component is "" or "." or ".." ||
-                        component.IndexOfAny([':', '*', '?', '"', '<', '>', '|']) >= 0))
+                                                                         component.IndexOfAny([
+                                                                             ':', '*', '?', '"', '<', '>', '|'
+                                                                         ]) >= 0))
                     throw Invalid("unsafe directory path");
                 return path;
             }
+
             if (value is < 32 or > 126)
                 throw Invalid("non-ASCII directory path");
             bytes.Add(value);
         }
+
         throw Invalid("unterminated or excessive directory path");
     }
 
-    private static InvalidDataException Invalid(string reason) => new($"Invalid DTRZ archive: {reason}");
+    private static InvalidDataException Invalid(string reason)
+    {
+        return new InvalidDataException($"Invalid DTRZ archive: {reason}");
+    }
 }

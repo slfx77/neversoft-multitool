@@ -17,17 +17,6 @@ internal sealed record AnimationProbe(
     internal int? PspCutSegmentIndex { get; init; }
 
     /// <summary>
-    ///     Reclassifies a cached probe when the active animation-source rig
-    ///     changes. Unknown counts remain eligible, matching discovery behavior.
-    /// </summary>
-    public AnimationProbe WithExpectedBoneCount(int? expectedBoneCount) => this with
-    {
-        MatchesSkeleton = !expectedBoneCount.HasValue
-                          || !BoneCount.HasValue
-                          || BoneCount.Value == expectedBoneCount.Value
-    };
-
-    /// <summary>
     ///     True for static single-pose "animations" (one keyframe, e.g. the
     ///     hundreds of pose slots in Spider-Man's PSX banks). SKA headers don't
     ///     expose a frame count, so a zero duration is the equivalent signal.
@@ -52,4 +41,18 @@ internal sealed record AnimationProbe(
 
     /// <summary>Formatted duration used by animation lists.</summary>
     public string DurationDisplay => $"{DurationSec:0.00} s";
+
+    /// <summary>
+    ///     Reclassifies a cached probe when the active animation-source rig
+    ///     changes. Unknown counts remain eligible, matching discovery behavior.
+    /// </summary>
+    public AnimationProbe WithExpectedBoneCount(int? expectedBoneCount)
+    {
+        return this with
+        {
+            MatchesSkeleton = !expectedBoneCount.HasValue
+                              || !BoneCount.HasValue
+                              || BoneCount.Value == expectedBoneCount.Value
+        };
+    }
 }

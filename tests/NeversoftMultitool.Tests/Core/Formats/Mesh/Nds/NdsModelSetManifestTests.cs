@@ -7,7 +7,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 /// <summary>
 ///     Pins the manifest tables the carts' own code carries: which geometry pieces
 ///     make up a model set, what each draws with, and what the artist called it.
-///
 ///     Every assertion here is an AGREEMENT between two sources that share no
 ///     machinery. The tables are found in code and accepted only when they reproduce
 ///     the container's grouping; the class word is checked against a property read
@@ -69,7 +68,6 @@ public sealed class NdsModelSetManifestTests(TestPaths paths)
     ///     header marker plus a perspective matrix in its display list. Neither reads
     ///     the other, so their agreement is evidence — and the direction that matters
     ///     is that NEITHER side ever claims a camera the other denies.
-    ///
     ///     A third signal agrees with both: a class-3 record is exactly a record
     ///     that declares no texture bank, and the 6 + 194 + 329 cameras counted here
     ///     are the 529 bank-less records across the three carts.
@@ -91,8 +89,8 @@ public sealed class NdsModelSetManifestTests(TestPaths paths)
         foreach (var manifest in manifests.Values)
         foreach (var piece in manifest.Pieces)
         {
-            var entry = gob!.Entries.FirstOrDefault(
-                e => e.Crc == GobNames.Hash($".\\{manifest.IdA:x8}.{piece.IdB:x8}.geometry.bin"));
+            var entry = gob!.Entries.FirstOrDefault(e =>
+                e.Crc == GobNames.Hash($".\\{manifest.IdA:x8}.{piece.IdB:x8}.geometry.bin"));
             if (entry == null || !NdsGeometryFile.TryParseValidated(gob.ReadEntry(entry), out var geometry))
                 continue;
 
@@ -129,8 +127,8 @@ public sealed class NdsModelSetManifestTests(TestPaths paths)
         {
             if (piece.Name == null)
                 continue;
-            var entry = gob!.Entries.FirstOrDefault(
-                e => e.Crc == GobNames.Hash($".\\{manifest.IdA:x8}.{piece.IdB:x8}.geometry.bin"));
+            var entry = gob!.Entries.FirstOrDefault(e =>
+                e.Crc == GobNames.Hash($".\\{manifest.IdA:x8}.{piece.IdB:x8}.geometry.bin"));
             if (entry == null || !NdsGeometryFile.TryParseValidated(gob.ReadEntry(entry), out var geometry))
                 continue;
             if (geometry.IsCameraRig)

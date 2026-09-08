@@ -19,7 +19,7 @@ internal static class ModelPerspectiveCameraValidation
     private static bool IsValidProjection(ModelPerspectiveCamera camera)
     {
         var validAspect = !camera.AspectRatio.HasValue ||
-                          float.IsFinite(camera.AspectRatio.Value) && camera.AspectRatio.Value > 0f;
+                          (float.IsFinite(camera.AspectRatio.Value) && camera.AspectRatio.Value > 0f);
         var validFar = float.IsFinite(camera.ZFar) && camera.ZFar > camera.ZNear;
         return validAspect &&
                float.IsFinite(camera.VerticalFieldOfViewRadians) &&

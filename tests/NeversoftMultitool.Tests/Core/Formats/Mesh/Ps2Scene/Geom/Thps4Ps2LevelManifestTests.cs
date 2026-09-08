@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 using NeversoftMultitool.Core.Formats.Qb;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
@@ -58,7 +59,7 @@ public sealed class Thps4Ps2LevelManifestTests(TestPaths paths)
 
         Assert.True(Thps4Ps2LevelManifest.TryParse(
             QbFile.Parse(ps2Manifest!), out var ps2Entries));
-        Assert.True(NeversoftMultitool.Core.Formats.Mesh.XbxScene.Thps4PcLevelManifest.TryParse(
+        Assert.True(Thps4PcLevelManifest.TryParse(
             QbFile.Parse(pcManifest!), out var pcEntries));
         Assert.Equal(13, ps2Entries.Count);
         Assert.Equal(13, pcEntries.Count);
@@ -114,7 +115,7 @@ public sealed class Thps4Ps2LevelManifestTests(TestPaths paths)
         var motox = Assert.Single(resolved, static item =>
             item.Composition!.ManifestEntry.LevelName.Equals(
                 "motox", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal("hof_Sky", motox.Composition!.ManifestEntry.SkyName, ignoreCase: true);
+        Assert.Equal("hof_Sky", motox.Composition!.ManifestEntry.SkyName, true);
         Assert.EndsWith("Hof_Sky.geom.ps2", motox.Composition.SkyScenePath!,
             StringComparison.OrdinalIgnoreCase);
 
@@ -173,15 +174,23 @@ public sealed class Thps4Ps2LevelManifestTests(TestPaths paths)
         };
     }
 
-    private static IReadOnlyList<QbToken> Field(string name, string value) =>
-    [
-        Name(QbChecksum.HashLower(name)),
-        Token(QbTokenType.Equals),
-        new QbToken { Type = QbTokenType.String, StringValue = value }
-    ];
+    private static IReadOnlyList<QbToken> Field(string name, string value)
+    {
+        return
+        [
+            Name(QbChecksum.HashLower(name)),
+            Token(QbTokenType.Equals),
+            new QbToken { Type = QbTokenType.String, StringValue = value }
+        ];
+    }
 
-    private static QbToken Name(uint checksum) =>
-        new() { Type = QbTokenType.Name, NameChecksum = checksum };
+    private static QbToken Name(uint checksum)
+    {
+        return new QbToken { Type = QbTokenType.Name, NameChecksum = checksum };
+    }
 
-    private static QbToken Token(QbTokenType type) => new() { Type = type };
+    private static QbToken Token(QbTokenType type)
+    {
+        return new QbToken { Type = type };
+    }
 }

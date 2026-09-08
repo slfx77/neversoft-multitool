@@ -26,40 +26,9 @@ internal static class PspLevelCompositionManifest
     private static readonly uint IsPspKey = QbChecksum.HashLower("ispsp");
     private static readonly uint ParkEditorKey = QbChecksum.HashLower("park_editor");
 
-    internal enum Game
-    {
-        Thug2Remix,
-        Project8
-    }
-
-    internal sealed record Entry(
-        uint StructureChecksum,
-        string StructureName,
-        uint? LoadScriptChecksum,
-        string? LoadScriptName,
-        string? LevelName,
-        string? SkyName,
-        string? OuterShellName,
-        bool? IsStreamingLevel,
-        bool IsEditorAlternative);
-
-    internal sealed record Resolved(
-        Game Game,
-        Entry ManifestEntry,
-        string ManifestPath,
-        string LevelScenePath,
-        string? SkyScenePath,
-        string? OuterShellScenePath,
-        bool IsNetworkVariant);
-
-    private sealed record LoadSceneCall(int TokenIndex, uint ValueChecksum, IReadOnlySet<uint> Flags);
-
-    private enum EntryReadResult
-    {
-        NotLevelDefinition,
-        Valid,
-        Malformed
-    }
+    private static StringComparison PathComparison => OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase
+        : StringComparison.Ordinal;
 
     /// <summary>
     ///     Identifies the exact Project 8 PSP world-zone directory contract
@@ -80,7 +49,7 @@ internal static class PspLevelCompositionManifest
                    && game == Game.Project8;
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException
-                                   or PathTooLongException)
+                                       or PathTooLongException)
         {
             return false;
         }
@@ -107,7 +76,7 @@ internal static class PspLevelCompositionManifest
             fullLevelPath = Path.GetFullPath(levelScenePath);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException
-                                   or PathTooLongException)
+                                       or PathTooLongException)
         {
             return false;
         }
@@ -135,8 +104,8 @@ internal static class PspLevelCompositionManifest
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or InvalidDataException or ArgumentException
-                                   or OverflowException or IndexOutOfRangeException)
+                                       or InvalidDataException or ArgumentException
+                                       or OverflowException or IndexOutOfRangeException)
         {
             return false;
         }
@@ -483,10 +452,11 @@ internal static class PspLevelCompositionManifest
         for (var index = start; index + 4 <= end; index++)
         {
             if (tokens[index].Type != QbTokenType.Name || tokens[index].NameChecksum != LoadSceneKey
-                || tokens[index + 1].Type != QbTokenType.Name || tokens[index + 1].NameChecksum != SceneKey
-                || tokens[index + 2].Type != QbTokenType.Equals
-                || tokens[index + 3].Type != QbTokenType.Arg
-                || tokens[index + 4].Type != QbTokenType.Name)
+                                                       || tokens[index + 1].Type != QbTokenType.Name ||
+                                                       tokens[index + 1].NameChecksum != SceneKey
+                                                       || tokens[index + 2].Type != QbTokenType.Equals
+                                                       || tokens[index + 3].Type != QbTokenType.Arg
+                                                       || tokens[index + 4].Type != QbTokenType.Name)
             {
                 continue;
             }
@@ -593,6 +563,7 @@ internal static class PspLevelCompositionManifest
                 end = index;
                 return true;
             }
+
             if (tokens[index].Type == QbTokenType.EndOfFile)
                 return false;
         }
@@ -607,7 +578,7 @@ internal static class PspLevelCompositionManifest
     {
         end = -1;
         if (start < 0 || start >= tokens.Count
-            || tokens[start].Type is not (QbTokenType.StartStruct or QbTokenType.StartArray))
+                      || tokens[start].Type is not (QbTokenType.StartStruct or QbTokenType.StartArray))
         {
             return false;
         }
@@ -806,10 +777,43 @@ internal static class PspLevelCompositionManifest
         }
     }
 
-    private static bool PathsEqual(string left, string right) =>
-        Path.GetFullPath(left).Equals(Path.GetFullPath(right), PathComparison);
+    private static bool PathsEqual(string left, string right)
+    {
+        return Path.GetFullPath(left).Equals(Path.GetFullPath(right), PathComparison);
+    }
 
-    private static StringComparison PathComparison => OperatingSystem.IsWindows()
-        ? StringComparison.OrdinalIgnoreCase
-        : StringComparison.Ordinal;
+    internal enum Game
+    {
+        Thug2Remix,
+        Project8
+    }
+
+    internal sealed record Entry(
+        uint StructureChecksum,
+        string StructureName,
+        uint? LoadScriptChecksum,
+        string? LoadScriptName,
+        string? LevelName,
+        string? SkyName,
+        string? OuterShellName,
+        bool? IsStreamingLevel,
+        bool IsEditorAlternative);
+
+    internal sealed record Resolved(
+        Game Game,
+        Entry ManifestEntry,
+        string ManifestPath,
+        string LevelScenePath,
+        string? SkyScenePath,
+        string? OuterShellScenePath,
+        bool IsNetworkVariant);
+
+    private sealed record LoadSceneCall(int TokenIndex, uint ValueChecksum, IReadOnlySet<uint> Flags);
+
+    private enum EntryReadResult
+    {
+        NotLevelDefinition,
+        Valid,
+        Malformed
+    }
 }

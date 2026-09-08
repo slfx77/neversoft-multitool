@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
+using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
@@ -68,7 +68,7 @@ public class Thug2PcSndDecoderTests
     [Fact]
     public void Probe_ValidContainerReportsDecodedDuration()
     {
-        var data = BuildSnd([0x01, 0x24], sampleRate: 22050, sampleCount: 3);
+        var data = BuildSnd([0x01, 0x24], 22050, 3);
 
         var probe = Thug2PcSndDecoder.Probe(data);
 
@@ -105,7 +105,7 @@ public class Thug2PcSndDecoderTests
     [Fact]
     public void ConvertToWav_WritesPlainMonoPcmAndTrimsOddNibble()
     {
-        var data = BuildSnd([0x01, 0xF4], sampleRate: 44100, sampleCount: 3);
+        var data = BuildSnd([0x01, 0xF4], 44100, 3);
         Assert.SkipWhen(_paths.TestOutputDir is null, "TestOutput directory not found");
         var outputDir = Path.Combine(_paths.TestOutputDir!, "snd-tests", Guid.NewGuid().ToString("N"));
         try
@@ -244,7 +244,7 @@ public class Thug2PcSndDecoderTests
         var decodedBytes = avgBytesPerSec ?? decodedSamples * sizeof(short);
 
         using var body = new MemoryStream();
-        using (var writer = new BinaryWriter(body, System.Text.Encoding.UTF8, true))
+        using (var writer = new BinaryWriter(body, Encoding.UTF8, true))
         {
             writer.Write("fmt "u8);
             writer.Write(16);
@@ -262,7 +262,7 @@ public class Thug2PcSndDecoderTests
         }
 
         using var file = new MemoryStream();
-        using (var writer = new BinaryWriter(file, System.Text.Encoding.UTF8, true))
+        using (var writer = new BinaryWriter(file, Encoding.UTF8, true))
         {
             writer.Write("RIFF"u8);
             writer.Write(decodedBytes + 36); // THUG2 stores the decoded size here too.

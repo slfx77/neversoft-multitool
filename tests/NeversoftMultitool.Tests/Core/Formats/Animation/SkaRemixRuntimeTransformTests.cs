@@ -204,7 +204,8 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
             var runtimeLocal = RuntimeLocal(q, t);
             var parsed = skeleton.Bones[bone];
             AssertMatrixNear(runtimeLocal,
-                Matrix4x4.CreateFromQuaternion(parsed.LocalRotation) * Matrix4x4.CreateTranslation(parsed.LocalTranslation),
+                Matrix4x4.CreateFromQuaternion(parsed.LocalRotation) *
+                Matrix4x4.CreateTranslation(parsed.LocalTranslation),
                 0.000002f);
 
             var parentName = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(12 + 4 * 50 + 4 * bone));
@@ -214,6 +215,7 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
                 parent = Array.FindIndex(skeleton.Bones, candidate => candidate.NameChecksum == parentName);
                 Assert.InRange(parent, 0, bone - 1);
             }
+
             Assert.Equal(parent, parsed.ParentIndex);
             var global = parent < 0 ? runtimeLocal : runtimeLocal * RigidInverse(runtimeInverse[parent]);
             runtimeInverse[bone] = RigidInverse(global);
@@ -286,25 +288,33 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
             t.X, t.Y, t.Z, 1);
     }
 
-    private static Matrix4x4 RigidInverse(Matrix4x4 m) => new(
-        m.M11, m.M21, m.M31, 0,
-        m.M12, m.M22, m.M32, 0,
-        m.M13, m.M23, m.M33, 0,
-        -(m.M11 * m.M41 + m.M12 * m.M42 + m.M13 * m.M43),
-        -(m.M21 * m.M41 + m.M22 * m.M42 + m.M23 * m.M43),
-        -(m.M31 * m.M41 + m.M32 * m.M42 + m.M33 * m.M43), 1);
+    private static Matrix4x4 RigidInverse(Matrix4x4 m)
+    {
+        return new Matrix4x4(
+            m.M11, m.M21, m.M31, 0,
+            m.M12, m.M22, m.M32, 0,
+            m.M13, m.M23, m.M33, 0,
+            -(m.M11 * m.M41 + m.M12 * m.M42 + m.M13 * m.M43),
+            -(m.M21 * m.M41 + m.M22 * m.M42 + m.M23 * m.M43),
+            -(m.M31 * m.M41 + m.M32 * m.M42 + m.M33 * m.M43), 1);
+    }
 
-    private static Vector3 PackedToSkeletonBasis(Vector3 value) => new(value.X, value.Z, -value.Y);
+    private static Vector3 PackedToSkeletonBasis(Vector3 value)
+    {
+        return new Vector3(value.X, value.Z, -value.Y);
+    }
 
     private byte[] ReadCutMember(string fileName, uint checksum, string extension, out SkaCompressTable? table)
     {
-        var path = Path.Combine(paths.SampleBuildsDir!, BuildName, "PSP_GAME", "USRDIR", "datap", "cutscenes", fileName);
+        var path = Path.Combine(paths.SampleBuildsDir!, BuildName, "PSP_GAME", "USRDIR", "datap", "cutscenes",
+            fileName);
         Assert.True(File.Exists(path));
         var backend = ArchiveAssetBackend.TryOpenIncludingCut(path);
         Assert.NotNull(backend);
         using var archive = backend.FileSystem;
         var entry = Assert.Single(backend.Entries.Where(entry => entry.Crc == checksum
-            && entry.Name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)));
+                                                                 && entry.Name.EndsWith(extension,
+                                                                     StringComparison.OrdinalIgnoreCase)));
         var source = new ArchiveAssetSource(backend, entry);
         table = extension == ".ska" ? SkaArchiveCompressionTableResolver.TryResolve(source) : null;
         return source.ReadBytes();
@@ -321,8 +331,15 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
         return data;
     }
 
-    private static float F32(byte[] bytes, int offset) => BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset));
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private static float F32(byte[] bytes, int offset)
+    {
+        return BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset));
+    }
+
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
 
     private static void AssertSpans(byte[] bytes, params (int Address, int Length, string Hash)[] spans)
     {

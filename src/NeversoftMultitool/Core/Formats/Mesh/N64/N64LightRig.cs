@@ -110,7 +110,7 @@ public sealed record N64LightRig(Vector3 Ambient, Vector3 Colour, Vector3 Direct
 
             var lightPointer = BinaryPrimitives.ReadUInt32BigEndian(boot[(offset + 12)..]);
             var candidateAmbient = BinaryPrimitives.ReadUInt32BigEndian(boot[(offset + 20)..]);
-            if ((ulong)lightPointer != (ulong)candidateAmbient + 8)
+            if (lightPointer != (ulong)candidateAmbient + 8)
                 continue;
 
             var body = TryLocateBodyOffset(boot, offset);

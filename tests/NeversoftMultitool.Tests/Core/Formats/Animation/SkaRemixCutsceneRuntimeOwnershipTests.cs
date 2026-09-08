@@ -265,14 +265,20 @@ public sealed class SkaRemixCutsceneRuntimeOwnershipTests(TestPaths paths)
         return data.AsSpan(entry.Offset, entry.Size).ToArray();
     }
 
-    private static uint ReadUInt32(byte[] data, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    private static uint ReadUInt32(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    }
 
-    private static float ReadSingle(byte[] data, int offset) =>
-        BitConverter.Int32BitsToSingle(unchecked((int)ReadUInt32(data, offset)));
+    private static float ReadSingle(byte[] data, int offset)
+    {
+        return BitConverter.Int32BitsToSingle(unchecked((int)ReadUInt32(data, offset)));
+    }
 
-    private static void AssertRange(byte[] data, int address, int length, string hash) =>
+    private static void AssertRange(byte[] data, int address, int length, string hash)
+    {
         Assert.Equal(hash, Convert.ToHexString(SHA256.HashData(data.AsSpan(TextFileOffset + address, length))));
+    }
 
     private static void AssertInstructions(byte[] data, params (int Address, uint Instruction)[] instructions)
     {

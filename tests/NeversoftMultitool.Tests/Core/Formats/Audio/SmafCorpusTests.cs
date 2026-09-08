@@ -3,7 +3,6 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Audio;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
@@ -14,13 +13,15 @@ public sealed class SmafCorpusTests(TestPaths paths)
     [CorpusFact]
     public void AllFiveScoresMatchIndependentCompletePcmIncludingEveryRelease()
     {
-        using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "MobileSmafAudio.json")));
+        using var golden =
+            JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "MobileSmafAudio.json")));
         Assert.Equal(golden.RootElement.GetProperty("tableSha256").GetString(), SmafPortableFmRenderer.TableSha256);
         long frames = 0;
         var directCommands = 0;
         for (var id = 70; id <= 74; id++)
         {
-            var expected = golden.RootElement.GetProperty("renders").EnumerateArray().Single(row => row.GetProperty("name").GetString() == $"resource-{id}");
+            var expected = golden.RootElement.GetProperty("renders").EnumerateArray()
+                .Single(row => row.GetProperty("name").GetString() == $"resource-{id}");
             var file = SmafFile.Parse(ReadOriginal(paths, id), TestContext.Current.CancellationToken);
             using var pcm = new MemoryStream();
             var actual = SmafPortableFmRenderer.Render(file, pcm, token: TestContext.Current.CancellationToken);
@@ -30,13 +31,15 @@ public sealed class SmafCorpusTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("operatorSteps").GetInt64(), actual.OperatorSteps);
             Assert.Equal(expected.GetProperty("pcmSha256").GetString(), actual.PcmSha256);
             Assert.Equal(actual.Frames * 4, pcm.Length);
-            Assert.Equal(actual.PcmSha256, Convert.ToHexStringLower(SHA256.HashData(pcm.GetBuffer().AsSpan(0, checked((int)pcm.Length)))));
+            Assert.Equal(actual.PcmSha256,
+                Convert.ToHexStringLower(SHA256.HashData(pcm.GetBuffer().AsSpan(0, checked((int)pcm.Length)))));
             Assert.Equal(48000, actual.Rate);
             Assert.Equal(2, actual.Channels);
             Assert.True(actual.Timeline.FinalNativeNoteCounters.All(counter => counter == 0));
             directCommands += actual.ExtendedPitches.Count;
             frames += actual.Frames;
         }
+
         Assert.Equal(5_063_058, frames);
         Assert.Equal(295, directCommands);
     }
@@ -47,13 +50,13 @@ public sealed class SmafCorpusTests(TestPaths paths)
         var file = SmafFile.Parse(ReadOriginal(paths, 70));
         using var output = new MemoryStream();
         Assert.Throws<InvalidDataException>(() => SmafPortableFmRenderer.Render(file, output,
-            new SmafPortableFmRenderer.Limits(MaximumOperatorSteps: 1)));
+            new SmafPortableFmRenderer.Limits(1)));
         Assert.Throws<InvalidDataException>(() => SmafPortableFmRenderer.Render(file, output,
             new SmafPortableFmRenderer.Limits(MaximumOutputFrames: 1)));
         Assert.Throws<InvalidDataException>(() => SmafPortableFmRenderer.Render(file, Stream.Null,
             new SmafPortableFmRenderer.Limits(MaximumReleaseFrames: 0), TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => SmafPortableFmRenderer.Render(file, output,
-            new SmafPortableFmRenderer.Limits(MaximumOperatorSteps: 256000001)));
+            new SmafPortableFmRenderer.Limits(256000001)));
     }
 
     [CorpusFact]
@@ -62,20 +65,23 @@ public sealed class SmafCorpusTests(TestPaths paths)
         var file = SmafFile.Parse(ReadOriginal(paths, 71));
         using var cancel = new CancellationTokenSource();
         using var output = new CancellingStream(cancel);
-        Assert.Throws<OperationCanceledException>(() => SmafPortableFmRenderer.Render(file, output, token: cancel.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            SmafPortableFmRenderer.Render(file, output, token: cancel.Token));
         Assert.Equal(16384, output.Length);
     }
 
     internal static byte[] ReadOriginal(TestPaths paths, int id)
     {
         Assert.SkipUnless(paths.HasSampleBuilds, "Mobile corpus required.");
-        var path = Path.Combine(paths.SampleBuildsDir!, "Tony Hawk's Proving Ground (J2ME - Variants)", "Variants", PackageHash, "original.jar");
+        var path = Path.Combine(paths.SampleBuildsDir!, "Tony Hawk's Proving Ground (J2ME - Variants)", "Variants",
+            PackageHash, "original.jar");
         using var source = File.OpenRead(path);
         Assert.Equal(PackageHash, Convert.ToHexStringLower(SHA256.HashData(source)));
         source.Position = 0;
         using var jar = new ZipArchive(source, ZipArchiveMode.Read);
         using var entry = jar.GetEntry("res5.raw")!.Open();
-        using var bytes = new MemoryStream(); entry.CopyTo(bytes);
+        using var bytes = new MemoryStream();
+        entry.CopyTo(bytes);
         var raw = bytes.ToArray();
         var body = 5 + raw[4] * 10;
         for (var index = 0; index < raw[4]; index++)
@@ -86,6 +92,7 @@ public sealed class SmafCorpusTests(TestPaths paths)
             var length = checked((int)BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(at + 6)));
             return raw.AsSpan(offset, length).ToArray();
         }
+
         throw new InvalidDataException($"Original SMAF resource {id} missing.");
     }
 

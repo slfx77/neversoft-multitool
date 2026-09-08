@@ -100,7 +100,7 @@ internal static class PsxAnimExportRunner
             if (externalBank == null)
             {
                 AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] No recognizable animation table in animation source: " +
+                    "[red]Error:[/] No recognizable animation table in animation source: " +
                     Markup.Escape(animSourcePath!));
                 return 1;
             }

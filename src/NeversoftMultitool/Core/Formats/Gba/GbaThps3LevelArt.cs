@@ -9,8 +9,11 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 /// </summary>
 /// <remarks>
 ///     A 0x70-byte level record begins with the visible-art fields:
-///     <c>{u16 widthInTiles, u16 heightInTiles, u32 tileCount, ptr tiles,
-///     ptr metatiles, ptr plane[4], ptr palette}</c>. Tiles are 8x8 8bpp,
+///     <c>
+///         {u16 widthInTiles, u16 heightInTiles, u32 tileCount, ptr tiles,
+///         ptr metatiles, ptr plane[4], ptr palette}
+///     </c>
+///     . Tiles are 8x8 8bpp,
 ///     metatiles are four u16 tile references, and the raw palette contains 256
 ///     BGR555 colours. Map rows use u16-word offsets and the same top-two-bit
 ///     literal/repeat/copy commands as <see cref="GbaLaterLevelArt" />.
@@ -31,14 +34,11 @@ public static class GbaThps3LevelArt
     /// <summary>Size of one THPS3 level-table record.</summary>
     public const int LevelRecordStride = 0x70;
 
-    /// <summary>One THPS3 authored colour surface.</summary>
-    public readonly record struct Thps3Level(
-        int Index, int LevelRecordOffset, int PixelWidth, int PixelHeight);
-
-    private readonly record struct Plane(int Width, int Height, ushort[] Metatiles);
-
     /// <summary>True when the ROM contains THPS3's nine-level colour table.</summary>
-    public static bool IsThps3LevelRom(ReadOnlySpan<byte> rom) => FindLevels(rom).Count > 0;
+    public static bool IsThps3LevelRom(ReadOnlySpan<byte> rom)
+    {
+        return FindLevels(rom).Count > 0;
+    }
 
     /// <summary>Finds the THPS3 level table without relying on a regional ROM offset.</summary>
     public static List<Thps3Level> FindLevels(ReadOnlySpan<byte> rom)
@@ -95,7 +95,7 @@ public static class GbaThps3LevelArt
         }
 
         if (planes.Count == 0 || maxMetatile < 0
-            || (long)metatileTable + (long)(maxMetatile + 1) * MetatileBytes > rom.Length)
+                              || metatileTable + (long)(maxMetatile + 1) * MetatileBytes > rom.Length)
             return null;
 
         var width = level.PixelWidth;
@@ -128,7 +128,7 @@ public static class GbaThps3LevelArt
                     if (tile >= tileCount)
                         return null;
                     BlitTile(
-                        rom, tilePool, (int)tile, (tileRef & 0x4000) != 0, (tileRef & 0x8000) != 0,
+                        rom, tilePool, tile, (tileRef & 0x4000) != 0, (tileRef & 0x8000) != 0,
                         x * MetatilePixels + quad % 2 * TilePixels,
                         y * MetatilePixels + quad / 2 * TilePixels,
                         palette, rgba, width, height);
@@ -150,8 +150,8 @@ public static class GbaThps3LevelArt
         {
             var colour = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(paletteOffset + i * 2, 2));
             rgba[i * 4] = Expand5(colour & 0x1F);
-            rgba[i * 4 + 1] = Expand5(colour >> 5 & 0x1F);
-            rgba[i * 4 + 2] = Expand5(colour >> 10 & 0x1F);
+            rgba[i * 4 + 1] = Expand5((colour >> 5) & 0x1F);
+            rgba[i * 4 + 2] = Expand5((colour >> 10) & 0x1F);
             rgba[i * 4 + 3] = 0xFF;
         }
 
@@ -199,7 +199,7 @@ public static class GbaThps3LevelArt
         var palette = PointerToOffset(rom, record + 0x20);
         if (tilePool < 0 || metatiles < 0 || firstPlane < 0 || palette < 0
             || palette + PaletteBytes != tilePool
-            || (long)tilePool + tileCount * TileBytes > rom.Length)
+            || tilePool + tileCount * TileBytes > rom.Length)
             return false;
         if (firstPlane + 4 > rom.Length)
             return false;
@@ -216,8 +216,8 @@ public static class GbaThps3LevelArt
         var width = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset, 2));
         var height = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 2, 2));
         if (width == 0 || height == 0
-            || width > MaxImageDimension / MetatilePixels + 1
-            || height > MaxImageDimension / MetatilePixels + 1)
+                       || width > MaxImageDimension / MetatilePixels + 1
+                       || height > MaxImageDimension / MetatilePixels + 1)
             return null;
         var streamBaseLong = (long)offset + 4 + (long)height * 4;
         if (streamBaseLong > rom.Length || (long)width * height > int.MaxValue)
@@ -312,8 +312,22 @@ public static class GbaThps3LevelArt
             : -1;
     }
 
-    private static bool HasThps3GameCode(ReadOnlySpan<byte> rom) =>
-        rom.Length > 0xAF && rom[0xAC] == (byte)'A' && rom[0xAD] == (byte)'T' && rom[0xAE] == (byte)'3';
+    private static bool HasThps3GameCode(ReadOnlySpan<byte> rom)
+    {
+        return rom.Length > 0xAF && rom[0xAC] == (byte)'A' && rom[0xAD] == (byte)'T' && rom[0xAE] == (byte)'3';
+    }
 
-    private static byte Expand5(int value) => (byte)((value << 3) | (value >> 2));
+    private static byte Expand5(int value)
+    {
+        return (byte)((value << 3) | (value >> 2));
+    }
+
+    /// <summary>One THPS3 authored colour surface.</summary>
+    public readonly record struct Thps3Level(
+        int Index,
+        int LevelRecordOffset,
+        int PixelWidth,
+        int PixelHeight);
+
+    private readonly record struct Plane(int Width, int Height, ushort[] Metatiles);
 }

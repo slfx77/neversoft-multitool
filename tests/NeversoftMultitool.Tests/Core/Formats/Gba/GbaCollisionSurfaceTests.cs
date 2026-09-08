@@ -21,8 +21,10 @@ public sealed class GbaCollisionSurfaceTests(TestPaths paths)
         return path == null ? null : File.ReadAllBytes(path);
     }
 
-    private static int TrueRecordOffset(GbaLevelImages.GbaLevel level) =>
-        (int)(level.RecordAddress - 0x08000000) - 0x144;
+    private static int TrueRecordOffset(GbaLevelImages.GbaLevel level)
+    {
+        return (int)(level.RecordAddress - 0x08000000) - 0x144;
+    }
 
     private static byte[] SampleLevel(byte[] rom, GbaLevelImages.GbaLevel level, out int cellCount)
     {

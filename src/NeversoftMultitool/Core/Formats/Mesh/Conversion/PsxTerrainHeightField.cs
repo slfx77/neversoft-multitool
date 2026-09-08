@@ -8,12 +8,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     render geometry, replicating the engine's <c>Utils_GetGroundHeight</c>
 ///     (THPS2 proto decomp, address 0x80048F18): a vertical line-cast that
 ///     accepts only floor-facing surfaces and returns the floor height.
-///
 ///     Spider-Man PS1 has NO separate collision mesh — <c>M3dColij</c> casts the
 ///     ray against the render model's own vertices/faces
 ///     (<c>ppModels[item.Model]</c>, M3DCOLIJ.cpp), so the <c>_g.psx</c> geometry
 ///     this converter already produces IS the collision surface.
-///
 ///     All coordinates are NATIVE engine space, where <b>+Y points DOWN</b>
 ///     (glTF export later maps native <c>(x,y,z)</c> to <c>(x,-y,-z)</c>). A floor
 ///     therefore faces "up" = its triangle normal's Y component is negative, and

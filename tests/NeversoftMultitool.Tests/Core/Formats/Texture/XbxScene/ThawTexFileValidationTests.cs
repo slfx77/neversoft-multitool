@@ -16,7 +16,7 @@ public sealed class ThawTexFileValidationTests
     [Fact]
     public void Parse_TextureWithNoMipLevels_FailsExplicitly()
     {
-        var result = ThawTexFile.Parse(CreateSingleTextureDictionary(hasMip: false));
+        var result = ThawTexFile.Parse(CreateSingleTextureDictionary(false));
 
         Assert.False(result.Success);
         Assert.Equal("Texture 0 has no mip levels", result.ErrorMessage);
@@ -26,7 +26,7 @@ public sealed class ThawTexFileValidationTests
     [Fact]
     public void Parse_CompleteOneByOneBgraTexture_DecodesExactRgba()
     {
-        var result = ThawTexFile.Parse(CreateSingleTextureDictionary(hasMip: true));
+        var result = ThawTexFile.Parse(CreateSingleTextureDictionary(true));
 
         Assert.True(result.Success, result.ErrorMessage);
         var texture = Assert.Single(result.Textures);
@@ -47,12 +47,12 @@ public sealed class ThawTexFileValidationTests
         int payloadBytes)
     {
         var result = ThawTexFile.Parse(CreateSingleTextureDictionary(
-            hasMip: true,
-            width: (ushort)width,
-            height: (ushort)height,
-            texelDepth: texelDepth,
-            palette: paletted ? TestPalette : null,
-            pixels: new byte[payloadBytes]));
+            true,
+            (ushort)width,
+            (ushort)height,
+            texelDepth,
+            paletted ? TestPalette : null,
+            new byte[payloadBytes]));
 
         Assert.False(result.Success);
         Assert.Equal("Failed to decode THAW TEX texture 0 mip 0", result.ErrorMessage);
@@ -63,12 +63,12 @@ public sealed class ThawTexFileValidationTests
     public void Parse_OddWidthIndexed4Mip_UsesCeilingByteCountAndLowNibbleFirst()
     {
         var result = ThawTexFile.Parse(CreateSingleTextureDictionary(
-            hasMip: true,
-            width: 3,
-            height: 1,
-            texelDepth: 4,
-            palette: TestPalette,
-            pixels: [0x21, 0x03]));
+            true,
+            3,
+            1,
+            4,
+            TestPalette,
+            [0x21, 0x03]));
 
         Assert.True(result.Success, result.ErrorMessage);
         var texture = Assert.Single(result.Textures);
@@ -84,7 +84,7 @@ public sealed class ThawTexFileValidationTests
     public void Parse_Bgra32MipWithTrailingPadding_RemainsAccepted()
     {
         var result = ThawTexFile.Parse(CreateSingleTextureDictionary(
-            hasMip: true,
+            true,
             pixels: [0, 0, 255, 255, 0xAA, 0xBB, 0xCC, 0xDD]));
 
         Assert.True(result.Success, result.ErrorMessage);
@@ -97,9 +97,9 @@ public sealed class ThawTexFileValidationTests
     public void Parse_InvalidDimensions_FailBeforeMipDecode(int width, int height)
     {
         var result = ThawTexFile.Parse(CreateSingleTextureDictionary(
-            hasMip: true,
-            width: (ushort)width,
-            height: (ushort)height,
+            true,
+            (ushort)width,
+            (ushort)height,
             pixels: []));
 
         Assert.False(result.Success);
@@ -110,7 +110,7 @@ public sealed class ThawTexFileValidationTests
     public void Parse_UnknownUncompressedTuple_RemainsARecognizedNullPixelEntry()
     {
         var result = ThawTexFile.Parse(CreateSingleTextureDictionary(
-            hasMip: true,
+            true,
             texelDepth: 24,
             pixels: []));
 
@@ -122,7 +122,7 @@ public sealed class ThawTexFileValidationTests
     public void Parse_OverflowingPaletteCount_FailsAsTruncatedPalette()
     {
         var data = CreateSingleTextureDictionary(
-            hasMip: true,
+            true,
             texelDepth: 8,
             palette: TestPalette,
             pixels: [0]);
@@ -138,7 +138,7 @@ public sealed class ThawTexFileValidationTests
     public void Parse_OverflowingCompressedMipSize_FailsAsTruncatedMip()
     {
         var data = CreateSingleTextureDictionary(
-            hasMip: true,
+            true,
             compression: 1,
             pixels: []);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32), uint.MaxValue);
@@ -161,7 +161,7 @@ public sealed class ThawTexFileValidationTests
         pixels ??= hasMip ? [0x00, 0x00, 0xFF, 0xFF] : [];
         var paletteBytes = palette?.Length ?? 0;
         var data = new byte[32 + (palette == null ? 0 : 4 + paletteBytes)
-            + (hasMip ? 4 + pixels.Length : 0)];
+                               + (hasMip ? 4 + pixels.Length : 0)];
 
         BinaryPrimitives.WriteUInt32LittleEndian(data, 0xABADD00D);
         data[4] = 1;

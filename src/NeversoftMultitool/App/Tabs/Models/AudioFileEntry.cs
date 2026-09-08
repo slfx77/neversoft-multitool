@@ -6,17 +6,19 @@ namespace NeversoftMultitool;
 
 public class AudioFileEntry : BaseFileEntry, IListEntry
 {
+    private string? _details;
     private double? _durationSeconds;
     private bool _isExpanded;
     private int _sampleCount;
-    private string? _details;
 
     public required string FileName { get; init; }
     public required string AudioFormat { get; init; }
     public string? AudioNotice { get; init; }
+
     public string AudioFormatDisplay => AudioNotice == null ? AudioFormat
         : AudioFormat == "OTA" ? "OTA (synthesized)"
         : AudioFormat == "MIDI" ? "MIDI (SoundFont)" : $"{AudioFormat} (recovered)";
+
     public string AudioFormatToolTip => Details ?? AudioNotice ?? AudioFormat;
     public required AssetSource Source { get; init; }
     public string RelativePath { get; init; } = "";
@@ -78,16 +80,6 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
         AudioFormat is "VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX" or "N64 ROM"
         || (AudioFormat == "XA" && CachedChildren is { Count: > 0 });
 
-    /// <summary>
-    ///     Re-evaluates the expander UI after <see cref="CachedChildren" /> is
-    ///     populated off-thread (the XA channel probe). UI thread only.
-    /// </summary>
-    internal void NotifyExpandabilityChanged()
-    {
-        OnPropertyChanged(nameof(ExpanderVisibility));
-        OnPropertyChanged(nameof(ChevronGlyph));
-    }
-
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -119,6 +111,7 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     ///     Cached child sample entries, populated on first expand.
     /// </summary>
     internal List<AudioSampleEntry>? CachedChildren { get; set; }
+
     internal int ExpandRequestVersion { get; set; }
 
     public int SampleCount
@@ -135,4 +128,14 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     public string SampleCountDisplay => _sampleCount > 0 ? _sampleCount.ToString() : "";
 
     public bool IsChildEntry => false;
+
+    /// <summary>
+    ///     Re-evaluates the expander UI after <see cref="CachedChildren" /> is
+    ///     populated off-thread (the XA channel probe). UI thread only.
+    /// </summary>
+    internal void NotifyExpandabilityChanged()
+    {
+        OnPropertyChanged(nameof(ExpanderVisibility));
+        OnPropertyChanged(nameof(ChevronGlyph));
+    }
 }

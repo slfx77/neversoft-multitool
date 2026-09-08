@@ -5,7 +5,6 @@ using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Video;
-using NeversoftMultitool.Tests.Helpers;
 using TempDirectory = NeversoftMultitool.Tests.Core.Formats.Audio.MobileAudioTempDirectory;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
@@ -17,7 +16,8 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
     {
         using var golden = Golden();
         var root = Assert.Single(Imported("Zodiac"));
-        using var archive = ArchiveFileSystem.TryOpen(Directory.GetFiles(root, "THSL.dat", SearchOption.AllDirectories).Single());
+        using var archive =
+            ArchiveFileSystem.TryOpen(Directory.GetFiles(root, "THSL.dat", SearchOption.AllDirectories).Single());
         Assert.NotNull(archive);
         foreach (var expected in golden.RootElement.GetProperty("kvag").EnumerateArray())
         {
@@ -30,6 +30,7 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("pcmBytes").GetInt32(), bytes.Length);
             Assert.Equal(expected.GetProperty("pcmSha256").GetString(), Hash(bytes));
         }
+
         Assert.Equal(10, golden.RootElement.GetProperty("kvag").GetArrayLength());
     }
 
@@ -38,7 +39,8 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
     [InlineData(2, "a912e26b6127e62cf97efd6c0f39581e51077a23211363358dd51127d8ac8206")]
     public void Kvag_AllNibbleValuesMatchIndependentMonoAndStereoReference(int channels, string expected)
     {
-        var pcm = KvagAudio.Decode(MobileAudioTests.Kvag(Enumerable.Range(0, 256).Select(i => (byte)i).ToArray(), channels));
+        var pcm = KvagAudio.Decode(MobileAudioTests.Kvag(Enumerable.Range(0, 256).Select(i => (byte)i).ToArray(),
+            channels));
         Assert.Equal(expected, Hash(MemoryMarshal.AsBytes(pcm.AsSpan())));
     }
 
@@ -55,6 +57,7 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
             var file = Directory.GetFiles(root, name, SearchOption.AllDirectories).Single();
             ConvertAndCheck(File.ReadAllBytes(file), "OGG", name, temp.Path, expected);
         }
+
         Assert.Equal(7, golden.RootElement.GetProperty("ogg").GetArrayLength());
     }
 
@@ -98,6 +101,7 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
             var digest = Hash(data);
             if (seen.Add(digest)) ConvertAndCheck(data, "AMR", digest, temp.Path, expected[digest]);
         }
+
         Assert.Equal(204, count);
         Assert.Equal(expected.Count, seen.Count);
     }
@@ -123,13 +127,17 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
     private string[] Imported(string platform)
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Mobile corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Mobile corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         return catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported"
-                && item.GetProperty("title").GetProperty("platform").GetString() == platform)
+                           && item.GetProperty("title").GetProperty("platform").GetString() == platform)
             .Select(item => Path.Combine(root!, item.GetProperty("outputPath").GetString()!)).ToArray();
     }
 
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

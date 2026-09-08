@@ -31,7 +31,7 @@ public sealed class AnimationDiscoveryArchiveScopingTests
 
                 var probes = AnimationDiscovery.FindForCharacter(
                     new ArchiveAssetSource(backend, characterEntry),
-                    skeletonBoneCount: 1,
+                    1,
                     TestContext.Current.CancellationToken);
 
                 var probe = Assert.Single(probes);

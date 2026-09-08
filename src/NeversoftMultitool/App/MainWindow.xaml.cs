@@ -319,12 +319,14 @@ public sealed partial class MainWindow : Window
         {
             SetStatus($"Could not select {label}: {ex.Message}");
         }
+
         UpdateMidiPathStatus();
     }
 
     private void ClearMidiSoundFont_Click(object sender, RoutedEventArgs e) => ClearMidiDependency(soundFont: true);
 
-    private void ClearFluidSynthLibrary_Click(object sender, RoutedEventArgs e) => ClearMidiDependency(soundFont: false);
+    private void ClearFluidSynthLibrary_Click(object sender, RoutedEventArgs e) =>
+        ClearMidiDependency(soundFont: false);
 
     private void ClearMidiDependency(bool soundFont)
     {
@@ -338,12 +340,14 @@ public sealed partial class MainWindow : Window
         {
             SetStatus($"Could not update MIDI settings: {ex.Message}");
         }
+
         UpdateMidiPathStatus();
     }
 
     private void UpdateMidiPathStatus()
     {
-        var font = UserSettings.MidiSoundFontPath; var library = UserSettings.FluidSynthLibraryPath;
+        var font = UserSettings.MidiSoundFontPath;
+        var library = UserSettings.FluidSynthLibraryPath;
         ClearMidiSoundFontButton.IsEnabled = font != null;
         ClearFluidSynthLibraryButton.IsEnabled = library != null;
         MidiSoundFontPathStatusText.Text = DescribePath(font, "No SoundFont selected.");

@@ -5,12 +5,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 /// <summary>
 ///     The extent a DS model set occupies, and the one question that follows from it:
 ///     is this set a WORLD, or a model?
-///
 ///     A model set is just "the geometry files sharing an id", and the three carts use
 ///     that one container for both — a level's 135 world-space pieces and a skater's 46
 ///     body parts are spelled identically. Compositing without telling them apart emits
 ///     a "level" for every multi-part car, prop and menu icon in the cart.
-///
 ///     The pieces themselves settle it, because a DS level's pieces are authored in
 ///     WORLD space (measured: no level piece in any cart is authored at its own origin),
 ///     so the union of their declared boxes IS the world. Over every set with at least
@@ -19,13 +17,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 ///     <see cref="WorldScaleSpan" /> is that band's midpoint rather than a tuned
 ///     threshold. The result is stable — every piece-count floor from 6 to 12 selects
 ///     the same 22 sets (8 Sk8land, 7 Downhill Jam, 7 Proving Ground).
-///
 ///     Sk8land refereed it independently: its ARM9 overlays each hold a manifest table
 ///     naming one set's pieces, and the eight overlay manifests are EXACTLY the eight
 ///     sets this classifier calls worlds — while the three manifests that live in ARM9
 ///     itself (the skater's 46 parts, 96 unit-sized icons, and a four-piece set) are
 ///     exactly the ones it rejects.
-///
 ///     Camera files are skipped, not measured: see
 ///     <see cref="NdsGeometryFile.IsCameraRig" />. They carry no geometry and no box
 ///     at all, and the nonsense sitting where a box would be adds ~65,000 units to any

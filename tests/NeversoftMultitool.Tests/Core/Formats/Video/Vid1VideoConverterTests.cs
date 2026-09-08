@@ -35,7 +35,6 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
                 [
                     new Vid1SyntheticVideoFrameSpec(
                         0x2107,
-                        0,
                         Quantizer: 7,
                         CurrentFrameStateWord: 0x11223344,
                         HasSpecialCallerGate: true)
@@ -75,13 +74,8 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (string ffmpegPath,
-                    Vid1VideoFile _,
-                    List<string> audioPaths,
-                    string stagePath,
-                    IProgress<double>? _,
-                    CancellationToken cancellationToken,
-                    out string error) =>
+                (ffmpegPath, _, audioPaths, stagePath, _, cancellationToken,
+                    out error) =>
                 {
                     Assert.Equal("synthetic-ffmpeg", ffmpegPath);
                     Assert.Empty(audioPaths);
@@ -108,7 +102,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -126,13 +120,8 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (string ffmpegPath,
-                    Vid1VideoFile _,
-                    List<string> audioPaths,
-                    string stagePath,
-                    IProgress<double>? _,
-                    CancellationToken cancellationToken,
-                    out string error) =>
+                (ffmpegPath, _, audioPaths, stagePath, _, cancellationToken,
+                    out error) =>
                 {
                     Assert.Equal("synthetic-ffmpeg", ffmpegPath);
                     Assert.Empty(audioPaths);
@@ -159,7 +148,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -176,13 +165,8 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (string _,
-                    Vid1VideoFile _,
-                    List<string> _,
-                    string stagePath,
-                    IProgress<double>? _,
-                    CancellationToken _,
-                    out string error) =>
+                (_, _, _, stagePath, _, _,
+                    out error) =>
                 {
                     stagedOutputPath = stagePath;
                     Directory.CreateDirectory(stagePath);
@@ -205,7 +189,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -223,13 +207,8 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (string _,
-                    Vid1VideoFile _,
-                    List<string> _,
-                    string stagePath,
-                    IProgress<double>? _,
-                    CancellationToken _,
-                    out string error) =>
+                (_, _, _, stagePath, _, _,
+                    out error) =>
                 {
                     stagedOutputPath = stagePath;
                     File.WriteAllBytes(stagePath, [0x01]);
@@ -253,7 +232,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 
@@ -270,13 +249,8 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (string _,
-                    Vid1VideoFile _,
-                    List<string> _,
-                    string stagePath,
-                    IProgress<double>? _,
-                    CancellationToken _,
-                    out string error) =>
+                (_, _, _, stagePath, _, _,
+                    out error) =>
                 {
                     stagedOutputPath = stagePath;
                     File.WriteAllBytes(stagePath, [0x01]);
@@ -299,7 +273,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(tempRoot, recursive: true);
+            Directory.Delete(tempRoot, true);
         }
     }
 

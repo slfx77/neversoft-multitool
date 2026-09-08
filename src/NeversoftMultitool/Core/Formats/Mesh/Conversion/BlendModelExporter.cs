@@ -163,11 +163,11 @@ public sealed class BlendModelExporter : IModelExporter
             }
             else if ((attributes & FileAttributes.ReparsePoint) != 0)
             {
-                Directory.Delete(path, recursive: false);
+                Directory.Delete(path, false);
             }
             else
             {
-                Directory.Delete(path, recursive: true);
+                Directory.Delete(path, true);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

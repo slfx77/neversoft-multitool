@@ -178,7 +178,6 @@ public static class VidCommand
 
         cancellationToken.ThrowIfCancellationRequested();
         return totalFailed > 0 ? 1 : 0;
-
     }
 
     internal static string[] SelectCandidatePaths(IEnumerable<string> paths)

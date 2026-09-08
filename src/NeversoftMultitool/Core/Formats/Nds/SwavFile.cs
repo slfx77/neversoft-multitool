@@ -2,23 +2,18 @@ using System.Buffers.Binary;
 
 namespace NeversoftMultitool.Core.Formats.Nds;
 
-/// <summary>Nintendo DS wave types, shared by SWAV, SWAR members and STRM.</summary>
-public enum NitroWaveType
-{
-    Pcm8 = 0,
-    Pcm16 = 1,
-    Adpcm = 2
-}
-
 /// <summary>
 ///     Nintendo Nitro SDK <c>SWAV</c> wave — the one standard-format asset the
 ///     Vicarious Visions DS carts kept: 1,405 of them ship inside the GOB
 ///     container, all wave type 2 (IMA-ADPCM) at 11025-22050 Hz.
-///
 ///     Layout: a 16-byte Nitro file header (<c>SWAV</c>, BOM <c>0xFEFF</c>,
 ///     version, file size, header size, block count) then a single <c>DATA</c>
-///     block: <c>{u8 waveType, u8 loop, u16 sampleRate, u16 time, u16 loopStart,
-///     u32 loopLength}</c> followed by the samples. <c>loopStart</c> and
+///     block:
+///     <c>
+///         {u8 waveType, u8 loop, u16 sampleRate, u16 time, u16 loopStart,
+///         u32 loopLength}
+///     </c>
+///     followed by the samples. <c>loopStart</c> and
 ///     <c>loopLength</c> are counted in 32-BIT WORDS, not samples or bytes, so the
 ///     payload is <c>(loopStart + loopLength) * 4</c> bytes — which is how the
 ///     parser cross-checks the DATA size it was handed.

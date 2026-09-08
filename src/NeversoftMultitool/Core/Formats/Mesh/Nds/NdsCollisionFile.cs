@@ -4,48 +4,12 @@ using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 
-/// <summary>One collision face: three vertices, a volume tag and a surface word.</summary>
-/// <param name="VolumeKind">
-///     Low nibble of the tag word. Zero for an ordinary collision face; non-zero marks
-///     a member of a gameplay volume.
-/// </param>
-/// <param name="VolumeId">
-///     The tag word's top 12 bits. Constant across a volume's faces (1,477 of 1,488
-///     components), so it identifies the volume — but the values are not dense
-///     ordinals, so what they are a handle INTO is unresolved.
-/// </param>
-/// <param name="Surface">
-///     The raw surface word. Its low byte is a small terrain code and its high byte a
-///     group id; only the low-nibble read is code-proven, and only on Sk8land — see
-///     <see cref="NdsCollisionFile" />.
-/// </param>
-public readonly record struct NdsCollisionFace(
-    int V0, int V1, int V2, int VolumeKind, int VolumeId, ushort Surface)
-{
-    /// <summary>True when the face belongs to a gameplay volume rather than the surface.</summary>
-    public bool IsVolume => VolumeKind != 0;
-}
-
-/// <summary>
-///     One link of the edge network: a segment plus its neighbours in the chain.
-/// </summary>
-public readonly record struct NdsCollisionEdge(
-    int V0, int V1, int Next, int Previous, int Kind, int Flags, ushort Parameter)
-{
-    public const int NoNeighbour = 0xFFFF;
-
-    public bool IsChainHead => Previous == NoNeighbour;
-    public bool IsChainTail => Next == NoNeighbour;
-}
-
 /// <summary>
 ///     A Vicarious Visions DS level's collision world — the <c>.lwc</c> beside each
 ///     level's <c>.prp</c>.
-///
 ///     It holds three things over one shared vertex array: a triangle collision
 ///     surface, a doubly-linked EDGE NETWORK authored separately from that surface,
 ///     and a small class of triangles tagged into closed gameplay volumes.
-///
 ///     <code>
 ///     +0x00 char[3] 'LWC'
 ///     +0x03 u8      version        1 Sk8land, 3 Downhill Jam, 4 Proving Ground
@@ -54,19 +18,16 @@ public readonly record struct NdsCollisionEdge(
 ///     +0x14 u32     edgeCount      +0x18 u32 edgeOffset
 ///     +0x1C u32     accelOffset[]  the rest of the header; last section ends at EOF
 ///     </code>
-///
 ///     The layout is self-describing and that is the parse gate: each section's stored
 ///     offset is reproduced by <c>align4(previous + count * stride)</c> with strides
 ///     6, 10 and 12, in all 23 shipped files. Three strides landing on three stored
 ///     offsets 23 times over is not a fit — and the ARM9 states them independently
 ///     (<c>LwcFile::Init</c> at <c>0x02047468</c> rebases exactly these fields, and the
 ///     element accessors at <c>0x02047A70</c>/<c>0x02047A80</c> spell strides 10 and 6).
-///
 ///     Vertices are <c>s16</c> at <b>1/32</b> of a world unit, Z-up, the same space as
 ///     the level's render geometry — chosen against the render box over all 20 levels
 ///     rather than tuned: the own-level box wins at /32 for 15 of them and for at most
 ///     6 at any other power of two.
-///
 ///     <b>What is deliberately not claimed.</b> The terrain code's WIDTH is
 ///     version-dependent: the Sk8land accessor reads a nibble, but Downhill Jam's
 ///     values run to 21, so the raw word is exposed rather than a decoded field. The
@@ -105,7 +66,10 @@ public sealed class NdsCollisionFile
     /// <summary>The chained edge network laid over the surface.</summary>
     public IReadOnlyList<NdsCollisionEdge> Edges { get; }
 
-    public static bool IsCollisionWorld(ReadOnlySpan<byte> data) => TryParse(data, out _);
+    public static bool IsCollisionWorld(ReadOnlySpan<byte> data)
+    {
+        return TryParse(data, out _);
+    }
 
     public static bool TryParse(
         ReadOnlySpan<byte> data, [NotNullWhen(true)] out NdsCollisionFile? file)
@@ -127,7 +91,7 @@ public sealed class NdsCollisionFile
         // The header ends where the vertices begin, which is how many acceleration
         // sections there are — the file states its own header size.
         if (vertexOffset < (FixedHeaderWords + 1) * 4 || vertexOffset % 4 != 0
-            || vertexOffset > data.Length)
+                                                      || vertexOffset > data.Length)
         {
             return false;
         }
@@ -197,8 +161,13 @@ public sealed class NdsCollisionFile
         return true;
     }
 
-    private static int Read(ReadOnlySpan<byte> data, int word) =>
-        (int)BinaryPrimitives.ReadUInt32LittleEndian(data[(word * 4)..]);
+    private static int Read(ReadOnlySpan<byte> data, int word)
+    {
+        return (int)BinaryPrimitives.ReadUInt32LittleEndian(data[(word * 4)..]);
+    }
 
-    private static int Align4(int value) => (value + 3) & ~3;
+    private static int Align4(int value)
+    {
+        return (value + 3) & ~3;
+    }
 }

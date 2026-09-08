@@ -7,7 +7,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
 ///     Static texture baking for THUG2/THAW Xbox/PC/GC multi-pass materials.
-///
 ///     The engine combines material passes in-shader (THUG
 ///     <c>render.cpp:420-486 get_pixel_shader</c>): pass-k (k ≥ 1) ADDs,
 ///     SUBtracts, or LERPs onto the running colour, and the final framebuffer
@@ -157,6 +156,7 @@ internal static class XbxPassCompositor
     {
         const uint fnvPrime = 16777619;
         var hash = 2166136261u;
+
         void Mix(uint value)
         {
             for (var i = 0; i < 4; i++)
@@ -176,8 +176,8 @@ internal static class XbxPassCompositor
             // Color even when it is false — two materials differing only by
             // this byte bake different pixels, so it must key the checksum.
             Mix(pass.HasColor ? 1u : 0u);
-            Mix((uint)(pass.Color.X * 255f) << 16 |
-                (uint)(pass.Color.Y * 255f) << 8 |
+            Mix(((uint)(pass.Color.X * 255f) << 16) |
+                ((uint)(pass.Color.Y * 255f) << 8) |
                 (uint)(pass.Color.Z * 255f));
         }
 

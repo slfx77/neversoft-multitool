@@ -128,6 +128,7 @@ public static class UserSettings
             if (string.IsNullOrWhiteSpace(value)) key.DeleteValue(name, false);
             else key.SetValue(name, value.Trim());
         }
+
         Changed?.Invoke();
     }
 

@@ -1,13 +1,12 @@
 using System.Buffers.Binary;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.Formats.Texture;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>
-/// THUG/THUG Level Pack's Nokia Screen engine: ANM sprite definitions and
-/// four-byte animation commands, SPR indices, PAL ARGB4444, and anim1.png.
-/// See docs/formats/mobile-jamdat.md for the statically inspected Java loader.
+///     THUG/THUG Level Pack's Nokia Screen engine: ANM sprite definitions and
+///     four-byte animation commands, SPR indices, PAL ARGB4444, and anim1.png.
+///     See docs/formats/mobile-jamdat.md for the statically inspected Java loader.
 /// </summary>
 public sealed class ThugSpriteFile
 {
@@ -30,8 +29,11 @@ public sealed class ThugSpriteFile
         ArgumentNullException.ThrowIfNull(source);
         return Parse(source.ReadBytes(), Companion("anim0.spr"), Companion("anim0.pal"), Companion("anim1.png"));
 
-        byte[] Companion(string name) => source.TryReadCompanion(name)
-            ?? throw new InvalidDataException($"THUG sprite companion {name} is missing.");
+        byte[] Companion(string name)
+        {
+            return source.TryReadCompanion(name)
+                   ?? throw new InvalidDataException($"THUG sprite companion {name} is missing.");
+        }
     }
 
     public static ThugSpriteFile Parse(byte[] anm, byte[] spr, byte[] pal, byte[] sheetPng)
@@ -74,7 +76,7 @@ public sealed class ThugSpriteFile
             var originX = (sbyte)body[offset + 4];
             var originY = (sbyte)body[offset + 5];
             var source = body[offset + 6];
-            if (width < 0 || height < 0 || (width == 0) != (height == 0))
+            if (width < 0 || height < 0 || width == 0 != (height == 0))
                 throw new InvalidDataException($"THUG sprite {index} has invalid signed dimensions.");
             var pixels = new byte[width * height * 4];
             int? spritePackedOffset = null;
@@ -91,6 +93,7 @@ public sealed class ThugSpriteFile
                         throw new InvalidDataException($"THUG sprite {index} uses a negative Java palette index.");
                     Expand4444(Read16(colors, paletteIndex * 2), pixels.AsSpan(pixel * 4, 4));
                 }
+
                 packedOffset += width * height;
             }
             else if (source == 1)
@@ -103,16 +106,19 @@ public sealed class ThugSpriteFile
                     var pixel = ((y + row) * image.Width + x + column) * 4;
                     // Screen.a(String,short,int,int) reads Nokia RGB444 and
                     // makes every word except the 0x0F0F magenta key opaque.
-                    var rgb = (image.Pixels![pixel] >> 4) << 8 |
-                              (image.Pixels[pixel + 1] >> 4) << 4 | image.Pixels[pixel + 2] >> 4;
+                    var rgb = ((image.Pixels![pixel] >> 4) << 8) |
+                              ((image.Pixels[pixel + 1] >> 4) << 4) | (image.Pixels[pixel + 2] >> 4);
                     var color = rgb == 0x0F0F ? rgb : rgb | 0xF000;
                     Expand4444(color, pixels.AsSpan((row * width + column) * 4, 4));
                 }
             }
             else if (source != 0 || width != 0 || height != 0)
                 throw new NotSupportedException($"THUG sprite {index} uses unsupported image source {source}.");
-            sprites.Add(new ThugSprite(index, width, height, originX, originY, source, x, y, spritePackedOffset, pixels));
+
+            sprites.Add(
+                new ThugSprite(index, width, height, originX, originY, source, x, y, spritePackedOffset, pixels));
         }
+
         if (packedOffset != indices.Length)
             throw new InvalidDataException("THUG SPR has bytes not owned by the packed sprite records.");
         var offsets = new int[animationCount];
@@ -124,17 +130,19 @@ public sealed class ThugSpriteFile
     }
 
     /// <summary>
-    /// Executes the statically verified Screen.h(int) command order, one call
-    /// per returned tick. Stops at a repeated control state or FD deletion.
-    /// Tick rate and game event handling are deliberately not fabricated.
-    /// FC retains a caller-supplied sprite, or null when that state is unknown.
+    ///     Executes the statically verified Screen.h(int) command order, one call
+    ///     per returned tick. Stops at a repeated control state or FD deletion.
+    ///     Tick rate and game event handling are deliberately not fabricated.
+    ///     FC retains a caller-supplied sprite, or null when that state is unknown.
     /// </summary>
-    public ThugAnimation TraceAnimation(int animationIndex, int maximumTicks = 512, int? initialSprite = null, byte initialFlags = 0)
+    public ThugAnimation TraceAnimation(int animationIndex, int maximumTicks = 512, int? initialSprite = null,
+        byte initialFlags = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(animationIndex);
         if (animationIndex >= AnimationOffsets.Count) throw new ArgumentOutOfRangeException(nameof(animationIndex));
         if (maximumTicks is < 1 or > 4096) throw new ArgumentOutOfRangeException(nameof(maximumTicks));
-        if (initialSprite is < 0 || initialSprite >= Sprites.Count) throw new ArgumentOutOfRangeException(nameof(initialSprite));
+        if (initialSprite is < 0 || initialSprite >= Sprites.Count)
+            throw new ArgumentOutOfRangeException(nameof(initialSprite));
         var frames = new List<ThugAnimationFrame>();
         var visited = new Dictionary<(int Pc, int Animation, byte Flags, int? Sprite), (int Frame, int X, int Y)>();
         var activeAnimation = animationIndex;
@@ -157,11 +165,13 @@ public sealed class ThugSpriteFile
                 cursor += 4;
                 ValidateCommandOffset(cursor);
             }
+
             if (body[cursor] == 0xFF)
             {
                 cursor = Read16(body, cursor + 1);
                 ValidateCommandOffset(cursor);
             }
+
             if (body[cursor] == 0xFE)
             {
                 var target = (int)(sbyte)body[cursor + 1];
@@ -170,27 +180,34 @@ public sealed class ThugSpriteFile
                     activeAnimation = target;
                     pc = AnimationOffsets[target];
                 }
+
                 // n(int,int) is a no-op when the animation is already active:
                 // then the increment applies to the previous stored PC.
                 pc += body[cursor + 2] * 4;
                 cursor = pc;
                 ValidateCommandOffset(cursor);
             }
+
             if (body[cursor] == 0xFD)
                 return new ThugAnimation(animationIndex, frames, "deleted", null, 0, 0);
             var keep = body[cursor] == 0xFC;
             if (!keep)
             {
                 if (body[cursor] >= Sprites.Count)
-                    throw new NotSupportedException($"THUG animation {animationIndex} reaches unsupported control ordering at 0x{cursor:X}.");
+                    throw new NotSupportedException(
+                        $"THUG animation {animationIndex} reaches unsupported control ordering at 0x{cursor:X}.");
                 sprite = body[cursor];
                 x += ((flags & 4) == 0 ? 1 : -1) * (sbyte)body[cursor + 1];
                 y += (sbyte)body[cursor + 2];
             }
+
             pc = cursor + 4;
-            frames.Add(new ThugAnimationFrame(frames.Count, cursor, activeAnimation, sprite, x, y, flags, body[cursor + 3], keep));
+            frames.Add(new ThugAnimationFrame(frames.Count, cursor, activeAnimation, sprite, x, y, flags,
+                body[cursor + 3], keep));
         }
-        throw new InvalidDataException($"THUG animation {animationIndex} exceeds {maximumTicks} ticks without a verified cycle or deletion.");
+
+        throw new InvalidDataException(
+            $"THUG animation {animationIndex} exceeds {maximumTicks} ticks without a verified cycle or deletion.");
     }
 
     private void ValidateCommands()
@@ -214,7 +231,8 @@ public sealed class ThugSpriteFile
     private void ValidateCommandOffset(int offset)
     {
         if (offset < commandStart || offset > body.Length - 4 || (offset - commandStart) % 4 != 0)
-            throw new InvalidDataException($"THUG animation command offset 0x{offset:X} is outside the command region.");
+            throw new InvalidDataException(
+                $"THUG animation command offset 0x{offset:X} is outside the command region.");
     }
 
     private static byte[] ReadPayload(byte[] data, string name)
@@ -226,7 +244,10 @@ public sealed class ThugSpriteFile
         return data.AsSpan(2).ToArray();
     }
 
-    private static ushort Read16(byte[] data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset, 2));
+    private static ushort Read16(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset, 2));
+    }
 
     private static void Expand4444(int color, Span<byte> output)
     {
@@ -235,16 +256,4 @@ public sealed class ThugSpriteFile
         output[2] = (byte)((color & 15) * 17);
         output[3] = (byte)(((color >> 12) & 15) * 17);
     }
-}
-
-public sealed record ThugSprite(int Index, int Width, int Height, int OriginX, int OriginY,
-    byte Source, int SourceX, int SourceY, int? PackedOffset, [property: JsonIgnore] byte[] Pixels);
-
-public sealed record ThugAnimation(int Index, IReadOnlyList<ThugAnimationFrame> Frames,
-    string EndReason, int? CycleStartFrame, int CycleDeltaX, int CycleDeltaY);
-
-public sealed record ThugAnimationFrame(int Tick, int CommandOffset, int ActiveAnimation, int? SpriteIndex,
-    int X, int Y, byte Flags, byte EventFlags, bool KeepsPreviousSprite)
-{
-    public bool FlipHorizontal => (Flags & 4) != 0;
 }

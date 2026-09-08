@@ -19,15 +19,18 @@ internal static class SkaIntermediateParser
     private const float FramesPerSecond = 60f;
     private const uint FlagPreRotatedRoot = 1u << 25;
     private const uint FlagCutsceneData = 1u << 20;
+
     private const uint KnownFlagsMask = SkaFile.FlagIntermediate |
                                         SkaFile.FlagUncompressed |
                                         SkaFile.FlagCompressedTime |
                                         FlagPreRotatedRoot |
                                         FlagCutsceneData;
+
     // Full-corpus oracle (4,588,265 keys): quaternion norm ranges from
     // 0.9999797902 to 1.0000175845 (max |norm-1| 2.021e-5), equivalent to
     // a maximum observed |normSquared-1| of about 4.042e-5.
     private const double MaxQuaternionNormSquaredError = 1e-4;
+
     // The largest corpus timestamp overshoots duration*60 only through float
     // rounding, by 0.0001526 of a frame.
     private const double MaxDurationFrameRoundingError = 1e-3;
@@ -226,13 +229,13 @@ internal static class SkaIntermediateParser
                 $"does not match header {boneCount}");
 
         long boneNamesOffset = HeaderSize + EmbeddedSkeletonHeaderSize;
-        long parentNamesOffset = boneNamesOffset + checked(4L * boneCount);
-        long flipNamesOffset = parentNamesOffset + checked(4L * boneCount);
-        long qCountsOffset = flipNamesOffset + checked(4L * boneCount);
-        long qDataOffset = qCountsOffset + checked(4L * boneCount);
-        long tCountsOffset = qDataOffset + checked((long)RotationRecordSize * qCount);
-        long tDataOffset = tCountsOffset + checked(4L * boneCount);
-        long endOffset = tDataOffset + checked((long)TranslationRecordSize * tCount);
+        var parentNamesOffset = boneNamesOffset + checked(4L * boneCount);
+        var flipNamesOffset = parentNamesOffset + checked(4L * boneCount);
+        var qCountsOffset = flipNamesOffset + checked(4L * boneCount);
+        var qDataOffset = qCountsOffset + checked(4L * boneCount);
+        var tCountsOffset = qDataOffset + checked((long)RotationRecordSize * qCount);
+        var tDataOffset = tCountsOffset + checked(4L * boneCount);
+        var endOffset = tDataOffset + checked((long)TranslationRecordSize * tCount);
         if (endOffset > data.Length)
             throw new InvalidDataException(
                 $"SKA intermediate: declared streams end at 0x{endOffset:X}, past file length 0x{data.Length:X}");

@@ -3,7 +3,6 @@ using System.IO.Compression;
 using System.IO.Hashing;
 using System.Security.Cryptography;
 using System.Text.Json;
-using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Texture;
 
@@ -28,8 +27,11 @@ public sealed class StandardImageFileTests(TestPaths paths)
         Assert.True(result.Success, result.ErrorMessage);
         var image = Assert.Single(result.Textures);
         Assert.Equal((2, 2), (image.Width, image.Height));
-        Assert.Equal(new byte[] { 255, 0, 0, 255, 0, 255, 0, 255,
-            0, 255, 0, 255, 255, 0, 0, 255 }, image.Pixels);
+        Assert.Equal(new byte[]
+        {
+            255, 0, 0, 255, 0, 255, 0, 255,
+            0, 255, 0, 255, 255, 0, 0, 255
+        }, image.Pixels);
     }
 
     [Fact]
@@ -76,7 +78,9 @@ public sealed class StandardImageFileTests(TestPaths paths)
     [InlineData("image.png.ps2", false)]
     [InlineData("palette.pal", false)]
     public void CandidateNames_RequireStandardFinalExtension(string name, bool expected)
-        => Assert.Equal(expected, StandardImageFile.IsCandidateFileName(name));
+    {
+        Assert.Equal(expected, StandardImageFile.IsCandidateFileName(name));
+    }
 
     [Fact]
     public void OutputNames_PreserveFoldersContainerIdentityAndSourceSuffix()
@@ -95,7 +99,8 @@ public sealed class StandardImageFileTests(TestPaths paths)
     public void ImportedNgage_StaticGifsMatchIndependentRgbaHashes()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Mobile corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Mobile corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         var variant = catalog.RootElement.GetProperty("variants").EnumerateArray().Single(item =>
             item.GetProperty("status").GetString() == "imported" &&
@@ -111,7 +116,8 @@ public sealed class StandardImageFileTests(TestPaths paths)
             ["neversoft_splash.gif"] = "1e8584c6f4426940109938ec16de497a817a983e064f05f1257b3fa75303932e",
             ["Nokia_Splash.gif"] = "670a0d22eee2d8a4ca4945cd22f98da498eb5b5e47a2c116043dbc60dee01c0a"
         };
-        var entries = archive.Entries.Where(entry => entry.Name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var entries = archive.Entries.Where(entry => entry.Name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
         Assert.Equal(4, entries.Length);
         foreach (var entry in entries)
         {
@@ -123,14 +129,18 @@ public sealed class StandardImageFileTests(TestPaths paths)
         }
     }
 
-    internal static byte[] CreateStaticGif() => Convert.FromBase64String(
-        "R0lGODlhAgABAIEAAP8AAAD/AAAAAAAAACH5BAEAAAAALAAAAAACAAEAAAgFAAEECAgAOw==");
+    internal static byte[] CreateStaticGif()
+    {
+        return Convert.FromBase64String(
+            "R0lGODlhAgABAIEAAP8AAAD/AAAAAAAAACH5BAEAAAAALAAAAAACAAEAAAgFAAEECAgAOw==");
+    }
 
     [Fact]
     public void ImportedJ2me_AllStandardImagesDecodeThroughNestedFilesystem()
     {
         var root = paths.SampleBuildsDir;
-        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")), "Imported mobile corpus unavailable.");
+        Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
+            "Imported mobile corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
         var imageCount = 0;
         var pngCount = 0;
@@ -144,6 +154,7 @@ public sealed class StandardImageFileTests(TestPaths paths)
             Assert.NotNull(archive);
             Visit(archive);
         }
+
         Assert.Equal(9226, pngCount);
         Assert.Equal(65, bmpCount);
         Assert.Equal(9291, imageCount);

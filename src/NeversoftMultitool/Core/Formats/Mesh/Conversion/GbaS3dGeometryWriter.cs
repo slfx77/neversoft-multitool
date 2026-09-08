@@ -91,10 +91,14 @@ internal static class GbaS3dGeometryWriter
         throw new InvalidDataException("The record is not an S3D header of the companion ROM");
     }
 
-    /// <summary>The model's export name, from its ROM address so the six-plus
-    ///     models of a cart stay distinguishable.</summary>
-    internal static string ModelName(GbaS3dModel.ModelInfo model) =>
-        model.Parts.Count > 1 ? "rider" : $"model_{model.Offset:X6}";
+    /// <summary>
+    ///     The model's export name, from its ROM address so the six-plus
+    ///     models of a cart stay distinguishable.
+    /// </summary>
+    internal static string ModelName(GbaS3dModel.ModelInfo model)
+    {
+        return model.Parts.Count > 1 ? "rider" : $"model_{model.Offset:X6}";
+    }
 
     /// <summary>Each part's base into the flat pose array; faces index part-local.</summary>
     internal static int[] PartBases(GbaS3dModel.ModelInfo model)
@@ -131,10 +135,15 @@ internal static class GbaS3dGeometryWriter
     }
 
     // Model space is z-up; GLB is y-up right-handed: (x, z, -y) preserves chirality.
-    internal static Vector3 ToGlb(int x, int y, int z) => new(x * Scale, z * Scale, -y * Scale);
+    internal static Vector3 ToGlb(int x, int y, int z)
+    {
+        return new Vector3(x * Scale, z * Scale, -y * Scale);
+    }
 
-    internal static Vector2 ToTexCoord(GbaS3dModel.TexCoord t) =>
-        new(t.U / (4f * GbaS3dModel.TexturePageSize), t.V / (4f * GbaS3dModel.TexturePageSize));
+    internal static Vector2 ToTexCoord(GbaS3dModel.TexCoord t)
+    {
+        return new Vector2(t.U / (4f * GbaS3dModel.TexturePageSize), t.V / (4f * GbaS3dModel.TexturePageSize));
+    }
 
     private static Vector4 DiagnosticColour(int material)
     {

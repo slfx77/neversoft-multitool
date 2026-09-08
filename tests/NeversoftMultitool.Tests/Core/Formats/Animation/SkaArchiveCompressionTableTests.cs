@@ -44,7 +44,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
 
         var discovered = Assert.Single(AnimationDiscovery.FindInArchive(
             fixture.Backend,
-            skeletonBoneCount: 1,
+            1,
             TestContext.Current.CancellationToken));
         Assert.Same(clipEntry, Assert.IsType<ArchiveAssetSource>(discovered.Source).Entry);
         Assert.True(discovered.MatchesSkeleton);
@@ -66,7 +66,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
             new ArchiveAssetSource(fixture.Backend, clipEntry!)));
         Assert.Empty(AnimationDiscovery.FindInArchive(
             fixture.Backend,
-            skeletonBoneCount: 1,
+            1,
             TestContext.Current.CancellationToken));
     }
 
@@ -97,7 +97,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         Assert.Single(animation.BoneTracks);
         Assert.Single(AnimationDiscovery.FindInArchive(
             fixture.Backend,
-            skeletonBoneCount: 1,
+            1,
             TestContext.Current.CancellationToken));
     }
 
@@ -123,7 +123,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         Assert.Null(SkaArchiveCompressionTableResolver.TryResolve(source));
         using var reopened = ArchiveAnimationCatalog.Open(
             fixture.ArchivePath,
-            skeletonBoneCount: 1,
+            1,
             cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, reopened.Probes.Count);
         Assert.Contains(reopened.Probes, static probe => probe.Source.EntryName.EndsWith(
@@ -147,7 +147,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         Assert.Null(SkaArchiveCompressionTableResolver.TryResolve(source));
         Assert.Empty(AnimationDiscovery.FindInArchive(
             fixture.Backend,
-            skeletonBoneCount: 1,
+            1,
             TestContext.Current.CancellationToken));
     }
 
@@ -165,7 +165,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
             new ArchiveAssetSource(fixture.Backend, clipEntry!)));
         Assert.Empty(AnimationDiscovery.FindInArchive(
             fixture.Backend,
-            skeletonBoneCount: 1,
+            1,
             TestContext.Current.CancellationToken));
     }
 
@@ -179,7 +179,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
 
         var discovered = Assert.Single(AnimationDiscovery.FindInArchive(
             fixture.Backend,
-            skeletonBoneCount: 1,
+            1,
             TestContext.Current.CancellationToken));
 
         Assert.Equal(1, discovered.BoneCount);
@@ -193,7 +193,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         using var fixture = OpenWad(("anims/idle.ska.ps2", bytes));
         var catalog = ArchiveAnimationCatalog.Open(
             fixture.ArchivePath,
-            skeletonBoneCount: 1,
+            1,
             cancellationToken: TestContext.Current.CancellationToken);
         var probe = Assert.Single(catalog.Probes);
 
@@ -224,7 +224,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
 
         using var catalog = ArchiveAnimationCatalog.Open(
             pakPath!,
-            skeletonBoneCount: null,
+            null,
             cancellationToken: TestContext.Current.CancellationToken);
         var clips = catalog.Probes;
 
@@ -310,11 +310,15 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         BinaryPrimitives.WriteInt16LittleEndian(entry[4..], z);
     }
 
-    private static void WriteU16BigEndian(Span<byte> data, int offset, ushort value) =>
+    private static void WriteU16BigEndian(Span<byte> data, int offset, ushort value)
+    {
         BinaryPrimitives.WriteUInt16BigEndian(data[offset..], value);
+    }
 
-    private static void WriteU32BigEndian(Span<byte> data, int offset, uint value) =>
+    private static void WriteU32BigEndian(Span<byte> data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32BigEndian(data[offset..], value);
+    }
 
     private static WadFixture OpenWad(params (string Name, byte[] Data)[] files)
     {
@@ -325,7 +329,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
 
         using var wad = new MemoryStream();
         using var hed = new MemoryStream();
-        using (var writer = new BinaryWriter(hed, Encoding.ASCII, leaveOpen: true))
+        using (var writer = new BinaryWriter(hed, Encoding.ASCII, true))
         {
             foreach (var (name, data) in files)
             {
@@ -356,6 +360,12 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         public ArchiveAssetBackend Backend { get; } = backend;
         public string ArchivePath { get; } = archivePath;
 
+        public void Dispose()
+        {
+            Backend.FileSystem.Dispose();
+            Directory.Delete(tempDir, true);
+        }
+
         public void WriteExternalTablePair(byte[] qTable, byte[] tTable)
         {
             var tableDirectory = Path.Combine(tempDir, "data", "anims");
@@ -363,12 +373,5 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
             File.WriteAllBytes(Path.Combine(tableDirectory, "standardkeyQ.bin"), qTable);
             File.WriteAllBytes(Path.Combine(tableDirectory, "standardkeyT.bin"), tTable);
         }
-
-        public void Dispose()
-        {
-            Backend.FileSystem.Dispose();
-            Directory.Delete(tempDir, recursive: true);
-        }
     }
-
 }

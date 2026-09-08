@@ -1,17 +1,17 @@
-using System.Text.Json.Serialization;
-
 namespace NeversoftMultitool.Core.Formats.Mobile;
 
 /// <summary>Native s sprite banks: eight shorts per frame; no animation clock is encoded here.</summary>
 public sealed class ThawSpriteFile
 {
-    public IReadOnlyList<ThawSpriteBank> Banks { get; }
     private readonly ThawAssetGraph _graph;
 
     private ThawSpriteFile(ThawAssetGraph graph, IReadOnlyList<ThawSpriteBank> banks)
     {
-        _graph = graph; Banks = banks;
+        _graph = graph;
+        Banks = banks;
     }
+
+    public IReadOnlyList<ThawSpriteBank> Banks { get; }
 
     public static ThawSpriteFile Parse(ThawGraphBundleFile bundle, CancellationToken token = default)
     {
@@ -47,18 +47,22 @@ public sealed class ThawSpriteFile
                 {
                     token.ThrowIfCancellationRequested();
                     var frame = new ThawSpriteFrame(offset / 8, values[offset], values[offset + 1], values[offset + 2],
-                        values[offset + 3], values[offset + 4], values[offset + 5], values[offset + 6], values[offset + 7]);
+                        values[offset + 3], values[offset + 4], values[offset + 5], values[offset + 6],
+                        values[offset + 7]);
                     if (frame.SourceX < 0 || frame.SourceY < 0 || frame.Width < 0 || frame.Height < 0 ||
-                        (long)frame.SourceX + frame.Width > image.Width || (long)frame.SourceY + frame.Height > image.Height)
+                        (long)frame.SourceX + frame.Width > image.Width ||
+                        (long)frame.SourceY + frame.Height > image.Height)
                         throw Invalid("Sprite source rectangle extends beyond its image");
                     pixels += (long)frame.Width * frame.Height;
                     if (pixels > maximumPixels) throw Invalid("Sprite frame pixels exceed the aggregate budget");
                     decoded.Add(frame);
                 }
-                banks.Add(new(binding, tableBinding, imageBinding, decoded));
+
+                banks.Add(new ThawSpriteBank(binding, tableBinding, imageBinding, decoded));
             }
         }
-        return new(graph, banks);
+
+        return new ThawSpriteFile(graph, banks);
     }
 
     public byte[] RenderFrame(ThawGraphNodeBinding bankBinding, int frameIndex, CancellationToken token = default)
@@ -75,61 +79,12 @@ public sealed class ThawSpriteFile
             image.Pixels!.AsSpan(((frame.SourceY + row) * image.Width + frame.SourceX) * 4, frame.Width * 4)
                 .CopyTo(pixels.AsSpan(row * frame.Width * 4));
         }
+
         return pixels;
     }
 
-    private static InvalidDataException Invalid(string message) => new("THAW sprites: " + message + ".");
-}
-
-public sealed record ThawSpriteBank(ThawGraphNodeBinding Binding, ThawGraphNodeBinding Table,
-    ThawGraphNodeBinding Image, IReadOnlyList<ThawSpriteFrame> Frames);
-
-public sealed record ThawSpriteFrame(int Index, int SourceX, int SourceY, int Width, int Height,
-    int OffsetX, int OffsetY, int LogicalWidth, int LogicalHeight)
-{
-    public bool Empty => Width == 0 || Height == 0;
-}
-
-internal sealed class ThawAssetGraph(IReadOnlyList<ThawGraphFile> graphs)
-{
-    private readonly Dictionary<ThawGraphNodeBinding, IReadOnlyDictionary<string, ThawGraphNativeField>> _fields = [];
-
-    public ThawGraphNode Node(ThawGraphNodeBinding binding)
+    private static InvalidDataException Invalid(string message)
     {
-        if ((uint)binding.MemberIndex >= graphs.Count || !graphs[binding.MemberIndex].Complete ||
-            (uint)binding.NodeIndex >= graphs[binding.MemberIndex].Nodes.Count)
-            throw new InvalidDataException("THAW asset binding is outside a complete graph.");
-        var node = graphs[binding.MemberIndex].Nodes[binding.NodeIndex];
-        if (node.Index != binding.NodeIndex || !node.Parsed) throw new InvalidDataException("THAW asset binding names an incomplete allocation slot.");
-        return node;
-    }
-
-    public ThawGraphNode Image(ThawGraphNodeBinding binding)
-    {
-        var node = Node(binding);
-        if (node.Type is not (2 or 7) || node.Width <= 0 || node.Height <= 0 || node.Pixels == null ||
-            (long)node.Width * node.Height * 4 != node.Pixels.Length)
-            throw new InvalidDataException("THAW asset binding requires a decoded PNG image.");
-        return node;
-    }
-
-    public ThawGraphNativeField Field(ThawGraphNodeBinding binding, string name)
-    {
-        if (!_fields.TryGetValue(binding, out var fields))
-        {
-            fields = Node(binding).NativeFields.ToDictionary(field => field.Name);
-            _fields.Add(binding, fields);
-        }
-        return fields.TryGetValue(name, out var field) ? field : throw new InvalidDataException($"THAW asset field {name} is absent.");
-    }
-
-    public int Value(ThawGraphNodeBinding binding, string name) => Field(binding, name).Value
-        ?? throw new InvalidDataException($"THAW asset field {name} is not a scalar.");
-
-    public ThawGraphNodeBinding? Reference(ThawGraphNodeBinding binding, string name)
-    {
-        var field = Field(binding, name);
-        if (field.Storage != "object reference") throw new InvalidDataException($"THAW asset field {name} is not an object reference.");
-        return field.NodeIndex is { } index ? new(field.MemberIndex ?? binding.MemberIndex, index) : null;
+        return new InvalidDataException("THAW sprites: " + message + ".");
     }
 }

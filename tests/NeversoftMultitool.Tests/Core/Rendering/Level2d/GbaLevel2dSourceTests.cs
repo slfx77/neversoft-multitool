@@ -113,5 +113,8 @@ public sealed class GbaLevel2dSourceTests(TestPaths paths)
         Assert.False(GbaLevel2dSource.Supports("skateshop.bsp"));
     }
 
-    private static string Sha(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+    private static string Sha(byte[] data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+    }
 }

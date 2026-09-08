@@ -8,14 +8,15 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     surface: every rail record the level's cells list, as thin bars along the
 ///     line, arc or ground-following path its own handler pair defines
 ///     (<see cref="GbaLaterRailNetwork" />).
-///
-///     <para><b>Nothing here is fitted.</b> A line is its two stored endpoints; an
-///     arc is the quarter ellipse from <c>P0</c> to <c>P1</c> about the stored
-///     corner, which is what the arc handler snaps to; a ground line takes its
-///     height from the collision surface the way the handler calls the height
-///     query; a point rail is a post at <c>C</c>. Rails whose presence the engine
-///     gates on runtime state (a non-zero enable index, or the gated pair) go
-///     behind a second, default-off group, the way the PSX ghost layer does.</para>
+///     <para>
+///         <b>Nothing here is fitted.</b> A line is its two stored endpoints; an
+///         arc is the quarter ellipse from <c>P0</c> to <c>P1</c> about the stored
+///         corner, which is what the arc handler snaps to; a ground line takes its
+///         height from the collision surface the way the handler calls the height
+///         query; a point rail is a post at <c>C</c>. Rails whose presence the engine
+///         gates on runtime state (a non-zero enable index, or the gated pair) go
+///         behind a second, default-off group, the way the PSX ghost layer does.
+///     </para>
 /// </summary>
 internal static class GbaLaterRailGeometryWriter
 {
@@ -31,9 +32,6 @@ internal static class GbaLaterRailGeometryWriter
     private const int GroundSamples = 5;
     private const int PostHeight = 0x800;
     private const double Fixed = 4096.0;
-
-    /// <summary>What was drawn.</summary>
-    public readonly record struct Result(int Rails, int Conditional, int Approximated, int Skipped);
 
     public static Result Populate(
         ModelDocument document,
@@ -215,6 +213,11 @@ internal static class GbaLaterRailGeometryWriter
     }
 
     // The same convention as the surface: GLB x is world Y, y is height, z is world X.
-    private static Vector3 ToGlb(GbaLaterRailNetwork.Point3 p, double scale) =>
-        new((float)(p.Y / Fixed * scale), (float)(p.Z / Fixed * scale), (float)(p.X / Fixed * scale));
+    private static Vector3 ToGlb(GbaLaterRailNetwork.Point3 p, double scale)
+    {
+        return new Vector3((float)(p.Y / Fixed * scale), (float)(p.Z / Fixed * scale), (float)(p.X / Fixed * scale));
+    }
+
+    /// <summary>What was drawn.</summary>
+    public readonly record struct Result(int Rails, int Conditional, int Approximated, int Skipped);
 }

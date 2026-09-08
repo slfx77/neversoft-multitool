@@ -34,7 +34,8 @@ public sealed class GbcThps12AudioNativeDrainTests(TestPaths paths)
                               + $"drain {sample.GetProperty("drain").GetInt32()}, frame {sample.GetProperty("frame").GetInt32()}";
                 Assert.Equal(288, actual.Length);
                 var difference = Enumerable.Range(0, 288).FirstOrDefault(index => actual[index] != expected[index], -1);
-                Assert.True(difference < 0, difference < 0 ? context
+                Assert.True(difference < 0, difference < 0
+                    ? context
                     : $"{context}: state +{difference:X2}, native {expected[difference]:X2}, portable {actual[difference]:X2}");
                 var expectedWrites = sample.GetProperty("writes").EnumerateArray()
                     .Select(write => ((ushort)write[0].GetInt32(), (byte)write[1].GetInt32())).ToArray();
@@ -44,6 +45,8 @@ public sealed class GbcThps12AudioNativeDrainTests(TestPaths paths)
                 comparisons++;
             }
         }
-        Assert.True(comparisons >= 500, $"Expected complete retained native coverage for {profile}, got {comparisons} cases");
+
+        Assert.True(comparisons >= 500,
+            $"Expected complete retained native coverage for {profile}, got {comparisons} cases");
     }
 }

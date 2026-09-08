@@ -46,7 +46,7 @@ public sealed class PvrCommandTests
         var result = PvrCommand.Execute(
             input,
             output,
-            verbose: true,
+            true,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
@@ -65,7 +65,7 @@ public sealed class PvrCommandTests
         var result = PvrCommand.Execute(
             input,
             output,
-            verbose: true,
+            true,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result);
@@ -87,7 +87,7 @@ public sealed class PvrCommandTests
         Assert.Throws<OperationCanceledException>(() => PvrCommand.Execute(
             input,
             output,
-            verbose: true,
+            true,
             cancellation.Token));
         Assert.False(Directory.Exists(output));
     }
@@ -122,7 +122,7 @@ public sealed class PvrCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

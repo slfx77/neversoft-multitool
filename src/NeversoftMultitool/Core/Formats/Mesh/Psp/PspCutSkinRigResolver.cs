@@ -29,42 +29,6 @@ internal static class PspCutSkinRigResolver
     private static readonly uint TypeInternalSkinnedModel = QbChecksum.HashLower("InternalSkinnedModel");
     private static readonly uint TypeInternalSkinnedHead = QbChecksum.HashLower("InternalSkinnedHead");
 
-    internal sealed record Binding(
-        uint SkinNameChecksum,
-        string SkinEntryName,
-        long SkinOffset,
-        long SkinSize,
-        uint SkeletonNameChecksum,
-        string SkeletonEntryName,
-        long SkeletonOffset,
-        long SkeletonSize);
-
-    internal sealed record PreparedBinding(
-        Binding Ownership,
-        Ps2Skeleton Skeleton);
-
-    /// <summary>
-    ///     One structurally valid CUT ownership map. The counters retain the
-    ///     proof boundary: declarations without an exact local target are counted
-    ///     but never promoted to bindings.
-    /// </summary>
-    internal sealed record Map(
-        ArchiveAssetBackend SourceBackend,
-        string ContainerPath,
-        IReadOnlyList<Binding> Bindings,
-        int SkinEntryCount,
-        int SkeletonEntryCount,
-        int SkinDeclarationCount,
-        int SkeletonDeclarationCount,
-        int UnreferencedSkinEntryCount)
-    {
-        internal int MissingSkeletonDeclarationCount =>
-            SkinDeclarationCount - SkeletonDeclarationCount;
-
-        internal int UnresolvedSkeletonDeclarationCount =>
-            SkeletonDeclarationCount - Bindings.Count;
-    }
-
     /// <summary>
     ///     Reads one physical Remix <c>.cut.psp</c>. A malformed container or
     ///     CIF/cifstruct rejects the whole map; missing, duplicate, or conflicting
@@ -91,11 +55,11 @@ internal static class PspCutSkinRigResolver
             return backend != null && TryRead(backend, out map);
         }
         catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or InvalidDataException
-                                   or ArgumentException
-                                   or OverflowException
-                                   or NotSupportedException)
+                                       or UnauthorizedAccessException
+                                       or InvalidDataException
+                                       or ArgumentException
+                                       or OverflowException
+                                       or NotSupportedException)
         {
             return false;
         }
@@ -258,13 +222,13 @@ internal static class PspCutSkinRigResolver
             return payload.LongLength == entry.Size;
         }
         catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or InvalidDataException
-                                   or EndOfStreamException
-                                   or ArgumentException
-                                   or OverflowException
-                                   or ObjectDisposedException
-                                   or NotSupportedException)
+                                       or UnauthorizedAccessException
+                                       or InvalidDataException
+                                       or EndOfStreamException
+                                       or ArgumentException
+                                       or OverflowException
+                                       or ObjectDisposedException
+                                       or NotSupportedException)
         {
             return false;
         }
@@ -341,7 +305,7 @@ internal static class PspCutSkinRigResolver
             {
                 declarations.Add(new Declaration(
                     skinKey,
-                    HasSupportedType: true,
+                    true,
                     skeletonKey == 0 ? null : skeletonKey));
             }
         }
@@ -471,21 +435,21 @@ internal static class PspCutSkinRigResolver
 
             if (!HasCompleteCompatibleJointRange(mesh, skeleton.Bones.Length)
                 || !XbxGeometryWriter.CanEmitExplicitSkin(
-                    mesh.Scene, skeleton, coordinateScale: 1f))
+                    mesh.Scene, skeleton, 1f))
                 return false;
 
             prepared = new PreparedBinding(ownership, skeleton);
             return true;
         }
         catch (Exception ex) when (ex is InvalidDataException
-                                   or IOException
-                                   or UnauthorizedAccessException
-                                   or EndOfStreamException
-                                   or ArgumentException
-                                   or OverflowException
-                                   or IndexOutOfRangeException
-                                   or ObjectDisposedException
-                                   or NotSupportedException)
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or EndOfStreamException
+                                       or ArgumentException
+                                       or OverflowException
+                                       or IndexOutOfRangeException
+                                       or ObjectDisposedException
+                                       or NotSupportedException)
         {
             return false;
         }
@@ -564,9 +528,47 @@ internal static class PspCutSkinRigResolver
         return true;
     }
 
-    private static bool IsSupportedType(uint? typeNameChecksum) =>
-        typeNameChecksum is { } type
-        && (type == TypeInternalSkinnedModel || type == TypeInternalSkinnedHead);
+    private static bool IsSupportedType(uint? typeNameChecksum)
+    {
+        return typeNameChecksum is { } type
+               && (type == TypeInternalSkinnedModel || type == TypeInternalSkinnedHead);
+    }
+
+    internal sealed record Binding(
+        uint SkinNameChecksum,
+        string SkinEntryName,
+        long SkinOffset,
+        long SkinSize,
+        uint SkeletonNameChecksum,
+        string SkeletonEntryName,
+        long SkeletonOffset,
+        long SkeletonSize);
+
+    internal sealed record PreparedBinding(
+        Binding Ownership,
+        Ps2Skeleton Skeleton);
+
+    /// <summary>
+    ///     One structurally valid CUT ownership map. The counters retain the
+    ///     proof boundary: declarations without an exact local target are counted
+    ///     but never promoted to bindings.
+    /// </summary>
+    internal sealed record Map(
+        ArchiveAssetBackend SourceBackend,
+        string ContainerPath,
+        IReadOnlyList<Binding> Bindings,
+        int SkinEntryCount,
+        int SkeletonEntryCount,
+        int SkinDeclarationCount,
+        int SkeletonDeclarationCount,
+        int UnreferencedSkinEntryCount)
+    {
+        internal int MissingSkeletonDeclarationCount =>
+            SkinDeclarationCount - SkeletonDeclarationCount;
+
+        internal int UnresolvedSkeletonDeclarationCount =>
+            SkeletonDeclarationCount - Bindings.Count;
+    }
 
     private readonly record struct Declaration(
         uint SkinNameChecksum,

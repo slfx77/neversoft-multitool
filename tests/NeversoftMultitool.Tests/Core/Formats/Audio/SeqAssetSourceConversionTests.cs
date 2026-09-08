@@ -5,8 +5,8 @@ using NeversoftMultitool.Core.Formats.Audio;
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Executes the Core adapter used by the GUI, not WinUI itself. These tests pin
-/// routing and existing-render byte parity, not new sequencer fidelity.
+///     Executes the Core adapter used by the GUI, not WinUI itself. These tests pin
+///     routing and existing-render byte parity, not new sequencer fidelity.
 /// </summary>
 public sealed class SeqAssetSourceConversionTests(TestPaths paths)
 {
@@ -177,15 +177,18 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
         return data;
     }
 
-    private static byte[] BuildSeq() =>
-    [
-        (byte)'p', (byte)'Q', (byte)'E', (byte)'S', 0, 0, 0, 1,
-        0x01, 0xE0, 0x07, 0xA1, 0x20, 4, 2, // 480 PPQN, 500,000 us/quarter.
-        0, 0xC0, 60, // Select the synthetic high-slot program.
-        0, 0x90, 60, 0x7F,
-        48, 0x80, 60, 0, // One twentieth of a second at unity pitch.
-        0, 0xFF, 0x2F, 0
-    ];
+    private static byte[] BuildSeq()
+    {
+        return
+        [
+            (byte)'p', (byte)'Q', (byte)'E', (byte)'S', 0, 0, 0, 1,
+            0x01, 0xE0, 0x07, 0xA1, 0x20, 4, 2, // 480 PPQN, 500,000 us/quarter.
+            0, 0xC0, 60, // Select the synthetic high-slot program.
+            0, 0x90, 60, 0x7F,
+            48, 0x80, 60, 0, // One twentieth of a second at unity pitch.
+            0, 0xFF, 0x2F, 0
+        ];
+    }
 
     private static byte[] BuildVab()
     {
@@ -223,49 +226,62 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
         public List<string> CompanionNames { get; } = [];
         public override string DisplayName => "fixture.pre::audio/" + name;
         public override string EntryName => name;
+
         public override byte[] ReadBytes()
         {
             SourceReads++;
             throw new InvalidOperationException("Adapter must use the supplied SEQ bytes");
         }
+
         public override byte[]? TryReadCompanion(string nameWithExtension)
         {
             CompanionNames.Add(nameWithExtension);
             return readCompanion(nameWithExtension);
         }
-        public override bool CompanionExists(string nameWithExtension) =>
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
             throw new InvalidOperationException("Adapter must make one direct companion lookup");
+        }
+
         public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) =>
+            IReadOnlyList<string>? subdirs = null)
+        {
             throw new InvalidOperationException("Adapter must not broaden companion discovery");
+        }
     }
 
     private sealed class ScratchDirectory : IDisposable
     {
         private readonly string _outputRoot;
-        public string Path { get; }
 
         public ScratchDirectory()
         {
-            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory);
+                 directory != null;
+                 directory = directory.Parent)
             {
                 if (!Directory.Exists(System.IO.Path.Combine(directory.FullName, "src", "NeversoftMultitool"))
-                    || !Directory.Exists(System.IO.Path.Combine(directory.FullName, "tests", "NeversoftMultitool.Tests")))
+                    || !Directory.Exists(
+                        System.IO.Path.Combine(directory.FullName, "tests", "NeversoftMultitool.Tests")))
                     continue;
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
                 Path = System.IO.Path.Combine(_outputRoot, "seq-asset-source-tests-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Path);
                 return;
             }
+
             throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
         }
+
+        public string Path { get; }
 
         public void Dispose()
         {
             var target = System.IO.Path.GetFullPath(Path);
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("seq-asset-source-tests-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            if (Directory.Exists(target)) Directory.Delete(target, true);
         }
     }
 }

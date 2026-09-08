@@ -16,6 +16,7 @@ public sealed class SkaBoneTrack
     ///     decoded keys, whose portable seconds and values remain unchanged.
     /// </summary>
     internal int[]? SourceRotationTicks { get; init; }
+
     internal int[]? SourceTranslationTicks { get; init; }
 
     /// <summary>

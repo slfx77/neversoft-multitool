@@ -57,6 +57,8 @@ public sealed class MeshLevelPolicyTests
     private static readonly float[] Radii = [0f, 770f, 1129f, 1212f, 1213f, 1298f, 2040f];
     private static readonly int[] ObjectCounts = [0, 1, 23, 24, 642];
 
+    private static bool[] Bools => [false, true];
+
     /// <summary>
     ///     Every combination of the facts the rule reads must agree with the
     ///     pre-move body. Hand-written cases miss the two legs named above.
@@ -106,8 +108,6 @@ public sealed class MeshLevelPolicyTests
         Assert.True(levels > 0 && levels < compared, $"levels={levels} of {compared}");
         Assert.True(withEye > 0 && withEye < levels, $"withEye={withEye} of {levels} levels");
     }
-
-    private static bool[] Bools => [false, true];
 
     /// <summary>
     ///     The cases the cross-product proves but which are worth stating in
@@ -212,9 +212,12 @@ public sealed class MeshLevelPolicyTests
             geom with { RelativePath = "Models/Levels" }));
     }
 
-    private static MeshLevelFacts Facts(string fileName) => new(
-        fileName, fileName, fileName, false, false, false, false,
-        PsxMeshFormatRevision.Unknown, Ps2SceneSubFormat.None, false, false, 0f, 0);
+    private static MeshLevelFacts Facts(string fileName)
+    {
+        return new MeshLevelFacts(
+            fileName, fileName, fileName, false, false, false, false,
+            PsxMeshFormatRevision.Unknown, Ps2SceneSubFormat.None, false, false, 0f, 0);
+    }
 
     // ---- Reference implementations: the pre-move bodies, verbatim. ----
 

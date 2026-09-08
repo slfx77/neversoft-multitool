@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -16,7 +15,8 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
         using var golden = LoadGolden();
         Assert.Equal(58, catalog.Maps.Count);
         Assert.Equal(53, catalog.Maps.Count(map => map.MapRomOffset.HasValue));
-        Assert.Equal(new[] { 0, 1, 23, 25, 26 }, catalog.Maps.Where(map => !map.MapRomOffset.HasValue).Select(map => map.Index));
+        Assert.Equal(new[] { 0, 1, 23, 25, 26 },
+            catalog.Maps.Where(map => !map.MapRomOffset.HasValue).Select(map => map.Index));
         foreach (var map in catalog.Maps)
         {
             var expected = golden.RootElement.GetProperty("maps")[map.Index];
@@ -30,6 +30,7 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
             Assert.Equal(map.TilesSha256, Hash(catalog.ReadTileIndices(map.Index)));
             Assert.Equal(map.AttributesSha256, Hash(catalog.ReadAttributes(map.Index)));
         }
+
         // 7:4522 is consumed by 0CAF as a different scrolling-map layout.
         Assert.Equal(0x1C522, catalog.Maps[^1].DescriptorOffset + 8);
     }
@@ -60,8 +61,11 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("height").GetInt32(), image.Height);
             Assert.Equal(expected.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
         }
-        Assert.Equal(new[] { 23, 24, 118 }, catalog.Screens.Single(screen => screen.MapIndex == 5).ReferencedTransferIndices);
-        Assert.Equal(new[] { 133, 134 }, catalog.Screens.Single(screen => screen.MapIndex == 29).ReferencedTransferIndices);
+
+        Assert.Equal(new[] { 23, 24, 118 },
+            catalog.Screens.Single(screen => screen.MapIndex == 5).ReferencedTransferIndices);
+        Assert.Equal(new[] { 133, 134 },
+            catalog.Screens.Single(screen => screen.MapIndex == 29).ReferencedTransferIndices);
     }
 
     [Fact]
@@ -74,7 +78,8 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
         foreach (var screen in catalog.Screens)
         {
             var expected = golden.RootElement.GetProperty("screens").EnumerateArray()
-                .Single(record => record.GetProperty("mapIndex").GetInt32() == screen.MapIndex).GetProperty("selectorContexts");
+                .Single(record => record.GetProperty("mapIndex").GetInt32() == screen.MapIndex)
+                .GetProperty("selectorContexts");
             Assert.Equal(expected.GetArrayLength(), screen.SelectorContexts.Count);
             for (var index = 0; index < screen.SelectorContexts.Count; index++)
             {
@@ -86,21 +91,27 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
                 Assert.Equal(NullableInt(source, "innerSelector"), context.InnerSelector);
                 Assert.Equal(source.GetProperty("transferIndices").EnumerateArray().Select(value => value.GetInt32()),
                     context.Transfers.Select(transfer => transfer.Index));
-                Assert.Equal(source.GetProperty("usedTransferIndices").EnumerateArray().Select(value => value.GetInt32()),
+                Assert.Equal(
+                    source.GetProperty("usedTransferIndices").EnumerateArray().Select(value => value.GetInt32()),
                     context.ReferencedTransferIndices);
                 Assert.Equal(source.GetProperty("bgPaletteIndex").GetInt32(), context.Palette.Index);
-                Assert.Equal(source.GetProperty("referencedContentSha256").GetString(), context.ReferencedContentSha256);
+                Assert.Equal(source.GetProperty("referencedContentSha256").GetString(),
+                    context.ReferencedContentSha256);
                 Assert.Equal(screen.SelectorContexts[0].ReferencedContentSha256, context.ReferencedContentSha256);
                 foreach (var evidence in context.Evidence)
-                    Assert.Equal(evidence.Hex, Convert.ToHexStringLower(rom.AsSpan(evidence.RomOffset, evidence.Hex.Length / 2)));
+                    Assert.Equal(evidence.Hex,
+                        Convert.ToHexStringLower(rom.AsSpan(evidence.RomOffset, evidence.Hex.Length / 2)));
             }
         }
+
         // Different native contexts keep their additional sprite transfers;
         // these must not silently disappear when background pixels are equal.
         var modeSelect = catalog.Screens.Single(screen => screen.MapIndex == 33);
         Assert.Equal(2, modeSelect.SelectorContexts.Count);
-        Assert.Contains(modeSelect.SelectorContexts, context => context.Transfers.Any(transfer => transfer.Index == 25));
-        Assert.Contains(modeSelect.SelectorContexts, context => context.Transfers.All(transfer => transfer.Index != 25));
+        Assert.Contains(modeSelect.SelectorContexts,
+            context => context.Transfers.Any(transfer => transfer.Index == 25));
+        Assert.Contains(modeSelect.SelectorContexts,
+            context => context.Transfers.All(transfer => transfer.Index != 25));
     }
 
     [Fact]
@@ -112,7 +123,9 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
         var rom = LoadRom();
         var catalog = GbcThps1ScreenCatalog.Load(rom);
         Assert.Equal(new[] { 2 }, catalog.Maps.Where(map => map.MapRomOffset.HasValue
-            && !catalog.Screens.Any(screen => screen.MapIndex == map.Index)).Select(map => map.Index));
+                                                            && !catalog.Screens.Any(screen =>
+                                                                screen.MapIndex == map.Index))
+            .Select(map => map.Index));
         foreach (var map in catalog.Maps.Where(map => !catalog.Screens.Any(screen => screen.MapIndex == map.Index)))
             Assert.Throws<InvalidDataException>(() => catalog.Render(map.Index));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(58));
@@ -147,18 +160,29 @@ public sealed class GbcThps1ScreenCatalogTests(TestPaths paths)
         Assert.SkipWhen(path == null, "THPS1 GBC cartridge not available");
         return File.ReadAllBytes(path!);
     }
+
     private JsonDocument LoadGolden()
     {
         Assert.SkipWhen(paths.GoldenFilesDir == null, "GBC goldens unavailable");
         return JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps1Screens.json")));
     }
+
     private static byte[] Pixels(Image<Rgba32> image)
     {
         var bytes = new byte[image.Width * image.Height * 4];
         image.CopyPixelDataTo(bytes);
         return bytes;
     }
-    private static int? NullableInt(JsonElement element, string property) =>
-        element.GetProperty(property).ValueKind == JsonValueKind.Null ? null : element.GetProperty(property).GetInt32();
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    private static int? NullableInt(JsonElement element, string property)
+    {
+        return element.GetProperty(property).ValueKind == JsonValueKind.Null
+            ? null
+            : element.GetProperty(property).GetInt32();
+    }
+
+    private static string Hash(byte[] data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 }

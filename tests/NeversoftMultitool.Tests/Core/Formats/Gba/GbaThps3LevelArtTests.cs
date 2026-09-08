@@ -47,8 +47,8 @@ public sealed class GbaThps3LevelArtTests(TestPaths paths)
             var colours = new HashSet<int>();
             for (var i = 0; i < render.Value.Rgba.Length && colours.Count < 64; i += 4)
                 colours.Add(render.Value.Rgba[i]
-                            | render.Value.Rgba[i + 1] << 8
-                            | render.Value.Rgba[i + 2] << 16);
+                            | (render.Value.Rgba[i + 1] << 8)
+                            | (render.Value.Rgba[i + 2] << 16));
             Assert.True(colours.Count >= 32, $"level {level.Index} has only {colours.Count} colours");
         }
     }

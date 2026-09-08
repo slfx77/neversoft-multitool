@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Trg;
@@ -12,6 +11,7 @@ public sealed class PsxPlacedTrafficResolverTests(TestPaths paths)
 {
     private const string Thps1FinalBuild =
         "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+
     private const string Thps1ProtoBuild =
         "Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)";
 

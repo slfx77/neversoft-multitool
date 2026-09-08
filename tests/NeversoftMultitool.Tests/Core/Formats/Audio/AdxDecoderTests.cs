@@ -13,7 +13,7 @@ public sealed class AdxDecoderTests
     [Fact]
     public void ConvertToWav_DeclaredFrameWithoutPayload_FailsWithoutOutput()
     {
-        var data = CreateAdx(includeFrame: false);
+        var data = CreateAdx(false);
         var outputDir = CreateTempPath();
 
         try
@@ -39,7 +39,7 @@ public sealed class AdxDecoderTests
     [Fact]
     public void ConvertToWav_CompleteZeroFrame_WritesDeclaredSamples()
     {
-        var data = CreateAdx(includeFrame: true);
+        var data = CreateAdx(true);
         var outputDir = CreateTempPath();
 
         try
@@ -60,7 +60,7 @@ public sealed class AdxDecoderTests
     [Fact]
     public void ConvertToWav_DataOffsetInsideHeader_FailsWithoutOutput()
     {
-        var data = CreateAdx(includeFrame: true);
+        var data = CreateAdx(true);
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(2), 0);
         var outputDir = CreateTempPath();
 
@@ -84,20 +84,20 @@ public sealed class AdxDecoderTests
     [Fact]
     public void Probe_CompleteFrameReportsDeclaredTimeline()
     {
-        var probe = AdxDecoder.Probe(CreateAdx(includeFrame: true));
+        var probe = AdxDecoder.Probe(CreateAdx(true));
 
         Assert.NotNull(probe);
         Assert.Equal(SampleRate, probe.SampleRate);
         Assert.Equal(1, probe.Channels);
         Assert.Equal(SamplesPerFrame, probe.TotalSamples);
         Assert.Equal(SamplesPerFrame / (double)SampleRate, probe.DurationSeconds);
-        Assert.Equal(probe.DurationSeconds, AudioDurationProbe.Probe("ADX", CreateAdx(includeFrame: true)));
+        Assert.Equal(probe.DurationSeconds, AudioDurationProbe.Probe("ADX", CreateAdx(true)));
     }
 
     [Fact]
     public void Probe_TruncatedDeclaredFrameReturnsNull()
     {
-        Assert.Null(AdxDecoder.Probe(CreateAdx(includeFrame: false)));
+        Assert.Null(AdxDecoder.Probe(CreateAdx(false)));
     }
 
     private static byte[] CreateAdx(bool includeFrame)

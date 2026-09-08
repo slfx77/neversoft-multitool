@@ -46,8 +46,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.N64;
 /// </summary>
 public static class N64BundleNames
 {
-    internal readonly record struct ShellIdentity(ulong Key, IReadOnlyList<string> Candidates);
-
     /// <summary>
     ///     Hashes below this are ordinals and sentinels rather than QbKey name
     ///     hashes. The harvest applies the identical filter, so the key is
@@ -235,4 +233,6 @@ public static class N64BundleNames
 
         return dict.ToFrozenDictionary();
     }
+
+    internal readonly record struct ShellIdentity(ulong Key, IReadOnlyList<string> Candidates);
 }

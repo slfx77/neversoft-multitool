@@ -10,8 +10,11 @@ public class J2meResourceArchiveTests
     {
         var png = Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII=");
-        byte[] midi = [.. "MThd"u8, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
-            .. "MTrk"u8, 0, 0, 0, 4, 0, 0xFF, 0x2F, 0];
+        byte[] midi =
+        [
+            .. "MThd"u8, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
+            .. "MTrk"u8, 0, 0, 0, 4, 0, 0xFF, 0x2F, 0
+        ];
         var bundle = CreateBundle((17, 0, png), (66, 3, midi), (98, 0, []), (43, 2, [2, 74, 58]));
 
         Assert.True(J2meResourceArchive.IsArchive(bundle));
@@ -113,7 +116,8 @@ public class J2meResourceArchiveTests
             J2meResourceArchive.ExtractFiles(source, output, (done, total) => progress.Add((done, total)),
                 TestContext.Current.CancellationToken);
 
-            Assert.Equal(new byte[] { 9, 8, 7 }, File.ReadAllBytes(Path.Combine(output, "res2", "resource_016_type_00.bin")));
+            Assert.Equal(new byte[] { 9, 8, 7 },
+                File.ReadAllBytes(Path.Combine(output, "res2", "resource_016_type_00.bin")));
             Assert.Empty(File.ReadAllBytes(Path.Combine(output, "res2", "resource_017_type_00.bin")));
             Assert.Equal(new[] { (1, 2), (2, 2) }, progress);
         }

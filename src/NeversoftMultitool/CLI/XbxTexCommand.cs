@@ -141,6 +141,7 @@ public static class XbxTexCommand
                     if (!result.Success)
                         result = NgcTexFile.Parse(file); // THAW GameCube .img.ngc
                 }
+
                 if (!result.Success)
                 {
                     failed++;
@@ -150,6 +151,7 @@ public static class XbxTexCommand
                             $"  {Markup.Escape(filename)}: " +
                             $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]");
                     }
+
                     continue;
                 }
 
@@ -200,6 +202,7 @@ public static class XbxTexCommand
                             $"  {Markup.Escape(filename)}: " +
                             $"[red]{Markup.Escape(result.ErrorMessage ?? "Unknown error")}[/]");
                     }
+
                     continue;
                 }
 

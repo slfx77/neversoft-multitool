@@ -14,11 +14,11 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
 
     private readonly string _cacheDir;
     private readonly VideoPreviewView _view;
+    private bool _disposed;
     private MediaPlayer? _mediaPlayer;
     private DispatcherTimer? _positionTimer;
     private CancellationTokenSource? _previewCts;
     private Task? _previewTask;
-    private bool _disposed;
     private bool _updatingSlider;
 
     public VideoConverterTabPreviewController(VideoPreviewView view)

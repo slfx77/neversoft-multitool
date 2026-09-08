@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
@@ -25,7 +26,7 @@ public sealed class Ps2WorldzoneDrawOrderTests
         // leaf draws first (order key 0x0100 vs 0x0200); the two blend leaves
         // share a geometry key, so they form one overlap group with pass ranks
         // 0 and 1 in draw order.
-        var opaqueLeaf = MakeQuadLeaf(0x1111_0001, 0x00, offsetX: 10f);
+        var opaqueLeaf = MakeQuadLeaf(0x1111_0001, 0x00, 10f);
         var blendBase = MakeQuadLeaf(0x2222_0002, 0x44);
         var blendOverlay = MakeQuadLeaf(0x3333_0003, 0x44);
         var document = Populate([blendBase, blendOverlay, opaqueLeaf]);
@@ -102,8 +103,8 @@ public sealed class Ps2WorldzoneDrawOrderTests
     {
         var metadata = new Ps2WorldzoneLeafRenderMetadata(
             "0000AA00", 7, "world", "Base", 0x0200, false, false, 0x80808080, 0,
-            DrawIndex: 42, PassIndex: 1, OverlapGroup: 3,
-            BlendOffsetX: 0f, BlendOffsetY: 0f, BlendOffsetZ: 0.000127f);
+            42, 1, 3,
+            0f, 0f, 0.000127f);
 
         var dictionary = BlendPackageManifest.ToDictionary(metadata);
 
@@ -288,16 +289,13 @@ public sealed class Ps2WorldzoneDrawOrderTests
             Vector3.UnitZ,
             128, 128, 128, 128,
             u, v,
-            true, true, true, false,
-            0, 0, 0,
-            0f, 0f, 0f,
-            false);
+            true, true, true, false);
     }
 
     private static JsonDocument ParseGlbJson(byte[] glbBytes)
     {
         var chunkLength = BitConverter.ToInt32(glbBytes, 12);
         return JsonDocument.Parse(
-            System.Text.Encoding.UTF8.GetString(glbBytes, 20, chunkLength).TrimEnd('\0'));
+            Encoding.UTF8.GetString(glbBytes, 20, chunkLength).TrimEnd('\0'));
     }
 }

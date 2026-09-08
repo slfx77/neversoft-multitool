@@ -13,10 +13,6 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 /// </summary>
 public static class GbaRiderClips
 {
-    /// <summary>One clip: its table index, tick count (0 = authored-empty),
-    ///     distinct pose frames, and the proven trick name if one owns it.</summary>
-    public readonly record struct Entry(int Index, int TickCount, int DistinctFrames, string? TrickName);
-
     /// <summary>
     ///     Every clip of the ROM's rider in table order, or null when the ROM
     ///     carries no rider this tool decodes.
@@ -57,7 +53,7 @@ public static class GbaRiderClips
                 var distinct = clip.TickCount == 0
                     ? 0
                     : GbaThps3RiderModel.ClipFrames(rom, thps3, clip).Distinct().Count();
-                entries.Add(new Entry(clip.Index, clip.TickCount, distinct, TrickName: null));
+                entries.Add(new Entry(clip.Index, clip.TickCount, distinct, null));
             }
 
             return entries;
@@ -68,7 +64,7 @@ public static class GbaRiderClips
         {
             var entries = new List<Entry>(s3d.ClipCount);
             foreach (var clip in GbaS3dModel.ReadClips(s3d))
-                entries.Add(new Entry(clip.Index, clip.FrameCount, clip.FrameCount, TrickName: null));
+                entries.Add(new Entry(clip.Index, clip.FrameCount, clip.FrameCount, null));
             return entries;
         }
 
@@ -81,7 +77,7 @@ public static class GbaRiderClips
                 var distinct = clip.TickCount == 0
                     ? 0
                     : GbaThps4RiderModel.ClipFrames(thps4, clip).Distinct().Count();
-                entries.Add(new Entry(clip.Index, clip.TickCount, distinct, TrickName: null));
+                entries.Add(new Entry(clip.Index, clip.TickCount, distinct, null));
             }
 
             return entries;
@@ -90,8 +86,10 @@ public static class GbaRiderClips
         return null;
     }
 
-    /// <summary>The S3D model whose header this record is, or the cart's rider
-    ///     (the only multi-part model) when none is given.</summary>
+    /// <summary>
+    ///     The S3D model whose header this record is, or the cart's rider
+    ///     (the only multi-part model) when none is given.
+    /// </summary>
     private static GbaS3dModel.ModelInfo? TryFindS3dModel(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
     {
         // FindModels needs the array; the span here is always over one.
@@ -148,13 +146,17 @@ public static class GbaRiderClips
     }
 
     /// <summary>The clip's export name: the trick where one owns it, else the synthetic label.</summary>
-    public static string ExportName(Entry entry) =>
-        entry.TrickName != null
-            ? AnimationExportName.ForMesh(meshStem: string.Empty, entry.TrickName)
+    public static string ExportName(Entry entry)
+    {
+        return entry.TrickName != null
+            ? AnimationExportName.ForMesh(string.Empty, entry.TrickName)
             : $"anim_{entry.Index}";
+    }
 
-    /// <summary>The export name of one clip index, or the synthetic label when the
-    ///     ROM carries no decodable rider.</summary>
+    /// <summary>
+    ///     The export name of one clip index, or the synthetic label when the
+    ///     ROM carries no decodable rider.
+    /// </summary>
     public static string ExportName(ReadOnlySpan<byte> rom, int clipIndex, ReadOnlySpan<byte> record = default)
     {
         var entries = TryList(rom, record);
@@ -162,4 +164,10 @@ public static class GbaRiderClips
             ? ExportName(entries[clipIndex])
             : $"anim_{clipIndex}";
     }
+
+    /// <summary>
+    ///     One clip: its table index, tick count (0 = authored-empty),
+    ///     distinct pose frames, and the proven trick name if one owns it.
+    /// </summary>
+    public readonly record struct Entry(int Index, int TickCount, int DistinctFrames, string? TrickName);
 }

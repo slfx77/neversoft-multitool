@@ -1,7 +1,6 @@
-using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
+using NeversoftMultitool.Core.Formats.Gbc;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 
@@ -13,7 +12,8 @@ public sealed class GbcThps2CompressionTests(TestPaths paths)
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null || paths.GoldenFilesDir == null, "GBC fixture or goldens unavailable");
         var rom = File.ReadAllBytes(path!);
-        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps2Compression.json")));
+        using var golden =
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps2Compression.json")));
         Assert.Equal(golden.RootElement.GetProperty("romSha256").GetString(),
             Convert.ToHexStringLower(SHA256.HashData(rom)));
         var records = golden.RootElement.GetProperty("records");

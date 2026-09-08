@@ -7,11 +7,9 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gob;
 /// <summary>
 ///     Pins the GOB content sniffer's one load-bearing property: it must never put
 ///     a WRONG extension on a file.
-///
 ///     The proven names are the oracle — each pairs a true extension with real
 ///     bytes — and the corpus test asserts that not one named file across the three
 ///     carts is mislabelled.
-///
 ///     Only names that actually CARRY an extension can referee a rule. The loader's
 ///     own templates suffix every resource they compose with a generic ".bin", so
 ///     those are excluded: they assert nothing about encoding, and a DHJ/PG

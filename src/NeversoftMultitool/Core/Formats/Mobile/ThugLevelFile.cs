@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.Formats.Texture;
 
 namespace NeversoftMultitool.Core.Formats.Mobile;
@@ -24,24 +23,34 @@ public sealed class ThugLevelFile
     public static ThugLevelFile Read(AssetSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        byte[] Required(string name) => source.TryReadCompanion(name)
-            ?? throw new InvalidDataException($"THUG scene companion {name} is missing.");
+
+        byte[] Required(string name)
+        {
+            return source.TryReadCompanion(name)
+                   ?? throw new InvalidDataException($"THUG scene companion {name} is missing.");
+        }
+
         var hasBeach = source.TryReadCompanion("beach.mod") != null;
         var hasGarden = source.TryReadCompanion("garden.mod") != null;
         if (hasBeach == hasGarden)
             throw new InvalidDataException("THUG scene resource family is missing or ambiguous.");
         var levelPack = hasGarden;
         var themes = levelPack ? new[] { "garden", "frisco" } : ["beach", "street"];
-        var sets = themes.Select(name => ParseTileSet(name, Required(name + ".mod"), Required(name + ".png"))).ToArray();
-        var sprites = ThugSpriteFile.Parse(Required("anim.anm"), Required("anim0.spr"), Required("anim0.pal"), Required("anim1.png"));
+        var sets = themes.Select(name => ParseTileSet(name, Required(name + ".mod"), Required(name + ".png")))
+            .ToArray();
+        var sprites = ThugSpriteFile.Parse(Required("anim.anm"), Required("anim0.spr"), Required("anim0.pal"),
+            Required("anim1.png"));
         // The Level Pack keeps bg0/bg1 PNGs but removes the backdrop loader
         // and draw call. Do not turn those unreferenced assets into a sky layer.
-        var backdrops = levelPack ? Array.Empty<ThugImage>() : new[]
-        {
-            DecodeImage("bg1.png", Required("bg1.png"), false),
-            DecodeImage("bg0.png", Required("bg0.png"), false)
-        };
-        return Parse(source.ReadBytes(), Required("objects.obj"), Required("objects.dat"), sprites, sets, backdrops, levelPack);
+        var backdrops = levelPack
+            ? Array.Empty<ThugImage>()
+            : new[]
+            {
+                DecodeImage("bg1.png", Required("bg1.png"), false),
+                DecodeImage("bg0.png", Required("bg0.png"), false)
+            };
+        return Parse(source.ReadBytes(), Required("objects.obj"), Required("objects.dat"), sprites, sets, backdrops,
+            levelPack);
     }
 
     public static ThugLevelFile Parse(byte[] maps, byte[] objects, byte[] typeData, ThugSpriteFile sprites,
@@ -56,7 +65,8 @@ public sealed class ThugLevelFile
         if (maps.Length is 0 or > 1_048_576 || objects.Length is 0 or > 65_535)
             throw new InvalidDataException("THUG map/object file length is outside the supported bounds.");
         if (tileSets.Count != 2 || (!levelPack && backdrops.Count != 2))
-            throw new InvalidDataException("THUG scene requires two alternating tile sets and the original game's two backdrops.");
+            throw new InvalidDataException(
+                "THUG scene requires two alternating tile sets and the original game's two backdrops.");
         if (typeData.Length != 290 || Read16(typeData, 0) != 288)
             throw new InvalidDataException("THUG objects.dat must contain 36 eight-byte type definitions.");
         var types = Enumerable.Range(0, 36).Select(index => new ThugObjectType(index,
@@ -104,7 +114,10 @@ public sealed class ThugLevelFile
                 var paramA = (sbyte)objects[objectOffset++];
                 var paramB = (sbyte)objects[objectOffset++];
                 var paramC = (sbyte)objects[objectOffset++];
-                var flags = type switch { 0 => (byte)(rawFlags | 128), 33 or 35 => (byte)(rawFlags | 2), _ => rawFlags };
+                var flags = type switch
+                {
+                    0 => (byte)(rawFlags | 128), 33 or 35 => (byte)(rawFlags | 2), _ => rawFlags
+                };
                 var animation = type switch { 0 => 0, >= 27 and <= 31 => type + 10, _ => 1 };
                 if (animation >= sprites.AnimationOffsets.Count || type >= sprites.Sprites.Count)
                     throw new InvalidDataException("THUG object references a missing sprite or animation.");
@@ -113,9 +126,11 @@ public sealed class ThugLevelFile
                     adjustedY, paramA, paramB, paramC, animation, x - depth,
                     adjustedY + depth + height * 16 + types[type].Fields[1]));
             }
+
             levels.Add(new ThugLevel(levels.Count, fileOffset, objectTableOffset, width, height, ids, set,
                 levelPack ? null : backdrops[levels.Count % 2], placements));
         }
+
         if (objectOffset != objects.Length)
             throw new InvalidDataException("THUG objects.obj has records without a matching level map.");
         return new ThugLevelFile(levelPack, sprites, types, levels);
@@ -141,6 +156,7 @@ public sealed class ThugLevelFile
                 throw new InvalidDataException("THUG module references a missing sheet tile.");
             modules.Add(tiles);
         }
+
         return new ThugTileSet(name, image, modules);
     }
 
@@ -161,25 +177,12 @@ public sealed class ThugLevelFile
             pixels[index + 2] = (byte)(b * 17);
             pixels[index + 3] = (byte)(magentaKey && r == 15 && g == 0 && b == 15 ? 0 : 255);
         }
+
         return new ThugImage(name, image.Width, image.Height, pixels);
     }
 
-    private static short Read16(byte[] data, int offset) => BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(offset, 2));
-}
-
-public sealed record ThugImage(string Name, int Width, int Height, [property: JsonIgnore] byte[] Pixels);
-public sealed record ThugTileSet(string Name, ThugImage Image, IReadOnlyList<int[]> Modules);
-public sealed record ThugObjectType(int Index, sbyte[] Fields);
-public sealed record ThugLevel(int Index, int MapFileOffset, int ObjectFileOffset, int ModuleWidth, int ModuleHeight,
-    int[] ModuleIds, ThugTileSet TileSet, ThugImage? Backdrop, IReadOnlyList<ThugLevelObject> Objects)
-{
-    public int PixelWidth => ModuleWidth * 32;
-    public int PixelHeight => ModuleHeight * 16;
-}
-
-public sealed record ThugLevelObject(int Index, int FileOffset, byte Type, byte RawFlags, byte SpawnFlags,
-    short X, short RawY, short Depth, int AdjustedY, sbyte ParameterA, sbyte ParameterB, sbyte ParameterC,
-    int AnimationIndex, int ScreenX, int ScreenY)
-{
-    public bool InitiallyVisible => (SpawnFlags & 3) == 0;
+    private static short Read16(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(offset, 2));
+    }
 }

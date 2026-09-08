@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Gba;
 using SharpGLTF.Schema2;
@@ -149,7 +150,7 @@ public sealed class MeshCommandGbaAnimationTests(TestPaths paths)
     private static string Hash(string path)
     {
         return Convert.ToHexString(
-            System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+            SHA256.HashData(File.ReadAllBytes(path)));
     }
 
     private static ModelRoot ReadOnlyGlb(string outputDirectory)
@@ -174,7 +175,7 @@ public sealed class MeshCommandGbaAnimationTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

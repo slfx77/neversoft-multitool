@@ -91,9 +91,9 @@ public sealed class LegacyMeshWrapperCommandTests
         return PsxMeshCommand.Execute(
             input,
             output,
-            verbose: true,
-            format: MeshOutputFormat.Glb,
-            blenderHelperPath: null,
+            true,
+            MeshOutputFormat.Glb,
+            null,
             cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
@@ -105,10 +105,10 @@ public sealed class LegacyMeshWrapperCommandTests
         return RwDffCommand.Execute(
             input,
             output,
-            texPath: null,
-            verbose: true,
-            format: MeshOutputFormat.Glb,
-            blenderHelperPath: null,
+            null,
+            true,
+            MeshOutputFormat.Glb,
+            null,
             cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
@@ -126,7 +126,7 @@ public sealed class LegacyMeshWrapperCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

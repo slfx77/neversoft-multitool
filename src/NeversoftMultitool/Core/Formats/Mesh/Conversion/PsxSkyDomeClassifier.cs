@@ -47,28 +47,7 @@ internal static class PsxSkyDomeClassifier
     /// </summary>
     private const float SkyParkingClusterRadius = 1_500f;
 
-    /// <summary>
-    ///     <paramref name="LayerOrder" /> maps each sky object index to its paint
-    ///     rank: 0 is drawn FIRST (furthest back), higher ranks paint over it.
-    ///
-    ///     The rank is the position of the object's <c>0xAB BackgroundCreate</c>
-    ///     within the registering node's command list, because the engine's two
-    ///     reversals cancel exactly (RE 2026-08-04): <c>CBackground</c>'s ctor
-    ///     head-inserts onto <c>BackgroundList</c> (<c>CBody::AttachTo</c>,
-    ///     OB.cpp:435) so the list runs last-registered-first;
-    ///     <c>M3d_RenderBackground</c> walks it head to tail, so submission is
-    ///     reverse registration order; every background vertex gets SZ 0x7FFF and
-    ///     the OT index clamps to the last bucket, so ALL layers share one
-    ///     bucket; and insertion into a bucket is itself a prepend into a
-    ///     reversed table drawn from the top, so the earliest-submitted paints
-    ///     last. Net effect: <b>layers paint in TRG registration order</b> — the
-    ///     first 0xAB is furthest back, the last is in front.
-    /// </summary>
-    internal sealed record Result(
-        IReadOnlySet<int> ObjectIndices,
-        TrgPosition? AnchorNodePosition,
-        uint? SkyColor,
-        IReadOnlyDictionary<int, int> LayerOrder);
+    private static readonly Dictionary<int, int> EmptyLayerOrder = [];
 
     /// <summary>
     ///     Classifies the bank's sky objects, preferring the exact TRG
@@ -83,7 +62,7 @@ internal static class PsxSkyDomeClassifier
         var fromTrg = ClassifyFromTrg(
             bank,
             trg,
-            includeColocatedDistantBackdrops: true);
+            true);
         if (fromTrg != null)
             return fromTrg with { SkyColor = skyColor };
 
@@ -108,13 +87,11 @@ internal static class PsxSkyDomeClassifier
         var fromTrg = ClassifyFromTrg(
             bank,
             trg,
-            includeColocatedDistantBackdrops: false);
+            false);
         return fromTrg == null
             ? null
             : fromTrg with { SkyColor = FindSkyColor(trg) };
     }
-
-    private static readonly Dictionary<int, int> EmptyLayerOrder = [];
 
     private static Result? ClassifyFromTrg(
         PsxMeshFile bank,
@@ -217,7 +194,6 @@ internal static class PsxSkyDomeClassifier
     ///     Every <c>0xAB BackgroundCreate</c> in the file, mapped to its paint
     ///     rank, plus the position of the first node that registers one (the
     ///     camera's start, used as the static sky anchor).
-    ///
     ///     A level repeats the same registration sequence in each of its RESTART
     ///     nodes — l2a1 has three — so the rank is the command's position WITHIN
     ///     its own node and the lowest wins. A counter running across nodes would
@@ -291,7 +267,7 @@ internal static class PsxSkyDomeClassifier
 
                 if (r == 0xFFFF && gb == 0xFFFF)
                     return null;
-                return ((uint)(r & 0xFF) << 16) | (uint)(gb >> 8 << 8) | (uint)(gb & 0xFF);
+                return ((uint)(r & 0xFF) << 16) | (uint)((gb >> 8) << 8) | (uint)(gb & 0xFF);
             }
         }
 
@@ -344,7 +320,7 @@ internal static class PsxSkyDomeClassifier
             }
 
             if (levelCenter.X < min.X || levelCenter.X > max.X
-                || levelCenter.Z < min.Z || levelCenter.Z > max.Z)
+                                      || levelCenter.Z < min.Z || levelCenter.Z > max.Z)
             {
                 continue;
             }
@@ -398,4 +374,26 @@ internal static class PsxSkyDomeClassifier
 
         return true;
     }
+
+    /// <summary>
+    ///     <paramref name="LayerOrder" /> maps each sky object index to its paint
+    ///     rank: 0 is drawn FIRST (furthest back), higher ranks paint over it.
+    ///     The rank is the position of the object's <c>0xAB BackgroundCreate</c>
+    ///     within the registering node's command list, because the engine's two
+    ///     reversals cancel exactly (RE 2026-08-04): <c>CBackground</c>'s ctor
+    ///     head-inserts onto <c>BackgroundList</c> (<c>CBody::AttachTo</c>,
+    ///     OB.cpp:435) so the list runs last-registered-first;
+    ///     <c>M3d_RenderBackground</c> walks it head to tail, so submission is
+    ///     reverse registration order; every background vertex gets SZ 0x7FFF and
+    ///     the OT index clamps to the last bucket, so ALL layers share one
+    ///     bucket; and insertion into a bucket is itself a prepend into a
+    ///     reversed table drawn from the top, so the earliest-submitted paints
+    ///     last. Net effect: <b>layers paint in TRG registration order</b> — the
+    ///     first 0xAB is furthest back, the last is in front.
+    /// </summary>
+    internal sealed record Result(
+        IReadOnlySet<int> ObjectIndices,
+        TrgPosition? AnchorNodePosition,
+        uint? SkyColor,
+        IReadOnlyDictionary<int, int> LayerOrder);
 }

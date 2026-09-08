@@ -17,12 +17,16 @@ public class ThawSkaFileTests(TestPaths paths)
 
     private const string StorySelectPs2 =
         "DATAP/worlds/worldzones/z_storyselect/z_storyselect.pak/00000310.ska";
+
     private const string StorySelectGc =
         "worlds/worldzones/z_storyselect/z_storyselect.apk/Skater_camera.ska.ngc";
+
     private const string RocketPs2 =
         "DATAP/cutscenes/HO_LevelEvent_Rocket/ps2/ho_levelevent_rocket_main/ho_levelevent_rocket_main.pak/00001310.ska";
+
     private const string RocketGc =
         "cutscenes/HO_LevelEvent_Rocket/ngc/ho_levelevent_rocket_main/ho_levelevent_rocket_main.apk/CAM_0.ska.ngc";
+
     private const string Ho3Ps2 = "DATAP/cutscenes/HO_3/ps2/ho_3_main/ho_3_main.pak/000007E0.ska";
     private const string Ho3Gc = "cutscenes/HO_3/ngc/ho_3_main/ho_3_main.apk/CAM_0.ska.ngc";
 

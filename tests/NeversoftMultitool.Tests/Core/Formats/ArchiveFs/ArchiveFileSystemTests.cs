@@ -106,7 +106,7 @@ public class ArchiveFileSystemTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
-                Directory.Delete(tempDir, recursive: true);
+                Directory.Delete(tempDir, true);
         }
     }
 

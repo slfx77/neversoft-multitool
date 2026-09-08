@@ -10,7 +10,10 @@ public sealed class ViewerWireframeContractTests
 {
     private static readonly Lazy<string> ViewerSource = new(ReadViewerCore);
 
-    private static string ReadViewer() => ViewerSource.Value;
+    private static string ReadViewer()
+    {
+        return ViewerSource.Value;
+    }
 
     private static string ReadViewerCore()
     {

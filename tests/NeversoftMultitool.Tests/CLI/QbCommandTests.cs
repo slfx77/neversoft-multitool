@@ -18,11 +18,11 @@ public sealed class QbCommandTests
         Directory.CreateDirectory(emptyDirectory);
 
         Assert.Equal(1, QbCommand.Execute(
-            missingFile, output, verbose: true, CancellationToken.None));
+            missingFile, output, true, CancellationToken.None));
         Assert.Equal(1, QbCommand.Execute(
-            missingDirectory, output, verbose: true, CancellationToken.None));
+            missingDirectory, output, true, CancellationToken.None));
         Assert.Equal(0, QbCommand.Execute(
-            emptyDirectory, output, verbose: true, CancellationToken.None));
+            emptyDirectory, output, true, CancellationToken.None));
         Assert.False(Directory.Exists(output));
     }
 
@@ -37,7 +37,7 @@ public sealed class QbCommandTests
         File.WriteAllBytes(Path.Combine(input, "[bad].qb"), "NOPE"u8.ToArray());
 
         var result = QbCommand.Execute(
-            input, output, verbose: true, CancellationToken.None);
+            input, output, true, CancellationToken.None);
 
         Assert.Equal(1, result);
         var goodOutput = Path.Combine(output, "[good].q");
@@ -57,7 +57,7 @@ public sealed class QbCommandTests
         File.WriteAllBytes(Path.Combine(input, "level.qb.xbx"), MinimalQb);
 
         var result = QbCommand.Execute(
-            input, output, verbose: true, CancellationToken.None);
+            input, output, true, CancellationToken.None);
 
         Assert.Equal(0, result);
         var outputFiles = Directory.EnumerateFiles(output, "*.q")
@@ -78,7 +78,7 @@ public sealed class QbCommandTests
         File.WriteAllBytes(input, MinimalQb);
 
         Assert.Throws<OperationCanceledException>(() => QbCommand.Execute(
-            input, output, verbose: true, new CancellationToken(canceled: true)));
+            input, output, true, new CancellationToken(true)));
         Assert.False(File.Exists(Path.Combine(output, "[cancel].q")));
     }
 
@@ -96,7 +96,7 @@ public sealed class QbCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

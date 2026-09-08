@@ -242,7 +242,7 @@ internal static class PsxGeometryWriter
         PsxColourPulseChannels? colourPulses = null)
     {
         var psxMesh = psxFile.Meshes[meshIndex];
-        var emittedFaces = ghostFaces ?? (IReadOnlyList<PsxFace>)psxMesh.Faces;
+        var emittedFaces = ghostFaces ?? psxMesh.Faces;
         if (emittedFaces.Count == 0)
             return;
 
@@ -314,7 +314,7 @@ internal static class PsxGeometryWriter
         var splitSemiTransparent = !isSky
                                    && ghostFaces == null
                                    && liftContext.SpriteResolver?.BillboardMetadata == null;
-        IEnumerable<(PsxFace Face, int FaceIndex)> baseFaces = indexedFaces[(-1, 0)];
+        var baseFaces = indexedFaces[(-1, 0)];
         List<(PsxFace Face, int FaceIndex)>? semiTransparentFaces = null;
         if (splitSemiTransparent)
         {
@@ -436,8 +436,8 @@ internal static class PsxGeometryWriter
             // no draw-order interface, so neither the GLB node composition nor
             // the Blender importer re-applies it (see the record's remarks).
             var liftDirection = ComputePsxOverlayLiftVector(
-                    psxFile.Version, psxMesh, [item], liftContext.SpriteResolver) /
-                PsxOverlayFaceLift;
+                                    psxFile.Version, psxMesh, [item], liftContext.SpriteResolver) /
+                                PsxOverlayFaceLift;
             foreach (var primitive in faceMesh.Primitives)
             {
                 primitive.NativeMetadata.Add(new PsxSemiTransparentLiftMetadata(
@@ -504,7 +504,6 @@ internal static class PsxGeometryWriter
     ///     and returns the selected state. Labelled with the resolved mesh name
     ///     when the hash resolves, otherwise the object's node name tagged as a
     ///     hidden apparition.
-    ///
     ///     DEFAULT-OFF (2026-08-02). The apparition is a transient runtime state,
     ///     not how the level looks: these meshes are the invisible (bit7) class,
     ///     and the entities placing them are triggers. l1a2's Watcher head
@@ -669,9 +668,9 @@ internal static class PsxGeometryWriter
         // into SModel.Flags so the model-level bit is just "any face is lit",
         // and ProcessPolys then selects the lit primitive variant per face.
         var bakeEngineLight = isPs1 && engineLight != null
-                              && PsxGeometryHelpers.IsEngineLitFace(version, mesh, face);
+                                    && PsxGeometryHelpers.IsEngineLitFace(version, mesh, face);
         var (c0, c1, c2, c3) = PsxGeometryHelpers.ComputePsxFaceColors(
-            version, mesh, face, gouraudPalette, neutralizeLitFaces: !bakeEngineLight);
+            version, mesh, face, gouraudPalette, !bakeEngineLight);
         c0 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c0);
         c1 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c1);
         c2 = PsxGeometryHelpers.ApplyPsxUntexturedBlend(face, c2);
@@ -727,10 +726,10 @@ internal static class PsxGeometryWriter
         // verify its own frame 0 against it and decline the channel otherwise.
         var (k0, k1, k2, k3) = ResolveColourPulseChannels(
             colourPulses, psxFile, mesh, face, version, engineLight,
-            usesDisplayRgb: version == 0x06 || !face.IsTextured,
-            emitPacket: emitPacket,
-            ps1TexturedModulation: isPs1TexturedModulation,
-            exported: (p0 ?? c0, p1 ?? c1, p2 ?? c2, p3 ?? c3));
+            version == 0x06 || !face.IsTextured,
+            emitPacket,
+            isPs1TexturedModulation,
+            (p0 ?? c0, p1 ?? c1, p2 ?? c2, p3 ?? c3));
 
         var v0 = MakePsxVertex(version, mesh, face, 0, c0, p0, texDims, normalWelder, spriteResolver, k0);
         var v1 = MakePsxVertex(version, mesh, face, 1, c1, p1, texDims, normalWelder, spriteResolver, k1);
@@ -779,16 +778,6 @@ internal static class PsxGeometryWriter
         if (face.IsQuad)
             ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, v1, v2, v3);
     }
-
-    /// <summary>
-    ///     Per-face inputs for the semi-transparent lift: how many steps this
-    ///     face rises, the file's position-averaged directions, and the object
-    ///     offset that keys into them.
-    /// </summary>
-    private readonly record struct PsxFaceLiftPlan(
-        int Steps,
-        IReadOnlyDictionary<(int X, int Y, int Z), Vector3>? Directions,
-        Vector3 AuthoredOffset);
 
     private static ModelVertex LiftVertex(
         ModelVertex vertex,
@@ -893,49 +882,6 @@ internal static class PsxGeometryWriter
         return ((int)MathF.Round(position.X * 64f),
             (int)MathF.Round(position.Y * 64f),
             (int)MathF.Round(position.Z * 64f));
-    }
-
-    /// <summary>
-    ///     Per-node bundle of face-emission inputs: which semi-transparent
-    ///     faces get extra stacked-layer lift steps (keyed by this node's
-    ///     object index), the file's authored-world-space position-averaged
-    ///     lift directions plus this object's authored offset to key into
-    ///     them, and the normal welder for meshes without per-vertex normals.
-    /// </summary>
-    private sealed class PsxMeshEmissionContext(
-        int objectIndex,
-        IReadOnlyDictionary<PsxFaceInstanceKey, int> stepsByFace,
-        IReadOnlyDictionary<(int X, int Y, int Z), Vector3>? directions,
-        Vector3 authoredOffset,
-        PsxNormalWelder? normalWelder,
-        PsxSpriteVertexResolver? spriteResolver,
-        PsxEngineLight? engineLight = null,
-        PsxColourPulseChannels? colourPulses = null)
-    {
-        internal PsxEngineLight? EngineLight => engineLight;
-
-        /// <summary>
-        ///     Document-scoped colour-pulse channel table, or null when pulses
-        ///     are not being animated for this document.
-        /// </summary>
-        internal PsxColourPulseChannels? ColourPulses => colourPulses;
-
-        /// <summary>Everything the lift needs for one face.</summary>
-        internal PsxFaceLiftPlan LiftPlanFor(int faceIndex)
-        {
-            return new PsxFaceLiftPlan(LiftStepsFor(faceIndex), directions, authoredOffset);
-        }
-
-        internal PsxNormalWelder? NormalWelder => normalWelder;
-
-        internal PsxSpriteVertexResolver? SpriteResolver => spriteResolver;
-
-        internal int LiftStepsFor(int faceIndex)
-        {
-            return stepsByFace.TryGetValue(new PsxFaceInstanceKey(objectIndex, faceIndex), out var steps)
-                ? steps
-                : 1;
-        }
     }
 
     /// <summary>
@@ -1050,6 +996,59 @@ internal static class PsxGeometryWriter
         };
     }
 
+    /// <summary>
+    ///     Per-face inputs for the semi-transparent lift: how many steps this
+    ///     face rises, the file's position-averaged directions, and the object
+    ///     offset that keys into them.
+    /// </summary>
+    private readonly record struct PsxFaceLiftPlan(
+        int Steps,
+        IReadOnlyDictionary<(int X, int Y, int Z), Vector3>? Directions,
+        Vector3 AuthoredOffset);
+
+    /// <summary>
+    ///     Per-node bundle of face-emission inputs: which semi-transparent
+    ///     faces get extra stacked-layer lift steps (keyed by this node's
+    ///     object index), the file's authored-world-space position-averaged
+    ///     lift directions plus this object's authored offset to key into
+    ///     them, and the normal welder for meshes without per-vertex normals.
+    /// </summary>
+    private sealed class PsxMeshEmissionContext(
+        int objectIndex,
+        IReadOnlyDictionary<PsxFaceInstanceKey, int> stepsByFace,
+        IReadOnlyDictionary<(int X, int Y, int Z), Vector3>? directions,
+        Vector3 authoredOffset,
+        PsxNormalWelder? normalWelder,
+        PsxSpriteVertexResolver? spriteResolver,
+        PsxEngineLight? engineLight = null,
+        PsxColourPulseChannels? colourPulses = null)
+    {
+        internal PsxEngineLight? EngineLight => engineLight;
+
+        /// <summary>
+        ///     Document-scoped colour-pulse channel table, or null when pulses
+        ///     are not being animated for this document.
+        /// </summary>
+        internal PsxColourPulseChannels? ColourPulses => colourPulses;
+
+        internal PsxNormalWelder? NormalWelder => normalWelder;
+
+        internal PsxSpriteVertexResolver? SpriteResolver => spriteResolver;
+
+        /// <summary>Everything the lift needs for one face.</summary>
+        internal PsxFaceLiftPlan LiftPlanFor(int faceIndex)
+        {
+            return new PsxFaceLiftPlan(LiftStepsFor(faceIndex), directions, authoredOffset);
+        }
+
+        internal int LiftStepsFor(int faceIndex)
+        {
+            return stepsByFace.TryGetValue(new PsxFaceInstanceKey(objectIndex, faceIndex), out var steps)
+                ? steps
+                : 1;
+        }
+    }
+
     internal sealed class PsxGeometryWriterContext
     {
         // Level geometry and object regions are loaded into one runtime hash
@@ -1070,6 +1069,21 @@ internal static class PsxGeometryWriter
         ///     channel indices have to be unique across all of them.
         /// </summary>
         internal PsxColourPulseChannels ColourPulses { get; } = new();
+
+        /// <summary>
+        ///     Which engine light rig to bake into engine-lit faces, or null to
+        ///     leave them to the viewer's own lighting (the default).
+        ///     OFF by default: the converter cannot tell an FE prop from an
+        ///     in-level character. The engine's own gate is a MODEL flag, but
+        ///     disc headers ship 0x8 across lit characters and FE props alike
+        ///     (decomp-verified, see PsxMesh.UsesDynamicLighting), and the
+        ///     fallback signal "every face is lit" misclassifies the main
+        ///     characters — spidey 372/372 and blackcat 338/338 are fully lit,
+        ///     so they took the prop branch and shipped with a front-end light
+        ///     baked into their in-level vertex colours. Until a signal exists
+        ///     that actually separates the two, this stays caller-controlled.
+        /// </summary>
+        internal PsxEngineLight? EngineLight { get; init; }
 
         internal RollbackPoint CaptureRollbackPoint()
         {
@@ -1100,20 +1114,5 @@ internal static class PsxGeometryWriter
                 Materials,
             int? UntexturedMaterialIndex,
             int ColourPulseCount);
-
-        /// <summary>
-        ///     Which engine light rig to bake into engine-lit faces, or null to
-        ///     leave them to the viewer's own lighting (the default).
-        ///     OFF by default: the converter cannot tell an FE prop from an
-        ///     in-level character. The engine's own gate is a MODEL flag, but
-        ///     disc headers ship 0x8 across lit characters and FE props alike
-        ///     (decomp-verified, see PsxMesh.UsesDynamicLighting), and the
-        ///     fallback signal "every face is lit" misclassifies the main
-        ///     characters — spidey 372/372 and blackcat 338/338 are fully lit,
-        ///     so they took the prop branch and shipped with a front-end light
-        ///     baked into their in-level vertex colours. Until a signal exists
-        ///     that actually separates the two, this stays caller-controlled.
-        /// </summary>
-        internal PsxEngineLight? EngineLight { get; init; }
     }
 }

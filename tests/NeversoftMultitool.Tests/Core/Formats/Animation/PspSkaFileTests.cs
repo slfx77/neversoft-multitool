@@ -8,6 +8,7 @@ public sealed class PspSkaFileTests(TestPaths paths)
 {
     private const string QTableSha256 =
         "07C5975374246679DD72C8CD1162C00AB01EF93C20342DBB385F710F5ACDD876";
+
     private const string TTableSha256 =
         "504C8D229389C48841E2013DDDC586765652FE65191EE53A99908F9B07B33548";
 
@@ -164,7 +165,7 @@ public sealed class PspSkaFileTests(TestPaths paths)
                 var key = track.RotationKeys[index];
                 var time = key.Time;
                 if (!float.IsFinite(time) || time < 0f || time > limit ||
-                    index > 0 && time < track.RotationKeys[index - 1].Time ||
+                    (index > 0 && time < track.RotationKeys[index - 1].Time) ||
                     !float.IsFinite(key.Rotation.X) || !float.IsFinite(key.Rotation.Y) ||
                     !float.IsFinite(key.Rotation.Z) || !float.IsFinite(key.Rotation.W))
                 {
@@ -179,7 +180,7 @@ public sealed class PspSkaFileTests(TestPaths paths)
                 var key = track.TranslationKeys[index];
                 var time = key.Time;
                 if (!float.IsFinite(time) || time < 0f || time > limit ||
-                    index > 0 && time < track.TranslationKeys[index - 1].Time ||
+                    (index > 0 && time < track.TranslationKeys[index - 1].Time) ||
                     !float.IsFinite(key.Translation.X) || !float.IsFinite(key.Translation.Y) ||
                     !float.IsFinite(key.Translation.Z))
                 {

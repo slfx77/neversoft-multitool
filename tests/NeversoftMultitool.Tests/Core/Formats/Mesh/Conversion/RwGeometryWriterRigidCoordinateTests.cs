@@ -22,7 +22,7 @@ public sealed class RwGeometryWriterRigidCoordinateTests
                 new RwFrame { LocalTransform = parentLocal, ParentIndex = -1, Flags = 0 },
                 new RwFrame { LocalTransform = childLocal, ParentIndex = 0, Flags = 0 }
             ],
-            frameIndex: 1);
+            1);
 
         var node = Assert.Single(document.Nodes);
         var expected = childLocal * parentLocal * ZupToYup;
@@ -38,7 +38,7 @@ public sealed class RwGeometryWriterRigidCoordinateTests
     {
         var document = PopulateRigidClump(
             [new RwFrame { LocalTransform = Matrix4x4.CreateTranslation(1, 2, 3), ParentIndex = -1, Flags = 0 }],
-            frameIndex: 7);
+            7);
 
         var node = Assert.Single(document.Nodes);
 

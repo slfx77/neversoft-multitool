@@ -3,7 +3,6 @@ using System.Numerics;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 
@@ -65,7 +64,7 @@ public sealed class Thps4PcDatAnimationTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -80,7 +79,8 @@ public sealed class Thps4PcDatAnimationTests(TestPaths paths)
         Assert.Equal(1_966, files.Length);
 
         var animPath = Assert.Single(files.Where(path =>
-            path.Contains($"{Path.DirectorySeparatorChar}data{Path.DirectorySeparatorChar}anims{Path.DirectorySeparatorChar}",
+            path.Contains(
+                $"{Path.DirectorySeparatorChar}data{Path.DirectorySeparatorChar}anims{Path.DirectorySeparatorChar}",
                 StringComparison.OrdinalIgnoreCase) &&
             Path.GetFileName(path).Equals("defaultska.dat", StringComparison.OrdinalIgnoreCase) &&
             Path.GetFileName(Path.GetDirectoryName(path)).Equals("skater_basics", StringComparison.OrdinalIgnoreCase)));
@@ -149,8 +149,8 @@ public sealed class Thps4PcDatAnimationTests(TestPaths paths)
         Assert.NotNull(skeleton);
         var defaultPose = SkaCommand.FindDefaultPoseFile(skeleton, levelPath);
         Assert.NotNull(defaultPose);
-        Assert.Equal("defaultska.dat", Path.GetFileName(defaultPose), ignoreCase: true);
-        Assert.Equal("skater_basics", Path.GetFileName(Path.GetDirectoryName(defaultPose)), ignoreCase: true);
+        Assert.Equal("defaultska.dat", Path.GetFileName(defaultPose), true);
+        Assert.Equal("skater_basics", Path.GetFileName(Path.GetDirectoryName(defaultPose)), true);
     }
 
     private static byte[] BuildEmptyCompressedClip()

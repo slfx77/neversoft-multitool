@@ -1,3 +1,5 @@
+using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -97,14 +99,14 @@ public sealed class PsxSkyBackdropTests(TestPaths paths)
             Vertices =
             [
                 new ModelVertex(
-                    System.Numerics.Vector3.Zero, System.Numerics.Vector3.UnitZ,
-                    System.Numerics.Vector4.One, System.Numerics.Vector2.Zero),
+                    Vector3.Zero, Vector3.UnitZ,
+                    Vector4.One, Vector2.Zero),
                 new ModelVertex(
-                    System.Numerics.Vector3.UnitX, System.Numerics.Vector3.UnitZ,
-                    System.Numerics.Vector4.One, System.Numerics.Vector2.UnitX),
+                    Vector3.UnitX, Vector3.UnitZ,
+                    Vector4.One, Vector2.UnitX),
                 new ModelVertex(
-                    System.Numerics.Vector3.UnitY, System.Numerics.Vector3.UnitZ,
-                    System.Numerics.Vector4.One, System.Numerics.Vector2.UnitY)
+                    Vector3.UnitY, Vector3.UnitZ,
+                    Vector4.One, Vector2.UnitY)
             ],
             Indices = [0, 1, 2]
         });
@@ -113,7 +115,7 @@ public sealed class PsxSkyBackdropTests(TestPaths paths)
         {
             Name = "tri",
             MeshIndex = 0,
-            Transform = System.Numerics.Matrix4x4.Identity
+            Transform = Matrix4x4.Identity
         });
     }
 
@@ -121,6 +123,6 @@ public sealed class PsxSkyBackdropTests(TestPaths paths)
     {
         var jsonLength = BitConverter.ToInt32(glbBytes, 12);
         return JsonDocument.Parse(
-            System.Text.Encoding.UTF8.GetString(glbBytes, 20, jsonLength).TrimEnd('\0'));
+            Encoding.UTF8.GetString(glbBytes, 20, jsonLength).TrimEnd('\0'));
     }
 }

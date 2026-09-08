@@ -8,11 +8,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class PsmfAudioExtractorTests(TestPaths paths)
 {
-    private static readonly int[] AtracFrameSizes = [568, 752];
-
     private const string RemixBuild = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
     private const string Project8FinalBuild = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
     private const string Project8Rev1Build = "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
+    private static readonly int[] AtracFrameSizes = [568, 752];
 
     [Theory]
     [InlineData("return-true", false)]
@@ -24,7 +23,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     public void CancellationDuringTranscode_EscapesAndCleansTheDemuxedOma(string outcome, bool pathBacked)
     {
         using var temp = new CompressedAudioCancellationDirectory();
-        var source = PsmfTestBuilder.Create(frameCount: 3, frameSize: 568, splitPayload: true);
+        var source = PsmfTestBuilder.Create(3, 568, true);
         var sourcePath = Path.Combine(temp.Path, "movie.pmf");
         if (pathBacked) File.WriteAllBytes(sourcePath, source);
         CompressedAudioCancellationTests.AssertTranscoderCancellation(temp.Path, outcome,
@@ -37,7 +36,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     [Fact]
     public void Probe_ConcatenatesPesPayloadsAndConsumesWholeAtracFrames()
     {
-        var data = PsmfTestBuilder.Create(frameCount: 3, frameSize: 568, splitPayload: true);
+        var data = PsmfTestBuilder.Create(3, 568, true);
 
         var probe = PsmfAudioExtractor.Probe(data);
 
@@ -56,8 +55,8 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     public void Probe_MapsAtracLayoutIdToItsChannelCount()
     {
         var data = PsmfTestBuilder.Create(
-            frameCount: 1,
-            frameSize: 568,
+            1,
+            568,
             channelLayoutId: 5);
 
         var probe = PsmfAudioExtractor.Probe(data);
@@ -69,7 +68,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     [Fact]
     public void TryWriteOma_StripsEightBytePsmfFrameHeaders()
     {
-        var data = PsmfTestBuilder.Create(frameCount: 2, frameSize: 752, splitPayload: true);
+        var data = PsmfTestBuilder.Create(2, 752, true);
         var outputPath = Path.Combine(
             Path.GetTempPath(),
             $"nmt-psmf-audio-{Guid.NewGuid():N}.oma");
@@ -142,13 +141,13 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     public void ConvertToWav_PathAndArchiveBytesPublishValidatedPcm(bool archiveBytes)
     {
         using var temp = new TempDirectory();
-        var data = PsmfTestBuilder.Create(frameCount: 2, frameSize: 568, splitPayload: true);
+        var data = PsmfTestBuilder.Create(2, 568, true);
         var inputPath = Path.Combine(temp.Path, "movie.pmf");
         File.WriteAllBytes(inputPath, data);
         string? stagedOma = null;
 
         AudioPcmTranscoder transcoder =
-            (string omaPath, string wavPath, out string error, CancellationToken cancellationToken) =>
+            (omaPath, wavPath, out error, cancellationToken) =>
             {
                 stagedOma = omaPath;
                 Assert.True(File.Exists(omaPath));
@@ -178,7 +177,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
         using var temp = new TempDirectory();
         var transcoderCalled = false;
         AudioPcmTranscoder transcoder =
-            (string _, string _, out string error, CancellationToken cancellationToken) =>
+            (_, _, out error, cancellationToken) =>
             {
                 transcoderCalled = true;
                 error = "unexpected";
@@ -201,7 +200,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     [Fact]
     public void Probe_PartialFinalAtracFrameFailsClosed()
     {
-        var data = PsmfTestBuilder.Create(frameCount: 2, frameSize: 568, truncateAudioBytes: 1);
+        var data = PsmfTestBuilder.Create(2, 568, truncateAudioBytes: 1);
         var outputPath = Path.Combine(
             Path.GetTempPath(),
             $"nmt-psmf-partial-{Guid.NewGuid():N}.oma");
@@ -224,7 +223,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     {
         var path = FormatProbeTestHelper.CreateTempFile(
             ".pmf",
-            PsmfTestBuilder.Create(frameCount: 1, frameSize: 568));
+            PsmfTestBuilder.Create(1, 568));
 
         try
         {
@@ -245,7 +244,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     {
         var audioPath = FormatProbeTestHelper.CreateTempFile(
             ".pmf",
-            PsmfTestBuilder.Create(frameCount: 3, frameSize: 568));
+            PsmfTestBuilder.Create(3, 568));
         var silentPath = FormatProbeTestHelper.CreateTempFile(
             ".pmf",
             PsmfTestBuilder.CreateVideoOnly());
@@ -272,7 +271,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     public void AudioTabMetadata_PathAndArchivePredicatesExposeOnlyAuthoredAudio()
     {
         using var temp = new TempDirectory();
-        var audio = PsmfTestBuilder.Create(frameCount: 2, frameSize: 568);
+        var audio = PsmfTestBuilder.Create(2, 568);
         var silent = PsmfTestBuilder.CreateVideoOnly();
         var audioPath = Path.Combine(temp.Path, "movie.PMF");
         var silentPath = Path.Combine(temp.Path, "icon.pmf");
@@ -307,7 +306,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
         var silent = probes.Where(static item => !item.Probe!.HasAudio).ToArray();
         Assert.Equal(333, audio.Length);
         Assert.Single(silent);
-        Assert.Equal("ICON1.PMF", Path.GetFileName(silent[0].Path), ignoreCase: true);
+        Assert.Equal("ICON1.PMF", Path.GetFileName(silent[0].Path), true);
         Assert.All(audio, static item =>
         {
             Assert.Equal(0, item.Probe!.PrivateStreamId);
@@ -420,9 +419,11 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
 
         public string Path => _owned.Path;
 
-        public void Dispose() => _owned.Dispose();
+        public void Dispose()
+        {
+            _owned.Dispose();
+        }
     }
-
 }
 
 internal static class PsmfTestBuilder
@@ -442,7 +443,7 @@ internal static class PsmfTestBuilder
             throw new ArgumentOutOfRangeException(nameof(channelLayoutId));
 
         var codecParameters = checked((ushort)(
-            0x2000 | channelLayoutId << 10 | ((frameSize - 16) / 8)));
+            0x2000 | (channelLayoutId << 10) | ((frameSize - 16) / 8)));
         var elementary = new byte[checked(frameCount * frameSize - truncateAudioBytes)];
         for (var frameIndex = 0; frameIndex < frameCount; frameIndex++)
         {
@@ -484,7 +485,7 @@ internal static class PsmfTestBuilder
     public static byte[] CreateVideoOnlyWithStuffingAndPadding()
     {
         using var programStream = new MemoryStream();
-        WriteVideoPacket(programStream, stuffingLength: 3);
+        WriteVideoPacket(programStream, 3);
         programStream.Write([0x00, 0x00, 0x01, 0xBE, 0x00, 0x03, 0xFF, 0xFF, 0xFF]);
         return Wrap(programStream.ToArray());
     }

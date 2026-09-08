@@ -28,7 +28,10 @@ public static partial class WadArchive
     ///     Supports both plaintext HED (null-terminated names) and hashed HED
     ///     (12-byte entries: uint32 hash, uint32 offset, uint32 size).
     /// </summary>
-    public static List<ArchiveEntry> GetFileList(string wadPath) => GetFileList(wadPath, default);
+    public static List<ArchiveEntry> GetFileList(string wadPath)
+    {
+        return GetFileList(wadPath, default);
+    }
 
     public static List<ArchiveEntry> GetFileList(string wadPath, CancellationToken cancellationToken)
     {
@@ -87,7 +90,7 @@ public static partial class WadArchive
         }
 
         if (firstBytesAscii ||
-            firstNullIndex == 1 && HasPs1PlaintextFraming(stream))
+            (firstNullIndex == 1 && HasPs1PlaintextFraming(stream)))
             return HedFormat.Ps1Plaintext;
 
         // Not PS1 plaintext. Check if bytes 8+ are printable ASCII → THUG plaintext
@@ -382,8 +385,10 @@ public static partial class WadArchive
     }
 
     private static bool ShouldSkipEntry(ArchiveEntry entry, long wadLength)
-        => entry.IsCompressed && !string.IsNullOrEmpty(entry.Directory) ||
-           entry.Offset + entry.Size > wadLength;
+    {
+        return entry.IsCompressed && !string.IsNullOrEmpty(entry.Directory) ||
+               entry.Offset + entry.Size > wadLength;
+    }
 
     private static string ReadNullTerminatedString(BinaryReader reader)
     {

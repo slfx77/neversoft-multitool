@@ -3,11 +3,11 @@ using NeversoftMultitool.Core.Formats.Audio;
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Frozen pre-streaming monolithic renderer, captured before the production
-/// voice rewrite. This independently retains its float accumulation order,
-/// global peak normalization, event timing, loop interpolation and envelope.
-/// It is a bounded regression oracle, not a native PS1 fidelity oracle.
-/// Do not delegate rendering/envelope/normalization to production helpers.
+///     Frozen pre-streaming monolithic renderer, captured before the production
+///     voice rewrite. This independently retains its float accumulation order,
+///     global peak normalization, event timing, loop interpolation and envelope.
+///     It is a bounded regression oracle, not a native PS1 fidelity oracle.
+///     Do not delegate rendering/envelope/normalization to production helpers.
 /// </summary>
 internal static class SeqReferenceRenderer
 {
@@ -134,7 +134,7 @@ internal static class SeqReferenceRenderer
 
             // Equal-power pan from the tone pan biased by the channel pan
             // (both 0..127, 64 = centre).
-            var pan = Math.Clamp((tone.Pan - 64) + (channel.Pan - 64) + 64, 0, 127) / 127f;
+            var pan = Math.Clamp(tone.Pan - 64 + (channel.Pan - 64) + 64, 0, 127) / 127f;
             var panAngle = pan * MathF.PI / 2f;
 
             voices.Add(new Voice
@@ -205,7 +205,7 @@ internal static class SeqReferenceRenderer
             var position = 0.0;
             var envelope = Envelope;
             var loops = Pcm.Loops && Pcm.LoopStart >= 0
-                        && Pcm.LoopEnd > Pcm.LoopStart && Pcm.LoopEnd <= samples.Length;
+                                  && Pcm.LoopEnd > Pcm.LoopStart && Pcm.LoopEnd <= samples.Length;
 
             for (var frame = StartFrame; frame < totalFrames; frame++)
             {

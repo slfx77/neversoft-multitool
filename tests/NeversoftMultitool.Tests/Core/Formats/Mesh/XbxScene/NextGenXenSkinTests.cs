@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
@@ -320,7 +319,7 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
         data[Mesh + 0x1F] = 0x20;
         var vram = BuildPs3Vram(data);
         var (wadPath, tempDir) =
-            global::NeversoftMultitool.Tests.Core.Formats.ArchiveAssetSourceTests.BuildWadOnDisk(
+            ArchiveAssetSourceTests.BuildWadOnDisk(
                 ("models/animals/character.skin.ps3", data),
                 ("models/animals/character.skiv.ps3", vram),
                 ("models/other/character.skiv.ps3", new byte[] { 0xFF }));
@@ -362,7 +361,7 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
         data[Mesh + 0x1F] = 0x20;
         var vram = BuildPs3Vram(data);
         var (wadPath, tempDir) =
-            global::NeversoftMultitool.Tests.Core.Formats.ArchiveAssetSourceTests.BuildWadOnDisk(
+            ArchiveAssetSourceTests.BuildWadOnDisk(
                 ("models/animals/character.skin.ps3", data),
                 ("models/other/character.skiv.ps3", vram));
         ArchiveAssetBackend? backend = null;
@@ -564,7 +563,7 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
             if (!File.Exists(companion))
                 continue;
 
-            global::NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene;
+            NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene;
             try
             {
                 scene = NextGenSceneFile.ParseLaterPs3Skin(
@@ -618,7 +617,7 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
                 Name = Path.GetFileNameWithoutExtension(path),
                 SourceKind = ModelSourceKind.XbxScene
             };
-            XbxGeometryWriter.PopulateXbxScene(document, scene, textureProvider: null);
+            XbxGeometryWriter.PopulateXbxScene(document, scene, null);
             exportedTriangles += document.TriangleCount;
         }
 
@@ -674,11 +673,13 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
         Assert.Equal(11, outOfRangeVertices);
         Assert.Equal(65, outOfRangeCorners);
 
-        static bool HasPositiveJoint104(XbxVertex vertex) =>
-            (vertex.BoneIndex0 == 104 && vertex.BoneWeight0 > 0f)
-            || (vertex.BoneIndex1 == 104 && vertex.BoneWeight1 > 0f)
-            || (vertex.BoneIndex2 == 104 && vertex.BoneWeight2 > 0f)
-            || (vertex.BoneIndex3 == 104 && vertex.BoneWeight3 > 0f);
+        static bool HasPositiveJoint104(XbxVertex vertex)
+        {
+            return (vertex.BoneIndex0 == 104 && vertex.BoneWeight0 > 0f)
+                   || (vertex.BoneIndex1 == 104 && vertex.BoneWeight1 > 0f)
+                   || (vertex.BoneIndex2 == 104 && vertex.BoneWeight2 > 0f)
+                   || (vertex.BoneIndex3 == 104 && vertex.BoneWeight3 > 0f);
+        }
     }
 
     private void AssertCorpus(
@@ -704,7 +705,7 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
             if (!NextGenSceneFile.IsNextGenScene(data))
                 continue;
 
-            global::NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene;
+            NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene;
             try
             {
                 scene = NextGenSceneFile.ParseLaterXenSkin(Path.GetFileName(path), data);
@@ -736,6 +737,7 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
                 colorMeshes++;
                 colorVertices += mesh.Vertices.Length;
             }
+
             meshes += parsedMeshes.Length;
             vertices += parsedMeshes.Sum(static mesh => mesh.Vertices.Length);
             batches += parsedMeshes.Sum(static mesh => mesh.SourceVertexBatchCount);
@@ -820,14 +822,14 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
     }
 
     private static byte[] ExportRigid(
-        global::NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene)
+        NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene)
     {
         var document = new ModelDocument
         {
             Name = "character",
             SourceKind = ModelSourceKind.XbxScene
         };
-        XbxGeometryWriter.PopulateXbxScene(document, scene, textureProvider: null);
+        XbxGeometryWriter.PopulateXbxScene(document, scene, null);
         var result = new GltfModelExporter().BuildGlbBytes(document);
         Assert.Equal(2, result.Triangles);
         return Assert.IsType<byte[]>(result.GlbBytes);
@@ -898,12 +900,18 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
         Assert.Equal(0f, vertex.BoneWeight3);
     }
 
-    private static void WriteUInt32(byte[] data, int offset, uint value) =>
+    private static void WriteUInt32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteUInt16(byte[] data, int offset, ushort value) =>
+    private static void WriteUInt16(byte[] data, int offset, ushort value)
+    {
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteSingle(byte[] data, int offset, float value) =>
+    private static void WriteSingle(byte[] data, int offset, float value)
+    {
         WriteUInt32(data, offset, BitConverter.SingleToUInt32Bits(value));
+    }
 }

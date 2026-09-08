@@ -46,7 +46,7 @@ public sealed class DxtDecoderTests
     public void DecodeDxt1_Color0BelowColor1_Selector3RemainsTransparent()
     {
         var block = new byte[8];
-        WriteColorBlock(block, selector: 3);
+        WriteColorBlock(block, 3);
 
         var pixels = DxtDecoder.DecodeDxt1(block, 4, 4);
 
@@ -57,7 +57,7 @@ public sealed class DxtDecoderTests
     public void DecodeDxt1_Color0BelowColor1_Selector2UsesFloorAverage()
     {
         var block = new byte[8];
-        WriteColorBlock(block, selector: 2);
+        WriteColorBlock(block, 2);
 
         var pixels = DxtDecoder.DecodeDxt1(block, 4, 4);
 
@@ -95,8 +95,8 @@ public sealed class DxtDecoderTests
     public void DecodeBc5_FlatNormal_ReconstructsPositiveZAndOpaqueAlpha()
     {
         var block = new byte[16];
-        WriteBc4Block(block, 128, 128, selector: 0);
-        WriteBc4Block(block.AsSpan(8), 128, 128, selector: 0);
+        WriteBc4Block(block, 128, 128, 0);
+        WriteBc4Block(block.AsSpan(8), 128, 128, 0);
 
         var pixels = DxtDecoder.DecodeBc5(block, 4, 4);
 
@@ -108,9 +108,9 @@ public sealed class DxtDecoderTests
     {
         var block = new byte[16];
         // Descending endpoints use the six interpolated-value BC4 palette.
-        WriteBc4Block(block, 255, 0, selector: 2);
+        WriteBc4Block(block, 255, 0, 2);
         // Ascending endpoints use four interpolated values plus 0 and 255.
-        WriteBc4Block(block.AsSpan(8), 64, 192, selector: 2);
+        WriteBc4Block(block.AsSpan(8), 64, 192, 2);
 
         var pixels = DxtDecoder.DecodeBc5(block, 4, 4);
 

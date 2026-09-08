@@ -29,17 +29,18 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         "Blender exporting. If Blender is installed, please indicate the install " +
         "location in the Settings pane.";
 
+    private const MeshScanSlice Slice = MeshScanSlice.Models;
+
     private readonly MeshConverterTabAnimationExporter _animExporter;
     private readonly MeshConverterTabAnimationPanel _animPanel;
     private readonly MeshConverterTabBatchRunner _batchRunner;
-    private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
+    private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
 
     // One scan serves both 3D tabs; this one renders its own slice of it.
     // Levels live in the Levels tab, and the two slices are exact complements,
     // so a row can never appear in both lists bound to the same mutable entry.
     private readonly MeshTabScanSession _scan = MeshTabScanSession.Instance;
-    private const MeshScanSlice Slice = MeshScanSlice.Models;
 
     private readonly Dictionary<string, bool> _visibilityOverrides =
         new(StringComparer.Ordinal);
@@ -49,12 +50,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private string _filesFilterText = "";
     private MeshConverterTabPreview? _preview;
     private CancellationTokenSource? _scanCts;
-    private CancellationTokenSource? _xbxSkeletonLoadCts;
-    private long _xbxSkeletonGeneration;
-    private MeshFileEntry? _xbxSkeletonPreviewEntry;
-    private XbxSkeletonSelection? _xbxSkeletonPreviewSelection;
     private bool _suppressAnimationSelectionChanged;
     private MeshFileEntry? _visibilityEntry;
+    private long _xbxSkeletonGeneration;
+    private CancellationTokenSource? _xbxSkeletonLoadCts;
+    private MeshFileEntry? _xbxSkeletonPreviewEntry;
+    private XbxSkeletonSelection? _xbxSkeletonPreviewSelection;
 
     public MeshConverterTab()
     {
@@ -425,7 +426,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                     ? new[] { ".xen" }
                     : isPspSkin
                         ? new[] { ".ske" }
-                    : [".ske", ".ps2", ".ngc", ".xbx"];
+                        : [".ske", ".ps2", ".ngc", ".xbx"];
             var path = await FilePickerHelper.PickFileAsync(pickerExtensions);
             if (path == null || !IsCurrentXbxSkeletonOperation(entry, cts, generation))
                 return;
@@ -435,8 +436,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                 ? SkeletonAssetLoader.IsExplicitLaterPs3MeshSkeletonFileName(fileName)
                 : isPspSkin
                     ? SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(fileName)
-                : SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(
-                    fileName, isNativeXenSkin);
+                    : SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(
+                        fileName, isNativeXenSkin);
             if (!validFileName)
             {
                 failure = entry.IsLaterPs3Skin
@@ -445,7 +446,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                         ? "Choose an exact .ske.xen skeleton file for this Xbox 360 skin."
                         : isPspSkin
                             ? "Choose an extracted plain .ske that belongs to this PSP skin."
-                        : "Choose an extracted .ske, .ske.ps2, .ske.ngc, or .ske.xbx skeleton file.";
+                            : "Choose an extracted .ske, .ske.ps2, .ske.ngc, or .ske.xbx skeleton file.";
                 return;
             }
 
@@ -464,11 +465,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                         throw new InvalidDataException(
                             "The selected .ske.xen is not the exact THAW Xbox 360 layout.");
                     }
+
                     if (entry.IsLaterXenSkin && !isExactLaterXen)
                     {
                         throw new InvalidDataException(
                             "The selected .ske.xen is not the exact Project 8/Proving Ground layout.");
                     }
+
                     if (entry.IsLaterPs3Skin && !isExactLaterPs3)
                     {
                         throw new InvalidDataException(
@@ -563,8 +566,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                         ? SkeletonAssetLoader.IsExplicitLaterPs3MeshSkeletonFileName(name)
                         : isPspSkin
                             ? SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(name)
-                        : SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(
-                            name, isNativeXenSkin),
+                            : SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(
+                                name, isNativeXenSkin),
                     cts.Token),
                 cts.Token);
             if (!IsCurrentXbxSkeletonOperation(entry, cts, generation))
@@ -577,7 +580,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                         ? "The archive contains no candidate .ske.xen entries."
                         : isPspSkin
                             ? "The archive contains no plain .ske entries for this PSP skin."
-                        : "The archive contains no .ske, .ske.ps2, .ske.ngc, or .ske.xbx entries.";
+                            : "The archive contains no .ske, .ske.ps2, .ske.ngc, or .ske.xbx entries.";
                 return;
             }
 
@@ -609,11 +612,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
                         throw new InvalidDataException(
                             "The selected .ske.xen is not the exact THAW Xbox 360 layout.");
                     }
+
                     if (entry.IsLaterXenSkin && !isExactLaterXen)
                     {
                         throw new InvalidDataException(
                             "The selected .ske.xen is not the exact Project 8/Proving Ground layout.");
                     }
+
                     if (entry.IsLaterPs3Skin && !isExactLaterPs3)
                     {
                         throw new InvalidDataException(
@@ -1301,6 +1306,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             !ReferenceEquals(FilesListView.SelectedItem, character)) return;
 
         var expectedTargetRig = character.XbxSkeletonSelection;
+
         bool CharacterRemainsSelected() =>
             IsCurrentSelectedEntryState(character, expectedTargetRig)
             && ReferenceEquals(_animPanel.Character, character);
@@ -1329,6 +1335,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             !ReferenceEquals(FilesListView.SelectedItem, character)) return;
 
         var expectedTargetRig = character.XbxSkeletonSelection;
+
         bool CharacterRemainsSelected() =>
             IsCurrentSelectedEntryState(character, expectedTargetRig)
             && ReferenceEquals(_animPanel.Character, character);
@@ -1371,6 +1378,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     {
         var expectedTargetRig = character.XbxSkeletonSelection;
         var expectedSourceRig = _animPanel.SourceRig;
+
         bool IsCurrent(AnimationListEntry? expectedEntry = null) =>
             IsCurrentSelectedEntryState(character, expectedTargetRig)
             && ReferenceEquals(_animPanel.Character, character)
@@ -1650,10 +1658,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             ? null
             : GetVisibilityOverridesSnapshot(selectedEntry);
         var selectedNeedsExportRebuild = selectedEntry != null
-            && MeshGuiRenderPolicy.RequiresEntryRebuild(
-                selectedEntry.IsPakWorldzone,
-                selectedEntry.HasSupportedLevelObjectCompanion,
-                selectedEntry.SupportsExplicitXbxSkeleton);
+                                         && MeshGuiRenderPolicy.RequiresEntryRebuild(
+                                             selectedEntry.IsPakWorldzone,
+                                             selectedEntry.HasSupportedLevelObjectCompanion,
+                                             selectedEntry.SupportsExplicitXbxSkeleton);
 
 
         var size = (int)RenderSizeBox.Value;

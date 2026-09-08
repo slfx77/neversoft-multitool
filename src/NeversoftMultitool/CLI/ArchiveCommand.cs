@@ -194,7 +194,8 @@ public static class ArchiveCommand
                             JarArchive.ExtractFiles, cancellationToken);
                         break;
                     case ".raw" when J2meResourceArchive.IsArchive(input):
-                        filesExtracted = ExtractMobile(input, output, "J2ME resources", verbose, J2meResourceArchive.GetFileList,
+                        filesExtracted = ExtractMobile(input, output, "J2ME resources", verbose,
+                            J2meResourceArchive.GetFileList,
                             J2meResourceArchive.ExtractFiles, cancellationToken);
                         break;
                     case ".dat" when ZodiacArchive.IsArchive(input):
@@ -202,7 +203,8 @@ public static class ArchiveCommand
                             ZodiacArchive.ExtractFiles, cancellationToken);
                         break;
                     case ".0" when JamdatArchive.IsArchive(input):
-                        filesExtracted = ExtractMobile(input, output, "JAMDAT split bundle", verbose, JamdatArchive.GetFileList,
+                        filesExtracted = ExtractMobile(input, output, "JAMDAT split bundle", verbose,
+                            JamdatArchive.GetFileList,
                             JamdatArchive.ExtractFiles, cancellationToken);
                         break;
                     case ".dz" when DtrzArchive.IsArchive(input):
@@ -291,7 +293,8 @@ public static class ArchiveCommand
                         break;
 
                     case ".nds":
-                        AnsiConsole.MarkupLine("[red]Not a Nintendo DS ROM[/] (header/logo CRC or FNT/FAT check failed)");
+                        AnsiConsole.MarkupLine(
+                            "[red]Not a Nintendo DS ROM[/] (header/logo CRC or FNT/FAT check failed)");
                         return Task.FromResult(1);
 
                     case ".gba" when GbaLevelCarver.IsVvLevelRom(input):

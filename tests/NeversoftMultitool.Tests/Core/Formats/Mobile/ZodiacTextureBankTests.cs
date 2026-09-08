@@ -1,7 +1,6 @@
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -24,6 +23,7 @@ public sealed class ZodiacTextureBankTests(TestPaths paths)
             var pair = data.AsSpan(entry.PaletteOffset, entry.Palette.Length + entry.Art.Length);
             Assert.True(rom.AsSpan().IndexOf(pair) >= 0, $"GBA ROM is missing exact palette/art pair {entry.Name}");
         }
+
         var overlay = textures.First(entry => entry.Codec == 0x50);
         Assert.Throws<NotSupportedException>(() => ZodiacTextureBank.DecodePage(overlay));
     }
@@ -33,7 +33,7 @@ public sealed class ZodiacTextureBankTests(TestPaths paths)
     {
         var textures = ZodiacTextureBank.Parse(ZodiacCorpus.ReadMember(paths, "textures.lvc"));
         var actual = ZodiacTextureBank.BuildPage(textures, ZodiacModelCommand.HawkParts);
-        var expected = GbaThps4RiderTexturePage.TryBuildRider(ZodiacCorpus.ReadGbaRom(paths), 0, 0);
+        var expected = GbaThps4RiderTexturePage.TryBuildRider(ZodiacCorpus.ReadGbaRom(paths));
         Assert.NotNull(expected);
         Assert.Equal(expected.Value.Indices, actual.Indices);
         Assert.Equal(expected.Value.ToRgba(), actual.ToRgba());
@@ -43,11 +43,14 @@ public sealed class ZodiacTextureBankTests(TestPaths paths)
     public void Corpus_RejectsIncorrectLabelsOffsetsAndSentinel()
     {
         var data = ZodiacCorpus.ReadMember(paths, "textures.lvc");
-        var invalid = data.ToArray(); ZodiacCorpus.Word(invalid, 0, 47);
+        var invalid = data.ToArray();
+        ZodiacCorpus.Word(invalid, 0, 47);
         Assert.Throws<InvalidDataException>(() => ZodiacTextureBank.Parse(invalid));
-        invalid = data.ToArray(); ZodiacCorpus.Word(invalid, 104, 0x9620);
+        invalid = data.ToArray();
+        ZodiacCorpus.Word(invalid, 104, 0x9620);
         Assert.Throws<InvalidDataException>(() => ZodiacTextureBank.Parse(invalid));
-        invalid = data.ToArray(); invalid[4] = (byte)'/';
+        invalid = data.ToArray();
+        invalid[4] = (byte)'/';
         Assert.Throws<InvalidDataException>(() => ZodiacTextureBank.Parse(invalid));
         Assert.Throws<InvalidDataException>(() => ZodiacTextureBank.Parse(data[..^4]));
     }

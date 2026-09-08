@@ -6,7 +6,6 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 ///     Vicarious Visions' own DS streaming-audio format — the Downhill Jam and
 ///     Proving Ground soundtracks, 86 minutes of it across 35 files. (American
 ///     Sk8land ships none: it uses a stock Nintendo SDAT instead.)
-///
 ///     A 512-byte header, then 4-bit IMA-family ADPCM in fixed 16 KB blocks:
 ///     <code>
 ///     0x00 u32 magic      = 'sawh' on disk
@@ -23,7 +22,6 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 ///     the fields in this order and writes 0x200 bytes. <c>dataBytes</c> is always
 ///     short of a whole block (the last one runs 1,175 to 15,975 bytes) and is odd
 ///     in 11 files, so the trailing padding must be dropped rather than decoded.
-///
 ///     <b>Each block restarts the codec.</b> There is no per-block header to say so
 ///     — which is why an earlier reading took the payload for one continuous stream —
 ///     but the predictor and step index reset to zero every 16,384 bytes, and the
@@ -32,7 +30,6 @@ namespace NeversoftMultitool.Core.Formats.Nds;
 ///     continuously saturates 0.13-2.95% of samples against 0.000-0.021% with the
 ///     reset; and per-block DC wanders to -12,539 continuously but stays within
 ///     about ±100 with it.
-///
 ///     The codec itself was read out of the carts' own ADPCM <b>encoder</b>
 ///     (Downhill Jam <c>AdpcmEncodeSample</c> @ <c>0x020AE6EC</c>, Proving Ground
 ///     <c>0x0206D7CC</c>, identical), whose index and step tables sit beside it. The

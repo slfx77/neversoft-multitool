@@ -8,10 +8,10 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// Scene-linear IR color storage is independent of native material metadata.
-/// Saved attributes cover every material mode; pixels cover the existing
-/// ordinary textured-opaque unlit route, not native rendering fidelity or the
-/// independently incomplete ordinary untextured/base-factor/alpha recipes.
+///     Scene-linear IR color storage is independent of native material metadata.
+///     Saved attributes cover every material mode; pixels cover the existing
+///     ordinary textured-opaque unlit route, not native rendering fidelity or the
+///     independently incomplete ordinary untextured/base-factor/alpha recipes.
 /// </summary>
 public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputHelper testOutput)
 {
@@ -19,6 +19,129 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
     // This is one half-float step below one, smaller than the old BYTE_COLOR
     // error for 13/15. Exact float32 attribute equality is a separate gate.
     private const float PixelTolerance = 1f / 2048f;
+
+    private const string RenderScript = """
+                                        import bpy
+                                        import importlib.util
+                                        import io
+                                        import json
+                                        import os
+                                        import sys
+                                        from types import SimpleNamespace
+                                        import numpy as np
+                                        from mathutils import Vector
+                                        from bpy_extras.object_utils import world_to_camera_view
+
+                                        importer, package_path, report_path, output = sys.argv[sys.argv.index('--') + 1:]
+                                        spec = importlib.util.spec_from_file_location('actual_packaged_importer', importer)
+                                        helper = importlib.util.module_from_spec(spec)
+                                        spec.loader.exec_module(helper)
+                                        class ColorCreationFailure(Exception):
+                                            pass
+                                        class FailingColorAttributes:
+                                            def __init__(self):
+                                                self.calls = 0
+                                            def new(self, *args, **kwargs):
+                                                self.calls += 1
+                                                raise ColorCreationFailure('sentinel: cannot create Color')
+                                        failing_attributes = FailingColorAttributes()
+                                        failing_mesh = SimpleNamespace(color_attributes=failing_attributes)
+                                        helper._assign_colors(failing_mesh, [])
+                                        empty_colors_no_op = failing_attributes.calls == 0
+                                        failure_propagated = False
+                                        try:
+                                            helper._assign_colors(failing_mesh, [(0.1, 0.2, 0.3, 1.0)])
+                                        except ColorCreationFailure:
+                                            failure_propagated = True
+                                        assert empty_colors_no_op, 'Empty color input must not create an attribute'
+                                        assert failure_propagated, 'Color creation failure must not silently discard all vertex colors'
+                                        original_args, original_stdin = sys.argv, sys.stdin
+                                        try:
+                                            with open(package_path, 'rb') as package_stream:
+                                                sys.argv = [importer, '--', '--stdin-zip']
+                                                sys.stdin = io.TextIOWrapper(package_stream)
+                                                helper.main()
+                                        finally:
+                                            sys.argv, sys.stdin = original_args, original_stdin
+
+                                        bpy.ops.wm.open_mainfile(filepath=os.path.join(output, 'fixture.blend'))
+                                        scene = bpy.context.scene
+                                        bpy.context.view_layer.update()
+                                        meshes = [obj for obj in scene.objects if obj.type == 'MESH']
+                                        rows, centers = {}, {}
+                                        for obj in meshes:
+                                            material = obj.data.materials[0]
+                                            layer = obj.data.color_attributes['Color']
+                                            rows[obj.name] = {
+                                                'material': material.name,
+                                                'alphaMode': material.get('neversoft_alpha_mode'),
+                                                'colorStorage': layer.data_type,
+                                                'colorDomain': layer.domain,
+                                                'vertexCount': len(obj.data.vertices),
+                                                'cornerIndices': [loop.vertex_index for loop in obj.data.loops],
+                                                'loopColors': [list(corner.color) for corner in layer.data],
+                                                'metadata': json.loads(material.get('neversoft_native_metadata', '[]')),
+                                                'hasSpecializedShader': any(node.name.startswith(('PSP_', 'JOINT_LOCAL_'))
+                                                                            for node in material.node_tree.nodes)
+                                            }
+                                            centers[obj.name] = obj.matrix_world @ (
+                                                sum((vertex.co for vertex in obj.data.vertices), Vector()) / len(obj.data.vertices))
+
+                                        # The actual exported geometry, colors, material graphs and images stay
+                                        # unchanged. Only the camera and world define this emission pixel view.
+                                        for obj in list(scene.objects):
+                                            if obj.type in ('CAMERA', 'LIGHT'):
+                                                bpy.data.objects.remove(obj, do_unlink=True)
+                                        row_count = (len(meshes) + 15) // 16
+                                        camera_data = bpy.data.cameras.new('OrdinaryColorCamera')
+                                        camera = bpy.data.objects.new('OrdinaryColorCamera', camera_data)
+                                        scene.collection.objects.link(camera)
+                                        center_z = row_count / 2.0
+                                        camera.location = (8.0, -10.0, center_z)
+                                        camera.rotation_euler = (Vector((8.0, 0.0, center_z)) - camera.location).to_track_quat('-Z', 'Y').to_euler()
+                                        camera_data.type = 'ORTHO'
+                                        camera_data.ortho_scale = row_count + .4
+                                        scene.camera = camera
+                                        scene.render.engine = 'BLENDER_EEVEE'
+                                        scene.render.resolution_x = 16 * 48
+                                        scene.render.resolution_y = row_count * 48
+                                        scene.render.resolution_percentage = 100
+                                        scene.render.film_transparent = False
+                                        scene.render.image_settings.file_format = 'OPEN_EXR'
+                                        scene.render.image_settings.color_mode = 'RGBA'
+                                        scene.render.image_settings.color_depth = '32'
+                                        scene.render.image_settings.exr_codec = 'ZIP'
+                                        scene.view_settings.view_transform = 'Standard'
+                                        scene.view_settings.look = 'None'
+                                        scene.view_settings.exposure = 0
+                                        scene.view_settings.gamma = 1
+                                        world = bpy.data.worlds.new('OrdinaryColorWorld')
+                                        world.use_nodes = True
+                                        scene.world = world
+                                        background = world.node_tree.nodes.get('Background')
+                                        background.inputs['Strength'].default_value = 1
+                                        scene.view_layers[0].use_pass_z = False
+                                        for name, value in (('black', 0.0), ('gray', .25)):
+                                            background.inputs['Color'].default_value = (value, value, value, 1.0)
+                                            scene.render.filepath = os.path.join(output, name + '.exr')
+                                            bpy.ops.render.render(write_still=True)
+                                            image = bpy.data.images.load(scene.render.filepath, check_existing=False)
+                                            width, height = image.size
+                                            pixels = np.empty(width * height * 4, dtype=np.float32)
+                                            image.pixels.foreach_get(pixels)
+                                            pixels = pixels.reshape(height, width, 4)
+                                            for object_name, center in centers.items():
+                                                uv = world_to_camera_view(scene, camera, center)
+                                                x, y = round(uv.x * width - .5), round(uv.y * height - .5)
+                                                assert 4 <= x < width - 4 and 4 <= y < height - 4, (object_name, x, y)
+                                                rows[object_name][name] = pixels[y-3:y+4, x-3:x+4].mean(axis=(0, 1)).tolist()
+                                            bpy.data.images.remove(image)
+                                        with open(report_path, 'w', encoding='utf-8') as report:
+                                            json.dump({'version': bpy.app.version_string, 'engine': scene.render.engine,
+                                                       'reopened': True, 'colorCreationFailurePropagated': failure_propagated,
+                                                       'emptyColorsWereNoOp': empty_colors_no_op, 'objects': rows}, report, indent=2)
+                                        """;
+
     private static readonly int[] CornerIndices = [2, 0, 1, 3, 0, 2];
 
     [Theory]
@@ -102,6 +225,7 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
                 Assert.InRange(actual[3].GetSingle(), .99999f, 1.00001f);
             }
         }
+
         Assert.Equal(305, renderedCases);
         testOutput.WriteLine($"Exact {cases.Length * CornerIndices.Length * 4} saved float32 channels; " +
                              $"{renderedCases * 2} independent RGB samples; maximum error {maximumPixelError:R}.");
@@ -111,16 +235,17 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
     {
         var cases = new List<ColorCase>();
         foreach (var denominator in new[] { 15, 31, 255 })
-        for (var value = 0; value <= denominator; value++)
-        {
-            // Each RGBA channel visits the entire independent normalized
-            // source range, with nonidentical channels and fractional alpha.
-            var color = new Vector4(value / (float)denominator,
-                (value + 5) % (denominator + 1) / (float)denominator,
-                (value + 11) % (denominator + 1) / (float)denominator,
-                (value + 7) % (denominator + 1) / (float)denominator);
-            cases.Add(new ColorCase($"rgba_{denominator}_{value}", 0, [color, color, color, color], true));
-        }
+            for (var value = 0; value <= denominator; value++)
+            {
+                // Each RGBA channel visits the entire independent normalized
+                // source range, with nonidentical channels and fractional alpha.
+                var color = new Vector4(value / (float)denominator,
+                    (value + 5) % (denominator + 1) / (float)denominator,
+                    (value + 11) % (denominator + 1) / (float)denominator,
+                    (value + 7) % (denominator + 1) / (float)denominator);
+                cases.Add(new ColorCase($"rgba_{denominator}_{value}", 0, [color, color, color, color], true));
+            }
+
         var ordinary = new Vector4(.41234568f, 13 / 15f, 17 / 31f, .37123457f);
         for (var material = 0; material < 6; material++)
             cases.Add(new ColorCase($"material_{material}", material,
@@ -137,15 +262,18 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
         return cases.ToArray();
     }
 
-    private static MaterialCase[] Materials() =>
-    [
-        new("opaque_textured", ModelAlphaMode.Opaque, true),
-        new("opaque_untextured", ModelAlphaMode.Opaque, false),
-        new("mask_textured", ModelAlphaMode.Mask, true),
-        new("mask_untextured", ModelAlphaMode.Mask, false),
-        new("blend_textured", ModelAlphaMode.Blend, true),
-        new("blend_untextured", ModelAlphaMode.Blend, false)
-    ];
+    private static MaterialCase[] Materials()
+    {
+        return
+        [
+            new MaterialCase("opaque_textured", ModelAlphaMode.Opaque, true),
+            new MaterialCase("opaque_untextured", ModelAlphaMode.Opaque, false),
+            new MaterialCase("mask_textured", ModelAlphaMode.Mask, true),
+            new MaterialCase("mask_untextured", ModelAlphaMode.Mask, false),
+            new MaterialCase("blend_textured", ModelAlphaMode.Blend, true),
+            new MaterialCase("blend_untextured", ModelAlphaMode.Blend, false)
+        ];
+    }
 
     private static ModelDocument CreateDocument(ModelSourceKind kind, ColorCase[] cases, MaterialCase[] materials)
     {
@@ -167,8 +295,10 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
                 image.SaveAsPng(png);
                 document.Textures.Add(new ModelTexture { Name = item.Name + "_tex", PngBytes = png.ToArray() });
             }
+
             document.Materials.Add(material);
         }
+
         var mesh = new ModelMesh { Name = "cards" };
         for (var index = 0; index < cases.Length; index++)
         {
@@ -180,14 +310,15 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
                 Name = item.Name, MaterialIndex = materials.Length - 1 - item.MaterialIndex,
                 Vertices =
                 [
-                    new(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, item.Colors[0], Vector2.Zero),
-                    new(new Vector3(x + .42f, y - .42f, 0), Vector3.UnitZ, item.Colors[1], Vector2.UnitX),
-                    new(new Vector3(x + .42f, y + .42f, 0), Vector3.UnitZ, item.Colors[2], Vector2.One),
-                    new(new Vector3(x - .42f, y + .42f, 0), Vector3.UnitZ, item.Colors[3], Vector2.UnitY)
+                    new ModelVertex(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, item.Colors[0], Vector2.Zero),
+                    new ModelVertex(new Vector3(x + .42f, y - .42f, 0), Vector3.UnitZ, item.Colors[1], Vector2.UnitX),
+                    new ModelVertex(new Vector3(x + .42f, y + .42f, 0), Vector3.UnitZ, item.Colors[2], Vector2.One),
+                    new ModelVertex(new Vector3(x - .42f, y + .42f, 0), Vector3.UnitZ, item.Colors[3], Vector2.UnitY)
                 ],
                 Indices = [.. CornerIndices]
             });
         }
+
         document.Meshes.Add(mesh);
         document.Nodes.Add(new ModelNode { Name = "cards", MeshIndex = 0 });
         document.Scenes[0].RootNodeIndices.Add(0);
@@ -203,8 +334,11 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true
         };
-        foreach (var argument in new[] { "--background", "--factory-startup", "--python-exit-code", "1", "--python",
-                     script, "--", importer, package, report, output }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[]
+                 {
+                     "--background", "--factory-startup", "--python-exit-code", "1", "--python",
+                     script, "--", importer, package, report, output
+                 }) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
@@ -215,10 +349,11 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (!process.HasExited) process.Kill(true);
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }
+
         var log = await stdout + "\n" + await stderr;
         await File.WriteAllTextAsync(Path.Combine(output, "blender-render.log"),
             $"PID {process.Id}; exit {process.ExitCode}; cancelled {cancelled}\n{log}", CancellationToken.None);
@@ -228,127 +363,6 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
     }
 
     private sealed record ColorCase(string Name, int MaterialIndex, Vector4[] Colors, bool CheckOpaquePixels = false);
+
     private sealed record MaterialCase(string Name, ModelAlphaMode Mode, bool Textured);
-
-    private const string RenderScript = """
-        import bpy
-        import importlib.util
-        import io
-        import json
-        import os
-        import sys
-        from types import SimpleNamespace
-        import numpy as np
-        from mathutils import Vector
-        from bpy_extras.object_utils import world_to_camera_view
-
-        importer, package_path, report_path, output = sys.argv[sys.argv.index('--') + 1:]
-        spec = importlib.util.spec_from_file_location('actual_packaged_importer', importer)
-        helper = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(helper)
-        class ColorCreationFailure(Exception):
-            pass
-        class FailingColorAttributes:
-            def __init__(self):
-                self.calls = 0
-            def new(self, *args, **kwargs):
-                self.calls += 1
-                raise ColorCreationFailure('sentinel: cannot create Color')
-        failing_attributes = FailingColorAttributes()
-        failing_mesh = SimpleNamespace(color_attributes=failing_attributes)
-        helper._assign_colors(failing_mesh, [])
-        empty_colors_no_op = failing_attributes.calls == 0
-        failure_propagated = False
-        try:
-            helper._assign_colors(failing_mesh, [(0.1, 0.2, 0.3, 1.0)])
-        except ColorCreationFailure:
-            failure_propagated = True
-        assert empty_colors_no_op, 'Empty color input must not create an attribute'
-        assert failure_propagated, 'Color creation failure must not silently discard all vertex colors'
-        original_args, original_stdin = sys.argv, sys.stdin
-        try:
-            with open(package_path, 'rb') as package_stream:
-                sys.argv = [importer, '--', '--stdin-zip']
-                sys.stdin = io.TextIOWrapper(package_stream)
-                helper.main()
-        finally:
-            sys.argv, sys.stdin = original_args, original_stdin
-
-        bpy.ops.wm.open_mainfile(filepath=os.path.join(output, 'fixture.blend'))
-        scene = bpy.context.scene
-        bpy.context.view_layer.update()
-        meshes = [obj for obj in scene.objects if obj.type == 'MESH']
-        rows, centers = {}, {}
-        for obj in meshes:
-            material = obj.data.materials[0]
-            layer = obj.data.color_attributes['Color']
-            rows[obj.name] = {
-                'material': material.name,
-                'alphaMode': material.get('neversoft_alpha_mode'),
-                'colorStorage': layer.data_type,
-                'colorDomain': layer.domain,
-                'vertexCount': len(obj.data.vertices),
-                'cornerIndices': [loop.vertex_index for loop in obj.data.loops],
-                'loopColors': [list(corner.color) for corner in layer.data],
-                'metadata': json.loads(material.get('neversoft_native_metadata', '[]')),
-                'hasSpecializedShader': any(node.name.startswith(('PSP_', 'JOINT_LOCAL_'))
-                                            for node in material.node_tree.nodes)
-            }
-            centers[obj.name] = obj.matrix_world @ (
-                sum((vertex.co for vertex in obj.data.vertices), Vector()) / len(obj.data.vertices))
-
-        # The actual exported geometry, colors, material graphs and images stay
-        # unchanged. Only the camera and world define this emission pixel view.
-        for obj in list(scene.objects):
-            if obj.type in ('CAMERA', 'LIGHT'):
-                bpy.data.objects.remove(obj, do_unlink=True)
-        row_count = (len(meshes) + 15) // 16
-        camera_data = bpy.data.cameras.new('OrdinaryColorCamera')
-        camera = bpy.data.objects.new('OrdinaryColorCamera', camera_data)
-        scene.collection.objects.link(camera)
-        center_z = row_count / 2.0
-        camera.location = (8.0, -10.0, center_z)
-        camera.rotation_euler = (Vector((8.0, 0.0, center_z)) - camera.location).to_track_quat('-Z', 'Y').to_euler()
-        camera_data.type = 'ORTHO'
-        camera_data.ortho_scale = row_count + .4
-        scene.camera = camera
-        scene.render.engine = 'BLENDER_EEVEE'
-        scene.render.resolution_x = 16 * 48
-        scene.render.resolution_y = row_count * 48
-        scene.render.resolution_percentage = 100
-        scene.render.film_transparent = False
-        scene.render.image_settings.file_format = 'OPEN_EXR'
-        scene.render.image_settings.color_mode = 'RGBA'
-        scene.render.image_settings.color_depth = '32'
-        scene.render.image_settings.exr_codec = 'ZIP'
-        scene.view_settings.view_transform = 'Standard'
-        scene.view_settings.look = 'None'
-        scene.view_settings.exposure = 0
-        scene.view_settings.gamma = 1
-        world = bpy.data.worlds.new('OrdinaryColorWorld')
-        world.use_nodes = True
-        scene.world = world
-        background = world.node_tree.nodes.get('Background')
-        background.inputs['Strength'].default_value = 1
-        scene.view_layers[0].use_pass_z = False
-        for name, value in (('black', 0.0), ('gray', .25)):
-            background.inputs['Color'].default_value = (value, value, value, 1.0)
-            scene.render.filepath = os.path.join(output, name + '.exr')
-            bpy.ops.render.render(write_still=True)
-            image = bpy.data.images.load(scene.render.filepath, check_existing=False)
-            width, height = image.size
-            pixels = np.empty(width * height * 4, dtype=np.float32)
-            image.pixels.foreach_get(pixels)
-            pixels = pixels.reshape(height, width, 4)
-            for object_name, center in centers.items():
-                uv = world_to_camera_view(scene, camera, center)
-                x, y = round(uv.x * width - .5), round(uv.y * height - .5)
-                assert 4 <= x < width - 4 and 4 <= y < height - 4, (object_name, x, y)
-                rows[object_name][name] = pixels[y-3:y+4, x-3:x+4].mean(axis=(0, 1)).tolist()
-            bpy.data.images.remove(image)
-        with open(report_path, 'w', encoding='utf-8') as report:
-            json.dump({'version': bpy.app.version_string, 'engine': scene.render.engine,
-                       'reopened': True, 'colorCreationFailurePropagated': failure_propagated,
-                       'emptyColorsWereNoOp': empty_colors_no_op, 'objects': rows}, report, indent=2)
-        """;
 }

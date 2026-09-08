@@ -48,9 +48,9 @@ public static class PspImgFile
 
         var version = BinaryPrimitives.ReadUInt32LittleEndian(data);
         var buildWord = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
-        return version == 2 && buildWord == PspBuildWord
-               || version == 4
-               && buildWord is Project8FinalBuildWord or Project8Rev1BuildWord;
+        return (version == 2 && buildWord == PspBuildWord)
+               || (version == 4
+                   && buildWord is Project8FinalBuildWord or Project8Rev1BuildWord);
     }
 
     public static Ps2TexResult Parse(byte[] data)
@@ -60,7 +60,7 @@ public static class PspImgFile
             return ParseCore(data);
         }
         catch (Exception ex) when (ex is ArgumentException or ArithmeticException
-                                   or IndexOutOfRangeException)
+                                       or IndexOutOfRangeException)
         {
             return Ps2TexResult.Fail($"Invalid PSP IMG: {ex.Message}");
         }

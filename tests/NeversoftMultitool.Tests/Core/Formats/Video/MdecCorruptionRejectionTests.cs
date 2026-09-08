@@ -39,9 +39,9 @@ public sealed class MdecCorruptionRejectionTests
     {
         var words = Math.Max(payloadWords, (bits.Length + 15) / 16);
         var frame = new byte[8 + words * 2];
-        BitConverter.TryWriteBytes(frame.AsSpan(2, 2), (ushort)0x3800);   // magic
-        BitConverter.TryWriteBytes(frame.AsSpan(4, 2), (ushort)1);        // qscale
-        BitConverter.TryWriteBytes(frame.AsSpan(6, 2), (ushort)2);        // version
+        BitConverter.TryWriteBytes(frame.AsSpan(2, 2), (ushort)0x3800); // magic
+        BitConverter.TryWriteBytes(frame.AsSpan(4, 2), (ushort)1); // qscale
+        BitConverter.TryWriteBytes(frame.AsSpan(6, 2), (ushort)2); // version
 
         for (var i = 0; i < bits.Length; i++)
         {
@@ -59,7 +59,10 @@ public sealed class MdecCorruptionRejectionTests
     }
 
     /// <summary>A 10-bit DC coefficient of zero — the block prelude every path shares.</summary>
-    private static string Dc() => new('0', 10);
+    private static string Dc()
+    {
+        return new string('0', 10);
+    }
 
     private static string Bits(int value, int count)
     {
@@ -126,7 +129,7 @@ public sealed class MdecCorruptionRejectionTests
     [Fact]
     public void DecodeFrame_UnrecognizedVlcCode_IsRejectedAtTheReadingPosition()
     {
-        var frame = Frame(Dc() + new string('0', 40), payloadWords: 8);
+        var frame = Frame(Dc() + new string('0', 40), 8);
 
         var error = Rejects(frame);
 
@@ -143,7 +146,7 @@ public sealed class MdecCorruptionRejectionTests
     {
         // run 63 + 1 lands exactly on 64, the first out-of-range coefficient.
         var escapeCode = Bits(63, 6) + Bits(1, 10);
-        var frame = Frame(Dc() + Escape + escapeCode, payloadWords: 8);
+        var frame = Frame(Dc() + Escape + escapeCode, 8);
 
         var error = Rejects(frame);
 
@@ -161,7 +164,7 @@ public sealed class MdecCorruptionRejectionTests
     {
         // 10 DC + 6 escape = 16 bits, so one word holds exactly the escape and
         // nothing of the 16-bit code it introduces.
-        var frame = Frame(Dc() + Escape, payloadWords: 1);
+        var frame = Frame(Dc() + Escape, 1);
 
         var error = Rejects(frame);
 
@@ -181,7 +184,7 @@ public sealed class MdecCorruptionRejectionTests
 
         // One 16-bit word: 10 bits of DC plus the code leaves under two bits,
         // so the block ends without ever seeing an end-of-block marker.
-        var frame = Frame(Dc() + code, payloadWords: 1);
+        var frame = Frame(Dc() + code, 1);
 
         var error = Rejects(frame);
 
@@ -198,7 +201,7 @@ public sealed class MdecCorruptionRejectionTests
     {
         // 16x16 is one macroblock: 6 blocks, each 10 bits of DC then EOB.
         var block = Dc() + EndOfBlock;
-        var frame = Frame(string.Concat(Enumerable.Repeat(block, 6)), payloadWords: 8);
+        var frame = Frame(string.Concat(Enumerable.Repeat(block, 6)), 8);
 
         var rgb = MdecDecoder.DecodeFrame(frame, 16, 16);
 

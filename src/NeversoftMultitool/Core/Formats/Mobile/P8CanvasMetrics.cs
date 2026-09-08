@@ -32,6 +32,7 @@ internal static class P8CanvasMetrics
                 index++;
             }
         }
+
         reader.Skip(6);
         reader.Skip(reader.U16() * 2);
         var fields = reader.U16();
@@ -40,6 +41,7 @@ internal static class P8CanvasMetrics
             reader.Skip(6);
             SkipAttributes(ref reader);
         }
+
         var methods = reader.U16();
         var found = new List<(int, int, int)>();
         for (var index = 0; index < methods; index++)
@@ -57,6 +59,7 @@ internal static class P8CanvasMetrics
                 found.Add(ReadRenderer(code.Bytes(code.Length()), pool));
             }
         }
+
         SkipAttributes(ref reader);
         if (reader.Remaining != 0 || found.Count != 1) throw Invalid();
         return found[0];
@@ -84,14 +87,18 @@ internal static class P8CanvasMetrics
             };
             if (length > code.Length - position) throw Invalid();
             int? literal = null;
-            var operand = length == 2 ? code[position + 1] : length >= 3
-                ? BinaryPrimitives.ReadUInt16BigEndian(code[(position + 1)..]) : 0;
+            var operand = length == 2
+                ? code[position + 1]
+                : length >= 3
+                    ? BinaryPrimitives.ReadUInt16BigEndian(code[(position + 1)..])
+                    : 0;
             if (opcode is >= 0x02 and <= 0x08) literal = opcode - 3;
             else if (opcode == 0x10) literal = (sbyte)code[position + 1];
             else if (opcode == 0x11) literal = (short)operand;
             else if (opcode is 0x12 or 0x13)
             {
-                var constant = Get(pool, opcode == 0x12 ? code[position + 1]
+                var constant = Get(pool, opcode == 0x12
+                    ? code[position + 1]
                     : BinaryPrimitives.ReadUInt16BigEndian(code[(position + 1)..]));
                 if (constant.Tag == 3) literal = constant.A;
             }
@@ -141,14 +148,18 @@ internal static class P8CanvasMetrics
                     return (width, prelude[4].Literal!.Value, projection);
                 }
             }
+
             instructions.Add(new Instruction(opcode, operand, literal));
             position += length;
         }
+
         throw Invalid();
     }
 
     private static bool IsIntField(Constant[] pool, int index)
-        => IsField(pool, index, "I");
+    {
+        return IsField(pool, index, "I");
+    }
 
     private static bool IsField(Constant[] pool, int index, string descriptor)
     {
@@ -171,14 +182,30 @@ internal static class P8CanvasMetrics
     private static void SkipAttributes(ref Cursor reader)
     {
         var count = reader.U16();
-        for (var index = 0; index < count; index++) { reader.Skip(2); reader.Skip(reader.Length()); }
+        for (var index = 0; index < count; index++)
+        {
+            reader.Skip(2);
+            reader.Skip(reader.Length());
+        }
     }
 
-    private static Constant Get(Constant[] pool, int index) =>
-        index > 0 && index < pool.Length && pool[index] is { } value ? value : throw Invalid();
-    private static string Text(Constant[] pool, int index) => Get(pool, index).Text ?? throw Invalid();
-    private static InvalidDataException Invalid() => new("P8 renderer viewport bytecode is missing, inconsistent or unsupported.");
+    private static Constant Get(Constant[] pool, int index)
+    {
+        return index > 0 && index < pool.Length && pool[index] is { } value ? value : throw Invalid();
+    }
+
+    private static string Text(Constant[] pool, int index)
+    {
+        return Get(pool, index).Text ?? throw Invalid();
+    }
+
+    private static InvalidDataException Invalid()
+    {
+        return new InvalidDataException("P8 renderer viewport bytecode is missing, inconsistent or unsupported.");
+    }
+
     private sealed record Constant(int Tag, string? Text, int A, int B);
+
     private readonly record struct Instruction(byte Opcode, int Operand, int? Literal)
     {
         public int IntegerLocal => Opcode == 0x15 ? Operand : Opcode is >= 0x1a and <= 0x1d ? Opcode - 0x1a : -1;
@@ -188,15 +215,39 @@ internal static class P8CanvasMetrics
     {
         private ReadOnlySpan<byte> _bytes = bytes;
         public int Remaining => _bytes.Length;
+
         public ReadOnlySpan<byte> Bytes(int length)
         {
             if (length < 0 || length > _bytes.Length) throw Invalid();
-            var value = _bytes[..length]; _bytes = _bytes[length..]; return value;
+            var value = _bytes[..length];
+            _bytes = _bytes[length..];
+            return value;
         }
-        public void Skip(int length) => _ = Bytes(length);
-        public byte U8() => Bytes(1)[0];
-        public ushort U16() => BinaryPrimitives.ReadUInt16BigEndian(Bytes(2));
-        public uint U32() => BinaryPrimitives.ReadUInt32BigEndian(Bytes(4));
-        public int Length() { var value = U32(); return value <= int.MaxValue ? (int)value : throw Invalid(); }
+
+        public void Skip(int length)
+        {
+            _ = Bytes(length);
+        }
+
+        public byte U8()
+        {
+            return Bytes(1)[0];
+        }
+
+        public ushort U16()
+        {
+            return BinaryPrimitives.ReadUInt16BigEndian(Bytes(2));
+        }
+
+        public uint U32()
+        {
+            return BinaryPrimitives.ReadUInt32BigEndian(Bytes(4));
+        }
+
+        public int Length()
+        {
+            var value = U32();
+            return value <= int.MaxValue ? (int)value : throw Invalid();
+        }
     }
 }

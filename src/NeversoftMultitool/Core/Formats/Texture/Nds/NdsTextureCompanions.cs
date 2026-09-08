@@ -1,10 +1,7 @@
-using NeversoftMultitool.Core.Formats;
-
 namespace NeversoftMultitool.Core.Formats.Texture.Nds;
 
 /// <summary>
 ///     Joins a DS texture bank to the texel blobs it names.
-///
 ///     A DS texture is two container files: the bank carries the GX parameters and
 ///     palettes, and each of its records names a separate pixel blob by id. The
 ///     loader spells that blob <c>.\%08x.texture.bin</c>, so the join needs no
@@ -12,14 +9,16 @@ namespace NeversoftMultitool.Core.Formats.Texture.Nds;
 ///     cannot be told from a look-alike: <see cref="NdsTextureBank.TryParse" /> is a
 ///     size identity rather than a magic, and admits three Sk8land false positives
 ///     until the texel blobs are checked to exist at exactly the declared length.
-///
 ///     Reads are cached because both halves of that check want the same bytes: first
 ///     the length, to validate the bank, then the blob itself, to decode.
 /// </summary>
 public static class NdsTextureCompanions
 {
     /// <summary>The container name of the texel blob a bank record points at.</summary>
-    public static string TexelName(uint pixelId) => $"{pixelId:x8}.texture.bin";
+    public static string TexelName(uint pixelId)
+    {
+        return $"{pixelId:x8}.texture.bin";
+    }
 
     /// <summary>
     ///     A cached reader for the texel blobs beside <paramref name="source" />.
@@ -39,7 +38,7 @@ public static class NdsTextureCompanions
                 bytes = source.TryReadCompanion(TexelName(id));
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException
-                                       or EndOfStreamException or NotSupportedException)
+                                           or EndOfStreamException or NotSupportedException)
             {
                 bytes = null;
             }

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Text;
 using System.Text.RegularExpressions;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -5,16 +7,16 @@ using NeversoftMultitool.Core.Formats.Mesh.Lit;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
-using NeversoftMultitool.Core.Formats.Trg;
 using NeversoftMultitool.Core.Formats.Texture;
-using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
+using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.SceneTex;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
 using NeversoftMultitool.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Core.Formats.Texture.RenderWare;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
+using NeversoftMultitool.Core.Formats.Trg;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -216,78 +218,6 @@ internal static class MeshCompanionResolver
         return true;
     }
 
-    /// <summary>
-    ///     Archive view whose companion namespace is exactly the selected
-    ///     entry's directory. General archive consumers retain
-    ///     <see cref="ArchiveAssetSource" />'s unique remote-basename fallback;
-    ///     inline collision identity must not use it.
-    /// </summary>
-    private sealed class SameDirectoryArchiveAssetSource(ArchiveAssetSource source) : AssetSource
-    {
-        private readonly string _selectedDirectory = GetEntryDirectory(source.Entry);
-
-        public override string DisplayName => source.DisplayName;
-        public override string EntryName => source.EntryName;
-        public override byte[] ReadBytes() => source.ReadBytes();
-
-        public override bool CompanionExists(string nameWithExtension) =>
-            FindCompanionEntry(nameWithExtension) != null;
-
-        public override byte[]? TryReadCompanion(string nameWithExtension)
-        {
-            var entry = FindCompanionEntry(nameWithExtension);
-            return entry == null ? null : source.Backend.ReadEntryBytes(entry);
-        }
-
-        public override byte[]? TryReadCompanion(
-            string stem,
-            IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null)
-        {
-            foreach (var extension in extensions)
-            {
-                var bytes = TryReadCompanion(stem + extension);
-                if (bytes != null)
-                    return bytes;
-            }
-
-            return null;
-        }
-
-        private ArchiveEntry? FindCompanionEntry(string nameWithExtension)
-        {
-            ArchiveEntry? match = null;
-            foreach (var candidate in source.Backend.FindAllByName(nameWithExtension))
-            {
-                if (!string.Equals(
-                        GetEntryDirectory(candidate),
-                        _selectedDirectory,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                // Duplicate basenames in one directory have no authoritative
-                // owner; mirror ArchiveAssetSource's fail-closed behavior.
-                if (match != null)
-                    return null;
-                match = candidate;
-            }
-
-            return match;
-        }
-
-        private static string GetEntryDirectory(ArchiveEntry entry)
-        {
-            if (!string.IsNullOrEmpty(entry.Directory))
-                return entry.Directory.Replace('\\', '/').Trim('/');
-
-            var normalized = entry.Name.Replace('\\', '/');
-            var separator = normalized.LastIndexOf('/');
-            return separator < 0 ? string.Empty : normalized[..separator].Trim('/');
-        }
-    }
-
     private static V20EnvironmentMatch MatchV20ObjectBankEnvironment(
         AssetSource source,
         string levelStem,
@@ -398,7 +328,7 @@ internal static class MeshCompanionResolver
             if (trigger is not { VersionMajor: 2, VersionMinor: 1 }
                 || !HasExactSpoolEnvironmentRegistration(trigger, sourceStem)
                 || !PsxTrgBootScript.TryResolveBank(
-                    trigger, twoPlayer: false, out var selection)
+                    trigger, false, out var selection)
                 || !selection.NamesBank
                 || !IsPsxRuntimeIdentifier(selection.BankName))
             {
@@ -438,15 +368,15 @@ internal static class MeshCompanionResolver
             throw;
         }
         catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or InvalidDataException
-                                   or ArgumentException
-                                   or NotSupportedException
-                                   or OverflowException
-                                   or IndexOutOfRangeException
-                                   or KeyNotFoundException
-                                   or InvalidOperationException
-                                   or FormatException)
+                                       or UnauthorizedAccessException
+                                       or InvalidDataException
+                                       or ArgumentException
+                                       or NotSupportedException
+                                       or OverflowException
+                                       or IndexOutOfRangeException
+                                       or KeyNotFoundException
+                                       or InvalidOperationException
+                                       or FormatException)
         {
             // This is an optional background layer. An inaccessible, ambiguous,
             // or malformed owner is absence of proof, not permission to guess.
@@ -541,9 +471,11 @@ internal static class MeshCompanionResolver
         return true;
     }
 
-    private static bool IsPsxRuntimeIdentifier(string value) =>
-        value.Length is > 0 and <= 128
-        && value.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
+    private static bool IsPsxRuntimeIdentifier(string value)
+    {
+        return value.Length is > 0 and <= 128
+               && value.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
+    }
 
     private static string ArchiveEntryDirectory(ArchiveEntry entry)
     {
@@ -561,15 +493,6 @@ internal static class MeshCompanionResolver
         return separator < 0 ? name : name[(separator + 1)..];
     }
 
-    private readonly record struct OwnedPsxCompanion(string Name, byte[] Bytes);
-
-    private enum V20EnvironmentMatch
-    {
-        NotFamily,
-        Registered,
-        Unregistered
-    }
-
     /// <summary>
     ///     THPS1-3 mode variants — <c>&lt;base&gt;_2</c> (two player) and
     ///     <c>&lt;base&gt;_h</c> (H-O-R-S-E) — are alternate geometry regions of
@@ -582,7 +505,6 @@ internal static class MeshCompanionResolver
     ///     <c>skdown_2</c>/<c>skdown_h</c> and THPS2
     ///     <c>skbul_2</c>/<c>skmar_2</c>/<c>skven_2</c>, whose on-disc <c>o2</c>
     ///     banks are never referenced — the reported over-placement.
-    ///
     ///     Reading the TRG also spells the bank exactly (<c>skjamo2</c>,
     ///     <c>SkMallo2</c>, <c>SkRosO2</c>, <c>SkSF_O2</c>, …), retiring the
     ///     <c>_o2</c>-vs-<c>o2</c> spelling table, and it corrects this comment's
@@ -590,7 +512,6 @@ internal static class MeshCompanionResolver
     ///     <c>GGame == 7</c>, which <c>LaunchTheDamnGame</c> launches with
     ///     <c>GNumberOfPlayers == 2</c>, so <c>skros_h</c> takes <c>SkRosO2</c>
     ///     and <c>skdown_h</c> takes none.
-    ///
     ///     The filename candidates remain ONLY as a fallback for a variant whose
     ///     TRG will not parse or carries no boot script at all. The Apocalypse
     ///     chunk files (<c>city_2.psx</c> etc.) fall through unchanged: no
@@ -628,7 +549,7 @@ internal static class MeshCompanionResolver
         // Authoritative: what the engine's own boot script names. Both _2 and _h
         // run with GNumberOfPlayers == 2.
         var trg = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(source, baseStem);
-        if (PsxTrgBootScript.TryResolveBank(trg, twoPlayer: true, out var selection))
+        if (PsxTrgBootScript.TryResolveBank(trg, true, out var selection))
         {
             if (!selection.NamesBank)
             {
@@ -685,7 +606,7 @@ internal static class MeshCompanionResolver
             }
 
             var hash = BinaryReaderExtensions.Crc32Neversoft(
-                System.Text.Encoding.ASCII.GetBytes(candidate));
+                Encoding.ASCII.GetBytes(candidate));
             var hashAlias = $"{hash:X8}.dat";
             if (!source.CompanionExists(hashAlias))
                 continue;
@@ -982,7 +903,7 @@ internal static class MeshCompanionResolver
             }
 
             var pngCache =
-                new System.Collections.Concurrent.ConcurrentDictionary<uint, byte[]>();
+                new ConcurrentDictionary<uint, byte[]>();
             return checksum =>
             {
                 if (!textures.TryGetValue(checksum, out var texture)
@@ -1000,11 +921,11 @@ internal static class MeshCompanionResolver
             };
         }
         catch (Exception ex) when (ex is IOException
-                                   or InvalidDataException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException
-                                   or OverflowException)
+                                       or InvalidDataException
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException
+                                       or OverflowException)
         {
             // Texture enrichment is optional. Missing access or malformed path
             // state must leave the otherwise-valid strict skin untextured.
@@ -1071,12 +992,13 @@ internal static class MeshCompanionResolver
         // revision-gated boot registrations are fallback-only; ordinary calls
         // retain their existing provider and precedence.
         if (additionalLibraryNames != null)
-        foreach (var libraryName in additionalLibraryNames.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            if (libraries.Any(library => library.Label.Equals(libraryName, StringComparison.OrdinalIgnoreCase))) continue;
-            var bytes = source.TryReadCompanion(libraryName);
-            if (bytes != null) libraries.Add((bytes, libraryName));
-        }
+            foreach (var libraryName in additionalLibraryNames.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (libraries.Any(library =>
+                        library.Label.Equals(libraryName, StringComparison.OrdinalIgnoreCase))) continue;
+                var bytes = source.TryReadCompanion(libraryName);
+                if (bytes != null) libraries.Add((bytes, libraryName));
+            }
 
         // THPS1's selected skateboard equipment is stored separately from the
         // character PSX. The 16x16 w_*.bmp wheel and 32x16 wt*.bmp truck art
@@ -1217,7 +1139,7 @@ internal static class MeshCompanionResolver
             if (tex.Pixels != null)
                 cache.TryAdd(tex.Checksum, tex);
 
-        var pngCache = new System.Collections.Concurrent.ConcurrentDictionary<uint, byte[]>();
+        var pngCache = new ConcurrentDictionary<uint, byte[]>();
 
         return checksum =>
         {
@@ -1408,6 +1330,93 @@ internal static class MeshCompanionResolver
             return null;
 
         return CompanionSearch.FindCompanion(explicitPath, stem, extensions, subdirs);
+    }
+
+    /// <summary>
+    ///     Archive view whose companion namespace is exactly the selected
+    ///     entry's directory. General archive consumers retain
+    ///     <see cref="ArchiveAssetSource" />'s unique remote-basename fallback;
+    ///     inline collision identity must not use it.
+    /// </summary>
+    private sealed class SameDirectoryArchiveAssetSource(ArchiveAssetSource source) : AssetSource
+    {
+        private readonly string _selectedDirectory = GetEntryDirectory(source.Entry);
+
+        public override string DisplayName => source.DisplayName;
+        public override string EntryName => source.EntryName;
+
+        public override byte[] ReadBytes()
+        {
+            return source.ReadBytes();
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return FindCompanionEntry(nameWithExtension) != null;
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            var entry = FindCompanionEntry(nameWithExtension);
+            return entry == null ? null : source.Backend.ReadEntryBytes(entry);
+        }
+
+        public override byte[]? TryReadCompanion(
+            string stem,
+            IReadOnlyList<string> extensions,
+            IReadOnlyList<string>? subdirs = null)
+        {
+            foreach (var extension in extensions)
+            {
+                var bytes = TryReadCompanion(stem + extension);
+                if (bytes != null)
+                    return bytes;
+            }
+
+            return null;
+        }
+
+        private ArchiveEntry? FindCompanionEntry(string nameWithExtension)
+        {
+            ArchiveEntry? match = null;
+            foreach (var candidate in source.Backend.FindAllByName(nameWithExtension))
+            {
+                if (!string.Equals(
+                        GetEntryDirectory(candidate),
+                        _selectedDirectory,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                // Duplicate basenames in one directory have no authoritative
+                // owner; mirror ArchiveAssetSource's fail-closed behavior.
+                if (match != null)
+                    return null;
+                match = candidate;
+            }
+
+            return match;
+        }
+
+        private static string GetEntryDirectory(ArchiveEntry entry)
+        {
+            if (!string.IsNullOrEmpty(entry.Directory))
+                return entry.Directory.Replace('\\', '/').Trim('/');
+
+            var normalized = entry.Name.Replace('\\', '/');
+            var separator = normalized.LastIndexOf('/');
+            return separator < 0 ? string.Empty : normalized[..separator].Trim('/');
+        }
+    }
+
+    private readonly record struct OwnedPsxCompanion(string Name, byte[] Bytes);
+
+    private enum V20EnvironmentMatch
+    {
+        NotFamily,
+        Registered,
+        Unregistered
     }
 
     /// <summary>

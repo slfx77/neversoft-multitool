@@ -109,7 +109,7 @@ public sealed class FntFile
         var recordSize = RecordSize(layout);
         var glyphCount = records.Length;
         var pixelOffset = 4 + recordSize * glyphCount
-                          + (layout == FntLayout.PalettedWithAdvance ? PaletteByteCount : 0);
+                            + (layout == FntLayout.PalettedWithAdvance ? PaletteByteCount : 0);
 
         var palette = new ushort[layout == FntLayout.PalettedWithAdvance ? PaletteEntryCount : 0];
         for (var i = 0; i < palette.Length; i++)
@@ -248,7 +248,7 @@ public sealed class FntFile
             for (var x = 0; x < width; x++)
             {
                 var value = source[rowStart + (x >> 1)];
-                var takeLow = ((x & 1) == 0) == lowNibbleFirst;
+                var takeLow = (x & 1) == 0 == lowNibbleFirst;
                 pixels[destRow + x] = (byte)(takeLow ? value & 0x0F : value >> 4);
             }
         }

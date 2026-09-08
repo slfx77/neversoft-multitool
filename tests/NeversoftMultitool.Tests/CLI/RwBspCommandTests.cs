@@ -72,10 +72,10 @@ public sealed class RwBspCommandTests
         return RwBspCommand.Execute(
             input,
             output,
-            texPath: null,
-            verbose: true,
-            format: MeshOutputFormat.Glb,
-            blenderHelperPath: null,
+            null,
+            true,
+            MeshOutputFormat.Glb,
+            null,
             cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
@@ -93,7 +93,7 @@ public sealed class RwBspCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

@@ -1,7 +1,8 @@
 using NeversoftMultitool.Core.Formats.DiscImage;
-using Gob = NeversoftMultitool.Core.Formats.Gob;
-using N64 = NeversoftMultitool.Core.Formats.N64;
-using Nds = NeversoftMultitool.Core.Formats.Nds;
+using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Gob;
+using NeversoftMultitool.Core.Formats.N64;
+using NeversoftMultitool.Core.Formats.Nds;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -108,11 +109,11 @@ public static class ArchiveTypeDetector
             ".cut" => CutArchive.IsCut(filePath) ? "CUT" : "CUT (raw)",
             ".iso" or ".cue" or ".gdi" or ".img" =>
                 DiscImageArchive.IsDiscImage(filePath) ? "DISC" : "DISC (raw)",
-            ".z64" => N64.N64RomArchive.ClassifyRom(filePath) ?? "N64 ROM (raw)",
-            ".nds" => Nds.NdsRomArchive.ClassifyRom(filePath) ?? "NDS ROM (raw)",
-            ".gob" => Gob.GobArchive.ClassifyArchive(filePath) ?? "GOB (raw)",
-            ".sdat" => Nds.SdatArchive.ClassifyArchive(filePath) ?? "SDAT (raw)",
-            ".gba" => Gba.GbaLevelCarver.ClassifyRom(filePath) ?? "GBA ROM (raw)",
+            ".z64" => N64RomArchive.ClassifyRom(filePath) ?? "N64 ROM (raw)",
+            ".nds" => NdsRomArchive.ClassifyRom(filePath) ?? "NDS ROM (raw)",
+            ".gob" => GobArchive.ClassifyArchive(filePath) ?? "GOB (raw)",
+            ".sdat" => SdatArchive.ClassifyArchive(filePath) ?? "SDAT (raw)",
+            ".gba" => GbaLevelCarver.ClassifyRom(filePath) ?? "GBA ROM (raw)",
             _ => "?"
         };
     }
@@ -146,13 +147,13 @@ public static class ArchiveTypeDetector
             ".0" => JamdatArchive.IsArchive(path) ? ArchiveAssetType.Jamdat : null,
             ".dz" => DtrzArchive.IsArchive(path) ? ArchiveAssetType.Dtrz : null,
             ".cut" => CutArchive.IsCut(path) ? ArchiveAssetType.Cut : null,
-            ".z64" => N64.N64RomArchive.IsN64Rom(path) ? ArchiveAssetType.N64 : null,
-            ".nds" => Nds.NdsRomArchive.IsNdsRom(path) ? ArchiveAssetType.Nds : null,
+            ".z64" => N64RomArchive.IsN64Rom(path) ? ArchiveAssetType.N64 : null,
+            ".nds" => NdsRomArchive.IsNdsRom(path) ? ArchiveAssetType.Nds : null,
             // GOB needs its sibling .gfc index — without it the blob is unreadable.
-            ".gob" => Gob.GobArchive.IsGobArchive(path) ? ArchiveAssetType.Gob : null,
-            ".sdat" => Nds.SdatArchive.IsSdat(path) ? ArchiveAssetType.Sdat : null,
+            ".gob" => GobArchive.IsGobArchive(path) ? ArchiveAssetType.Gob : null,
+            ".sdat" => SdatArchive.IsSdat(path) ? ArchiveAssetType.Sdat : null,
             // Only VV carts with the level table carve; other GBA ROMs stay raw.
-            ".gba" => Gba.GbaLevelCarver.IsVvLevelRom(path) ? ArchiveAssetType.Gba : null,
+            ".gba" => GbaLevelCarver.IsVvLevelRom(path) ? ArchiveAssetType.Gba : null,
             _ => null
         };
     }
@@ -184,10 +185,11 @@ public static class ArchiveTypeDetector
             // A DS cart's soundtrack is an SDAT sitting inside the cart's own file
             // table, so it only ever appears nested. The unpacker already walks
             // cart -> GOB -> SDAT; this lets a browsing caller do the same.
-            ".sdat" => Nds.SdatArchive.IsSdat(data.AsSpan()) ? ArchiveAssetType.Sdat : null,
+            ".sdat" => SdatArchive.IsSdat(data.AsSpan()) ? ArchiveAssetType.Sdat : null,
             ".jar" => JarArchive.IsJar(data) ? ArchiveAssetType.Jar : null,
             ".raw" => J2meResourceArchive.IsResourceFileName(entryName) && J2meResourceArchive.IsArchive(data)
-                ? ArchiveAssetType.J2meResource : null,
+                ? ArchiveAssetType.J2meResource
+                : null,
             ".dat" => ZodiacArchive.IsArchive(data) ? ArchiveAssetType.Zodiac : null,
             ".dz" => DtrzArchive.IsArchive(data) ? ArchiveAssetType.Dtrz : null,
             _ => null

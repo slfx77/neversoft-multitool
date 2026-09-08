@@ -1,13 +1,11 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
 ///     Pins the TRG-driven object-bank selection for THPS two-player and HORSE
 ///     regions (2026-08-04), which replaced a filename guess.
-///
 ///     The engine picks the bank in <c>Trig_InitialParseTRGFile</c>: with two
 ///     players it runs AUTOEXEC2 (node type 15) INSTEAD of AUTOEXEC (type 4)
 ///     when any AUTOEXEC2 exists, and the bank is the last <c>0x8E SetObjFile</c>

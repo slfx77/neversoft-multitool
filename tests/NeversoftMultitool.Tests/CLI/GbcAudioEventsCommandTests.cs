@@ -17,7 +17,8 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
             var output = Path.Combine(root, "export");
             Assert.Equal(0, GbcAudioEventsCommand.Execute(input, 1, 2, 3, output));
             Assert.Equal(5, Directory.GetFiles(output).Length);
-            using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events-manifest.json")));
+            using var manifest =
+                JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events-manifest.json")));
             using var events = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events.json")));
             var record = manifest.RootElement;
             Assert.Equal(Hash(original), record.GetProperty("sourceSha256").GetString());
@@ -38,8 +39,10 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
                 Assert.Equal(bytes.Length, artifact.GetProperty("bytes").GetInt32());
                 Assert.Equal(Hash(bytes), artifact.GetProperty("sha256").GetString());
             }
+
             Assert.Equal(4, record.GetProperty("artifacts").GetArrayLength());
-            Assert.True(Directory.GetFiles(output).Sum(path => new FileInfo(path).Length) <= GbcAudioEventsCommand.MaximumOutputBytes);
+            Assert.True(Directory.GetFiles(output).Sum(path => new FileInfo(path).Length) <=
+                        GbcAudioEventsCommand.MaximumOutputBytes);
 
             // Check the CLI request/step contract against the separately tested state API.
             // Native correctness is covered by the BizHawk/source golden test classes.
@@ -62,10 +65,12 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
                 Assert.Equal(index, steps[index].GetProperty("index").GetInt32());
                 Assert.Equal(4, steps[index].GetProperty("phases").GetInt32());
                 Assert.True(steps[index].GetProperty("drained").GetBoolean());
-                Assert.Equal(Hash(drain.State.NativeBytes.ToArray()), steps[index].GetProperty("after").GetProperty("sha256").GetString());
+                Assert.Equal(Hash(drain.State.NativeBytes.ToArray()),
+                    steps[index].GetProperty("after").GetProperty("sha256").GetString());
                 AssertWrites(drain.Writes, steps[index].GetProperty("writes"));
                 writeCount += drain.Writes.Count;
             }
+
             Assert.Equal(writeCount, record.GetProperty("eventCount").GetInt32());
             AssertState("final", sequencer.CaptureState());
             Assert.Equal(original, File.ReadAllBytes(input));
@@ -90,7 +95,8 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
         {
             var output = Path.Combine(root, "export");
             Assert.Equal(0, GbcAudioEventsCommand.Execute(input, 0, null, 1, output));
-            using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events-manifest.json")));
+            using var manifest =
+                JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events-manifest.json")));
             var selection = manifest.RootElement.GetProperty("selection");
             Assert.Equal(JsonValueKind.Null, selection.GetProperty("effectSlot").ValueKind);
             Assert.Equal(JsonValueKind.Null, selection.GetProperty("effectRequestResult").ValueKind);
@@ -107,11 +113,13 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
         WithSource(false, (root, input, original) =>
         {
             var output = Path.Combine(root, "export");
-            foreach (var (music, effect, steps) in new[] { (-1, 1, 1), (15, 1, 1), (1, -1, 1), (1, 29, 1), (1, 1, 0), (1, 1, 3601) })
+            foreach (var (music, effect, steps) in new[]
+                         { (-1, 1, 1), (15, 1, 1), (1, -1, 1), (1, 29, 1), (1, 1, 0), (1, 1, 3601) })
             {
                 Assert.Equal(1, GbcAudioEventsCommand.Execute(input, music, effect, steps, output));
                 Assert.False(Directory.Exists(output));
             }
+
             original[^1] ^= 1;
             File.WriteAllBytes(input, original);
             Assert.Equal(1, GbcAudioEventsCommand.Execute(input, 1, null, 1, output));
@@ -154,7 +162,8 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
     {
         Assert.NotEmpty(GbcAudioEventsCommand.Create().Parse("source.gbc").Errors);
         Assert.Empty(GbcAudioEventsCommand.Create().Parse("source.gbc --music 2").Errors);
-        Assert.Throws<OperationCanceledException>(() => GbcAudioEventsCommand.Execute("absent.gbc", 1, null, 120, null, new(true)));
+        Assert.Throws<OperationCanceledException>(() =>
+            GbcAudioEventsCommand.Execute("absent.gbc", 1, null, 120, null, new CancellationToken(true)));
     }
 
     private static void AssertWrites(IReadOnlyList<GbcThps12AudioSequencer.RegisterWrite> expected, JsonElement actual)
@@ -171,15 +180,24 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
             Assert.Equal(source.Value, item.GetProperty("value").GetInt32());
             Assert.Equal(source.IsMusic, item.GetProperty("isMusic").GetBoolean());
             Assert.Equal(source.HandlerAddress, item.GetProperty("handlerAddress").GetInt32());
-            Assert.Equal(source.Channel, item.GetProperty("channel").ValueKind == JsonValueKind.Null ? null : item.GetProperty("channel").GetInt32());
-            Assert.Equal((int?)source.CommandAddress, item.GetProperty("commandAddress").ValueKind == JsonValueKind.Null ? null : item.GetProperty("commandAddress").GetInt32());
+            Assert.Equal(source.Channel,
+                item.GetProperty("channel").ValueKind == JsonValueKind.Null
+                    ? null
+                    : item.GetProperty("channel").GetInt32());
+            Assert.Equal((int?)source.CommandAddress,
+                item.GetProperty("commandAddress").ValueKind == JsonValueKind.Null
+                    ? null
+                    : item.GetProperty("commandAddress").GetInt32());
             Assert.False(item.TryGetProperty("timestamp", out _));
         }
     }
 
     private void WithSource(bool sequel, Action<string, string, byte[]> action)
     {
-        var source = paths.FindSampleFile(sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
+        var source =
+            paths.FindSampleFile(
+                sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)",
+                "game.gbc");
         Assert.SkipWhen(source == null, "THPS1/2 GBC cartridge not available");
         var original = File.ReadAllBytes(source!);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
@@ -204,5 +222,8 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
         }
     }
 
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

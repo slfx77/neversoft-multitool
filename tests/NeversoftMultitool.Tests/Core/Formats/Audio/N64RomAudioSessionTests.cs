@@ -4,9 +4,9 @@ using NeversoftMultitool.Core.Formats.Audio;
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
-/// Session ownership tests do not instantiate WinUI or claim MediaPlayer playback.
-/// The injected loader makes cancellation and retry deterministic without decoding
-/// a ROM in every lifecycle case; the corpus witness exercises the real cache.
+///     Session ownership tests do not instantiate WinUI or claim MediaPlayer playback.
+///     The injected loader makes cancellation and retry deterministic without decoding
+///     a ROM in every lifecycle case; the corpus witness exercises the real cache.
 /// </summary>
 public sealed class N64RomAudioSessionTests(TestPaths paths)
 {
@@ -100,6 +100,7 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
                 release.Wait(token);
                 token.ThrowIfCancellationRequested();
             }
+
             Assert.False(token.IsCancellationRequested);
             throw new InvalidDataException("uncanceled retry");
         });
@@ -277,18 +278,27 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
         public int ReadCount => Volatile.Read(ref _reads);
         public override string DisplayName => "fixture.pre::roms/fixture.z64";
         public override string EntryName => "fixture.z64";
+
         public override byte[] ReadBytes()
         {
             Interlocked.Increment(ref _reads);
             return read();
         }
 
-        public override bool CompanionExists(string nameWithExtension) =>
+        public override bool CompanionExists(string nameWithExtension)
+        {
             throw new InvalidOperationException("Full-ROM session must not search for companion banks");
-        public override byte[]? TryReadCompanion(string nameWithExtension) =>
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
             throw new InvalidOperationException("Full-ROM session must not search for companion banks");
+        }
+
         public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) =>
+            IReadOnlyList<string>? subdirs = null)
+        {
             throw new InvalidOperationException("Full-ROM session must not search for companion banks");
+        }
     }
 }

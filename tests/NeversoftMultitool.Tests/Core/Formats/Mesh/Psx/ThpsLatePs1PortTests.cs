@@ -3,7 +3,6 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Formats.Trg;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 
@@ -18,7 +17,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 ///     helpers byte-identical (1.000) in BOTH EXEs — only the playback state
 ///     machine, loader, and spool memory layer were reworked, which is why the
 ///     existing parsers cover the data unchanged.
-///
 ///     Level naming: THPS3 uses <c>aa&lt;stem&gt;</c> bare-stem levels
 ///     (recognized by their <c>_o.psx</c> + <c>_t.trg</c> siblings); THPS4 uses
 ///     Spider-Man's <c>_g.psx</c> geometry convention.
@@ -79,7 +77,7 @@ public sealed class ThpsLatePs1PortTests(TestPaths paths)
         Assert.SkipWhen(levelPath == null || bankPath == null, "THPS4 PS1 College samples not available");
 
         var bank = Assert.IsType<PsxMeshFile>(
-            PsxMeshFile.Parse(bankPath!, bakeColourPulses: false));
+            PsxMeshFile.Parse(bankPath!, false));
         var skyMeshIndex = Array.IndexOf(bank.MeshNameHashes, 0xAD50109Bu);
         Assert.Equal(5, skyMeshIndex);
         var skyMesh = bank.Meshes[skyMeshIndex];
@@ -93,7 +91,7 @@ public sealed class ThpsLatePs1PortTests(TestPaths paths)
         var nativeCorners = skyMesh.Faces
             .SelectMany(face => Enumerable.Range(0, face.IsQuad ? 4 : 3)
                 .Select(slot => (
-                    Y: skyMesh.Vertices[(int)GetFaceVertexIndex(face, slot)].Y,
+                    skyMesh.Vertices[(int)GetFaceVertexIndex(face, slot)].Y,
                     Color: palette[GetFacePaletteIndex(face, slot)])))
             .ToArray();
         var nativeTopY = nativeCorners.Min(static corner => corner.Y);

@@ -43,6 +43,7 @@ public sealed class SeqAudioProbeTests(TestPaths paths)
             case 4: data[8] = data[9] = 0; break;
             case 5: data[10] = data[11] = data[12] = 0; break;
         }
+
         var input = Path.Combine(scratch.Path, "lookalike.seq");
         File.WriteAllBytes(input, data);
 
@@ -99,21 +100,25 @@ public sealed class SeqAudioProbeTests(TestPaths paths)
         Assert.Equal(original, File.ReadAllBytes(input!));
     }
 
-    private static byte[] ValidSong() =>
-    [
-        (byte)'p', (byte)'Q', (byte)'E', (byte)'S', 0, 0, 0, 1,
-        0x01, 0xE0, 0x07, 0xA1, 0x20, 4, 2,
-        0, 0x90, 60, 100, 48, 0x80, 60, 0, 0, 0xFF, 0x2F, 0
-    ];
+    private static byte[] ValidSong()
+    {
+        return
+        [
+            (byte)'p', (byte)'Q', (byte)'E', (byte)'S', 0, 0, 0, 1,
+            0x01, 0xE0, 0x07, 0xA1, 0x20, 4, 2,
+            0, 0x90, 60, 100, 48, 0x80, 60, 0, 0, 0xFF, 0x2F, 0
+        ];
+    }
 
     private sealed class ScratchDirectory : IDisposable
     {
         private readonly string _outputRoot;
-        public string Path { get; }
 
         public ScratchDirectory()
         {
-            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory);
+                 directory != null;
+                 directory = directory.Parent)
             {
                 if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
                 _outputRoot = System.IO.Path.Combine(directory.FullName, "TestOutput");
@@ -121,15 +126,18 @@ public sealed class SeqAudioProbeTests(TestPaths paths)
                 Directory.CreateDirectory(Path);
                 return;
             }
+
             throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
         }
+
+        public string Path { get; }
 
         public void Dispose()
         {
             var target = System.IO.Path.GetFullPath(Path);
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("seq-probe-tests-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            if (Directory.Exists(target)) Directory.Delete(target, true);
         }
     }
 }

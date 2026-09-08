@@ -1,5 +1,3 @@
-using NeversoftMultitool.Tests.Helpers;
-
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 
 /// <summary>
@@ -17,7 +15,10 @@ public class PsxColourPulseViewerContractTests
 {
     private static readonly Lazy<string> ViewerSource = new(ReadViewerCore);
 
-    private static string ReadViewer() => ViewerSource.Value;
+    private static string ReadViewer()
+    {
+        return ViewerSource.Value;
+    }
 
     private static string ReadViewerCore()
     {
@@ -65,7 +66,8 @@ public class PsxColourPulseViewerContractTests
         var inactiveGate = body.IndexOf(
             "if (!hasTextureWibbles && !hasColourPulses) return",
             StringComparison.Ordinal);
-        var clockAdvance = body.IndexOf("textureWibbleFrame = (textureWibbleFrame + dt * 60)", StringComparison.Ordinal);
+        var clockAdvance =
+            body.IndexOf("textureWibbleFrame = (textureWibbleFrame + dt * 60)", StringComparison.Ordinal);
         var uvOnlyGate = body.IndexOf("if (!hasTextureWibbles) return", StringComparison.Ordinal);
 
         Assert.True(inactiveGate >= 0, "The shared clock is not gated by both animation types.");

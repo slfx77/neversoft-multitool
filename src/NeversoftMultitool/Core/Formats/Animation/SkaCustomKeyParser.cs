@@ -48,7 +48,7 @@ internal static class SkaCustomKeyParser
                     $"{context}: custom key {i} record size {size} is not four-byte aligned");
             }
 
-            var end = (long)offset + size;
+            var end = offset + size;
             if (end > data.Length)
             {
                 throw new InvalidDataException(

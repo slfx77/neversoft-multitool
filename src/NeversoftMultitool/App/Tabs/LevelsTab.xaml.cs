@@ -32,30 +32,32 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private const MeshScanSlice Slice = MeshScanSlice.Levels;
 
     private readonly MeshConverterTabBatchRunner _batchRunner;
-    private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
+    private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly MeshTabScanSession _scan = MeshTabScanSession.Instance;
 
     private readonly Dictionary<string, bool> _visibilityOverrides = new(StringComparer.Ordinal);
 
+    /// <summary>Set while the code is driving the pickers, so their handlers stand down.</summary>
+    private bool _applyingViewMode;
+
     private DebouncedAction? _filesFilterDebounce;
+    private string _filesFilterText = "";
 
     /// <summary>The 2D source for the selected level, or null when it has no picture.</summary>
     private ILevel2dSource? _level2d;
 
     private Level2dLayer _level2dLayer = Level2dLayer.Art;
-
-    /// <summary>Set while the code is driving the pickers, so their handlers stand down.</summary>
-    private bool _applyingViewMode;
+    private MeshConverterTabPreview? _preview;
 
     /// <summary>Set while the projection change is refilling the direction picker.</summary>
     private bool _refillingDirections;
 
+    private CancellationTokenSource? _scanCts;
+
     /// <summary>The user's explicit choice, once made; null means "use the level's default".</summary>
     private bool? _userChoseTwoDimensional;
-    private string _filesFilterText = "";
-    private MeshConverterTabPreview? _preview;
-    private CancellationTokenSource? _scanCts;
+
     private MeshFileEntry? _visibilityEntry;
 
     public LevelsTab()
@@ -96,6 +98,21 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         OnScanSessionChanged();
     }
 
+    private MeshConverterTabPreview Preview => _preview ??= new MeshConverterTabPreview(ModelViewer);
+
+    private bool ShowingTwoDimensional =>
+        ReferenceEquals(ViewModeSelector.SelectedItem, View2dItem);
+
+    private LevelExportProjection SelectedProjection =>
+        (ProjectionCombo.SelectedItem as ComboBoxItem)?.Tag is LevelExportProjection p
+            ? p
+            : LevelExportProjection.Isometric;
+
+    private LevelExportView SelectedDirection =>
+        (DirectionCombo.SelectedItem as ComboBoxItem)?.Tag is LevelExportView v
+            ? v
+            : LevelExportProjections.Directions(SelectedProjection)[0];
+
     public void Dispose()
     {
         _scan.Changed -= OnScanSessionChanged;
@@ -113,8 +130,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         Dispose();
     }
 
-    private MeshConverterTabPreview Preview => _preview ??= new MeshConverterTabPreview(ModelViewer);
-
     // ---- Scanning ----
 
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
@@ -129,7 +144,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(
-            [".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".nds", ".gob", ".dz", ".jar"]);
+        [
+            ".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".nds", ".gob", ".dz",
+            ".jar"
+        ]);
         if (path == null) return;
 
         InputPathText.Text = path;
@@ -496,9 +514,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         await ReloadPreviewAsync(entry, preserveCamera: false);
     }
 
-    private bool ShowingTwoDimensional =>
-        ReferenceEquals(ViewModeSelector.SelectedItem, View2dItem);
-
     private void ViewModeSelector_SelectionChanged(
         SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
@@ -568,7 +583,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         var imageOnly = entry?.IsGbcLevel == true;
         var wantTwoD = _level2d != null
                        && (imageOnly || (_userChoseTwoDimensional
-                           ?? (entry != null && Level2dViewPolicy.DefaultsToTwoDimensional(entry.FileName))));
+                                         ?? (entry != null &&
+                                             Level2dViewPolicy.DefaultsToTwoDimensional(entry.FileName))));
         ViewModeSelector.SelectedItem = wantTwoD ? View2dItem : View3dItem;
         View2dItem.IsEnabled = _level2d != null;
         View3dItem.IsEnabled = !imageOnly;
@@ -651,16 +667,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         _refillingDirections = false;
         RefillDirections();
     }
-
-    private LevelExportProjection SelectedProjection =>
-        (ProjectionCombo.SelectedItem as ComboBoxItem)?.Tag is LevelExportProjection p
-            ? p
-            : LevelExportProjection.Isometric;
-
-    private LevelExportView SelectedDirection =>
-        (DirectionCombo.SelectedItem as ComboBoxItem)?.Tag is LevelExportView v
-            ? v
-            : LevelExportProjections.Directions(SelectedProjection)[0];
 
     /// <summary>
     ///     The direction names change with the projection ("North at top" only means
@@ -799,6 +805,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             UpdateUiState();
             return;
         }
+
         await ModelViewer.SetLightingModeAsync(
             entry.IsPakWorldzone ? GetSelectedPreviewLightingMode() : "day");
         await Preview.InitializeAsync();
@@ -985,6 +992,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             {
                 MainWindow.Instance?.SetStatus($"Export failed: {ex.Message}");
             }
+
             return;
         }
 

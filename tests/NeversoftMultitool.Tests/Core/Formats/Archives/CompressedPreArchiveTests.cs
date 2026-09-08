@@ -1,6 +1,7 @@
 using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.QbKey;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
@@ -42,9 +43,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
     public void PlainPreParser_RefusesUnknownCompressedPreVersions()
     {
         var bytes = new byte[32];
-        BitConverter.GetBytes(32).CopyTo(bytes, 0);            // totalFileSize
-        BitConverter.GetBytes(0xABCD0005u).CopyTo(bytes, 4);   // unknown version
-        BitConverter.GetBytes(1).CopyTo(bytes, 8);             // "numEntries"
+        BitConverter.GetBytes(32).CopyTo(bytes, 0); // totalFileSize
+        BitConverter.GetBytes(0xABCD0005u).CopyTo(bytes, 4); // unknown version
+        BitConverter.GetBytes(1).CopyTo(bytes, 8); // "numEntries"
 
         Assert.False(CompressedPreArchive.IsCompressedPre(bytes));
         var exception = Assert.Throws<InvalidDataException>(() => PreArchive.GetFileList(bytes));
@@ -455,7 +456,7 @@ public class CompressedPreArchiveTests(TestPaths paths)
             {
                 totalEntries++;
                 var canonical = entry.FullName.Replace('/', '\\');
-                Assert.Equal(entry.Crc, NeversoftMultitool.Core.QbKey.QbKey.HashLower(canonical));
+                Assert.Equal(entry.Crc, QbKey.HashLower(canonical));
 
                 if (!entry.IsCompressed)
                     continue;

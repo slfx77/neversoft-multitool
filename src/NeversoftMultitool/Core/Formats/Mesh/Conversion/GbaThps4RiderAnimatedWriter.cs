@@ -9,21 +9,24 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     part's complete vertex set, the clip's tick→frame remap names one frame per
 ///     tick, and the clip's distinct poses become the mesh's targets with the tick
 ///     sequence as a weights track. The base mesh is the pool's frame 0.
-///
-///     <para><b>One clip per document</b> — a weights track addresses every target
-///     of the mesh. Clips are anonymous: THPS4 carries no tricks.bin dispatcher, so
-///     names are <c>anim_N</c>.</para>
-///
-///     <para><b>The rigid parts translate but do not rotate.</b> Their per-frame
-///     rotation is undecoded (see <see cref="GbaThps4RiderModel" />), so across a
-///     clip the head and deck move to the right place with the wrong orientation.
-///     Frame 0 is nearly identity — the deck's three fields are 0.4°/0°/0.4° — so
-///     the static export is faithful, but no frame in the pool has both parts
-///     within ±5°, so an animated export is not.</para>
-///
-///     <para><see cref="TicksPerSecond" /> is an explicit export policy: the remap
-///     is read at one tick per hardware frame (59.7275 Hz, kept exact as 60). No
-///     loop or transition rule is decoded and none is emitted.</para>
+///     <para>
+///         <b>One clip per document</b> — a weights track addresses every target
+///         of the mesh. Clips are anonymous: THPS4 carries no tricks.bin dispatcher, so
+///         names are <c>anim_N</c>.
+///     </para>
+///     <para>
+///         <b>The rigid parts translate but do not rotate.</b> Their per-frame
+///         rotation is undecoded (see <see cref="GbaThps4RiderModel" />), so across a
+///         clip the head and deck move to the right place with the wrong orientation.
+///         Frame 0 is nearly identity — the deck's three fields are 0.4°/0°/0.4° — so
+///         the static export is faithful, but no frame in the pool has both parts
+///         within ±5°, so an animated export is not.
+///     </para>
+///     <para>
+///         <see cref="TicksPerSecond" /> is an explicit export policy: the remap
+///         is read at one tick per hardware frame (59.7275 Hz, kept exact as 60). No
+///         loop or transition rule is decoded and none is emitted.
+///     </para>
 /// </summary>
 internal static class GbaThps4RiderAnimatedWriter
 {
@@ -63,7 +66,7 @@ internal static class GbaThps4RiderAnimatedWriter
             return false;
 
         var ticks = GbaThps4RiderModel.ClipFrames(model, clips[clipIndex]);
-        var basePose = poseReader?.Invoke(0) ?? GbaThps4RiderGeometryWriter.PoseOf(model, frame: 0);
+        var basePose = poseReader?.Invoke(0) ?? GbaThps4RiderGeometryWriter.PoseOf(model, 0);
 
         // Targets are keyed by POSE, not by frame: a hold reuses one target, and a
         // frame whose pose IS the base contributes none (an all-zero target would
@@ -99,8 +102,8 @@ internal static class GbaThps4RiderAnimatedWriter
 
         var name = ClipName(clipIndex);
         GbaThps4RiderGeometryWriter.Populate(document, model, texturePage,
-            morphTargets: frames.Count == 0 ? null : new GbaMorphTargets([.. frames], [.. deltas], name),
-            poseReader: poseReader, selectedFaces: selectedFaces);
+            frames.Count == 0 ? null : new GbaMorphTargets([.. frames], [.. deltas], name),
+            poseReader, selectedFaces);
 
         // A clip that never leaves the base pose has no motion to express.
         if (frames.Count == 0)
@@ -129,5 +132,8 @@ internal static class GbaThps4RiderAnimatedWriter
         return true;
     }
 
-    public static string ClipName(int clipIndex) => $"anim_{clipIndex}";
+    public static string ClipName(int clipIndex)
+    {
+        return $"anim_{clipIndex}";
+    }
 }

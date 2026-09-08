@@ -7,21 +7,23 @@ namespace NeversoftMultitool.Core.Formats.Video;
 internal ref struct MdecBitReader
 {
     private readonly ReadOnlySpan<byte> _data;
-    private int _bitPos;
     private readonly int _totalBits;
 
     public MdecBitReader(ReadOnlySpan<byte> data)
     {
         _data = data;
-        _bitPos = 0;
+        BitsRead = 0;
         _totalBits = data.Length * 8;
     }
 
-    public int BitsRemaining => Math.Max(0, _totalBits - _bitPos);
+    public int BitsRemaining => Math.Max(0, _totalBits - BitsRead);
 
-    public int BitsRead => _bitPos;
+    public int BitsRead { get; private set; }
 
-    public bool CanRead(int count) => count >= 0 && count <= BitsRemaining;
+    public bool CanRead(int count)
+    {
+        return count >= 0 && count <= BitsRemaining;
+    }
 
     /// <summary>
     ///     Reads a 16-bit word at the given byte offset in STR v2 byte order (byte-swapped LE).
@@ -42,11 +44,11 @@ internal ref struct MdecBitReader
 
     public uint PeekBits(int count)
     {
-        if (_bitPos >= _totalBits) return 0;
+        if (BitsRead >= _totalBits) return 0;
 
         // Build a 32-bit buffer from the current position
-        var bytePos = _bitPos >> 3;
-        var bitOffset = _bitPos & 15; // bit offset within current 16-bit word
+        var bytePos = BitsRead >> 3;
+        var bitOffset = BitsRead & 15; // bit offset within current 16-bit word
         var wordBase = bytePos & ~1; // align to 16-bit word boundary
 
         // Read up to 3 consecutive words to get enough bits
@@ -70,7 +72,7 @@ internal ref struct MdecBitReader
     public uint ReadBits(int count)
     {
         var result = PeekBits(count);
-        _bitPos += count;
+        BitsRead += count;
         return result;
     }
 
@@ -86,6 +88,6 @@ internal ref struct MdecBitReader
 
     public void SkipBits(int count)
     {
-        _bitPos += count;
+        BitsRead += count;
     }
 }

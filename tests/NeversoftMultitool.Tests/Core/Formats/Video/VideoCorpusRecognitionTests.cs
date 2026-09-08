@@ -1,6 +1,6 @@
 using System.Text;
-using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Formats.Vid1;
+using NeversoftMultitool.Core.Formats.Video;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Video;
 
@@ -19,44 +19,6 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
     private const int ExpectedBaselineBuildCount = 50;
     private const int ExpectedBaselineFileCount = 625_673;
     private const int ExpectedAcceptedCount = 3_969;
-
-    // Independently counted additions, all scanned by this gate rather than
-    // excluded to preserve a historical fifty-build pass. Zero loose video
-    // candidates is NOT a proof about opaque resources inside these carriers.
-    // Mobile prerecorded-video applicability has separate complete source/
-    // resource audits linked from docs/formats/mobile-parity.md. GBC's newly
-    // imported ROMs have no such applicability claim here.
-    private static readonly IReadOnlyDictionary<string, int> ExpectedAdditionalBuildFileCounts =
-        new Dictionary<string, int>(StringComparer.Ordinal)
-        {
-            ["Tony Hawk's American Wasteland (J2ME - Variants)"] = 796,
-            ["Tony Hawk's Downhill Jam (J2ME - Variants)"] = 6_720,
-            ["Tony Hawk's Pro Skater (GBC - Variants)"] = 4,
-            ["Tony Hawk's Pro Skater (N-Gage - Variants)"] = 39,
-            ["Tony Hawk's Pro Skater 2 (GBC - Variants)"] = 4,
-            ["Tony Hawk's Pro Skater 3 (GBC - Variants)"] = 4,
-            ["Tony Hawk's Pro Skater 4 (J2ME - Variants)"] = 78,
-            ["Tony Hawk's Pro Skater 4 (Zodiac - Variants)"] = 6,
-            ["Tony Hawk's Project 8 (J2ME - Variants)"] = 1_354,
-            ["Tony Hawk's Proving Ground (J2ME - Variants)"] = 2_476,
-            ["Tony Hawk's Underground (J2ME - Variants)"] = 230,
-            ["Tony Hawk's Underground Level Pack (J2ME - Variants)"] = 28
-        };
-
-    private static readonly HashSet<string> UnclassifiedConventionalVideoSuffixes =
-        new([".mp4", ".mpg", ".mpeg", ".avi", ".wmv", ".mov", ".3gp", ".3g2", ".webm", ".mkv"],
-            StringComparer.OrdinalIgnoreCase);
-
-    private static readonly string[] ExpectedExcludedGbaBuilds =
-    [
-        "Tony Hawk's American Sk8land (2005-10-18, GBA - Final)",
-        "Tony Hawk's Downhill Jam (2006-11-7, GBA - Final)",
-        "Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)",
-        "Tony Hawk's Pro Skater 3 (2002-3-15, GBA - Final)",
-        "Tony Hawk's Pro Skater 4 (2002-10-23, GBA - Final)",
-        "Tony Hawk's Underground (2003-10-27, GBA - Final)",
-        "Tony Hawk's Underground 2 (2004-10-4, GBA - Final)"
-    ];
 
     // Keep the original baseline manifest byte-for-byte while scanning the
     // expanded corpus. None of the existing content acceptance/rejection counts
@@ -139,6 +101,44 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
         reject|Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)|DATAP/anims/anl_bat.anr.str|Str|NonVideoOrUnrecognizedStr
         """;
 
+    // Independently counted additions, all scanned by this gate rather than
+    // excluded to preserve a historical fifty-build pass. Zero loose video
+    // candidates is NOT a proof about opaque resources inside these carriers.
+    // Mobile prerecorded-video applicability has separate complete source/
+    // resource audits linked from docs/formats/mobile-parity.md. GBC's newly
+    // imported ROMs have no such applicability claim here.
+    private static readonly IReadOnlyDictionary<string, int> ExpectedAdditionalBuildFileCounts =
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["Tony Hawk's American Wasteland (J2ME - Variants)"] = 796,
+            ["Tony Hawk's Downhill Jam (J2ME - Variants)"] = 6_720,
+            ["Tony Hawk's Pro Skater (GBC - Variants)"] = 4,
+            ["Tony Hawk's Pro Skater (N-Gage - Variants)"] = 39,
+            ["Tony Hawk's Pro Skater 2 (GBC - Variants)"] = 4,
+            ["Tony Hawk's Pro Skater 3 (GBC - Variants)"] = 4,
+            ["Tony Hawk's Pro Skater 4 (J2ME - Variants)"] = 78,
+            ["Tony Hawk's Pro Skater 4 (Zodiac - Variants)"] = 6,
+            ["Tony Hawk's Project 8 (J2ME - Variants)"] = 1_354,
+            ["Tony Hawk's Proving Ground (J2ME - Variants)"] = 2_476,
+            ["Tony Hawk's Underground (J2ME - Variants)"] = 230,
+            ["Tony Hawk's Underground Level Pack (J2ME - Variants)"] = 28
+        };
+
+    private static readonly HashSet<string> UnclassifiedConventionalVideoSuffixes =
+        new([".mp4", ".mpg", ".mpeg", ".avi", ".wmv", ".mov", ".3gp", ".3g2", ".webm", ".mkv"],
+            StringComparer.OrdinalIgnoreCase);
+
+    private static readonly string[] ExpectedExcludedGbaBuilds =
+    [
+        "Tony Hawk's American Sk8land (2005-10-18, GBA - Final)",
+        "Tony Hawk's Downhill Jam (2006-11-7, GBA - Final)",
+        "Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)",
+        "Tony Hawk's Pro Skater 3 (2002-3-15, GBA - Final)",
+        "Tony Hawk's Pro Skater 4 (2002-10-23, GBA - Final)",
+        "Tony Hawk's Underground (2003-10-27, GBA - Final)",
+        "Tony Hawk's Underground 2 (2004-10-4, GBA - Final)"
+    ];
+
     [CorpusFact]
     public void NonGbaCorpus_AllVideoCandidatesMatchContentGatedManifest()
     {
@@ -181,6 +181,7 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
                 if (result != null)
                     results.Add(result);
             }
+
             fileCounts.Add(buildName, buildFileCount);
         }
 
@@ -335,7 +336,8 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
         return new VideoCandidateResult(family, build, relativePath, path, disposition, reason);
     }
 
-    private static string BuildManifest(int buildCount, int fileCount, IReadOnlyCollection<VideoCandidateResult> results)
+    private static string BuildManifest(int buildCount, int fileCount,
+        IReadOnlyCollection<VideoCandidateResult> results)
     {
         var builder = new StringBuilder();
         builder.Append("scope|builds=").Append(buildCount)
@@ -346,7 +348,8 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
         AppendSummary(builder, "rejected", results, Disposition.Rejected);
         AppendSummary(builder, "excluded", results, Disposition.ExcludedForeign);
 
-        foreach (var build in results.GroupBy(static result => result.Build).OrderBy(static group => group.Key, StringComparer.Ordinal))
+        foreach (var build in results.GroupBy(static result => result.Build)
+                     .OrderBy(static group => group.Key, StringComparer.Ordinal))
         {
             builder.Append("build|").Append(build.Key);
             AppendBuildDisposition(builder, build, Disposition.Accepted, "A");

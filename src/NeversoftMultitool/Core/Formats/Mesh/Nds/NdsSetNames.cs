@@ -5,13 +5,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 
 /// <summary>
 ///     Recovers the authored name of every DS model set from the cart's own code.
-///
 ///     A model set is keyed by <c>idA</c>, and that id is simply <c>CRC32</c> of the
 ///     set's authored name — the same case-sensitive CRC the container uses for
 ///     filenames, without the <c>.\</c> prefix or any extension. So a name is not
 ///     searched for or inferred: an ASCII string lying in ARM9 or an overlay is
 ///     tested by re-hash, and it either IS the set's name or it is not.
-///
 ///     That makes the recovery complete and self-proving. Across the three carts it
 ///     names <b>196 of 196</b>, <b>124 of 124</b> and <b>160 of 160</b> model sets,
 ///     no id draws two different candidate strings, and impossible control names
@@ -20,13 +18,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 ///     <c>&lt;Name&gt;_Collision.prp</c> file in the container (8/8, 7/7, 8/8, counting
 ///     the front end),
 ///     and those two facts share no machinery.
-///
 ///     What comes back is the studio's own vocabulary: the levels
 ///     (<c>Level_Alcatraz_Visual</c>, <c>Level_Rio_Visual</c>) and their skies, the
 ///     front end, and the gameplay entities — <c>skate_s</c> … <c>skate_e</c>,
 ///     <c>videotape</c>, twelve <c>*_orb</c> trick pickups, the pedestrians and the
 ///     pro skaters. An entity type is a one-piece set whose idA and idB are equal.
-///
 ///     Only reachable with the CART open; a bare extracted <c>.gob</c> carries no
 ///     code, so callers must treat every name as optional.
 /// </summary>
@@ -126,7 +122,6 @@ public static class NdsSetNames
 
     /// <summary>
     ///     The name to SHOW a set under, and to export it as.
-    ///
     ///     <c>_Visual</c> is the exporter's tag marking which of a level's sets holds
     ///     its drawable geometry — the level itself is <c>Level_Alcatraz</c>, and its
     ///     collision file is spelled that way too. The authored name keeps the suffix

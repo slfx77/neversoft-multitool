@@ -40,7 +40,7 @@ internal static class DdmCompanionIdentity
             // Only coalesce a unique match: case-sensitive stores can contain
             // two distinct files whose names differ solely by case.
             var folded = normalizedPsx.Where(candidate =>
-                string.Equals(candidate.Normalized, expected, StringComparison.OrdinalIgnoreCase))
+                    string.Equals(candidate.Normalized, expected, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
             if (folded.Length == 1)
                 companions.Add(folded[0].Path);
@@ -49,5 +49,8 @@ internal static class DdmCompanionIdentity
         return companions;
     }
 
-    private static string Normalize(string path) => Path.GetFullPath(path);
+    private static string Normalize(string path)
+    {
+        return Path.GetFullPath(path);
+    }
 }

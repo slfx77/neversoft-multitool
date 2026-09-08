@@ -13,6 +13,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
 {
     private const string ThawXenBuild =
         "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
+
     private const uint KnownHash = 0xB90A3A81;
     private const string KnownName = "Anl_MBF_PitBull.png";
 
@@ -378,7 +379,9 @@ public sealed class ThawXmaBankTests(TestPaths paths)
 
         public TempDirectory()
         {
-            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory);
+                 directory != null;
+                 directory = directory.Parent)
             {
                 if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
@@ -386,6 +389,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
                 Directory.CreateDirectory(Path);
                 return;
             }
+
             throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
         }
 
@@ -397,7 +401,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("nmt-thaw-xma-", System.IO.Path.GetFileName(target));
             if (Directory.Exists(target))
-                Directory.Delete(target, recursive: true);
+                Directory.Delete(target, true);
         }
     }
 }

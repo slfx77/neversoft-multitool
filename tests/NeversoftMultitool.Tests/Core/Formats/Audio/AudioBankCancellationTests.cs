@@ -5,7 +5,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class AudioBankCancellationTests
 {
-    private delegate bool Transcoder(string input, string output, out string error, CancellationToken cancellationToken);
     private static readonly byte[] ExistingSecond = "existing second output must survive"u8.ToArray();
 
     [Theory]
@@ -55,7 +54,7 @@ public sealed class AudioBankCancellationTests
             ];
         foreach (var route in routes)
             Assert.ThrowsAny<OperationCanceledException>(route);
-        using var input = new MemoryStream(fixture.Data, writable: false);
+        using var input = new MemoryStream(fixture.Data, false);
         Assert.ThrowsAny<OperationCanceledException>(() => fixture.Extract(input, output, token));
         Assert.Empty(Directory.GetFileSystemEntries(scratch.Path));
         fixture.AssertInputsUnchanged();
@@ -150,6 +149,7 @@ public sealed class AudioBankCancellationTests
                 fixture.WriteWave(output, 0);
                 return true;
             }
+
             firstCommitted = File.ReadAllBytes(Path.Combine(bankDirectory, fixture.Stems[0] + ".wav"));
             File.WriteAllBytes(output, "partial or malformed WAV"u8.ToArray());
             if (failure == 1) throw new IOException("synthetic decoder exception");
@@ -224,7 +224,8 @@ public sealed class AudioBankCancellationTests
         }
         else
         {
-            Assert.ThrowsAny<OperationCanceledException>(() => fixture.Extract(input, scratch.Path, cancellation.Token));
+            Assert.ThrowsAny<OperationCanceledException>(() =>
+                fixture.Extract(input, scratch.Path, cancellation.Token));
         }
 
         Assert.True(input.Triggered);
@@ -245,7 +246,7 @@ public sealed class AudioBankCancellationTests
         using var scratch = new ScratchDirectory();
         var fixture = new BankFixture(fsb);
         using var cancellation = new CancellationTokenSource();
-        using var input = new ObservedReadStream(fixture.Data, 0, cancellation.Cancel, minimumRequest: 1);
+        using var input = new ObservedReadStream(fixture.Data, 0, cancellation.Cancel, 1);
 
         Assert.ThrowsAny<OperationCanceledException>(() => fixture.Extract(input, scratch.Path, cancellation.Token));
 
@@ -254,28 +255,29 @@ public sealed class AudioBankCancellationTests
         fixture.AssertInputsUnchanged();
     }
 
-    private static bool NeverTranscode(string input, string output, out string error, CancellationToken cancellationToken)
+    private static bool NeverTranscode(string input, string output, out string error,
+        CancellationToken cancellationToken)
     {
         error = "Unexpected decoder launch";
         throw new InvalidOperationException(error);
     }
 
-    private static void AssertNoStages(string directory) =>
+    private static void AssertNoStages(string directory)
+    {
         Assert.DoesNotContain(Directory.GetFiles(directory, "*", SearchOption.AllDirectories),
             path => Path.GetFileName(path).StartsWith('.'));
+    }
+
+    private delegate bool Transcoder(string input, string output, out string error,
+        CancellationToken cancellationToken);
 
     private sealed class BankFixture
     {
+        private readonly int[] _channels;
         private readonly bool _fsb;
         private readonly byte[] _originalData;
         private readonly byte[] _originalIndex;
         private readonly int[] _rates;
-        private readonly int[] _channels;
-        public byte[] Data { get; }
-        public byte[] Index { get; }
-        public string[] Stems { get; }
-        public string[] EncodedExtensions { get; }
-        public long SecondDataOffset { get; }
 
         public BankFixture(bool fsb)
         {
@@ -303,28 +305,49 @@ public sealed class AudioBankCancellationTests
                 _channels = bank.Samples.Select(sample => sample.Channels).ToArray();
                 SecondDataOffset = bank.Samples[1].DataOffset;
             }
+
             _originalData = Data.ToArray();
             _originalIndex = Index.ToArray();
         }
 
-        public AudioConvertResult Convert(string directory, Transcoder decoder, CancellationToken token) => _fsb
-            ? Fsb3AudioBank.ConvertToWav(Data, "bank", directory, decoder.Invoke, token)
-            : ThawXmaBank.ConvertToWav(Data, Index, "bank", directory, decoder.Invoke, token);
+        public byte[] Data { get; }
+        public byte[] Index { get; }
+        public string[] Stems { get; }
+        public string[] EncodedExtensions { get; }
+        public long SecondDataOffset { get; }
 
-        public string? ConvertSingle(string directory, int sample, Transcoder decoder, CancellationToken token) => _fsb
-            ? Fsb3AudioBank.ConvertSingleToWav(Data, "bank", sample, directory, decoder.Invoke, token)
-            : ThawXmaBank.ConvertSingleToWav(Data, Index, "bank", sample, directory, decoder.Invoke, token);
+        public AudioConvertResult Convert(string directory, Transcoder decoder, CancellationToken token)
+        {
+            return _fsb
+                ? Fsb3AudioBank.ConvertToWav(Data, "bank", directory, decoder.Invoke, token)
+                : ThawXmaBank.ConvertToWav(Data, Index, "bank", directory, decoder.Invoke, token);
+        }
 
-        public AudioConvertResult Extract(Stream input, string directory, CancellationToken token) => _fsb
-            ? Fsb3AudioBank.ExtractEncoded(input, "bank", directory, token)
-            : ThawXmaBank.ExtractEncoded(input, Index, "bank", directory, token);
+        public string? ConvertSingle(string directory, int sample, Transcoder decoder, CancellationToken token)
+        {
+            return _fsb
+                ? Fsb3AudioBank.ConvertSingleToWav(Data, "bank", sample, directory, decoder.Invoke, token)
+                : ThawXmaBank.ConvertSingleToWav(Data, Index, "bank", sample, directory, decoder.Invoke, token);
+        }
 
-        public byte[] Playable(int sample) => _fsb
-            ? Fsb3AudioBank.CreatePlayableStream(Data, sample)
-            : ThawXmaBank.CreatePlayableStream(Data, Index, sample);
+        public AudioConvertResult Extract(Stream input, string directory, CancellationToken token)
+        {
+            return _fsb
+                ? Fsb3AudioBank.ExtractEncoded(input, "bank", directory, token)
+                : ThawXmaBank.ExtractEncoded(input, Index, "bank", directory, token);
+        }
 
-        public void WriteWave(string output, int sample) =>
+        public byte[] Playable(int sample)
+        {
+            return _fsb
+                ? Fsb3AudioBank.CreatePlayableStream(Data, sample)
+                : ThawXmaBank.CreatePlayableStream(Data, Index, sample);
+        }
+
+        public void WriteWave(string output, int sample)
+        {
             WavWriter.WritePcm16(output, _rates[sample], _channels[sample], [123, -456, 789, -1234]);
+        }
 
         public void AssertInputsUnchanged()
         {
@@ -334,8 +357,11 @@ public sealed class AudioBankCancellationTests
     }
 
     private sealed class ObservedReadStream(
-        byte[] bytes, long selectedOffset, Action afterPayloadRead, int minimumRequest = 5)
-        : MemoryStream(bytes, writable: false)
+        byte[] bytes,
+        long selectedOffset,
+        Action afterPayloadRead,
+        int minimumRequest = 5)
+        : MemoryStream(bytes, false)
     {
         public bool Triggered { get; private set; }
         public int MaximumReadRequest { get; private set; }
@@ -368,11 +394,12 @@ public sealed class AudioBankCancellationTests
     private sealed class ScratchDirectory : IDisposable
     {
         private readonly string _outputRoot;
-        public string Path { get; }
 
         public ScratchDirectory()
         {
-            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory);
+                 directory != null;
+                 directory = directory.Parent)
             {
                 if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
@@ -380,15 +407,18 @@ public sealed class AudioBankCancellationTests
                 Directory.CreateDirectory(Path);
                 return;
             }
+
             throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
         }
+
+        public string Path { get; }
 
         public void Dispose()
         {
             var target = System.IO.Path.GetFullPath(Path);
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("audio-bank-cancellation-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            if (Directory.Exists(target)) Directory.Delete(target, true);
         }
     }
 }

@@ -102,6 +102,7 @@ public sealed class SkaRemixCorpusTests(TestPaths paths, ITestOutputHelper outpu
                         AssertFinite(key.Rotation);
                         lastTime = key.Time;
                     }
+
                     lastTime = -1f;
                     foreach (var key in track.TranslationKeys)
                     {
@@ -138,6 +139,6 @@ public sealed class SkaRemixCorpusTests(TestPaths paths, ITestOutputHelper outpu
     private static void AssertFinite(Quaternion rotation)
     {
         Assert.True(float.IsFinite(rotation.X) && float.IsFinite(rotation.Y)
-                    && float.IsFinite(rotation.Z) && float.IsFinite(rotation.W));
+                                               && float.IsFinite(rotation.Z) && float.IsFinite(rotation.W));
     }
 }

@@ -75,10 +75,15 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
         Word(0x26840, 0x3C083F80);
         Word(0x2686C, 0x46122C81);
 
-        void Pin(int address, int length, string hash) =>
+        void Pin(int address, int length, string hash)
+        {
             Assert.Equal(hash, Hash(data.AsSpan(TextOffset + address, length)));
-        void Word(int address, uint word) =>
+        }
+
+        void Word(int address, uint word)
+        {
             Assert.Equal(word, U32(data, TextOffset + address));
+        }
     }
 
     [Fact]
@@ -89,7 +94,8 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
         Assert.NotNull(backend);
         using var archive = backend.FileSystem;
         var skaEntry = Assert.Single(backend.Entries, entry => entry.Crc == 0xB2B6F5AE
-            && entry.Name.EndsWith(".ska", StringComparison.OrdinalIgnoreCase));
+                                                               && entry.Name.EndsWith(".ska",
+                                                                   StringComparison.OrdinalIgnoreCase));
         var ska = backend.ReadEntryBytes(skaEntry);
         Assert.Equal(39856L, skaEntry.Offset);
         Assert.Equal(2444, ska.Length);
@@ -101,7 +107,7 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
         Assert.Equal(192, animation.BoneTracks.Sum(track => track.RotationKeys.Length));
         Assert.Equal(31, animation.BoneTracks.Sum(track => track.RotationKeys.Count(key =>
             key.Rotation.X * key.Rotation.X + key.Rotation.Y * key.Rotation.Y
-            + key.Rotation.Z * key.Rotation.Z > 1)));
+                                            + key.Rotation.Z * key.Rotation.Z > 1)));
 
         var rawQ = new Quaternion(-46f / 64, -45f / 64, 2f / 64, 0);
         Assert.Equal(0f, animation.BoneTracks[4].RotationKeys[0].Time);
@@ -120,7 +126,8 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
             new Vector3(rawMatrix.M21, rawMatrix.M22, rawMatrix.M23))) > 0.02f);
 
         var skeEntry = Assert.Single(backend.Entries, entry => entry.Crc == 0xBD8EA933
-            && entry.Name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase));
+                                                               && entry.Name.EndsWith(".ske",
+                                                                   StringComparison.OrdinalIgnoreCase));
         var ske = backend.ReadEntryBytes(skeEntry);
         Assert.Equal(1675652L, skeEntry.Offset);
         Assert.Equal(2212, ske.Length);
@@ -143,13 +150,14 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
             Assert.True(parent < bone);
             var offset = 12 + 12 * count + 32 * bone;
             var neutral = RuntimeMatrix(new Quaternion(F32(ske, offset), F32(ske, offset + 4),
-                F32(ske, offset + 8), F32(ske, offset + 12)),
+                    F32(ske, offset + 8), F32(ske, offset + 12)),
                 new Vector3(F32(ske, offset + 16), F32(ske, offset + 20), F32(ske, offset + 24)));
             // Independent transcription of the runtime's rigid inverse, not
             // Matrix4x4.Invert (the separate neutral-IBM correction matters).
             inverse[bone] = RigidInverse(parent >= 0 ? neutral * RigidInverse(inverse[parent]) : neutral);
             var track = animation.BoneTracks[bone];
-            var q = track.RotationKeys.Length == 0 ? Quaternion.Identity
+            var q = track.RotationKeys.Length == 0
+                ? Quaternion.Identity
                 : Quaternion.Conjugate(track.RotationKeys[0].Rotation);
             var translation = track.TranslationKeys[0].Translation;
             var local = RuntimeMatrix(q, translation);
@@ -161,7 +169,8 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
         }
 
         var skinEntry = Assert.Single(backend.Entries, entry => entry.Crc == 0xB2B6F5AE
-            && entry.Name.EndsWith(".skin.psp", StringComparison.OrdinalIgnoreCase));
+                                                                && entry.Name.EndsWith(".skin.psp",
+                                                                    StringComparison.OrdinalIgnoreCase));
         var skin = backend.ReadEntryBytes(skinEntry);
         Assert.Equal(489260L, skinEntry.Offset);
         Assert.Equal(115004, skin.Length);
@@ -175,10 +184,14 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
             { vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3 });
         Assert.Equal(new[] { 8 / 248f, 78 / 248f, 162 / 248f, 0 }, new[]
             { vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, vertex.BoneWeight3 });
-        Vector3 SkinPoint(Matrix4x4[] pose) =>
-            Vector3.Transform(vertex.Position, inverse[4] * pose[4]) * vertex.BoneWeight0
-            + Vector3.Transform(vertex.Position, inverse[17] * pose[17]) * vertex.BoneWeight1
-            + Vector3.Transform(vertex.Position, inverse[18] * pose[18]) * vertex.BoneWeight2;
+
+        Vector3 SkinPoint(Matrix4x4[] pose)
+        {
+            return Vector3.Transform(vertex.Position, inverse[4] * pose[4]) * vertex.BoneWeight0
+                   + Vector3.Transform(vertex.Position, inverse[17] * pose[17]) * vertex.BoneWeight1
+                   + Vector3.Transform(vertex.Position, inverse[18] * pose[18]) * vertex.BoneWeight2;
+        }
+
         // Independent raw-byte/double-precision calculation: 0.394318378.
         // This is skeleton-space deformation; actor-world OBA is not required
         // to establish that normalizing this Q changes the authored skin pose.
@@ -195,8 +208,8 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
         Assert.True(PspCutSkeletonFile.TryParse(ske, out var nativeRig));
         var stationaryWorld = new SkaBoneTrack
         {
-            BoneIndex = 0, RotationKeys = [new(0, Quaternion.Identity)],
-            TranslationKeys = [new(0, Vector3.Zero)], SourceRotationTicks = [0],
+            BoneIndex = 0, RotationKeys = [new SkaRotationKey(0, Quaternion.Identity)],
+            TranslationKeys = [new SkaTranslationKey(0, Vector3.Zero)], SourceRotationTicks = [0],
             SourceTranslationTicks = [0], SourceRotationWNegative = [false],
             SourceRotationComponents = [Vector3.Zero]
         };
@@ -204,7 +217,8 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
             new PspCutAnimationCatalog.Segment(0, 0, 1), null, null);
         var productionPose = native.Evaluate(0);
         for (var bone = 0; bone < count; bone++)
-            if (native.Parents[bone] >= 0) productionPose[bone] *= productionPose[native.Parents[bone]];
+            if (native.Parents[bone] >= 0)
+                productionPose[bone] *= productionPose[native.Parents[bone]];
         Assert.InRange(Vector3.Distance(SkinPoint(productionPose),
             new Vector3(-4.21530012f, 69.48919378f, 56.28565683f)), 0, 0.002f);
     }
@@ -218,19 +232,36 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
     }
 
     // Raw (not IR-conjugated) Q, transcribed from 0x267EC: negative wx/wy/wz.
-    private static Matrix4x4 RuntimeMatrix(Quaternion q, Vector3 t) => new(
-        1 - 2 * (q.Y * q.Y + q.Z * q.Z), 2 * (q.X * q.Y - q.W * q.Z), 2 * (q.Z * q.X + q.W * q.Y), 0,
-        2 * (q.X * q.Y + q.W * q.Z), 1 - 2 * (q.X * q.X + q.Z * q.Z), 2 * (q.Y * q.Z - q.W * q.X), 0,
-        2 * (q.Z * q.X - q.W * q.Y), 2 * (q.Y * q.Z + q.W * q.X), 1 - 2 * (q.X * q.X + q.Y * q.Y), 0,
-        t.X, t.Y, t.Z, 1);
+    private static Matrix4x4 RuntimeMatrix(Quaternion q, Vector3 t)
+    {
+        return new Matrix4x4(
+            1 - 2 * (q.Y * q.Y + q.Z * q.Z), 2 * (q.X * q.Y - q.W * q.Z), 2 * (q.Z * q.X + q.W * q.Y), 0,
+            2 * (q.X * q.Y + q.W * q.Z), 1 - 2 * (q.X * q.X + q.Z * q.Z), 2 * (q.Y * q.Z - q.W * q.X), 0,
+            2 * (q.Z * q.X - q.W * q.Y), 2 * (q.Y * q.Z + q.W * q.X), 1 - 2 * (q.X * q.X + q.Y * q.Y), 0,
+            t.X, t.Y, t.Z, 1);
+    }
 
-    private static Matrix4x4 RigidInverse(Matrix4x4 m) => new(
-        m.M11, m.M21, m.M31, 0, m.M12, m.M22, m.M32, 0, m.M13, m.M23, m.M33, 0,
-        -(m.M11 * m.M41 + m.M12 * m.M42 + m.M13 * m.M43),
-        -(m.M21 * m.M41 + m.M22 * m.M42 + m.M23 * m.M43),
-        -(m.M31 * m.M41 + m.M32 * m.M42 + m.M33 * m.M43), 1);
+    private static Matrix4x4 RigidInverse(Matrix4x4 m)
+    {
+        return new Matrix4x4(
+            m.M11, m.M21, m.M31, 0, m.M12, m.M22, m.M32, 0, m.M13, m.M23, m.M33, 0,
+            -(m.M11 * m.M41 + m.M12 * m.M42 + m.M13 * m.M43),
+            -(m.M21 * m.M41 + m.M22 * m.M42 + m.M23 * m.M43),
+            -(m.M31 * m.M41 + m.M32 * m.M42 + m.M33 * m.M43), 1);
+    }
 
-    private static uint U32(byte[] data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
-    private static float F32(byte[] data, int offset) => BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(offset));
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexString(SHA256.HashData(data));
+    private static uint U32(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    }
+
+    private static float F32(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(offset));
+    }
+
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data));
+    }
 }

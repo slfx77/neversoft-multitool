@@ -5,13 +5,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 
 /// <summary>
 ///     The loader's own naming for a DS model set, and the bindings that fall out of it.
-///
 ///     A model set is keyed by one id, and its geometry and animation take a second:
 ///     the ARM9 composes <c>.\%08x.%s.bin</c> and <c>.\%08x.%08x.%s.bin</c> over the
 ///     kinds <c>textureinfo</c>, <c>collisionspheres</c>, <c>pvs</c>, <c>geometry</c>
 ///     and <c>animation</c>. So a model and its texture bank are related by SPELLING
 ///     — they share the first id — and nothing has to be inferred from content.
-///
 ///     That matters because the alternative, <see cref="NdsTextureBankResolver" />,
 ///     can only speak when exactly one bank in the whole container is compatible with
 ///     a model's GX state. It is sound but quiet: it resolves 463 / 280 / 324 of the
@@ -60,8 +58,8 @@ public static class NdsModelSet
         animationId = 0;
         const string suffix = ".animation.bin";
         if (name == null || !name.StartsWith(".\\", StringComparison.Ordinal)
-            || !name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
-            || name.Length != 2 + 8 + suffix.Length)
+                         || !name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+                         || name.Length != 2 + 8 + suffix.Length)
         {
             return false;
         }
@@ -71,16 +69,25 @@ public static class NdsModelSet
     }
 
     /// <summary>The container name of one geometry file in a set.</summary>
-    public static string GeometryName(uint idA, uint idB) => $".\\{idA:x8}.{idB:x8}.geometry.bin";
+    public static string GeometryName(uint idA, uint idB)
+    {
+        return $".\\{idA:x8}.{idB:x8}.geometry.bin";
+    }
 
     /// <summary>The name of the texture bank belonging to the model set keyed by <paramref name="idA" />.</summary>
-    public static string TextureBankName(uint idA) => $".\\{idA:x8}.textureinfo.bin";
+    public static string TextureBankName(uint idA)
+    {
+        return $".\\{idA:x8}.textureinfo.bin";
+    }
 
     /// <summary>
     ///     The container key of that bank — the same CRC-32-of-the-lowercased-name the
     ///     index stores, so it can be looked up without the name dictionary resolving it.
     /// </summary>
-    public static uint TextureBankKey(uint idA) => GobNames.Hash(TextureBankName(idA));
+    public static uint TextureBankKey(uint idA)
+    {
+        return GobNames.Hash(TextureBankName(idA));
+    }
 
     /// <summary>
     ///     Sk8land's indexed clip library for a model:
@@ -89,8 +96,12 @@ public static class NdsModelSet
     ///     holes), so enumeration stops at the first missing index.
     /// </summary>
     public static string ClipName(uint idA, uint idB, int index)
-        => $".\\{idA:x8}.{idB:x8}.{index}.animation.bin";
+    {
+        return $".\\{idA:x8}.{idB:x8}.{index}.animation.bin";
+    }
 
     public static uint ClipKey(uint idA, uint idB, int index)
-        => GobNames.Hash(ClipName(idA, idB, index));
+    {
+        return GobNames.Hash(ClipName(idA, idB, index));
+    }
 }

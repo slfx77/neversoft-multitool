@@ -73,10 +73,13 @@ public sealed class CueSheetTests
         Assert.Equal(Path.Combine("fixtures", "track.bin"), Assert.Single(cue.Tracks).FilePath);
     }
 
-    private static string[] CreateCue(string timestamp) =>
-    [
-        "FILE \"track.bin\" BINARY",
-        "TRACK 01 MODE2/2352",
-        $"INDEX 01 {timestamp}"
-    ];
+    private static string[] CreateCue(string timestamp)
+    {
+        return
+        [
+            "FILE \"track.bin\" BINARY",
+            "TRACK 01 MODE2/2352",
+            $"INDEX 01 {timestamp}"
+        ];
+    }
 }

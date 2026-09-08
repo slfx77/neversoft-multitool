@@ -129,6 +129,7 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
                 break;
             default: throw new InvalidOperationException(mutation);
         }
+
         Assert.False(PspCutSkeletonFile.TryParse(raw, out var skeleton));
         Assert.Null(skeleton);
     }
@@ -160,6 +161,7 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
             Assert.Equal(0xD000A303u, Word(boot, address + 4)); // vmov
             Assert.Equal(0xD002A723u, Word(boot, address + 8)); // vneg -> -R*t
         }
+
         // Row-vector stores transpose the upper3x3 and computed translation.
         Assert.Equal(0xFAE00001u, Word(boot, 0x26678));
         Assert.Equal(0xFAE30031u, Word(boot, 0x26684));
@@ -178,7 +180,8 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
         Assert.NotNull(backend);
         using var archive = backend.FileSystem;
         var entry = Assert.Single(backend.Entries.Where(entry => entry.Crc == 0x6F89B175
-            && entry.Name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase)));
+                                                                 && entry.Name.EndsWith(".ske",
+                                                                     StringComparison.OrdinalIgnoreCase)));
         Assert.Equal(2_323_164L, entry.Offset);
         Assert.Equal(2_300L, entry.Size);
         var raw = backend.ReadEntryBytes(entry);
@@ -221,7 +224,8 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
         Assert.True(PspCutSkinRigResolver.TryResolve(map!, 0x72D43C57, out var owner));
         Assert.Equal(0x6F89B175u, owner!.SkeletonNameChecksum);
         var skin = Assert.Single(backend.Entries.Where(candidate => candidate.Crc == owner.SkinNameChecksum
-            && candidate.Offset == owner.SkinOffset && candidate.Size == owner.SkinSize));
+                                                                    && candidate.Offset == owner.SkinOffset &&
+                                                                    candidate.Size == owner.SkinSize));
         var mesh = PspGeMeshFile.Parse(backend.ReadEntryBytes(skin));
         Assert.True(PspCutSkinRigResolver.TryPrepare(backend, skin, mesh, map!, out var prepared));
         Assert.Equal(skeleton.Bones[43].InverseBindMatrix, prepared!.Skeleton.Bones[43].InverseBindMatrix);
@@ -241,7 +245,8 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
             var backend = ArchiveAssetBackend.TryOpenIncludingCut(file);
             Assert.NotNull(backend);
             using var archive = backend.FileSystem;
-            foreach (var entry in backend.Entries.Where(entry => entry.Name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase)))
+            foreach (var entry in backend.Entries.Where(entry =>
+                         entry.Name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase)))
             {
                 TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
                 var raw = backend.ReadEntryBytes(entry);
@@ -257,10 +262,12 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
                         BinaryPrimitives.ReadSingleLittleEndian(raw.AsSpan(pose + 12))));
                     Assert.Equal(expected, rig.Bones[bone].LocalRotation);
                 }
+
                 count++;
                 hashes.Add(Hash(raw));
             }
         }
+
         Assert.Equal(649, count);
         Assert.Equal(318, hashes.Count);
     }
@@ -277,24 +284,38 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
         foreach (var bone in bones) writer.Write(bone.Name + 100);
         foreach (var bone in bones)
         {
-            writer.Write(bone.Rotation.X); writer.Write(bone.Rotation.Y);
-            writer.Write(bone.Rotation.Z); writer.Write(bone.Rotation.W);
-            writer.Write(bone.Translation.X); writer.Write(bone.Translation.Y);
-            writer.Write(bone.Translation.Z); writer.Write(1f);
+            writer.Write(bone.Rotation.X);
+            writer.Write(bone.Rotation.Y);
+            writer.Write(bone.Rotation.Z);
+            writer.Write(bone.Rotation.W);
+            writer.Write(bone.Translation.X);
+            writer.Write(bone.Translation.Y);
+            writer.Write(bone.Translation.Z);
+            writer.Write(1f);
         }
+
         return stream.ToArray();
     }
 
-    private static void PutInt(byte[] raw, int offset, int value) =>
+    private static void PutInt(byte[] raw, int offset, int value)
+    {
         BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(offset), value);
+    }
 
-    private static void PutFloat(byte[] raw, int offset, float value) =>
+    private static void PutFloat(byte[] raw, int offset, float value)
+    {
         BinaryPrimitives.WriteSingleLittleEndian(raw.AsSpan(offset), value);
+    }
 
-    private static uint Word(byte[] boot, int address) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(boot.AsSpan(0x80 + address));
+    private static uint Word(byte[] boot, int address)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(boot.AsSpan(0x80 + address));
+    }
 
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
 
     private static void AssertMatrixNear(Matrix4x4 expected, Matrix4x4 actual, float tolerance)
     {

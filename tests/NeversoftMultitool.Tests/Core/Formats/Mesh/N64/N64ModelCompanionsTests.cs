@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
@@ -41,7 +42,7 @@ public sealed class N64ModelCompanionsTests(TestPaths paths)
         Assert.NotNull(bank);
         // group2/022.bin opens with the recursive BE table the carver walks.
         Assert.True(bank!.Length > 64);
-        Assert.Equal(1u, System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bank));
+        Assert.Equal(1u, BinaryPrimitives.ReadUInt32BigEndian(bank));
     }
 
     [CorpusFact]

@@ -6,7 +6,6 @@ namespace NeversoftMultitool.Core.Formats.Gob;
 /// <summary>
 ///     Per-chunk compression for the DS GOB container. The codec byte is an ASCII
 ///     character: <c>'0'</c> stores the chunk verbatim and <c>'z'</c> compresses it.
-///
 ///     The <c>'z'</c> framing looks like zlib and is not: a <c>78 9C</c> header and a
 ///     deflate body, but the 4-byte big-endian trailer is an Adler-32 **seeded with
 ///     0 instead of 1**. A stock <see cref="ZLibStream" /> therefore inflates the body
@@ -14,7 +13,6 @@ namespace NeversoftMultitool.Core.Formats.Gob;
 ///     this format concluded the stored length must be padded or chained. It is not;
 ///     the length is exact and only the seed differs. Verified on all 11,595 compressed
 ///     chunks in the three carts.
-///
 ///     The same seed-0 Adler is used for the index's per-chunk checksum array, there
 ///     over the STORED (still-compressed) bytes — 41,643/41,643 exact — so every read
 ///     gets an integrity check for free.

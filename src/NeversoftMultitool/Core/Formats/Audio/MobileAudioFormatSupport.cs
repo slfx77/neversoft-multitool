@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.ComponentModel;
 using System.Diagnostics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Video;
@@ -8,20 +9,13 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Content-based mobile stream routing, including misleading DAT and VAG names.</summary>
 internal static class MobileAudioFormatSupport
 {
-    internal sealed record Info(string Format, int SampleRate, int Channels, long SampleFrames,
-        int PayloadOffset = 0, int? PayloadLength = null, int TrailingPadding = 0)
+    public static bool NeedsContentProbe(string path)
     {
-        public double DurationSeconds => SampleFrames / (double)SampleRate;
-        public string? RecoveryNote => Format == "OTA" ? NokiaOtaAudio.SynthesisNotice
-            : Format == "MIDI" ? MidiAudio.AuditionNotice
-            : Format == "SMAF" ? SmafPortableFmRenderer.Notice
-            : PayloadOffset == 0 && TrailingPadding == 0 ? null
-            : $"Recovered complete MP3 frames; omitted {PayloadOffset} leading bytes and {TrailingPadding} trailing zero bytes.";
+        return Path.GetExtension(path).ToLowerInvariant()
+                   is ".dat" or ".vag" or ".kvag" or ".ogg" or ".amr" or ".mp3" or ".ott" or ".mid" or ".midi" or ".mmf"
+                   or ".smaf"
+               || ZodiacSoundBank.HasSupportedFileName(path);
     }
-
-    public static bool NeedsContentProbe(string path) => Path.GetExtension(path).ToLowerInvariant()
-        is ".dat" or ".vag" or ".kvag" or ".ogg" or ".amr" or ".mp3" or ".ott" or ".mid" or ".midi" or ".mmf" or ".smaf"
-        || ZodiacSoundBank.HasSupportedFileName(path);
 
     public static Info? Probe(string path)
     {
@@ -30,7 +24,10 @@ internal static class MobileAudioFormatSupport
             if (!File.Exists(path) || new FileInfo(path).Length > 64 * 1024 * 1024) return null;
             return Probe(File.ReadAllBytes(path));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     public static Info? Probe(ReadOnlySpan<byte> data)
@@ -44,9 +41,13 @@ internal static class MobileAudioFormatSupport
                 SmafPortableFmRenderer.Validate(score);
                 return new Info("SMAF", SmafPortableFmRenderer.SampleRate, 2, score.DurationMilliseconds * 48L);
             }
-            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException or OverflowException)
-            { return null; }
+            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException
+                                           or OverflowException)
+            {
+                return null;
+            }
         }
+
         if (StandardMidiFile.HasMagic(data))
         {
             try
@@ -56,11 +57,17 @@ internal static class MobileAudioFormatSupport
                 return new Info("MIDI", FluidSynthMidiRenderer.SampleRate, 2,
                     midi.Timelines[sequence].Duration.FloorFrames(FluidSynthMidiRenderer.SampleRate));
             }
-            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException or OverflowException)
-            { return null; }
+            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentException
+                                           or OverflowException)
+            {
+                return null;
+            }
         }
+
         if (NokiaOtaAudio.HasMagic(data))
-            return NokiaOtaAudio.Probe(data) is { } ota ? new Info("OTA", NokiaOtaAudio.SampleRate, 1, ota.FrameCount) : null;
+            return NokiaOtaAudio.Probe(data) is { } ota
+                ? new Info("OTA", NokiaOtaAudio.SampleRate, 1, ota.FrameCount)
+                : null;
         if (KvagAudio.Probe(data) is { } kvag)
             return new Info("KVAG", kvag.SampleRate, kvag.Channels, kvag.SampleFrames);
         if (data.StartsWith("OggS"u8)) return ProbeVorbis(data);
@@ -78,7 +85,7 @@ internal static class MobileAudioFormatSupport
         // MPEG frame, followed by a complete stream and zero padding. Search only
         // inside that first frame; never skip an entire frame or an interior error.
         // The shared strict MPEG parser remains the final content gate.
-        var firstLength = MpegFrameLength(data, leadingFragment: true);
+        var firstLength = MpegFrameLength(data, true);
         if (firstLength == 0 || firstLength > data.Length) return null;
         for (var start = 0; start < Math.Min(firstLength, data.Length - 2); start++)
         {
@@ -90,17 +97,21 @@ internal static class MobileAudioFormatSupport
                 if (size == 0 || size > data.Length - end) break;
                 end += size;
             }
+
             var padding = data.Length - end;
             if (padding is < 1 or > 4096 || data[end..].IndexOfAnyExcept((byte)0) >= 0) continue;
             if (LatePlatformAudio.ProbeMpegLayer3(data[start..end]) is { } stream)
                 return Mp3Info(stream, start, end - start, padding);
         }
+
         return null;
     }
 
-    private static Info Mp3Info(LatePlatformAudioProbeResult stream, int offset, int length, int padding) =>
-        new("MP3", stream.SampleRate!.Value, stream.Channels!.Value, stream.TimelineSampleCount!.Value,
+    private static Info Mp3Info(LatePlatformAudioProbeResult stream, int offset, int length, int padding)
+    {
+        return new Info("MP3", stream.SampleRate!.Value, stream.Channels!.Value, stream.TimelineSampleCount!.Value,
             offset, length, padding);
+    }
 
     // Framing cursor only: the shared parser validates stream-wide consistency.
     private static int MpegFrameLength(ReadOnlySpan<byte> data, bool leadingFragment = false)
@@ -111,7 +122,7 @@ internal static class MobileAudioFormatSupport
         var bitrate = (int)((header >> 12) & 15);
         var rate = (int)((header >> 10) & 3);
         if ((header & 0xffe00000) != 0xffe00000 || version == 1 || ((header >> 17) & 3) != 1
-            || bitrate is 0 or 15 || rate == 3 || !leadingFragment && (header & 3) == 2) return 0;
+            || bitrate is 0 or 15 || rate == 3 || (!leadingFragment && (header & 3) == 2)) return 0;
         ReadOnlySpan<int> rates = [44100, 48000, 32000];
         ReadOnlySpan<int> mpeg1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
         ReadOnlySpan<int> mpeg2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
@@ -137,6 +148,7 @@ internal static class MobileAudioFormatSupport
             offset += size;
             frames++;
         }
+
         return frames > 0 ? new Info("AMR", wide ? 16000 : 8000, 1, frames * (wide ? 320L : 160L)) : null;
     }
 
@@ -160,7 +172,7 @@ internal static class MobileAudioFormatSupport
             if (ended || page.Length < 27 || !page.StartsWith("OggS"u8) || page[4] != 0 || (page[5] & 0xf8) != 0)
                 return null;
             var flags = page[5];
-            if (((flags & 1) != 0) != continued || ((flags & 2) != 0) != (offset == 0)) return null;
+            if ((flags & 1) != 0 != continued || (flags & 2) != 0 != (offset == 0)) return null;
             var pageSerial = BinaryPrimitives.ReadUInt32LittleEndian(page[14..]);
             if (offset == 0) serial = pageSerial;
             if (pageSerial != serial || BinaryPrimitives.ReadUInt32LittleEndian(page[18..]) != sequence++) return null;
@@ -169,36 +181,43 @@ internal static class MobileAudioFormatSupport
             if (page.Length < headerSize) return null;
             var pageSize = headerSize;
             for (var i = 0; i < count; i++) pageSize += page[27 + i];
-            if (pageSize > page.Length || PageCrc(page[..pageSize]) != BinaryPrimitives.ReadUInt32LittleEndian(page[22..]))
+            if (pageSize > page.Length ||
+                PageCrc(page[..pageSize]) != BinaryPrimitives.ReadUInt32LittleEndian(page[22..]))
                 return null;
             var payloadOffset = headerSize;
             for (var i = 0; i < count; i++)
             {
                 var length = page[27 + i];
                 if (packetLength < prefix.Length)
-                    page.Slice(payloadOffset, Math.Min(length, prefix.Length - packetLength)).CopyTo(prefix[packetLength..]);
+                    page.Slice(payloadOffset, Math.Min(length, prefix.Length - packetLength))
+                        .CopyTo(prefix[packetLength..]);
                 packetLength += length;
                 payloadOffset += length;
                 continued = length == 255;
                 if (continued) continue;
                 if (packets < 3)
                 {
-                    if (packetLength < 7 || prefix[0] != packets * 2 + 1 || !prefix.Slice(1, 6).SequenceEqual("vorbis"u8)) return null;
+                    if (packetLength < 7 || prefix[0] != packets * 2 + 1 ||
+                        !prefix.Slice(1, 6).SequenceEqual("vorbis"u8)) return null;
                     if (packets == 0)
                     {
-                        if (packetLength != 30 || BinaryPrimitives.ReadUInt32LittleEndian(prefix[7..]) != 0 || prefix[29] != 1)
+                        if (packetLength != 30 || BinaryPrimitives.ReadUInt32LittleEndian(prefix[7..]) != 0 ||
+                            prefix[29] != 1)
                             return null;
                         channels = prefix[11];
                         rate = BinaryPrimitives.ReadInt32LittleEndian(prefix[12..]);
                         var small = prefix[28] & 15;
                         var large = prefix[28] >> 4;
-                        if (channels is < 1 or > 8 || rate is < 1 or > 384000 || small < 6 || large < small || large > 13)
+                        if (channels is < 1 or > 8 || rate is < 1 or > 384000 || small < 6 || large < small ||
+                            large > 13)
                             return null;
                     }
                 }
+
                 packets++;
                 packetLength = 0;
             }
+
             var pageGranule = BinaryPrimitives.ReadInt64LittleEndian(page[6..]);
             if (pageGranule < -1 || (pageGranule >= 0 && pageGranule < granule)) return null;
             if (pageGranule >= 0) granule = pageGranule;
@@ -206,6 +225,7 @@ internal static class MobileAudioFormatSupport
             if (ended && (continued || pageGranule < 0)) return null;
             offset += pageSize;
         }
+
         return ended && packets > 3 && granule > 0 ? new Info("OGG", rate, channels, granule) : null;
     }
 
@@ -218,6 +238,7 @@ internal static class MobileAudioFormatSupport
             for (var bit = 0; bit < 8; bit++)
                 crc = (crc & 0x80000000) != 0 ? (crc << 1) ^ 0x04c11db7 : crc << 1;
         }
+
         return crc;
     }
 
@@ -245,31 +266,50 @@ internal static class MobileAudioFormatSupport
                     UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
                 }
             };
-            foreach (var arg in new[] { "-nostdin", "-v", "error", "-xerror", "-y", "-i", input,
-                         "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", staging })
+            foreach (var arg in new[]
+                     {
+                         "-nostdin", "-v", "error", "-xerror", "-y", "-i", input,
+                         "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", staging
+                     })
                 process.StartInfo.ArgumentList.Add(arg);
             process.Start();
             var errorTask = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(120000))
             {
-                try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                try
+                {
+                    process.Kill(true);
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
                 return new AudioConvertResult { ErrorMessage = $"ffmpeg timed out decoding {format}" };
             }
+
             var error = errorTask.GetAwaiter().GetResult();
             if (process.ExitCode != 0)
-                return new AudioConvertResult { ErrorMessage = string.IsNullOrWhiteSpace(error) ? "ffmpeg decoding failed" : error.Trim() };
+                return new AudioConvertResult
+                    { ErrorMessage = string.IsNullOrWhiteSpace(error) ? "ffmpeg decoding failed" : error.Trim() };
             var wav = File.Exists(staging) ? File.ReadAllBytes(staging) : [];
             if (StandardAudioFormatSupport.ProbeWave(wav) == null || !RiffWaveReader.TryRead(wav, out var wave)
-                || wave.FormatTag != 1 || wave.SampleRate != info.SampleRate || wave.Channels != info.Channels)
+                                                                  || wave.FormatTag != 1 ||
+                                                                  wave.SampleRate != info.SampleRate ||
+                                                                  wave.Channels != info.Channels)
                 return new AudioConvertResult { ErrorMessage = "Decoder produced no matching PCM WAV audio" };
-            File.Move(staging, output, overwrite: true);
+            File.Move(staging, output, true);
             return new AudioConvertResult { Success = true, SamplesWritten = 1, Notice = info.RecoveryNote };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+                                       or Win32Exception)
         {
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
-        finally { TryDelete(input); TryDelete(staging); }
+        finally
+        {
+            TryDelete(input);
+            TryDelete(staging);
+        }
     }
 
     internal static string PrepareOutputPath(string stem, string directory)
@@ -284,8 +324,33 @@ internal static class MobileAudioFormatSupport
     internal static void TryDelete(string? path)
     {
         if (path == null) return;
-        try { File.Delete(path); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    internal sealed record Info(
+        string Format,
+        int SampleRate,
+        int Channels,
+        long SampleFrames,
+        int PayloadOffset = 0,
+        int? PayloadLength = null,
+        int TrailingPadding = 0)
+    {
+        public double DurationSeconds => SampleFrames / (double)SampleRate;
+
+        public string? RecoveryNote => Format == "OTA" ? NokiaOtaAudio.SynthesisNotice
+            : Format == "MIDI" ? MidiAudio.AuditionNotice
+            : Format == "SMAF" ? SmafPortableFmRenderer.Notice
+            : PayloadOffset == 0 && TrailingPadding == 0 ? null
+            : $"Recovered complete MP3 frames; omitted {PayloadOffset} leading bytes and {TrailingPadding} trailing zero bytes.";
     }
 }

@@ -8,7 +8,7 @@ public sealed class N64RenderBankFileBoundaryTests
     [Fact]
     public void Parse_NonZeroVertexPoolReservedWord_SkipsMalformedNode()
     {
-        var meshes = N64RenderBankFile.Parse(BuildSingleVertexBank(poolReserved: 1));
+        var meshes = N64RenderBankFile.Parse(BuildSingleVertexBank(1));
 
         Assert.Empty(meshes);
     }
@@ -16,7 +16,7 @@ public sealed class N64RenderBankFileBoundaryTests
     [Fact]
     public void Parse_ZeroVertexPoolReservedWord_PreservesValidNode()
     {
-        var mesh = Assert.Single(N64RenderBankFile.Parse(BuildSingleVertexBank(poolReserved: 0)));
+        var mesh = Assert.Single(N64RenderBankFile.Parse(BuildSingleVertexBank(0)));
 
         Assert.Single(mesh.Vertices);
         Assert.Empty(mesh.Triangles);

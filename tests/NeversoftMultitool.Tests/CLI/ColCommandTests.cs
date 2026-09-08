@@ -49,10 +49,10 @@ public sealed class ColCommandTests(TestPaths paths)
         Assert.Throws<OperationCanceledException>(() => ColCommand.Execute(
             input,
             output,
-            verbose: true,
-            format: MeshOutputFormat.Glb,
-            blenderHelperPath: null,
-            cancellationToken: new CancellationToken(canceled: true)));
+            true,
+            MeshOutputFormat.Glb,
+            null,
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -69,7 +69,7 @@ public sealed class ColCommandTests(TestPaths paths)
 
         Assert.Equal(0, result);
         var glb = Assert.Single(Directory.EnumerateFiles(output, "*.glb", SearchOption.AllDirectories));
-        Assert.Equal("4214D375.glb", Path.GetFileName(glb), ignoreCase: true);
+        Assert.Equal("4214D375.glb", Path.GetFileName(glb), true);
         Assert.True(new FileInfo(glb).Length > 12);
     }
 
@@ -78,10 +78,10 @@ public sealed class ColCommandTests(TestPaths paths)
         return ColCommand.Execute(
             input,
             output,
-            verbose: true,
-            format: MeshOutputFormat.Glb,
-            blenderHelperPath: null,
-            cancellationToken: TestContext.Current.CancellationToken);
+            true,
+            MeshOutputFormat.Glb,
+            null,
+            TestContext.Current.CancellationToken);
     }
 
     private sealed class TempDirectory : IDisposable
@@ -98,7 +98,7 @@ public sealed class ColCommandTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

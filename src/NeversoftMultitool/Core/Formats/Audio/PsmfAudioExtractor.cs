@@ -47,7 +47,7 @@ public static class PsmfAudioExtractor
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
-        using var stream = new MemoryStream(data, writable: false);
+        using var stream = new MemoryStream(data, false);
         var parsed = TryRead(stream, out var audio, out _, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return parsed ? audio.Metadata : null;
@@ -206,7 +206,7 @@ public static class PsmfAudioExtractor
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(data);
-        using var stream = new MemoryStream(data, writable: false);
+        using var stream = new MemoryStream(data, false);
         return TryWriteOma(stream, outputPath, out probe, out error, cancellationToken);
     }
 
@@ -255,6 +255,7 @@ public static class PsmfAudioExtractor
                 output.Write(audio.FrameBodies.AsSpan(offset, count));
                 offset += count;
             }
+
             cancellationToken.ThrowIfCancellationRequested();
             error = "";
             return true;
@@ -368,7 +369,8 @@ public static class PsmfAudioExtractor
 
             if (atracCandidates.Length != 1)
             {
-                error = $"PSMF contains {atracCandidates.Length} ATRAC3+ streams; multiple-track muxing is not supported";
+                error =
+                    $"PSMF contains {atracCandidates.Length} ATRAC3+ streams; multiple-track muxing is not supported";
                 return false;
             }
 
@@ -489,7 +491,7 @@ public static class PsmfAudioExtractor
             return false;
         }
 
-        var frameSize = ((codecParameters & 0x03FF) * 8) + 16;
+        var frameSize = (codecParameters & 0x03FF) * 8 + 16;
         if (frameSize <= AtracFrameHeaderSize)
         {
             error = "PSMF ATRAC3+ frame size is invalid";
@@ -571,7 +573,7 @@ public static class PsmfAudioExtractor
             return false;
 
         stream.ReadExactly(startCode);
-        if ((startCode[0] << 16 | startCode[1] << 8 | startCode[2]) != StartCodePrefix)
+        if (((startCode[0] << 16) | (startCode[1] << 8) | startCode[2]) != StartCodePrefix)
             return false;
 
         streamId = startCode[3];
@@ -628,17 +630,4 @@ public static class PsmfAudioExtractor
             0,
             []);
     }
-}
-
-public sealed record PsmfAudioProbeResult(
-    bool HasAudio,
-    byte PrivateStreamId,
-    int PacketCount,
-    int FrameCount,
-    int FrameSize,
-    int SampleRate,
-    int Channels,
-    double DurationSeconds)
-{
-    internal static PsmfAudioProbeResult Empty { get; } = new(false, 0, 0, 0, 0, 0, 0, 0);
 }

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Audio;
 
@@ -46,7 +47,7 @@ public sealed class HandheldAudioFormatSupportTests
         Assert.NotNull(result);
         Assert.True(result.Success, result.ErrorMessage);
         Assert.True(File.Exists(output));
-        Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(output)[..4]));
+        Assert.Equal("RIFF", Encoding.ASCII.GetString(File.ReadAllBytes(output)[..4]));
     }
 
     [Fact]
@@ -139,6 +140,9 @@ public sealed class HandheldAudioFormatSupportTests
 
         public string Path => _owned.Path;
 
-        public void Dispose() => _owned.Dispose();
+        public void Dispose()
+        {
+            _owned.Dispose();
+        }
     }
 }

@@ -23,7 +23,7 @@ public static class JamdatArchive
             return true;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or
-                                   UnauthorizedAccessException or ArgumentException)
+                                       UnauthorizedAccessException or ArgumentException)
         {
             return false;
         }
@@ -42,9 +42,15 @@ public static class JamdatArchive
         }
     }
 
-    public static List<ArchiveEntry> GetFileList(string path) => Parse(ReadData(path));
+    public static List<ArchiveEntry> GetFileList(string path)
+    {
+        return Parse(ReadData(path));
+    }
 
-    public static List<ArchiveEntry> GetFileList(byte[] data) => Parse(data);
+    public static List<ArchiveEntry> GetFileList(byte[] data)
+    {
+        return Parse(data);
+    }
 
     /// <summary>Joins and validates every numeric companion before returning any data.</summary>
     public static byte[] ReadData(string path)
@@ -95,6 +101,7 @@ public static class JamdatArchive
                 throw new InvalidDataException("JAMDAT companion changed while reading.");
             stream.ReadExactly(destination);
         }
+
         _ = Parse(data);
         return data;
     }
@@ -103,8 +110,8 @@ public static class JamdatArchive
     {
         var data = ReadData(path);
         if (!Parse(data).Any(candidate => candidate.Offset == entry.Offset &&
-                candidate.Size == entry.Size && candidate.FullName == entry.FullName &&
-                !entry.IsCompressed && entry.CompressedSize == candidate.CompressedSize))
+                                          candidate.Size == entry.Size && candidate.FullName == entry.FullName &&
+                                          !entry.IsCompressed && entry.CompressedSize == candidate.CompressedSize))
             throw new InvalidDataException("The entry does not belong to this JAMDAT bundle.");
         return data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray();
     }
@@ -148,6 +155,7 @@ public static class JamdatArchive
                 (i == 0 && offsets[i] != tableEnd) || (i > 0 && offsets[i] <= offsets[i - 1]))
                 throw new InvalidDataException("Invalid JAMDAT member offset table.");
         }
+
         var entries = new List<ArchiveEntry>(count);
         for (var i = 0; i < count; i++)
             entries.Add(new ArchiveEntry
@@ -185,20 +193,24 @@ public static class JamdatArchive
             if ((part & 1) != 0) continue;
             if ((part & 0x80) != 0) value |= -1 << (7 * (group + 1));
             if (value <= 0 || value > short.MaxValue ||
-                (group > 0 && value < (1 << (7 * group - 1))))
+                (group > 0 && value < 1 << (7 * group - 1)))
                 throw new InvalidDataException("Invalid or noncanonical JAMDAT member count.");
             return value;
         }
+
         throw new InvalidDataException("JAMDAT member count exceeds its signed-short encoding.");
     }
 
-    private static bool IsFirstChunk(string path) =>
-        string.Equals(Path.GetFileName(path), "game.0", StringComparison.OrdinalIgnoreCase);
+    private static bool IsFirstChunk(string path)
+    {
+        return string.Equals(Path.GetFileName(path), "game.0", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool ContainsOnlyDigits(ReadOnlySpan<char> text)
     {
         foreach (var character in text)
-            if (character is < '0' or > '9') return false;
+            if (character is < '0' or > '9')
+                return false;
         return true;
     }
 }

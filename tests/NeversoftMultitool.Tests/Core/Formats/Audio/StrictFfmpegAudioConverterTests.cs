@@ -74,6 +74,7 @@ public sealed class StrictFfmpegAudioConverterTests
         string? stagedInput = null;
         string? stagedOutput = null;
         var calls = 0;
+
         bool Transcode(string input, string output, out string error, CancellationToken token)
         {
             calls++;
@@ -92,11 +93,15 @@ public sealed class StrictFfmpegAudioConverterTests
             if (outcome == "invalid") File.WriteAllBytes(output, [0, 1, 2]);
             return outcome is not ("false" or "cancel-false");
         }
-        AudioConvertResult Convert() => bytes
-            ? StrictFfmpegAudioConverter.ConvertBytes(encoded, ".encoded", "converted", directory.Path,
-                8000, 1, "test", Transcode, cancellation.Token)
-            : StrictFfmpegAudioConverter.ConvertPath(source, "converted", directory.Path,
-                8000, 1, "test", Transcode, cancellation.Token);
+
+        AudioConvertResult Convert()
+        {
+            return bytes
+                ? StrictFfmpegAudioConverter.ConvertBytes(encoded, ".encoded", "converted", directory.Path,
+                    8000, 1, "test", Transcode, cancellation.Token)
+                : StrictFfmpegAudioConverter.ConvertPath(source, "converted", directory.Path,
+                    8000, 1, "test", Transcode, cancellation.Token);
+        }
 
         if (outcome.StartsWith("cancel-", StringComparison.Ordinal))
         {
@@ -109,6 +114,7 @@ public sealed class StrictFfmpegAudioConverterTests
             Assert.Equal(outcome == "success", result.Success);
             Assert.Equal(outcome == "success" ? 1 : 0, result.SamplesWritten);
         }
+
         Assert.Equal(1, calls);
         Assert.NotNull(stagedInput);
         Assert.NotNull(stagedOutput);
@@ -121,6 +127,7 @@ public sealed class StrictFfmpegAudioConverterTests
             Assert.NotEqual(original, File.ReadAllBytes(destination));
         }
         else Assert.Equal(original, File.ReadAllBytes(destination));
+
         Assert.Equal(new[] { destination, source }.Order(StringComparer.Ordinal),
             Directory.GetFiles(directory.Path).Order(StringComparer.Ordinal));
     }
@@ -139,12 +146,14 @@ public sealed class StrictFfmpegAudioConverterTests
         File.WriteAllBytes(destination, encoded);
         var originalFiles = Directory.GetFiles(directory.Path).Order(StringComparer.Ordinal).ToArray();
         var calls = 0;
+
         bool Transcode(string input, string output, out string error, CancellationToken token)
         {
             calls++;
             error = "Must not reach decoder";
             return false;
         }
+
         var result = route == "bytes-copy"
             ? StrictFfmpegAudioConverter.ConvertBytes(encoded, ".bin", "converted", directory.Path,
                 8000, 1, "test", Transcode)
@@ -165,8 +174,11 @@ public sealed class StrictFfmpegAudioConverterTests
         const string input = "input with spaces & $() ' quotes.at3";
         const string output = "output with spaces & $() ' quotes.tmp";
         var info = StrictFfmpegAudioConverter.CreateStartInfo("ffmpeg test.exe", input, output, xerror);
-        var expected = new List<string> { "-y", "-nostdin", "-loglevel", "error", "-i", input,
-            "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", "-f", "wav", output };
+        var expected = new List<string>
+        {
+            "-y", "-nostdin", "-loglevel", "error", "-i", input,
+            "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", "-f", "wav", output
+        };
         if (xerror) expected.Insert(1, "-xerror");
         Assert.Equal(expected, info.ArgumentList);
         Assert.Equal("", info.Arguments);

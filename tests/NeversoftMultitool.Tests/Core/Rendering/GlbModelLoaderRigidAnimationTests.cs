@@ -42,8 +42,8 @@ public sealed class GlbModelLoaderRigidAnimationTests
         var mesh = BuildTriangleMesh();
         var parent = new NodeBuilder("moving_parent");
         var translation = parent.UseTranslation("move");
-        translation.SetPoint(0f, Vector3.Zero, true);
-        translation.SetPoint(1f, new Vector3(10f, 0f, 0f), true);
+        translation.SetPoint(0f, Vector3.Zero);
+        translation.SetPoint(1f, new Vector3(10f, 0f, 0f));
 
         var shear = Matrix4x4.Identity;
         shear.M21 = 0.5f;
@@ -69,8 +69,8 @@ public sealed class GlbModelLoaderRigidAnimationTests
 
         var node = new NodeBuilder("moving_triangle");
         var translation = node.UseTranslation("move");
-        translation.SetPoint(0f, Vector3.Zero, true);
-        translation.SetPoint(1f, new Vector3(10f, 0f, 0f), true);
+        translation.SetPoint(0f, Vector3.Zero);
+        translation.SetPoint(1f, new Vector3(10f, 0f, 0f));
 
         var scene = new SceneBuilder();
         scene.AddRigidMesh(mesh, node);

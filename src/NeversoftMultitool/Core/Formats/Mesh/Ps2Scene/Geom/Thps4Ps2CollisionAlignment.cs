@@ -29,7 +29,7 @@ internal static class Thps4Ps2CollisionAlignment
         matchedRenderObjects = 0;
         cancellationToken.ThrowIfCancellationRequested();
         if (geomData.Length < 20 || collision.Version != 8
-            || renderScene.Leaves.Count == 0 || collision.Objects.Length == 0)
+                                 || renderScene.Leaves.Count == 0 || collision.Objects.Length == 0)
             return false;
 
         var collisionObjects = new Dictionary<uint, ColObject>();
@@ -66,7 +66,7 @@ internal static class Thps4Ps2CollisionAlignment
             var relative = current.Offset;
             var absolute = (long)dataOffset + relative;
             if (relative < 0 || (absolute & 15) != 0
-                || absolute > geomData.Length - NodeSize || !visited.Add(relative))
+                             || absolute > geomData.Length - NodeSize || !visited.Add(relative))
                 return false;
 
             var node = geomData.Slice((int)absolute, NodeSize);
@@ -87,8 +87,8 @@ internal static class Thps4Ps2CollisionAlignment
             if ((flags & Object) != 0)
             {
                 if ((flags & Leaf) != 0 || !renderObjects.Add(checksum)
-                    || !collisionObjects.TryGetValue(checksum, out var obj)
-                    || !BoundsMatch(center, extent, obj.BBoxMin, obj.BBoxMax))
+                                        || !collisionObjects.TryGetValue(checksum, out var obj)
+                                        || !BoundsMatch(center, extent, obj.BBoxMin, obj.BBoxMax))
                     return false;
             }
 
@@ -106,22 +106,26 @@ internal static class Thps4Ps2CollisionAlignment
                     return false;
                 var parsed = renderScene.Leaves[leafIndex++];
                 if (parsed.Checksum != checksum || parsed.Flags != flags
-                    || parsed.GroupChecksum != BinaryPrimitives.ReadUInt32LittleEndian(node[44..])
-                    || parsed.Colour != BinaryPrimitives.ReadUInt32LittleEndian(node[60..])
-                    || parsed.TextureChecksum != BinaryPrimitives.ReadUInt32LittleEndian(node[68..])
-                    || parsed.BoundingSphere != new Vector4(center, radius)
-                    || parsed.Vertices.Length == 0)
+                                                || parsed.GroupChecksum !=
+                                                BinaryPrimitives.ReadUInt32LittleEndian(node[44..])
+                                                || parsed.Colour != BinaryPrimitives.ReadUInt32LittleEndian(node[60..])
+                                                || parsed.TextureChecksum !=
+                                                BinaryPrimitives.ReadUInt32LittleEndian(node[68..])
+                                                || parsed.BoundingSphere != new Vector4(center, radius)
+                                                || parsed.Vertices.Length == 0)
                     return false;
                 foreach (var vertex in parsed.Vertices)
                 {
                     if (!IsFinite(vertex.Position))
                         return false;
                 }
+
                 if (!positionsByObject.TryGetValue(owner.Value, out var positions))
                 {
                     positions = [];
                     positionsByObject.Add(owner.Value, positions);
                 }
+
                 positions.AddRange(parsed.Vertices.Select(static vertex => vertex.Position));
             }
 
@@ -135,7 +139,8 @@ internal static class Thps4Ps2CollisionAlignment
         }
 
         if (leafIndex != renderScene.Leaves.Count || renderObjects.Count == 0
-            || !HasCoordinateAnchor(positionsByObject, collisionObjects, cancellationToken))
+                                                  || !HasCoordinateAnchor(positionsByObject, collisionObjects,
+                                                      cancellationToken))
             return false;
         matchedRenderObjects = renderObjects.Count;
         return true;
@@ -168,8 +173,10 @@ internal static class Thps4Ps2CollisionAlignment
                     points = [];
                     grid.Add(cell, points);
                 }
+
                 points.Add(position);
             }
+
             var matches = new Dictionary<int, Vector3?>();
             foreach (var face in collision.Faces)
             {
@@ -190,6 +197,7 @@ internal static class Thps4Ps2CollisionAlignment
                     && !ModelDocumentGeometryAdapter.IsDegenerate(ra, rb, rc))
                     return true;
             }
+
             continue;
 
             Vector3? Match(int index)
@@ -217,11 +225,49 @@ internal static class Thps4Ps2CollisionAlignment
                         closest = candidate;
                     }
                 }
+
                 matches.Add(index, closest);
                 return closest;
             }
         }
+
         return false;
+    }
+
+    private static bool BoundsMatch(Vector3 center, Vector3 extent, Vector3 min, Vector3 max)
+    {
+        return CoordinateMatches(center.X, extent.X, min.X, false)
+               && CoordinateMatches(center.Y, extent.Y, min.Y, false)
+               && CoordinateMatches(center.Z, extent.Z, min.Z, false)
+               && CoordinateMatches(center.X, extent.X, max.X, true)
+               && CoordinateMatches(center.Y, extent.Y, max.Y, true)
+               && CoordinateMatches(center.Z, extent.Z, max.Z, true);
+    }
+
+    private static bool CoordinateMatches(float center, float extent, float actual, bool upper)
+    {
+        // GEOM stores center and half-extent; COL stores min/max. Reconstructing
+        // a bound incurs float rounding. The whole 15-payload comparison requires
+        // at most one float ULP at the largest participating magnitude (including
+        // cancellation near zero), not a world-size-independent epsilon.
+        var expected = upper ? center + extent : center - extent;
+        var scale = MathF.Max(MathF.Max(MathF.Abs(center), extent), MathF.Abs(actual));
+        var ulp = MathF.BitIncrement(scale) - scale;
+        return float.IsFinite(expected) && float.IsFinite(ulp)
+                                        && Math.Abs((double)actual - expected) <= ulp;
+    }
+
+    private static Vector3 ReadVector(ReadOnlySpan<byte> bytes)
+    {
+        return new Vector3(
+            BinaryPrimitives.ReadSingleLittleEndian(bytes),
+            BinaryPrimitives.ReadSingleLittleEndian(bytes[4..]),
+            BinaryPrimitives.ReadSingleLittleEndian(bytes[8..]));
+    }
+
+    private static bool IsFinite(Vector3 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
     }
 
     private readonly record struct VertexCell(int X, int Y, int Z)
@@ -238,37 +284,10 @@ internal static class Thps4Ps2CollisionAlignment
             cell = new VertexCell((int)x, (int)y, (int)z);
             return true;
 
-            static bool InRange(double value) =>
-                double.IsFinite(value) && value >= int.MinValue + 1d && value <= int.MaxValue - 1d;
+            static bool InRange(double value)
+            {
+                return double.IsFinite(value) && value >= int.MinValue + 1d && value <= int.MaxValue - 1d;
+            }
         }
     }
-
-    private static bool BoundsMatch(Vector3 center, Vector3 extent, Vector3 min, Vector3 max) =>
-        CoordinateMatches(center.X, extent.X, min.X, false)
-        && CoordinateMatches(center.Y, extent.Y, min.Y, false)
-        && CoordinateMatches(center.Z, extent.Z, min.Z, false)
-        && CoordinateMatches(center.X, extent.X, max.X, true)
-        && CoordinateMatches(center.Y, extent.Y, max.Y, true)
-        && CoordinateMatches(center.Z, extent.Z, max.Z, true);
-
-    private static bool CoordinateMatches(float center, float extent, float actual, bool upper)
-    {
-        // GEOM stores center and half-extent; COL stores min/max. Reconstructing
-        // a bound incurs float rounding. The whole 15-payload comparison requires
-        // at most one float ULP at the largest participating magnitude (including
-        // cancellation near zero), not a world-size-independent epsilon.
-        var expected = upper ? center + extent : center - extent;
-        var scale = MathF.Max(MathF.Max(MathF.Abs(center), extent), MathF.Abs(actual));
-        var ulp = MathF.BitIncrement(scale) - scale;
-        return float.IsFinite(expected) && float.IsFinite(ulp)
-               && Math.Abs((double)actual - expected) <= ulp;
-    }
-
-    private static Vector3 ReadVector(ReadOnlySpan<byte> bytes) => new(
-        BinaryPrimitives.ReadSingleLittleEndian(bytes),
-        BinaryPrimitives.ReadSingleLittleEndian(bytes[4..]),
-        BinaryPrimitives.ReadSingleLittleEndian(bytes[8..]));
-
-    private static bool IsFinite(Vector3 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 }

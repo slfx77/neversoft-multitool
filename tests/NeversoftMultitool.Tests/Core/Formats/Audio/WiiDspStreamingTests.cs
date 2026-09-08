@@ -40,7 +40,7 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
     public void WriteWave_ConsumesCurrentInputPositionAndAppendsAtCurrentDestinationPosition()
     {
         var encoded = WiiDspStreamingFixture.BuildTransitions(out var expectedPcm);
-        using var input = new MemoryStream([0xA1, 0xB2, 0xC3, .. encoded], writable: false);
+        using var input = new MemoryStream([0xA1, 0xB2, 0xC3, .. encoded], false);
         input.Position = 3;
         using var output = new MemoryStream();
         output.Write([0x12, 0x34]);
@@ -137,6 +137,7 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
             case 3: BinaryPrimitives.WriteUInt32BigEndian(encoded.AsSpan(8), 0); break;
             default: encoded[0x0F] = 1; break;
         }
+
         using var input = new WiiDspObservedInput(encoded, 3);
         using var output = new MemoryStream();
 
@@ -177,7 +178,7 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
     {
         using var cancellation = new CancellationTokenSource();
         using var input = new WiiDspObservedInput(WiiDspStreamingFixture.BuildRepeated(10000), 8,
-            afterRead: () =>
+            () =>
             {
                 cancellation.Cancel();
                 if (throwIo) throw new IOException("read canceled while device failed");
@@ -201,7 +202,7 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         using var cancellation = new CancellationTokenSource();
         var reads = 0;
         using var input = new WiiDspObservedInput(WiiDspStreamingFixture.BuildRepeated(10000), 8,
-            afterRead: () =>
+            () =>
             {
                 // Twelve short reads complete the96-byte header; read20 is
                 // inside the first encoded block, not header validation or EOF.
@@ -256,7 +257,7 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
             WiiDspAudio.WriteWave(warmOutput, warmInput);
 
         const int sampleCount = 4_000_003;
-        using var input = new WiiDspVirtualInput(sampleCount, maximumRead: 7777);
+        using var input = new WiiDspVirtualInput(sampleCount, 7777);
         using var output = new WiiDspObservedOutput(assertUnitPcm: true);
         var allocationStart = GC.GetAllocatedBytesForCurrentThread();
 
@@ -264,8 +265,8 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
 
         var allocation = GC.GetAllocatedBytesForCurrentThread() - allocationStart;
         outputLog.WriteLine($"DSP virtual streaming: samples={sampleCount}, allocatedBytes={allocation}, " +
-            $"encodedBytes={input.BytesRead}, wavBytes={output.BytesWritten}, " +
-            $"maximumReadRequest={input.MaximumRequestedRead}, maximumWrite={output.MaximumWrite}");
+                            $"encodedBytes={input.BytesRead}, wavBytes={output.BytesWritten}, " +
+                            $"maximumReadRequest={input.MaximumRequestedRead}, maximumWrite={output.MaximumWrite}");
         Assert.Equal(sampleCount, probe.SampleCount);
         Assert.Equal(44L + sampleCount * 2L, output.BytesWritten);
         Assert.Equal(input.EncodedLength, input.BytesRead);
@@ -287,7 +288,7 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         var error = Record.Exception(() => WiiDspAudio.WriteWave(output, input));
         var allocation = GC.GetAllocatedBytesForCurrentThread() - allocationStart;
         outputLog.WriteLine($"DSP RIFF overflow: samples={sampleCount}, allocatedBytes={allocation}, " +
-            $"inputBytesRead={input.BytesRead}, outputBytesWritten={output.BytesWritten}");
+                            $"inputBytesRead={input.BytesRead}, outputBytesWritten={output.BytesWritten}");
 
         Assert.NotNull(error);
         Assert.True(error is InvalidDataException or ArgumentOutOfRangeException, error.ToString());
@@ -343,8 +344,11 @@ internal static class WiiDspStreamingFixture
         data[0x70] = 0x30;
         data[0x72] = 0x17;
         data.AsSpan(0x73, 5).Fill(0x77); // Nonzero padding must not become PCM.
-        expectedPcm = [21, 11, 22, 12, 23, 13, 24, 14, 25, 15, 26, 16, 27, 17,
-            15, 13, 11, 9, 7, 5, 3, 1, -1, -3, -5, -7, -9, -11, -8, -10, -7];
+        expectedPcm =
+        [
+            21, 11, 22, 12, 23, 13, 24, 14, 25, 15, 26, 16, 27, 17,
+            15, 13, 11, 9, 7, 5, 3, 1, -1, -3, -5, -7, -9, -11, -8, -10, -7
+        ];
         return data;
     }
 
@@ -376,7 +380,22 @@ internal sealed class WiiDspObservedInput(byte[] bytes, int maximumRead = int.Ma
     public int BytesRead { get; private set; }
     public int EndOfStreamReads { get; private set; }
     public bool IsDisposed { get; private set; }
-    public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+    public override bool CanRead => !IsDisposed;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        return Read(buffer.AsSpan(offset, count));
+    }
+
     public override int Read(Span<byte> buffer)
     {
         ReadCalls++;
@@ -387,19 +406,36 @@ internal sealed class WiiDspObservedInput(byte[] bytes, int maximumRead = int.Ma
         afterRead?.Invoke();
         return count;
     }
-    protected override void Dispose(bool disposing) { IsDisposed = true; base.Dispose(disposing); }
-    public override bool CanRead => !IsDisposed;
-    public override bool CanSeek => false;
-    public override bool CanWrite => false;
-    public override long Length => throw new NotSupportedException();
-    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-    public override void Flush() { }
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-    public override void SetLength(long value) => throw new NotSupportedException();
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        IsDisposed = true;
+        base.Dispose(disposing);
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override void SetLength(long value)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override void Write(byte[] buffer, int offset, int count)
+    {
+        throw new NotSupportedException();
+    }
 }
 
-internal sealed class WiiDspVirtualInput(int sampleCount, int maximumRead = int.MaxValue,
+internal sealed class WiiDspVirtualInput(
+    int sampleCount,
+    int maximumRead = int.MaxValue,
     bool forbidPayloadReads = false) : Stream
 {
     private readonly byte[] _header = WiiDspStreamingFixture.Header(sampleCount);
@@ -407,13 +443,33 @@ internal sealed class WiiDspVirtualInput(int sampleCount, int maximumRead = int.
     public long BytesRead { get; private set; }
     public int MaximumRequestedRead { get; private set; }
     public int EndOfStreamReads { get; private set; }
-    public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        return Read(buffer.AsSpan(offset, count));
+    }
+
     public override int Read(Span<byte> buffer)
     {
         MaximumRequestedRead = Math.Max(MaximumRequestedRead, buffer.Length);
         var remaining = BytesRead < _header.Length ? _header.Length - BytesRead : EncodedLength - BytesRead;
         var count = (int)Math.Min(buffer.Length, Math.Min(maximumRead, remaining));
-        if (count == 0) { if (buffer.Length > 0) EndOfStreamReads++; return 0; }
+        if (count == 0)
+        {
+            if (buffer.Length > 0) EndOfStreamReads++;
+            return 0;
+        }
+
         if (BytesRead < _header.Length) _header.AsSpan((int)BytesRead, count).CopyTo(buffer);
         else
         {
@@ -422,28 +478,56 @@ internal sealed class WiiDspVirtualInput(int sampleCount, int maximumRead = int.
             var firstHeader = (int)((8 - (BytesRead - _header.Length) % 8) % 8);
             for (var index = firstHeader; index < count; index += 8) buffer[index] = 0;
         }
+
         BytesRead += count;
         return count;
     }
-    public override bool CanRead => true;
-    public override bool CanSeek => false;
-    public override bool CanWrite => false;
-    public override long Length => throw new NotSupportedException();
-    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-    public override void Flush() { }
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-    public override void SetLength(long value) => throw new NotSupportedException();
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override void SetLength(long value)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override void Write(byte[] buffer, int offset, int count)
+    {
+        throw new NotSupportedException();
+    }
 }
 
-internal sealed class WiiDspObservedOutput(Stream? forward = null, Action? afterPcmWrite = null,
+internal sealed class WiiDspObservedOutput(
+    Stream? forward = null,
+    Action? afterPcmWrite = null,
     bool assertUnitPcm = false) : Stream
 {
     public long BytesWritten { get; private set; }
     public int MaximumWrite { get; private set; }
     public int PcmWrites { get; private set; }
     public bool IsDisposed { get; private set; }
-    public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+    public override bool CanRead => false;
+    public override bool CanSeek => false;
+    public override bool CanWrite => !IsDisposed;
+    public override long Length => BytesWritten;
+
+    public override long Position
+    {
+        get => BytesWritten;
+        set => throw new NotSupportedException();
+    }
+
+    public override void Write(byte[] buffer, int offset, int count)
+    {
+        Write(buffer.AsSpan(offset, count));
+    }
+
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         MaximumWrite = Math.Max(MaximumWrite, buffer.Length);
@@ -461,18 +545,39 @@ internal sealed class WiiDspObservedOutput(Stream? forward = null, Action? after
                     throw new InvalidDataException($"Unexpected synthetic PCM byte at {logicalOffset}");
             }
         }
+
         forward?.Write(buffer);
         BytesWritten += buffer.Length;
-        if (pcm.Length > 0) { PcmWrites++; afterPcmWrite?.Invoke(); }
+        if (pcm.Length > 0)
+        {
+            PcmWrites++;
+            afterPcmWrite?.Invoke();
+        }
     }
-    protected override void Dispose(bool disposing) { IsDisposed = true; base.Dispose(disposing); }
-    public override bool CanRead => false;
-    public override bool CanSeek => false;
-    public override bool CanWrite => !IsDisposed;
-    public override long Length => BytesWritten;
-    public override long Position { get => BytesWritten; set => throw new NotSupportedException(); }
-    public override void Flush() => forward?.Flush();
-    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-    public override void SetLength(long value) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        IsDisposed = true;
+        base.Dispose(disposing);
+    }
+
+    public override void Flush()
+    {
+        forward?.Flush();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override void SetLength(long value)
+    {
+        throw new NotSupportedException();
+    }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Video;
@@ -69,7 +70,7 @@ public sealed class SfdConverterRunnerTests
         var command = fixture.StalledTreeCommand();
         var conversion = SfdConverter.RunFfmpegAsync(command.Executable, command.Arguments,
             fixture.OutputPath, 0, null, cancellation.Token,
-            stdin ? new byte[4 * 1024 * 1024] : null, shutdownTimeout: TimeSpan.FromSeconds(1));
+            stdin ? new byte[4 * 1024 * 1024] : null, TimeSpan.FromSeconds(1));
         try
         {
             await fixture.WaitForRecordedProcesses();
@@ -84,7 +85,7 @@ public sealed class SfdConverterRunnerTests
             Assert.False(result.Success);
             Assert.Equal("Cancelled", result.ErrorMessage);
             Assert.Null(result.OutputPath);
-            fixture.AssertRecordedProcessesExited(expectedCount: 2);
+            fixture.AssertRecordedProcessesExited(2);
             fixture.AssertOutputUntouched();
         }
         finally
@@ -116,7 +117,7 @@ public sealed class SfdConverterRunnerTests
     {
         using var fixture = new RunnerProcessFixture();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var command = fixture.StalledTreeCommand(closeStderrAfterRelease: true);
+        var command = fixture.StalledTreeCommand(true);
         // Observe the pipe directly, independently of RunFfmpegAsync. A shim
         // that only closes one of several inherited write handles never emits
         // EOF and cannot exercise the runner's completion-grace contract.
@@ -153,12 +154,13 @@ public sealed class SfdConverterRunnerTests
         finally
         {
             cancellation.Cancel();
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (!process.HasExited) process.Kill(true);
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2));
             await ObserveCleanup(input);
             await ObserveCleanup(stderr);
         }
-        fixture.AssertRecordedProcessesExited(expectedCount: 2);
+
+        fixture.AssertRecordedProcessesExited(2);
     }
 
     [Fact]
@@ -166,12 +168,12 @@ public sealed class SfdConverterRunnerTests
     {
         using var fixture = new RunnerProcessFixture();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var command = fixture.StalledTreeCommand(closeStderrAfterRelease: true);
+        var command = fixture.StalledTreeCommand(true);
         // Input also remains blocked: EOF must put a bound on all owned I/O
         // and process exit, not only the already-completed diagnostic stream.
         var conversion = SfdConverter.RunFfmpegAsync(command.Executable, command.Arguments,
             fixture.OutputPath, 0, null, cancellation.Token, new byte[4 * 1024 * 1024],
-            shutdownTimeout: TimeSpan.FromSeconds(1));
+            TimeSpan.FromSeconds(1));
         try
         {
             await fixture.WaitForRecordedProcesses();
@@ -183,7 +185,7 @@ public sealed class SfdConverterRunnerTests
             Assert.False(result.Success);
             Assert.Contains("timed out", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
             Assert.InRange(timer.Elapsed.TotalSeconds, 0.8, 6);
-            fixture.AssertRecordedProcessesExited(expectedCount: 2);
+            fixture.AssertRecordedProcessesExited(2);
             fixture.AssertOutputUntouched();
         }
         finally
@@ -231,7 +233,7 @@ public sealed class SfdConverterRunnerTests
             var result = await conversion.WaitAsync(TimeSpan.FromSeconds(6), TestContext.Current.CancellationToken);
             Assert.False(result.Success);
             Assert.Equal(message, result.ErrorMessage);
-            fixture.AssertRecordedProcessesExited(expectedCount: 2);
+            fixture.AssertRecordedProcessesExited(2);
             fixture.AssertOutputUntouched();
         }
         finally
@@ -279,7 +281,7 @@ public sealed class SfdConverterRunnerTests
             fixture.AssertOutputUntouched();
             Assert.False(File.Exists(stage));
             Assert.Equal(new[] { fixture.OutputPath }, Directory.GetFiles(fixture.OutputDirectory));
-            fixture.AssertRecordedProcessesExited(expectedCount: 2);
+            fixture.AssertRecordedProcessesExited(2);
         }
         finally
         {
@@ -299,15 +301,34 @@ public sealed class SfdConverterRunnerTests
 
     private static async Task ObserveCleanup(Task conversion)
     {
-        try { await conversion.WaitAsync(TimeSpan.FromSeconds(6)); }
-        catch { /* Preserve the test failure; fixture disposal is final best-effort process cleanup. */ }
+        try
+        {
+            await conversion.WaitAsync(TimeSpan.FromSeconds(6));
+        }
+        catch
+        {
+            /* Preserve the test failure; fixture disposal is final best-effort process cleanup. */
+        }
+    }
+
+    private static string PowerShellQuote(string value)
+    {
+        return value.Replace("'", "''", StringComparison.Ordinal);
+    }
+
+    private static string ShellQuote(string value)
+    {
+        return value.Replace("'", "'\"'\"'", StringComparison.Ordinal);
     }
 
     // Progress<T> posts callbacks asynchronously and would not test the runner's
     // handling of an exception raised inside its owned stderr-drain task.
     private sealed class InlineProgress(Action<double> report) : IProgress<double>
     {
-        public void Report(double value) => report(value);
+        public void Report(double value)
+        {
+            report(value);
+        }
     }
 
     private sealed class RunnerProcessFixture : IDisposable
@@ -318,9 +339,10 @@ public sealed class SfdConverterRunnerTests
             (byte)'i', (byte)'s', (byte)'o', (byte)'m', 0, 0, 0, 0,
             (byte)'i', (byte)'s', (byte)'o', (byte)'m', (byte)'m', (byte)'p', (byte)'4', (byte)'2'
         ];
+
         private readonly string _directory;
-        private readonly string _shell;
         private readonly string _releasePath;
+        private readonly string _shell;
 
         internal RunnerProcessFixture()
         {
@@ -350,15 +372,37 @@ public sealed class SfdConverterRunnerTests
         internal string ProcessIdsPath { get; }
         internal string ByteCountPath { get; }
 
-        internal (string Executable, string Arguments) Command(string windows, string unix) => EncodeCommand(
-            PublishWindowsProcessIds("$PID.ToString()") + windows,
-            PublishUnixProcessIds("printf '%s' $$") + unix);
+        public void Dispose()
+        {
+            foreach (var id in ReadProcessIds())
+            {
+                try
+                {
+                    using var process = Process.GetProcessById(id);
+                    if (!process.HasExited) process.Kill(true);
+                    process.WaitForExit(1000);
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
+                                               or Win32Exception)
+                {
+                }
+            }
+
+            Directory.Delete(_directory, true);
+        }
+
+        internal (string Executable, string Arguments) Command(string windows, string unix)
+        {
+            return EncodeCommand(
+                PublishWindowsProcessIds("$PID.ToString()") + windows,
+                PublishUnixProcessIds("printf '%s' $$") + unix);
+        }
 
         internal (string Executable, string Arguments) StalledTreeCommand(
             bool closeStderrAfterRelease = false, bool progressAfterRelease = false)
         {
             var childArguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
-                Convert.ToBase64String(Encoding.Unicode.GetBytes("[Threading.Thread]::Sleep(60000)"));
+                                 Convert.ToBase64String(Encoding.Unicode.GetBytes("[Threading.Thread]::Sleep(60000)"));
             var windows = closeStderrAfterRelease
                 ? "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; " +
                   "public static class RunnerPipe { [DllImport(\"kernel32.dll\")] " +
@@ -375,54 +419,64 @@ public sealed class SfdConverterRunnerTests
                   "{ throw 'Could not remove stderr handle inheritance' }; "
                 : "";
             windows += "$childInfo = New-Object Diagnostics.ProcessStartInfo; " +
-                $"$childInfo.FileName = '{PowerShellQuote(_shell)}'; " +
-                $"$childInfo.Arguments = '{childArguments}'; " +
-                "$childInfo.UseShellExecute = $false; $childInfo.CreateNoWindow = $true; " +
-                // The child must not retain our diagnostic pipe in the EOF
-                // test. Its private stderr is quiet and needs no draining.
-                "$childInfo.RedirectStandardError = $true; " +
-                "$childProcess = [Diagnostics.Process]::Start($childInfo); " +
-                PublishWindowsProcessIds("($PID.ToString() + ',' + $childProcess.Id)");
+                       $"$childInfo.FileName = '{PowerShellQuote(_shell)}'; " +
+                       $"$childInfo.Arguments = '{childArguments}'; " +
+                       "$childInfo.UseShellExecute = $false; $childInfo.CreateNoWindow = $true; " +
+                       // The child must not retain our diagnostic pipe in the EOF
+                       // test. Its private stderr is quiet and needs no draining.
+                       "$childInfo.RedirectStandardError = $true; " +
+                       "$childProcess = [Diagnostics.Process]::Start($childInfo); " +
+                       PublishWindowsProcessIds("($PID.ToString() + ',' + $childProcess.Id)");
             var unix = "sleep 60 2>/dev/null & child=$!; " + PublishUnixProcessIds("printf '%s,%s' $$ $child");
             if (closeStderrAfterRelease || progressAfterRelease)
             {
                 windows += $"while (-not [IO.File]::Exists('{PowerShellQuote(_releasePath)}')) " +
-                    "{ [Threading.Thread]::Sleep(25) }; ";
+                           "{ [Threading.Thread]::Sleep(25) }; ";
                 unix += $"while test ! -f '{ShellQuote(_releasePath)}'; do sleep 0.025; done; ";
             }
+
             if (closeStderrAfterRelease)
             {
                 // Console stream disposal need not close its non-owning OS
                 // handle. Close the actual inherited pipe to guarantee EOF
                 // while this root and its separately redirected child live.
                 windows += "[Console]::Error.Flush(); " +
-                    "if (-not [RunnerPipe]::CloseHandle([RunnerPipe]::GetStdHandle(-12))) { exit 29 }; ";
+                           "if (-not [RunnerPipe]::CloseHandle([RunnerPipe]::GetStdHandle(-12))) { exit 29 }; ";
                 unix += "exec 2>&-; ";
             }
+
             if (progressAfterRelease)
             {
                 windows += "[Console]::Error.WriteLine('time=00:00:01.00'); [Console]::Error.Flush(); ";
                 unix += "printf '%s\\n' 'time=00:00:01.00' >&2; ";
             }
+
             return EncodeCommand(windows + "[Threading.Thread]::Sleep(60000);", unix + "wait");
         }
 
         // An atomically published complete PID list is readiness, never an
         // empty file that happened to become visible before its write finished.
-        private string PublishWindowsProcessIds(string expression) =>
-            $"[IO.File]::WriteAllText('{PowerShellQuote(ProcessIdsPath)}.pending', {expression}); " +
-            $"[IO.File]::Move('{PowerShellQuote(ProcessIdsPath)}.pending', '{PowerShellQuote(ProcessIdsPath)}'); ";
+        private string PublishWindowsProcessIds(string expression)
+        {
+            return $"[IO.File]::WriteAllText('{PowerShellQuote(ProcessIdsPath)}.pending', {expression}); " +
+                   $"[IO.File]::Move('{PowerShellQuote(ProcessIdsPath)}.pending', '{PowerShellQuote(ProcessIdsPath)}'); ";
+        }
 
-        private string PublishUnixProcessIds(string command) =>
-            $"{command} > '{ShellQuote(ProcessIdsPath)}.pending'; " +
-            $"mv '{ShellQuote(ProcessIdsPath)}.pending' '{ShellQuote(ProcessIdsPath)}'; ";
+        private string PublishUnixProcessIds(string command)
+        {
+            return $"{command} > '{ShellQuote(ProcessIdsPath)}.pending'; " +
+                   $"mv '{ShellQuote(ProcessIdsPath)}.pending' '{ShellQuote(ProcessIdsPath)}'; ";
+        }
 
-        private (string Executable, string Arguments) EncodeCommand(string windows, string unix) =>
-            OperatingSystem.IsWindows()
+        private (string Executable, string Arguments) EncodeCommand(string windows, string unix)
+        {
+            return OperatingSystem.IsWindows()
                 ? (_shell, "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
-                    Convert.ToBase64String(Encoding.Unicode.GetBytes("$ErrorActionPreference = 'Stop'; " + windows)))
+                           Convert.ToBase64String(
+                               Encoding.Unicode.GetBytes("$ErrorActionPreference = 'Stop'; " + windows)))
                 : (_shell, "-c \"" + unix.Replace("\\", "\\\\", StringComparison.Ordinal)
                     .Replace("\"", "\\\"", StringComparison.Ordinal) + "\"");
+        }
 
         internal async Task WaitForRecordedProcesses()
         {
@@ -435,9 +489,15 @@ public sealed class SfdConverterRunnerTests
             Assert.Equal(2, ReadProcessIds().Length);
         }
 
-        internal void Release() => File.WriteAllText(_releasePath, "continue");
+        internal void Release()
+        {
+            File.WriteAllText(_releasePath, "continue");
+        }
 
-        internal void AssertOutputUntouched() => Assert.Equal(ExistingOutput, File.ReadAllBytes(OutputPath));
+        internal void AssertOutputUntouched()
+        {
+            Assert.Equal(ExistingOutput, File.ReadAllBytes(OutputPath));
+        }
 
         internal void AssertRecordedProcessesAlive()
         {
@@ -461,32 +521,19 @@ public sealed class SfdConverterRunnerTests
                     using var process = Process.GetProcessById(id);
                     Assert.True(process.WaitForExit(1000), $"Conversion-owned process {id} survived completion");
                 }
-                catch (ArgumentException) { /* Already reaped by the OS. */ }
+                catch (ArgumentException)
+                {
+                    /* Already reaped by the OS. */
+                }
             }
         }
 
-        private int[] ReadProcessIds() => File.Exists(ProcessIdsPath)
-            ? File.ReadAllText(ProcessIdsPath).Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(int.Parse).ToArray()
-            : [];
-
-        public void Dispose()
+        private int[] ReadProcessIds()
         {
-            foreach (var id in ReadProcessIds())
-            {
-                try
-                {
-                    using var process = Process.GetProcessById(id);
-                    if (!process.HasExited) process.Kill(entireProcessTree: true);
-                    process.WaitForExit(1000);
-                }
-                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
-                                           or System.ComponentModel.Win32Exception) { }
-            }
-            Directory.Delete(_directory, recursive: true);
+            return File.Exists(ProcessIdsPath)
+                ? File.ReadAllText(ProcessIdsPath).Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(int.Parse).ToArray()
+                : [];
         }
     }
-
-    private static string PowerShellQuote(string value) => value.Replace("'", "''", StringComparison.Ordinal);
-    private static string ShellQuote(string value) => value.Replace("'", "'\"'\"'", StringComparison.Ordinal);
 }

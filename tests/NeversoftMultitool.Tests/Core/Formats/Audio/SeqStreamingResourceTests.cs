@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
@@ -60,7 +61,8 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
         using var destination = new ObservedStream();
         var song = SilentSong(0);
         var bank = EmptyPlayableBank();
-        Assert.Throws<OperationCanceledException>(() => SeqSynthesizer.WriteWave(destination, song, bank, cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            SeqSynthesizer.WriteWave(destination, song, bank, cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => SeqSynthesizer.Render(song, bank, cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => bank.GetPcm(1, cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => VabProgramSet.DecodeWithLoop(new byte[16], cancellation.Token));
@@ -114,7 +116,7 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
         {
             Assert.Equal(root, Path.GetDirectoryName(Path.GetFullPath(scratch)));
             Assert.StartsWith("seq-stream-publication-", Path.GetFileName(scratch));
-            Directory.Delete(scratch, recursive: true);
+            Directory.Delete(scratch, true);
         }
     }
 
@@ -150,8 +152,13 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
             cancellation.Cancel();
             release.Set();
             // Join the exact owned, short-fixture task before disposing its resources.
-            try { await render; }
-            catch (OperationCanceledException) { }
+            try
+            {
+                await render;
+            }
+            catch (OperationCanceledException)
+            {
+            }
         }
     }
 
@@ -179,7 +186,8 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
         const int expectedFrames = 46_369_078;
         Assert.Equal(expectedFrames, frames);
         Assert.Equal(44L + expectedFrames * 4L, destination.Length);
-        Assert.Equal((uint)(expectedFrames * 4L), BinaryPrimitives.ReadUInt32LittleEndian(destination.Header.AsSpan(40)));
+        Assert.Equal((uint)(expectedFrames * 4L),
+            BinaryPrimitives.ReadUInt32LittleEndian(destination.Header.AsSpan(40)));
         Assert.InRange(bytesAllocated, 0, 64 * 1024 * 1024L);
         Assert.InRange(destination.MaximumWrite, 1, 8192 * 4);
         Assert.True(destination.PcmWrites > 5000);
@@ -193,12 +201,15 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
             $"{destination.PcmWrites} PCM writes, SHA256 {destination.CompleteHash()}");
     }
 
-    private static SeqFile SilentSong(long endTick) => new()
+    private static SeqFile SilentSong(long endTick)
     {
-        Resolution = 480, InitialTempoMicroseconds = 500_000,
-        TimeSignatureNumerator = 4, TimeSignatureDenominatorPower = 2,
-        Events = [new SeqEvent(endTick, SeqEventType.EndOfTrack, 0, 0, 0)]
-    };
+        return new SeqFile
+        {
+            Resolution = 480, InitialTempoMicroseconds = 500_000,
+            TimeSignatureNumerator = 4, TimeSignatureDenominatorPower = 2,
+            Events = [new SeqEvent(endTick, SeqEventType.EndOfTrack, 0, 0, 0)]
+        };
+    }
 
     private static VabProgramSet EmptyPlayableBank()
     {
@@ -218,10 +229,13 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
     }
 
     private sealed class GatedEvents(
-        IReadOnlyList<SeqEvent> events, ManualResetEventSlim entered, ManualResetEventSlim release)
+        IReadOnlyList<SeqEvent> events,
+        ManualResetEventSlim entered,
+        ManualResetEventSlim release)
         : IReadOnlyList<SeqEvent>
     {
         public int Count => events.Count;
+
         public SeqEvent this[int index]
         {
             get
@@ -232,12 +246,22 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
                 return events[index];
             }
         }
-        public IEnumerator<SeqEvent> GetEnumerator() => events.GetEnumerator();
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public IEnumerator<SeqEvent> GetEnumerator()
+        {
+            return events.GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
     }
 
     private sealed class ObservedStream(
-        CancellationTokenSource? cancelOnPcm = null, Stream? forward = null, Action? afterPcm = null) : Stream
+        CancellationTokenSource? cancelOnPcm = null,
+        Stream? forward = null,
+        Action? afterPcm = null) : Stream
     {
         private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         private long _length;
@@ -249,8 +273,18 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
         public override bool CanSeek => false;
         public override bool CanWrite => true;
         public override long Length => _length;
-        public override long Position { get => _length; set => throw new NotSupportedException(); }
-        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override long Position
+        {
+            get => _length;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            Write(buffer.AsSpan(offset, count));
+        }
+
         public override void Write(ReadOnlySpan<byte> buffer)
         {
             forward?.Write(buffer);
@@ -271,11 +305,31 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
                 afterPcm?.Invoke();
             }
         }
-        public string CompleteHash() => Convert.ToHexString(_hash.GetHashAndReset());
-        public override void Flush() { }
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public string CompleteHash()
+        {
+            return Convert.ToHexString(_hash.GetHashAndReset());
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void SetLength(long value)
+        {
+            throw new NotSupportedException();
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing) _hash.Dispose();

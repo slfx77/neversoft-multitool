@@ -10,7 +10,11 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
 {
     private const string Build =
         "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
+
     private const string SceneSuffix = ".geom.ps2";
+
+    private const string LevelsManifestName = "levels.qb";
+    private const string MenuManifestName = "gamemenu_levelselect.qb";
 
     private static readonly string[] ShippingLevels =
     [
@@ -65,7 +69,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(root))
-                Directory.Delete(root, recursive: true);
+                Directory.Delete(root, true);
         }
     }
 
@@ -84,7 +88,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
             entry.Kind == Thug2Ps2LevelManifest.MenuEntryKind.Dynamic);
 
         Assert.False(Thug2Ps2LevelManifest.TryParseMenu(
-            BuildMenu(duplicateShippingLoader: true),
+            BuildMenu(true),
             out entries,
             TestContext.Current.CancellationToken));
         Assert.Empty(entries);
@@ -175,7 +179,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
         Assert.Equal(
             "load_sk5ed_gameplay",
             Assert.Single(menuEntries, static entry =>
-                entry.Kind == Thug2Ps2LevelManifest.MenuEntryKind.Dynamic)
+                    entry.Kind == Thug2Ps2LevelManifest.MenuEntryKind.Dynamic)
                 .LoadScriptName);
 
         Assert.True(Thug2Ps2LevelManifest.TryBuildEntries(
@@ -187,9 +191,9 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
         Assert.Equal(ShippingLevels, entries.Select(static entry => entry.LevelName));
         Assert.All(entries, static entry =>
         {
-            Assert.Equal(entry.LevelName + "_Sky", entry.SkyName, ignoreCase: true);
-            Assert.Equal(entry.LevelName + "scn.pre", entry.ScenePreName, ignoreCase: true);
-            Assert.Equal(entry.LevelName + "col.pre", entry.CollisionPreName, ignoreCase: true);
+            Assert.Equal(entry.LevelName + "_Sky", entry.SkyName, true);
+            Assert.Equal(entry.LevelName + "scn.pre", entry.ScenePreName, true);
+            Assert.Equal(entry.LevelName + "col.pre", entry.CollisionPreName, true);
         });
     }
 
@@ -238,7 +242,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
             Assert.Equal(
                 candidate.Ownership.ManifestEntry.SkyName + SceneSuffix,
                 Path.GetFileName(candidate.Ownership.SkyScenePath),
-                ignoreCase: true);
+                true);
         });
 
         Assert.DoesNotContain(scenes, static path =>
@@ -315,12 +319,12 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
                 Assert.Equal(
                     NormalizeArchivePath(candidate.Source.Entry.FullName),
                     ownership.LevelScenePath,
-                    ignoreCase: true);
+                    true);
                 Assert.Equal(
                     $"levels/{ownership.ManifestEntry.SkyName}/" +
                     ownership.ManifestEntry.SkyName + SceneSuffix,
                     ownership.SkyScenePath,
-                    ignoreCase: true);
+                    true);
                 Assert.DoesNotContain(
                     "_net.geom.ps2",
                     ownership.SkyScenePath,
@@ -435,8 +439,10 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
                && parts[2].EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string NormalizeArchivePath(string path) =>
-        path.Replace('\\', '/').Trim('/');
+    private static string NormalizeArchivePath(string path)
+    {
+        return path.Replace('\\', '/').Trim('/');
+    }
 
     private ManifestPaths? FindShippingManifests()
     {
@@ -457,12 +463,16 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
             : null;
     }
 
-    private static string GetLevelsRoot(string levelsManifest) =>
-        Path.Combine(GetDataRoot(levelsManifest), "levels");
+    private static string GetLevelsRoot(string levelsManifest)
+    {
+        return Path.Combine(GetDataRoot(levelsManifest), "levels");
+    }
 
-    private static string GetDataRoot(string levelsManifest) =>
-        Directory.GetParent(Directory.GetParent(
+    private static string GetDataRoot(string levelsManifest)
+    {
+        return Directory.GetParent(Directory.GetParent(
             Directory.GetParent(levelsManifest)!.FullName)!.FullName)!.FullName;
+    }
 
     private static QbFile BuildMenu(
         bool duplicateShippingLoader = false,
@@ -480,13 +490,19 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
             return key;
         }
 
-        QbToken Name(string name) => new()
+        QbToken Name(string name)
         {
-            Type = QbTokenType.Name,
-            NameChecksum = Key(name)
-        };
+            return new QbToken
+            {
+                Type = QbTokenType.Name,
+                NameChecksum = Key(name)
+            };
+        }
 
-        static QbToken Token(QbTokenType type) => new() { Type = type };
+        static QbToken Token(QbTokenType type)
+        {
+            return new QbToken { Type = type };
+        }
 
         var loaders = ShippingLevels.Select(static level => "Load_" + level)
             .Concat(["Load_Default", "Load_TestLevel", "load_sk5ed_gameplay"])
@@ -539,9 +555,6 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
             ]
         };
     }
-
-    private const string LevelsManifestName = "levels.qb";
-    private const string MenuManifestName = "gamemenu_levelselect.qb";
 
     private sealed record ManifestPaths(string Levels, string Menu);
 }

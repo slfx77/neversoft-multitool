@@ -10,17 +10,6 @@ public static class ZodiacTextureBank
     private const int NameBytes = 48;
     private const int RecordBytes = 52;
 
-    public sealed record Entry(string Name, int PaletteOffset, byte[] Palette,
-        int ArtOffset, byte[] Art)
-    {
-        public byte Codec => Art[0];
-        public int DecodedSize => Art[1] | Art[2] << 8 | Art[3] << 16;
-        public bool IsGbaPage => Codec == 0x30 && DecodedSize == GbaRiderPage.Size * GbaRiderPage.Size;
-        public bool IsOverlay => Codec == 0x50 && DecodedSize == 128 * 128 * 2;
-    }
-
-    public sealed record DecodedImage(int Width, int Height, byte[] Rgba);
-
     /// <summary>Decodes a compatible indexed page or a source-proven 128x128 direct-colour overlay.</summary>
     public static DecodedImage DecodeImage(Entry entry, CancellationToken token = default)
     {
@@ -39,8 +28,10 @@ public static class ZodiacTextureBank
                 var value = (colour >> (channel * 5)) & 31;
                 rgba[i * 4 + channel] = (byte)((value << 3) | (value >> 2));
             }
+
             rgba[i * 4 + 3] = colour == 0x7C1F ? (byte)0 : (byte)255;
         }
+
         return new DecodedImage(128, 128, rgba);
     }
 
@@ -67,7 +58,7 @@ public static class ZodiacTextureBank
                 throw new InvalidDataException("Invalid Zodiac texture label terminator");
             foreach (var character in field[..length])
                 if (!(character is >= (byte)'a' and <= (byte)'z' or >= (byte)'A' and <= (byte)'Z'
-                    or >= (byte)'0' and <= (byte)'9' or (byte)'_'))
+                        or >= (byte)'0' and <= (byte)'9' or (byte)'_'))
                     throw new InvalidDataException("Invalid Zodiac texture label character");
             labels[i] = Encoding.ASCII.GetString(field[..length]);
             var offset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(at + NameBytes, 4));
@@ -76,6 +67,7 @@ public static class ZodiacTextureBank
                 throw new InvalidDataException("Invalid Zodiac texture offset order, alignment or duplicate label");
             offsets[i] = (int)offset;
         }
+
         if (labels[^1] != "LAST_LABEL" || offsets[^1] != data.Length)
             throw new InvalidDataException("Zodiac texture sentinel does not close at end of bank");
 
@@ -94,6 +86,7 @@ public static class ZodiacTextureBank
                 throw new InvalidDataException("Invalid Zodiac palette or art length");
             entries.Add(new Entry(name, offsets[i], palette.ToArray(), offsets[i + 1], art.ToArray()));
         }
+
         return entries;
     }
 
@@ -135,7 +128,7 @@ public static class ZodiacTextureBank
             if (partId < 0 || partId >= sizes.Length)
                 throw new ArgumentOutOfRangeException(nameof(selection), "Part id must be in 0..6");
             var entry = entries.SingleOrDefault(entry => entry.Name == name)
-                ?? throw new InvalidDataException($"Texture bank is missing selected part {name}");
+                        ?? throw new InvalidDataException($"Texture bank is missing selected part {name}");
             var page = DecodePage(entry);
             var start = 160 + (partId is 0 or 6 ? 0 : sizes.Take(partId).Sum());
             var colours = page.Palette.AsSpan(1, sizes[partId]).ToArray();
@@ -148,10 +141,27 @@ public static class ZodiacTextureBank
                 if (pixel != 0)
                     indices[i] = (byte)(pixel + start - 1);
             }
+
             painted.Add(new GbaRiderPart(partId, 0, 0, 64, 64, start, colours, page.Indices));
         }
+
         if (painted.Count == 0)
             throw new ArgumentException("At least one texture part must be selected", nameof(selection));
         return new GbaRiderPage(indices, palette, painted);
     }
+
+    public sealed record Entry(
+        string Name,
+        int PaletteOffset,
+        byte[] Palette,
+        int ArtOffset,
+        byte[] Art)
+    {
+        public byte Codec => Art[0];
+        public int DecodedSize => Art[1] | (Art[2] << 8) | (Art[3] << 16);
+        public bool IsGbaPage => Codec == 0x30 && DecodedSize == GbaRiderPage.Size * GbaRiderPage.Size;
+        public bool IsOverlay => Codec == 0x50 && DecodedSize == 128 * 128 * 2;
+    }
+
+    public sealed record DecodedImage(int Width, int Height, byte[] Rgba);
 }

@@ -15,7 +15,7 @@ public sealed class SmafPortableFmAnalyticTests
         // Independent C reference analytic-left/right/zero: DC carrier, silent phase-zero
         // modulator, 91-sample linear attack, held to sample192, 1448-sample release.
         var file = SmafFile.Parse(Score(Track(1, Sequence(Control(0, 0), Control(7, volume), Control(10, pan),
-            Direct(12, 32), Direct(11, 0), Direct(12, 0, delta: 1), Nop()))));
+            Direct(12, 32), Direct(11, 0), Direct(12, 0, 1), Nop()))));
         using var pcm = new MemoryStream();
         var result = SmafPortableFmRenderer.Render(file, pcm);
         var data = pcm.ToArray();
@@ -23,9 +23,11 @@ public sealed class SmafPortableFmAnalyticTests
         Assert.Equal(1256, result.ReleaseFrames);
         Assert.Equal(expectedHash, result.PcmSha256);
         var audibleChannel = pan == 127 ? 1 : 0;
-        foreach (var (frame, expected) in new[] { (0,22), (89,2025), (90,2047), (191,2047), (192,2046), (1638,1), (1639,0) })
+        foreach (var (frame, expected) in new[]
+                     { (0, 22), (89, 2025), (90, 2047), (191, 2047), (192, 2046), (1638, 1), (1639, 0) })
         {
-            Assert.Equal(volume == 0 ? 0 : expected, BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(frame * 4 + audibleChannel * 2)));
+            Assert.Equal(volume == 0 ? 0 : expected,
+                BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(frame * 4 + audibleChannel * 2)));
             Assert.Equal(0, BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(frame * 4 + (1 - audibleChannel) * 2)));
         }
     }
@@ -35,13 +37,17 @@ public sealed class SmafPortableFmAnalyticTests
     {
         static byte[] RenderNotes(params byte[][] notes)
         {
-            var voice = Voice; voice[16] = 0; // Sine carrier, retaining the same analytic envelope.
+            var voice = Voice;
+            voice[16] = 0; // Sine carrier, retaining the same analytic envelope.
             var file = SmafFile.Parse(Score(Track(1, Sequence(Join(Control(0, 0), Join(notes))), [voice])));
-            using var pcm = new MemoryStream(); SmafPortableFmRenderer.Render(file, pcm); return pcm.ToArray();
+            using var pcm = new MemoryStream();
+            SmafPortableFmRenderer.Render(file, pcm);
+            return pcm.ToArray();
         }
+
         var baseline = RenderNotes(Note(9, 2, gate: 25), Nop(50));
-        var continued = RenderNotes(Note(9, 2, gate: 25), Note(9, 2, delta: 13, gate: 12), Nop(37));
-        var restarted = RenderNotes(Note(9, 2, gate: 13), Note(9, 2, delta: 13, gate: 12), Nop(37));
+        var continued = RenderNotes(Note(9, 2, gate: 25), Note(9, 2, 13, 12), Nop(37));
+        var restarted = RenderNotes(Note(9, 2, gate: 13), Note(9, 2, 13, 12), Nop(37));
         Assert.Equal(baseline, continued);
         Assert.Equal(baseline.AsSpan(0, 2496 * 4).ToArray(), restarted.AsSpan(0, 2496 * 4).ToArray());
         Assert.False(baseline.AsSpan(2496 * 4).SequenceEqual(restarted.AsSpan(2496 * 4)));
@@ -50,7 +56,8 @@ public sealed class SmafPortableFmAnalyticTests
     [Fact]
     public void UnsupportedVoiceFailsBeforeWritingEvenWhenFramingAndSchedulingAreValid()
     {
-        var voice = Voice; voice[5] = 1;
+        var voice = Voice;
+        voice[5] = 1;
         var file = SmafFile.Parse(Score(Track(1, Sequence(Control(0, 0), Note(), Nop()), [voice])));
         using var output = new MemoryStream();
         Assert.Throws<InvalidDataException>(() => SmafPortableFmRenderer.Render(file, output));

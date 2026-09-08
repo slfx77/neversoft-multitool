@@ -122,14 +122,14 @@ public sealed class Thps4PcDatAssetTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(directory, true);
         }
     }
 
     [Fact]
     public void CollisionRoute_RequiresACompleteVersion8Payload()
     {
-        var complete = BuildEmptyObjectCollision(version: 8);
+        var complete = BuildEmptyObjectCollision(8);
         var named = MeshTypeDetector.DetectFromBytes("Anl_Chickencol.dat", complete, complete.Length);
 
         Assert.Equal(MeshFileKind.Collision, named.Kind);
@@ -142,7 +142,7 @@ public sealed class Thps4PcDatAssetTests(TestPaths paths)
         Assert.Contains("complete", prefixOnly.UnsupportedReason!, StringComparison.OrdinalIgnoreCase);
 
         var wrongVersion = MeshTypeDetector.DetectFromBytes(
-            "Anl_Chickencol.dat", BuildEmptyObjectCollision(version: 9), complete.Length);
+            "Anl_Chickencol.dat", BuildEmptyObjectCollision(9), complete.Length);
         Assert.False(wrongVersion.IsSupported);
         Assert.Contains("version 8", wrongVersion.UnsupportedReason!, StringComparison.OrdinalIgnoreCase);
 
@@ -270,7 +270,7 @@ public sealed class Thps4PcDatAssetTests(TestPaths paths)
         try
         {
             Assert.Equal(0, XbxTexCommand.Execute(
-                texture, textureOutput, verbose: true, TestContext.Current.CancellationToken));
+                texture, textureOutput, true, TestContext.Current.CancellationToken));
             var pngs = Directory.EnumerateFiles(textureOutput, "*.png", SearchOption.AllDirectories).ToArray();
             Assert.Equal(3, pngs.Length);
             Assert.All(pngs, png => Assert.Equal(
@@ -282,19 +282,19 @@ public sealed class Thps4PcDatAssetTests(TestPaths paths)
             Assert.Equal(0, ColCommand.Execute(
                 collision,
                 collisionOutput,
-                verbose: true,
+                true,
                 MeshOutputFormat.Glb,
-                blenderHelperPath: null,
+                null,
                 TestContext.Current.CancellationToken));
             var glb = Assert.Single(Directory.EnumerateFiles(
                 collisionOutput, "*.glb", SearchOption.AllDirectories));
-            Assert.Equal("Anl_Chicken.glb", Path.GetFileName(glb), ignoreCase: true);
+            Assert.Equal("Anl_Chicken.glb", Path.GetFileName(glb), true);
             Assert.Equal(168, ModelRoot.Load(glb).LogicalMeshes.Sum(mesh =>
                 mesh.Primitives.Sum(primitive => primitive.GetTriangleIndices().Count())));
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(directory, true);
         }
     }
 

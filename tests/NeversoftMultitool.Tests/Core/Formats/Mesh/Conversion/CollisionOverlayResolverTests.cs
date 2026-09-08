@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
@@ -366,7 +365,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
     {
         var source = new MemoryAssetSource(
             "park.geom.ps2",
-            ("park.col.ps2", CreateTriangleCol(degenerate: true)));
+            ("park.col.ps2", CreateTriangleCol(true)));
         var document = CreateLevelDocument();
 
         Assert.False(CollisionOverlayResolver.TryPopulate(
@@ -381,10 +380,10 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
     public void RenderPolicy_RebuildsWhenAnOverlayCompanionCouldChangeTheOutput()
     {
         Assert.True(MeshGuiRenderPolicy.RequiresEntryRebuild(
-            isPakWorldzone: false,
-            hasSupportedLevelObjectCompanion: false,
-            supportsExplicitXbxSkeleton: false,
-            hasSupportedCollisionOverlayCompanion: true));
+            false,
+            false,
+            false,
+            true));
     }
 
     [Fact]
@@ -637,8 +636,10 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
         return document;
     }
 
-    private static ModelVertex Vertex(Vector3 position) =>
-        new(position, Vector3.UnitZ, Vector4.One, Vector2.Zero);
+    private static ModelVertex Vertex(Vector3 position)
+    {
+        return new ModelVertex(position, Vector3.UnitZ, Vector4.One, Vector2.Zero);
+    }
 
     private static byte[] CreateTriangleCol(bool degenerate = false)
     {
@@ -734,13 +735,21 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
 
         public override string DisplayName => EntryName;
         public override string EntryName { get; }
-        public override byte[] ReadBytes() => [0];
 
-        public override bool CompanionExists(string nameWithExtension) =>
-            _companions.ContainsKey(nameWithExtension);
+        public override byte[] ReadBytes()
+        {
+            return [0];
+        }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension) =>
-            _companions.TryGetValue(nameWithExtension, out var bytes) ? bytes : null;
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return _companions.ContainsKey(nameWithExtension);
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return _companions.TryGetValue(nameWithExtension, out var bytes) ? bytes : null;
+        }
 
         public override byte[]? TryReadCompanion(
             string stem,

@@ -18,12 +18,17 @@ public sealed class ThugGameMidletEmbeddedAudioCommandTests
             var source = Path.Combine(root, "source");
             var output = Path.Combine(root, "output");
             GameMidletFixture.Create().WriteDirectory(source);
-            if (kind != "missing") File.WriteAllBytes(Path.Combine(source, "h.class"), kind == "unknown" ? [202, 254, 186, 190] : new byte[1024 * 1024 + 1]);
+            if (kind != "missing")
+                File.WriteAllBytes(Path.Combine(source, "h.class"),
+                    kind == "unknown" ? [202, 254, 186, 190] : new byte[1024 * 1024 + 1]);
             var before = Directory.GetFiles(source).ToDictionary(path => path, File.ReadAllBytes);
             Assert.Equal(1, ThugGameMidletCommand.Execute(source, output, embeddedAudio: true));
             Assert.False(Directory.Exists(output));
             foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 }

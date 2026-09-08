@@ -82,6 +82,7 @@ internal static class PsxInlineCollisionGeometryWriter
                 {
                     hasUsableTriangle = true;
                 }
+
                 return true;
             }
         }
@@ -116,8 +117,8 @@ internal static class PsxInlineCollisionGeometryWriter
             var mesh = level.Meshes[obj.MeshIndex];
             var offset = PsxMeshSemantics.ToGltfPosition(
                 PsxMeshSemantics.GetObjectOffset(level, obj));
-            AddFaces(mesh.Faces, loaderInvisible: false);
-            AddFaces(mesh.InvisibleFaces, loaderInvisible: true);
+            AddFaces(mesh.Faces, false);
+            AddFaces(mesh.InvisibleFaces, true);
 
             void AddFaces(IEnumerable<PsxFace> faces, bool loaderInvisible)
             {
@@ -234,8 +235,10 @@ internal static class PsxInlineCollisionGeometryWriter
     ///     reads any vertex indices. Other raw bits are query-specific surface
     ///     classifications and are retained in primitive metadata.
     /// </summary>
-    internal static bool ParticipatesInRuntimeCollision(PsxFace face) =>
-        (face.CollisionFlags & 0x0003) != 0x0001;
+    internal static bool ParticipatesInRuntimeCollision(PsxFace face)
+    {
+        return (face.CollisionFlags & 0x0003) != 0x0001;
+    }
 
     private readonly record struct FaceGroupKey(
         ushort CollisionFlags,
@@ -255,9 +258,3 @@ internal static class PsxInlineCollisionGeometryWriter
         public List<int> Indices { get; } = [];
     }
 }
-
-/// <summary>Preserves one PSX collision primitive's raw collision classification.</summary>
-public sealed record PsxCollisionFlagsRenderMetadata(
-    ushort CollisionFlags,
-    bool LoaderInvisible)
-    : NativeRenderMetadata("psx_collision_flags");

@@ -69,9 +69,9 @@ public class NextGenSceneFileTests(TestPaths paths)
             data[o + 3] = 0xCA;
         }
 
-        Write(0x24, 0x20);            // material list size -> afterMaterials 0x40
+        Write(0x24, 0x20); // material list size -> afterMaterials 0x40
         Write(0x40, 0xBABEFACE);
-        Write(0x44, 0);               // pad -> scene at 0x48
+        Write(0x44, 0); // pad -> scene at 0x48
         return data;
 
         void Write(int offset, uint value)
@@ -242,14 +242,20 @@ public class NextGenSceneFileTests(TestPaths paths)
         return offset;
     }
 
-    private static void WriteUInt32(byte[] data, int offset, uint value) =>
+    private static void WriteUInt32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteUInt16(byte[] data, int offset, ushort value) =>
+    private static void WriteUInt16(byte[] data, int offset, ushort value)
+    {
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteSingle(byte[] data, int offset, float value) =>
+    private static void WriteSingle(byte[] data, int offset, float value)
+    {
         WriteUInt32(data, offset, BitConverter.SingleToUInt32Bits(value));
+    }
 
     [Fact]
     public void ThawXenSkin_StrictParserMergesGlobalAttributesWithPerBatchPalettes()
@@ -562,8 +568,9 @@ public class NextGenSceneFileTests(TestPaths paths)
         Assert.Equal(cubeScene.TotalTriangles, xenScene.TotalTriangles);
 
         static IEnumerable<(int X, int Y, int Z)> Positions(
-            global::NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene) =>
-            scene.Sectors.SelectMany(static sector => sector.Meshes)
+            NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene)
+        {
+            return scene.Sectors.SelectMany(static sector => sector.Meshes)
                 .SelectMany(static mesh => mesh.Vertices)
                 .Select(static vertex => (
                     (int)MathF.Round(vertex.Position.X * 10000),
@@ -572,6 +579,7 @@ public class NextGenSceneFileTests(TestPaths paths)
                 .OrderBy(static position => position.Item1)
                 .ThenBy(static position => position.Item2)
                 .ThenBy(static position => position.Item3);
+        }
 
         Assert.Equal(Positions(cubeScene), Positions(xenScene));
 
@@ -617,7 +625,7 @@ public class NextGenSceneFileTests(TestPaths paths)
     [Fact]
     public void IsNextGenScene_RejectsALittleEndianHeaderUnderTheSameSentinel()
     {
-        Assert.False(NextGenSceneFile.IsNextGenScene(MinimalHeader(bigEndian: false)));
+        Assert.False(NextGenSceneFile.IsNextGenScene(MinimalHeader(false)));
     }
 
     [CorpusFact]
@@ -689,7 +697,7 @@ public class NextGenSceneFileTests(TestPaths paths)
         Assert.Equal(fromCube.TotalVertices, fromXenon.TotalVertices);
         Assert.Equal(fromCube.TotalTriangles, fromXenon.TotalTriangles);
 
-        static IEnumerable<(int X, int Y, int Z)> Positions(global::NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene s)
+        static IEnumerable<(int X, int Y, int Z)> Positions(NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene s)
         {
             return s.Sectors
                 .SelectMany(sec => sec.Meshes)

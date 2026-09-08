@@ -48,9 +48,9 @@ public sealed class VidCommandTests
         File.WriteAllBytes(Path.Combine(rejected, "[invalid].VID"), "NOPE"u8.ToArray());
         var calls = 0;
 
-        Assert.Equal(1, Execute(missing, missingOutput, writeFrames: false, converter: Convert));
-        Assert.Equal(0, Execute(empty, emptyOutput, writeFrames: false, converter: Convert));
-        Assert.Equal(0, Execute(rejected, rejectedOutput, writeFrames: false, converter: Convert));
+        Assert.Equal(1, Execute(missing, missingOutput, false, Convert));
+        Assert.Equal(0, Execute(empty, emptyOutput, false, Convert));
+        Assert.Equal(0, Execute(rejected, rejectedOutput, false, Convert));
         Assert.Equal(0, calls);
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
@@ -119,8 +119,8 @@ public sealed class VidCommandTests
         Assert.Throws<OperationCanceledException>(() => VidCommand.Execute(
             input,
             output,
-            verbose: true,
-            writeFrames: true,
+            true,
+            true,
             convertOverride: (_, _, _, _) =>
             {
                 calls++;
@@ -150,20 +150,20 @@ public sealed class VidCommandTests
         Assert.Throws<OperationCanceledException>(() => VidCommand.Execute(
             input,
             output,
-            verbose: true,
-            writeFrames: false,
-            probeOverride: _ =>
+            true,
+            false,
+            _ =>
             {
                 probeCalls++;
                 cancellation.Cancel();
                 return null;
             },
-            convertOverride: (_, _, _, _) =>
+            (_, _, _, _) =>
             {
                 convertCalls++;
                 throw new InvalidOperationException("Converter must not run");
             },
-            cancellationToken: cancellation.Token));
+            cancellation.Token));
 
         Assert.Equal(1, probeCalls);
         Assert.Equal(0, convertCalls);
@@ -179,8 +179,8 @@ public sealed class VidCommandTests
         return VidCommand.Execute(
             input,
             output,
-            verbose: true,
-            writeFrames: writeFrames,
+            true,
+            writeFrames,
             convertOverride: converter,
             cancellationToken: TestContext.Current.CancellationToken);
     }
@@ -199,7 +199,7 @@ public sealed class VidCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

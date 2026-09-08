@@ -4,8 +4,6 @@ namespace NeversoftMultitool.Core.Formats.Rle;
 
 internal static class BitmapOutputPathPlanner
 {
-    internal readonly record struct PlannedOutput(string Source, string RelativePngPath);
-
     public static IReadOnlyList<PlannedOutput> Plan(
         IReadOnlyList<string> sourceDisplayNames,
         string? inputRoot)
@@ -28,8 +26,8 @@ internal static class BitmapOutputPathPlanner
                 return stem;
 
             while (sourcePngStems.Contains(stem)
-                   || BitmapFile.IsTiffExtension(source)
-                   && sourcePngStems.Any(pngStem => IsMipOutputStem(stem, pngStem)))
+                   || (BitmapFile.IsTiffExtension(source)
+                       && sourcePngStems.Any(pngStem => IsMipOutputStem(stem, pngStem))))
             {
                 stem += "_converted";
             }
@@ -53,8 +51,7 @@ internal static class BitmapOutputPathPlanner
                 var outputs = new List<string> { proposedStem };
                 if (BitmapFile.IsTiffExtension(source))
                 {
-                    outputs.AddRange(preferredStems.Where(
-                        candidate => IsMipOutputStem(proposedStem, candidate)));
+                    outputs.AddRange(preferredStems.Where(candidate => IsMipOutputStem(proposedStem, candidate)));
                 }
 
                 return outputs;
@@ -130,4 +127,6 @@ internal static class BitmapOutputPathPlanner
 
         return true;
     }
+
+    internal readonly record struct PlannedOutput(string Source, string RelativePngPath);
 }

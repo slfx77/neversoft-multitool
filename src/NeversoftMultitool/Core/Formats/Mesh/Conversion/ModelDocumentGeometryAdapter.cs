@@ -234,8 +234,10 @@ internal static class ModelDocumentGeometryAdapter
         var scale = MathF.Min(1f, longestEdgeSquared * longestEdgeSquared);
         return cross.LengthSquared() <= epsilon * scale;
 
-        static bool IsFinite(Vector3 value) =>
-            float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+        static bool IsFinite(Vector3 value)
+        {
+            return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+        }
     }
 
     internal static (Vector3, Vector3, Vector3) SortedTriangleKey(Vector3 a, Vector3 b, Vector3 c)

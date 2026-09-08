@@ -4,8 +4,8 @@ using SharpGLTF.Schema2;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// Exact authored images alongside standard glTF's portable base image.
-/// This data contract does not prescribe native GE LOD or lighting arithmetic.
+///     Exact authored images alongside standard glTF's portable base image.
+///     This data contract does not prescribe native GE LOD or lighting arithmetic.
 /// </summary>
 internal static class PspGeMipChainExport
 {
@@ -22,12 +22,15 @@ internal static class PspGeMipChainExport
         {
             var level = levels[i];
             if (level.Width is < 1 or > 512 || level.Height is < 1 or > 512
-                || (level.Width & (level.Width - 1)) != 0 || (level.Height & (level.Height - 1)) != 0
-                || level.Width != Math.Max(1, first.Width >> i)
-                || level.Height != Math.Max(1, first.Height >> i)
-                || level.Rgba is not { } rgba || rgba.Length != checked(level.Width * level.Height * 4))
+                                            || (level.Width & (level.Width - 1)) != 0 ||
+                                            (level.Height & (level.Height - 1)) != 0
+                                            || level.Width != Math.Max(1, first.Width >> i)
+                                            || level.Height != Math.Max(1, first.Height >> i)
+                                            || level.Rgba is not { } rgba ||
+                                            rgba.Length != checked(level.Width * level.Height * 4))
                 throw new InvalidDataException("Native PSP mip chain has missing pixels or inconsistent dimensions.");
         }
+
         if (texture.PngBytes is not { } png || !png.AsSpan().SequenceEqual(first.GetPngBytes()))
             throw new InvalidDataException("Native PSP mip zero does not match its portable base image.");
     }
@@ -47,6 +50,7 @@ internal static class PspGeMipChainExport
                 throw new InvalidDataException("Native PSP material lost its exact mip resource.");
             used.Add(index);
         }
+
         if (used.Count == 0) return;
         var chains = new JsonArray();
         foreach (var index in used)
@@ -64,6 +68,7 @@ internal static class PspGeMipChainExport
                 });
             chains.Add(new JsonObject { ["id"] = index, ["levels"] = levels });
         }
+
         extras[LibraryKey] = new JsonObject { ["version"] = 1, ["chains"] = chains };
     }
 }

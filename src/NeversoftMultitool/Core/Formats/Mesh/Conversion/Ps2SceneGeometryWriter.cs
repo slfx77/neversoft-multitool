@@ -107,7 +107,8 @@ internal static class Ps2SceneGeometryWriter
         int materialStartIndex = 0,
         string? namePrefix = null,
         NativeRenderMetadata? primitiveMetadata = null,
-        string? textureNamePrefix = null) =>
+        string? textureNamePrefix = null)
+    {
         PopulatePs2GeomCore(
             document,
             scene,
@@ -118,6 +119,7 @@ internal static class Ps2SceneGeometryWriter
             primitiveMetadata,
             textureNamePrefix,
             CancellationToken.None);
+    }
 
     internal static void PopulatePs2GeomCancellable(
         ModelDocument document,
@@ -128,7 +130,8 @@ internal static class Ps2SceneGeometryWriter
         string? namePrefix,
         NativeRenderMetadata? primitiveMetadata,
         string? textureNamePrefix,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken)
+    {
         PopulatePs2GeomCore(
             document,
             scene,
@@ -139,6 +142,7 @@ internal static class Ps2SceneGeometryWriter
             primitiveMetadata,
             textureNamePrefix,
             cancellationToken);
+    }
 
     private static void PopulatePs2GeomCore(
         ModelDocument document,

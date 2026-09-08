@@ -13,6 +13,27 @@ public sealed class Project8PspPackageCollisionTests
     private const uint QbType = 0xA7F505C4;
     private const uint LastSentinel = 0xB524565F;
 
+    private static readonly Vector3[] RenderableTriangle =
+    [
+        new(0, 0, 0),
+        new(1, 0, 0),
+        new(0, 1, 0)
+    ];
+
+    private static readonly Vector3[] DegenerateTriangle =
+    [
+        new(0, 0, 0),
+        new(1, 0, 0),
+        new(2, 0, 0)
+    ];
+
+    private static readonly Vector3[] DisjointTriangle =
+    [
+        new(100, 100, 100),
+        new(101, 100, 100),
+        new(100, 101, 100)
+    ];
+
     [Fact]
     public void ExactPackage_OneRenderableAndOneAuthoredEmptyV10Collision_IsSelected()
     {
@@ -141,7 +162,7 @@ public sealed class Project8PspPackageCollisionTests
             CollisionGeometryWriter.PopulateCollision(
                 document,
                 collision,
-                asOverlay: true,
+                true,
                 cancellationToken: cancellation.Token));
         Assert.Empty(document.Materials);
         Assert.Empty(document.Meshes);
@@ -150,29 +171,9 @@ public sealed class Project8PspPackageCollisionTests
         Assert.Equal(7, document.TriangleCount);
     }
 
-    private static readonly Vector3[] RenderableTriangle =
-    [
-        new(0, 0, 0),
-        new(1, 0, 0),
-        new(0, 1, 0)
-    ];
-
-    private static readonly Vector3[] DegenerateTriangle =
-    [
-        new(0, 0, 0),
-        new(1, 0, 0),
-        new(2, 0, 0)
-    ];
-
-    private static readonly Vector3[] DisjointTriangle =
-    [
-        new(100, 100, 100),
-        new(101, 100, 100),
-        new(100, 101, 100)
-    ];
-
-    private static ParsedXbxScene BuildScene(IReadOnlyList<Vector3> positions) =>
-        new()
+    private static ParsedXbxScene BuildScene(IReadOnlyList<Vector3> positions)
+    {
+        return new ParsedXbxScene
         {
             Materials = [],
             Links = [],
@@ -194,6 +195,7 @@ public sealed class Project8PspPackageCollisionTests
                 }
             ]
         };
+    }
 
     private static byte[] BuildPak(params (uint Type, byte[] Data)[] entries)
     {

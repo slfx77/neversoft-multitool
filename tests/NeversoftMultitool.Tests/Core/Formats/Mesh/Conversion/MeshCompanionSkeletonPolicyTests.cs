@@ -79,12 +79,14 @@ public sealed class MeshCompanionSkeletonPolicyTests
         });
     }
 
-    private static Ps2Skeleton? Resolve(string directory, string explicitPath) =>
-        MeshCompanionResolver.TryLoadPs2Skeleton(
+    private static Ps2Skeleton? Resolve(string directory, string explicitPath)
+    {
+        return MeshCompanionResolver.TryLoadPs2Skeleton(
             new FileSystemAssetSource(Path.Combine(directory, "fixture.skin.ps2")),
             "fixture",
             Ps2SceneSubFormat.Standard,
             explicitPath);
+    }
 
     private static byte[] BuildLegacySkeleton()
     {
@@ -130,7 +132,7 @@ public sealed class MeshCompanionSkeletonPolicyTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(directory, true);
         }
     }
 }

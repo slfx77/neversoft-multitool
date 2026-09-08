@@ -13,7 +13,7 @@ public sealed class PsxCoplanarOverlaySpriteCandidateTests
     [Fact]
     public void Find_UsesWriterExpandedSpriteCorners()
     {
-        var file = CreateSpriteOverlayFile(semiTransparent: false);
+        var file = CreateSpriteOverlayFile(false);
         var baseFace = new PsxFaceInstanceKey(0, 0);
         var spriteFace = new PsxFaceInstanceKey(1, 0);
 
@@ -34,7 +34,7 @@ public sealed class PsxCoplanarOverlaySpriteCandidateTests
     [Fact]
     public void SemiTransparentLayerSteps_RetainLegacyRawSpriteCandidates()
     {
-        var file = CreateSpriteOverlayFile(semiTransparent: true);
+        var file = CreateSpriteOverlayFile(true);
 
         var steps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(file);
 
@@ -56,7 +56,7 @@ public sealed class PsxCoplanarOverlaySpriteCandidateTests
                 new PsxVertex { X = 20f, Y = 10f }
             ],
             Normals = [new PsxNormal { Z = 1f }],
-            Faces = [CreateFace(textureHash: 1, semiTransparent)]
+            Faces = [CreateFace(1, semiTransparent)]
         };
 
         var spriteMesh = new PsxMesh
@@ -73,7 +73,7 @@ public sealed class PsxCoplanarOverlaySpriteCandidateTests
                 CreateSpriteVertex(3, 0, 5f)
             ],
             Normals = [new PsxNormal { Z = 1f }],
-            Faces = [CreateFace(textureHash: 2, semiTransparent, firstVertex: 4)],
+            Faces = [CreateFace(2, semiTransparent, 4)],
             VertexCount = 8
         };
 

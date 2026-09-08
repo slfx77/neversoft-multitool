@@ -22,7 +22,9 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
 internal static class PspCutAnimationPlacement
 {
     internal const uint NeckName = 0x5A0E0860;
+
     internal const uint DummyScaleName = 0x9F173EEB;
+
     // glTF LINEAR rotations use SLERP, whereas Remix uses NLERP. Preserve every
     // authored knot and subdivide at quarter/mid/three-quarter probes; the
     // midpoint alone misses the symmetric NLERP/SLERP timing difference.
@@ -89,8 +91,10 @@ internal static class PspCutAnimationPlacement
                     neck = parentSkeleton.Bones[dummy].InverseBindMatrix * neck;
                     neck.Translation = position;
                 }
+
                 world = neck * world;
             }
+
             return LocalMatrix(animation.BoneTracks[0], time) * world;
         }
 
@@ -108,7 +112,7 @@ internal static class PspCutAnimationPlacement
             var source = animation.BoneTracks[bone];
             var knots = Knots(source.RotationKeys.Select(key => key.Time), segment);
             var rotation = Bake(knots, time => new Pose(
-                PspCutAnimationCatalog.SampleRotation(source.RotationKeys, time), Vector3.Zero),
+                    PspCutAnimationCatalog.SampleRotation(source.RotationKeys, time), Vector3.Zero),
                 cancellationToken, $"bone {bone}");
             tracks[bone] = new SkaBoneTrack
             {
@@ -118,46 +122,61 @@ internal static class PspCutAnimationPlacement
                 TranslationKeys = local.BoneTracks[bone].TranslationKeys
             };
         }
+
         return new SkaAnimation
         {
             Version = animation.Version, Flags = animation.Flags,
             Duration = local.Duration, BoneTracks = tracks,
             NativePspPose = retainNativePose
-                ? PspNativePoseAnimation.Create(animation, skeleton, bodyWorldTrack, segment, parentSkeleton, parentAnimation)
+                ? PspNativePoseAnimation.Create(animation, skeleton, bodyWorldTrack, segment, parentSkeleton,
+                    parentAnimation)
                 : null
         };
     }
 
-    private static SkaBoneTrack Track(SkaBoneTrack source, List<Key> keys, float start) => new()
+    private static SkaBoneTrack Track(SkaBoneTrack source, List<Key> keys, float start)
     {
-        BoneIndex = source.BoneIndex, BoneNameChecksum = source.BoneNameChecksum,
-        RotationKeys = keys.Select(key => new SkaRotationKey(key.Time - start, key.Value.Rotation)).ToArray(),
-        TranslationKeys = keys.Select(key => new SkaTranslationKey(key.Time - start, key.Value.Translation)).ToArray()
-    };
+        return new SkaBoneTrack
+        {
+            BoneIndex = source.BoneIndex, BoneNameChecksum = source.BoneNameChecksum,
+            RotationKeys = keys.Select(key => new SkaRotationKey(key.Time - start, key.Value.Rotation)).ToArray(),
+            TranslationKeys = keys.Select(key => new SkaTranslationKey(key.Time - start, key.Value.Translation))
+                .ToArray()
+        };
+    }
 
-    private static IEnumerable<float> KeyTimes(SkaBoneTrack track) =>
-        track.RotationKeys.Select(key => key.Time).Concat(track.TranslationKeys.Select(key => key.Time));
+    private static IEnumerable<float> KeyTimes(SkaBoneTrack track)
+    {
+        return track.RotationKeys.Select(key => key.Time).Concat(track.TranslationKeys.Select(key => key.Time));
+    }
 
-    private static float[] Knots(IEnumerable<float> times, PspCutAnimationCatalog.Segment segment) =>
-        times.Where(time => time > segment.StartTime && time < segment.EndTime)
+    private static float[] Knots(IEnumerable<float> times, PspCutAnimationCatalog.Segment segment)
+    {
+        return times.Where(time => time > segment.StartTime && time < segment.EndTime)
             .Prepend(segment.StartTime).Append(segment.EndTime).Distinct().Order().ToArray();
+    }
 
-    internal static Matrix4x4 LocalMatrix(SkaBoneTrack track, float time) =>
-        Matrix4x4.CreateFromQuaternion(PspCutAnimationCatalog.SampleRotation(track.RotationKeys, time))
-        * Matrix4x4.CreateTranslation(PspCutAnimationCatalog.SampleTranslation(track.TranslationKeys, time));
+    internal static Matrix4x4 LocalMatrix(SkaBoneTrack track, float time)
+    {
+        return Matrix4x4.CreateFromQuaternion(PspCutAnimationCatalog.SampleRotation(track.RotationKeys, time))
+               * Matrix4x4.CreateTranslation(PspCutAnimationCatalog.SampleTranslation(track.TranslationKeys, time));
+    }
 
     private static void ValidateRig(SkaAnimation animation, Ps2Skeleton skeleton)
     {
         if (animation.CustomKeys.Length != 0 || animation.IsAdditiveTranslation
-            || animation.BoneTracks.Length == 0 || animation.BoneTracks.Length != skeleton.Bones.Length)
+                                             || animation.BoneTracks.Length == 0 ||
+                                             animation.BoneTracks.Length != skeleton.Bones.Length)
             throw new InvalidDataException("PSP placement requires complete absolute skeletal tracks.");
         var names = new HashSet<uint>();
         for (var index = 0; index < skeleton.Bones.Length; index++)
         {
             var bone = skeleton.Bones[index];
             if (!names.Add(bone.NameChecksum) || bone.NameChecksum == 0
-                || animation.BoneTracks[index].BoneIndex != index
-                || (index == 0 ? bone.ParentIndex != -1 : bone.ParentIndex < 0 || bone.ParentIndex >= index))
+                                              || animation.BoneTracks[index].BoneIndex != index
+                                              || (index == 0
+                                                  ? bone.ParentIndex != -1
+                                                  : bone.ParentIndex < 0 || bone.ParentIndex >= index))
                 throw new InvalidDataException("PSP placement requires one ordered root-zero hierarchy.");
             var inverse = bone.InverseBindMatrix;
             if (!Matrix4x4.Invert(inverse, out var neutral)
@@ -165,7 +184,7 @@ internal static class PspCutAnimationPlacement
                 || Math.Abs(inverse.M14) > 1e-6f || Math.Abs(inverse.M24) > 1e-6f
                 || Math.Abs(inverse.M34) > 1e-6f || Math.Abs(inverse.M44 - 1) > 1e-6f)
                 throw new InvalidDataException($"PSP bone {index} requires a finite invertible affine inverse bind "
-                    + $"(last column {inverse.M14}, {inverse.M24}, {inverse.M34}, {inverse.M44}).");
+                                               + $"(last column {inverse.M14}, {inverse.M24}, {inverse.M34}, {inverse.M44}).");
             // A valid inverse bind need not be rigid: authored non-unit neutral
             // quaternions can encode a non-rigid bind. Keep it unchanged; only
             // the animated actor transform being baked into Q/T must be rigid.
@@ -200,15 +219,17 @@ internal static class PspCutAnimationPlacement
                 var expected = new Pose(Quaternion.Slerp(left.Value.Rotation, right.Value.Rotation, effectiveFraction),
                     Vector3.Lerp(left.Value.Translation, right.Value.Translation, effectiveFraction));
                 maxRotationError = Math.Max(maxRotationError, QuaternionError(actual.Rotation, expected.Rotation));
-                maxTranslationError = Math.Max(maxTranslationError, Vector3.Distance(actual.Translation, expected.Translation));
+                maxTranslationError = Math.Max(maxTranslationError,
+                    Vector3.Distance(actual.Translation, expected.Translation));
                 if (!WithinTolerance(actual, expected)) subdivide = true;
             }
+
             if (subdivide)
             {
                 if (depth >= MaximumSubdivisionDepth || middle.Time <= left.Time || middle.Time >= right.Time)
                     throw new InvalidDataException($"PSP {label} cannot meet portable interpolation tolerance "
-                        + $"at {left.Time:R}..{right.Time:R}, depth {depth}: "
-                        + $"Q chord {maxRotationError:R}, T {maxTranslationError:R}.");
+                                                   + $"at {left.Time:R}..{right.Time:R}, depth {depth}: "
+                                                   + $"Q chord {maxRotationError:R}, T {maxTranslationError:R}.");
                 Subdivide(left, middle, depth + 1);
                 Subdivide(middle, right, depth + 1);
             }
@@ -228,15 +249,20 @@ internal static class PspCutAnimationPlacement
                <= TranslationTolerance * TranslationTolerance;
     }
 
-    private static float QuaternionError(Quaternion actual, Quaternion expected) =>
-        (actual - (Quaternion.Dot(actual, expected) < 0 ? Quaternion.Negate(expected) : expected)).Length();
+    private static float QuaternionError(Quaternion actual, Quaternion expected)
+    {
+        return (actual - (Quaternion.Dot(actual, expected) < 0 ? Quaternion.Negate(expected) : expected)).Length();
+    }
+
+    private static bool IsFinite(Matrix4x4 m)
+    {
+        return float.IsFinite(m.M11) && float.IsFinite(m.M12) && float.IsFinite(m.M13) && float.IsFinite(m.M14)
+               && float.IsFinite(m.M21) && float.IsFinite(m.M22) && float.IsFinite(m.M23) && float.IsFinite(m.M24)
+               && float.IsFinite(m.M31) && float.IsFinite(m.M32) && float.IsFinite(m.M33) && float.IsFinite(m.M34)
+               && float.IsFinite(m.M41) && float.IsFinite(m.M42) && float.IsFinite(m.M43) && float.IsFinite(m.M44);
+    }
 
     private readonly record struct Key(float Time, Pose Value);
-    private static bool IsFinite(Matrix4x4 m) =>
-        float.IsFinite(m.M11) && float.IsFinite(m.M12) && float.IsFinite(m.M13) && float.IsFinite(m.M14)
-        && float.IsFinite(m.M21) && float.IsFinite(m.M22) && float.IsFinite(m.M23) && float.IsFinite(m.M24)
-        && float.IsFinite(m.M31) && float.IsFinite(m.M32) && float.IsFinite(m.M33) && float.IsFinite(m.M34)
-        && float.IsFinite(m.M41) && float.IsFinite(m.M42) && float.IsFinite(m.M43) && float.IsFinite(m.M44);
 
     private readonly record struct Pose(Quaternion Rotation, Vector3 Translation)
     {

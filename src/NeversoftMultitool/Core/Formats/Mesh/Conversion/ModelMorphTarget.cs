@@ -12,7 +12,9 @@ public sealed class ModelMorphTarget
 {
     public required string Name { get; init; }
 
-    /// <summary>Delta per vertex of the owning primitive, same length and order
-    ///     as <see cref="ModelPrimitive.Vertices" />.</summary>
+    /// <summary>
+    ///     Delta per vertex of the owning primitive, same length and order
+    ///     as <see cref="ModelPrimitive.Vertices" />.
+    /// </summary>
     public required Vector3[] PositionDeltas { get; init; }
 }

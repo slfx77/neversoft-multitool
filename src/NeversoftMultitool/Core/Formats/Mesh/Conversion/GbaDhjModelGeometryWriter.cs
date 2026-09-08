@@ -9,29 +9,33 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     vertices occupy 13 independent rigid-part spaces, so this writer requires
 ///     a decoded <c>0x50</c>-byte pose frame and applies the same X/Y/Z rotation
 ///     sequence as the game's ARM renderer before emitting any triangles.
-///
-///     <para>The palette/ramp binding remains unknown. Each authored face group
-///     therefore receives an unlit debug colour; the source face byte remains available from
-///     <see cref="GbaDhjModel.Face" /> and is not presented as RGB.</para>
-///
-///     <para><b>UVs are exported without an image.</b> Each vertex carries a real
-///     texture coordinate (<see cref="GbaDhjModel.Vertex.U" />/
-///     <see cref="GbaDhjModel.Vertex.V" />, proven there), and this writer emits it
-///     as <c>TEXCOORD_0</c> normalized by <see cref="GbaDhjModel.TexturePageSize" />.
-///     The rider's actual texture page has NOT been located in ROM, so nothing is
-///     bound to those coordinates and no image is invented: the export carries
-///     mapping with no art, and the debug group colours remain the only colour.
-///     A glTF validator therefore reports <c>UNUSED_OBJECT</c> INFOs against
-///     <c>TEXCOORD_0</c>, which is the correct description of this file.</para>
-///
-///     <para>Normals are RECOMPUTED per face here rather than read: the format
-///     stores none — the field once taken for one is the texture coordinate above —
-///     and the GBA renderer does no lighting, so a flat facet normal is a viewer
-///     convenience rather than an authored property.</para>
-///
-///     <para>Without morph targets this writes the plain single-pose export.
-///     With them, the same base mesh carries one pose clip's records as glTF
-///     morph targets — see <see cref="GbaDhjAnimatedModelWriter" />.</para>
+///     <para>
+///         The palette/ramp binding remains unknown. Each authored face group
+///         therefore receives an unlit debug colour; the source face byte remains available from
+///         <see cref="GbaDhjModel.Face" /> and is not presented as RGB.
+///     </para>
+///     <para>
+///         <b>UVs are exported without an image.</b> Each vertex carries a real
+///         texture coordinate (<see cref="GbaDhjModel.Vertex.U" />/
+///         <see cref="GbaDhjModel.Vertex.V" />, proven there), and this writer emits it
+///         as <c>TEXCOORD_0</c> normalized by <see cref="GbaDhjModel.TexturePageSize" />.
+///         The rider's actual texture page has NOT been located in ROM, so nothing is
+///         bound to those coordinates and no image is invented: the export carries
+///         mapping with no art, and the debug group colours remain the only colour.
+///         A glTF validator therefore reports <c>UNUSED_OBJECT</c> INFOs against
+///         <c>TEXCOORD_0</c>, which is the correct description of this file.
+///     </para>
+///     <para>
+///         Normals are RECOMPUTED per face here rather than read: the format
+///         stores none — the field once taken for one is the texture coordinate above —
+///         and the GBA renderer does no lighting, so a flat facet normal is a viewer
+///         convenience rather than an authored property.
+///     </para>
+///     <para>
+///         Without morph targets this writes the plain single-pose export.
+///         With them, the same base mesh carries one pose clip's records as glTF
+///         morph targets — see <see cref="GbaDhjAnimatedModelWriter" />.
+///     </para>
 /// </summary>
 internal static class GbaDhjModelGeometryWriter
 {
@@ -99,10 +103,12 @@ internal static class GbaDhjModelGeometryWriter
             pageTexture = document.Textures.Count - 1;
         }
 
-        foreach (var group in faces.GroupBy(face => MaterialKeyOf(face, skin != null)).OrderBy(static group => group.Key))
+        foreach (var group in faces.GroupBy(face => MaterialKeyOf(face, skin != null))
+                     .OrderBy(static group => group.Key))
         {
             var key = group.Key;
-            var materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, MaterialFor(name, key, skin, pageTexture));
+            var materialIndex =
+                ModelDocumentGeometryAdapter.AddMaterial(document, MaterialFor(name, key, skin, pageTexture));
 
             var primitiveVertices = new List<ModelVertex>();
             var indices = new List<int>();
@@ -165,14 +171,18 @@ internal static class GbaDhjModelGeometryWriter
         return (1, (shade & 0x20) != 0 ? 1 : 0);
     }
 
-    private static string PrimitiveNameOf((int Kind, int Value) key) => key.Kind switch
+    private static string PrimitiveNameOf((int Kind, int Value) key)
     {
-        0 => $"group_{key.Value:D2}",
-        1 => key.Value == 0 ? "skin" : "skin_2s",
-        _ => $"flat_{key.Value:D2}"
-    };
+        return key.Kind switch
+        {
+            0 => $"group_{key.Value:D2}",
+            1 => key.Value == 0 ? "skin" : "skin_2s",
+            _ => $"flat_{key.Value:D2}"
+        };
+    }
 
-    private static RenderMaterial MaterialFor(string name, (int Kind, int Value) key, GbaDhjSkin.Skin? skin, int? pageTexture)
+    private static RenderMaterial MaterialFor(string name, (int Kind, int Value) key, GbaDhjSkin.Skin? skin,
+        int? pageTexture)
     {
         switch (key.Kind)
         {
@@ -278,8 +288,10 @@ internal static class GbaDhjModelGeometryWriter
     // Posed source Z runs downward from the board toward the rider's upper body.
     // (x,-z,-y) produces an upright, right-handed GLB and uses the same world
     // scale as the existing THPS2 GBA model conversion.
-    internal static Vector3 ToGlb(Vector3 position) =>
-        new(position.X * Scale, -position.Z * Scale, -position.Y * Scale);
+    internal static Vector3 ToGlb(Vector3 position)
+    {
+        return new Vector3(position.X * Scale, -position.Z * Scale, -position.Y * Scale);
+    }
 
     /// <summary>
     ///     Area-summed per-source-vertex normals over the posed base mesh, in GLB
@@ -315,12 +327,19 @@ internal static class GbaDhjModelGeometryWriter
     ///     page (see <see cref="GbaDhjModel.Vertex" />) export above 1.0 as stored
     ///     rather than being folded into a range the ROM does not assert.
     /// </summary>
-    private static Vector2 TexCoord(GbaDhjModel.Vertex vertex) =>
-        new(vertex.U / (float)GbaDhjModel.TexturePageSize,
+    private static Vector2 TexCoord(GbaDhjModel.Vertex vertex)
+    {
+        return new Vector2(vertex.U / (float)GbaDhjModel.TexturePageSize,
             vertex.V / (float)GbaDhjModel.TexturePageSize);
+    }
 
-    private static float ToRadians(byte angle) => angle * (2f * MathF.PI / 256f);
+    private static float ToRadians(byte angle)
+    {
+        return angle * (2f * MathF.PI / 256f);
+    }
 
-    private static Vector4 Rgb(byte red, byte green, byte blue) =>
-        new(red / 255f, green / 255f, blue / 255f, 1f);
+    private static Vector4 Rgb(byte red, byte green, byte blue)
+    {
+        return new Vector4(red / 255f, green / 255f, blue / 255f, 1f);
+    }
 }

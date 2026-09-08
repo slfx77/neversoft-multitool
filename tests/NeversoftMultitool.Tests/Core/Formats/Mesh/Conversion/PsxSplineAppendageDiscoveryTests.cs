@@ -31,8 +31,8 @@ public sealed class PsxSplineAppendageDiscoveryTests
         var tipCount = scenario == "two-tips" ? 2 : 1;
         var (file, animation) = BuildCandidate(
             tipCount,
-            tipParentDiffers: scenario == "parent-differs",
-            frameCount: scenario == "one-frame" ? 1 : 3);
+            scenario == "parent-differs",
+            scenario == "one-frame" ? 1 : 3);
         if (scenario == "zero-translation")
         {
             var endpointIndex = file.Objects.Count - 1;
@@ -45,6 +45,7 @@ public sealed class PsxSplineAppendageDiscoveryTests
                 }
             }
         }
+
         if (scenario == "translation-diverges")
             animation.Channels[0, 3, 1]++;
 

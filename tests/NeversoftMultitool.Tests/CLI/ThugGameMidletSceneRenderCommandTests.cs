@@ -19,7 +19,9 @@ public sealed class ThugGameMidletSceneRenderCommandTests
             Assert.Equal(0, ThugGameMidletSceneCommand.Execute(Path.Combine(source, "l0.bin"), output, render: true));
             foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
             var image = StandardImageFile.Parse(File.ReadAllBytes(Path.Combine(output, "scene_view.png")));
-            Assert.True(image.Success); Assert.Equal(128, image.Textures[0].Width); Assert.Equal(80, image.Textures[0].Height);
+            Assert.True(image.Success);
+            Assert.Equal(128, image.Textures[0].Width);
+            Assert.Equal(80, image.Textures[0].Height);
             using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "scene_view.json")));
             Assert.Equal(40, manifest.RootElement.GetProperty("clipTop").GetInt32());
             Assert.Equal(120, manifest.RootElement.GetProperty("clipBottom").GetInt32());
@@ -79,7 +81,13 @@ public sealed class ThugGameMidletSceneRenderCommandTests
     {
         var directory = Path.Combine(Path.GetTempPath(), "nmt-gamemidlet-render-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        try { action(directory); }
-        finally { Directory.Delete(directory, true); }
+        try
+        {
+            action(directory);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

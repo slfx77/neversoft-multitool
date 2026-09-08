@@ -35,7 +35,7 @@ public sealed class PsxSpriteVertexResolverTests(TestPaths paths)
         // axis end reference the axis REVERSED, so the cross-product sign flip
         // cancels and symmetric half-widths produce a rectangle of width
         // 2·1.6·|Z| centred on the axis.
-        var mesh = CreateSpriteQuadMesh(axisHalfExtent: 40f, halfWidth: 5f);
+        var mesh = CreateSpriteQuadMesh(40f, 5f);
         var resolver = PsxSpriteVertexResolver.TryCreate(mesh);
         Assert.NotNull(resolver);
 
@@ -54,7 +54,7 @@ public sealed class PsxSpriteVertexResolverTests(TestPaths paths)
     public void Resolve_PublishesTheSharedRotationAxisMetadata()
     {
         var resolver = PsxSpriteVertexResolver.TryCreate(
-            CreateSpriteQuadMesh(axisHalfExtent: 40f, halfWidth: 5f));
+            CreateSpriteQuadMesh(40f, 5f));
         Assert.NotNull(resolver);
 
         var billboard = resolver.BillboardMetadata;
@@ -72,7 +72,7 @@ public sealed class PsxSpriteVertexResolverTests(TestPaths paths)
     [Fact]
     public void Populate_EmitsOnlyResolvedCornersAndTagsThePrimitives()
     {
-        var mesh = CreateSpriteQuadMesh(axisHalfExtent: 40f, halfWidth: 5f);
+        var mesh = CreateSpriteQuadMesh(40f, 5f);
         var file = CreateFile(mesh);
         var document = new ModelDocument { Name = "sprite" };
         PsxGeometryWriter.PopulatePsx(document, file, null);
@@ -109,7 +109,7 @@ public sealed class PsxSpriteVertexResolverTests(TestPaths paths)
     {
         // Horizontal A→B axis (glTF X): k = 1.0 and the head-on perpendicular
         // of cross(±X, +Z) is ∓Y.
-        var mesh = CreateSpriteQuadMesh(axisHalfExtent: 40f, halfWidth: 5f, horizontal: true);
+        var mesh = CreateSpriteQuadMesh(40f, 5f, true);
         var resolver = PsxSpriteVertexResolver.TryCreate(mesh);
         Assert.NotNull(resolver);
 

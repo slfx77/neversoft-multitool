@@ -2,12 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>One owned SFX sheet presented to the bank batch exporter.</summary>
-internal readonly record struct SfxCueSheetBatchInput(
-    string FileName,
-    string RelativePath,
-    byte[] Data);
-
 /// <summary>
 ///     Exports the true cue mappings from every usable sheet owned by one bank.
 ///     Returning false is an explicit request for the caller to extract the raw

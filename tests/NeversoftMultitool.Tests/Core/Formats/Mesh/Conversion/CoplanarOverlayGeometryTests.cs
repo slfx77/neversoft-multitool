@@ -13,7 +13,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 ///     l2a1_g pairs that share nothing but an edge, while the cheaper
 ///     centroid-inside rule dropped real partial overlaps (THPS2 DC SKPH 0.32,
 ///     THPS1 skmall 0.23).
-///
 ///     NOTE the vertex order. PSX quads are stored in triangle-STRIP order, so
 ///     slots 0,1,2,3 walk the perimeter as 0,1,3,2 — feeding the raw slot order
 ///     to a polygon clipper produces a self-intersecting bowtie whose area is
@@ -124,10 +123,10 @@ public sealed class CoplanarOverlayGeometryTests
         // proportion of the smaller face rather than exceeding 1.
         Vector3[] twisted =
         [
-            new Vector3(0f, 0f, 0f),
-            new Vector3(1f, 0f, 0f),
-            new Vector3(1f, 1f, 0f),
-            new Vector3(0f, 1f, 0f)
+            new(0f, 0f, 0f),
+            new(1f, 0f, 0f),
+            new(1f, 1f, 0f),
+            new(0f, 1f, 0f)
         ];
 
         var fraction = CoplanarOverlayGeometry.CoplanarSharedAreaFraction(twisted, twisted);
@@ -145,10 +144,10 @@ public sealed class CoplanarOverlayGeometryTests
         // would mis-scale it.
         Vector3[] dart =
         [
-            new Vector3(0f, 0f, 0f),
-            new Vector3(2f, 0f, 0f),
-            new Vector3(0f, 2f, 0f),
-            new Vector3(0.5f, 0.5f, 0f)
+            new(0f, 0f, 0f),
+            new(2f, 0f, 0f),
+            new(0f, 2f, 0f),
+            new(0.5f, 0.5f, 0f)
         ];
 
         Assert.Equal(1f, CoplanarOverlayGeometry.CoplanarSharedAreaFraction(
@@ -189,9 +188,9 @@ public sealed class CoplanarOverlayGeometryTests
         // inside: the whole triangle is shared, so the smaller-face fraction is 1.
         Vector3[] triangle =
         [
-            new Vector3(0f, 0f, 0f),
-            new Vector3(1f, 0f, 0f),
-            new Vector3(0f, 1f, 0f)
+            new(0f, 0f, 0f),
+            new(1f, 0f, 0f),
+            new(0f, 1f, 0f)
         ];
 
         Assert.Equal(1f, CoplanarOverlayGeometry.CoplanarSharedAreaFraction(
@@ -205,17 +204,17 @@ public sealed class CoplanarOverlayGeometryTests
         // a hard-coded axis, or every wall decal collapses to zero area.
         Vector3[] first =
         [
-            new Vector3(0f, 0f, 0f),
-            new Vector3(0f, 1f, 0f),
-            new Vector3(0f, 0f, 1f),
-            new Vector3(0f, 1f, 1f)
+            new(0f, 0f, 0f),
+            new(0f, 1f, 0f),
+            new(0f, 0f, 1f),
+            new(0f, 1f, 1f)
         ];
         Vector3[] second =
         [
-            new Vector3(0f, 0.5f, 0.5f),
-            new Vector3(0f, 1.5f, 0.5f),
-            new Vector3(0f, 0.5f, 1.5f),
-            new Vector3(0f, 1.5f, 1.5f)
+            new(0f, 0.5f, 0.5f),
+            new(0f, 1.5f, 0.5f),
+            new(0f, 0.5f, 1.5f),
+            new(0f, 1.5f, 1.5f)
         ];
 
         Assert.Equal(0.25f, CoplanarOverlayGeometry.CoplanarSharedAreaFraction(

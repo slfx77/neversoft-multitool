@@ -122,17 +122,6 @@ public static class FntCommand
         return errors == 0 ? 0 : 1;
     }
 
-    /// <summary>Outcome of converting one candidate file.</summary>
-    private enum ConversionOutcome
-    {
-        Converted,
-
-        /// <summary>Structurally not a Neversoft bitmap font — counted, but not an error.</summary>
-        NotThisFormat,
-
-        Failed
-    }
-
     private static bool TryValidateArguments(
         string input,
         int? charMap,
@@ -277,5 +266,16 @@ public static class FntCommand
         }
 
         return (directory, stem);
+    }
+
+    /// <summary>Outcome of converting one candidate file.</summary>
+    private enum ConversionOutcome
+    {
+        Converted,
+
+        /// <summary>Structurally not a Neversoft bitmap font — counted, but not an error.</summary>
+        NotThisFormat,
+
+        Failed
     }
 }

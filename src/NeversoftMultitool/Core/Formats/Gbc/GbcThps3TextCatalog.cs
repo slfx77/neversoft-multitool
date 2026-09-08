@@ -11,64 +11,15 @@ public sealed class GbcThps3TextCatalog
     public const int FirstCodepoint = 32;
     public const int GlyphCount = 64;
     public const int MaximumLineBytes = 31;
-    public const string InputPolicy = "Two explicit ASCII20..5F lines, at most31 bytes each, no NUL and not both empty. Native vowel replacement and trailing truncation reduce each line to64 pixels";
-    public const string RuntimePolicy = "Source font sheets and an explicit runtime composition; no finite authored group6 frame, world placement, pending VRAM upload, controller state or timing inferred";
+
+    public const string InputPolicy =
+        "Two explicit ASCII20..5F lines, at most31 bytes each, no NUL and not both empty. Native vowel replacement and trailing truncation reduce each line to64 pixels";
+
+    public const string RuntimePolicy =
+        "Source font sheets and an explicit runtime composition; no finite authored group6 frame, world placement, pending VRAM upload, controller state or timing inferred";
+
     private readonly byte[] _rom;
     private readonly HashSet<Source> _sources = [];
-
-    public sealed record Source(byte Bank, ushort Address, int RomOffset, int Bytes, string Sha256);
-    public sealed record Glyph(int Codepoint, byte StoredWidth, Source Source)
-    {
-        public int Advance => StoredWidth == 0 ? 3 : StoredWidth - 1;
-    }
-    public sealed record FontSheet(int Index, Source Source, IReadOnlyList<Glyph> Glyphs);
-    public sealed record PaletteStyle(int Index, Source Source);
-    public sealed record Evidence(string Role, Source Source);
-    public sealed record Shortening(int Line, string Kind, int Index, byte Original, byte? Replacement);
-    public sealed record Layout(int PixelWidth, int PixelHeight, int PixelOriginOffsetX, int PixelOriginOffsetY)
-    {
-        public int ObjectAnchorX => -PixelOriginOffsetX;
-        public int ObjectAnchorY => -PixelOriginOffsetY;
-        public int MinimumOamOffsetX => PixelOriginOffsetX + 8;
-        public int MinimumOamOffsetY => PixelOriginOffsetY + 16;
-    }
-    public sealed class Composition
-    {
-        private readonly byte[] _template;
-        private readonly byte[] _art;
-        private readonly byte[] _palette;
-        internal Composition(string[] original, string[] effective, int[] widths, int pieces, int style,
-            List<Shortening> shortening, byte[] template, byte[] art, byte[] palette)
-        {
-            OriginalLines = Array.AsReadOnly((string[])original.Clone());
-            EffectiveLines = Array.AsReadOnly((string[])effective.Clone());
-            LineWidths = Array.AsReadOnly((int[])widths.Clone());
-            ShorteningEvents = Array.AsReadOnly(shortening.ToArray());
-            PieceCount = pieces;
-            StyleIndex = style;
-            _template = (byte[])template.Clone();
-            _art = (byte[])art.Clone();
-            _palette = (byte[])palette.Clone();
-        }
-        public string RomSha256 => SupportedSha256;
-        public IReadOnlyList<string> OriginalLines { get; }
-        public IReadOnlyList<string> EffectiveLines { get; }
-        public IReadOnlyList<int> LineWidths { get; }
-        public IReadOnlyList<Shortening> ShorteningEvents { get; }
-        public int PieceCount { get; }
-        public int MeasuredWidth => LineWidths.Max();
-        public int StyleIndex { get; }
-        public byte[] ReadFullTemplate() => (byte[])_template.Clone();
-        public byte[] ReadActiveTemplate() => _template.AsSpan(0, 8 + PieceCount * 3).ToArray();
-        public byte[] ReadArt() => (byte[])_art.Clone();
-        public byte[] ReadNativePalette() => (byte[])_palette.Clone();
-        public Layout GetLayout(byte flip = 0)
-        {
-            ValidateFlip(flip);
-            var width = PieceCount * 8;
-            return new(width, 16, (flip & 32) != 0 ? 32 - width : 0, (flip & 64) != 0 ? 0 : 16);
-        }
-    }
 
     private GbcThps3TextCatalog(byte[] rom)
     {
@@ -85,9 +36,11 @@ public sealed class GbcThps3TextCatalog
         {
             new Evidence("Glyph width-table end is the independently referenced TOTAL string", Register(0, 0x3A95, 6)),
             new Evidence("Native width and glyph compositor", Register(0, 0x3903, 0x152)),
-            new Evidence("Two-line shortening, template construction, upload and palette selection", Register(2, 0x75D5, 0x12D))
+            new Evidence("Two-line shortening, template construction, upload and palette selection",
+                Register(2, 0x75D5, 0x12D))
         });
-        Sources = Array.AsReadOnly(_sources.OrderBy(source => source.RomOffset).ThenBy(source => source.Bytes).ToArray());
+        Sources = Array.AsReadOnly(
+            _sources.OrderBy(source => source.RomOffset).ThenBy(source => source.Bytes).ToArray());
     }
 
     public string RomSha256 => SupportedSha256;
@@ -97,7 +50,12 @@ public sealed class GbcThps3TextCatalog
     public IReadOnlyList<PaletteStyle> Styles { get; }
     public IReadOnlyList<Evidence> SourceEvidence { get; }
     public IReadOnlyList<Source> Sources { get; }
-    public static bool IsSupported(ReadOnlySpan<byte> rom) => GbcThps3SpriteCatalog.IsSupported(rom);
+
+    public static bool IsSupported(ReadOnlySpan<byte> rom)
+    {
+        return GbcThps3SpriteCatalog.IsSupported(rom);
+    }
+
     public static GbcThps3TextCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -117,9 +75,22 @@ public sealed class GbcThps3TextCatalog
         if (!_sources.Contains(source)) throw new ArgumentException("Unregistered THPS3 font source", nameof(source));
         return _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
     }
-    public byte[] ReadGlyphSource(int sheet, int codepoint) => ReadSource(GetGlyph(sheet, codepoint).Source);
-    public byte[] ReadFontSource(int sheet) => ReadSource(GetSheet(sheet).Source);
-    public byte[] ReadStyleSource(int style) => ReadSource(GetStyle(style).Source);
+
+    public byte[] ReadGlyphSource(int sheet, int codepoint)
+    {
+        return ReadSource(GetGlyph(sheet, codepoint).Source);
+    }
+
+    public byte[] ReadFontSource(int sheet)
+    {
+        return ReadSource(GetSheet(sheet).Source);
+    }
+
+    public byte[] ReadStyleSource(int style)
+    {
+        return ReadSource(GetStyle(style).Source);
+    }
+
     public byte[] ReadNativePalette(int style)
     {
         var source = ReadStyleSource(style);
@@ -129,7 +100,8 @@ public sealed class GbcThps3TextCatalog
         return palette;
     }
 
-    public Composition ComposeText(string firstLine, string secondLine, int style = 0, CancellationToken token = default)
+    public Composition ComposeText(string firstLine, string secondLine, int style = 0,
+        CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         GetStyle(style);
@@ -150,25 +122,28 @@ public sealed class GbcThps3TextCatalog
                 var vowel = line.IndexOfAny(['A', 'E', 'I', 'O', 'U']);
                 if (vowel < 0)
                 {
-                    events.Add(new(row, "truncate", line.Length - 1, (byte)line[^1], null));
+                    events.Add(new Shortening(row, "truncate", line.Length - 1, (byte)line[^1], null));
                     line = line[..^1];
                 }
                 else
                 {
-                    events.Add(new(row, "replaceVowel", vowel, (byte)line[vowel], 39));
+                    events.Add(new Shortening(row, "replaceVowel", vowel, (byte)line[vowel], 39));
                     line = line[..vowel] + "'" + line[(vowel + 1)..];
                 }
             }
+
             effective[row] = line;
             widths[row] = Measure(line);
         }
+
         var pieces = (widths.Max() + 7) / 8;
         var art = new byte[pieces * 32];
         for (var row = 0; row < 2; row++) BlitLine(effective[row], widths[row], pieces, row, art, token);
         var template = ReadSource(Template);
         template[1] = (byte)(pieces * 8 - 1);
         template[4] = (byte)pieces;
-        return new(original, effective, widths, pieces, style, events, template, art, ReadNativePalette(style));
+        return new Composition(original, effective, widths, pieces, style, events, template, art,
+            ReadNativePalette(style));
     }
 
     public Image<Rgba32> RenderGlyph(int sheet, int codepoint, int style = 0, CancellationToken token = default)
@@ -180,6 +155,7 @@ public sealed class GbcThps3TextCatalog
         Draw(image, glyph, colors, 0, 0);
         return image;
     }
+
     public Image<Rgba32> RenderAtlas(int sheet, int style = 0, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -193,12 +169,22 @@ public sealed class GbcThps3TextCatalog
                 token.ThrowIfCancellationRequested();
                 Draw(image, source.AsSpan(glyph * 16, 16), colors, glyph % 8 * 8, glyph / 8 * 8);
             }
+
             return image;
         }
-        catch { image.Dispose(); throw; }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
+
     public Image<Rgba32> RenderText(string firstLine, string secondLine, int style = 0, byte flip = 0,
-        CancellationToken token = default) => RenderComposition(ComposeText(firstLine, secondLine, style, token), flip, token);
+        CancellationToken token = default)
+    {
+        return RenderComposition(ComposeText(firstLine, secondLine, style, token), flip, token);
+    }
+
     public Image<Rgba32> RenderComposition(Composition composition, byte flip = 0, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -215,9 +201,14 @@ public sealed class GbcThps3TextCatalog
                 token.ThrowIfCancellationRequested();
                 Draw(image, art.AsSpan(piece * 32 + row * 16, 16), colors, piece * 8, row * 8, flip);
             }
+
             return image;
         }
-        catch { image.Dispose(); throw; }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
     private void BlitLine(string line, int width, int pieces, int row, byte[] output, CancellationToken token)
@@ -227,9 +218,14 @@ public sealed class GbcThps3TextCatalog
         {
             token.ThrowIfCancellationRequested();
             var advance = Width(character);
-            if (character == ' ' || advance == 0) { x += 3; continue; }
+            if (character == ' ' || advance == 0)
+            {
+                x += 3;
+                continue;
+            }
+
             var glyph = ReadGlyphSource(row, character);
-            var offset = (((x * 2 & 0xF0) * 2) & 255) + ((x & 64) != 0 ? 16 : 0);
+            var offset = ((((x * 2) & 0xF0) * 2) & 255) + ((x & 64) != 0 ? 16 : 0);
             var shift = x & 7;
             for (var index = 0; index < 16; index++)
             {
@@ -244,9 +240,11 @@ public sealed class GbcThps3TextCatalog
                     if (spill != 0) output[target + 32] = (byte)spill;
                 }
             }
+
             x += advance - 1;
         }
     }
+
     private int Measure(string line)
     {
         var width = 0;
@@ -255,21 +253,43 @@ public sealed class GbcThps3TextCatalog
             var stored = Width(character);
             width += stored == 0 ? 3 : stored - 1;
         }
+
         return width == 0 ? 0 : width + 1;
     }
-    private byte Width(int codepoint) => _rom[0x3A55 + codepoint - 32];
+
+    private byte Width(int codepoint)
+    {
+        return _rom[0x3A55 + codepoint - 32];
+    }
+
     private static void ValidateLine(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
         if (line.Length > MaximumLineBytes || line.Any(value => value is < ' ' or > '_'))
             throw new ArgumentException("THPS3 text requires at most31 ASCII20..5F characters per line", nameof(line));
     }
-    private FontSheet GetSheet(int sheet) => (uint)sheet < FontSheets.Count ? FontSheets[sheet]
-        : throw new ArgumentOutOfRangeException(nameof(sheet));
-    private Glyph GetGlyph(int sheet, int codepoint) => codepoint is >= 32 and < 96 ? GetSheet(sheet).Glyphs[codepoint - 32]
-        : throw new ArgumentOutOfRangeException(nameof(codepoint));
-    private PaletteStyle GetStyle(int style) => (uint)style < Styles.Count ? Styles[style]
-        : throw new ArgumentOutOfRangeException(nameof(style));
+
+    private FontSheet GetSheet(int sheet)
+    {
+        return (uint)sheet < FontSheets.Count
+            ? FontSheets[sheet]
+            : throw new ArgumentOutOfRangeException(nameof(sheet));
+    }
+
+    private Glyph GetGlyph(int sheet, int codepoint)
+    {
+        return codepoint is >= 32 and < 96
+            ? GetSheet(sheet).Glyphs[codepoint - 32]
+            : throw new ArgumentOutOfRangeException(nameof(codepoint));
+    }
+
+    private PaletteStyle GetStyle(int style)
+    {
+        return (uint)style < Styles.Count
+            ? Styles[style]
+            : throw new ArgumentOutOfRangeException(nameof(style));
+    }
+
     private Source Register(int bank, int address, int count)
     {
         var offset = bank == 0 ? address : bank * 16384 + address - 16384;
@@ -278,21 +298,28 @@ public sealed class GbcThps3TextCatalog
         _sources.Add(source);
         return source;
     }
+
     private static Rgba32[] Colors(byte[] palette)
     {
         var colors = new Rgba32[4];
         for (var color = 1; color < 4; color++)
         {
             var offset = 1 + (color - 1) * 3;
-            colors[color] = GbcGraphics.DecodeColor((ushort)(palette[offset] | palette[offset + 1] << 5 | palette[offset + 2] << 10));
+            colors[color] =
+                GbcGraphics.DecodeColor((ushort)(palette[offset] | (palette[offset + 1] << 5) |
+                                                 (palette[offset + 2] << 10)));
         }
+
         return colors;
     }
+
     private static void ValidateFlip(byte flip)
     {
         if ((flip & ~0x60) != 0) throw new ArgumentOutOfRangeException(nameof(flip));
     }
-    private static void Draw(Image<Rgba32> image, ReadOnlySpan<byte> tile, Rgba32[] colors, int left, int top, byte flip = 0)
+
+    private static void Draw(Image<Rgba32> image, ReadOnlySpan<byte> tile, Rgba32[] colors, int left, int top,
+        byte flip = 0)
     {
         Span<byte> indices = stackalloc byte[64];
         GbcGraphics.DecodeTile(tile, indices);
@@ -302,6 +329,86 @@ public sealed class GbcThps3TextCatalog
             var targetX = (flip & 32) != 0 ? image.Width - 1 - left - x : left + x;
             var targetY = (flip & 64) != 0 ? image.Height - 1 - top - y : top + y;
             image[targetX, targetY] = colors[indices[y * 8 + x]];
+        }
+    }
+
+    public sealed record Source(byte Bank, ushort Address, int RomOffset, int Bytes, string Sha256);
+
+    public sealed record Glyph(int Codepoint, byte StoredWidth, Source Source)
+    {
+        public int Advance => StoredWidth == 0 ? 3 : StoredWidth - 1;
+    }
+
+    public sealed record FontSheet(int Index, Source Source, IReadOnlyList<Glyph> Glyphs);
+
+    public sealed record PaletteStyle(int Index, Source Source);
+
+    public sealed record Evidence(string Role, Source Source);
+
+    public sealed record Shortening(int Line, string Kind, int Index, byte Original, byte? Replacement);
+
+    public sealed record Layout(int PixelWidth, int PixelHeight, int PixelOriginOffsetX, int PixelOriginOffsetY)
+    {
+        public int ObjectAnchorX => -PixelOriginOffsetX;
+        public int ObjectAnchorY => -PixelOriginOffsetY;
+        public int MinimumOamOffsetX => PixelOriginOffsetX + 8;
+        public int MinimumOamOffsetY => PixelOriginOffsetY + 16;
+    }
+
+    public sealed class Composition
+    {
+        private readonly byte[] _art;
+        private readonly byte[] _palette;
+        private readonly byte[] _template;
+
+        internal Composition(string[] original, string[] effective, int[] widths, int pieces, int style,
+            List<Shortening> shortening, byte[] template, byte[] art, byte[] palette)
+        {
+            OriginalLines = Array.AsReadOnly((string[])original.Clone());
+            EffectiveLines = Array.AsReadOnly((string[])effective.Clone());
+            LineWidths = Array.AsReadOnly((int[])widths.Clone());
+            ShorteningEvents = Array.AsReadOnly(shortening.ToArray());
+            PieceCount = pieces;
+            StyleIndex = style;
+            _template = (byte[])template.Clone();
+            _art = (byte[])art.Clone();
+            _palette = (byte[])palette.Clone();
+        }
+
+        public string RomSha256 => SupportedSha256;
+        public IReadOnlyList<string> OriginalLines { get; }
+        public IReadOnlyList<string> EffectiveLines { get; }
+        public IReadOnlyList<int> LineWidths { get; }
+        public IReadOnlyList<Shortening> ShorteningEvents { get; }
+        public int PieceCount { get; }
+        public int MeasuredWidth => LineWidths.Max();
+        public int StyleIndex { get; }
+
+        public byte[] ReadFullTemplate()
+        {
+            return (byte[])_template.Clone();
+        }
+
+        public byte[] ReadActiveTemplate()
+        {
+            return _template.AsSpan(0, 8 + PieceCount * 3).ToArray();
+        }
+
+        public byte[] ReadArt()
+        {
+            return (byte[])_art.Clone();
+        }
+
+        public byte[] ReadNativePalette()
+        {
+            return (byte[])_palette.Clone();
+        }
+
+        public Layout GetLayout(byte flip = 0)
+        {
+            ValidateFlip(flip);
+            var width = PieceCount * 8;
+            return new Layout(width, 16, (flip & 32) != 0 ? 32 - width : 0, (flip & 64) != 0 ? 0 : 16);
         }
     }
 }

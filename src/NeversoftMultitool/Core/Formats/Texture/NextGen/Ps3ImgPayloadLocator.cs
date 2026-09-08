@@ -42,8 +42,8 @@ internal static class Ps3ImgPayloadLocator
                 bytes = source.TryReadCompanion(candidateName);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException
-                                       or UnauthorizedAccessException or ArgumentException
-                                       or OverflowException)
+                                           or UnauthorizedAccessException or ArgumentException
+                                           or OverflowException)
             {
                 return Ps3ImgPayloadResolution.Error(
                     $"Failed to read PS3 IMG payload '{candidateName}': {ex.Message}");
@@ -78,7 +78,7 @@ internal static class Ps3ImgPayloadLocator
             fullPath = Path.GetFullPath(descriptorPath);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException
-                                   or PathTooLongException)
+                                       or PathTooLongException)
         {
             return Ps3ImgPayloadResolution.Error(ex.Message);
         }
@@ -180,7 +180,7 @@ internal static class Ps3ImgPayloadLocator
                 File.ReadAllBytes(path), path, source);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             return Ps3ImgPayloadResolution.Error(
                 $"Failed to read PS3 IMG payload '{path}': {ex.Message}");
@@ -253,8 +253,8 @@ internal static class Ps3ImgPayloadLocator
                 Ps3ImgPayloadSource.VramPakArchive);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or InvalidDataException
-                                   or OverflowException)
+                                       or ArgumentException or InvalidDataException
+                                       or OverflowException)
         {
             return Ps3ImgPayloadResolution.Error(
                 $"Failed to read PS3 IMG VRAM entry '{payload.EntryName}': {ex.Message}");
@@ -290,8 +290,8 @@ internal static class Ps3ImgPayloadLocator
                 var descriptorEntry = descriptors[i];
                 var payloadEntry = payloads[i];
                 if (descriptorEntry.InCompanion || payloadEntry.InCompanion
-                    || descriptorEntry.Size != Ps3ImgFile.DescriptorSize
-                    || payloadEntry.Size > int.MaxValue)
+                                                || descriptorEntry.Size != Ps3ImgFile.DescriptorSize
+                                                || payloadEntry.Size > int.MaxValue)
                 {
                     return ArchivePairCatalog.Fail(
                         $"PS3 IMG PAK ordinal {i} has an unsupported storage layout");
@@ -333,8 +333,8 @@ internal static class Ps3ImgPayloadLocator
             return new ArchivePairCatalog(pairs, "");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or InvalidDataException
-                                   or OverflowException)
+                                       or ArgumentException or InvalidDataException
+                                       or OverflowException)
         {
             return ArchivePairCatalog.Fail(
                 $"Failed to inspect PS3 IMG PAK companions: {ex.Message}");
@@ -471,54 +471,5 @@ internal static class Ps3ImgPayloadLocator
             return Pairs.TryGetValue(NormalizeEntryPath(entryPath), out payload)
                    || Pairs.TryGetValue(Path.GetFileName(entryPath), out payload);
         }
-    }
-}
-
-internal enum Ps3ImgPayloadStatus
-{
-    Found,
-    Missing,
-    InvalidSize,
-    Error
-}
-
-internal enum Ps3ImgPayloadSource
-{
-    None,
-    SameDirectory,
-    SameOwner,
-    ExtractedVramPak,
-    VramPakArchive,
-    UncompressedMirror
-}
-
-internal readonly record struct Ps3ImgPayloadResolution(
-    Ps3ImgPayloadStatus Status,
-    byte[]? Bytes,
-    string? Location,
-    Ps3ImgPayloadSource Source,
-    string Message)
-{
-    public bool Found => Status == Ps3ImgPayloadStatus.Found && Bytes != null;
-
-    public static Ps3ImgPayloadResolution Success(
-        byte[] bytes,
-        string location,
-        Ps3ImgPayloadSource source)
-    {
-        return new Ps3ImgPayloadResolution(
-            Ps3ImgPayloadStatus.Found, bytes, location, source, "");
-    }
-
-    public static Ps3ImgPayloadResolution Missing(string message)
-    {
-        return new Ps3ImgPayloadResolution(
-            Ps3ImgPayloadStatus.Missing, null, null, Ps3ImgPayloadSource.None, message);
-    }
-
-    public static Ps3ImgPayloadResolution Error(string message)
-    {
-        return new Ps3ImgPayloadResolution(
-            Ps3ImgPayloadStatus.Error, null, null, Ps3ImgPayloadSource.None, message);
     }
 }

@@ -18,6 +18,7 @@ public sealed partial class GbcThps12AudioSequencer
                 _state[at] |= 8;
                 if (delay != 1) return;
             }
+
             _state[at + 0xD]++;
         }
         else if (phase == 2)
@@ -26,6 +27,7 @@ public sealed partial class GbcThps12AudioSequencer
             if (_state[at + 0xF] != 0) return;
             _state[at + 0xD]++;
         }
+
         for (var count = 0; count < _bounds.MaxModulationJumps; count++)
         {
             _token.ThrowIfCancellationRequested();
@@ -39,16 +41,24 @@ public sealed partial class GbcThps12AudioSequencer
                     _state[at + 0xF] = 0;
                     Put(at + 0x10, _state[at + 0x10] + (command == 1 ? 3 : 2));
                 }
+
                 if (command == 1)
                 {
                     PutWord(at + 0x13, Word(at + 0x13) + unchecked((sbyte)Rom(pc + 2)));
                     _state[at] |= 8;
                 }
+
                 return;
             }
+
             if (command == 2) Put(at + 0x10, _state[at + 0x10] + Rom(pc + 1));
-            else { _state[at + 0xD] = 0x80; return; }
+            else
+            {
+                _state[at + 0xD] = 0x80;
+                return;
+            }
         }
+
         throw Invalid("Immediate modulation-jump bound exceeded");
     }
 
@@ -76,7 +86,11 @@ public sealed partial class GbcThps12AudioSequencer
             if (phase == 1)
             {
                 volume += step;
-                if (volume >= target) { volume = target; _state[at + 0x1D] = 2; }
+                if (volume >= target)
+                {
+                    volume = target;
+                    _state[at + 0x1D] = 2;
+                }
             }
             else if (phase is 2 or 4)
             {
@@ -90,7 +104,11 @@ public sealed partial class GbcThps12AudioSequencer
                         _state[at + 0x1D] = 0x80;
                         volume = (tail & 3) + 1;
                     }
-                    else { _state[at + 0x1D] = 0; volume = 0; }
+                    else
+                    {
+                        _state[at + 0x1D] = 0;
+                        volume = 0;
+                    }
                 }
                 else if (phase == 2 && volume <= Math.Max(target - Rom(address + 1), 0))
                 {
@@ -100,6 +118,7 @@ public sealed partial class GbcThps12AudioSequencer
             }
             else return;
         }
+
         Put(at + 0x1C, (volume << 4) | target);
         _state[at] |= 0x10;
     }
@@ -123,6 +142,7 @@ public sealed partial class GbcThps12AudioSequencer
             Emit(0xFF1A, control, 0x4629);
             Emit(0xFF1E, control, 0x4629);
         }
+
         if ((flags & 8) != 0)
         {
             if (index == 3) Emit(0xFF22, _state[at + 0x15], 0x46A8);
@@ -130,15 +150,17 @@ public sealed partial class GbcThps12AudioSequencer
             {
                 var pitch = (Word(at + 0x13) + Word(at + 0x15) + Word(at + 0x17) + Word(at + 0x19)) & 65535;
                 var octave = (pitch / 192) & 255;
-                var period = RomWord(0x4A40 + _delta + (pitch % 192) * 2);
+                var period = RomWord(0x4A40 + _delta + pitch % 192 * 2);
                 var frequency = (2048 - (octave >= 16 ? 0 : period >> octave)) & 2047;
                 var register = index == 0 ? 0xFF13 : index == 1 ? 0xFF18 : 0xFF1D;
                 Emit(register, frequency, 0x465A);
                 Emit(register + 1, frequency >> 8, 0x465A);
                 Put(at + 0x1B, frequency >> 8);
             }
+
             if (index == 0) Emit(0xFF10, 0, 0x4511);
         }
+
         if ((flags & 0x10) == 0) return;
         if (index == 2)
         {
@@ -185,11 +207,12 @@ public sealed partial class GbcThps12AudioSequencer
         if (_state[7] == 0xF0) return;
         var bits = Rom(0x4A3C + _delta + (value & 3));
         var mask = 0xEE;
-        for (var i = 0; i < ((value & 0x30) >> 4); i++)
+        for (var i = 0; i < (value & 0x30) >> 4; i++)
         {
             mask = RotateLeft(mask, 1);
             bits = (byte)RotateLeft(bits, 1);
         }
+
         Put(0x14, (_state[0x14] & mask) | bits);
     }
 }

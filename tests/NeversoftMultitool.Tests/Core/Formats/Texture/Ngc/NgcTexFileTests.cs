@@ -8,8 +8,10 @@ public sealed class NgcTexFileTests(TestPaths paths)
 {
     private const string ThawGameCubeBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const string DownhillJamWiiBuild =
         "Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)";
+
     private const string ProvingGroundWiiBuild =
         "Tony Hawk's Proving Ground (2007-10-16, Wii - Final)";
 
@@ -148,7 +150,7 @@ public sealed class NgcTexFileTests(TestPaths paths)
     [Fact]
     public void Parse_UnknownFormatCompanionConstant_FailsClosed()
     {
-        var data = NgcTexTestBuilder.CreateDictionary(formatA: 14, formatB: 99);
+        var data = NgcTexTestBuilder.CreateDictionary(14, 99);
 
         var result = NgcTexFile.Parse(data);
 
@@ -178,12 +180,12 @@ public sealed class NgcTexFileTests(TestPaths paths)
         // 1024 - (128 + 256) = 640. This shipped class used to decode as
         // 1024x280 and visibly scrambled every tile row.
         var data = NgcTexTestBuilder.CreateBareRecord(
-            formatA: 6,
-            widthLog2: 10,
-            heightLog2: 9,
-            widthPadding: 128,
-            heightPadding: 64,
-            dataSize: 640 * 448 * 4);
+            6,
+            10,
+            9,
+            128,
+            64,
+            640 * 448 * 4);
 
         var result = NgcTexFile.Parse(data);
 
@@ -197,12 +199,12 @@ public sealed class NgcTexFileTests(TestPaths paths)
     public void Parse_WiiC8_UsesBothPaddingDimensions()
     {
         var data = NgcTexTestBuilder.CreateBareRecord(
-            formatA: 6,
-            widthLog2: 8,
-            heightLog2: 6,
-            widthPadding: 64,
-            heightPadding: 0,
-            dataSize: 192 * 64 + NgcTexC8Decoder.PaletteBytes);
+            6,
+            8,
+            6,
+            64,
+            0,
+            192 * 64 + NgcTexC8Decoder.PaletteBytes);
 
         var result = NgcTexFile.Parse(data);
 
@@ -216,12 +218,12 @@ public sealed class NgcTexFileTests(TestPaths paths)
     public void Parse_FullPotCmpr_DecodesTheStorageSurfaceThenCrops()
     {
         var data = NgcTexTestBuilder.CreateBareRecord(
-            formatA: 14,
-            widthLog2: 4,
-            heightLog2: 4,
-            widthPadding: 8,
-            heightPadding: 8,
-            dataSize: 128); // 16x16 CMPR storage; displayed as 8x8.
+            14,
+            4,
+            4,
+            8,
+            8,
+            128); // 16x16 CMPR storage; displayed as 8x8.
 
         var result = NgcTexFile.Parse(data);
 

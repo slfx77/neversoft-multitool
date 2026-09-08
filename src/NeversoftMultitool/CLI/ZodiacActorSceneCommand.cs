@@ -2,7 +2,6 @@ using System.CommandLine;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mobile;
@@ -19,30 +18,41 @@ public static class ZodiacActorSceneCommand
         var archive = new Argument<string>("archive") { Description = "Matching THSL.dat scene/model/texture carrier" };
         var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
         var level = new Option<int?>("--level") { Description = "Gameplay level 0..6 or 8; default exports all eight" };
-        var mask = new Option<uint>("--start-mask") { DefaultValueFactory = _ => 1, Description = "First authored start matching mask (native initializer uses 1 or 2)" };
-        var start = new Option<int?>("--start-index") { Description = "Explicit record index in the authored level start table" };
-        var position = new Option<string?>("--position") { Description = "Explicit signed raw X,Y,Z; requires --heading and --level" };
-        var heading = new Option<int?>("--heading") { Description = "Override source heading byte 0..255; heading-only adjusted orientation" };
-        var frame = new Option<int>("--frame") { Description = "Explicit source pose frame; default 0 is an export choice, with no FPS implied" };
+        var mask = new Option<uint>("--start-mask")
+        {
+            DefaultValueFactory = _ => 1,
+            Description = "First authored start matching mask (native initializer uses 1 or 2)"
+        };
+        var start = new Option<int?>("--start-index")
+            { Description = "Explicit record index in the authored level start table" };
+        var position = new Option<string?>("--position")
+            { Description = "Explicit signed raw X,Y,Z; requires --heading and --level" };
+        var heading = new Option<int?>("--heading")
+            { Description = "Override source heading byte 0..255; heading-only adjusted orientation" };
+        var frame = new Option<int>("--frame")
+            { Description = "Explicit source pose frame; default 0 is an export choice, with no FPS implied" };
         var outfit = new Option<int>("--outfit") { Description = "Native full outfit 0..35" };
         var board = new Option<int>("--board") { Description = "Native board 0..189" };
-        var state = new Option<int>("--actor-state") { Description = "Explicit actor byte for visual offset and depth only; default 0, no later state rotations simulated" };
-        var gates = new Option<string?>("--gates") { Description = "Literal overrides of initializer gates, e.g. 4=1,5=0; indices 0..31" };
-        var command = new Command("zodiac-actor-scene", "Export authored Zodiac rider placement, native mask decisions and 64px texture previews");
-        command.Arguments.Add(input); command.Arguments.Add(archive);
-        foreach (var option in new Option[] { output, level, mask, start, position, heading, frame, outfit, board, state, gates }) command.Options.Add(option);
+        var state = new Option<int>("--actor-state")
+        {
+            Description =
+                "Explicit actor byte for visual offset and depth only; default 0, no later state rotations simulated"
+        };
+        var gates = new Option<string?>("--gates")
+            { Description = "Literal overrides of initializer gates, e.g. 4=1,5=0; indices 0..31" };
+        var command = new Command("zodiac-actor-scene",
+            "Export authored Zodiac rider placement, native mask decisions and 64px texture previews");
+        command.Arguments.Add(input);
+        command.Arguments.Add(archive);
+        foreach (var option in new Option[]
+                     { output, level, mask, start, position, heading, frame, outfit, board, state, gates })
+            command.Options.Add(option);
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
             result.GetValue(output), result.GetValue(level), result.GetValue(mask), result.GetValue(start),
             result.GetValue(position), result.GetValue(heading), result.GetValue(frame), result.GetValue(outfit),
             result.GetValue(board), result.GetValue(state), result.GetValue(gates), token)));
         return command;
     }
-
-    internal sealed record SourceFile(string Name, string Sha256, int Bytes);
-    internal sealed record SceneSource(string Name, string Member, long Offset, long StoredBytes, string DecodedSha256);
-    internal sealed record Manifest(int SchemaVersion, SourceFile Prc, SourceFile Archive, string ArmSha256,
-        string ModelSha256, string TextureBankSha256, string RasterPolicy, string OrientationPolicy, string Limitations,
-        SceneSource[] Scenes, ZodiacActorScene.Metadata[] Actors);
 
     internal static int Execute(string input, string archive, string? outputDirectory, int? level = null,
         uint startMask = 1, int? startIndex = null, string? rawPosition = null, int? heading = null, int frame = 0,
@@ -55,7 +65,8 @@ public static class ZodiacActorSceneCommand
                 throw new ArgumentException("Heading and actor-state values must fit one unsigned byte");
             if ((rawPosition != null || startIndex != null) && level == null)
                 throw new ArgumentException("Explicit position or start index requires --level");
-            var position = ParsePosition(rawPosition); var overrides = ParseGates(rawGates);
+            var position = ParsePosition(rawPosition);
+            var overrides = ParseGates(rawGates);
             using var prcStream = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             using var archiveStream = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read);
             var prcBytes = ZodiacNativeCommand.ReadSnapshot(prcStream, 16 * 1024 * 1024, token);
@@ -65,9 +76,12 @@ public static class ZodiacActorSceneCommand
             var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "zodiac-actor-scene"));
             var levels = level is { } selected ? new[] { selected } : new[] { 0, 1, 2, 3, 4, 5, 6, 8 };
             // All state/geometry/mask validation happens before any output is written.
-            var actors = levels.Select(index => assets.Render(new(index, startMask, startIndex, position,
-                heading is { } h ? (byte)h : null, frame, outfit, board, (byte)actorState, overrides), token)).ToArray();
-            var outputs = new List<(string Path, Func<byte[]> Content)>(); var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var actors = levels.Select(index => assets.Render(new ZodiacActorScene.Options(index, startMask, startIndex,
+                    position,
+                    heading is { } h ? (byte)h : null, frame, outfit, board, (byte)actorState, overrides),
+                token)).ToArray();
+            var outputs = new List<(string Path, Func<byte[]> Content)>();
+            var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             Add("model_00.s3d", assets.ReadModelPayload);
             Add("texture.png", () => ImageWriter.WritePngToMemory(64, 64, actors[0].TextureRgba));
             foreach (var actor in actors)
@@ -93,20 +107,27 @@ public static class ZodiacActorSceneCommand
                         ZodiacActorScene.Composite(image.Width, image.Height, image.Rgba, actor, token));
                 });
             }
-            var manifest = new Manifest(1, new(Path.GetFileName(input), Hash(prcBytes), prcBytes.Length),
-                new(Path.GetFileName(archive), Hash(archiveBytes), archiveBytes.Length), ZodiacNativeData.SupportedArmSha256,
+
+            var manifest = new Manifest(1, new SourceFile(Path.GetFileName(input), Hash(prcBytes), prcBytes.Length),
+                new SourceFile(Path.GetFileName(archive), Hash(archiveBytes), archiveBytes.Length),
+                ZodiacNativeData.SupportedArmSha256,
                 assets.ModelSha256, assets.TextureBankSha256, ZodiacActorScene.RasterPolicy,
                 ZodiacActorScene.OrientationPolicy, ZodiacActorScene.Limitations,
                 levels.Select(index =>
                 {
                     var scene = assets.Scene(index);
-                    return new SceneSource(scene.Projection.Name, scene.Entry.FullName, scene.Entry.Offset, scene.Entry.Size, Hash(scene.Scene.Data));
+                    return new SceneSource(scene.Projection.Name, scene.Entry.FullName, scene.Entry.Offset,
+                        scene.Entry.Size, Hash(scene.Scene.Data));
                 }).ToArray(), actors.Select(actor => actor.Metadata).ToArray());
-            Add("zodiac-actor-scene-manifest.json", () => JsonSerializer.SerializeToUtf8Bytes(manifest, ZodiacActorSceneJsonContext.Default.Manifest));
+            Add("zodiac-actor-scene-manifest.json",
+                () => JsonSerializer.SerializeToUtf8Bytes(manifest, ZodiacActorSceneJsonContext.Default.Manifest));
             PublishOutputs(outputs, protectedSources, token);
-            var unavailable = actors.Count(actor => actor.Metadata.Occlusion.Status.StartsWith("unavailable", StringComparison.Ordinal));
-            AnsiConsole.MarkupLine($"Exported [green]{actors.Length}[/] authored actor states with separate layers to [green]{Markup.Escape(root)}[/]");
-            AnsiConsole.MarkupLine($"[grey]Explicit source frame {frame}; authored 64px texture preview. {unavailable} mask decisions are unavailable and remain unoccluded; see manifest for source state and rendering policy.[/]");
+            var unavailable = actors.Count(actor =>
+                actor.Metadata.Occlusion.Status.StartsWith("unavailable", StringComparison.Ordinal));
+            AnsiConsole.MarkupLine(
+                $"Exported [green]{actors.Length}[/] authored actor states with separate layers to [green]{Markup.Escape(root)}[/]");
+            AnsiConsole.MarkupLine(
+                $"[grey]Explicit source frame {frame}; authored 64px texture preview. {unavailable} mask decisions are unavailable and remain unoccluded; see manifest for source state and rendering policy.[/]");
             return 0;
 
             void Add(string relative, Func<byte[]> content)
@@ -117,7 +138,8 @@ public static class ZodiacActorSceneCommand
                 outputs.Add((path, content));
             }
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
+                                       or ArgumentException or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -138,6 +160,7 @@ public static class ZodiacActorSceneCommand
             total += content.Length;
             materialized.Add((output.Path, content));
         }
+
         // Recheck the complete plan after potentially lengthy PNG/JSON work,
         // before publishing even the first file.
         foreach (var output in materialized)
@@ -145,6 +168,7 @@ public static class ZodiacActorSceneCommand
             token.ThrowIfCancellationRequested();
             sources.RejectAliases(output.Path);
         }
+
         foreach (var output in materialized)
         {
             token.ThrowIfCancellationRequested();
@@ -158,9 +182,11 @@ public static class ZodiacActorSceneCommand
         if (value == null) return null;
         var fields = value.Split(',');
         if (fields.Length != 3) throw new ArgumentException("Explicit position must contain exactly X,Y,Z");
-        var coordinates = fields.Select(field => int.TryParse(field, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
-            ? number : throw new ArgumentException("Position coordinates must be signed 32-bit integers")).ToArray();
-        return new(coordinates[0], coordinates[1], coordinates[2]);
+        var coordinates = fields.Select(field =>
+            int.TryParse(field, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
+                ? number
+                : throw new ArgumentException("Position coordinates must be signed 32-bit integers")).ToArray();
+        return new ZodiacNativeData.Point(coordinates[0], coordinates[1], coordinates[2]);
     }
 
     internal static IReadOnlyDictionary<int, byte> ParseGates(string? value)
@@ -170,32 +196,55 @@ public static class ZodiacActorSceneCommand
         foreach (var field in value.Split(','))
         {
             var pair = field.Split('=');
-            if (pair.Length != 2 || !int.TryParse(pair[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var index)
-                || (uint)index >= 32 || !byte.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var enabled)
-                || enabled > 1 || !result.TryAdd(index, enabled))
-                throw new ArgumentException("Gate overrides require unique index=value pairs, indices 0..31 and values 0 or 1");
+            if (pair.Length != 2 || !int.TryParse(pair[0], NumberStyles.Integer, CultureInfo.InvariantCulture,
+                                     out var index)
+                                 || (uint)index >= 32 || !byte.TryParse(pair[1], NumberStyles.Integer,
+                                     CultureInfo.InvariantCulture, out var enabled)
+                                 || enabled > 1 || !result.TryAdd(index, enabled))
+                throw new ArgumentException(
+                    "Gate overrides require unique index=value pairs, indices 0..31 and values 0 or 1");
         }
+
         return result;
     }
 
     private static IReadOnlyList<string> CollectSources(IEnumerable<string> selected, CancellationToken token)
     {
-        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase); long bytes = 0;
-        foreach (var directory in selected.Select(path => Path.GetDirectoryName(Path.GetFullPath(path))!).Distinct(StringComparer.OrdinalIgnoreCase))
-            foreach (var path in Directory.EnumerateFiles(directory))
-            {
-                token.ThrowIfCancellationRequested();
-                if (!files.Add(path)) continue;
-                bytes += new FileInfo(path).Length;
-                if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
-                    throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
-            }
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long bytes = 0;
+        foreach (var directory in selected.Select(path => Path.GetDirectoryName(Path.GetFullPath(path))!)
+                     .Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var path in Directory.EnumerateFiles(directory))
+        {
+            token.ThrowIfCancellationRequested();
+            if (!files.Add(path)) continue;
+            bytes += new FileInfo(path).Length;
+            if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
+                throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
+        }
+
         return files.Order(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
-}
+    private static string Hash(byte[] data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
-[JsonSerializable(typeof(ZodiacActorSceneCommand.Manifest))]
-internal sealed partial class ZodiacActorSceneJsonContext : JsonSerializerContext;
+    internal sealed record SourceFile(string Name, string Sha256, int Bytes);
+
+    internal sealed record SceneSource(string Name, string Member, long Offset, long StoredBytes, string DecodedSha256);
+
+    internal sealed record Manifest(
+        int SchemaVersion,
+        SourceFile Prc,
+        SourceFile Archive,
+        string ArmSha256,
+        string ModelSha256,
+        string TextureBankSha256,
+        string RasterPolicy,
+        string OrientationPolicy,
+        string Limitations,
+        SceneSource[] Scenes,
+        ZodiacActorScene.Metadata[] Actors);
+}

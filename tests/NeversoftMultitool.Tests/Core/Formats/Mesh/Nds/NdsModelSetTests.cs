@@ -1,3 +1,5 @@
+using System.Globalization;
+using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
@@ -8,7 +10,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 /// <summary>
 ///     Pins the binding a model and its texture bank get from the loader's own
 ///     naming: they belong to one model set and share its first id.
-///
 ///     The property that matters is not just that the stated binding resolves more
 ///     models than the GX-state join — it is that the two NEVER DISAGREE. The join
 ///     only speaks when exactly one bank in the container is compatible, which makes
@@ -75,13 +76,16 @@ public sealed class NdsModelSetTests(TestPaths paths)
         {
             if (entry.Name.EndsWith(".texture.bin", StringComparison.OrdinalIgnoreCase)
                 && uint.TryParse(entry.Name.AsSpan(0, Math.Min(8, entry.Name.Length)),
-                    System.Globalization.NumberStyles.HexNumber, null, out var id))
+                    NumberStyles.HexNumber, null, out var id))
             {
                 texels[id] = entry.Size;
             }
         }
 
-        long? Length(uint id) => texels.TryGetValue(id, out var size) ? size : null;
+        long? Length(uint id)
+        {
+            return texels.TryGetValue(id, out var size) ? size : null;
+        }
 
         var banks = new List<IReadOnlyList<NdsTextureEntry>>();
         var banksByKey = new Dictionary<uint, IReadOnlyList<NdsTextureEntry>>();
@@ -158,7 +162,7 @@ public sealed class NdsModelSetTests(TestPaths paths)
 
         using var cart = ArchiveFileSystem.TryOpen(romPath!);
         using var gob = cart!.TryOpenNested(cart.FindByPath(Carts[0].Gob)!);
-        var sets = NeversoftMultitool.CLI.NdsLevelCompositor.GroupSets(gob!);
+        var sets = NdsLevelCompositor.GroupSets(gob!);
 
         var multi = sets.Where(s => s.Value.Count >= 2).ToList();
         Assert.Equal(65, multi.Count);

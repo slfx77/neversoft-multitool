@@ -14,7 +14,7 @@ public sealed class Thps2XFrontendAnimCommandTests
         File.WriteAllBytes(input, "NOPE"u8.ToArray());
 
         var result = Thps2XFrontendAnimCommand.Execute(
-            input, output, verbose: true, CancellationToken.None);
+            input, output, true, CancellationToken.None);
 
         Assert.Equal(1, result);
         Assert.False(File.Exists(Path.Combine(output, "[bad].anim.json")));
@@ -32,9 +32,9 @@ public sealed class Thps2XFrontendAnimCommandTests
         Directory.CreateDirectory(empty);
 
         Assert.Equal(1, Thps2XFrontendAnimCommand.Execute(
-            missing, missingOutput, verbose: true, CancellationToken.None));
+            missing, missingOutput, true, CancellationToken.None));
         Assert.Equal(0, Thps2XFrontendAnimCommand.Execute(
-            empty, emptyOutput, verbose: true, CancellationToken.None));
+            empty, emptyOutput, true, CancellationToken.None));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
     }
@@ -48,7 +48,7 @@ public sealed class Thps2XFrontendAnimCommandTests
         File.WriteAllBytes(input, BuildMinimalAnim());
 
         var result = Thps2XFrontendAnimCommand.Execute(
-            input, output, verbose: true, CancellationToken.None);
+            input, output, true, CancellationToken.None);
 
         Assert.Equal(0, result);
         Assert.Equal(
@@ -68,8 +68,8 @@ public sealed class Thps2XFrontendAnimCommandTests
             Thps2XFrontendAnimCommand.Execute(
                 input,
                 output,
-                verbose: true,
-                new CancellationToken(canceled: true)));
+                true,
+                new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -85,8 +85,8 @@ public sealed class Thps2XFrontendAnimCommandTests
             Thps2XFrontendAnimCommand.Execute(
                 input,
                 output,
-                verbose: true,
-                new CancellationToken(canceled: true)));
+                true,
+                new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -112,7 +112,7 @@ public sealed class Thps2XFrontendAnimCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

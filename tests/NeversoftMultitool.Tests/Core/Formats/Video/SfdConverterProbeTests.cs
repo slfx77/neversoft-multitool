@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Video;
@@ -74,7 +75,7 @@ public sealed class SfdConverterProbeTests
 
         Assert.Null(result);
         Assert.InRange(timer.Elapsed.TotalSeconds, 8, 19);
-        fixture.AssertRecordedProcessesExited(expectedCount: 2);
+        fixture.AssertRecordedProcessesExited(2);
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public sealed class SfdConverterProbeTests
             await fixture.WaitForRecordedProcesses();
             cancellation.Cancel();
             Assert.Null(await probe.WaitAsync(TimeSpan.FromSeconds(6), TestContext.Current.CancellationToken));
-            fixture.AssertRecordedProcessesExited(expectedCount: 2);
+            fixture.AssertRecordedProcessesExited(2);
         }
         finally
         {
@@ -133,15 +134,36 @@ public sealed class SfdConverterProbeTests
 
         internal string ProcessIdsPath { get; }
 
-        internal (string Executable, string Arguments) Command(string windows, string unix) =>
-            EncodeCommand(
+        public void Dispose()
+        {
+            foreach (var id in ReadProcessIds())
+            {
+                try
+                {
+                    using var process = Process.GetProcessById(id);
+                    if (!process.HasExited) process.Kill(true);
+                    process.WaitForExit(1000);
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
+                                               or Win32Exception)
+                {
+                }
+            }
+
+            Directory.Delete(_directory, true);
+        }
+
+        internal (string Executable, string Arguments) Command(string windows, string unix)
+        {
+            return EncodeCommand(
                 PublishWindowsProcessIds("$PID.ToString()") + windows,
                 PublishUnixProcessIds("printf '%s' $$") + unix);
+        }
 
         internal (string Executable, string Arguments) StalledTreeCommand()
         {
             var childArguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
-                Convert.ToBase64String(Encoding.Unicode.GetBytes("[Threading.Thread]::Sleep(60000)"));
+                                 Convert.ToBase64String(Encoding.Unicode.GetBytes("[Threading.Thread]::Sleep(60000)"));
             // Match a PATH shim plus native child. Both PIDs are recorded by
             // this fixture before waiting; cleanup never searches by image name.
             return EncodeCommand(
@@ -158,20 +180,27 @@ public sealed class SfdConverterProbeTests
         // File.Exists is the ready signal: publish only after writing and
         // closing the complete PID list. Direct WriteAllText/redirect creates
         // a visible empty file first, racing cancellation and cleanup checks.
-        private string PublishWindowsProcessIds(string expression) =>
-            $"[IO.File]::WriteAllText('{PowerShellQuote(ProcessIdsPath)}.pending', {expression}); " +
-            $"[IO.File]::Move('{PowerShellQuote(ProcessIdsPath)}.pending', '{PowerShellQuote(ProcessIdsPath)}'); ";
+        private string PublishWindowsProcessIds(string expression)
+        {
+            return $"[IO.File]::WriteAllText('{PowerShellQuote(ProcessIdsPath)}.pending', {expression}); " +
+                   $"[IO.File]::Move('{PowerShellQuote(ProcessIdsPath)}.pending', '{PowerShellQuote(ProcessIdsPath)}'); ";
+        }
 
-        private string PublishUnixProcessIds(string command) =>
-            $"{command} > '{ShellQuote(ProcessIdsPath)}.pending'; " +
-            $"mv '{ShellQuote(ProcessIdsPath)}.pending' '{ShellQuote(ProcessIdsPath)}'; ";
+        private string PublishUnixProcessIds(string command)
+        {
+            return $"{command} > '{ShellQuote(ProcessIdsPath)}.pending'; " +
+                   $"mv '{ShellQuote(ProcessIdsPath)}.pending' '{ShellQuote(ProcessIdsPath)}'; ";
+        }
 
-        private (string Executable, string Arguments) EncodeCommand(string windows, string unix) =>
-            OperatingSystem.IsWindows()
+        private (string Executable, string Arguments) EncodeCommand(string windows, string unix)
+        {
+            return OperatingSystem.IsWindows()
                 ? (_shell, "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
-                    Convert.ToBase64String(Encoding.Unicode.GetBytes("$ErrorActionPreference = 'Stop'; " + windows)))
+                           Convert.ToBase64String(
+                               Encoding.Unicode.GetBytes("$ErrorActionPreference = 'Stop'; " + windows)))
                 : (_shell, "-c \"" + unix.Replace("\\", "\\\\", StringComparison.Ordinal)
                     .Replace("\"", "\\\"", StringComparison.Ordinal) + "\"");
+        }
 
         internal async Task WaitForRecordedProcesses()
         {
@@ -203,28 +232,22 @@ public sealed class SfdConverterProbeTests
             }
         }
 
-        private int[] ReadProcessIds() => File.Exists(ProcessIdsPath)
-            ? File.ReadAllText(ProcessIdsPath).Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(int.Parse).ToArray()
-            : [];
-
-        public void Dispose()
+        private int[] ReadProcessIds()
         {
-            foreach (var id in ReadProcessIds())
-            {
-                try
-                {
-                    using var process = Process.GetProcessById(id);
-                    if (!process.HasExited) process.Kill(entireProcessTree: true);
-                    process.WaitForExit(1000);
-                }
-                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
-                                           or System.ComponentModel.Win32Exception) { }
-            }
-            Directory.Delete(_directory, recursive: true);
+            return File.Exists(ProcessIdsPath)
+                ? File.ReadAllText(ProcessIdsPath).Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(int.Parse).ToArray()
+                : [];
         }
 
-        private static string PowerShellQuote(string value) => value.Replace("'", "''", StringComparison.Ordinal);
-        private static string ShellQuote(string value) => value.Replace("'", "'\"'\"'", StringComparison.Ordinal);
+        private static string PowerShellQuote(string value)
+        {
+            return value.Replace("'", "''", StringComparison.Ordinal);
+        }
+
+        private static string ShellQuote(string value)
+        {
+            return value.Replace("'", "'\"'\"'", StringComparison.Ordinal);
+        }
     }
 }

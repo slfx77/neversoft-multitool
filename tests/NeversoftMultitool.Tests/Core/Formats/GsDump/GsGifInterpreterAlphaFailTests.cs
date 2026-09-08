@@ -113,7 +113,7 @@ public sealed class GsGifInterpreterAlphaFailTests
 
     private static ulong MakeFrame(uint psm)
     {
-        return 1UL << 16 | (ulong)psm << 24;
+        return (1UL << 16) | ((ulong)psm << 24);
     }
 
     private static byte[] Qword(ulong low, ulong high = 0)
@@ -133,6 +133,7 @@ public sealed class GsGifInterpreterAlphaFailTests
             chunk.CopyTo(result, offset);
             offset += chunk.Length;
         }
+
         return result;
     }
 

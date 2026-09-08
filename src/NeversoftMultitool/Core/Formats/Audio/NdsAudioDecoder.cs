@@ -3,9 +3,6 @@ using NeversoftMultitool.Core.Formats.Nds;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Sample rate, channels and duration of a DS wave — Nitro or <c>.hwas</c>.</summary>
-public sealed record NdsAudioProbeResult(int SampleRate, int Channels, double DurationSeconds, string Format);
-
 /// <summary>
 ///     Converts the DS carts' wave formats to WAV: the two Nintendo Nitro SDK ones,
 ///     <see cref="SwavFile" /> (1,405 sound effects inside the GOB container) and
@@ -82,7 +79,7 @@ public static class NdsAudioDecoder
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException
-                                   or OverflowException or UnauthorizedAccessException)
+                                       or OverflowException or UnauthorizedAccessException)
         {
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }

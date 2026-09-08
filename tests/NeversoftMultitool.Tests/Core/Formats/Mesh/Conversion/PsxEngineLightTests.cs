@@ -1,23 +1,37 @@
 using System.Numerics;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
 ///     Ground truth for the PS1 light rigs lifted out of the game binaries.
-///
 ///     The engine shades a dynamically-lit model with a GTE <c>NCCS</c> per
 ///     normal, with the RGB register pinned to white — so the colour is
 ///     <c>ambient + ColorMatrix x max(0, LightMatrix . N)</c> and the authored
 ///     vertex colour is not an input. Expectations below are hand-computed from
 ///     the fixed-point table values the decomp names, not read back from
 ///     <see cref="PsxEngineLight.Evaluate" />.
-///
 ///     Which rig applies is runtime context the file never records, so nothing
 ///     here is applied automatically; these pin the maths and the preset table.
 /// </summary>
 public sealed class PsxEngineLightTests
 {
+    // PS1 space is Y-DOWN: -Y faces up on screen, +Y faces down.
+    private static readonly Vector3 FacingUp = new(0f, -1f, 0f);
+    private static readonly Vector3 FacingDown = new(0f, 1f, 0f);
+    private static readonly Vector3 FacingForward = new(0f, 0f, 1f);
+
+    private static readonly string[] ExpectedPresetNames =
+        ["item-default", "skater", "skater-mars", "spiderman-player"];
+
+    private static readonly Vector3[] SampleNormals =
+    [
+        FacingUp, FacingDown, FacingForward,
+        Vector3.Normalize(new Vector3(1f, 1f, 1f)),
+        Vector3.Normalize(new Vector3(-1f, -1f, -1f))
+    ];
+
     /// <summary>
     ///     Round-3 audit item 1 (fixed 2026-08-05): the skinned writer exports
     ///     the ATTACHMENT-RESOLVED normal, but <c>BakeEngineLight</c> lit the
@@ -33,17 +47,17 @@ public sealed class PsxEngineLightTests
     [CorpusFact]
     public void BakedLight_IsAFunctionOfTheExportedNormal_OnAStitchedCharacter()
     {
-        var paths = new NeversoftMultitool.Tests.Helpers.TestPaths();
+        var paths = new TestPaths();
         var path = paths.FindSampleFile(
             "Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)", "hamhead.psx");
         Assert.SkipWhen(path == null, "SM2EE hamhead.psx sample not available");
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new NeversoftMultitool.Core.Formats.FileSystemAssetSource(path!),
+            Source = new FileSystemAssetSource(path!),
             FileName = "hamhead.psx",
             OutputStem = "hamhead",
-            SourceKind = NeversoftMultitool.Core.Formats.Mesh.Conversion.ModelSourceKind.Psx,
+            SourceKind = ModelSourceKind.Psx,
             PsxLightPreset = "item-default"
         });
 
@@ -77,21 +91,6 @@ public sealed class PsxEngineLightTests
         Assert.True(groups > 100, $"expected a real vertex population, saw {groups} groups");
         Assert.Equal(0, conflicts);
     }
-
-    // PS1 space is Y-DOWN: -Y faces up on screen, +Y faces down.
-    private static readonly Vector3 FacingUp = new(0f, -1f, 0f);
-    private static readonly Vector3 FacingDown = new(0f, 1f, 0f);
-    private static readonly Vector3 FacingForward = new(0f, 0f, 1f);
-
-    private static readonly string[] ExpectedPresetNames =
-        ["item-default", "skater", "skater-mars", "spiderman-player"];
-
-    private static readonly Vector3[] SampleNormals =
-    [
-        FacingUp, FacingDown, FacingForward,
-        Vector3.Normalize(new Vector3(1f, 1f, 1f)),
-        Vector3.Normalize(new Vector3(-1f, -1f, -1f))
-    ];
 
     [Fact]
     public void DefaultRig_LightsUpwardFacesWithItsCoolRow()

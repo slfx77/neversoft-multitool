@@ -6,16 +6,6 @@ namespace NeversoftMultitool.Core.Formats.Mobile;
 public sealed class MascotCapsuleModel
 {
     public const int MaximumFileSize = 4 * 1024 * 1024;
-    public readonly record struct IntVector(int X, int Y, int Z)
-    {
-        public Vector3 ToVector3() => new(X, Y, Z);
-    }
-    public readonly record struct PixelUv(int U, int V);
-    public sealed record Pattern(int TriangleCount, int QuadCount);
-    public sealed record Padding(int BitOffset, int BitCount, int Value);
-    public sealed record Polygon(int BitOffset, int Material, int[] Indices, PixelUv[] Uv,
-        int PatternIndex, int TextureIndex);
-    public sealed record Bone(int Offset, int VertexStart, int VertexCount, int Parent, short[] AffineRaw);
 
     public required byte[] Formats { get; init; }
     public required Pattern[] Patterns { get; init; }
@@ -36,9 +26,12 @@ public sealed class MascotCapsuleModel
     public int TriangleCount { get; init; }
     public int QuadCount { get; init; }
 
-    public static bool HasSupportedHeader(ReadOnlySpan<byte> data) => data.Length >= 8
-        && data[..4].SequenceEqual("MB\u0005\0"u8)
-        && data[4] == 2 && data[5] is 0 or 2 && data[6] == 3 && data[7] == 1;
+    public static bool HasSupportedHeader(ReadOnlySpan<byte> data)
+    {
+        return data.Length >= 8
+               && data[..4].SequenceEqual("MB\u0005\0"u8)
+               && data[4] == 2 && data[5] is 0 or 2 && data[6] == 3 && data[7] == 1;
+    }
 
     public static MascotCapsuleModel Parse(ReadOnlySpan<byte> data, CancellationToken token = default)
     {
@@ -48,8 +41,11 @@ public sealed class MascotCapsuleModel
         // The footer is opaque and must never satisfy a truncated field read.
         var reader = new BitReader(data[..^20]);
         reader.ReadBits(32);
-        byte[] formats = [(byte)reader.ReadBits(8), (byte)reader.ReadBits(8),
-            (byte)reader.ReadBits(8), (byte)reader.ReadBits(8)];
+        byte[] formats =
+        [
+            (byte)reader.ReadBits(8), (byte)reader.ReadBits(8),
+            (byte)reader.ReadBits(8), (byte)reader.ReadBits(8)
+        ];
         var vertexCount = reader.U16();
         var triangles = reader.U16();
         var quads = reader.U16();
@@ -76,6 +72,7 @@ public sealed class MascotCapsuleModel
             triangleSum += patterns[i].TriangleCount;
             quadSum += patterns[i].QuadCount;
         }
+
         if (triangleSum != triangles || quadSum != quads)
             throw new InvalidDataException("MBAC pattern coverage differs from polygon counts");
 
@@ -92,8 +89,10 @@ public sealed class MascotCapsuleModel
                 throw new InvalidDataException("MBAC vertex chunk exceeds its declared array");
             reader.RequireBits(count * width * 3);
             for (var i = 0; i < count; i++)
-                vertices[vertexCursor++] = new IntVector(reader.SignedBits(width), reader.SignedBits(width), reader.SignedBits(width));
+                vertices[vertexCursor++] = new IntVector(reader.SignedBits(width), reader.SignedBits(width),
+                    reader.SignedBits(width));
         }
+
         var vertexPadding = reader.Align();
         var normalOffset = reader.ByteOffset;
         var normals = formats[1] == 2 ? new IntVector[vertexCount] : [];
@@ -122,6 +121,7 @@ public sealed class MascotCapsuleModel
                 normals[i] = new IntVector(x, y, sign == 0 ? z : -z);
             }
         }
+
         var normalPadding = reader.Align();
         var polygonOffset = reader.ByteOffset;
         var materialBits = reader.ReadBits(8);
@@ -149,10 +149,12 @@ public sealed class MascotCapsuleModel
                 if (indices[j] >= vertexCount)
                     throw new InvalidDataException("MBAC polygon references an absent vertex");
             }
+
             for (var j = 0; j < arity; j++)
                 uv[j] = new PixelUv(reader.ReadBits(uvBits), reader.ReadBits(uvBits));
             polygons[i] = new Polygon(start, material, indices, uv, 0, 0);
         }
+
         var triCursor = 0;
         var quadCursor = triangles;
         for (var i = 0; i < patterns.Length; i++)
@@ -162,6 +164,7 @@ public sealed class MascotCapsuleModel
             for (var j = 0; j < patterns[i].QuadCount; j++, quadCursor++)
                 polygons[quadCursor] = polygons[quadCursor] with { PatternIndex = i };
         }
+
         var polygonPadding = reader.Align();
         var boneOffset = reader.ByteOffset;
         reader.RequireBits(boneCount * 224);
@@ -180,6 +183,7 @@ public sealed class MascotCapsuleModel
             bones[i] = new Bone(start, vertexCursor, count, parent, affine);
             vertexCursor += count;
         }
+
         if (vertexCursor != vertexCount || reader.BitOffset != (data.Length - 20) * 8)
             throw new InvalidDataException("MBAC bone coverage or opaque footer position is invalid");
         return new MascotCapsuleModel
@@ -194,7 +198,10 @@ public sealed class MascotCapsuleModel
     }
 
     /// <summary>Static local-model transforms, without an MTRA action or scene placement.</summary>
-    public Matrix4x4[] BuildStaticBoneTransforms() => BuildBoneTransforms(default);
+    public Matrix4x4[] BuildStaticBoneTransforms()
+    {
+        return BuildBoneTransforms(default);
+    }
 
     /// <summary>Native parent × stored bone × action composition, expressed as row-vector matrices.</summary>
     public Matrix4x4[] BuildPosedBoneTransforms(ReadOnlySpan<Matrix4x4> actionTransforms)
@@ -218,19 +225,46 @@ public sealed class MascotCapsuleModel
             if (!actionTransforms.IsEmpty) local = actionTransforms[i] * local;
             result[i] = Bones[i].Parent < 0 ? local : local * result[Bones[i].Parent];
         }
+
         return result;
     }
+
+    public readonly record struct IntVector(int X, int Y, int Z)
+    {
+        public Vector3 ToVector3()
+        {
+            return new Vector3(X, Y, Z);
+        }
+    }
+
+    public readonly record struct PixelUv(int U, int V);
+
+    public sealed record Pattern(int TriangleCount, int QuadCount);
+
+    public sealed record Padding(int BitOffset, int BitCount, int Value);
+
+    public sealed record Polygon(
+        int BitOffset,
+        int Material,
+        int[] Indices,
+        PixelUv[] Uv,
+        int PatternIndex,
+        int TextureIndex);
+
+    public sealed record Bone(int Offset, int VertexStart, int VertexCount, int Parent, short[] AffineRaw);
 
     private ref struct BitReader(ReadOnlySpan<byte> bytes)
     {
         private readonly ReadOnlySpan<byte> _bytes = bytes;
         public int BitOffset { get; private set; }
         public int ByteOffset => BitOffset / 8;
+
         public void RequireBits(int count)
         {
             if (count < 0 || count > _bytes.Length * 8 - BitOffset)
                 throw new InvalidDataException($"Truncated MBAC field at bit {BitOffset}");
         }
+
         public int ReadBits(int count)
         {
             if (count is < 0 or > 32) throw new InvalidDataException("Invalid MBAC bit width");
@@ -240,16 +274,22 @@ public sealed class MascotCapsuleModel
                 value |= (uint)((_bytes[BitOffset / 8] >> (BitOffset & 7)) & 1) << i;
             return unchecked((int)value);
         }
+
         public int SignedBits(int count)
         {
             var value = ReadBits(count);
             return (value << (32 - count)) >> (32 - count);
         }
-        public int U16() => ReadBits(16);
+
+        public int U16()
+        {
+            return ReadBits(16);
+        }
+
         public Padding Align()
         {
             var start = BitOffset;
-            var count = (-start) & 7;
+            var count = -start & 7;
             return new Padding(start, count, ReadBits(count));
         }
     }

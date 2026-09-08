@@ -10,10 +10,7 @@ public sealed class BlendModelExporterOutputTests
         using var temp = new TempDirectory();
         var fixture = CreateFixture(temp.Path);
         string? stagedPath = null;
-        var exporter = new BlendModelExporter((_, _, _, path, _) =>
-        {
-            stagedPath = path;
-        });
+        var exporter = new BlendModelExporter((_, _, _, path, _) => { stagedPath = path; });
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             exporter.Export(fixture.Document, fixture.Request));
@@ -33,10 +30,7 @@ public sealed class BlendModelExporterOutputTests
         var original = new byte[] { 0x42, 0x4C, 0x45, 0x4E, 0x44 };
         File.WriteAllBytes(fixture.OutputPath, original);
         string? stagedPath = null;
-        var exporter = new BlendModelExporter((_, _, _, path, _) =>
-        {
-            stagedPath = path;
-        });
+        var exporter = new BlendModelExporter((_, _, _, path, _) => { stagedPath = path; });
 
         Assert.Throws<InvalidOperationException>(() =>
             exporter.Export(fixture.Document, fixture.Request));

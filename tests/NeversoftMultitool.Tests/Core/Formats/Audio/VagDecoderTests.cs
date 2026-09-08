@@ -12,7 +12,7 @@ public sealed class VagDecoderTests
     [Fact]
     public void DeclaredPayloadIsTruncated_ProbeAndConversionRejectWithoutOutput()
     {
-        var data = CreateVag(declaredPayloadSize: BlockSize * 2, actualPayloadSize: BlockSize);
+        var data = CreateVag(BlockSize * 2, BlockSize);
         var tempRoot = CreateTempPath();
         Directory.CreateDirectory(tempRoot);
         var inputPath = Path.Combine(tempRoot, "truncated.vag");
@@ -50,7 +50,7 @@ public sealed class VagDecoderTests
     [Fact]
     public void CompleteDeclaredPayload_WithTrailingBlock_UsesOnlyDeclaredPayload()
     {
-        var data = CreateVag(declaredPayloadSize: BlockSize, actualPayloadSize: BlockSize * 2);
+        var data = CreateVag(BlockSize, BlockSize * 2);
         var outputDir = CreateTempPath();
 
         try
@@ -76,8 +76,8 @@ public sealed class VagDecoderTests
     public void Probe_StopsAtEndMarkerBeforeDeclaredPadding()
     {
         var data = CreateVag(
-            declaredPayloadSize: BlockSize * 3,
-            actualPayloadSize: BlockSize * 3);
+            BlockSize * 3,
+            BlockSize * 3);
         data[HeaderSize + BlockSize + 1] = SpuAdpcm.FlagEnd;
 
         var probe = VagDecoder.Probe(data);

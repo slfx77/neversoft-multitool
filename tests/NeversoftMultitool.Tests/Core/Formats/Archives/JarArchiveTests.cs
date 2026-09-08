@@ -92,6 +92,7 @@ public sealed class JarArchiveTests
                 break;
             }
         }
+
         var path = fixture.Write("bad.jar", bytes);
         using var fs = ArchiveFileSystem.TryOpen(path);
         Assert.NotNull(fs);
@@ -137,6 +138,7 @@ public sealed class JarArchiveTests
                 output.Write(file.Data);
             }
         }
+
         return memory.ToArray();
     }
 
@@ -146,23 +148,53 @@ public sealed class JarArchiveTests
         public override bool CanSeek => false;
         public override bool CanWrite => true;
         public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-        public override void Flush() => stream.Flush();
-        public override void Write(byte[] buffer, int offset, int count) => stream.Write(buffer, offset, count);
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+            stream.Flush();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            stream.Write(buffer, offset, count);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void SetLength(long value)
+        {
+            throw new NotSupportedException();
+        }
     }
 
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Directory.CreateTempSubdirectory("nmt-jar-tests-").FullName;
+
+        public void Dispose()
+        {
+            Directory.Delete(Root, true);
+        }
+
         public string Write(string name, byte[] data)
         {
             var path = Path.Combine(Root, name);
             File.WriteAllBytes(path, data);
             return path;
         }
-        public void Dispose() => Directory.Delete(Root, true);
     }
 }

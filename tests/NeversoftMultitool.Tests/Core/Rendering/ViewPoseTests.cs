@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using NeversoftMultitool.Core.Rendering;
 
@@ -32,11 +33,11 @@ public sealed class ViewPoseTests
         var arguments = ParseArguments(original.ToArguments());
         Assert.True(ViewPose.TryCreate(
             arguments["--camera-eye"],
-            float.Parse(arguments["--camera-yaw"], System.Globalization.CultureInfo.InvariantCulture),
-            float.Parse(arguments["--camera-pitch"], System.Globalization.CultureInfo.InvariantCulture),
-            float.Parse(arguments["--camera-fov"], System.Globalization.CultureInfo.InvariantCulture),
+            float.Parse(arguments["--camera-yaw"], CultureInfo.InvariantCulture),
+            float.Parse(arguments["--camera-pitch"], CultureInfo.InvariantCulture),
+            float.Parse(arguments["--camera-fov"], CultureInfo.InvariantCulture),
             arguments["--camera-size"],
-            fallbackEdge: 512,
+            512,
             out var restored,
             out var error));
 
@@ -49,7 +50,7 @@ public sealed class ViewPoseTests
     {
         Assert.True(ViewPose.TryCreate(
             null, ViewPose.Unsupplied, ViewPose.Unsupplied, ViewPose.Unsupplied, null,
-            fallbackEdge: 512, out var pose, out var error));
+            512, out var pose, out var error));
 
         Assert.Null(pose);
         Assert.Null(error);
@@ -62,7 +63,7 @@ public sealed class ViewPoseTests
         // look like the pose was honoured.
         Assert.False(ViewPose.TryCreate(
             null, 90f, ViewPose.Unsupplied, ViewPose.Unsupplied, null,
-            fallbackEdge: 512, out var pose, out var error));
+            512, out var pose, out var error));
 
         Assert.Null(pose);
         Assert.Contains("--camera-eye", error);
@@ -73,7 +74,7 @@ public sealed class ViewPoseTests
     {
         Assert.True(ViewPose.TryCreate(
             "1,2,3", ViewPose.Unsupplied, ViewPose.Unsupplied, ViewPose.Unsupplied, null,
-            fallbackEdge: 256, out var pose, out _));
+            256, out var pose, out _));
 
         var resolved = Assert.NotNull(pose);
         Assert.Equal(new Vector3(1f, 2f, 3f), resolved.Eye);
@@ -126,7 +127,7 @@ public sealed class ViewPoseTests
         // guards a hand-written value.
         Assert.True(ViewPose.TryCreate(
             "0,0,0", 0f, 90f, ViewPose.Unsupplied, null,
-            fallbackEdge: 64, out var pose, out _));
+            64, out var pose, out _));
 
         var resolved = Assert.NotNull(pose);
         Assert.True(resolved.PitchDegrees < 90f);
@@ -142,7 +143,7 @@ public sealed class ViewPoseTests
     {
         Assert.False(ViewPose.TryCreate(
             "0,0,0", ViewPose.Unsupplied, ViewPose.Unsupplied, fov, null,
-            fallbackEdge: 64, out _, out var error));
+            64, out _, out var error));
         Assert.Contains("--camera-fov", error);
     }
 

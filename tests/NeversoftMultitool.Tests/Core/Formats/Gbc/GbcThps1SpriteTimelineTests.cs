@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 
@@ -36,6 +35,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             Assert.Equal(Convert.FromHexString(S(expected, "hex")), catalog.ReadSource(actual.Source));
             Assert.Same(actual, catalog.GetCommand(actual.Address));
         }
+
         foreach (var (actual, index) in catalog.Handlers.Select((value, index) => (value, index)))
         {
             var expected = source.GetProperty("dispatch")[index];
@@ -45,6 +45,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             Assert.Equal(I(expected, "handler"), actual.Address);
             Assert.Equal(expected.GetProperty("used").GetBoolean(), actual.Used);
         }
+
         foreach (var actual in catalog.Programs)
         {
             var expected = source.GetProperty("programs")[actual.Index];
@@ -53,13 +54,16 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             Assert.Equal(I(expected, "address") == 0, actual.IsNull);
             Assert.Equal(S(expected, "outcome"), actual.ControlOutcome);
             CheckSource(expected.GetProperty("pointer"), actual.Pointer, catalog);
-            Assert.Equal(expected.GetProperty("commands").EnumerateArray().Select(value => value.GetUInt16()), actual.ControlCommands);
+            Assert.Equal(expected.GetProperty("commands").EnumerateArray().Select(value => value.GetUInt16()),
+                actual.ControlCommands);
             Assert.Equal(expected.GetProperty("dynamicEdges").EnumerateArray().Select(value =>
                     (I(value, "source"), I(value, "target"), I(value, "remaining"))),
                 actual.DynamicEdges.Select(value => ((int)value.Source, (int)value.Target, (int)value.Remaining)));
         }
+
         Assert.Equal(source.GetProperty("staticEdges").EnumerateArray()
-                .Select(value => (I(value, "source"), I(value, "target"))).OrderBy(value => value.Item1).ThenBy(value => value.Item2),
+                .Select(value => (I(value, "source"), I(value, "target"))).OrderBy(value => value.Item1)
+                .ThenBy(value => value.Item2),
             catalog.StaticEdges.Select(value => ((int)value.Source, (int)value.Target)));
         Assert.Equal(72, catalog.Programs.Count(value => value.ControlOutcome == "stop"));
         Assert.Equal(7, catalog.Programs.Count(value => value.ControlOutcome == "clearObject"));
@@ -68,11 +72,16 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
 
         var expectedSources = commands.EnumerateArray().Select(value => value.GetProperty("source"))
             .Concat(source.GetProperty("programs").EnumerateArray().Select(value => value.GetProperty("pointer")))
-            .Concat(new[] { source.GetProperty("rootTable"), source.GetProperty("programRegion"), source.GetProperty("dispatchTable"),
-                source.GetProperty("timerRootTable"), source.GetProperty("timerProgram") })
+            .Concat(new[]
+            {
+                source.GetProperty("rootTable"), source.GetProperty("programRegion"),
+                source.GetProperty("dispatchTable"),
+                source.GetProperty("timerRootTable"), source.GetProperty("timerProgram")
+            })
             .Select(value => (I(value, "romOffset"), I(value, "bytes"))).Append((0x2C7C, 0x2F5B - 0x2C7C)).ToHashSet();
         Assert.Equal(expectedSources.OrderBy(value => value.Item1).ThenBy(value => value.Item2),
-            catalog.Sources.Select(value => (value.RomOffset, value.Bytes)).OrderBy(value => value.RomOffset).ThenBy(value => value.Bytes));
+            catalog.Sources.Select(value => (value.RomOffset, value.Bytes)).OrderBy(value => value.RomOffset)
+                .ThenBy(value => value.Bytes));
         foreach (var entry in catalog.Sources)
         {
             Assert.Equal(rom.AsSpan(entry.RomOffset, entry.Bytes).ToArray(), catalog.ReadSource(entry));
@@ -105,8 +114,10 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             else sourceCount++;
             if (S(row, "kind") == "sourceCommandStart") sourceStarts.Add(row.GetProperty("sourceAddress").GetUInt16());
             if (S(row, "kind") == "sourceSelectorInitialize") selectors.Add(I(row, "selector"));
-            foreach (var command in row.GetProperty("commands").EnumerateArray()) opcodes.Add(command.GetProperty("opcode").GetByte());
+            foreach (var command in row.GetProperty("commands").EnumerateArray())
+                opcodes.Add(command.GetProperty("opcode").GetByte());
         }
+
         Assert.Equal(1279, sourceCount);
         Assert.Equal(683, nativeCount);
         Assert.Equal(catalog.Commands.Select(value => value.Address), sourceStarts.Order());
@@ -123,7 +134,8 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
         foreach (var (selector, expectedCalls) in new[] { (4, 71), (42, 109) })
         {
             var rows = golden.RootElement.GetProperty("cases").EnumerateArray()
-                .Where(value => S(value, "name").StartsWith($"sequence_{selector}_", StringComparison.Ordinal)).ToArray();
+                .Where(value => S(value, "name").StartsWith($"sequence_{selector}_", StringComparison.Ordinal))
+                .ToArray();
             Assert.Equal(expectedCalls, rows.Length);
             var sequencer = GbcThps1SpriteSequencer.Restore(catalog, Contract(rows[0], "before"));
             ulong ordinal = 0;
@@ -135,6 +147,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
                 CheckCall(row, sequencer, lengths, ordinal);
                 ordinal += (ulong)row.GetProperty("commands").GetArrayLength();
             }
+
             Assert.Equal(0, sequencer.CaptureState().Phase);
             Assert.Equal(0, sequencer.CaptureState().LoopCounter);
         }
@@ -161,7 +174,8 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
         var result = sequencer.AdvanceCall();
         Assert.Equal(expected, snapshot.CopyNativeBytes());
         Assert.Equal(27UL, snapshot.CommandOrdinal);
-        Assert.Throws<NotSupportedException>(() => ((IList<GbcThps1SpriteSequencer.CommandVisit>)result.Commands).Clear());
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<GbcThps1SpriteSequencer.CommandVisit>)result.Commands).Clear());
         var restored = GbcThps1SpriteSequencer.Restore(catalog, snapshot);
         Assert.Equal(expected, restored.CaptureState().CopyNativeBytes());
         Assert.Equal(27UL, restored.CaptureState().CommandOrdinal);
@@ -176,20 +190,28 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             Array.Fill(copy, (byte)0);
             Assert.Equal(entry.Sha256, Hash(catalog.ReadSource(entry)));
         }
-        Assert.Throws<NotSupportedException>(() => ((IList<GbcThps1SpriteProgramCatalog.Program>)catalog.Programs).Clear());
-        Assert.Throws<NotSupportedException>(() => ((IList<GbcThps1SpriteProgramCatalog.Command>)catalog.Commands).Clear());
-        Assert.Throws<NotSupportedException>(() => ((IList<GbcThps1SpriteProgramCatalog.Handler>)catalog.Handlers).Clear());
+
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<GbcThps1SpriteProgramCatalog.Program>)catalog.Programs).Clear());
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<GbcThps1SpriteProgramCatalog.Command>)catalog.Commands).Clear());
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<GbcThps1SpriteProgramCatalog.Handler>)catalog.Handlers).Clear());
         Assert.Throws<NotSupportedException>(() => ((IList<ushort>)catalog.Programs[4].ControlCommands).Clear());
-        Assert.Throws<NotSupportedException>(() => ((IList<GbcThps1SpriteProgramCatalog.LoopEdge>)catalog.Programs[4].DynamicEdges).Clear());
-        Assert.Throws<NotSupportedException>(() => ((IList<GbcThps1SpriteProgramCatalog.Source>)catalog.Sources).Clear());
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<GbcThps1SpriteProgramCatalog.LoopEdge>)catalog.Programs[4].DynamicEdges).Clear());
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<GbcThps1SpriteProgramCatalog.Source>)catalog.Sources).Clear());
         Assert.Throws<ArgumentException>(() => catalog.ReadSource(catalog.RootTable with { Bytes = 1 }));
         Assert.Throws<ArgumentException>(() => catalog.ReadSource(catalog.RootTable with { RomOffset = 0 }));
-        Assert.Throws<ArgumentException>(() => catalog.ReadSource(catalog.RootTable with { Sha256 = new string('0', 64) }));
+        Assert.Throws<ArgumentException>(() =>
+            catalog.ReadSource(catalog.RootTable with { Sha256 = new string('0', 64) }));
         Assert.Throws<ArgumentNullException>(() => catalog.ReadSource(null!));
         Assert.Throws<InvalidDataException>(() => catalog.GetCommand(0x553C));
         Assert.Throws<InvalidDataException>(() => GbcThps1SpriteProgramCatalog.Load(rom));
         Assert.Throws<InvalidDataException>(() => GbcThps1SpriteProgramCatalog.Load([]));
-        Assert.Throws<OperationCanceledException>(() => GbcThps1SpriteProgramCatalog.Load([], new(true)));
+        Assert.Throws<OperationCanceledException>(() =>
+            GbcThps1SpriteProgramCatalog.Load([], new CancellationToken(true)));
     }
 
     [Fact]
@@ -202,8 +224,8 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
         var sequencer = GbcThps1SpriteSequencer.Restore(catalog, before, 71);
         foreach (var bounds in new[]
                  {
-                     new GbcThps1SpriteSequencer.ExecutionBounds(MaxCommands: 1),
-                     new GbcThps1SpriteSequencer.ExecutionBounds(MaxCommands: 2),
+                     new GbcThps1SpriteSequencer.ExecutionBounds(1),
+                     new GbcThps1SpriteSequencer.ExecutionBounds(2),
                      new GbcThps1SpriteSequencer.ExecutionBounds(MaxSourceRecordBytes: 1),
                      new GbcThps1SpriteSequencer.ExecutionBounds(MaxSourceRecordBytes: 6)
                  })
@@ -212,17 +234,18 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             Assert.Equal(before, sequencer.CaptureState().CopyNativeBytes());
             Assert.Equal(71UL, sequencer.CaptureState().CommandOrdinal);
         }
+
         foreach (var bounds in new[]
                  {
-                     new GbcThps1SpriteSequencer.ExecutionBounds(MaxCommands: 0),
-                     new GbcThps1SpriteSequencer.ExecutionBounds(MaxCommands: 4097),
+                     new GbcThps1SpriteSequencer.ExecutionBounds(0),
+                     new GbcThps1SpriteSequencer.ExecutionBounds(4097),
                      new GbcThps1SpriteSequencer.ExecutionBounds(MaxSourceRecordBytes: 0),
                      new GbcThps1SpriteSequencer.ExecutionBounds(MaxSourceRecordBytes: 16385)
                  })
             Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.AdvanceCall(bounds));
-        Assert.Throws<OperationCanceledException>(() => sequencer.AdvanceCall(token: new(true)));
+        Assert.Throws<OperationCanceledException>(() => sequencer.AdvanceCall(token: new CancellationToken(true)));
         Assert.Equal(before, sequencer.CaptureState().CopyNativeBytes());
-        var result = sequencer.AdvanceCall(new(MaxCommands: 3, MaxSourceRecordBytes: 7));
+        var result = sequencer.AdvanceCall(new GbcThps1SpriteSequencer.ExecutionBounds(3, 7));
         Assert.Equal(Contract(row, "after"), result.State.CopyNativeBytes());
         Assert.Equal(7, result.SourceRecordBytes);
         Assert.Equal(74UL, result.State.CommandOrdinal);
@@ -247,24 +270,40 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
         var invalid = new List<byte[]>();
         foreach (var selector in new byte[] { 2, 88, 255 })
         {
-            var state = (byte[])initial.Clone(); state[15] = selector; invalid.Add(state);
+            var state = (byte[])initial.Clone();
+            state[15] = selector;
+            invalid.Add(state);
         }
+
         foreach (var phase in new byte[] { 0, 3, 255 })
         {
-            var state = (byte[])initial.Clone(); state[14] = phase; invalid.Add(state);
+            var state = (byte[])initial.Clone();
+            state[14] = phase;
+            invalid.Add(state);
         }
+
         foreach (var pc in new ushort[] { 0, 0x553C, 0x5BD6, 0xFFFF })
         {
-            var state = (byte[])initial.Clone(); state[14] = 2;
-            BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(15), pc); invalid.Add(state);
+            var state = (byte[])initial.Clone();
+            state[14] = 2;
+            BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(15), pc);
+            invalid.Add(state);
         }
-        var art = Contract(Find(golden, "command_554E"), "before"); art[29] = 4; invalid.Add(art);
-        var palette = Contract(Find(golden, "command_578B"), "before"); palette[29] = 8; invalid.Add(palette);
+
+        var art = Contract(Find(golden, "command_554E"), "before");
+        art[29] = 4;
+        invalid.Add(art);
+        var palette = Contract(Find(golden, "command_578B"), "before");
+        palette[29] = 8;
+        invalid.Add(palette);
         // Flash succeeds locally, then the following art request rejects slot 4.
         // The earlier palette write and producer flags must also roll back.
-        var lateArt = Contract(Find(golden, "command_5779"), "before"); lateArt[29] = 4; invalid.Add(lateArt);
+        var lateArt = Contract(Find(golden, "command_5779"), "before");
+        lateArt[29] = 4;
+        invalid.Add(lateArt);
         var loop = Contract(Find(golden, "loop_5552_counter_2"), "before");
-        loop[19] = loop[20] = 0; invalid.Add(loop);
+        loop[19] = loop[20] = 0;
+        invalid.Add(loop);
         foreach (var state in invalid)
         {
             var sequencer = GbcThps1SpriteSequencer.Restore(catalog, state, 19);
@@ -272,6 +311,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             Assert.Equal(state, sequencer.CaptureState().CopyNativeBytes());
             Assert.Equal(19UL, sequencer.CaptureState().CommandOrdinal);
         }
+
         var valid = GbcThps1SpriteSequencer.Restore(catalog, initial, 11);
         foreach (var length in new[] { 0, 35, 152, 186, 188 })
         {
@@ -292,7 +332,8 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
         Assert.Equal(expectedAfter, sequencer.CaptureState().CopyNativeBytes());
         Assert.Equal(Convert.FromHexString(S(row, "afterObjectHex")), result.State.CopyObjectBytes());
         Assert.Equal(expectedAfter[14], result.State.Phase);
-        Assert.Equal(BinaryPrimitives.ReadUInt16LittleEndian(expectedAfter.AsSpan(15)), result.State.ScriptAddressOrSelector);
+        Assert.Equal(BinaryPrimitives.ReadUInt16LittleEndian(expectedAfter.AsSpan(15)),
+            result.State.ScriptAddressOrSelector);
         Assert.Equal(expectedAfter[17], result.State.WaitCounter);
         Assert.Equal(expectedAfter[18], result.State.LoopCounter);
         Assert.Equal(BinaryPrimitives.ReadUInt16LittleEndian(expectedAfter.AsSpan(19)), result.State.LoopStart);
@@ -310,19 +351,26 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             Assert.Equal(OptionalByte(expected, "externalSoundRequest"), actual.ExternalSoundRequest);
             sourceBytes += sourceLengths[actual.Address];
         }
+
         Assert.Equal(sourceBytes, result.SourceRecordBytes);
         Assert.Equal(ordinal + (ulong)result.Commands.Count, result.State.CommandOrdinal);
-        Assert.Equal(OptionalString(expectedCommands[expectedCommands.GetArrayLength() - 1], "outcome"), result.ReturnReason);
-        Assert.Equal(row.GetProperty("externalServices").EnumerateArray().Select(value => (I(value, "afterCommand"), I(value, "selector"))),
-            result.Commands.Select((value, index) => (value, index)).Where(pair => pair.value.ExternalSoundRequest.HasValue)
+        Assert.Equal(OptionalString(expectedCommands[expectedCommands.GetArrayLength() - 1], "outcome"),
+            result.ReturnReason);
+        Assert.Equal(
+            row.GetProperty("externalServices").EnumerateArray()
+                .Select(value => (I(value, "afterCommand"), I(value, "selector"))),
+            result.Commands.Select((value, index) => (value, index))
+                .Where(pair => pair.value.ExternalSoundRequest.HasValue)
                 .Select(pair => (pair.index, (int)pair.value.ExternalSoundRequest!.Value)));
-        foreach (var (address, index) in GbcThps1SpriteSequencer.GlobalAddresses.Select((value, index) => (value, index)))
+        foreach (var (address, index) in
+                 GbcThps1SpriteSequencer.GlobalAddresses.Select((value, index) => (value, index)))
             Assert.Equal(expectedAfter[35 + index], result.State.ReadGlobal(address));
     }
 
     private static byte[] Contract(JsonElement row, string phase)
     {
-        var addresses = row.GetProperty("contractAddresses").EnumerateArray().Select(value => value.GetUInt16()).ToArray();
+        var addresses = row.GetProperty("contractAddresses").EnumerateArray().Select(value => value.GetUInt16())
+            .ToArray();
         var values = Convert.FromHexString(S(row, phase + "ContractHex"));
         var objectAddress = I(row, "objectAddress");
         var objectBytes = Convert.FromHexString(S(row, phase + "ObjectHex"));
@@ -332,16 +380,22 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
         Assert.Equal(187, addresses.Distinct().Count());
         var map = addresses.Zip(values).ToDictionary(pair => pair.First, pair => pair.Second);
         Assert.Equal(objectBytes, Enumerable.Range(objectAddress, 35).Select(address => map[(ushort)address]));
-        var globalAddresses = addresses.Where(address => address < objectAddress || address >= objectAddress + 35).Order().ToArray();
+        var globalAddresses = addresses.Where(address => address < objectAddress || address >= objectAddress + 35)
+            .Order().ToArray();
         Assert.Equal(152, globalAddresses.Length);
         Assert.Equal(globalAddresses, GbcThps1SpriteSequencer.GlobalAddresses);
         return objectBytes.Concat(globalAddresses.Select(address => map[address])).ToArray();
     }
 
-    private static Dictionary<ushort, int> SourceLengths(JsonElement root) => root.GetProperty("sourceCensus").GetProperty("commands")
-        .EnumerateArray().ToDictionary(value => value.GetProperty("address").GetUInt16(), value => S(value, "hex").Length / 2);
+    private static Dictionary<ushort, int> SourceLengths(JsonElement root)
+    {
+        return root.GetProperty("sourceCensus").GetProperty("commands")
+            .EnumerateArray().ToDictionary(value => value.GetProperty("address").GetUInt16(),
+                value => S(value, "hex").Length / 2);
+    }
 
-    private static void CheckSource(JsonElement expected, GbcThps1SpriteProgramCatalog.Source actual, GbcThps1SpriteProgramCatalog catalog)
+    private static void CheckSource(JsonElement expected, GbcThps1SpriteProgramCatalog.Source actual,
+        GbcThps1SpriteProgramCatalog catalog)
     {
         Assert.Equal(I(expected, "bank"), actual.Bank);
         Assert.Equal(I(expected, "address"), actual.Address);
@@ -350,18 +404,48 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
         Assert.Equal(S(expected, "sha256"), actual.Sha256);
         Assert.Equal(S(expected, "sha256"), Hash(catalog.ReadSource(actual)));
     }
-    private static JsonElement Find(JsonDocument document, string name) => document.RootElement.GetProperty("cases")
-        .EnumerateArray().Single(value => S(value, "name") == name);
-    private JsonDocument Golden() => JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps1SpriteTimeline.json")));
+
+    private static JsonElement Find(JsonDocument document, string name)
+    {
+        return document.RootElement.GetProperty("cases")
+            .EnumerateArray().Single(value => S(value, "name") == name);
+    }
+
+    private JsonDocument Golden()
+    {
+        return JsonDocument.Parse(
+            File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps1SpriteTimeline.json")));
+    }
+
     private byte[] Rom()
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path is null, "THPS1 GBC cartridge not available");
         return File.ReadAllBytes(path!);
     }
-    private static int I(JsonElement value, string name) => value.GetProperty(name).GetInt32();
-    private static string S(JsonElement value, string name) => value.GetProperty(name).GetString()!;
-    private static string? OptionalString(JsonElement value, string name) => value.TryGetProperty(name, out var property) ? property.GetString() : null;
-    private static byte? OptionalByte(JsonElement value, string name) => value.TryGetProperty(name, out var property) ? property.GetByte() : null;
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static int I(JsonElement value, string name)
+    {
+        return value.GetProperty(name).GetInt32();
+    }
+
+    private static string S(JsonElement value, string name)
+    {
+        return value.GetProperty(name).GetString()!;
+    }
+
+    private static string? OptionalString(JsonElement value, string name)
+    {
+        return value.TryGetProperty(name, out var property) ? property.GetString() : null;
+    }
+
+    private static byte? OptionalByte(JsonElement value, string name)
+    {
+        return value.TryGetProperty(name, out var property) ? property.GetByte() : null;
+    }
+
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

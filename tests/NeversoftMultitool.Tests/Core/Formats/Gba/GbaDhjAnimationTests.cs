@@ -72,7 +72,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
 
         // One target fully applied per key, and key 0 shows the base pose with no
         // target at all.
-        Assert.Empty(AppliedTargets(channel, key: 0));
+        Assert.Empty(AppliedTargets(channel, 0));
         for (var key = 1; key < channel.KeyCount; key++)
         {
             var applied = Assert.Single(AppliedTargets(channel, key));
@@ -154,7 +154,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
         // morph delta lands on the corner it came from.
         var order = new List<List<int>>();
         foreach (var group in GbaDhjModel.ReadFaces(rom, model)
-                     .GroupBy(face => GbaDhjModelGeometryWriter.MaterialKeyOf(face, hasSkin: true))
+                     .GroupBy(face => GbaDhjModelGeometryWriter.MaterialKeyOf(face, true))
                      .OrderBy(static group => group.Key))
         {
             var sources = new List<int>();
@@ -214,8 +214,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
         // Its last record is inside the clip and its 26th is past the end.
         var last = GbaDhjModel.ReadPoseFrame(rom, library, FinalClip, 24);
         Assert.Equal(library.ClipOffsets[FinalClip] + 24 * GbaDhjModel.PoseRecordSize, last.Offset);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => GbaDhjModel.ReadPoseFrame(rom, library, FinalClip, 25));
+        Assert.Throws<ArgumentOutOfRangeException>(() => GbaDhjModel.ReadPoseFrame(rom, library, FinalClip, 25));
 
         var document = GbaDhjAnimatedModelWriter.TryBuild(
             rom, model, library, FinalClip, "rider_19");
@@ -235,7 +234,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
     {
         var (rom, model, library) = Load();
 
-        foreach (var clip in (int[]) [library.ClipCount, -1])
+        foreach (var clip in (int[])[library.ClipCount, -1])
         {
             // Null, not a quietly degraded single-pose document: a caller must be
             // able to tell that the request was refused.
@@ -248,8 +247,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
         counts[FinalClip] = 0;
         var undecoded = new GbaDhjModel.PoseLibraryInfo(
             library.HeaderOffset, library.ClipOffsets, counts);
-        Assert.Throws<InvalidDataException>(
-            () => GbaDhjModel.ReadPoseFrame(rom, undecoded, FinalClip, 0));
+        Assert.Throws<InvalidDataException>(() => GbaDhjModel.ReadPoseFrame(rom, undecoded, FinalClip, 0));
         Assert.Null(GbaDhjAnimatedModelWriter.TryBuild(
             rom, model, undecoded, FinalClip, "rider_19"));
     }
@@ -294,7 +292,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
         Assert.NotNull(glb);
         Assert.Equal(110, triangles);
 
-        using var stream = new MemoryStream(glb!, writable: false);
+        using var stream = new MemoryStream(glb!, false);
         var exported = ModelRoot.ReadGLB(stream);
         var animation = Assert.Single(exported.LogicalAnimations);
         Assert.Equal("anim_79", animation.Name);
@@ -311,11 +309,15 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
         });
     }
 
-    /// <summary>Weights are written as literal 0 or 1, so a plain comparison is
-    ///     exact here.</summary>
-    private static IEnumerable<int> AppliedTargets(ModelMorphChannel channel, int key) =>
-        Enumerable.Range(0, channel.TargetCount)
+    /// <summary>
+    ///     Weights are written as literal 0 or 1, so a plain comparison is
+    ///     exact here.
+    /// </summary>
+    private static IEnumerable<int> AppliedTargets(ModelMorphChannel channel, int key)
+    {
+        return Enumerable.Range(0, channel.TargetCount)
             .Where(target => channel.Weights[key * channel.TargetCount + target] > 0f);
+    }
 
     /// <summary>
     ///     Base plus delta reaches the posed vertex by a different order of

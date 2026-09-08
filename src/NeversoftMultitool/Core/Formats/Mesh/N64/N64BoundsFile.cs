@@ -30,17 +30,6 @@ public static class N64BoundsFile
     private const int HeaderSize = 4;
     private const float FixedPointScale = 4096f;
 
-    /// <summary>One mesh's bounds. Extents are raw N64 units; radius is world units.</summary>
-    public readonly record struct Record(
-        uint Kind,
-        float Radius,
-        short MinX,
-        short MaxX,
-        short MinY,
-        short MaxY,
-        short MinZ,
-        short MaxZ);
-
     /// <summary>
     ///     Reads every record, or an empty list when the companion is absent,
     ///     a 4-byte stub, or too short for the count it declares. A stub bundle
@@ -121,4 +110,15 @@ public static class N64BoundsFile
 
         return true;
     }
+
+    /// <summary>One mesh's bounds. Extents are raw N64 units; radius is world units.</summary>
+    public readonly record struct Record(
+        uint Kind,
+        float Radius,
+        short MinX,
+        short MaxX,
+        short MinY,
+        short MaxY,
+        short MinZ,
+        short MaxZ);
 }

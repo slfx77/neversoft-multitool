@@ -5,26 +5,6 @@ using NeversoftMultitool.Core.Formats.Mesh.Psx;
 namespace NeversoftMultitool.Core.Formats.Mesh.N64;
 
 /// <summary>
-///     The exact geometry decision made by <see cref="N64ModelWriter" /> for
-///     one document. This is transient conversion state, not exported native
-///     metadata: an optional collision/trigger layer must reuse the selected
-///     static or animated binding rather than derive a second interpretation.
-/// </summary>
-internal sealed record N64ActiveGeometryContext(
-    N64GeometryBindingPlan Binding,
-    float Scale,
-    IReadOnlyList<N64PlacedRenderMesh> Placements);
-
-internal readonly record struct N64PlacedRenderMesh(
-    int ObjectIndex,
-    N64RenderBankFile.N64RenderMesh Mesh);
-
-internal readonly record struct N64CollisionTriggerAnalysis(
-    int ParticipatingTriangles,
-    int RenderableTriangles,
-    int RawFlagGroups);
-
-/// <summary>
 ///     Emits the N64 render bank's collision/trigger-classified surface as a
 ///     translucent, explicit debug layer. Blob B does not preserve a proven
 ///     PS1 subtype vocabulary byte-for-byte, so the full N64 u32 is retained
@@ -80,8 +60,10 @@ internal static class N64CollisionTriggerGeometryWriter
 
     internal static bool CanPopulate(
         PsxMeshFile shell,
-        N64ActiveGeometryContext context) =>
-        TryAnalyze(shell, context, out _);
+        N64ActiveGeometryContext context)
+    {
+        return TryAnalyze(shell, context, out _);
+    }
 
     /// <summary>
     ///     Complete, mutation-free preflight. Every participating corner must
@@ -252,8 +234,10 @@ internal static class N64CollisionTriggerGeometryWriter
     ///     two-bit class is exact across the independent N64/PS1 Rosetta join.
     /// </summary>
     internal static bool ParticipatesInCollisionTriggerSurface(
-        N64RenderBankFile.N64Triangle triangle) =>
-        (triangle.CollisionTriggerFlags & 0x0003) != 0x0001;
+        N64RenderBankFile.N64Triangle triangle)
+    {
+        return (triangle.CollisionTriggerFlags & 0x0003) != 0x0001;
+    }
 
     private static bool TryVertices(
         PsxMeshFile shell,
@@ -331,16 +315,3 @@ internal static class N64CollisionTriggerGeometryWriter
         public List<ModelBoneInfluences> Influences { get; } = [];
     }
 }
-
-/// <summary>
-///     Preserves one N64 collision/trigger primitive's complete blob-B word.
-///     The halves are repeated for consumers that need the proven function
-///     class or the independent DISC render state without reinterpreting the
-///     opaque remaining bits.
-/// </summary>
-public sealed record N64CollisionTriggerRenderMetadata(
-    uint RawFlags,
-    ushort CollisionTriggerFlags,
-    ushort FaceFlags,
-    bool LoaderInvisible)
-    : NativeRenderMetadata("n64_collision_trigger_surface");

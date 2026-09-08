@@ -16,13 +16,77 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 ///     mis-rooted such bones and stretched every pose. Runs Blender headlessly
 ///     on a synthetic PSX skinned+animated document and re-opens the saved
 ///     .blend to measure the results.
-///
 ///     Gated on <c>NEVERSOFT_BLENDER_HELPER</c> (path to blender.exe) so it
 ///     self-skips in CI and default local runs; set it to exercise the fixes.
 /// </summary>
 public sealed class PsxBlendExportRegressionTests
 {
     private const int AnimationCount = 3;
+
+    // Opens the saved .blend and reports: action count, the raw (bind) mesh
+    // bounds, and the depsgraph-evaluated (posed) mesh centre for clip_0 — all
+    // in Blender world space. Writes JSON to argv[1].
+    private const string InspectScript = """
+                                         import bpy, sys, json
+
+                                         argv = sys.argv[sys.argv.index("--") + 1:]
+                                         blend_path, out_path = argv[0], argv[1]
+                                         bpy.ops.wm.open_mainfile(filepath=blend_path)
+                                         scene = bpy.context.scene
+
+
+                                         def bounds(evaluated):
+                                             lo, hi = [1e30] * 3, [-1e30] * 3
+                                             dg = bpy.context.evaluated_depsgraph_get() if evaluated else None
+                                             for obj in scene.objects:
+                                                 if obj.type != "MESH":
+                                                     continue
+                                                 src = obj.evaluated_get(dg) if evaluated else obj
+                                                 me = src.to_mesh() if evaluated else src.data
+                                                 mw = src.matrix_world
+                                                 for v in me.vertices:
+                                                     w = mw @ v.co
+                                                     for i in range(3):
+                                                         lo[i] = min(lo[i], w[i]); hi[i] = max(hi[i], w[i])
+                                                 if evaluated:
+                                                     src.to_mesh_clear()
+                                             return lo, hi
+
+
+                                         blo, bhi = bounds(False)
+                                         bind_center = [(blo[i] + bhi[i]) / 2.0 for i in range(3)]
+                                         bind_max = max(bhi[i] - blo[i] for i in range(3))
+
+                                         arm = next((o for o in scene.objects if o.type == "ARMATURE"), None)
+
+
+                                         def posed_center_for(clip_substr):
+                                             act = next((a for a in bpy.data.actions if clip_substr in a.name), None)
+                                             if arm and act:
+                                                 ad = arm.animation_data or arm.animation_data_create()
+                                                 ad.action = act
+                                                 try:
+                                                     if hasattr(act, "slots") and len(act.slots):
+                                                         ad.action_slot = act.slots[0]
+                                                 except Exception:
+                                                     pass
+                                             scene.frame_set(12)
+                                             plo, phi = bounds(True)
+                                             return [(plo[i] + phi[i]) / 2.0 for i in range(3)]
+
+
+                                         posed_center = posed_center_for("clip_0")
+                                         rotated_center = posed_center_for("clip_1")
+
+                                         with open(out_path, "w") as f:
+                                             json.dump({
+                                                 "actions": len(bpy.data.actions),
+                                                 "bindMax": bind_max,
+                                                 "bindCenter": bind_center,
+                                                 "posedCenter": posed_center,
+                                                 "rotatedCenter": rotated_center,
+                                             }, f)
+                                         """;
 
     // The child bone's bind offset from the root, in PSX model units. Large
     // enough that (a) the import downscale is measurable and (b) the
@@ -227,78 +291,22 @@ public sealed class PsxBlendExportRegressionTests
             ReadVector(root.GetProperty("rotatedCenter")));
     }
 
-    private static Vector3 ReadVector(JsonElement array) =>
-        new(array[0].GetSingle(), array[1].GetSingle(), array[2].GetSingle());
+    private static Vector3 ReadVector(JsonElement array)
+    {
+        return new Vector3(array[0].GetSingle(), array[1].GetSingle(), array[2].GetSingle());
+    }
 
-    private static float Distance(Vector3 a, Vector3 b) => (a - b).Length();
+    private static float Distance(Vector3 a, Vector3 b)
+    {
+        return (a - b).Length();
+    }
 
     private readonly record struct BlendReport(
-        int Actions, float BindMax, Vector3 BindCenter, Vector3 PosedCenter, Vector3 RotatedCenter);
-
-    // Opens the saved .blend and reports: action count, the raw (bind) mesh
-    // bounds, and the depsgraph-evaluated (posed) mesh centre for clip_0 — all
-    // in Blender world space. Writes JSON to argv[1].
-    private const string InspectScript = """
-import bpy, sys, json
-
-argv = sys.argv[sys.argv.index("--") + 1:]
-blend_path, out_path = argv[0], argv[1]
-bpy.ops.wm.open_mainfile(filepath=blend_path)
-scene = bpy.context.scene
-
-
-def bounds(evaluated):
-    lo, hi = [1e30] * 3, [-1e30] * 3
-    dg = bpy.context.evaluated_depsgraph_get() if evaluated else None
-    for obj in scene.objects:
-        if obj.type != "MESH":
-            continue
-        src = obj.evaluated_get(dg) if evaluated else obj
-        me = src.to_mesh() if evaluated else src.data
-        mw = src.matrix_world
-        for v in me.vertices:
-            w = mw @ v.co
-            for i in range(3):
-                lo[i] = min(lo[i], w[i]); hi[i] = max(hi[i], w[i])
-        if evaluated:
-            src.to_mesh_clear()
-    return lo, hi
-
-
-blo, bhi = bounds(False)
-bind_center = [(blo[i] + bhi[i]) / 2.0 for i in range(3)]
-bind_max = max(bhi[i] - blo[i] for i in range(3))
-
-arm = next((o for o in scene.objects if o.type == "ARMATURE"), None)
-
-
-def posed_center_for(clip_substr):
-    act = next((a for a in bpy.data.actions if clip_substr in a.name), None)
-    if arm and act:
-        ad = arm.animation_data or arm.animation_data_create()
-        ad.action = act
-        try:
-            if hasattr(act, "slots") and len(act.slots):
-                ad.action_slot = act.slots[0]
-        except Exception:
-            pass
-    scene.frame_set(12)
-    plo, phi = bounds(True)
-    return [(plo[i] + phi[i]) / 2.0 for i in range(3)]
-
-
-posed_center = posed_center_for("clip_0")
-rotated_center = posed_center_for("clip_1")
-
-with open(out_path, "w") as f:
-    json.dump({
-        "actions": len(bpy.data.actions),
-        "bindMax": bind_max,
-        "bindCenter": bind_center,
-        "posedCenter": posed_center,
-        "rotatedCenter": rotated_center,
-    }, f)
-""";
+        int Actions,
+        float BindMax,
+        Vector3 BindCenter,
+        Vector3 PosedCenter,
+        Vector3 RotatedCenter);
 
     private sealed class TempDirectory : IDisposable
     {

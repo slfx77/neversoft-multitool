@@ -7,19 +7,21 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     Draws a THPS2 level's rails onto its exported collision surface: the
 ///     grindable lines the engine itself simulates, each one a thin bar along
 ///     the cartridge's stated placement at the cartridge's stated height.
-///
-///     <para><b>Nothing here is fitted.</b> A rail is a placement of a profile
-///     inside a cell, read from the rail tables by <see cref="GbaRailTable" />
-///     exactly as the rail handler at <c>0x0800AB84</c> reads them; the line's
-///     position is the profile's cross coordinate in the cell's shape space, put
-///     back on the cell through the inverse of the same D4 transform the height
-///     query uses, and its height is the profile's cubic evaluated in the
-///     engine's integer arithmetic. The bar is a viewer convention — common GLB
-///     viewers ignore line primitives — so a rail is widened to a thin square
-///     section, the same reason Downhill Jam's polylines ship as ribbons.</para>
-///
-///     <para>Default ON: unlike the entity markers this is level geometry the
-///     game plays, and the user asked for it.</para>
+///     <para>
+///         <b>Nothing here is fitted.</b> A rail is a placement of a profile
+///         inside a cell, read from the rail tables by <see cref="GbaRailTable" />
+///         exactly as the rail handler at <c>0x0800AB84</c> reads them; the line's
+///         position is the profile's cross coordinate in the cell's shape space, put
+///         back on the cell through the inverse of the same D4 transform the height
+///         query uses, and its height is the profile's cubic evaluated in the
+///         engine's integer arithmetic. The bar is a viewer convention — common GLB
+///         viewers ignore line primitives — so a rail is widened to a thin square
+///         section, the same reason Downhill Jam's polylines ship as ribbons.
+///     </para>
+///     <para>
+///         Default ON: unlike the entity markers this is level geometry the
+///         game plays, and the user asked for it.
+///     </para>
 /// </summary>
 internal static class GbaRailGeometryWriter
 {
@@ -126,8 +128,10 @@ internal static class GbaRailGeometryWriter
 
     // The same convention as the entity markers and the surface: GLB x is world
     // Y, GLB y is height, GLB z is world X.
-    private static Vector3 ToGlb(double worldX, double worldY, double z, double scale) =>
-        new((float)(worldY * scale), (float)(z * scale), (float)(worldX * scale));
+    private static Vector3 ToGlb(double worldX, double worldY, double z, double scale)
+    {
+        return new Vector3((float)(worldY * scale), (float)(z * scale), (float)(worldX * scale));
+    }
 
     /// <summary>A square-section bar from <paramref name="p0" /> to <paramref name="p1" />.</summary>
     internal static void AddBar(List<ModelVertex> vertices, List<int> indices, Vector3 p0, Vector3 p1, float radius)

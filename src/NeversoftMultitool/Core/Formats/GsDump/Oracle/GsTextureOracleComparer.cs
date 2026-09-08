@@ -28,14 +28,18 @@ internal sealed class GsTextureOracleComparer(
     internal const string ClassificationNotComparable = "NotComparable";
     internal const string ClassificationSlotReuseSuspect = "SlotReuseSuspect";
 
-    /// <summary>Content matches a DIFFERENT catalog asset: the VRAM slot held
+    /// <summary>
+    ///     Content matches a DIFFERENT catalog asset: the VRAM slot held
     ///     another zone texture than the TBP-attributed one — an attribution
-    ///     error, not a decode defect.</summary>
+    ///     error, not a decode defect.
+    /// </summary>
     internal const string ClassificationAttributionMismatch = "AttributionMismatch";
 
-    /// <summary>Content matches nothing in the zone catalog: a streamed
+    /// <summary>
+    ///     Content matches nothing in the zone catalog: a streamed
     ///     character/HUD/other-source asset passing through the slot — outside
-    ///     the zone-TEX decode question entirely.</summary>
+    ///     the zone-TEX decode question entirely.
+    /// </summary>
     internal const string ClassificationForeignContent = "ForeignContent";
 
     private const double MatchMae = 2.0;
@@ -47,9 +51,9 @@ internal sealed class GsTextureOracleComparer(
     private const double QuantizationMae = 8.0;
 
     private const double AlphaProtocolMae = 16.0;
+    private readonly Dictionary<uint, (byte[] Rgba, int Width, int Height)?> catalogCache = [];
 
     private readonly Dictionary<string, GsTextureOracleRow> rows = [];
-    private readonly Dictionary<uint, (byte[] Rgba, int Width, int Height)?> catalogCache = [];
 
     public void Add(GsRuntimeTextureDump dump)
     {
@@ -129,7 +133,8 @@ internal sealed class GsTextureOracleComparer(
             AlphaProtocolDiffs = ordered.Count(static row => row.Classification == ClassificationAlphaProtocolDiff),
             Divergent = ordered.Count(static row => row.Classification == ClassificationDivergent),
             SlotReuseSuspects = ordered.Count(static row => row.Classification == ClassificationSlotReuseSuspect),
-            AttributionMismatches = ordered.Count(static row => row.Classification == ClassificationAttributionMismatch),
+            AttributionMismatches =
+                ordered.Count(static row => row.Classification == ClassificationAttributionMismatch),
             ForeignContent = ordered.Count(static row => row.Classification == ClassificationForeignContent),
             NotComparable = ordered.Count(static row => row.Classification == ClassificationNotComparable),
             Rows = ordered

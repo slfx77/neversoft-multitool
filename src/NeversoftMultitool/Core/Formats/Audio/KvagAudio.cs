@@ -7,6 +7,7 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 public static class KvagAudio
 {
     private static readonly int[] IndexDelta = [-1, -1, -1, -1, 2, 4, 6, 8];
+
     private static readonly int[] Steps =
     [
         7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
@@ -17,13 +18,10 @@ public static class KvagAudio
         11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
     ];
 
-    public sealed record Info(int SampleRate, int Channels, int EncodedBytes)
+    public static bool HasMagic(ReadOnlySpan<byte> data)
     {
-        public long SampleFrames => EncodedBytes * 2L / Channels;
-        public double DurationSeconds => SampleFrames / (double)SampleRate;
+        return data.StartsWith("KVAG"u8);
     }
-
-    public static bool HasMagic(ReadOnlySpan<byte> data) => data.StartsWith("KVAG"u8);
 
     public static Info? Probe(ReadOnlySpan<byte> data)
     {
@@ -60,6 +58,7 @@ public static class KvagAudio
             indices[channel] = Math.Clamp(indices[channel] + IndexDelta[nibble & 7], 0, 88);
             samples[i] = (short)predictors[channel];
         }
+
         return samples;
     }
 
@@ -75,14 +74,25 @@ public static class KvagAudio
             {
                 WavWriter.WritePcm16(stagingPath, sampleRateOverride > 0 ? sampleRateOverride : info.SampleRate,
                     info.Channels, Decode(data));
-                File.Move(stagingPath, path, overwrite: true);
+                File.Move(stagingPath, path, true);
             }
-            finally { MobileAudioFormatSupport.TryDelete(stagingPath); }
+            finally
+            {
+                MobileAudioFormatSupport.TryDelete(stagingPath);
+            }
+
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                       or ArgumentException)
         {
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
+    }
+
+    public sealed record Info(int SampleRate, int Channels, int EncodedBytes)
+    {
+        public long SampleFrames => EncodedBytes * 2L / Channels;
+        public double DurationSeconds => SampleFrames / (double)SampleRate;
     }
 }

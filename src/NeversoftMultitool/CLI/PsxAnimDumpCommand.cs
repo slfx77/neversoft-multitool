@@ -115,7 +115,7 @@ public static class PsxAnimDumpCommand
                     "[grey]No mesh data; walking the tagged 0x45 sprite/effect anim table.[/]");
                 AnsiConsole.MarkupLine(
                     "\n[bold underline]Layer 2[/] [grey]— named anim packet (chunk 0x45)[/]");
-                PsxAnimDumpWalker.TryWalkAnimPacket(data, spriteOffset, meshCount: 0, verbose: true);
+                PsxAnimDumpWalker.TryWalkAnimPacket(data, spriteOffset, 0, true);
                 return 0;
             }
 

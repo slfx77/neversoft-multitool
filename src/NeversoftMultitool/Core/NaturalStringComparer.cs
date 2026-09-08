@@ -56,5 +56,8 @@ internal sealed class NaturalStringComparer : IComparer<string?>
             : StringComparer.OrdinalIgnoreCase.Compare(left, right);
     }
 
-    private static bool IsAsciiDigit(char value) => value is >= '0' and <= '9';
+    private static bool IsAsciiDigit(char value)
+    {
+        return value is >= '0' and <= '9';
+    }
 }

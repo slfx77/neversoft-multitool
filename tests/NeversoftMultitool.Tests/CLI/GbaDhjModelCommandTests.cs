@@ -13,7 +13,7 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
         try
         {
             Assert.Equal(0, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 19, clipIndex: 79, frameIndex: 0,
+                romPath, output, 19, 79, 0,
                 verbose: false));
             var glb = Path.Combine(output, "rider_19.glb");
             Assert.True(File.Exists(glb));
@@ -26,13 +26,13 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
                 static primitive => Assert.Equal(0, primitive.MorphTargetsCount));
 
             Assert.Equal(1, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 24, clipIndex: 79, frameIndex: 0,
+                romPath, output, 24, 79, 0,
                 verbose: false));
             Assert.Equal(1, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 19, clipIndex: 94, frameIndex: 0,
+                romPath, output, 19, 94, 0,
                 verbose: false));
             Assert.Equal(1, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 19, clipIndex: 79, frameIndex: 12,
+                romPath, output, 19, 79, 12,
                 verbose: false));
         }
         finally
@@ -49,8 +49,8 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
         try
         {
             Assert.Equal(0, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 19, clipIndex: 79, frameIndex: 0,
-                animate: true, verbose: true));
+                romPath, output, 19, 79, 0,
+                true, true));
 
             var glb = Path.Combine(output, "rider_19.glb");
             Assert.True(File.Exists(glb));
@@ -79,8 +79,8 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
         try
         {
             Assert.Equal(0, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 19, clipIndex: 93, frameIndex: 0,
-                animate: true, verbose: false));
+                romPath, output, 19, 93, 0,
+                true, false));
 
             var exported = ModelRoot.Load(Path.Combine(output, "rider_19.glb"));
             var animation = Assert.Single(exported.LogicalAnimations);
@@ -89,10 +89,10 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
             // A single pose from the same clip works too, including its last
             // record; the one past the end is still refused.
             Assert.Equal(0, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 19, clipIndex: 93, frameIndex: 24,
+                romPath, output, 19, 93, 24,
                 verbose: false));
             Assert.Equal(1, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 19, clipIndex: 93, frameIndex: 25,
+                romPath, output, 19, 93, 25,
                 verbose: false));
         }
         finally
@@ -110,13 +110,13 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
         {
             // 94 clips, so 94 is past the end.
             Assert.Equal(1, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 19, clipIndex: 94, frameIndex: 0,
-                animate: true, verbose: false));
+                romPath, output, 19, 94, 0,
+                true, false));
 
             // --frame names one pose; an animated clip is always based on frame 0.
             Assert.Equal(1, GbaDhjModelCommand.Execute(
-                romPath, output, selectedIndex: 19, clipIndex: 79, frameIndex: 3,
-                animate: true, verbose: false));
+                romPath, output, 19, 79, 3,
+                true, false));
 
             Assert.False(File.Exists(Path.Combine(output, "rider_19.glb")));
         }
@@ -138,6 +138,6 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
     private static void Delete(string output)
     {
         if (Directory.Exists(output))
-            Directory.Delete(output, recursive: true);
+            Directory.Delete(output, true);
     }
 }

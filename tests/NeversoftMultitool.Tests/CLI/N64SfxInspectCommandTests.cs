@@ -18,20 +18,26 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
     private const string SpiderN64Rom = "Spider-Man (USA).z64";
 
     public static TheoryData<string, string, int, int, string, int, int, int, bool>
-        RomManifestExpectations() => new()
+        RomManifestExpectations()
     {
-        { Thps1N64Build, Thps1N64Rom, 0, 0, "unresolved", 0, 0, 0, false },
-        { Thps2N64Build, Thps2N64Rom, 14, 671, "partialStateDependentOutcomeNotEstablished", 589, 34, 48, true },
-        { Thps3N64Build, Thps3N64Rom, 14, 572, "resolvedIncludingStateDependentChoicesAndExplicitNoTarget", 510, 30, 32, true },
-        { SpiderN64Build, SpiderN64Rom, 55, 1_929, "resolvedIncludingExplicitNoTarget", 1_696, 233, 0, true }
-    };
+        return new TheoryData<string, string, int, int, string, int, int, int, bool>
+        {
+            { Thps1N64Build, Thps1N64Rom, 0, 0, "unresolved", 0, 0, 0, false },
+            { Thps2N64Build, Thps2N64Rom, 14, 671, "partialStateDependentOutcomeNotEstablished", 589, 34, 48, true },
+            {
+                Thps3N64Build, Thps3N64Rom, 14, 572, "resolvedIncludingStateDependentChoicesAndExplicitNoTarget", 510,
+                30, 32, true
+            },
+            { SpiderN64Build, SpiderN64Rom, 55, 1_929, "resolvedIncludingExplicitNoTarget", 1_696, 233, 0, true }
+        };
+    }
 
     [Fact]
     public void Resolver_ScansEveryAssetStrictlyAndSortsFullPathsOrdinal()
     {
-        var suffixed = BuildBank(loopFlag: 0x00, note: 0x20);
-        var misclassifiedBin = BuildBank(loopFlag: 0xFE, note: 0xFF);
-        var malformedSuffix = BuildBank(loopFlag: 0x00, note: 0x20);
+        var suffixed = BuildBank(0x00, 0x20);
+        var misclassifiedBin = BuildBank(0xFE, 0xFF);
+        var malformedSuffix = BuildBank(0x00, 0x20);
         malformedSuffix[12] = 1;
         N64AssetCarver.CarvedAsset[] assets =
         [
@@ -55,7 +61,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         using var temp = new TempDirectory();
         var input = Path.Combine(temp.Path, "cue.sfx.n64");
         var output = Path.Combine(temp.Path, "nested", "manifest.json");
-        File.WriteAllBytes(input, BuildBank(loopFlag: 0xFE, note: 0x80));
+        File.WriteAllBytes(input, BuildBank(0xFE, 0x80));
 
         var command = N64SfxInspectCommand.Create();
         Assert.Equal("n64-sfx-inspect", command.Name);
@@ -98,7 +104,6 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
                 .Invoke());
             Assert.False(File.Exists(forbiddenOutput));
         }
-
     }
 
     [Fact]
@@ -106,7 +111,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
     {
         using var temp = new TempDirectory();
         var malformed = Path.Combine(temp.Path, "malformed.sfx.n64");
-        var badData = BuildBank(loopFlag: 0x00, note: 0x20);
+        var badData = BuildBank(0x00, 0x20);
         badData[^1] = 0;
         File.WriteAllBytes(malformed, badData);
 
@@ -149,7 +154,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
     {
         using var temp = new TempDirectory();
         var input = Path.Combine(temp.Path, "cue.sfx.n64");
-        var original = BuildBank(loopFlag: 0xFE, note: 0x80);
+        var original = BuildBank(0xFE, 0x80);
         File.WriteAllBytes(input, original);
         var outputAlias = Path.Combine(temp.Path, ".", Path.GetFileName(input));
 
@@ -163,7 +168,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         using var temp = new TempDirectory();
         var input = Path.Combine(temp.Path, "cue.sfx.n64");
         var output = Path.Combine(temp.Path, "manifest.json");
-        var original = BuildBank(loopFlag: 0xFE, note: 0x80);
+        var original = BuildBank(0xFE, 0x80);
         File.WriteAllBytes(input, original);
         Assert.SkipWhen(!TryCreateHardLink(output, input),
             "hard links are unavailable on this filesystem");
@@ -187,7 +192,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
 
         var input = Path.Combine(realDirectory, "cue.sfx.n64");
         var output = Path.Combine(linkedDirectory, "cue.sfx.n64");
-        var original = BuildBank(loopFlag: 0xFE, note: 0x80);
+        var original = BuildBank(0xFE, 0x80);
         File.WriteAllBytes(input, original);
 
         Assert.Equal(1, N64SfxInspectCommand.Execute(input, output));
@@ -348,7 +353,6 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
                     static item => item.GetProperty("outcome").GetString() ==
                                    "runtimeOutcomeNotEstablished" &&
                                    item.GetProperty("compiledTargetRaw").ValueKind == JsonValueKind.Null);
-
             }
             else
             {
@@ -379,7 +383,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
             else
             {
                 Assert.Equal(sizeof(ushort), map.GetProperty("tableEntrySize").GetInt32());
-                Assert.Equal((uint)ushort.MaxValue,
+                Assert.Equal(ushort.MaxValue,
                     map.GetProperty("explicitNoTargetRaw").GetUInt32());
                 Assert.Equal(0x7C00u,
                     map.GetProperty("routingFlagsMask").GetUInt32());
@@ -406,6 +410,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
                         .GetUInt32());
             }
         }
+
         var bankPaths = root.GetProperty("banks").EnumerateArray()
             .Select(static bank => bank.GetProperty("source").GetString()!)
             .ToArray();
@@ -454,10 +459,10 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
                 : CreateHardLinkUnix(targetPath, linkPath) == 0;
         }
         catch (Exception exception) when (exception is IOException or
-                                          UnauthorizedAccessException or
-                                          NotSupportedException or
-                                          DllNotFoundException or
-                                          EntryPointNotFoundException)
+                                              UnauthorizedAccessException or
+                                              NotSupportedException or
+                                              DllNotFoundException or
+                                              EntryPointNotFoundException)
         {
             return false;
         }
@@ -471,8 +476,8 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
             return true;
         }
         catch (Exception exception) when (exception is IOException or
-                                          UnauthorizedAccessException or
-                                          NotSupportedException)
+                                              UnauthorizedAccessException or
+                                              NotSupportedException)
         {
             return false;
         }
@@ -504,7 +509,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

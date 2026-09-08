@@ -64,10 +64,10 @@ public sealed class CutsceneWeightMapFileTests(TestPaths paths)
             document.SerializedSha256);
         Assert.Equal(2, document.Vertices.Length);
 
-        Assert.Equal<uint?>(0x01234567u, document.Vertices[0].Version2UnknownLeadingRawWord);
+        Assert.Equal(0x01234567u, document.Vertices[0].Version2UnknownLeadingRawWord);
         Assert.Equal([1f, 0f, 0f], document.Vertices[0].Weights);
         Assert.Equal(new sbyte[] { 29, 0, -1 }, document.Vertices[0].BoneIndices);
-        Assert.Equal<uint?>(0x89ABCDEFu, document.Vertices[1].Version2UnknownLeadingRawWord);
+        Assert.Equal(0x89ABCDEFu, document.Vertices[1].Version2UnknownLeadingRawWord);
         Assert.Equal([0.25f, 0.75f, 0f], document.Vertices[1].Weights);
         Assert.Equal(new sbyte[] { 30, 31, 0 }, document.Vertices[1].BoneIndices);
     }

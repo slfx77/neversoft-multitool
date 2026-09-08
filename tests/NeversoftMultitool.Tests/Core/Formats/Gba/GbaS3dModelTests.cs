@@ -1,3 +1,4 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -11,14 +12,14 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 /// </summary>
 public sealed class GbaS3dModelTests(TestPaths paths)
 {
+    private byte[]? Thug => Load(
+        "Tony Hawk's Underground (2003-10-27, GBA - Final)", "Tony Hawk's Underground (USA, Europe).gba");
+
     private byte[]? Load(string build, string file)
     {
         var path = paths.FindSampleFile(build, file);
         return path == null ? null : File.ReadAllBytes(path);
     }
-
-    private byte[]? Thug => Load(
-        "Tony Hawk's Underground (2003-10-27, GBA - Final)", "Tony Hawk's Underground (USA, Europe).gba");
 
     /// <summary>
     ///     Per cart: model count, then each model's
@@ -90,7 +91,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
         Assert.All(GbaS3dModel.FindModels(rom!), model =>
-            Assert.Equal("S3D", System.Text.Encoding.ASCII.GetString(rom.AsSpan(model.Offset, 3))));
+            Assert.Equal("S3D", Encoding.ASCII.GetString(rom.AsSpan(model.Offset, 3))));
     }
 
     [CorpusTheory]
@@ -157,7 +158,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         Assert.All(faces.Where(f => f.Part == 3), f => Assert.Contains(f.Material, (byte[])[142, 143]));
 
         var moved = Enumerable.Range(0, rider.FrameCount)
-            .Where(f => GbaS3dModel.ReadRigidPose(rider, 3, f) is { X: -1, Y: -3, Z: 0 } == false)
+            .Where(f => !(GbaS3dModel.ReadRigidPose(rider, 3, f) is { X: -1, Y: -3, Z: 0 }))
             .ToList();
         Assert.Equal(133, moved.Count);
 
@@ -262,7 +263,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

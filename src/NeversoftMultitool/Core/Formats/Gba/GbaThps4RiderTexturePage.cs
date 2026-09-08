@@ -6,49 +6,56 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     Rebuilds a THPS4 rider's 64x64 texture page from the ROM — the page the
 ///     game composites into IWRAM at load, which is why no finished image exists
 ///     anywhere in the cartridge.
-///
-///     <para><b>How the engine builds it,</b> read from its own code. The page is
-///     assembled by the walker at <c>0x0803D20C</c>, which visits nine outfit
-///     <b>slots</b>: slot <i>n</i>'s option array is pointer <i>n</i> of the table at
-///     <see cref="SlotTable" />, an option is a 36-byte record
-///     <c>{id, parts*, decals*, ...}</c> whose array ends on a first word of
-///     <c>0xFFFFFFFF</c>, and both lists are 12-byte entries <c>{u8 partId, 3, u32 art,
-///     u32 palette}</c> ending on part id 7. A <b>part</b> (list at <c>+4</c>) goes
-///     through <c>0x0803DA6C</c>: seed 160, add the first <c>partId</c> entries of the
-///     size array at <see cref="PaletteSizeTable" /> (ids 0 and 6 short-circuit to
-///     the seed), decompress the art into a 4,096-byte scratch, then the writer at
-///     <c>0x080045A4</c> copies every NON-ZERO source byte as <c>src + (base - 1)</c>
-///     — <c>subs r2, r4, #1</c> immediately before the call — so texel 1 lands on
-///     <c>base</c> and index 0 is a hole rather than a colour; <c>0x08027100</c> then
-///     DMAs <c>size</c> BGR555 words from <c>palette + 2</c> into OBJ palette
-///     entries <c>base..</c>. A <b>decal</b> (list at <c>+8</c>) goes through
-///     <c>0x0803DA34</c> instead: the same copy with a fixed add of 3, or
-///     <c>0xCF</c> for part 11, and no palette upload at all.</para>
-///
-///     <para><b>What the data says back.</b> Every reachable art stream — 368
-///     distinct across the option lists and the deck table — is a BIOS RLE stream
-///     (<see cref="GbaBiosRle" />) expanding to exactly 4,096 bytes: each part is a
-///     whole transparent-keyed page, not a rectangle. The size array reads
-///     <c>24, 8, 16, 16, 8, 24, 72</c>; parts 0-5 therefore tile palette entries
-///     160-255 <i>exactly</i>, and no stream's texel exceeds its part's size
-///     (186 of 186; a label-shuffle control holds for ~130), with the part-wide
-///     maximum equal to the size for every part — the closure that ties the size
-///     array to the art. The palette block in front of each art is
-///     <c>{u16 0x7C1F, one colour per texel value used, pad to 4}</c> with the art
-///     immediately after; the upload copies <c>size</c> words from two bytes in
-///     regardless, so a stream using fewer colours has a few unreferenced entries
-///     filled from its own RLE header, exactly as the console does.</para>
-///
-///     <para><b>Whose page.</b> A pro skater's page is exactly one slot-8 option
-///     plus one deck entry: the roster keeps pro <i>k</i>'s outfit byte at
-///     <c>2k</c> (its alternate outfit is <c>2k + 1</c>), so
-///     <see cref="ProOption" /> names the faithful default and
-///     <see cref="TryBuildRider" /> builds it; the deck index is a stated choice
-///     (its initialiser was not traced). Slots 0-7 are read only for the custom
-///     skater. The decal parts 8-10 index OBJ entries 4-7, which every level
-///     uploads as one block from the palette at <see cref="LevelPaletteTable" /> —
-///     black and three greys — and part 11 indexes 208-211, inside part 3's own
-///     window; both are painted with those colours.</para>
+///     <para>
+///         <b>How the engine builds it,</b> read from its own code. The page is
+///         assembled by the walker at <c>0x0803D20C</c>, which visits nine outfit
+///         <b>slots</b>: slot <i>n</i>'s option array is pointer <i>n</i> of the table at
+///         <see cref="SlotTable" />, an option is a 36-byte record
+///         <c>{id, parts*, decals*, ...}</c> whose array ends on a first word of
+///         <c>0xFFFFFFFF</c>, and both lists are 12-byte entries
+///         <c>
+///             {u8 partId, 3, u32 art,
+///             u32 palette}
+///         </c>
+///         ending on part id 7. A <b>part</b> (list at <c>+4</c>) goes
+///         through <c>0x0803DA6C</c>: seed 160, add the first <c>partId</c> entries of the
+///         size array at <see cref="PaletteSizeTable" /> (ids 0 and 6 short-circuit to
+///         the seed), decompress the art into a 4,096-byte scratch, then the writer at
+///         <c>0x080045A4</c> copies every NON-ZERO source byte as <c>src + (base - 1)</c>
+///         — <c>subs r2, r4, #1</c> immediately before the call — so texel 1 lands on
+///         <c>base</c> and index 0 is a hole rather than a colour; <c>0x08027100</c> then
+///         DMAs <c>size</c> BGR555 words from <c>palette + 2</c> into OBJ palette
+///         entries <c>base..</c>. A <b>decal</b> (list at <c>+8</c>) goes through
+///         <c>0x0803DA34</c> instead: the same copy with a fixed add of 3, or
+///         <c>0xCF</c> for part 11, and no palette upload at all.
+///     </para>
+///     <para>
+///         <b>What the data says back.</b> Every reachable art stream — 368
+///         distinct across the option lists and the deck table — is a BIOS RLE stream
+///         (<see cref="GbaBiosRle" />) expanding to exactly 4,096 bytes: each part is a
+///         whole transparent-keyed page, not a rectangle. The size array reads
+///         <c>24, 8, 16, 16, 8, 24, 72</c>; parts 0-5 therefore tile palette entries
+///         160-255 <i>exactly</i>, and no stream's texel exceeds its part's size
+///         (186 of 186; a label-shuffle control holds for ~130), with the part-wide
+///         maximum equal to the size for every part — the closure that ties the size
+///         array to the art. The palette block in front of each art is
+///         <c>{u16 0x7C1F, one colour per texel value used, pad to 4}</c> with the art
+///         immediately after; the upload copies <c>size</c> words from two bytes in
+///         regardless, so a stream using fewer colours has a few unreferenced entries
+///         filled from its own RLE header, exactly as the console does.
+///     </para>
+///     <para>
+///         <b>Whose page.</b> A pro skater's page is exactly one slot-8 option
+///         plus one deck entry: the roster keeps pro <i>k</i>'s outfit byte at
+///         <c>2k</c> (its alternate outfit is <c>2k + 1</c>), so
+///         <see cref="ProOption" /> names the faithful default and
+///         <see cref="TryBuildRider" /> builds it; the deck index is a stated choice
+///         (its initialiser was not traced). Slots 0-7 are read only for the custom
+///         skater. The decal parts 8-10 index OBJ entries 4-7, which every level
+///         uploads as one block from the palette at <see cref="LevelPaletteTable" /> —
+///         black and three greys — and part 11 indexes 208-211, inside part 3's own
+///         window; both are painted with those colours.
+///     </para>
 /// </summary>
 public static class GbaThps4RiderTexturePage
 {
@@ -92,9 +99,6 @@ public static class GbaThps4RiderTexturePage
     public const int LevelPalettePointerField = 0x30;
     public const int DecalPaletteEntries = 4;
 
-    /// <summary>The slot-8 option a pro wears by default: outfit byte <c>2k</c>.</summary>
-    public static int ProOption(int pro) => pro * 2;
-
     public const int OptionRecordBytes = 36;
     public const int PartEntryBytes = 12;
     public const int ListTerminator = 7;
@@ -108,12 +112,11 @@ public static class GbaThps4RiderTexturePage
     private const int MaxListLength = 32;
     private const int MaxOptions = 128;
 
-    /// <summary>One list entry: the part it paints and where its art and colours are.</summary>
-    public readonly record struct PartEntry(int PartId, uint Art, uint Palette);
-
-    /// <summary>One option of one slot: the parts it paints and the decals it lays over them.</summary>
-    public readonly record struct OutfitOption(
-        int Slot, int Index, IReadOnlyList<PartEntry> Parts, IReadOnlyList<PartEntry> Decals);
+    /// <summary>The slot-8 option a pro wears by default: outfit byte <c>2k</c>.</summary>
+    public static int ProOption(int pro)
+    {
+        return pro * 2;
+    }
 
     /// <summary>The seven palette sizes, in part order.</summary>
     public static IReadOnlyList<int> PaletteSizes(ReadOnlySpan<byte> rom)
@@ -147,7 +150,7 @@ public static class GbaThps4RiderTexturePage
             return 0;
         var count = 0;
         while (count < MaxOptions && array + (count + 1) * OptionRecordBytes <= rom.Length
-               && ReadU32(rom, array + count * OptionRecordBytes) != OptionArrayEnd)
+                                  && ReadU32(rom, array + count * OptionRecordBytes) != OptionArrayEnd)
             count++;
         return count;
     }
@@ -338,9 +341,23 @@ public static class GbaThps4RiderTexturePage
         return colours;
     }
 
-    private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint value) =>
-        value >= RomBase && value - RomBase + 4 <= (uint)rom.Length;
+    private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint value)
+    {
+        return value >= RomBase && value - RomBase + 4 <= (uint)rom.Length;
+    }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
+
+    /// <summary>One list entry: the part it paints and where its art and colours are.</summary>
+    public readonly record struct PartEntry(int PartId, uint Art, uint Palette);
+
+    /// <summary>One option of one slot: the parts it paints and the decals it lays over them.</summary>
+    public readonly record struct OutfitOption(
+        int Slot,
+        int Index,
+        IReadOnlyList<PartEntry> Parts,
+        IReadOnlyList<PartEntry> Decals);
 }

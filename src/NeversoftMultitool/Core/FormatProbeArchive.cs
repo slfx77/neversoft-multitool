@@ -1,4 +1,7 @@
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Gob;
+using NeversoftMultitool.Core.Formats.Nds;
 
 namespace NeversoftMultitool.Core;
 
@@ -38,19 +41,19 @@ internal static class FormatProbeArchive
                     FormatProbe.FormatSupport.Unsupported,
                     "CUT",
                     "Not a cutscene file library (bad header or non-contiguous blobs)"),
-            ".sdat" => Formats.Nds.SdatArchive.IsSdat(filePath)
+            ".sdat" => SdatArchive.IsSdat(filePath)
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "SDAT Sound Archive")
                 : new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Unsupported,
                     "SDAT",
                     "Not a Nitro SDAT sound archive (bad header or block table)"),
-            ".gob" => Formats.Gob.GobArchive.IsGobArchive(filePath)
+            ".gob" => GobArchive.IsGobArchive(filePath)
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "GOB Container")
                 : new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Unsupported,
                     "GOB",
                     "No companion .gfc index, or it does not describe this file"),
-            ".gba" => Formats.Gba.GbaLevelCarver.IsVvLevelRom(filePath)
+            ".gba" => GbaLevelCarver.IsVvLevelRom(filePath)
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "GBA ROM (VV levels)")
                 : new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Unsupported,
@@ -73,9 +76,12 @@ internal static class FormatProbeArchive
                 "Companion HED file not found");
     }
 
-    private static FormatProbe.FormatProbeResult ProbeMobileArchive(bool valid, string name) =>
-        new(valid ? FormatProbe.FormatSupport.Supported : FormatProbe.FormatSupport.Unsupported,
+    private static FormatProbe.FormatProbeResult ProbeMobileArchive(bool valid, string name)
+    {
+        return new FormatProbe.FormatProbeResult(
+            valid ? FormatProbe.FormatSupport.Supported : FormatProbe.FormatSupport.Unsupported,
             name, valid ? null : "No validated mobile archive table found.");
+    }
 
     private static FormatProbe.FormatProbeResult ProbeCompressedPreArchive(string filePath)
     {

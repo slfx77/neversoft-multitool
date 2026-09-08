@@ -16,7 +16,8 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
             var output = Path.Combine(root, "export");
             Assert.Equal(0, GbcAudioEventsCommand.Execute(input, 1, 2, 3, output));
             Assert.Equal(5, Directory.GetFiles(output).Length);
-            using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events-manifest.json")));
+            using var manifest =
+                JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events-manifest.json")));
             using var events = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events.json")));
             var m = manifest.RootElement;
             var e = events.RootElement;
@@ -45,7 +46,8 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
             Operation(primary, e.GetProperty("primarySelection"));
             var secondary = sequencer.RequestSecondary(2);
             Writes(secondary.Writes, e.GetProperty("secondaryRequest").GetProperty("writes"));
-            Assert.Equal(secondary.SourceReads, e.GetProperty("secondaryRequest").GetProperty("sourceReads").GetInt32());
+            Assert.Equal(secondary.SourceReads,
+                e.GetProperty("secondaryRequest").GetProperty("sourceReads").GetInt32());
             State("requested", secondary.State);
             var count = sequencer.InitialRegisterWrites.Count + primary.Writes.Count + secondary.Writes.Count;
             var updates = e.GetProperty("updates");
@@ -57,6 +59,7 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
                 Operation(step, updates[index]);
                 count += step.Writes.Count;
             }
+
             State("final", sequencer.CaptureState());
             Assert.Equal(count, m.GetProperty("eventCount").GetInt32());
             Assert.Equal(4, m.GetProperty("artifacts").GetArrayLength());
@@ -66,6 +69,7 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
                 Assert.Equal(raw.Length, artifact.GetProperty("bytes").GetInt32());
                 Assert.Equal(Hash(raw), artifact.GetProperty("sha256").GetString());
             }
+
             Assert.Equal(rom, File.ReadAllBytes(input));
 
             void State(string name, GbcThps3AudioSequencer.Snapshot expected)
@@ -85,7 +89,8 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
         {
             var output = Path.Combine(root, "export");
             Assert.Equal(0, GbcAudioEventsCommand.Execute(input, 0, null, 1, output));
-            using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events-manifest.json")));
+            using var manifest =
+                JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events-manifest.json")));
             using var events = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "gbc-audio-events.json")));
             Assert.Equal(JsonValueKind.Null, events.RootElement.GetProperty("secondaryRequest").ValueKind);
             Assert.Equal(27, events.RootElement.GetProperty("primarySelection").GetProperty("writes").GetArrayLength());
@@ -102,11 +107,13 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
         WithSource((root, input, original) =>
         {
             var output = Path.Combine(root, "export");
-            foreach (var (music, effect, steps) in new[] { (-1, 1, 1), (7, 1, 1), (1, -1, 1), (1, 32, 1), (1, 1, 0), (1, 1, 3601) })
+            foreach (var (music, effect, steps) in new[]
+                         { (-1, 1, 1), (7, 1, 1), (1, -1, 1), (1, 32, 1), (1, 1, 0), (1, 1, 3601) })
             {
                 Assert.Equal(1, GbcAudioEventsCommand.Execute(input, music, effect, steps, output));
                 Assert.False(Directory.Exists(output));
             }
+
             original[^1] ^= 1;
             File.WriteAllBytes(input, original);
             Assert.Equal(1, GbcAudioEventsCommand.Execute(input, 1, null, 1, output));
@@ -137,10 +144,12 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
     public void OutputSerializationLimitAndCancellationFailWithoutPartialArtifacts()
     {
         var state = new GbcAudioEventsThps3Export.StateMetadata(111, new string('a', 64), new string('0', 222), 0);
-        var events = new GbcAudioEventsThps3Export.Events(1, new string('a', 8192), "untimed", [], new(state, 1, []), null, []);
+        var events = new GbcAudioEventsThps3Export.Events(1, new string('a', 8192), "untimed", [],
+            new GbcAudioEventsThps3Export.Operation(state, 1, []), null, []);
         Assert.Throws<InvalidDataException>(() => GbcAudioEventsCommand.SerializeBounded(events,
             GbcAudioEventsThps3JsonContext.Default.Events, 64));
-        Assert.Throws<OperationCanceledException>(() => GbcAudioEventsCommand.Execute("absent.gbc", 1, null, 120, null, new(true)));
+        Assert.Throws<OperationCanceledException>(() =>
+            GbcAudioEventsCommand.Execute("absent.gbc", 1, null, 120, null, new CancellationToken(true)));
     }
 
     [Fact]
@@ -154,6 +163,7 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
             Assert.Empty(parsed.Errors);
             Assert.Equal(3, parsed.GetValue(option));
         }
+
         Assert.Equal(120, command.Parse("source.gbc --music 1").GetValue(option));
     }
 
@@ -163,6 +173,7 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
         Metadata(expected.State, actual.GetProperty("after"));
         Writes(expected.Writes, actual.GetProperty("writes"));
     }
+
     private static void Metadata(GbcThps3AudioSequencer.Snapshot expected, JsonElement actual)
     {
         Assert.Equal(expected.NativeBytes.Count, actual.GetProperty("bytes").GetInt32());
@@ -170,6 +181,7 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
         Assert.Equal(Convert.ToHexStringLower(expected.NativeBytes.ToArray()), actual.GetProperty("hex").GetString());
         Assert.Equal(expected.WriteOrdinal, actual.GetProperty("writeOrdinal").GetUInt64());
     }
+
     private static void Writes(IReadOnlyList<GbcThps3AudioSequencer.RegisterWrite> expected, JsonElement actual)
     {
         Assert.Equal(expected.Count, actual.GetArrayLength());
@@ -187,6 +199,7 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
             Assert.False(value.TryGetProperty("timestamp", out _));
         }
     }
+
     private void WithSource(Action<string, string, byte[]> action)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
@@ -213,5 +226,9 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
             Directory.Delete(full, true);
         }
     }
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

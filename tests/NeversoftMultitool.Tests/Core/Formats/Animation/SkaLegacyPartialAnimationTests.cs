@@ -13,7 +13,7 @@ public sealed class SkaLegacyPartialAnimationTests
     {
         // Both serialized tracks contain keys. Runtime ignores bone zero but
         // still advances its stream sizes. High unused mask bits are ignored.
-        var animation = SkaFile.Parse(Build(flags, mask: 0xFFFFFFFE));
+        var animation = SkaFile.Parse(Build(flags, 0xFFFFFFFE));
 
         Assert.Equal(2, animation.BoneTracks.Length);
         Assert.Equal(0, animation.BoneTracks[0].BoneIndex);
@@ -32,7 +32,7 @@ public sealed class SkaLegacyPartialAnimationTests
     [InlineData(0x068BC000u)]
     public void AllInactiveMask_LeavesTheFullTrackArrayEmptyWithoutRenumbering(uint flags)
     {
-        var animation = SkaFile.Parse(Build(flags, mask: 0xFFFFFFFC));
+        var animation = SkaFile.Parse(Build(flags, 0xFFFFFFFC));
 
         Assert.Equal(2, animation.BoneTracks.Length);
         Assert.All(animation.BoneTracks, track =>
@@ -48,7 +48,7 @@ public sealed class SkaLegacyPartialAnimationTests
     [InlineData(0xFFFFFFFFu)]
     public void InvalidOriginalBoneCount_CannotUndercoverTracksOrOverrunFile(uint originalBones)
     {
-        var data = Build(0x068BC000, mask: 3);
+        var data = Build(0x068BC000, 3);
         Write(data, 44, originalBones);
 
         Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
@@ -61,7 +61,7 @@ public sealed class SkaLegacyPartialAnimationTests
     [InlineData(51)]
     public void TruncatedPartialPrelude_IsRejectedBeforeReadingStreams(int end)
     {
-        var data = Build(0x068BC000, mask: 3);
+        var data = Build(0x068BC000, 3);
 
         Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data[..end]));
     }
@@ -69,7 +69,7 @@ public sealed class SkaLegacyPartialAnimationTests
     [Fact]
     public void MaskedOutKeys_StillParticipateInSerializedCountValidation()
     {
-        var data = Build(0x068BC000, mask: 0);
+        var data = Build(0x068BC000, 0);
         Write(data, 16, 1); // Two serialized Q keys, even though neither is active.
 
         Assert.Throws<InvalidDataException>(() => SkaFile.Parse(data));
@@ -83,7 +83,7 @@ public sealed class SkaLegacyPartialAnimationTests
     [InlineData(0x0683D000u)]
     public void NonpartialLooseProfiles_DoNotReadAnExtraPrelude(uint flags)
     {
-        var animation = SkaFile.Parse(Build(flags, mask: 0));
+        var animation = SkaFile.Parse(Build(flags, 0));
 
         Assert.Equal(2, animation.BoneTracks.Length);
         Assert.All(animation.BoneTracks, track => Assert.Single(track.RotationKeys));
@@ -113,14 +113,18 @@ public sealed class SkaLegacyPartialAnimationTests
             q.CopyTo(data, streamStart + bone * q.Length);
             t.CopyTo(data, streamStart + 2 * q.Length + bone * t.Length);
         }
+
         if (partial)
         {
             Write(data, 44, 2);
             Write(data, 48, mask);
         }
+
         return data;
     }
 
-    private static void Write(byte[] bytes, int offset, uint value) =>
+    private static void Write(byte[] bytes, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
+    }
 }

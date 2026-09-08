@@ -160,11 +160,11 @@ public sealed class ScriptOutputPathPlannerTests
             new(longStem + ".qb.ps2", ScriptOutputKind.Qb)
         ];
         var expectedBase = Assert.Single(ScriptOutputPathPlanner.Plan(
-            [new(longStem + ".qb.ps2", ScriptOutputKind.Qb)]));
+            [new ScriptOutputPathInput(longStem + ".qb.ps2", ScriptOutputKind.Qb)]));
         var expectedOrdinal2 = Assert.Single(ScriptOutputPathPlanner.Plan(
-            [new(longStem + ".qb_2.qb", ScriptOutputKind.Qb)]));
+            [new ScriptOutputPathInput(longStem + ".qb_2.qb", ScriptOutputKind.Qb)]));
         var expectedOrdinal3 = Assert.Single(ScriptOutputPathPlanner.Plan(
-            [new(longStem + ".qb_3.qb", ScriptOutputKind.Qb)]));
+            [new ScriptOutputPathInput(longStem + ".qb_3.qb", ScriptOutputKind.Qb)]));
 
         var planned = ScriptOutputPathPlanner.Plan(inputs);
 

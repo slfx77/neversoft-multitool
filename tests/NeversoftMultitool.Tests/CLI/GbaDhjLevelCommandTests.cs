@@ -1,4 +1,3 @@
-using System.CommandLine;
 using NeversoftMultitool.CLI;
 
 namespace NeversoftMultitool.Tests.CLI;
@@ -46,7 +45,7 @@ public sealed class GbaDhjLevelCommandTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
-                Directory.Delete(output, recursive: true);
+                Directory.Delete(output, true);
         }
     }
 }

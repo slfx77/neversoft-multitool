@@ -56,7 +56,7 @@ public sealed class PendingResourcePublicationTests
     public void SuccessfulHandoff_LeavesLiveConsumerResourcesUntouchedByCancellationOrProducerDispose()
     {
         using var cancellation = new CancellationTokenSource();
-        using var resource = new MemoryStream(new byte[] { 17, 23 }, writable: false);
+        using var resource = new MemoryStream(new byte[] { 17, 23 }, false);
         using var publication = new PendingResourcePublication(resource.Dispose, cancellation.Token);
 
         Assert.True(publication.TryPublish());

@@ -85,17 +85,17 @@ public sealed class N64ModelAlphaModeTests(TestPaths paths)
     public void AuthoredTranslucentTexture_PreservesAverageBlendForBinaryArt()
     {
         var texture = new N64ModelCompanions.N64ResolvedTexture(
-            "cloud", 1, 1, [], HasCutout: true, HasGraduatedAlpha: false)
+            "cloud", 1, 1, [], true, false)
         {
             ForcesBlend = true
         };
 
         Assert.Equal(
             (ModelAlphaMode.Blend, 0.5f),
-            N64MaterialCache.ResolveBlendState(0, semi: true, translucentVertices: false, texture));
+            N64MaterialCache.ResolveBlendState(0, true, false, texture));
         Assert.Equal(
             (ModelAlphaMode.Blend, 1f),
-            N64MaterialCache.ResolveBlendState(0, semi: false, translucentVertices: false, texture));
+            N64MaterialCache.ResolveBlendState(0, false, false, texture));
     }
 
     [Theory]
@@ -105,29 +105,29 @@ public sealed class N64ModelAlphaModeTests(TestPaths paths)
     {
         var document = new ModelDocument { Name = "forced_blend_cache" };
         var texture = new N64ModelCompanions.N64ResolvedTexture(
-            "cloud", 1, 1, [], HasCutout: true, HasGraduatedAlpha: false)
+            "cloud", 1, 1, [], true, false)
         {
             ForcesBlend = true
         };
         var cache = new N64MaterialCache(document, _ => texture);
         var opaque = new N64RenderBankFile.N64Triangle(
-            default, default, default, Flags: 0, MatrixIndex: 0, TextureSlot: 1);
+            default, default, default, 0, 0, 1);
         var semi = opaque with { Flags = PsxFaceFlags.SemiTransparent };
 
-        var first = cache.Resolve(semiFirst ? semi : opaque, translucentVertices: false);
-        var second = cache.Resolve(semiFirst ? opaque : semi, translucentVertices: false);
+        var first = cache.Resolve(semiFirst ? semi : opaque, false);
+        var second = cache.Resolve(semiFirst ? opaque : semi, false);
 
         Assert.NotEqual(first.MaterialIndex, second.MaterialIndex);
         var semiIndex = semiFirst ? first.MaterialIndex : second.MaterialIndex;
         var opaqueIndex = semiFirst ? second.MaterialIndex : first.MaterialIndex;
         Assert.Equal((ModelAlphaMode.Blend, 0.5f, "cloud__st0"),
             (document.Materials[semiIndex].AlphaMode,
-             document.Materials[semiIndex].BaseColor.W,
-             document.Materials[semiIndex].Name));
+                document.Materials[semiIndex].BaseColor.W,
+                document.Materials[semiIndex].Name));
         Assert.Equal((ModelAlphaMode.Blend, 1f, "cloud"),
             (document.Materials[opaqueIndex].AlphaMode,
-             document.Materials[opaqueIndex].BaseColor.W,
-             document.Materials[opaqueIndex].Name));
+                document.Materials[opaqueIndex].BaseColor.W,
+                document.Materials[opaqueIndex].Name));
     }
 
     [Fact]
@@ -135,14 +135,14 @@ public sealed class N64ModelAlphaModeTests(TestPaths paths)
     {
         var document = new ModelDocument { Name = "cutout_cache" };
         var texture = new N64ModelCompanions.N64ResolvedTexture(
-            "cutout", 1, 1, [], HasCutout: true, HasGraduatedAlpha: false);
+            "cutout", 1, 1, [], true, false);
         var cache = new N64MaterialCache(document, _ => texture);
         var opaque = new N64RenderBankFile.N64Triangle(
-            default, default, default, Flags: 0, MatrixIndex: 0, TextureSlot: 1);
+            default, default, default, 0, 0, 1);
         var semi = opaque with { Flags = PsxFaceFlags.SemiTransparent };
 
-        var opaqueResult = cache.Resolve(opaque, translucentVertices: false);
-        var semiResult = cache.Resolve(semi, translucentVertices: false);
+        var opaqueResult = cache.Resolve(opaque, false);
+        var semiResult = cache.Resolve(semi, false);
 
         Assert.Equal(opaqueResult.MaterialIndex, semiResult.MaterialIndex);
         var material = Assert.Single(document.Materials);

@@ -122,7 +122,7 @@ public static partial class WiiDspAudio
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
-        using var input = new MemoryStream(data, writable: false);
+        using var input = new MemoryStream(data, false);
         return ConvertStreamToWav(input, data, outputStem, outputDirectory, protectedPaths, cancellationToken);
     }
 
@@ -139,8 +139,10 @@ public static partial class WiiDspAudio
             input.Position = sourceStart;
 
             if (string.IsNullOrWhiteSpace(outputStem) || outputStem is "." or ".."
-                || outputStem.IndexOfAny(['/', '\\', ':', '"', '<', '>', '|', '*', '?']) >= 0
-                || outputStem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                                                      || outputStem.IndexOfAny([
+                                                          '/', '\\', ':', '"', '<', '>', '|', '*', '?'
+                                                      ]) >= 0
+                                                      || outputStem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 return new AudioConvertResult { ErrorMessage = "Output stem must be a plain file-name stem." };
 
             var outputPath = Path.GetFullPath(Path.Combine(outputDirectory, outputStem + ".wav"));
@@ -193,7 +195,8 @@ public static partial class WiiDspAudio
         Span<short> frameSamples = stackalloc short[SamplesPerFrame];
         Span<short> coefficients = stackalloc short[16];
         for (var index = 0; index < coefficients.Length; index++)
-            coefficients[index] = BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(CoefficientOffset + index * 2, 2));
+            coefficients[index] =
+                BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(CoefficientOffset + index * 2, 2));
         var history1 = (int)BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(InitialHistory1Offset, 2));
         var history2 = (int)BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(InitialHistory2Offset, 2));
         var remainingFrames = (header.SampleCount + 13L) / SamplesPerFrame;
@@ -208,8 +211,9 @@ public static partial class WiiDspAudio
             for (var index = 0; index < frameCount; index++)
             {
                 var frame = encoded.Slice(index * FrameSize, FrameSize);
-                if ((frame[0] >> 4) > 7 || (firstFrame && frame[0] != rawHeader[InitialPredictorScaleOffset + 1]))
-                    throw new InvalidDataException("DSP frame predictor/scale is invalid or disagrees with the initial header.");
+                if (frame[0] >> 4 > 7 || (firstFrame && frame[0] != rawHeader[InitialPredictorScaleOffset + 1]))
+                    throw new InvalidDataException(
+                        "DSP frame predictor/scale is invalid or disagrees with the initial header.");
                 firstFrame = false;
                 var count = Math.Min(remainingSamples, SamplesPerFrame);
                 if (destination != null)
@@ -221,14 +225,17 @@ public static partial class WiiDspAudio
                         pcmBytes += 2;
                     }
                 }
+
                 remainingSamples -= count;
             }
+
             cancellationToken.ThrowIfCancellationRequested();
             if (destination != null)
                 destination.Write(pcm[..pcmBytes]);
             cancellationToken.ThrowIfCancellationRequested();
             remainingFrames -= frameCount;
         }
+
         cancellationToken.ThrowIfCancellationRequested();
         var trailing = input.Read(encoded[..1]);
         cancellationToken.ThrowIfCancellationRequested();
@@ -250,8 +257,9 @@ public static partial class WiiDspAudio
             var packed = frame[1 + index / 2];
             var nibble = (index & 1) == 0 ? packed >> 4 : packed & 0x0F;
             if (nibble >= 8) nibble -= 16;
-            var reconstructed = (((long)nibble * scale << 11) + 1024
-                                 + (long)coefficient1 * history1 + (long)coefficient2 * history2) >> 11;
+            var reconstructed = ((((long)nibble * scale) << 11) + 1024
+                                                                + (long)coefficient1 * history1 +
+                                                                (long)coefficient2 * history2) >> 11;
             var sample = (short)Math.Clamp(reconstructed, short.MinValue, short.MaxValue);
             samples[index] = sample;
             history2 = history1;
@@ -287,15 +295,25 @@ public static partial class WiiDspAudio
             if (!buffer[..count].SequenceEqual(source.AsSpan(offset, count))) return;
             offset += count;
         }
+
         throw new InvalidDataException("DSP output aliases an encoded input byte copy.");
     }
 
-    private static FileStream OpenInput(string path) => new(path,
-        FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan);
+    private static FileStream OpenInput(string path)
+    {
+        return new FileStream(path,
+            FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan);
+    }
 
-    private static WiiDspAudioProbeResult ToProbe(DspHeader header) => new(
-        header.SampleCount, header.SampleRate, header.IsLooping, header.SampleCount / (double)header.SampleRate);
+    private static WiiDspAudioProbeResult ToProbe(DspHeader header)
+    {
+        return new WiiDspAudioProbeResult(
+            header.SampleCount, header.SampleRate, header.IsLooping, header.SampleCount / (double)header.SampleRate);
+    }
 
-    private static bool IsConversionFailure(Exception ex) => ex is IOException or InvalidDataException
-        or UnauthorizedAccessException or ArgumentException or NotSupportedException or OverflowException;
+    private static bool IsConversionFailure(Exception ex)
+    {
+        return ex is IOException or InvalidDataException
+            or UnauthorizedAccessException or ArgumentException or NotSupportedException or OverflowException;
+    }
 }

@@ -12,8 +12,7 @@ public sealed class IsoSectorSourceTests
         using var source = new IsoSectorSource(new MemoryStream(firstSector, false));
         var output = new byte[IsoSectorSource.UserDataSize];
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => source.ReadSector(1L << 53, output));
+        var exception = Assert.Throws<InvalidDataException>(() => source.ReadSector(1L << 53, output));
 
         Assert.Contains("outside the ISO sector range", exception.Message);
         Assert.Equal((byte)0, output[0]);

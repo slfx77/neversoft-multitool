@@ -1,4 +1,3 @@
-using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
@@ -17,7 +16,7 @@ public sealed class Ps2MaterialWriterTextureVariantTests
     public void SameChecksum_DifferentWrapsRegisterDistinctVariants(bool useGeomPath)
     {
         var (document, firstMaterial, secondMaterial) =
-            ApplyMaterials(useGeomPath, firstClamps: false, secondClamps: true);
+            ApplyMaterials(useGeomPath, false, true);
 
         Assert.Equal(2, document.Textures.Count);
         var firstIndex = Assert.IsType<int>(firstMaterial.TextureIndex);
@@ -40,7 +39,7 @@ public sealed class Ps2MaterialWriterTextureVariantTests
     public void SameChecksum_IdenticalWrapsDeduplicate(bool useGeomPath)
     {
         var (document, firstMaterial, secondMaterial) =
-            ApplyMaterials(useGeomPath, firstClamps: true, secondClamps: true);
+            ApplyMaterials(useGeomPath, true, true);
 
         var texture = Assert.Single(document.Textures);
         Assert.Equal(TextureChecksum, texture.NativeChecksum);
@@ -61,7 +60,11 @@ public sealed class Ps2MaterialWriterTextureVariantTests
         document.Materials.Add(secondMaterial);
 
         var png = CreatePngBytes();
-        byte[]? ResolveTexture(uint checksum) => checksum == TextureChecksum ? png : null;
+
+        byte[]? ResolveTexture(uint checksum)
+        {
+            return checksum == TextureChecksum ? png : null;
+        }
 
         if (useGeomPath)
         {

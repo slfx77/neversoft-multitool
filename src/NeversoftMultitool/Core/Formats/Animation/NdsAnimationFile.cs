@@ -5,17 +5,9 @@ using System.Numerics;
 namespace NeversoftMultitool.Core.Formats.Animation;
 
 /// <summary>
-///     One keyframe of a DS animation channel: a frame time, a per-key flag, and
-///     either four s16 quaternion components in 4.12 (rotation) or three fx32
-///     values (translation / scale).
-/// </summary>
-public readonly record struct NdsAnimationKey(int Time, int Flag, int V0, int V1, int V2, int V3);
-
-/// <summary>
 ///     Vicarious Visions DS animation clip — the format behind
 ///     <c>.\%08x.%08x.%d.animation.bin</c> (Sk8land's per-model clip library) and
 ///     the payloads DHJ/PG wrap in <c>comp</c> containers.
-///
 ///     Layout (all little-endian; the offsets in the table are file-relative):
 ///     <code>
 ///     +0   u32 frames
@@ -41,7 +33,6 @@ public readonly record struct NdsAnimationKey(int Time, int Flag, int V0, int V1
 ///     joint whose record carries that kind's flag bit — the mapping is positional,
 ///     which is why a clip's channel counts must match the geometry's flag census
 ///     before it can be applied (see <c>NdsPoseScatter</c>).
-///
 ///     The runtime evaluator is Sk8land ITCM <c>0x01FFD120</c>; it interpolates
 ///     between bracketing keys with the hardware divider and scatters the results
 ///     into the geometry's display-list matrix operands. Times are in frames, the
@@ -88,7 +79,7 @@ public sealed class NdsAnimationFile
         // that is exact on 322 of 322 Downhill Jam and 467 of 467 Proving Ground
         // files. Everything past the header is byte-identical between the two.
         var isComp = data[0] == (byte)'p' && data[1] == (byte)'m'
-                                           && data[2] == (byte)'o' && data[3] == (byte)'c';
+                                          && data[2] == (byte)'o' && data[3] == (byte)'c';
         var head = isComp ? 4 : 0;
 
         var frames = BinaryPrimitives.ReadInt32LittleEndian(data[head..]);

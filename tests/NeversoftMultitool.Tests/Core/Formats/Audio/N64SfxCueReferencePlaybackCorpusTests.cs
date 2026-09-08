@@ -8,25 +8,46 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
 {
+    private static readonly ExactZeroVolumeOutput[] ExactZeroVolumeOutputs =
+    [
+        new(
+            49,
+            20,
+            3_509,
+            4,
+            "42F71B7DCC6C48A73A45E59CDC01FA34F5F0F33C57A24DB7BAEEA8A55B3756AA",
+            "1D8D50D6C126838D0A0345B998C0D33016A660621D58CE36A835F6219C664220"),
+        new(
+            50,
+            19,
+            7_993,
+            0,
+            "8FF0DCB96330AA607D74BF9A0836B414EAED21DFDA0E2EE4AA99594548EBBC3A",
+            "5D370E0D845C1460423586789461923E223093088BD22D37A2C7DC13144D15C2")
+    ];
+
     public static TheoryData<string, string, int, int, int, int, int, int, int, int>
-        CuePlaybackCorpus() => new()
+        CuePlaybackCorpus()
     {
+        return new TheoryData<string, string, int, int, int, int, int, int, int, int>
         {
-            "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
-            "Tony Hawk's Pro Skater 2 (USA).z64",
-            589, 34, 48, 187, 179, 373, 1, 0
-        },
-        {
-            "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)",
-            "Tony Hawk's Pro Skater 3 (USA).z64",
-            510, 30, 32, 155, 189, 339, 0, 0
-        },
-        {
-            "Spider-Man (2000-11-21, N64 - Final)",
-            "Spider-Man (USA).z64",
-            1_696, 233, 0, 253, 162, 992, 2, 2
-        }
-    };
+            {
+                "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
+                "Tony Hawk's Pro Skater 2 (USA).z64",
+                589, 34, 48, 187, 179, 373, 1, 0
+            },
+            {
+                "Tony Hawk's Pro Skater 3 (2002-8-20, N64 - Final)",
+                "Tony Hawk's Pro Skater 3 (USA).z64",
+                510, 30, 32, 155, 189, 339, 0, 0
+            },
+            {
+                "Spider-Man (2000-11-21, N64 - Final)",
+                "Spider-Man (USA).z64",
+                1_696, 233, 0, 253, 162, 992, 2, 2
+            }
+        };
+    }
 
     [CorpusTheory]
     [MemberData(nameof(CuePlaybackCorpus))]
@@ -138,7 +159,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
             {
                 PinnedEvidenceRanges = aliasMap!.PinnedEvidenceRanges
                     .Where(static item => item.Offset !=
-                        N64CompiledSfxAliasMapResolver.SpiderManHandleVolumeSetterOffset)
+                                          N64CompiledSfxAliasMapResolver.SpiderManHandleVolumeSetterOffset)
                     .ToArray()
             };
             var wrongEvidence = N64SfxCueReferencePlaybackResolver.Resolve(
@@ -194,20 +215,20 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
         var effectOutput = Path.Combine(temp.Path, "effect.wav");
         Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelectionWithCue(
             romPath!,
-            wavePath: null,
-            waveIndex: null,
-            effectIndex: null,
+            null,
+            null,
+            null,
             representative.Reference.CueSource,
             representative.Reference.Cue.Index,
-            sampleRate: null,
+            null,
             cueOutput,
             TestContext.Current.CancellationToken));
         Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelection(
             romPath!,
-            wavePath: null,
-            waveIndex: null,
-            effectIndex: representative.Reference.RequireEffectIndex(),
-            sampleRate: null,
+            null,
+            null,
+            representative.Reference.RequireEffectIndex(),
+            null,
             effectOutput,
             TestContext.Current.CancellationToken));
         Assert.Equal(File.ReadAllBytes(effectOutput), File.ReadAllBytes(cueOutput));
@@ -239,20 +260,20 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
                     $"zero-cue-{expected.CueIndex}-direct.wav");
                 Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelectionWithCue(
                     romPath!,
-                    wavePath: null,
-                    waveIndex: null,
-                    effectIndex: null,
+                    null,
+                    null,
+                    null,
                     reference.CueSource,
                     reference.Cue.Index,
-                    sampleRate: null,
+                    null,
                     zeroCueOutput,
                     TestContext.Current.CancellationToken));
                 Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelection(
                     romPath!,
-                    wavePath: null,
-                    waveIndex: null,
-                    effectIndex: reference.RequireEffectIndex(),
-                    sampleRate: null,
+                    null,
+                    null,
+                    reference.RequireEffectIndex(),
+                    null,
                     directOutput,
                     TestContext.Current.CancellationToken));
 
@@ -272,7 +293,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
                 for (var offset = 0; offset < pcm.Length; offset += sizeof(short))
                 {
                     var sample = BinaryPrimitives.ReadInt16LittleEndian(pcm[offset..]);
-                    Assert.InRange((int)sample, -1, 1);
+                    Assert.InRange(sample, -1, 1);
                     if (sample != 0)
                         nonzeroSamples++;
                 }
@@ -284,12 +305,12 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
         var wrongCaseOutput = Path.Combine(temp.Path, "wrong-case.wav");
         Assert.Equal(1, N64AudioDecodeCommand.ExecuteSelectionWithCue(
             romPath!,
-            wavePath: null,
-            waveIndex: null,
-            effectIndex: null,
+            null,
+            null,
+            null,
             representative.Reference.CueSource.ToUpperInvariant(),
             representative.Reference.Cue.Index,
-            sampleRate: null,
+            null,
             wrongCaseOutput,
             TestContext.Current.CancellationToken));
         Assert.False(File.Exists(wrongCaseOutput));
@@ -300,12 +321,12 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
         var noPlayOutput = Path.Combine(temp.Path, "no-play.wav");
         Assert.Equal(1, N64AudioDecodeCommand.ExecuteSelectionWithCue(
             romPath!,
-            wavePath: null,
-            waveIndex: null,
-            effectIndex: null,
+            null,
+            null,
+            null,
             noPlay.CueSource,
             noPlay.Cue.Index,
-            sampleRate: null,
+            null,
             noPlayOutput,
             TestContext.Current.CancellationToken));
         Assert.False(File.Exists(noPlayOutput));
@@ -314,7 +335,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
         {
             var stateKinds = resolutions
                 .Where(static item => item.AliasResolution.Status ==
-                    N64CompiledSfxAliasMapResolver.DynamicOverrideStatus)
+                                      N64CompiledSfxAliasMapResolver.DynamicOverrideStatus)
                 .GroupBy(static item => item.AliasResolution.CompiledTargetRaw.HasValue)
                 .Select(static group => group.First())
                 .ToArray();
@@ -325,12 +346,12 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
                     $"live-state-{liveState.Cue.Index}.wav");
                 Assert.Equal(1, N64AudioDecodeCommand.ExecuteSelectionWithCue(
                     romPath!,
-                    wavePath: null,
-                    waveIndex: null,
-                    effectIndex: null,
+                    null,
+                    null,
+                    null,
                     liveState.CueSource,
                     liveState.Cue.Index,
-                    sampleRate: null,
+                    null,
                     liveStateOutput,
                     TestContext.Current.CancellationToken));
                 Assert.False(File.Exists(liveStateOutput));
@@ -338,31 +359,15 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
         }
     }
 
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data));
+    }
+
     private sealed record Candidate(
         N64SfxCueReferencePlayback Reference,
         N64SoundToolsEffectPlayback Playback,
         int OutputFrames);
-
-    private static readonly ExactZeroVolumeOutput[] ExactZeroVolumeOutputs =
-    [
-        new(
-            49,
-            20,
-            3_509,
-            4,
-            "42F71B7DCC6C48A73A45E59CDC01FA34F5F0F33C57A24DB7BAEEA8A55B3756AA",
-            "1D8D50D6C126838D0A0345B998C0D33016A660621D58CE36A835F6219C664220"),
-        new(
-            50,
-            19,
-            7_993,
-            0,
-            "8FF0DCB96330AA607D74BF9A0836B414EAED21DFDA0E2EE4AA99594548EBBC3A",
-            "5D370E0D845C1460423586789461923E223093088BD22D37A2C7DC13144D15C2")
-    ];
-
-    private static string Hash(ReadOnlySpan<byte> data) =>
-        Convert.ToHexString(SHA256.HashData(data));
 
     private sealed record ExactZeroVolumeOutput(
         int CueIndex,
@@ -387,7 +392,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

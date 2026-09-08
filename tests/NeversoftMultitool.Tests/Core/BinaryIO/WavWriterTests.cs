@@ -75,8 +75,7 @@ public sealed class WavWriterTests
 
         try
         {
-            var exception = Assert.Throws<ArgumentException>(
-                () => WavWriter.WritePcm16(outputPath, 44_100, 2, [123]));
+            var exception = Assert.Throws<ArgumentException>(() => WavWriter.WritePcm16(outputPath, 44_100, 2, [123]));
 
             Assert.Equal("samples", exception.ParamName);
             Assert.False(Directory.Exists(outputDirectory));
@@ -122,10 +121,10 @@ public sealed class WavWriterTests
         {
             WavWriter.WritePcm16(
                 outputPath,
-                sampleRate: 1_000,
-                channels: 1,
-                samples: [1, 2, 3, 4],
-                loop: new Pcm16WavLoop(1, 3, PlayCount: 0));
+                1_000,
+                1,
+                [1, 2, 3, 4],
+                new Pcm16WavLoop(1, 3, 0));
 
             var bytes = File.ReadAllBytes(outputPath);
             Assert.Equal(120, bytes.Length);
@@ -161,7 +160,7 @@ public sealed class WavWriterTests
                 44_100,
                 1,
                 [1, 2, 3, 4],
-                new Pcm16WavLoop(3, 2, PlayCount: 0)));
+                new Pcm16WavLoop(3, 2, 0)));
             Assert.False(Directory.Exists(outputDirectory));
 
             Assert.Throws<ArgumentException>(() => WavWriter.WritePcm16(
@@ -169,7 +168,7 @@ public sealed class WavWriterTests
                 44_100,
                 1,
                 [1, 2, 3, 4],
-                new Pcm16WavLoop(0, 4, PlayCount: 0)));
+                new Pcm16WavLoop(0, 4, 0)));
             Assert.False(Directory.Exists(outputDirectory));
         }
         finally

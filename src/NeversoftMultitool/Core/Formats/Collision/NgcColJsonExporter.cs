@@ -74,7 +74,7 @@ public static class NgcColJsonExporter
         return new ManifestObject
         {
             Checksum = $"0x{obj.Checksum:X8}",
-            Name = Core.QbKey.QbKey.TryResolve(obj.Checksum),
+            Name = QbKey.QbKey.TryResolve(obj.Checksum),
             Flags = obj.Flags,
             NumVerts = obj.NumVerts,
             NumFaces = obj.Faces.Length,

@@ -89,7 +89,7 @@ internal static class GlbMorphTargets
         // The curve sampler honours the channel's own interpolation mode —
         // LINEAR, STEP and CUBICSPLINE alike — and clamps outside the key range,
         // matching how the node-TRS path treats times past the last key.
-        return channel.GetMorphSampler().CreateCurveSampler(false).GetPoint(time);
+        return channel.GetMorphSampler().CreateCurveSampler().GetPoint(time);
     }
 
     private static IReadOnlyList<float> StaticWeights(Node node, Mesh mesh)

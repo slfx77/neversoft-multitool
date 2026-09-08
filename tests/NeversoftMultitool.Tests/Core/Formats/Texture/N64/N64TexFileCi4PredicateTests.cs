@@ -12,7 +12,7 @@ public sealed class N64TexFileCi4PredicateTests
     [Fact]
     public void IsDictionaryRecord_Ci4PayloadWithoutPalette_IsRejected()
     {
-        var data = CreateCi4Record(includePalette: false);
+        var data = CreateCi4Record(false);
 
         Assert.Equal(71, data.Length);
         Assert.False(N64TexFile.IsDictionaryRecord(data));
@@ -22,7 +22,7 @@ public sealed class N64TexFileCi4PredicateTests
     [Fact]
     public void IsDictionaryRecord_Ci4PayloadWithCompletePalette_IsAcceptedAndDecodes()
     {
-        var data = CreateCi4Record(includePalette: true);
+        var data = CreateCi4Record(true);
 
         Assert.Equal(103, data.Length);
         Assert.True(N64TexFile.IsDictionaryRecord(data));

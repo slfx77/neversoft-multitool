@@ -19,6 +19,10 @@ public static class SpuAdpcm
     public const byte FlagLoopStart = 0x04; // Loop start marker
     public const byte FlagLoop = 0x02; // Loop (jump to loop start on end)
 
+    // SPU-ADPCM filter coefficients (f0, f1) scaled by 1/64
+    private static readonly int[] F0 = [0, 60, 115, 98, 122];
+    private static readonly int[] F1 = [0, 0, -52, -55, -60];
+
     /// <summary>
     ///     Counts the PCM samples the decoder will emit without allocating the
     ///     decoded buffer. Padding after the first end-marked block is not part
@@ -66,10 +70,6 @@ public static class SpuAdpcm
 
         return samples;
     }
-
-    // SPU-ADPCM filter coefficients (f0, f1) scaled by 1/64
-    private static readonly int[] F0 = [0, 60, 115, 98, 122];
-    private static readonly int[] F1 = [0, 0, -52, -55, -60];
 
     /// <summary>
     ///     Decodes a sequence of SPU-ADPCM blocks into 16-bit PCM samples.

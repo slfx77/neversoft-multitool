@@ -38,7 +38,7 @@ public class P8Ps3ChkNamesTests(TestPaths paths)
             Assert.Equal(name, name.ToLowerInvariant());
             Assert.DoesNotContain('\\', name);
             Assert.DoesNotContain('/', name);
-            Assert.Equal(hash, NeversoftMultitool.Core.QbKey.QbKey.HashLower(name));
+            Assert.Equal(hash, QbKey.HashLower(name));
             Assert.True(seen.Add(hash), $"Duplicate key 0x{hash:X8} ('{name}')");
             pairs++;
         }

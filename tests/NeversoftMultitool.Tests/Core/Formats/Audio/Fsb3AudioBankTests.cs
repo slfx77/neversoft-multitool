@@ -38,7 +38,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
                 Assert.Equal(2, mp3.Channels);
                 Assert.Equal(16, mp3.CompressedSize);
                 Assert.Equal(220, mp3.DataOffset);
-                Assert.Equal(44_100d / 44_100, mp3.DurationSeconds, precision: 12);
+                Assert.Equal(44_100d / 44_100, mp3.DurationSeconds, 12);
             },
             xma =>
             {
@@ -400,7 +400,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
         const int padding = 4;
         const int headerSectionSize = mp3HeaderSize + xmaHeaderSize + padding;
         var data = new byte[Fsb3AudioBank.MainHeaderSize + headerSectionSize
-                            + mp3Payload.Length + xmaPayload.Length];
+                                                         + mp3Payload.Length + xmaPayload.Length];
         "FSB3"u8.CopyTo(data);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4, 4), 2);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(8, 4), headerSectionSize);
@@ -470,7 +470,9 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
 
         public TempDirectory()
         {
-            for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            for (DirectoryInfo? directory = new(AppContext.BaseDirectory);
+                 directory != null;
+                 directory = directory.Parent)
             {
                 if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
@@ -478,6 +480,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
                 Directory.CreateDirectory(Path);
                 return;
             }
+
             throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
         }
 
@@ -489,7 +492,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("nmt-fsb3-", System.IO.Path.GetFileName(target));
             if (Directory.Exists(target))
-                Directory.Delete(target, recursive: true);
+                Directory.Delete(target, true);
         }
     }
 }

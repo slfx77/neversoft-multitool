@@ -157,7 +157,7 @@ public sealed class FormatProbeTextureTests
     public void ProbeTexture_PvrUnsupportedLayout_Unsupported()
     {
         var tempFile = FormatProbeTestHelper.CreateTempFile(
-            ".pvr", BuildRectanglePvr(dataType: 5));
+            ".pvr", BuildRectanglePvr(5));
         try
         {
             var result = FormatProbe.ProbeTexture(tempFile);
@@ -200,7 +200,7 @@ public sealed class FormatProbeTextureTests
     public void ProbeTexture_PvrVqWidthBelowOneBlock_Unsupported(byte dataType)
     {
         var tempFile = FormatProbeTestHelper.CreateTempFile(
-            ".pvr", BuildPvr(dataType, 0, width: 1));
+            ".pvr", BuildPvr(dataType, 0, 1));
         try
         {
             var result = FormatProbe.ProbeTexture(tempFile);
@@ -219,7 +219,7 @@ public sealed class FormatProbeTextureTests
     public void ProbeTexture_PvrTwiddledMipOffsetOverflow_Unsupported()
     {
         var tempFile = FormatProbeTestHelper.CreateTempFile(
-            ".pvr", BuildPvr(0x02, 0, width: ushort.MaxValue));
+            ".pvr", BuildPvr(0x02, 0, ushort.MaxValue));
         try
         {
             var result = FormatProbe.ProbeTexture(tempFile);
@@ -656,12 +656,18 @@ public sealed class FormatProbeTextureTests
     public void ProbeTexture_XenTexDictionary_Supported()
     {
         var header = new byte[0x20];
-        header[0] = 0xFA; header[1] = 0xCE; header[2] = 0xCA; header[3] = 0xA7;
-        header[4] = 1;      // Xenon
-        header[5] = 0x1C;   // header size, echoed at +0x18
+        header[0] = 0xFA;
+        header[1] = 0xCE;
+        header[2] = 0xCA;
+        header[3] = 0xA7;
+        header[4] = 1; // Xenon
+        header[5] = 0x1C; // header size, echoed at +0x18
         header[0x0B] = 0x20; // empty table/data start
         header[0x0F] = 0x20;
-        header[0x10] = 0xFF; header[0x11] = 0xFF; header[0x12] = 0xFF; header[0x13] = 0xFF;
+        header[0x10] = 0xFF;
+        header[0x11] = 0xFF;
+        header[0x12] = 0xFF;
+        header[0x13] = 0xFF;
         header[0x1B] = 0x1C;
         header.AsSpan(0x1C).Fill(0xEF);
         var tempFile = FormatProbeTestHelper.CreateTempFile(".tex.xen", header);
@@ -756,12 +762,12 @@ public sealed class FormatProbeTextureTests
     public void ProbeTexture_NgcImgBareRecord_RequiresADecodablePayload()
     {
         var data = NgcTexTestBuilder.CreateBareRecord(
-            formatA: 0,
-            widthLog2: 2,
-            heightLog2: 2,
-            widthPadding: 0,
-            heightPadding: 0,
-            dataSize: 32);
+            0,
+            2,
+            2,
+            0,
+            0,
+            32);
         var tempFile = FormatProbeTestHelper.CreateTempFile(".img.ngc", data);
         try
         {

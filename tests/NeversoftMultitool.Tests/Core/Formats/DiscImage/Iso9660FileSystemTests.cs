@@ -38,8 +38,7 @@ public sealed class Iso9660FileSystemTests
         image[18 * IsoSectorSource.UserDataSize] = 1;
         using var source = new IsoSectorSource(new MemoryStream(image, false));
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => Iso9660FileSystem.ReadFileList(source));
+        var exception = Assert.Throws<InvalidDataException>(() => Iso9660FileSystem.ReadFileList(source));
 
         Assert.Contains("length 1", exception.Message);
         Assert.Contains("at least 34 bytes", exception.Message);
@@ -51,8 +50,8 @@ public sealed class Iso9660FileSystemTests
         var image = CreateImageWithRootDirectory(34);
         WriteDirectoryRecord(
             image.AsSpan(18 * IsoSectorSource.UserDataSize),
-            recordLength: 34,
-            name: (byte)'A');
+            34,
+            (byte)'A');
         using var source = new IsoSectorSource(new MemoryStream(image, false));
 
         var entry = Assert.Single(Iso9660FileSystem.ReadFileList(source));
@@ -68,12 +67,11 @@ public sealed class Iso9660FileSystemTests
         var image = CreateImageWithRootDirectory(34);
         WriteDirectoryRecord(
             image.AsSpan(18 * IsoSectorSource.UserDataSize),
-            recordLength: 35,
-            name: (byte)'A');
+            35,
+            (byte)'A');
         using var source = new IsoSectorSource(new MemoryStream(image, false));
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => Iso9660FileSystem.ReadFileList(source));
+        var exception = Assert.Throws<InvalidDataException>(() => Iso9660FileSystem.ReadFileList(source));
 
         Assert.Contains("ends at 35", exception.Message);
         Assert.Contains("extent size 34", exception.Message);

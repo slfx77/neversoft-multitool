@@ -8,8 +8,11 @@ public sealed class GbaOcclusionChainTests
     [Fact]
     public void FinalChainIncludesObjectsAfterTheGreatestMapStart()
     {
-        byte[] objects = [0, 0, 32, 32, 1, 0, 0, 0, 0, 0, 0, 0,
-                          32, 0, 64, 32, 1, 1, 0, 0, 2, 0, 0, 0];
+        byte[] objects =
+        [
+            0, 0, 32, 32, 1, 0, 0, 0, 0, 0, 0, 0,
+            32, 0, 64, 32, 1, 1, 0, 0, 2, 0, 0, 0
+        ];
         var (rom, level) = Fixture([0], objects, [0, 1], [0, 0, 0, 0, 1, 0, 0, 0]);
         var mask = GbaLaterLevelArt.RenderOcclusionMask(rom, level);
         Assert.NotNull(mask);
@@ -20,8 +23,11 @@ public sealed class GbaOcclusionChainTests
     [Fact]
     public void AliasedMapStartsRepeatOnlyTheirTerminatedChain()
     {
-        byte[] objects = [0, 0, 32, 32, 1, 1, 0, 0, 0, 0, 0, 0,
-                          32, 0, 64, 32, 1, 1, 0, 0, 0, 0, 0, 0];
+        byte[] objects =
+        [
+            0, 0, 32, 32, 1, 1, 0, 0, 0, 0, 0, 0,
+            32, 0, 64, 32, 1, 1, 0, 0, 0, 0, 0, 0
+        ];
         var (rom, level) = Fixture([0, 0], objects, [0], [1, 0, 0, 0]);
         var mask = GbaLaterLevelArt.RenderOcclusionMask(rom, level);
         Assert.NotNull(mask);
@@ -49,7 +55,9 @@ public sealed class GbaOcclusionChainTests
     public void UnterminatedChainIsRejectedBeforeTheNextPool(bool compressed)
     {
         var objects = new byte[36];
-        objects[2] = 32; objects[3] = 32; objects[4] = 1;
+        objects[2] = 32;
+        objects[3] = 32;
+        objects[4] = 1;
         var (rom, level) = Fixture([0], objects, [0, 0, 0x0100, 0, 0, 0], [1, 0, 0, 0], compressed);
         Assert.Null(GbaLaterLevelArt.RenderOcclusionMask(rom, level));
     }
@@ -68,8 +76,10 @@ public sealed class GbaOcclusionChainTests
         Assert.Null(GbaLaterLevelArt.RenderOcclusionMask(rom, level with { MapWidth = int.MaxValue }));
     }
 
-    private static bool Covered(GbaLevelImages.GbaLevelRender mask, int x, int y) =>
-        mask.Rgba[(y * mask.Width + x) * 4] == 0xE6;
+    private static bool Covered(GbaLevelImages.GbaLevelRender mask, int x, int y)
+    {
+        return mask.Rgba[(y * mask.Width + x) * 4] == 0xE6;
+    }
 
     private static (byte[] Rom, GbaLaterLevelArt.LaterLevel Level) Fixture(
         ushort[] map, byte[] objects, ushort[] grids, ushort[] metatiles, bool compressedObjects = false)
@@ -80,13 +90,17 @@ public sealed class GbaOcclusionChainTests
         var elements = new byte[64];
         Array.Fill(elements, (byte)255, 0, 32); // backing data must not redefine semantic blank zero
         elements[32] = 1;
-        byte[][] fields = [Words(map), compressedObjects ? LiteralLz(objects) : objects,
-            Words(grids), Words(metatiles), LiteralLz(elements)];
+        byte[][] fields =
+        [
+            Words(map), compressedObjects ? LiteralLz(objects) : objects,
+            Words(grids), Words(metatiles), LiteralLz(elements)
+        ];
         for (var index = 0; index < fields.Length; index++)
         {
             offsets[index] = (int)output.Position;
             output.Write(fields[index]);
         }
+
         var rom = output.ToArray();
         for (var index = 0; index < offsets.Length; index++)
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(index * 4), (uint)(0x08000000 + offsets[index]));
@@ -111,6 +125,7 @@ public sealed class GbaOcclusionChainTests
             output.WriteByte(0);
             output.Write(bytes.AsSpan(index, Math.Min(8, bytes.Length - index)));
         }
+
         return output.ToArray();
     }
 }

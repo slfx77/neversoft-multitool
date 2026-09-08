@@ -7,29 +7,32 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     A Downhill Jam rider's skin: the 32x32 8bpp page its texture coordinates
 ///     address and the 48-colour palette the page indexes, read from the
 ///     cartridge's resource table.
-///
-///     <para><b>Where it is.</b> In <see cref="GbaDhjResources" />, the cart's own
-///     directory. Rider model <i>k</i> is resource <c>0x10E + 2k</c> — its data is
-///     the <c>JBOG</c> record whose <c>+0x38</c> is the model header the parser
-///     locates — and its skin is the next resource, <c>0x10F + 2k</c>. The word
-///     the model parser keys its end on is that resource's compression magic.</para>
-///
-///     <para><b>What it is.</b> The stream is the ordinary Okumura LZSS the PRE
-///     archives use (<see cref="LzssDecoder" />; the cart's own ARM decoder is at
-///     <c>0x08000FC0</c>) and expands to exactly <c>0x600</c> bytes: 256 BGR555
-///     palette entries, of which 48 are used, then a 32x32 page of values 0..46.
-///     The loader <c>0x0801AB04</c> adds the model header's marker, 128, to every
-///     texel and uploads the 48 colours to BG palette 128..175; decoding skin
-///     <c>0x135</c> reproduces the frame-4800 capture's page at IWRAM
-///     <c>0x03005AF4</c> byte for byte. All 24 skins close to <c>0x600</c> with
-///     0-3 bytes of <c>0xCD</c> pad left; byte-shuffled payloads close 0 of 24.</para>
-///
-///     <para><b>Two classes of skin.</b> Models 0-9 are the pros, whose palettes
-///     are complete (only slot 0 is a pure key colour, the green the rasterizer
-///     never draws). Models 10-23 are create-a-skater bodies sharing one skin per
-///     class with nine key slots the game fills from the player's profile at
-///     load; they are exported with those slots as stored, keys and all, since
-///     the profile is runtime state.</para>
+///     <para>
+///         <b>Where it is.</b> In <see cref="GbaDhjResources" />, the cart's own
+///         directory. Rider model <i>k</i> is resource <c>0x10E + 2k</c> — its data is
+///         the <c>JBOG</c> record whose <c>+0x38</c> is the model header the parser
+///         locates — and its skin is the next resource, <c>0x10F + 2k</c>. The word
+///         the model parser keys its end on is that resource's compression magic.
+///     </para>
+///     <para>
+///         <b>What it is.</b> The stream is the ordinary Okumura LZSS the PRE
+///         archives use (<see cref="LzssDecoder" />; the cart's own ARM decoder is at
+///         <c>0x08000FC0</c>) and expands to exactly <c>0x600</c> bytes: 256 BGR555
+///         palette entries, of which 48 are used, then a 32x32 page of values 0..46.
+///         The loader <c>0x0801AB04</c> adds the model header's marker, 128, to every
+///         texel and uploads the 48 colours to BG palette 128..175; decoding skin
+///         <c>0x135</c> reproduces the frame-4800 capture's page at IWRAM
+///         <c>0x03005AF4</c> byte for byte. All 24 skins close to <c>0x600</c> with
+///         0-3 bytes of <c>0xCD</c> pad left; byte-shuffled payloads close 0 of 24.
+///     </para>
+///     <para>
+///         <b>Two classes of skin.</b> Models 0-9 are the pros, whose palettes
+///         are complete (only slot 0 is a pure key colour, the green the rasterizer
+///         never draws). Models 10-23 are create-a-skater bodies sharing one skin per
+///         class with nine key slots the game fills from the player's profile at
+///         load; they are exported with those slots as stored, keys and all, since
+///         the profile is runtime state.
+///     </para>
 /// </summary>
 public static class GbaDhjSkin
 {
@@ -48,49 +51,6 @@ public static class GbaDhjSkin
     public const ushort KeyColour = 0x03E0;
 
     private const int MaxPadBytes = 3;
-
-    /// <summary>
-    ///     A decoded skin. <see cref="Palette" /> is the whole 256-entry block the
-    ///     stream carries, but only its first <see cref="ColoursUsed" /> entries
-    ///     belong to this rider: slots 48 upward are a grey ramp stepping one
-    ///     level per eight entries that is <b>byte-identical in all 24 skins</b>,
-    ///     and the live hardware palette holds unrelated colours where they would
-    ///     land. Use <see cref="OwnedColour" /> rather than indexing directly.
-    /// </summary>
-    public sealed record Skin(
-        int ModelIndex, int ResourceIndex, ushort[] Palette, byte[] Page, int PayloadBytes, int ConsumedBytes)
-    {
-        /// <summary>
-        ///     The colour an index shows, or null when it falls outside the 48
-        ///     colours this skin owns — the engine's flat path can form a 6-bit
-        ///     index reaching 63, and those faces read a palette bank the skin
-        ///     does not carry.
-        /// </summary>
-        public ushort? OwnedColour(int index) =>
-            index >= 0 && index < ColoursUsed ? Palette[index] : null;
-
-        /// <summary>How many of the 48 slots are pure key colours (every channel 0 or 31).</summary>
-        public int KeySlotCount => Palette.Take(ColoursUsed).Count(IsPureKey);
-
-        /// <summary>The page as RGBA, index 0 transparent.</summary>
-        public byte[] ToRgba()
-        {
-            var rgba = new byte[PageSize * PageSize * 4];
-            for (var i = 0; i < PageSize * PageSize; i++)
-            {
-                var index = Page[i];
-                if (index == 0)
-                    continue;
-                var (r, g, b) = ToRgb(Palette[index]);
-                rgba[i * 4] = r;
-                rgba[i * 4 + 1] = g;
-                rgba[i * 4 + 2] = b;
-                rgba[i * 4 + 3] = 255;
-            }
-
-            return rgba;
-        }
-    }
 
     /// <summary>BGR555 to RGB888, top bits replicated into the low ones.</summary>
     public static (byte R, byte G, byte B) ToRgb(ushort colour)
@@ -126,12 +86,13 @@ public static class GbaDhjSkin
             return null;
 
         var modelResource = resources[modelIndex];
-        if (modelResource.Kind != GbaDhjResources.RawKind || modelResource.DataOffset != model.HeaderOffset - ModelHeaderInJbog)
+        if (modelResource.Kind != GbaDhjResources.RawKind ||
+            modelResource.DataOffset != model.HeaderOffset - ModelHeaderInJbog)
             return null;
 
         var skinResource = resources[skinIndex];
         if (!skinResource.IsCompressed || skinResource.Size <= 4
-            || ReadU32(rom, skinResource.DataOffset) != GbaDhjResources.CompressedMagic)
+                                       || ReadU32(rom, skinResource.DataOffset) != GbaDhjResources.CompressedMagic)
         {
             return null;
         }
@@ -170,6 +131,58 @@ public static class GbaDhjSkin
         return true;
     }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
+
+    /// <summary>
+    ///     A decoded skin. <see cref="Palette" /> is the whole 256-entry block the
+    ///     stream carries, but only its first <see cref="ColoursUsed" /> entries
+    ///     belong to this rider: slots 48 upward are a grey ramp stepping one
+    ///     level per eight entries that is <b>byte-identical in all 24 skins</b>,
+    ///     and the live hardware palette holds unrelated colours where they would
+    ///     land. Use <see cref="OwnedColour" /> rather than indexing directly.
+    /// </summary>
+    public sealed record Skin(
+        int ModelIndex,
+        int ResourceIndex,
+        ushort[] Palette,
+        byte[] Page,
+        int PayloadBytes,
+        int ConsumedBytes)
+    {
+        /// <summary>How many of the 48 slots are pure key colours (every channel 0 or 31).</summary>
+        public int KeySlotCount => Palette.Take(ColoursUsed).Count(IsPureKey);
+
+        /// <summary>
+        ///     The colour an index shows, or null when it falls outside the 48
+        ///     colours this skin owns — the engine's flat path can form a 6-bit
+        ///     index reaching 63, and those faces read a palette bank the skin
+        ///     does not carry.
+        /// </summary>
+        public ushort? OwnedColour(int index)
+        {
+            return index >= 0 && index < ColoursUsed ? Palette[index] : null;
+        }
+
+        /// <summary>The page as RGBA, index 0 transparent.</summary>
+        public byte[] ToRgba()
+        {
+            var rgba = new byte[PageSize * PageSize * 4];
+            for (var i = 0; i < PageSize * PageSize; i++)
+            {
+                var index = Page[i];
+                if (index == 0)
+                    continue;
+                var (r, g, b) = ToRgb(Palette[index]);
+                rgba[i * 4] = r;
+                rgba[i * 4 + 1] = g;
+                rgba[i * 4 + 2] = b;
+                rgba[i * 4 + 3] = 255;
+            }
+
+            return rgba;
+        }
+    }
 }

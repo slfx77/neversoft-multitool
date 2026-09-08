@@ -20,9 +20,6 @@ public static class GbcThps3Compression
     public const int MaximumSourceBytes = 16384;
     public const int MaximumDecodedBytes = 65536;
 
-    public sealed record Result(byte[] Data, int ConsumedBytes, int LiteralCount,
-        int ShortCopyCount, int LongCopyCount, int ExtendedCopyCount);
-
     /// <summary>Decode one terminated stream; trailing carrier bytes remain unconsumed.</summary>
     public static Result Decompress(ReadOnlySpan<byte> source,
         int maximumOutputBytes = MaximumDecodedBytes, CancellationToken token = default)
@@ -70,7 +67,7 @@ public static class GbcThps3Compression
                     if (distance == 0)
                     {
                         Array.Resize(ref data, written);
-                        return new(data, at, literals, shortCopies, longCopies, extendedCopies);
+                        return new Result(data, at, literals, shortCopies, longCopies, extendedCopies);
                     }
 
                     length = (tag >> 4) + 3;
@@ -79,6 +76,7 @@ public static class GbcThps3Compression
                         length += ReadByte(source, ref at);
                         extendedCopies++;
                     }
+
                     longCopies++;
                 }
 
@@ -107,4 +105,12 @@ public static class GbcThps3Compression
         if (count > maximum - written)
             throw new InvalidDataException("THPS3 GBC decoded stream exceeds its destination bound");
     }
+
+    public sealed record Result(
+        byte[] Data,
+        int ConsumedBytes,
+        int LiteralCount,
+        int ShortCopyCount,
+        int LongCopyCount,
+        int ExtendedCopyCount);
 }

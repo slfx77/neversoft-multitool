@@ -15,7 +15,7 @@ public sealed class PsxObjectPositionParserTests
     [Fact]
     public void ParsePositions_TruncatedDeclaredObjectTable_ReturnsNull()
     {
-        var data = CreateHeader(objectCount: 1);
+        var data = CreateHeader(1);
 
         WithTempPsx(data, path =>
             Assert.Null(PsxObjectPositionParser.ParsePositions(path)));
@@ -25,7 +25,7 @@ public sealed class PsxObjectPositionParserTests
     public void ParsePositions_ExactOneObjectTable_DecodesPositionAndMeshIndex()
     {
         var data = new byte[12 + 36];
-        CreateHeader(objectCount: 1).CopyTo(data, 0);
+        CreateHeader(1).CopyTo(data, 0);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(12 + 4), 4096);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(12 + 8), -8192);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(12 + 12), 2048);

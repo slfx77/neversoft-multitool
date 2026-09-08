@@ -1,0 +1,26 @@
+namespace NeversoftMultitool.Core.Formats.Mobile;
+
+public sealed record P8PosePathSegment(
+    int Offset,
+    int ByteLength,
+    int Kind,
+    int? ClipOffset,
+    int Flags,
+    int Repetitions,
+    bool MirrorX,
+    int? DurationOverrideUnits50Ms,
+    int? StartOverrideUnits50Ms,
+    int? PositionOverrideXUnits10,
+    int? PositionOverrideYUnits10,
+    int? ExtraDisplacementXUnits10,
+    int? ExtraDisplacementYUnits10,
+    int DurationMilliseconds,
+    int StartMilliseconds,
+    int EndMilliseconds,
+    int StartX,
+    int StartY,
+    int EndX,
+    int EndY,
+    int? ExtraAngle,
+    int? ExtraOffset,
+    string RawHex);

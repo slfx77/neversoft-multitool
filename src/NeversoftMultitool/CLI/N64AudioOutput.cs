@@ -6,8 +6,8 @@ using NeversoftMultitool.Core.Formats.Audio;
 namespace NeversoftMultitool.CLI;
 
 /// <summary>
-/// Shared CLI/GUI publication adapter. Core resolves and renders; this adapter
-/// reuses source-safe replacement without giving Core a CLI dependency.
+///     Shared CLI/GUI publication adapter. Core resolves and renders; this adapter
+///     reuses source-safe replacement without giving Core a CLI dependency.
 /// </summary>
 internal static class N64AudioOutput
 {
@@ -40,7 +40,8 @@ internal static class N64AudioOutput
         var catalog = session.GetCatalog(cancellationToken);
         var entries = session.Enumerate(cancellationToken);
         var sources = SourceSafeOutputFile.PrepareSources(sourcePaths, cancellationToken);
-        var destinations = entries.Select(entry => ResolveOutputPath(outputDirectory, entry.OutputRelativePath)).ToArray();
+        var destinations = entries.Select(entry => ResolveOutputPath(outputDirectory, entry.OutputRelativePath))
+            .ToArray();
         var reportPath = Path.Combine(outputDirectory, "catalog.json");
         // Check the entire fixed output set before the first publication. A
         // normal cancelled batch may retain already completed WAVs, never a
@@ -114,22 +115,27 @@ internal static class N64AudioOutput
         {
             Success = failures.Count == 0,
             SamplesWritten = written,
-            ErrorMessage = failures.Count == 0 ? null : $"{failures.Count} N64 reference renders failed; see catalog.json.",
-            Notice = $"{written} reference WAVs; {unavailable} unavailable rows retained in catalog.json. {FidelityNotice}"
+            ErrorMessage = failures.Count == 0
+                ? null
+                : $"{failures.Count} N64 reference renders failed; see catalog.json.",
+            Notice =
+                $"{written} reference WAVs; {unavailable} unavailable rows retained in catalog.json. {FidelityNotice}"
         };
     }
 
     internal static string ResolveOutputPath(string outputDirectory, string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath)
-            || relativePath.Contains('\\') || relativePath.Contains(':')
-            || relativePath.Split('/').Any(static segment => segment is "" or "." or ".."))
+                                                    || relativePath.Contains('\\') || relativePath.Contains(':')
+                                                    || relativePath.Split('/').Any(static segment =>
+                                                        segment is "" or "." or ".."))
             throw new InvalidDataException("Invalid N64 audio catalog output path.");
         var root = Path.GetFullPath(outputDirectory);
         var destination = Path.GetFullPath(Path.Combine(root, relativePath));
         var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
         if (!destination.StartsWith(prefix, OperatingSystem.IsWindows()
-                ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal))
             throw new InvalidDataException("N64 audio output escaped its selected directory.");
         return destination;
     }

@@ -278,5 +278,4 @@ internal static class MeshConverterTabFileConverter
     // (*_LOD00.skn → base .tex) applies to the GUI preview path too.
     private static MeshNamedTextureResolver? BuildRwTxdTextureProvider(MeshFileEntry entry)
         => MeshCompanionResolver.BuildRwTxdTextureProvider(entry.Source, entry.FileName);
-
 }

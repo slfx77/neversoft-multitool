@@ -43,7 +43,7 @@ public sealed class DdmPngAlphaTests
         }
         finally
         {
-            Directory.Delete(temp, recursive: true);
+            Directory.Delete(temp, true);
         }
     }
 

@@ -112,8 +112,10 @@ internal static class N64SoundToolsBankJsonExporter
         return JsonSerializer.Serialize(manifest, JsonOptions);
     }
 
-    private static int[] ToNumbers(IEnumerable<byte> bytes) =>
-        bytes.Select(static value => (int)value).ToArray();
+    private static int[] ToNumbers(IEnumerable<byte> bytes)
+    {
+        return bytes.Select(static value => (int)value).ToArray();
+    }
 
     private sealed class Manifest
     {

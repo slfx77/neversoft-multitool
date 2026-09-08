@@ -47,6 +47,22 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         Unloaded += ModelViewerControl_Unloaded;
     }
 
+    /// <summary>The most recently loaded GLB, for render/export reuse.</summary>
+    public byte[]? LastGlbBytes { get; private set; }
+
+    /// <summary>Whether the loaded GLB contains animation clips.</summary>
+    public bool HasAnimations { get; private set; }
+
+    /// <summary>Whether the loaded model has colour-pulse bindings the viewer animates.</summary>
+    public bool HasColourPulses { get; private set; }
+
+    /// <summary>
+    ///     Whether the loaded model has UV-wibble bindings with at least one
+    ///     ACTIVE vertex — attribute presence alone admits meshes that render
+    ///     motionless, so the page reports the strict signal.
+    /// </summary>
+    public bool HasTextureWibbles { get; private set; }
+
     /// <summary>
     ///     Tears the WebView2 down. Each live viewer owns a browser process that
     ///     outlives the window unless it is closed explicitly, so a second viewer
@@ -84,22 +100,6 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     {
         Dispose();
     }
-
-    /// <summary>The most recently loaded GLB, for render/export reuse.</summary>
-    public byte[]? LastGlbBytes { get; private set; }
-
-    /// <summary>Whether the loaded GLB contains animation clips.</summary>
-    public bool HasAnimations { get; private set; }
-
-    /// <summary>Whether the loaded model has colour-pulse bindings the viewer animates.</summary>
-    public bool HasColourPulses { get; private set; }
-
-    /// <summary>
-    ///     Whether the loaded model has UV-wibble bindings with at least one
-    ///     ACTIVE vertex — attribute presence alone admits meshes that render
-    ///     motionless, so the page reports the strict signal.
-    /// </summary>
-    public bool HasTextureWibbles { get; private set; }
 
     /// <summary>Raised (on the UI thread) once a loaded model reports its animations.</summary>
     public event EventHandler? ModelLoaded;

@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
@@ -21,7 +20,8 @@ public sealed class ZodiacModelBankTests(TestPaths paths)
         Assert.Equal(8 + raw.Length, models[1].Offset);
         Assert.Equal(compressed.Length - 3, models[1].EncodedSize);
         Assert.Equal(2, models[0].Model.FrameCount);
-        Assert.Equal(new[] { 0, 1 }, GbaThps4RiderModel.ClipFrames(models[0].Model, GbaThps4RiderModel.ReadClips(models[0].Model)[0]));
+        Assert.Equal(new[] { 0, 1 },
+            GbaThps4RiderModel.ClipFrames(models[0].Model, GbaThps4RiderModel.ReadClips(models[0].Model)[0]));
     }
 
     [Fact]
@@ -29,10 +29,14 @@ public sealed class ZodiacModelBankTests(TestPaths paths)
     {
         var raw = ZodiacCorpus.MinimalModel(2);
         var valid = ZodiacCorpus.Bank(raw, ZodiacCorpus.LiteralLz77(raw));
-        var unordered = valid.ToArray(); ZodiacCorpus.Word(unordered, 4, 8);
-        var unaligned = valid.ToArray(); ZodiacCorpus.Word(unaligned, 4, 9);
-        var oversized = valid.ToArray(); ZodiacCorpus.Word(oversized, 0, uint.MaxValue);
-        var padding = valid.ToArray(); padding[^1] = 1;
+        var unordered = valid.ToArray();
+        ZodiacCorpus.Word(unordered, 4, 8);
+        var unaligned = valid.ToArray();
+        ZodiacCorpus.Word(unaligned, 4, 9);
+        var oversized = valid.ToArray();
+        ZodiacCorpus.Word(oversized, 0, uint.MaxValue);
+        var padding = valid.ToArray();
+        padding[^1] = 1;
         foreach (var malformed in new[] { unordered, unaligned, oversized, padding, valid[..^1], valid[..7] })
             Assert.Throws<InvalidDataException>(() => ZodiacModelBank.Parse(malformed));
     }
@@ -48,21 +52,28 @@ public sealed class ZodiacModelBankTests(TestPaths paths)
             ZodiacCorpus.Word(malformed, offset, uint.MaxValue);
             Assert.Null(GbaThps4RiderModel.TryParsePayload(malformed));
         }
-        var badClip = valid.ToArray(); badClip[126] = 3;
+
+        var badClip = valid.ToArray();
+        badClip[126] = 3;
         Assert.Null(GbaThps4RiderModel.TryParsePayload(badClip));
         Assert.Null(GbaThps4RiderModel.TryParsePayload(valid[..^1]));
-        var badFace = valid.ToArray(); badFace[76] = 3;
+        var badFace = valid.ToArray();
+        badFace[76] = 3;
         Assert.Null(GbaThps4RiderModel.TryParsePayload(badFace));
     }
 
     [Fact]
-    public void Parse_PreCancelledDoesNotStartDecoding() => Assert.Throws<OperationCanceledException>(() =>
-        ZodiacModelBank.Parse([], new CancellationToken(true)));
+    public void Parse_PreCancelledDoesNotStartDecoding()
+    {
+        Assert.Throws<OperationCanceledException>(() =>
+            ZodiacModelBank.Parse([], new CancellationToken(true)));
+    }
 
     [Fact]
     public void Corpus_AllSixModelsAreByteIdenticalToExistingGbaParser()
     {
-        var entries = ZodiacModelBank.Parse(ZodiacCorpus.ReadMember(paths, "modldata.lvc"), TestContext.Current.CancellationToken);
+        var entries = ZodiacModelBank.Parse(ZodiacCorpus.ReadMember(paths, "modldata.lvc"),
+            TestContext.Current.CancellationToken);
         var gba = GbaThps4RiderModel.TryLocate(ZodiacCorpus.ReadGbaRom(paths));
         Assert.NotNull(gba);
         Assert.Equal(6, entries.Count);
@@ -87,15 +98,16 @@ public sealed class ZodiacModelBankTests(TestPaths paths)
             Assert.Equal(GbaThps4RiderModel.ReadFaces(expected), GbaThps4RiderModel.ReadFaces(actual));
             Assert.Equal(GbaThps4RiderModel.ReadClips(expected), GbaThps4RiderModel.ReadClips(actual));
             foreach (var clip in GbaThps4RiderModel.ReadClips(actual))
-                Assert.Equal(GbaThps4RiderModel.ClipFrames(expected, clip), GbaThps4RiderModel.ClipFrames(actual, clip));
+                Assert.Equal(GbaThps4RiderModel.ClipFrames(expected, clip),
+                    GbaThps4RiderModel.ClipFrames(actual, clip));
             foreach (var part in actual.Parts)
-                foreach (var frame in new[] { 0, actual.FrameCount - 1 })
-                {
-                    Assert.Equal(GbaThps4RiderModel.ReadPartVertices(expected, part.Index, frame),
-                        GbaThps4RiderModel.ReadPartVertices(actual, part.Index, frame));
-                    Assert.Equal(GbaThps4RiderModel.ReadRigidPose(expected, part.Index, frame),
-                        GbaThps4RiderModel.ReadRigidPose(actual, part.Index, frame));
-                }
+            foreach (var frame in new[] { 0, actual.FrameCount - 1 })
+            {
+                Assert.Equal(GbaThps4RiderModel.ReadPartVertices(expected, part.Index, frame),
+                    GbaThps4RiderModel.ReadPartVertices(actual, part.Index, frame));
+                Assert.Equal(GbaThps4RiderModel.ReadRigidPose(expected, part.Index, frame),
+                    GbaThps4RiderModel.ReadRigidPose(actual, part.Index, frame));
+            }
         }
     }
 }

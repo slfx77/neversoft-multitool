@@ -22,14 +22,14 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             document,
             [],
             "empty.pak.ps2",
-            textureProvider: null,
-            texaTextureProvider: null,
-            tex0Resolver: null,
-            textureCatalog: null,
-            textureSourceHint: null,
-            timeOfDay: WorldzoneTimeOfDay.All,
-            coordinateScale: 1f,
-            lighting: Ps2WorldzoneLighting.Default);
+            null,
+            null,
+            null,
+            null,
+            null,
+            WorldzoneTimeOfDay.All,
+            1f,
+            Ps2WorldzoneLighting.Default);
 
         Assert.Null(ModelDocumentGeometryAdapter.ActivePs2WorldzoneLighting);
     }
@@ -40,8 +40,8 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
         var owner = Entry(
             "ac_unit01.qb.ps2",
             100,
-            crc: 0x61B2A297,
-            directory: "models/props/ac_unit01");
+            0x61B2A297,
+            "models/props/ac_unit01");
         var mdl = Entry("0003D1D0.mdl", 200);
         var collision = Entry("0003D1D0.mcol", 300);
         var entries = new[]
@@ -70,9 +70,9 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             // Main-menu resources can put STEX after the MDL and are not object triads.
             [Owner(100), Mdl(200), Typed(StexTypeHash, Entry("resource.stex", 300))],
             // Named owner MQBs carry a name CRC; a zero value is not sufficient ownership evidence.
-            [Owner(100, crc: 0), Mdl(200), Collision(300)],
-            [Owner(100), Mdl(200, crc: 1), Collision(300)],
-            [Owner(100), Mdl(200), Collision(300, crc: 1)],
+            [Owner(100, 0), Mdl(200), Collision(300)],
+            [Owner(100), Mdl(200, 1), Collision(300)],
+            [Owner(100), Mdl(200), Collision(300, 1)],
             // All three types occur, but the unrelated entry breaks immediate ownership.
             [Owner(100), Typed(0x12345678, Entry("intervening.bin", 150)), Mdl(200), Collision(300)]
         };
@@ -143,7 +143,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         var resolved = Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out var instances);
+            [qb], profile, false, out var instances);
 
         Assert.True(resolved);
         var instance = Assert.Single(instances);
@@ -157,10 +157,10 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
     public void TryResolveProfileInstances_MissingCreatedAtStart_IsResolvedEmpty()
     {
         var profile = Hash("grbg_pizza01");
-        var qb = BuildSingleProfileQb(profile, flags: ["RenderToViewport"]);
+        var qb = BuildSingleProfileQb(profile, ["RenderToViewport"]);
 
         var resolved = Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out var instances);
+            [qb], profile, false, out var instances);
 
         Assert.True(resolved);
         Assert.Empty(instances);
@@ -172,14 +172,14 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
         var profile = Hash("metal_barrel01");
         var qb = BuildSingleProfileQb(
             profile,
-            flags: ["CreatedAtStart", "RenderToViewport", "AbsentInNetGames"]);
+            ["CreatedAtStart", "RenderToViewport", "AbsentInNetGames"]);
 
         Assert.True(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out var singlePlayerInstances));
+            [qb], profile, false, out var singlePlayerInstances));
         Assert.Single(singlePlayerInstances);
 
         Assert.True(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: true, out var networkInstances));
+            [qb], profile, true, out var networkInstances));
         Assert.Empty(networkInstances);
     }
 
@@ -195,7 +195,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         Assert.False(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out _));
+            [qb], profile, false, out _));
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         Assert.False(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out _));
+            [qb], profile, false, out _));
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         Assert.False(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out _));
+            [qb], profile, false, out _));
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         Assert.False(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out _));
+            [qb], profile, false, out _));
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         Assert.False(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out _));
+            [qb], profile, false, out _));
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         Assert.True(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out var instances));
+            [qb], profile, false, out var instances));
         Assert.Equal(2, instances.Count);
     }
 
@@ -308,7 +308,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         Assert.True(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out var instances));
+            [qb], profile, false, out var instances));
         Assert.Single(instances);
     }
 
@@ -332,7 +332,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         Assert.False(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out _));
+            [qb], profile, false, out _));
     }
 
     [Fact]
@@ -353,7 +353,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .Build();
 
         Assert.False(Ps2WorldzoneQbObjectResolver.TryResolveProfileInstances(
-            [qb], profile, isNetworkArchive: false, out _));
+            [qb], profile, false, out _));
     }
 
     [Fact]
@@ -495,7 +495,7 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
     {
         return Typed(
             Ps2WorldzoneQbObjectResolver.ModelQbTypeHash,
-            Entry("ac_unit01.qb.ps2", offset, crc, directory: "models/props/ac_unit01"));
+            Entry("ac_unit01.qb.ps2", offset, crc, "models/props/ac_unit01"));
     }
 
     private static (uint TypeHash, ArchiveEntry Entry) Mdl(long offset, uint crc = 0)
@@ -535,8 +535,8 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
 
     private sealed class SyntheticQbBuilder
     {
-        private readonly List<QbToken> _tokens = [];
         private readonly List<QbItem> _items = [];
+        private readonly List<QbToken> _tokens = [];
 
         public SyntheticQbBuilder Global(uint checksum, IReadOnlyList<QbToken> value)
         {

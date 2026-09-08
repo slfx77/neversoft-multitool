@@ -8,13 +8,13 @@ public sealed class ThawZoneTexHeaderDataSupportTests
     [Fact]
     public void DecodeFromHeaderDataSlot_OneByOnePsmt4_InferredPixelBytesUseCeiling()
     {
-        AssertOneByOnePsmt4Decodes(basePixelBytes: 0);
+        AssertOneByOnePsmt4Decodes(0);
     }
 
     [Fact]
     public void DecodeFromHeaderDataSlot_OneByOnePsmt4_ExplicitPixelBytesStillDecode()
     {
-        AssertOneByOnePsmt4Decodes(basePixelBytes: 1);
+        AssertOneByOnePsmt4Decodes(1);
     }
 
     private static void AssertOneByOnePsmt4Decodes(uint basePixelBytes)
@@ -27,18 +27,18 @@ public sealed class ThawZoneTexHeaderDataSupportTests
         data[64] = 0x01;
 
         var entry = new ThawZoneTexFile.ZoneTexHeaderEntry(
-            Checksum: 0x12345678,
-            Tex0: (ulong)Ps2TexPixelDecoder.PSMT4 << 20,
-            DataSize: 1,
-            DataOffset: 0,
-            PaletteBytes: 64,
-            UploadOffset: 0,
+            0x12345678,
+            (ulong)Ps2TexPixelDecoder.PSMT4 << 20,
+            1,
+            0,
+            64,
+            0,
             BasePixelBytes: basePixelBytes);
 
         var texture = ThawZoneTexHeaderDataSupport.DecodeFromHeaderDataSlot(
             data,
-            dataBaseOffset: 0,
-            dataOffsetBias: 0,
+            0,
+            0,
             entry);
 
         Assert.NotNull(texture);

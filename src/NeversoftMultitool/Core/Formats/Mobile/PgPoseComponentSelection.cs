@@ -1,0 +1,26 @@
+namespace NeversoftMultitool.Core.Formats.Mobile;
+
+public sealed record PgPoseComponentSelection(
+    int Component,
+    int Part,
+    IReadOnlyList<int> Direction,
+    int Length,
+    int Bend,
+    int Extent,
+    int Angle16,
+    IReadOnlyList<int> World,
+    IReadOnlyList<int> Center,
+    int? Variant,
+    int MetricError,
+    int? Orientation,
+    int? Cell,
+    int? Turn,
+    bool? VariantMirror,
+    int? X,
+    int? Y,
+    int? Width,
+    int? Height,
+    int? Transform,
+    int? NativeSheetX = null,
+    int? NativeSheetWidth = null,
+    int? NativeSheetHeight = null);

@@ -89,8 +89,8 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
     {
         // The animated sheet is the LATER object, so the OT-order tie-break
         // alone would put it underneath — the sole-animated rule must win.
-        var animated = CreateQuad(10f, 0f, 2, semiTransparent: true, wibble: true);
-        var file = CreateFile(CreateQuad(10f, 0f, 1, semiTransparent: true), animated);
+        var animated = CreateQuad(10f, 0f, 2, true, true);
+        var file = CreateFile(CreateQuad(10f, 0f, 1, true), animated);
 
         var steps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(file);
 
@@ -107,8 +107,8 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         {
             var steps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(
                 CreateFile(
-                    CreateQuad(10f, 0f, 1, semiTransparent: true, wibble: wibble),
-                    CreateQuad(10f, 0f, 2, semiTransparent: true, wibble: wibble)));
+                    CreateQuad(10f, 0f, 1, true, wibble),
+                    CreateQuad(10f, 0f, 2, true, wibble)));
 
             Assert.Equal(2, Assert.Single(steps).Value);
             Assert.Equal(new PsxFaceInstanceKey(0, 0), steps.Keys.Single());
@@ -119,11 +119,11 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
     public void FindSemiTransparentLayerSteps_IgnoresSingleAndNonOverlappingLayers()
     {
         var single = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(
-            CreateFile(CreateQuad(10f, 0f, 1, semiTransparent: true, wibble: true)));
+            CreateFile(CreateQuad(10f, 0f, 1, true, true)));
         var apart = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(
             CreateFile(
-                CreateQuad(10f, 0f, 1, semiTransparent: true),
-                CreateQuad(10f, 0f, 2, semiTransparent: true, offsetX: 100f)));
+                CreateQuad(10f, 0f, 1, true),
+                CreateQuad(10f, 0f, 2, true, offsetX: 100f)));
 
         Assert.Empty(single);
         Assert.Empty(apart);
@@ -138,9 +138,9 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         // piles (lda1_g's 9-panel wall floated 2+ units).
         var steps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(
             CreateFile(
-                CreateQuad(10f, 0f, 1, semiTransparent: true),
-                CreateQuad(10f, 0f, 2, semiTransparent: true, offsetX: 10f),
-                CreateQuad(10f, 0f, 1, semiTransparent: true, offsetX: 20f)));
+                CreateQuad(10f, 0f, 1, true),
+                CreateQuad(10f, 0f, 2, true, offsetX: 10f),
+                CreateQuad(10f, 0f, 1, true, offsetX: 20f)));
 
         Assert.Empty(steps);
     }
@@ -153,9 +153,9 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         // steps must never apply group-wide.
         var steps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(
             CreateFile(
-                CreateQuad(10f, 0f, 1, semiTransparent: true, wibble: true),
-                CreateQuad(10f, 0f, 1, semiTransparent: true, wibble: true, offsetX: 100f),
-                CreateQuad(10f, 0f, 2, semiTransparent: true)));
+                CreateQuad(10f, 0f, 1, true, true),
+                CreateQuad(10f, 0f, 1, true, true, 100f),
+                CreateQuad(10f, 0f, 2, true)));
 
         Assert.Equal(2, Assert.Single(steps).Value);
         Assert.Equal(new PsxFaceInstanceKey(0, 0), steps.Keys.Single());
@@ -337,7 +337,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
                 CreateQuad(10f, 0f, 1, offsetX: 20f)),
             "semi-transparent" => CreateFile(
                 CreateQuad(10f, 0f, 1),
-                CreateQuad(2f, 0f, 2, semiTransparent: true)),
+                CreateQuad(2f, 0f, 2, true)),
             "small-face-apart" => CreateFile(
                 CreateQuad(10f, 0f, 1),
                 CreateQuad(2f, 0f, 2, offsetX: 20f)),
@@ -361,8 +361,8 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         // These triangles have identical AABBs but occupy opposite halves of
         // the box, touching only along their shared diagonal edge.
         var file = CreateFile(
-            CreateDiagonalHalfTriangle(upper: false, textureHash: 1),
-            CreateDiagonalHalfTriangle(upper: true, textureHash: 2));
+            CreateDiagonalHalfTriangle(false, 1),
+            CreateDiagonalHalfTriangle(true, 2));
 
         var diagnostic = Assert.Single(PsxCoplanarOverlayDetector.DiagnosePairs(file));
 
@@ -601,7 +601,6 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             Assert.Contains(overlay, overlays);
             return diagnostic;
         }
-
     }
 
     [Fact]
@@ -760,11 +759,6 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         return steps.TryGetValue(key, out var step) ? step : 1;
     }
 
-    private readonly record struct SemiTransparentFaceTopology(
-        PsxFaceInstanceKey Key,
-        uint TextureHash,
-        Vector3[] Corners);
-
     private static PsxMesh CreateQuad(
         float size, float y, uint textureHash, bool semiTransparent = false, bool wibble = false,
         float offsetX = 0f, bool reverseWinding = false)
@@ -842,4 +836,9 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             ]
         };
     }
+
+    private readonly record struct SemiTransparentFaceTopology(
+        PsxFaceInstanceKey Key,
+        uint TextureHash,
+        Vector3[] Corners);
 }

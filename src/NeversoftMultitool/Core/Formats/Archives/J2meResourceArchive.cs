@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using NeversoftMultitool.Core.Formats.Audio;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
@@ -29,12 +30,14 @@ public static class J2meResourceArchive
             !name.EndsWith(".raw", StringComparison.OrdinalIgnoreCase)) return false;
         var number = name.AsSpan(3, name.Length - 7);
         return number.Length > 0 && number[0] != '0' &&
-               int.TryParse(number, System.Globalization.NumberStyles.None,
-                   System.Globalization.CultureInfo.InvariantCulture, out var index) && index is >= 2 and <= 255;
+               int.TryParse(number, NumberStyles.None,
+                   CultureInfo.InvariantCulture, out var index) && index is >= 2 and <= 255;
     }
 
     public static bool IsArchive(ReadOnlySpan<byte> data)
-        => TryValidateIndex(data, data.Length, out _);
+    {
+        return TryValidateIndex(data, data.Length, out _);
+    }
 
     public static List<ArchiveEntry> GetFileList(string filePath)
     {
@@ -96,7 +99,7 @@ public static class J2meResourceArchive
         for (var i = 0; i < index[4]; i++)
         {
             var record = index.AsSpan(HeaderSize + i * RecordSize, RecordSize);
-            var offset = index.Length + (long)BinaryPrimitives.ReadUInt32BigEndian(record[2..]);
+            var offset = index.Length + BinaryPrimitives.ReadUInt32BigEndian(record[2..]);
             var length = BinaryPrimitives.ReadUInt32BigEndian(record[6..]);
             var prefixLength = (int)Math.Min(length, (uint)prefix.Length);
             stream.Position = offset;
@@ -107,9 +110,17 @@ public static class J2meResourceArchive
                 var tone = new byte[(int)length];
                 stream.Position = offset;
                 stream.ReadExactly(tone);
-                try { NokiaOtaAudio.Parse(tone); extension = ".ott"; }
-                catch (InvalidDataException) { /* Keep malformed or unsupported carriers as original binary data. */ }
+                try
+                {
+                    NokiaOtaAudio.Parse(tone);
+                    extension = ".ott";
+                }
+                catch (InvalidDataException)
+                {
+                    /* Keep malformed or unsupported carriers as original binary data. */
+                }
             }
+
             entries.Add(new ArchiveEntry
             {
                 Name = FormattableString.Invariant($"resource_{record[0]:D3}_type_{record[1]:X2}{extension}"),

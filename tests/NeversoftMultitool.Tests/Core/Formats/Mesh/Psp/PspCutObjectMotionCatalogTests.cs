@@ -75,11 +75,15 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
     public void ExactLocalHeadParent_IsOrderIndependentAndNeverAuthorizesOwnHeadOba(int version)
     {
         var members = Members();
-        members[0] = members[0] with { Payload = BuildCif(version,
-            new(Body + 1, "InternalSkinnedHead", Rig + 1), new(Body, "InternalSkinnedModel", Rig)) };
-        members.Add(new(Body + 1, 0xFD8697E1, [3]));
-        members.Add(new(Rig + 1, 0xEDD8D75F, [4]));
-        members[6] = new(1, ObaExtension, BuildOba(0x17111000, 3,
+        members[0] = members[0] with
+        {
+            Payload = BuildCif(version,
+                new Declaration(Body + 1, "InternalSkinnedHead", Rig + 1),
+                new Declaration(Body, "InternalSkinnedModel", Rig))
+        };
+        members.Add(new Member(Body + 1, 0xFD8697E1, [3]));
+        members.Add(new Member(Rig + 1, 0xEDD8D75F, [4]));
+        members[6] = new Member(1, ObaExtension, BuildOba(0x17111000, 3,
             Track(Body + 1, [120, 180], [120, 180]), Track(Body, [120, 180], [120, 180])));
         using var fixture = Open(members);
         Assert.True(PspCutObjectMotionCatalog.TryRead(fixture.Backend, out var map));
@@ -110,14 +114,15 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             case "missingDeclaration": declarations.RemoveAt(1); break;
             case "missingSkin": members.RemoveAt(1); break;
             case "missingRig": members.RemoveAt(2); break;
-            case "external": declarations[1] = new(Body, "ExternalSkinnedModel", Rig); break;
-            case "head": declarations[1] = new(Body, "InternalSkinnedHead", Rig); break;
-            case "ancestor": declarations.Add(new(Body - 1, "InternalModel", Rig)); break;
+            case "external": declarations[1] = new Declaration(Body, "ExternalSkinnedModel", Rig); break;
+            case "head": declarations[1] = new Declaration(Body, "InternalSkinnedHead", Rig); break;
+            case "ancestor": declarations.Add(new Declaration(Body - 1, "InternalModel", Rig)); break;
             default: throw new ArgumentOutOfRangeException(nameof(mutation));
         }
+
         members[0] = members[0] with { Payload = BuildCif(2, declarations.ToArray()) };
-        members.Add(new(Body + 1, 0xFD8697E1, [3]));
-        members.Add(new(Rig + 1, 0xEDD8D75F, [4]));
+        members.Add(new Member(Body + 1, 0xFD8697E1, [3]));
+        members.Add(new Member(Rig + 1, 0xEDD8D75F, [4]));
         using var fixture = Open(members);
         Assert.True(PspCutObjectMotionCatalog.TryRead(fixture.Backend, out var map));
         Assert.True(map!.Owners[Body + 1].IsHead);
@@ -133,8 +138,11 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
     public void BodyWithAnyDeclaredPredecessor_CannotBypassRuntimeParentComposition(string parentType)
     {
         var members = Members();
-        members[0] = members[0] with { Payload = BuildCif(2,
-            new(Body, "InternalSkinnedModel", Rig), new(Body - 1, parentType, Rig)) };
+        members[0] = members[0] with
+        {
+            Payload = BuildCif(2,
+                new Declaration(Body, "InternalSkinnedModel", Rig), new Declaration(Body - 1, parentType, Rig))
+        };
         using var fixture = Open(members);
         Assert.True(PspCutObjectMotionCatalog.TryRead(fixture.Backend, out var map));
         Assert.DoesNotContain(Body, map!.Owners.Keys);
@@ -147,20 +155,25 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
     public void PlacementOwnership_RequiresAnExactSameSegmentParentClipAndRejectsForeignRecords(bool hasParentClip)
     {
         var members = Members();
-        members[0] = members[0] with { Payload = BuildCif(2,
-            new(Body, "InternalSkinnedModel", Rig), new(Body + 1, "InternalSkinnedHead", Rig + 1)) };
-        members.Add(new(Body + 1, 0xFD8697E1, [3]));
-        members.Add(new(Rig + 1, 0xEDD8D75F, [4]));
+        members[0] = members[0] with
+        {
+            Payload = BuildCif(2,
+                new Declaration(Body, "InternalSkinnedModel", Rig),
+                new Declaration(Body + 1, "InternalSkinnedHead", Rig + 1))
+        };
+        members.Add(new Member(Body + 1, 0xFD8697E1, [3]));
+        members.Add(new Member(Rig + 1, 0xEDD8D75F, [4]));
         // This is the metadata gate, not SKA decoding. Valid platform payloads
         // suffice: TryGetPlacement authenticates ownership before any decoding.
-        members.Add(new(Body, 0xEAB51346, BuildCamera(0, 60, 1)));
-        members.Add(new(Body + 11, 0xEAB51346, BuildCamera(120, 180, 3)));
-        if (hasParentClip) members.Add(new(Body + 10, 0xEAB51346, BuildCamera(120, 180, 3)));
+        members.Add(new Member(Body, 0xEAB51346, BuildCamera(0, 60, 1)));
+        members.Add(new Member(Body + 11, 0xEAB51346, BuildCamera(120, 180, 3)));
+        if (hasParentClip) members.Add(new Member(Body + 10, 0xEAB51346, BuildCamera(120, 180, 3)));
         using var fixture = Open(members);
         using var foreign = Open(members);
         Assert.True(PspCutObjectMotionCatalog.TryRead(fixture.Backend, out var map));
         Assert.True(PspCutObjectMotionCatalog.TryRead(foreign.Backend, out var foreignMap));
-        var body = map!.AnimationCatalog.Clips.Single(clip => clip.Owner.SkinNameChecksum == Body && clip.Segment.Index == 0);
+        var body = map!.AnimationCatalog.Clips.Single(clip =>
+            clip.Owner.SkinNameChecksum == Body && clip.Segment.Index == 0);
         Assert.True(PspCutAnimationImport.TryGetPlacement(map, body, out var bodyWorld, out var noParent));
         Assert.NotNull(bodyWorld);
         Assert.Null(noParent);
@@ -177,6 +190,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             Assert.Null(world);
             Assert.Null(parent);
         }
+
         Assert.False(PspCutAnimationImport.TryGetPlacement(map, body with { }, out _, out _));
         var foreignBody = foreignMap!.AnimationCatalog.Clips.Single(clip =>
             clip.Owner.SkinNameChecksum == Body && clip.Segment.Index == 0);
@@ -208,7 +222,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
     public void StaticAndEarlyTailTracks_AreReturnedWithoutExtendingOrRebasingTheirKeys()
     {
         var members = Members();
-        members[6] = new(1, ObaExtension, BuildOba(0x17111000, 3,
+        members[6] = new Member(1, ObaExtension, BuildOba(0x17111000, 3,
             Track(Other, [120, 180], [120, 180]), Track(Body, [120], [120, 121])));
         using var fixture = Open(members);
         Assert.True(PspCutObjectMotionCatalog.TryReadObjectTrack(
@@ -232,7 +246,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         // the first key, or rescaling to the OBA duration cannot pass this test.
         WriteFloat(data, 36 + 16 + 4, 0.25f);
         WriteFloat(data, 36 + 3 * 16 + 4, 67f);
-        members[6] = new(1, ObaExtension, data);
+        members[6] = new Member(1, ObaExtension, data);
         using var fixture = Open(members);
         Assert.True(PspCutObjectMotionCatalog.TryRead(fixture.Backend, out var map));
         Assert.True(PspCutObjectMotionCatalog.TryReadObjectTrack(map!, SecondSegment, Body, out var track));
@@ -278,7 +292,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             Assert.False(PspCutObjectMotionCatalog.TryReadObjectTrack(
                 fixture.Backend, SecondSegment, key, out _));
         foreach (var segment in new PspCutAnimationCatalog.Segment[]
-                 { new(-1, 2, 3), new(2, 2, 3), new(0, 2, 3), new(1, 1, 3), new(1, 2, 4) })
+                     { new(-1, 2, 3), new(2, 2, 3), new(0, 2, 3), new(1, 1, 3), new(1, 2, 4) })
             Assert.False(PspCutObjectMotionCatalog.TryReadObjectTrack(fixture.Backend, segment, Body, out _));
     }
 
@@ -308,6 +322,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             case "extra": members.Add(members[5] with { Key = 2 }); break;
             default: throw new ArgumentOutOfRangeException(nameof(mutation));
         }
+
         using var fixture = Open(members);
         Assert.False(PspCutObjectMotionCatalog.TryReadObjectTrack(
             fixture.Backend, SecondSegment, Body, out _));
@@ -383,7 +398,8 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             case "trailing": data = [.. data, 0]; break;
             default: throw new ArgumentOutOfRangeException(nameof(mutation));
         }
-        members[6] = new(1, ObaExtension, data);
+
+        members[6] = new Member(1, ObaExtension, data);
         using var fixture = Open(members);
         Assert.False(PspCutObjectMotionCatalog.TryReadObjectTrack(
             fixture.Backend, SecondSegment, Body, out var track));
@@ -415,6 +431,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             Assert.Equal(window.EndTime, body.TranslationKeys[^1].Time);
             Assert.False(PspCutObjectMotionCatalog.TryReadObjectTrack(map, window, 0xB2B6F5AF, out _));
         }
+
         Assert.Equal(expectedTracks, trackCount);
         if (file == "au_5.cut.psp")
         {
@@ -462,7 +479,8 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
                     Assert.NotEmpty(track.TranslationKeys);
                     Assert.True(track.BoneNameChecksum.HasValue && track.BoneNameChecksum.Value != 0);
                     Assert.All(track.RotationKeys, key => Assert.InRange(key.Time, 0, animation.Duration + 0.00001f));
-                    Assert.All(track.TranslationKeys, key => Assert.InRange(key.Time, 0, animation.Duration + 0.00001f));
+                    Assert.All(track.TranslationKeys,
+                        key => Assert.InRange(key.Time, 0, animation.Duration + 0.00001f));
                 });
                 Assert.Equal(animation.BoneTracks.Length,
                     animation.BoneTracks.Select(track => track.BoneNameChecksum).Distinct().Count());
@@ -472,7 +490,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
                     * ((animation.Flags & SkaFile.FlagHiResFramePointers) != 0 ? 8L : 6L);
                 var streamStart = (namesAndCounts + 3) & ~3L;
                 var keyCount = (long)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(16))
-                    + BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(20));
+                               + BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(20));
                 Assert.Equal(streamStart + keyCount * 16, data.LongLength);
                 for (var offset = namesAndCounts; offset < streamStart; offset++)
                     Assert.Equal(0, data[(int)offset]);
@@ -482,16 +500,18 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
                     Assert.False(hasMap);
                     continue;
                 }
+
                 var cameraTrack = Assert.Single(camera.BoneTracks);
                 var start = Math.Min(cameraTrack.RotationKeys[0].Time, cameraTrack.TranslationKeys[0].Time);
                 var end = Math.Max(cameraTrack.RotationKeys[^1].Time, cameraTrack.TranslationKeys[^1].Time);
                 var sameDuration = BitConverter.SingleToInt32Bits(animation.Duration)
-                    == BitConverter.SingleToInt32Bits(camera.Duration);
+                                   == BitConverter.SingleToInt32Bits(camera.Duration);
                 if (!sameDuration)
                 {
                     mismatchedDurations.Add(Path.GetFileName(file));
                     Assert.InRange(animation.Duration - camera.Duration, 2 / 60f - 0.00001f, 2 / 60f + 0.00001f);
                 }
+
                 foreach (var track in animation.BoneTracks)
                 {
                     Assert.Equal(start, track.RotationKeys[0].Time);
@@ -506,13 +526,16 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
                         track.TranslationKeys[^1].Time) * 60);
                     if (lastTick < MathF.Round(animation.Duration * 60)) earlyObaDurationTracks++;
                 }
+
                 if (hasMap)
                 {
-                    Assert.True(PspCutObjectMotionCatalog.TryReadSegment(map!, checked((int)entry.Crc), out var segment));
+                    Assert.True(
+                        PspCutObjectMotionCatalog.TryReadSegment(map!, checked((int)entry.Crc), out var segment));
                     Assert.Equal(animation.BoneTracks.Length, segment!.Tracks.Count);
                 }
             }
         }
+
         Assert.Equal(51, mapCount);
         Assert.Equal(4, profiles.Count);
         Assert.Equal(432, profiles[0x17111000]);
@@ -525,21 +548,31 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         // objects, one se_levelevent object, and one test_character_face object
         // that actually end at CAM's endpoint despite the longer OBA header.
         Assert.Equal(2573, earlyObaDurationTracks);
-        Assert.Equal(new[] { "be_smallevent_wall.cut.psp", "bo_smallevent_scaffold.cut.psp", "bo_smallevent_ship.cut.psp" },
+        Assert.Equal(
+            new[] { "be_smallevent_wall.cut.psp", "bo_smallevent_scaffold.cut.psp", "bo_smallevent_ship.cut.psp" },
             missingCameras.Order(StringComparer.Ordinal));
         Assert.Equal(new[] { "se2_levelevent.cut.psp", "se_levelevent.cut.psp", "test_character_face.cut.psp" },
             mismatchedDurations.Order(StringComparer.Ordinal));
     }
 
-    private static List<Member> Members(uint flags = 0x17111000, string type = "InternalSkinnedModel") =>
-    [
-        new(0, 0x508AE2F2, BuildCif(type)), new(Body, 0xFD8697E1, [1]), new(Rig, 0xEDD8D75F, [2]),
-        new(0, 0x05CA1497, BuildCamera(0, 60, 1)), new(1, 0x05CA1497, BuildCamera(120, 180, 3)),
-        new(0, ObaExtension, BuildOba(flags, 1, Track(Other, [0, 60], [0, 60]), Track(Body, [0, 60], [0, 60]))),
-        new(1, ObaExtension, BuildOba(flags, 3, Track(Other, [120, 180], [120, 180]), Track(Body, [120, 180], [120, 180])))
-    ];
+    private static List<Member> Members(uint flags = 0x17111000, string type = "InternalSkinnedModel")
+    {
+        return
+        [
+            new Member(0, 0x508AE2F2, BuildCif(type)), new Member(Body, 0xFD8697E1, [1]),
+            new Member(Rig, 0xEDD8D75F, [2]),
+            new Member(0, 0x05CA1497, BuildCamera(0, 60, 1)), new Member(1, 0x05CA1497, BuildCamera(120, 180, 3)),
+            new Member(0, ObaExtension,
+                BuildOba(flags, 1, Track(Other, [0, 60], [0, 60]), Track(Body, [0, 60], [0, 60]))),
+            new Member(1, ObaExtension,
+                BuildOba(flags, 3, Track(Other, [120, 180], [120, 180]), Track(Body, [120, 180], [120, 180])))
+        ];
+    }
 
-    private static ObjectTrack Track(uint name, ushort[] q, ushort[] t) => new(name, q, t);
+    private static ObjectTrack Track(uint name, ushort[] q, ushort[] t)
+    {
+        return new ObjectTrack(name, q, t);
+    }
 
     private static byte[] BuildOba(uint flags, float duration, params ObjectTrack[] tracks)
     {
@@ -566,11 +599,14 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
                 writer.Write(checked((byte)track.T.Length));
             }
         }
+
         while ((stream.Position & 3) != 0) writer.Write((byte)0);
         foreach (var track in tracks)
-        foreach (var time in track.Q) WriteKey(writer, time, new Vector3(track.Name == Body ? 0.5f : 0.25f, 0, 0));
+        foreach (var time in track.Q)
+            WriteKey(writer, time, new Vector3(track.Name == Body ? 0.5f : 0.25f, 0, 0));
         foreach (var track in tracks)
-        foreach (var time in track.T) WriteKey(writer, time, track.Name == Body ? new Vector3(7, 8, 9) : Vector3.One);
+        foreach (var time in track.T)
+            WriteKey(writer, time, track.Name == Body ? new Vector3(7, 8, 9) : Vector3.One);
         return stream.ToArray();
     }
 
@@ -600,23 +636,35 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         writer.Write(value.Z);
     }
 
-    private static byte[] BuildCif(string type) => BuildCif(2, new Declaration(Body, type, Rig));
+    private static byte[] BuildCif(string type)
+    {
+        return BuildCif(2, new Declaration(Body, type, Rig));
+    }
 
     private static byte[] BuildCif(int version, params Declaration[] declarations)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
-        WriteHeader(writer, 1, "Version"); writer.Write(version);
-        WriteHeader(writer, 1, "numObjects"); writer.Write(declarations.Length);
-        WriteHeader(writer, 2, "camanimduration"); writer.Write(3f);
-        WriteHeader(writer, 12, "Objects"); writer.Write((byte)10); writer.Write(checked((ushort)declarations.Length));
+        WriteHeader(writer, 1, "Version");
+        writer.Write(version);
+        WriteHeader(writer, 1, "numObjects");
+        writer.Write(declarations.Length);
+        WriteHeader(writer, 2, "camanimduration");
+        writer.Write(3f);
+        WriteHeader(writer, 12, "Objects");
+        writer.Write((byte)10);
+        writer.Write(checked((ushort)declarations.Length));
         foreach (var declaration in declarations)
         {
-            WriteHeader(writer, 13, "ObjectName"); writer.Write(declaration.Name);
-            WriteHeader(writer, 13, "Type"); writer.Write(QbChecksum.HashLower(declaration.Type));
-            WriteHeader(writer, 13, "SkeletonName"); writer.Write(declaration.Skeleton);
+            WriteHeader(writer, 13, "ObjectName");
+            writer.Write(declaration.Name);
+            WriteHeader(writer, 13, "Type");
+            writer.Write(QbChecksum.HashLower(declaration.Type));
+            WriteHeader(writer, 13, "SkeletonName");
+            writer.Write(declaration.Skeleton);
             writer.Write((byte)0);
         }
+
         writer.Write((byte)0);
         return stream.ToArray();
     }
@@ -645,6 +693,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             writer.Write(member.Extension);
             offset = checked(offset + member.Payload.Length);
         }
+
         foreach (var member in members) writer.Write(member.Payload);
         File.WriteAllBytes(path, stream.ToArray());
         var backend = ArchiveAssetBackend.TryOpenIncludingCut(path);
@@ -653,6 +702,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             File.Delete(path);
             throw new InvalidDataException("Synthetic CUT could not be opened.");
         }
+
         return new Fixture(path, backend);
     }
 
@@ -663,17 +713,29 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         return OpenRealPath(path!);
     }
 
-    private static Fixture OpenRealPath(string path) => new(path,
-        ArchiveAssetBackend.TryOpenIncludingCut(path) ?? throw new InvalidDataException("Invalid fixture CUT"),
-        DeleteFile: false);
+    private static Fixture OpenRealPath(string path)
+    {
+        return new Fixture(path,
+            ArchiveAssetBackend.TryOpenIncludingCut(path) ?? throw new InvalidDataException("Invalid fixture CUT"),
+            false);
+    }
 
-    private static void WriteU32(byte[] data, int offset, uint value) =>
+    private static void WriteU32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
-    private static void WriteFloat(byte[] data, int offset, float value) =>
+    }
+
+    private static void WriteFloat(byte[] data, int offset, float value)
+    {
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(offset), value);
+    }
+
     private sealed record ObjectTrack(uint Name, ushort[] Q, ushort[] T);
+
     private sealed record Declaration(uint Name, string Type, uint Skeleton);
+
     private sealed record Member(uint Key, uint Extension, byte[] Payload);
+
     private sealed record Fixture(string Path, ArchiveAssetBackend Backend, bool DeleteFile = true) : IDisposable
     {
         public void Dispose()

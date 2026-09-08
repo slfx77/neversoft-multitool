@@ -106,13 +106,22 @@ public sealed class ScriptAssetParserTests
             return bytes;
         }
 
-        public override bool CompanionExists(string nameWithExtension) => false;
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return false;
+        }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension) => null;
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return null;
+        }
 
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) => null;
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return null;
+        }
     }
 }

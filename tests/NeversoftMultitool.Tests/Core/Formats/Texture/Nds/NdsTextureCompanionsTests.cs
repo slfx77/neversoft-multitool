@@ -1,5 +1,4 @@
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Texture.Nds;
@@ -7,7 +6,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.Nds;
 /// <summary>
 ///     Pins the route a browsing caller takes to a DS texture: it holds one container
 ///     entry and has to reach the sibling that carries the pixels.
-///
 ///     The value of the test is that it arrives at the pinned corpus census by a
 ///     DIFFERENT road than the <c>nds-texture</c> command does. The command indexes
 ///     every texel blob in the container up front and hands the bank parser a lookup;

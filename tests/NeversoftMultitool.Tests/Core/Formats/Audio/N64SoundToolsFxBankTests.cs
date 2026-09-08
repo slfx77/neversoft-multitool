@@ -13,89 +13,126 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
     private const string SyntheticHex =
         "00000002000000010000000200000000000000000000002A" +
         "00000028FFFFFFFF0000002900000064AABB00030001";
+
     private const int Opcode81HandlerLength = 48;
+
     private const string Opcode81HandlerHex =
         "90A6000030C200801040000624A5000190A3000024A5000130C2007F0002120000623025" +
         "A48600AE03E0000800A01021";
+
     private const string Opcode81HandlerSha256 =
         "667809B33945016234DBBDEF6F2E9CD72FCCDF2B0A2B240F5004DCA256673834";
+
     private const int Thps2LocalToPointerJoinOffset = 0xBE3E0;
     private const int Thps2LocalToPointerJoinLength = 76;
+
     private const string Thps2LocalToPointerJoinHex =
         "8E220074963000AE10400004000000008C430020080353CA001010408E2200788C430014" +
         "001010400043102194500000922200D71440001B240200018E83002C0010108000431021" +
         "8C420000";
+
     private const string Thps2LocalToPointerJoinSha256 =
         "1E9BCF39BACBE900616BC0C44793966D9371A58EA5139A55226BEBC2A40E13BE";
+
     private const int Thps2DispatchTableBaseConstructionOffset = 0xBCD18;
     private const string Thps2DispatchTableBaseConstructionHex = "3C0280102454E4E0";
     private const int Thps2DispatcherOffset = 0xBCD48;
+
     private const string Thps2DispatcherHex =
         "8E05FFD080A2000090A300000441000F24A20001240200AB146200040220202190A20001" +
         "10560039000000003062007F00021080005410218C4200000040F80924A50001";
+
     private const string Thps2DispatcherSha256 =
         "E6F56CDCA9797E999D322C8E1DE68ADAD618E14736D7A9D2009D3DCF7080A9B8";
+
     private const int Thps2DispatchTableOffset = 0xE79C0;
     private const string Thps2FirstDispatchEntriesHex = "800D2AE0800D2B00";
     private const int SpiderOpcode95TableEntryOffset = 0xF2AF8;
     private const int SpiderOpcode95HandlerOffset = 0xC4B5C;
     private const string SpiderOpcode95HandlerHeadHex = "0080302190A2000024A50001";
+
     private const string SpiderOpcode95HandlerHeadSha256 =
         "5B3A41A639E80FE0920F9123F3FE835BBD5C8BFD9B0A3C64F6861F33955E93E8";
+
     private const int Opcode80HandlerLength = 0x20;
+
     private const string Opcode80HandlerHex =
         "00001021AC800038AC800034AC800074AC800078AC80004403E00008AC800008";
+
     private const string Opcode80HandlerSha256 =
         "4A09AD2D7D57BE3533402565DD7002DDF02E665E5A5F00049118A9E7F9F591CC";
+
     private const int Opcode84HandlerLength = 0x128;
     private const int Opcode95HandlerLength = 0xA8;
     private const int Opcode96HandlerLength = 0x9C;
+
     private const string Opcode96HandlerHex =
         "908200DB2446FFFF0086382190E30120240200FF106200072462FFFFA0E20120304200FF" +
         "1440000300000000A08600DB2406FFFF04C0001700061080008210218C4300F08C4500E0" +
         "AC8300388C42010000861821AC82003490620124A08200BC90620128C482006C44820000" +
         "468000200006104000821021E48000709443011046020002A48300A294420118A48200A4" +
         "E480002403E0000800A01021";
+
     private const string Opcode96HandlerSha256 =
         "CEFAAB116C146565DB314A58042E2578B18D625CD193E5F11D233246088DA3EC";
+
     private const int Opcode9CHandlerLength = 0x14;
+
     private const string Opcode9CHandlerHex =
         "90A2000000021042A08200BD03E0000824A20001";
+
     private const string Opcode9CHandlerSha256 =
         "68AAF91DBA53410A35413F6671F46119F3AB7047E9AB1233D0BF02DA33E7B474";
+
     private const int OpcodeA6HandlerLength = 0x10;
+
     private const string OpcodeA6HandlerHex =
         "90A20000A08200BC03E0000824A20001";
+
     private const string OpcodeA6HandlerSha256 =
         "0C5D4970CA0ED79EEA132B3E6B1001D9CD90B2597485E54C3018DCF1A9A60D70";
+
     private const int BfxProcessLoopSliceLength = 0x4C;
     private const int InitialNoteLengthSliceLength = 0xFC;
     private const int RestSentinelSliceLength = 12;
     private const string RestSentinelSliceHex = "240200601242007C00000000";
+
     private const string RestSentinelSliceSha256 =
         "4EFFC9E390269AAB4D81E687C03560CA9B165F7F16820E86617BC755B0354A87";
+
     private const int IndefiniteLengthGateSliceLength = 0x40;
     private const int ChannelInitializerLength = 0x12C;
+
     private const int EffectStartPrefixLength = 0x84;
+
     // Official Nintendo 64 Sound Tools WIN95 v3.14 source provenance. These
     // hashes license the opcode/field names used by the raw cartridge oracles.
     private const string SoundTools314IsoSha256 =
         "FC75FCBABC5EA146CAE6AC05286E2C1F2E27F8417035F923B16BE3FA058B0190";
+
     private const string SoundTools314ArchiveSha256 =
         "F0F8B9A0D5C921CA208CABB6794B22D8077810140116D66CD3BB9B0D98CE5E9F";
+
     private const string SoundTools314PlayerSha256 =
         "F3E3416B265E10D5ED178F3BAD2C4ECF7A59AA775D1F33288FA22F2D90C5F371";
+
     private const string SoundTools314PlayerCommandsSha256 =
         "D9D694D288749ECC1E361FAE46226FA6A5B8A964CBFD153B638E61EE84B855AA";
+
     private const string SoundTools314DataHeaderSha256 =
         "3BE46F7BFB00800E7E61318FCAC61D0516129A5C369B62D69C68B64DF875623E";
+
     private const string SoundTools314NaudioLoadSha256 =
         "6EFD7B0012DE73CC12C2E2FF46FBE19AF88D91696B7AEBE8008C70FEDDC1B923";
+
     private const string SoundTools314NaudioEnvelopeSha256 =
         "6BB1CF80247C5F963EDA2EB1F9A12ED6E4503016FA9E979814247491EBB74D6C";
+
     private const string SoundTools314NaudioMakefileSha256 =
         "CEF5B9E98F3A120EB8360A985A53E12E78EBE5F57A24CCB1181F7D30BC8C482D";
+
     private const int NormalizedInitialEventCorpusLength = 48_857;
+
     private const string NormalizedInitialEventCorpusSha256 =
         "55FCF87C581C757475DE680BFBFFC94B7C12413B49B84B772E40E668051326DA";
 
@@ -281,21 +318,29 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         var pointerBank = BuildPointerBank();
         byte[][] payloads =
         [
-            [0x81, 0x03,
+            [
+                0x81, 0x03,
                 0x84, 10, 20, 30, 40, 50, 60, 70,
                 0x9C, 0xFF, 0xA6, 0xFE, 0x30, 0x7F,
-                0x80],
-            [0x81, 0x01,
+                0x80
+            ],
+            [
+                0x81, 0x01,
                 0x84, 1, 2, 3, 4, 5, 6, 7,
                 0x9C, 0x7E, 0xA6, 0x80, 0x2C, 0xFF, 0xFF,
-                0x80, 0xE2],
-            [0x95, 0xFF, 0x81, 0x02,
+                0x80, 0xE2
+            ],
+            [
+                0x95, 0xFF, 0x81, 0x02,
                 0x84, 11, 22, 33, 44, 55, 66, 77,
                 0x9C, 0x7F, 0xA6, 0x7F, 0x30, 0x01,
-                0x96, 0x80],
-            [0x81, 0x00,
+                0x96, 0x80
+            ],
+            [
+                0x81, 0x00,
                 0x84, 0, 0, 0, 0, 0, 0, 0,
-                0x9C, 0, 0xA6, 0, 0x60, 0]
+                0x9C, 0, 0xA6, 0, 0x60, 0
+            ]
         ];
         var bank = N64SoundToolsFxBank.Parse(
             BuildFxData(payloads, [0, 1, 2, 3]), pointerBank);
@@ -473,7 +518,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
     [Fact]
     public void ParsePointer_StillValidatesTheCompleteDescriptorGraphAndLoopRanges()
     {
-        var (pointerData, _) = N64SoundToolsBankTests.BuildPair(pointerTail: 6, waveTail: 1);
+        var (pointerData, _) = N64SoundToolsBankTests.BuildPair(6, 1);
         var pointerBank = N64SoundToolsBank.ParsePointer(pointerData);
         Assert.Equal(3, pointerBank.Waves.Count);
         Assert.Equal(2, pointerBank.Waves.Count(static wave => wave.Loop != null));
@@ -549,10 +594,12 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         var bank = N64SoundToolsFxBank.Parse(
             BuildFxData(
             [
-                [0x81, 0x03,
+                [
+                    0x81, 0x03,
                     0x84, 10, 20, 30, 40, 50, 60, 70,
                     0x9C, 0xFF, 0xA6, 0xFE, 0x30, 0x7F,
-                    0x80],
+                    0x80
+                ],
                 [0x00, 0x81, 0x00]
             ], [0, 1, 2, 3]),
             pointerBank);
@@ -636,10 +683,12 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         var bank = N64SoundToolsFxBank.Parse(
             BuildFxData(
             [
-                [0x81, 0x01,
+                [
+                    0x81, 0x01,
                     0x84, 1, 0x7F, 1, 0x7F, 1, 0x7F, 0x10,
                     0x9C, 0x7F, 0xA6, 0x7F, 0x30, 0xFF, 0xFF,
-                    0x80, 0xE2],
+                    0x80, 0xE2
+                ],
                 [0x00]
             ], [0, 1, 2, 3]),
             pointerBank);
@@ -670,10 +719,12 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         var bank = N64SoundToolsFxBank.Parse(
             BuildFxData(
             [
-                [0x95, 0xFF, 0x81, 0x02,
+                [
+                    0x95, 0xFF, 0x81, 0x02,
                     0x84, 1, 0x7F, 1, 0x7F, 1, 0x7F, 0x10,
                     0x9C, 0x7F, 0xA6, 0x7F, 0x2C, 0x01,
-                    0x96, 0x80]
+                    0x96, 0x80
+                ]
             ], [0, 1, 2, 3]),
             pointerBank);
 
@@ -802,7 +853,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
 
         Assert.Throws<OperationCanceledException>(() => N64AudioFxInspectCommand.Execute(
             input,
-            pointerPath: null,
+            null,
             output,
             cancellation.Token));
 
@@ -875,37 +926,37 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
 
         var cases = new (string Name, N64AssetCarver.CarvedAsset[] Assets)[]
         {
-            ("no PTR", [new("misc/000.bin", fxData)]),
+            ("no PTR", [new N64AssetCarver.CarvedAsset("misc/000.bin", fxData)]),
             ("no BFX", [
-                new("misc/001.ptr.n64", pointerData),
-                new("misc/000.bin", noiseData)
+                new N64AssetCarver.CarvedAsset("misc/001.ptr.n64", pointerData),
+                new N64AssetCarver.CarvedAsset("misc/000.bin", noiseData)
             ]),
             ("multiple PTRs", [
-                new("misc/000.bin", fxData),
-                new("misc/001.ptr.n64", pointerData),
-                new("other/001.ptr.n64", pointerData.ToArray())
+                new N64AssetCarver.CarvedAsset("misc/000.bin", fxData),
+                new N64AssetCarver.CarvedAsset("misc/001.ptr.n64", pointerData),
+                new N64AssetCarver.CarvedAsset("other/001.ptr.n64", pointerData.ToArray())
             ]),
             ("multiple BFX candidates", [
-                new("misc/001.ptr.n64", pointerData),
-                new("misc/000.bin", fxData),
-                new("other/000.bin", fxData.ToArray())
+                new N64AssetCarver.CarvedAsset("misc/001.ptr.n64", pointerData),
+                new N64AssetCarver.CarvedAsset("misc/000.bin", fxData),
+                new N64AssetCarver.CarvedAsset("other/000.bin", fxData.ToArray())
             ]),
             ("malformed PTR", [
-                new("misc/001.ptr.n64", malformedPointer),
-                new("misc/000.bin", fxData)
+                new N64AssetCarver.CarvedAsset("misc/001.ptr.n64", malformedPointer),
+                new N64AssetCarver.CarvedAsset("misc/000.bin", fxData)
             ]),
             ("malformed BFX", [
-                new("misc/001.ptr.n64", pointerData),
-                new("misc/000.bin", malformedFx)
+                new N64AssetCarver.CarvedAsset("misc/001.ptr.n64", pointerData),
+                new N64AssetCarver.CarvedAsset("misc/000.bin", malformedFx)
             ]),
             ("target collision", [
-                new("misc/001.ptr.n64", pointerData),
-                new("misc/000.bin", fxData),
-                new("MISC/000.BFX.N64", noiseData)
+                new N64AssetCarver.CarvedAsset("misc/001.ptr.n64", pointerData),
+                new N64AssetCarver.CarvedAsset("misc/000.bin", fxData),
+                new N64AssetCarver.CarvedAsset("MISC/000.BFX.N64", noiseData)
             ]),
             ("candidate is not .bin", [
-                new("misc/001.ptr.n64", pointerData),
-                new("misc/000.raw", fxData)
+                new N64AssetCarver.CarvedAsset("misc/001.ptr.n64", pointerData),
+                new N64AssetCarver.CarvedAsset("misc/000.raw", fxData)
             ])
         };
 
@@ -920,7 +971,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
             for (var i = 0; i < before.Length; i++)
             {
                 Assert.True(string.Equals(before[i].Path, assets[i].Path,
-                    StringComparison.Ordinal), $"{name} renamed asset {i}");
+                        StringComparison.Ordinal), $"{name} renamed asset {i}");
                 Assert.True(ReferenceEquals(before[i].Data, assets[i].Data),
                     $"{name} replaced asset {i} data");
             }
@@ -1307,7 +1358,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
             // Every effect start calls that initializer before setting fx_addr and
             // installing header->effects[number].fxdata as pbase/pdata.
             var channelInitializerAddress = expected.BootRamBase +
-                (uint)interpreter.ChannelInitializerOffset;
+                                            (uint)interpreter.ChannelInitializerOffset;
             Assert.Equal(EncodeJal(channelInitializerAddress),
                 ReadWord(effectStartPrefix, 0x34));
             Assert.Equal(0xAE740078u, ReadWord(effectStartPrefix, 0x48));
@@ -1319,13 +1370,13 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
                     StringComparison.Ordinal))
             {
                 Assert.Equal(0x800D3838u,
-                    expected.BootRamBase + (uint)Thps2DispatchTableBaseConstructionOffset);
+                    expected.BootRamBase + Thps2DispatchTableBaseConstructionOffset);
                 Assert.Equal(Thps2DispatchTableBaseConstructionHex,
                     Convert.ToHexString(bootAsset.Data.AsSpan(
                         Thps2DispatchTableBaseConstructionOffset, 8)));
 
                 Assert.Equal(0x800D3868u,
-                    expected.BootRamBase + (uint)Thps2DispatcherOffset);
+                    expected.BootRamBase + Thps2DispatcherOffset);
                 var dispatcher = bootAsset.Data.AsSpan(
                     Thps2DispatcherOffset, 68).ToArray();
                 Assert.Equal(Thps2DispatcherHex, Convert.ToHexString(dispatcher));
@@ -1334,7 +1385,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
                 // The pinned base construction yields 0x800FE4E0. The dispatcher
                 // masks an opcode by 0x7F and indexes this table by four bytes.
                 Assert.Equal(0x800FE4E0u,
-                    expected.BootRamBase + (uint)Thps2DispatchTableOffset);
+                    expected.BootRamBase + Thps2DispatchTableOffset);
                 var firstDispatchEntries = bootAsset.Data.AsSpan(
                     Thps2DispatchTableOffset, 8).ToArray();
                 Assert.Equal(Thps2FirstDispatchEntriesHex,
@@ -1345,7 +1396,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
                         firstDispatchEntries.AsSpan((0x81 & 0x7F) * 4)));
 
                 Assert.Equal(0x800D4F00u,
-                    expected.BootRamBase + (uint)Thps2LocalToPointerJoinOffset);
+                    expected.BootRamBase + Thps2LocalToPointerJoinOffset);
                 var localToPointerJoin = bootAsset.Data.AsSpan(
                     Thps2LocalToPointerJoinOffset,
                     Thps2LocalToPointerJoinLength).ToArray();
@@ -1364,7 +1415,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
                     BinaryPrimitives.ReadUInt32BigEndian(bootAsset.Data.AsSpan(
                         SpiderOpcode95TableEntryOffset, 4)));
                 Assert.Equal(0x800DB63Cu,
-                    expected.BootRamBase + (uint)SpiderOpcode95HandlerOffset);
+                    expected.BootRamBase + SpiderOpcode95HandlerOffset);
                 var opcode95HandlerHead = bootAsset.Data.AsSpan(
                     SpiderOpcode95HandlerOffset, 12).ToArray();
                 // The opcode-0x95 handler moves the state, consumes exactly one
@@ -1421,7 +1472,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
                 binding.Basis == N64SoundToolsFxInitialWaveResolver.LeadingOpcode81Basis));
             Assert.Equal(expected.WrappedPrefixComponents, initialWaveBindings.Count(static binding =>
                 binding.Basis ==
-                    N64SoundToolsFxInitialWaveResolver.LeadingOpcode95OneByteThen81Basis));
+                N64SoundToolsFxInitialWaveResolver.LeadingOpcode95OneByteThen81Basis));
             Assert.Equal(expected.UniqueInitialWaves, uniqueInitialWaves.Length);
             Assert.Equal(expected.IdentityInitialWaveBindings, initialWaveBindings.Count(static binding =>
                 binding.ComponentIndex == binding.LocalWaveIndex));
@@ -1669,7 +1720,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
             throw new ArgumentException("Synthetic BFX local-wave map must be nonempty.", nameof(localWaveMap));
 
         var componentDataOffset = N64SoundToolsFxBank.HeaderSize +
-            componentPayloads.Length * N64SoundToolsFxBank.ComponentEntrySize;
+                                  componentPayloads.Length * N64SoundToolsFxBank.ComponentEntrySize;
         var waveTableOffset = componentDataOffset + componentPayloads.Sum(static payload => payload.Length);
         if ((waveTableOffset & 1) != 0)
             throw new ArgumentException("Synthetic BFX component region must have even length.",
@@ -1685,7 +1736,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         for (var i = 0; i < componentPayloads.Length; i++)
         {
             var entryOffset = N64SoundToolsFxBank.HeaderSize +
-                i * N64SoundToolsFxBank.ComponentEntrySize;
+                              i * N64SoundToolsFxBank.ComponentEntrySize;
             WriteU32(data, entryOffset, (uint)componentOffset);
             WriteI32(data, entryOffset + 4, 100);
             componentPayloads[i].CopyTo(data, componentOffset);
@@ -1698,8 +1749,10 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         return data;
     }
 
-    private static N64SoundToolsPointerBank BuildPointerBank() =>
-        N64SoundToolsBank.ParsePointer(BuildPointerData());
+    private static N64SoundToolsPointerBank BuildPointerBank()
+    {
+        return N64SoundToolsBank.ParsePointer(BuildPointerData());
+    }
 
     private static byte[] BuildPointerData()
     {
@@ -1729,17 +1782,21 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         return pointer;
     }
 
-    private static string LengthHistogram(IEnumerable<N64SoundToolsFxComponent> components) =>
-        string.Join(",", components
+    private static string LengthHistogram(IEnumerable<N64SoundToolsFxComponent> components)
+    {
+        return string.Join(",", components
             .GroupBy(static component => component.OpaqueData.Count)
             .OrderBy(static group => group.Key)
             .Select(static group => $"{group.Key}:{group.Count()}"));
+    }
 
-    private static string ByteHistogram(IEnumerable<byte> values) =>
-        string.Join(",", values
+    private static string ByteHistogram(IEnumerable<byte> values)
+    {
+        return string.Join(",", values
             .GroupBy(static value => value)
             .OrderBy(static group => group.Key)
             .Select(static group => $"{group.Key:X2}:{group.Count()}"));
+    }
 
     private static byte[] NormalizeInitialEventBuild(
         string wholeFxBankSha256,
@@ -1767,7 +1824,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
             AppendUInt16BigEndian(normalized, initialEvent.EncodedByteLength);
             AppendUInt16BigEndian(normalized, initialEvent.EndOffset);
             normalized.Add(initialEvent.LeadingLoopCountRaw == null ? (byte)0 : (byte)1);
-            normalized.Add(initialEvent.LeadingLoopCountRaw ?? (byte)0);
+            normalized.Add(initialEvent.LeadingLoopCountRaw ?? 0);
             normalized.Add(initialEvent.Envelope.SpeedRaw);
             normalized.Add(initialEvent.Envelope.InitialVolumeRaw);
             normalized.Add(initialEvent.Envelope.AttackSpeedRaw);
@@ -1781,23 +1838,23 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
             normalized.Add(initialEvent.NoteValueRaw);
             normalized.Add(initialEvent.NoteKind switch
             {
-                N64SoundToolsFxInitialEventResolver.NoteKind => (byte)0,
-                N64SoundToolsFxInitialEventResolver.RestKind => (byte)1,
+                N64SoundToolsFxInitialEventResolver.NoteKind => 0,
+                N64SoundToolsFxInitialEventResolver.RestKind => 1,
                 _ => throw new InvalidDataException("Unknown normalized note kind")
             });
             AppendUInt16BigEndian(normalized, initialEvent.LengthRaw);
             normalized.Add(checked((byte)initialEvent.LengthEncodingByteLength));
             normalized.Add(initialEvent.LengthMode switch
             {
-                N64SoundToolsFxInitialEventResolver.FiniteLengthMode => (byte)0,
-                N64SoundToolsFxInitialEventResolver.IndefiniteLengthMode => (byte)1,
+                N64SoundToolsFxInitialEventResolver.FiniteLengthMode => 0,
+                N64SoundToolsFxInitialEventResolver.IndefiniteLengthMode => 1,
                 _ => throw new InvalidDataException("Unknown normalized length mode")
             });
             normalized.Add(continuation.Classification switch
             {
-                N64SoundToolsFxContinuationResolver.StopAfterFiniteEventClassification => (byte)0,
-                N64SoundToolsFxContinuationResolver.StopUnreachableWhileIndefiniteClassification => (byte)1,
-                N64SoundToolsFxContinuationResolver.InfiniteRepeatClassification => (byte)2,
+                N64SoundToolsFxContinuationResolver.StopAfterFiniteEventClassification => 0,
+                N64SoundToolsFxContinuationResolver.StopUnreachableWhileIndefiniteClassification => 1,
+                N64SoundToolsFxContinuationResolver.InfiniteRepeatClassification => 2,
                 _ => throw new InvalidDataException("Unknown normalized continuation classification")
             });
             normalized.Add(checked((byte)continuation.RecognizedByteLength));
@@ -1819,8 +1876,10 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         destination.Add((byte)value);
     }
 
-    private static string Hash(IEnumerable<byte> data) =>
-        Convert.ToHexString(SHA256.HashData(data.ToArray()));
+    private static string Hash(IEnumerable<byte> data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data.ToArray()));
+    }
 
     private static byte[] AssertPinnedSlice(
         byte[] data,
@@ -1847,23 +1906,35 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         Assert.Equal(expectedHandlerAddress, ReadWord(boot, entryOffset));
     }
 
-    private static uint ReadWord(byte[] data, int offset) =>
-        BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset, sizeof(uint)));
+    private static uint ReadWord(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset, sizeof(uint)));
+    }
 
-    private static uint DecodeLuiAddiuAddress(uint lui, uint addiu) =>
-        unchecked((uint)((int)((lui & 0xFFFFu) << 16) + (short)(addiu & 0xFFFFu)));
+    private static uint DecodeLuiAddiuAddress(uint lui, uint addiu)
+    {
+        return unchecked((uint)((int)((lui & 0xFFFFu) << 16) + (short)(addiu & 0xFFFFu)));
+    }
 
-    private static uint EncodeJal(uint address) =>
-        0x0C000000u | ((address >> 2) & 0x03FFFFFFu);
+    private static uint EncodeJal(uint address)
+    {
+        return 0x0C000000u | ((address >> 2) & 0x03FFFFFFu);
+    }
 
-    private static void WriteU32(byte[] data, int offset, uint value) =>
+    private static void WriteU32(byte[] data, int offset, uint value)
+    {
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteI32(byte[] data, int offset, int value) =>
+    private static void WriteI32(byte[] data, int offset, int value)
+    {
         BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(offset), value);
+    }
 
-    private static void WriteU16(byte[] data, int offset, ushort value) =>
+    private static void WriteU16(byte[] data, int offset, ushort value)
+    {
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
+    }
 
     private sealed class TempDirectory : IDisposable
     {
@@ -1880,7 +1951,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 

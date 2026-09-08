@@ -24,6 +24,13 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
     private const uint ApocType5 = 0xD40B155E; // Apocalypse items, pickupType 5
     private const float Divisor = 2.25f;
 
+    // Secret-tape candidates: THPS2 Videotape_01, THPS1-final Itm_Tape01,
+    // THPS1-proto grey-gear placeholder (thps1_final.exe @0x8001FC68,
+    // thps1_proto.exe jump table case 16 @0x8001733C).
+    private const uint Thps2Tape = 0x7C1B2C4A;
+    private const uint Thps1Tape = 0xD5108E8C;
+    private const uint ProtoPlaceholder = 0x7E74F3D4;
+
     [Fact]
     public void Resolve_PlacesMappedPickupAtNodeWorldPosition()
     {
@@ -124,8 +131,10 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
 
     // Native +Y = DOWN; this winding yields a floor-facing (ny < 0) triangle
     // large enough to sit under the test pickups' XZ footprints.
-    private static (Vector3, Vector3, Vector3) Floor(float y) =>
-        (new Vector3(0, y, 0), new Vector3(1000, y, 0), new Vector3(0, y, 1000));
+    private static (Vector3, Vector3, Vector3) Floor(float y)
+    {
+        return (new Vector3(0, y, 0), new Vector3(1000, y, 0), new Vector3(0, y, 1000));
+    }
 
     [Fact]
     public void Resolve_PlacesApocalypsePickupsAndSkipsPlusOneRegion()
@@ -217,13 +226,6 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
             Position = new TrgPosition { RawX = rawX, RawY = rawY, RawZ = rawZ }
         };
     }
-
-    // Secret-tape candidates: THPS2 Videotape_01, THPS1-final Itm_Tape01,
-    // THPS1-proto grey-gear placeholder (thps1_final.exe @0x8001FC68,
-    // thps1_proto.exe jump table case 16 @0x8001733C).
-    private const uint Thps2Tape = 0x7C1B2C4A;
-    private const uint Thps1Tape = 0xD5108E8C;
-    private const uint ProtoPlaceholder = 0x7E74F3D4;
 
     [Fact]
     public void Resolve_Thps1FinalTape_FallsThroughToItmTape01()

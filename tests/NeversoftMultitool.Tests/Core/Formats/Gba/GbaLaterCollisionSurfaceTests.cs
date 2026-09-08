@@ -1,8 +1,6 @@
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Detection;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 
@@ -12,18 +10,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 /// </summary>
 public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
 {
-    private sealed record CorpusExpectation(
-        string Layout,
-        string HeightSha,
-        int BoundaryCells,
-        int MinimumBoundary,
-        int MaximumPlayfield,
-        int FirstMeshTriangles,
-        int RenderWidth,
-        int RenderHeight,
-        int RenderOmitted,
-        string RenderSha);
-
     private static readonly IReadOnlyDictionary<string, CorpusExpectation> Expectations =
         new Dictionary<string, CorpusExpectation>(StringComparer.Ordinal)
         {
@@ -145,6 +131,7 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
                     digest.AppendData(bytes);
                     maximum = Math.Max(maximum, height);
                 }
+
                 if (maximum / 4096.0 > GbaCollisionRenderer.OutOfBoundsHeight)
                 {
                     boundaryCells++;
@@ -153,6 +140,7 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
                 else
                     maximumPlayfield = Math.Max(maximumPlayfield, maximum);
             }
+
             Assert.DoesNotContain(false, seen);
         }
 
@@ -208,7 +196,7 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
         Assert.Contains("0x02001234", unknown.ToString(), StringComparison.Ordinal);
         Assert.Equal(0x08004321, cpu.Run(
             wordReader, 0x08000000, 0, 0, new byte[40],
-            runtimeObjectBank: 0x08004321,
+            0x08004321,
             runtimeObjectBankAddress: 0x02001234));
 
         // Changing only the second instruction to LDRB proves byte snapshots are
@@ -269,4 +257,16 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
         Assert.Empty(GbaLaterLevelArt.FindLevels(rom));
     }
+
+    private sealed record CorpusExpectation(
+        string Layout,
+        string HeightSha,
+        int BoundaryCells,
+        int MinimumBoundary,
+        int MaximumPlayfield,
+        int FirstMeshTriangles,
+        int RenderWidth,
+        int RenderHeight,
+        int RenderOmitted,
+        string RenderSha);
 }

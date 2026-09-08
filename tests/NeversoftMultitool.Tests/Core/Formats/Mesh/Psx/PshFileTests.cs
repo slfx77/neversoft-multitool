@@ -1,3 +1,4 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
@@ -110,7 +111,7 @@ public class PshFileTests(TestPaths paths)
     [Fact]
     public void Parse_NegativeOnlyBoneIndex_ReturnsNull()
     {
-        var data = System.Text.Encoding.ASCII.GetBytes(
+        var data = Encoding.ASCII.GetBytes(
             "#define TESTPART_BAD -1\n" +
             "//   parent: Scene Root\n");
 
@@ -120,7 +121,7 @@ public class PshFileTests(TestPaths paths)
     [Fact]
     public void Parse_MixedNegativeAndZeroIndices_KeepsOnlyZero()
     {
-        var data = System.Text.Encoding.ASCII.GetBytes(
+        var data = Encoding.ASCII.GetBytes(
             "#define TESTPART_BAD -1\n" +
             "//   parent: Scene Root\n" +
             "#define TESTPART_ROOT 0\n" +

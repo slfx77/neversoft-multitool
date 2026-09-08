@@ -52,7 +52,7 @@ public sealed class N64VertexConversionTests
     {
         var n64 = N64ModelWriter.ComputeN64TextureUv((short)(texel * 32), (short)(texel * 32), size, size);
         var psx = PsxGeometryHelpers.ComputePsxTextureUv(
-            version: 0x04,
+            0x04,
             new PsxFace { IsTextured = true },
             texel,
             texel,
@@ -82,7 +82,7 @@ public sealed class N64VertexConversionTests
     [Fact]
     public void ComputeN64VertexColour_UnlitVertex_IsLinearized()
     {
-        var colour = N64ModelWriter.ComputeN64VertexColour(Vertex(70, 70, 70), hasNormals: false, rig: null);
+        var colour = N64ModelWriter.ComputeN64VertexColour(Vertex(70, 70, 70), false, null);
 
         Assert.Equal(0.061246f, colour.X, 5);
         Assert.Equal(colour.X, colour.Y, 6);
@@ -99,7 +99,7 @@ public sealed class N64VertexConversionTests
             new Vector3(105f / 255f, 105f / 255f, 105f / 255f),
             new Vector3(0f, -1f, 0f));
 
-        var colour = N64ModelWriter.ComputeN64VertexColour(Vertex(0, 0, 0), hasNormals: true, rig);
+        var colour = N64ModelWriter.ComputeN64VertexColour(Vertex(0, 0, 0), true, rig);
 
         Assert.Equal(0.061246f, colour.X, 5);
     }
@@ -113,9 +113,9 @@ public sealed class N64VertexConversionTests
     [Fact]
     public void ComputeN64VertexColour_EndpointsAreUnchanged()
     {
-        var black = N64ModelWriter.ComputeN64VertexColour(Vertex(0, 0, 0), hasNormals: false, rig: null);
-        var white = N64ModelWriter.ComputeN64VertexColour(Vertex(255, 255, 255), hasNormals: false, rig: null);
-        var litWithoutRig = N64ModelWriter.ComputeN64VertexColour(Vertex(0, 0, 0), hasNormals: true, rig: null);
+        var black = N64ModelWriter.ComputeN64VertexColour(Vertex(0, 0, 0), false, null);
+        var white = N64ModelWriter.ComputeN64VertexColour(Vertex(255, 255, 255), false, null);
+        var litWithoutRig = N64ModelWriter.ComputeN64VertexColour(Vertex(0, 0, 0), true, null);
 
         Assert.Equal(0f, black.X, 6);
         Assert.Equal(1f, white.X, 6);
@@ -133,7 +133,7 @@ public sealed class N64VertexConversionTests
     public void ComputeN64VertexColour_AlphaIsNeverTransformed(byte alpha)
     {
         var colour = N64ModelWriter.ComputeN64VertexColour(
-            Vertex(200, 100, 50, alpha), hasNormals: false, rig: null);
+            Vertex(200, 100, 50, alpha), false, null);
 
         Assert.Equal(alpha / 255f, colour.W, 6);
     }
@@ -141,7 +141,7 @@ public sealed class N64VertexConversionTests
     [Fact]
     public void ComputeN64Normal_ZeroNormal_FallsBackWithoutProducingNaN()
     {
-        var normal = N64ModelWriter.ComputeN64Normal(Vertex(0, 0, 0), hasNormals: true);
+        var normal = N64ModelWriter.ComputeN64Normal(Vertex(0, 0, 0), true);
 
         Assert.Equal(Vector3.UnitY, normal);
     }

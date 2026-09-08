@@ -21,7 +21,7 @@ public sealed class XenImgFileTests(TestPaths paths)
     {
         var data = BuildImage(
             XenImgFile.Project8Magic, 4, 4, format,
-            [SolidBlock(format, 0x07E0)], tiled: false);
+            [SolidBlock(format, 0x07E0)], false);
 
         var result = XenImgFile.Parse(data);
 
@@ -44,8 +44,8 @@ public sealed class XenImgFileTests(TestPaths paths)
         var data = BuildImage(magic, 4, 8, 1,
         [
             SolidBlock(1, 0xF800), // stored top: red
-            SolidBlock(1, 0x001F)  // stored bottom: blue
-        ], tiled: false);
+            SolidBlock(1, 0x001F) // stored bottom: blue
+        ], false);
 
         var result = XenImgFile.Parse(data);
 
@@ -63,10 +63,10 @@ public sealed class XenImgFileTests(TestPaths paths)
     {
         var data = BuildImage(
             XenImgFile.Project8Magic, 8, 8, 5,
-        [
-            SolidBlock(5, 0xF800), SolidBlock(5, 0x07E0),
-            SolidBlock(5, 0x001F), SolidBlock(5, 0xFFFF)
-        ], tiled: true);
+            [
+                SolidBlock(5, 0xF800), SolidBlock(5, 0x07E0),
+                SolidBlock(5, 0x001F), SolidBlock(5, 0xFFFF)
+            ], true);
 
         var result = XenImgFile.Parse(data);
 
@@ -83,7 +83,7 @@ public sealed class XenImgFileTests(TestPaths paths)
     {
         var plain = BuildImage(
             XenImgFile.Project8Magic, 4, 4, 1,
-            [SolidBlock(1, 0xF800)], tiled: false);
+            [SolidBlock(1, 0xF800)], false);
         var wrapped = RawDeflate(plain);
 
         Assert.NotEqual(XenImgFile.Project8Magic,
@@ -104,7 +104,7 @@ public sealed class XenImgFileTests(TestPaths paths)
     {
         var data = BuildImage(
             XenImgFile.Project8Magic, 4, 4, 1,
-            [SolidBlock(1, 0xF800)], tiled: false, mipLevels: 7);
+            [SolidBlock(1, 0xF800)], false, 7);
 
         Assert.True(XenImgFile.TryInspect(data, out var info, out var error), error);
         Assert.Equal(7, info.MipLevels);
@@ -120,7 +120,7 @@ public sealed class XenImgFileTests(TestPaths paths)
     {
         var data = BuildImage(
             XenImgFile.Project8Magic, 4, 4, 6,
-            [SolidDxnBlock(128, 128)], tiled: true);
+            [SolidDxnBlock(128, 128)], true);
 
         Assert.True(XenImgFile.TryInspect(data, out var info, out var error), error);
         Assert.True(info.IsDxn);
@@ -140,7 +140,7 @@ public sealed class XenImgFileTests(TestPaths paths)
     {
         var data = BuildImage(
             XenImgFile.Project8Magic, 4, 4, 1,
-            [SolidBlock(1, 0xF800)], tiled: false);
+            [SolidBlock(1, 0xF800)], false);
         if (deflated)
             data = RawDeflate(data);
 
@@ -166,7 +166,7 @@ public sealed class XenImgFileTests(TestPaths paths)
     {
         var data = BuildImage(
             XenImgFile.Project8Magic, 4, 4, 6,
-            [new byte[16]], tiled: true);
+            [new byte[16]], true);
         var file = Path.Combine(Path.GetTempPath(), $"nmt-xen-{Guid.NewGuid():N}.img.xen");
         try
         {
@@ -193,16 +193,16 @@ public sealed class XenImgFileTests(TestPaths paths)
             Directory.CreateDirectory(root);
             File.WriteAllBytes(input, BuildImage(
                 XenImgFile.Project8Magic, 4, 4, 5,
-                [SolidBlock(5, 0x07E0)], tiled: false));
+                [SolidBlock(5, 0x07E0)], false));
 
             Assert.Equal(0, XbxTexCommand.Execute(
-                input, output, verbose: false, TestContext.Current.CancellationToken));
+                input, output, false, TestContext.Current.CancellationToken));
             Assert.True(File.Exists(Path.Combine(output, "green.png")));
         }
         finally
         {
             if (Directory.Exists(root))
-                Directory.Delete(root, recursive: true);
+                Directory.Delete(root, true);
         }
     }
 
@@ -404,7 +404,7 @@ public sealed class XenImgFileTests(TestPaths paths)
     private static byte[] RawDeflate(byte[] data)
     {
         using var output = new MemoryStream();
-        using (var deflate = new DeflateStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
+        using (var deflate = new DeflateStream(output, CompressionLevel.SmallestSize, true))
             deflate.Write(data);
         return output.ToArray();
     }
@@ -433,7 +433,7 @@ public sealed class XenImgFileTests(TestPaths paths)
     private static int TiledOffset(int x, int y, int width, int bytesPerBlock)
     {
         var aw = Align(width, 32);
-        var log = (bytesPerBlock >> 2) + ((bytesPerBlock >> 1) >> (bytesPerBlock >> 2));
+        var log = (bytesPerBlock >> 2) + (bytesPerBlock >> 1 >> (bytesPerBlock >> 2));
         var macro = ((x >> 5) + (y >> 5) * (aw >> 5)) << (log + 7);
         var micro = ((x & 7) + ((y & 6) << 2)) << log;
         var offset = macro + (micro & ~15) * 2 + (micro & 15)

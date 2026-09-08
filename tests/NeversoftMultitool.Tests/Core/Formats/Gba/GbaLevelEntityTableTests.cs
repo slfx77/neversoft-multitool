@@ -50,7 +50,7 @@ public sealed class GbaLevelEntityTableTests(TestPaths paths)
         var rom = Rom();
         var tables = GbaLevelEntityTable.FindLevelRecordOffsets(rom)
             .Select(r => (Offset: GbaLevelEntityTable.TableOffset(rom, r),
-                Count: GbaLevelEntityTable.TryRead(rom, r)!.Count))
+                GbaLevelEntityTable.TryRead(rom, r)!.Count))
             .OrderBy(t => t.Offset)
             .ToList();
 

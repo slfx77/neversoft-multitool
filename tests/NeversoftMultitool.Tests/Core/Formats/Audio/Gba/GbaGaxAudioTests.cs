@@ -122,7 +122,8 @@ public sealed class GbaGaxAudioTests(TestPaths paths)
             [(bank0Samples, bank0Slots), (bank1Samples, bank1Slots)],
             banks.Select(bank => (bank.Samples.Count, bank.SlotCount)).ToArray());
         Assert.All(banks, bank => Assert.Equal(expectedEncoding, bank.Encoding));
-        Assert.All(banks, bank => Assert.Equal(bank.Samples.Count, bank.Samples.Select(s => s.Index).Distinct().Count()));
+        Assert.All(banks,
+            bank => Assert.Equal(bank.Samples.Count, bank.Samples.Select(s => s.Index).Distinct().Count()));
         Assert.All(banks, bank => Assert.All(bank.Samples, sample =>
         {
             Assert.InRange(sample.Index, 1, bank.SlotCount);

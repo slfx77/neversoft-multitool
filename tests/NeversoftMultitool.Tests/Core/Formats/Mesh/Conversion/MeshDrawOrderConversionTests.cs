@@ -20,7 +20,7 @@ public sealed class MeshDrawOrderConversionTests
     [Fact]
     public void DdmPlacedLevel_SplitsRankedDecalsIntoPassMeshes_WithoutDisplacement()
     {
-        var ddm = CreateDdmFile(baseDrawOrder: 0, decalDrawOrder: 5);
+        var ddm = CreateDdmFile(0, 5);
         var document = new ModelDocument { Name = "ddm_test", SourceKind = ModelSourceKind.DdmPlacedLevel };
         DdmGeometryWriter.PopulateDdmPlacedLevel(document, ddm, null, null, null, null);
 
@@ -53,7 +53,7 @@ public sealed class MeshDrawOrderConversionTests
     {
         // Flat objects (min half-extent < 1.5) used to get the unconditional
         // 0.1 lift even at rank 0 — they now ladder to pass 1 instead.
-        var ddm = CreateDdmFile(baseDrawOrder: 0, decalDrawOrder: 0, extentZ: 0.5f);
+        var ddm = CreateDdmFile(0, 0, 0.5f);
         var document = new ModelDocument { Name = "ddm_flat", SourceKind = ModelSourceKind.DdmPlacedLevel };
         DdmGeometryWriter.PopulateDdmPlacedLevel(document, ddm, null, null, null, null);
 
@@ -95,7 +95,7 @@ public sealed class MeshDrawOrderConversionTests
     [Fact]
     public void Psx_SemiTransparentFacesKeepTheirLift_AsPerFaceCentroidNodes()
     {
-        var file = CreatePsxFile(CreateQuad(4f, 0f, 3, semiTransparent: true));
+        var file = CreatePsxFile(CreateQuad(4f, 0f, 3, true));
         var document = new ModelDocument { Name = "psx_st", SourceKind = ModelSourceKind.Psx };
         PsxGeometryWriter.PopulatePsx(document, file, null);
 
@@ -128,9 +128,9 @@ public sealed class MeshDrawOrderConversionTests
         // anti-z-fighting mechanisms recreated the fight. The sheet must step
         // over the overlay: base 0.00, overlay 0.25, sheet 0.50.
         var file = CreatePsxFile(
-            CreateQuad(10f, 0f, 1),                        // opaque base
-            CreateQuad(4f, 0f, 2),                         // opaque overlay (rank 1)
-            CreateQuad(6f, 0f, 3, semiTransparent: true)); // sheet crossing the overlay
+            CreateQuad(10f, 0f, 1), // opaque base
+            CreateQuad(4f, 0f, 2), // opaque overlay (rank 1)
+            CreateQuad(6f, 0f, 3, true)); // sheet crossing the overlay
         var document = new ModelDocument { Name = "psx_stack", SourceKind = ModelSourceKind.Psx };
         PsxGeometryWriter.PopulatePsx(document, file, null);
 
@@ -162,7 +162,7 @@ public sealed class MeshDrawOrderConversionTests
         var file = CreatePsxFile(
             CreateQuad(20f, 0f, 1),
             CreateQuad(2f, 0f, 2),
-            CreateShiftedQuad(4f, 0f, 3, offsetX: 9f, semiTransparent: true));
+            CreateShiftedQuad(4f, 0f, 3, 9f, true));
         var document = new ModelDocument { Name = "psx_apart", SourceKind = ModelSourceKind.Psx };
         PsxGeometryWriter.PopulatePsx(document, file, null);
 
@@ -183,7 +183,7 @@ public sealed class MeshDrawOrderConversionTests
         // exporter composes any BlendOffset it finds into the node transform
         // and the Blender importer applies it again, either of which would
         // double the already-baked lift.
-        var file = CreatePsxFile(CreateQuad(4f, 0f, 3, semiTransparent: true));
+        var file = CreatePsxFile(CreateQuad(4f, 0f, 3, true));
         var document = new ModelDocument { Name = "psx_lift_meta", SourceKind = ModelSourceKind.Psx };
         PsxGeometryWriter.PopulatePsx(document, file, null);
 
@@ -216,7 +216,7 @@ public sealed class MeshDrawOrderConversionTests
     public void ToDictionary_SerializesGenericDrawOrderKind()
     {
         var dictionary = BlendPackageManifest.ToDictionary(
-            new MeshDrawOrderMetadata(1, 1, 7, 0f, 0.25f, 0f));
+            new MeshDrawOrderMetadata(1, 1, 7, 0f, 0.25f));
 
         Assert.Equal("draw_order", dictionary["kind"]);
         Assert.Equal(1, dictionary["drawIndex"]);

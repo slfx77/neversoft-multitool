@@ -8,10 +8,9 @@ public sealed class XbxSceneMaterialReaderTests
     [Fact]
     public void ReadMaterial_NegativeVcWibbleSequenceCount_IsRejected()
     {
-        using var reader = CreateVcWibbleMaterialReader(sequenceCount: -1);
+        using var reader = CreateVcWibbleMaterialReader(-1);
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => XbxSceneMaterialReader.ReadMaterial(reader));
+        var exception = Assert.Throws<InvalidDataException>(() => XbxSceneMaterialReader.ReadMaterial(reader));
 
         Assert.Equal(
             "Xbox material VC-wibble sequence count -1 is invalid",
@@ -21,7 +20,7 @@ public sealed class XbxSceneMaterialReaderTests
     [Fact]
     public void ReadMaterial_ZeroVcWibbleSequences_RemainsValid()
     {
-        using var reader = CreateVcWibbleMaterialReader(sequenceCount: 0);
+        using var reader = CreateVcWibbleMaterialReader(0);
 
         var material = XbxSceneMaterialReader.ReadMaterial(reader);
 
@@ -35,8 +34,7 @@ public sealed class XbxSceneMaterialReaderTests
     {
         using var reader = CreateMaterialReader(passCount);
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => XbxSceneMaterialReader.ReadMaterial(reader));
+        var exception = Assert.Throws<InvalidDataException>(() => XbxSceneMaterialReader.ReadMaterial(reader));
 
         Assert.Equal(
             $"Xbox material pass count {passCount} is outside 0..4",
@@ -61,13 +59,13 @@ public sealed class XbxSceneMaterialReaderTests
         BinaryPrimitives.WriteUInt32LittleEndian(
             data.AsSpan(36), XbxMaterialFlags.VcWibble); // first-pass flags
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(81), sequenceCount);
-        return new BinaryReader(new MemoryStream(data, writable: false));
+        return new BinaryReader(new MemoryStream(data, false));
     }
 
     private static BinaryReader CreateMaterialReader(int passCount)
     {
         var data = new byte[32];
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8), passCount);
-        return new BinaryReader(new MemoryStream(data, writable: false));
+        return new BinaryReader(new MemoryStream(data, false));
     }
 }

@@ -7,60 +7,42 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     Rebuilds the rider texture page of the three <c>S3D</c> version-11 carts —
 ///     THUG, THUG2 and American Sk8land — from the ROM, the way each cartridge
 ///     composites it into IWRAM at load.
-///
-///     <para><b>The mechanism is THPS4's</b> (<see cref="GbaThps4RiderTexturePage" />):
-///     the same skip-zero page writer, whose eight-group instruction shape occurs
-///     exactly once in each of these carts and never in THPS2, THPS3 or Downhill
-///     Jam. Its live copy is inlined into an <i>apply</i> routine (THUG
-///     <c>0x08024F7C</c>, THUG2 <c>0x08033D3C</c>, Sk8land <c>0x0802E2CC</c>) that
-///     allocates 4,096 bytes, decompresses a part's art through the cart's own
-///     dispatcher, and stores <c>src + base - 1</c> for every non-zero source byte;
-///     a standalone twin of the writer next to it is dead code nothing reaches.
-///     The <i>compose</i> caller walks a job of 12-byte entries <c>{u32 partId, u32
-///     art, u32 palette}</c> and takes each part's base from an explicit
-///     <b>base table</b> that is the 160-seeded prefix sum of a <b>size table</b> —
-///     precomputed where THPS4 sums at run time — and the palette routine copies
-///     <c>size[part]</c> BGR555 words from <c>palette + 2</c>. Every reachable
-///     art stream is a BIOS RLE stream expanding to exactly one page.</para>
-///
-///     <para><b>The outfit grammar</b>: a slot table of pointers to option
-///     arrays of 32-byte records <c>{parts*, decals*, flags, 0xFFFFFFFF, ...}</c>
-///     that end on a record whose fourth word is <c>0xFFFFFFFE</c>; part lists
-///     end on part id 10. The pro roster resolves pro <i>k</i> to one option of
-///     the pro slot plus deck entry <i>k</i> (part 5) appended last, so
-///     <see cref="TryBuildRider" /> takes a pro index. Each cart's tables are
-///     named by a <see cref="CartProfile" /> selected on the cartridge's game code
-///     and accepted only when its bases really are the prefix sums of its sizes
-///     and its slot table is all ROM pointers. Decal lists exist in THUG2 and
-///     Sk8land but their fixed-add rule has not been read out, so decals are not
-///     painted here.</para>
+///     <para>
+///         <b>The mechanism is THPS4's</b> (<see cref="GbaThps4RiderTexturePage" />):
+///         the same skip-zero page writer, whose eight-group instruction shape occurs
+///         exactly once in each of these carts and never in THPS2, THPS3 or Downhill
+///         Jam. Its live copy is inlined into an <i>apply</i> routine (THUG
+///         <c>0x08024F7C</c>, THUG2 <c>0x08033D3C</c>, Sk8land <c>0x0802E2CC</c>) that
+///         allocates 4,096 bytes, decompresses a part's art through the cart's own
+///         dispatcher, and stores <c>src + base - 1</c> for every non-zero source byte;
+///         a standalone twin of the writer next to it is dead code nothing reaches.
+///         The <i>compose</i> caller walks a job of 12-byte entries
+///         <c>
+///             {u32 partId, u32
+///             art, u32 palette}
+///         </c>
+///         and takes each part's base from an explicit
+///         <b>base table</b> that is the 160-seeded prefix sum of a <b>size table</b> —
+///         precomputed where THPS4 sums at run time — and the palette routine copies
+///         <c>size[part]</c> BGR555 words from <c>palette + 2</c>. Every reachable
+///         art stream is a BIOS RLE stream expanding to exactly one page.
+///     </para>
+///     <para>
+///         <b>The outfit grammar</b>: a slot table of pointers to option
+///         arrays of 32-byte records <c>{parts*, decals*, flags, 0xFFFFFFFF, ...}</c>
+///         that end on a record whose fourth word is <c>0xFFFFFFFE</c>; part lists
+///         end on part id 10. The pro roster resolves pro <i>k</i> to one option of
+///         the pro slot plus deck entry <i>k</i> (part 5) appended last, so
+///         <see cref="TryBuildRider" /> takes a pro index. Each cart's tables are
+///         named by a <see cref="CartProfile" /> selected on the cartridge's game code
+///         and accepted only when its bases really are the prefix sums of its sizes
+///         and its slot table is all ROM pointers. Decal lists exist in THUG2 and
+///         Sk8land but their fixed-add rule has not been read out, so decals are not
+///         painted here.
+///     </para>
 /// </summary>
 public static class GbaS3dRiderTexturePage
 {
-    /// <summary>Where one cartridge keeps its page tables.</summary>
-    /// <param name="GameCode">The four-character code at ROM <c>0xAC</c>.</param>
-    /// <param name="SizeTable">Six u32 palette sizes, parts 0-5.</param>
-    /// <param name="BaseTable">Ten u32 palette bases; the first six are the prefix sums.</param>
-    /// <param name="SlotTable">Pointers to the option arrays.</param>
-    /// <param name="SlotCount">How many slot pointers.</param>
-    /// <param name="ProSlot">The slot whose options are the pro skaters' outfits.</param>
-    /// <param name="DeckTable">Part-5 entries, one per pro, in list grammar.</param>
-    /// <param name="DeckCount">How many deck entries are pros'.</param>
-    public sealed record CartProfile(
-        string GameCode, int SizeTable, int BaseTable, int SlotTable, int SlotCount,
-        int ProSlot, int DeckTable, int DeckCount);
-
-    public static readonly CartProfile Thug =
-        new("BTOE", 0x0805D1C4, 0x0805D1EC, 0x0805F368, 10, 9, 0x0805F390, 28);
-
-    public static readonly CartProfile Thug2 =
-        new("B2TE", 0x08072BF4, 0x08072C1C, 0x08073DE8, 9, 8, 0x08073E0C, 10);
-
-    public static readonly CartProfile Sk8land =
-        new("BH9E", 0x0806AF3C, 0x0806AF64, 0x0806D674, 10, 9, 0x0806D69C, 8);
-
-    public static readonly IReadOnlyList<CartProfile> Profiles = [Thug, Thug2, Sk8land];
-
     /// <summary>The OBJ palette entry part 0's first colour lands on.</summary>
     public const int PaletteSeed = 160;
 
@@ -79,12 +61,16 @@ public static class GbaS3dRiderTexturePage
     private const int MaxListLength = 40;
     private const int MaxOptions = 128;
 
-    /// <summary>One list entry: the part it paints and where its art and colours are.</summary>
-    public readonly record struct PartEntry(int PartId, uint Art, uint Palette);
+    public static readonly CartProfile Thug =
+        new("BTOE", 0x0805D1C4, 0x0805D1EC, 0x0805F368, 10, 9, 0x0805F390, 28);
 
-    /// <summary>One option of one slot.</summary>
-    public readonly record struct OutfitOption(
-        int Slot, int Index, IReadOnlyList<PartEntry> Parts, IReadOnlyList<PartEntry> Decals);
+    public static readonly CartProfile Thug2 =
+        new("B2TE", 0x08072BF4, 0x08072C1C, 0x08073DE8, 9, 8, 0x08073E0C, 10);
+
+    public static readonly CartProfile Sk8land =
+        new("BH9E", 0x0806AF3C, 0x0806AF64, 0x0806D674, 10, 9, 0x0806D69C, 8);
+
+    public static readonly IReadOnlyList<CartProfile> Profiles = [Thug, Thug2, Sk8land];
 
     /// <summary>
     ///     The profile this ROM is, or null: the game code must match and the
@@ -160,7 +146,7 @@ public static class GbaS3dRiderTexturePage
             return 0;
         var count = 0;
         while (count < MaxOptions && array + (count + 1) * OptionRecordBytes <= rom.Length
-               && ReadU32(rom, array + count * OptionRecordBytes + 12) != ArrayEndWord3)
+                                  && ReadU32(rom, array + count * OptionRecordBytes + 12) != ArrayEndWord3)
             count++;
         return count;
     }
@@ -307,9 +293,42 @@ public static class GbaS3dRiderTexturePage
         return colours;
     }
 
-    private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint value) =>
-        value >= RomBase && value - RomBase + 4 <= (uint)rom.Length;
+    private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint value)
+    {
+        return value >= RomBase && value - RomBase + 4 <= (uint)rom.Length;
+    }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
+
+    /// <summary>Where one cartridge keeps its page tables.</summary>
+    /// <param name="GameCode">The four-character code at ROM <c>0xAC</c>.</param>
+    /// <param name="SizeTable">Six u32 palette sizes, parts 0-5.</param>
+    /// <param name="BaseTable">Ten u32 palette bases; the first six are the prefix sums.</param>
+    /// <param name="SlotTable">Pointers to the option arrays.</param>
+    /// <param name="SlotCount">How many slot pointers.</param>
+    /// <param name="ProSlot">The slot whose options are the pro skaters' outfits.</param>
+    /// <param name="DeckTable">Part-5 entries, one per pro, in list grammar.</param>
+    /// <param name="DeckCount">How many deck entries are pros'.</param>
+    public sealed record CartProfile(
+        string GameCode,
+        int SizeTable,
+        int BaseTable,
+        int SlotTable,
+        int SlotCount,
+        int ProSlot,
+        int DeckTable,
+        int DeckCount);
+
+    /// <summary>One list entry: the part it paints and where its art and colours are.</summary>
+    public readonly record struct PartEntry(int PartId, uint Art, uint Palette);
+
+    /// <summary>One option of one slot.</summary>
+    public readonly record struct OutfitOption(
+        int Slot,
+        int Index,
+        IReadOnlyList<PartEntry> Parts,
+        IReadOnlyList<PartEntry> Decals);
 }

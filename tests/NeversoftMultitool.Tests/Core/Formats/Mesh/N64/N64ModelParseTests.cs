@@ -97,7 +97,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         Assert.NotNull(glb);
         Assert.Equal(animatedDocument.TriangleCount, triangles);
         AssertKhronosClean(glb);
-        using var stream = new MemoryStream(glb, writable: false);
+        using var stream = new MemoryStream(glb, false);
         var model = ModelRoot.ReadGLB(stream);
         Assert.Single(model.LogicalAnimations);
         Assert.NotEmpty(model.LogicalSkins);
@@ -238,7 +238,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         var (glb, triangles) = ModelExportService.BuildGlbBytes(animatedDocument);
         Assert.NotNull(glb);
         Assert.Equal(570, triangles);
-        using var stream = new MemoryStream(glb, writable: false);
+        using var stream = new MemoryStream(glb, false);
         var model = ModelRoot.ReadGLB(stream);
         Assert.Single(model.LogicalAnimations);
         Assert.NotEmpty(model.LogicalSkins);
@@ -347,7 +347,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         Assert.NotNull(glb);
         Assert.Equal(animatedDocument.TriangleCount, triangles);
         AssertKhronosClean(glb);
-        using var stream = new MemoryStream(glb, writable: false);
+        using var stream = new MemoryStream(glb, false);
         var model = ModelRoot.ReadGLB(stream);
         Assert.Single(model.LogicalAnimations);
         Assert.NotEmpty(model.LogicalSkins);
@@ -481,7 +481,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         Assert.NotNull(glb);
         Assert.Equal(animatedDocument.TriangleCount, triangles);
         AssertKhronosClean(glb);
-        using var stream = new MemoryStream(glb, writable: false);
+        using var stream = new MemoryStream(glb, false);
         var model = ModelRoot.ReadGLB(stream);
         Assert.Single(model.LogicalAnimations);
         Assert.NotEmpty(model.LogicalSkins);
@@ -619,14 +619,18 @@ public sealed class N64ModelParseTests(TestPaths paths)
             MakeFirstClipOwnOneByte(archiveSource.ReadBytes()));
 
         var parser = new MeshModelParser();
-        ModelDocument Parse(IReadOnlyList<int>? animationIndices) => parser.Parse(new MeshImportRequest
+
+        ModelDocument Parse(IReadOnlyList<int>? animationIndices)
         {
-            Source = corruptSource,
-            FileName = entry.Name,
-            OutputStem = "models_225",
-            SourceKind = ModelSourceKind.N64Model,
-            N64AnimationIndices = animationIndices
-        });
+            return parser.Parse(new MeshImportRequest
+            {
+                Source = corruptSource,
+                FileName = entry.Name,
+                OutputStem = "models_225",
+                SourceKind = ModelSourceKind.N64Model,
+                N64AnimationIndices = animationIndices
+            });
+        }
 
         var staticDocument = Parse(null);
         var rejectedDocument = Parse([0]);
@@ -791,15 +795,28 @@ public sealed class N64ModelParseTests(TestPaths paths)
         public override string DisplayName => inner.DisplayName;
         public override string EntryName => inner.EntryName;
         public override string? FileSystemPath => inner.FileSystemPath;
-        public override byte[] ReadBytes() => bytes;
-        public override bool CompanionExists(string nameWithExtension) =>
-            inner.CompanionExists(nameWithExtension);
-        public override byte[]? TryReadCompanion(string nameWithExtension) =>
-            inner.TryReadCompanion(nameWithExtension);
+
+        public override byte[] ReadBytes()
+        {
+            return bytes;
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return inner.CompanionExists(nameWithExtension);
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return inner.TryReadCompanion(nameWithExtension);
+        }
+
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) =>
-            inner.TryReadCompanion(stem, extensions, subdirs);
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return inner.TryReadCompanion(stem, extensions, subdirs);
+        }
     }
 }

@@ -2,14 +2,16 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mobile;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 public sealed class ThugSpriteCorpusTests(TestPaths paths)
 {
     private static readonly int[] ExpectedTicks =
-        [2, 2, 6, 3, 3, 2, 4, 4, 6, 4, 4, 4, 4, 17, 4, 4, 4, 10, 10, 14, 4, 4, 4, 16, 2, 2, 2, 2, 2, 3, 3, 3, 2, 4, 4, 10, 10, 9, 9, 9, 17, 9];
+    [
+        2, 2, 6, 3, 3, 2, 4, 4, 6, 4, 4, 4, 4, 17, 4, 4, 4, 10, 10, 14, 4, 4, 4, 16, 2, 2, 2, 2, 2, 3, 3, 3, 2, 4, 4,
+        10, 10, 9, 9, 9, 17, 9
+    ];
 
     [CorpusFact]
     public void AllSixScreenPackages_MatchIndependentSpriteAndAnimationReference()
@@ -23,7 +25,8 @@ public sealed class ThugSpriteCorpusTests(TestPaths paths)
             Assert.Equal(85, file.Sprites.Count);
             Assert.Equal(83, file.Sprites.Count(sprite => sprite.Width > 0));
             Assert.Equal(56, file.Sprites.Count(sprite => sprite.PackedOffset != null));
-            Assert.Equal(25_011, file.Sprites.Where(sprite => sprite.PackedOffset != null).Sum(sprite => sprite.Width * sprite.Height));
+            Assert.Equal(25_011,
+                file.Sprites.Where(sprite => sprite.PackedOffset != null).Sum(sprite => sprite.Width * sprite.Height));
             Assert.Equal(42, file.AnimationOffsets.Count);
             using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (var sprite in file.Sprites) digest.AppendData(sprite.Pixels);
@@ -49,8 +52,10 @@ public sealed class ThugSpriteCorpusTests(TestPaths paths)
                 Assert.NotNull(animation.CycleStartFrame);
                 var canvas = ThugSpriteRenderer.GetCanvas(file, animation);
                 foreach (var frame in animation.Frames)
-                    Assert.Equal(canvas.Width * canvas.Height * 4, ThugSpriteRenderer.RenderFrame(file, frame, canvas).Length);
+                    Assert.Equal(canvas.Width * canvas.Height * 4,
+                        ThugSpriteRenderer.RenderFrame(file, frame, canvas).Length);
             }
+
             AssertAnimationPixels(file, 8, new ThugAnimationCanvas(-13, -27, 21, 28), isLevelPack
                 ? "71b2d40aaeb16f2f572dc5b5f3cb4b1546c1fe01e158b6258f238f8b5d9cad68"
                 : "b9ff9b3b59465a80c6b60f18ebef947de736571932e5798520cbede3307e21ad");
@@ -68,7 +73,8 @@ public sealed class ThugSpriteCorpusTests(TestPaths paths)
         }
     }
 
-    private static void AssertAnimationPixels(ThugSpriteFile file, int index, ThugAnimationCanvas expectedCanvas, string expectedHash)
+    private static void AssertAnimationPixels(ThugSpriteFile file, int index, ThugAnimationCanvas expectedCanvas,
+        string expectedHash)
     {
         var animation = file.TraceAnimation(index);
         var canvas = ThugSpriteRenderer.GetCanvas(file, animation);
@@ -86,7 +92,8 @@ public sealed class ThugSpriteCorpusTests(TestPaths paths)
         return catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("platform").GetString() == "J2ME")
-            .SelectMany(item => Directory.GetFiles(Path.Combine(root, item.GetProperty("outputPath").GetString()!), "anim.anm", SearchOption.AllDirectories))
+            .SelectMany(item => Directory.GetFiles(Path.Combine(root, item.GetProperty("outputPath").GetString()!),
+                "anim.anm", SearchOption.AllDirectories))
             .ToArray();
     }
 }

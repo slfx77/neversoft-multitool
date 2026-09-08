@@ -19,9 +19,12 @@ public sealed class GltfAuthoredNormalTests
         mesh.Primitives.Add(new ModelPrimitive
         {
             Name = "two_faces", MaterialIndex = 0,
-            Vertices = [Vertex(Vector3.Zero, Vector3.UnitZ), Vertex(Vector3.UnitX, Vector3.UnitZ),
+            Vertices =
+            [
+                Vertex(Vector3.Zero, Vector3.UnitZ), Vertex(Vector3.UnitX, Vector3.UnitZ),
                 Vertex(Vector3.UnitY, Vector3.UnitZ), Vertex(Vector3.Zero, Vector3.UnitX),
-                Vertex(Vector3.UnitY, Vector3.UnitX), Vertex(Vector3.UnitZ, Vector3.UnitX)],
+                Vertex(Vector3.UnitY, Vector3.UnitX), Vertex(Vector3.UnitZ, Vector3.UnitX)
+            ],
             Indices = [0, 1, 2, 3, 4, 5]
         });
         ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh);
@@ -42,6 +45,7 @@ public sealed class GltfAuthoredNormalTests
                 Assert.Equal(2, result.Triangles);
                 bytes = Assert.IsType<byte[]>(result.GlbBytes);
             }
+
             using var stream = new MemoryStream(bytes);
             var glb = ModelRoot.ReadGLB(stream);
             var primitive = Assert.Single(Assert.Single(glb.LogicalMeshes).Primitives);
@@ -61,8 +65,14 @@ public sealed class GltfAuthoredNormalTests
                 Assert.All(originNormals, normal => Assert.True(Vector3.Distance(normal, smooth) < 1e-6));
             }
         }
-        finally { if (Directory.Exists(output)) Directory.Delete(output, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(output)) Directory.Delete(output, true);
+        }
     }
 
-    private static ModelVertex Vertex(Vector3 position, Vector3 normal) => new(position, normal, Vector4.One, Vector2.Zero);
+    private static ModelVertex Vertex(Vector3 position, Vector3 normal)
+    {
+        return new ModelVertex(position, normal, Vector4.One, Vector2.Zero);
+    }
 }

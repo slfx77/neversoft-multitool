@@ -54,6 +54,7 @@ internal static class Thps4Ps2CollisionPackage
             if (value > 0x7F)
                 throw Invalid("entry name must be literal ASCII");
         }
+
         var actual = NormalizeEntryPath(Encoding.ASCII.GetString(nameBytes[..terminator]));
         if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
             throw Invalid("entry name does not match the manifest-selected collision owner");
@@ -80,12 +81,14 @@ internal static class Thps4Ps2CollisionPackage
         var normalized = path.Replace('\\', '/');
         var parts = normalized.Split('/');
         if (parts.Length != 3 || !parts[0].Equals("Levels", StringComparison.OrdinalIgnoreCase)
-            || parts[1].Length == 0
-            || !parts[1].All(static character => char.IsAsciiLetterOrDigit(character) || character == '_')
-            || !parts[2].Equals(parts[1] + ".col.ps2", StringComparison.OrdinalIgnoreCase))
+                              || parts[1].Length == 0
+                              || !parts[1].All(static character =>
+                                  char.IsAsciiLetterOrDigit(character) || character == '_')
+                              || !parts[2].Equals(parts[1] + ".col.ps2", StringComparison.OrdinalIgnoreCase))
         {
             throw Invalid("entry path must be literal Levels/owner/owner.col.ps2");
         }
+
         return normalized;
     }
 
@@ -126,6 +129,7 @@ internal static class Thps4Ps2CollisionPackage
                 flags = input[inputPosition++];
                 flagsRemaining = 8;
             }
+
             var literal = (flags & 1) != 0;
             flags >>= 1;
             flagsRemaining--;
@@ -139,6 +143,7 @@ internal static class Thps4Ps2CollisionPackage
                     output[outputPosition] = value;
                     ring[writePosition] = value;
                 }
+
                 outputPosition++;
                 writePosition = (writePosition + 1) & (RingSize - 1);
                 continue;
@@ -163,6 +168,7 @@ internal static class Thps4Ps2CollisionPackage
                     output[outputPosition] = value;
                     ring[writePosition] = value;
                 }
+
                 outputPosition++;
                 writePosition = (writePosition + 1) & (RingSize - 1);
             }
@@ -177,6 +183,8 @@ internal static class Thps4Ps2CollisionPackage
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    private static InvalidDataException Invalid(string reason) =>
-        new($"THPS4 PS2 collision PRE: {reason}.");
+    private static InvalidDataException Invalid(string reason)
+    {
+        return new InvalidDataException($"THPS4 PS2 collision PRE: {reason}.");
+    }
 }

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
@@ -8,13 +9,11 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 
 /// <summary>
 ///     Pins the Vicarious Visions DS geometry format and the GX display-list decode.
-///
 ///     The format has no magic and its files have no recoverable names, so detection
 ///     rests on structure: the declared display-list span must parse as GX commands
 ///     and consume EXACTLY. That is a strong statement — commands are packed four to
 ///     a word with their parameters following, so a single wrong parameter width
 ///     desynchronises the stream within a few words.
-///
 ///     The corpus test adds a second, independent check the decoder cannot fake: the
 ///     header declares the model's own bounding box, and a decode with the wrong
 ///     vertex format, fixed-point scale or matrix convention will not reproduce it.
@@ -38,7 +37,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
         // That reads oddly, and it is the only formula exact across the corpus: the
         // count-derived 84 + joints*12 + subObjects*4 is 93% right because joint
         // records are not a fixed 12 bytes in every file.
-        var file = BuildGeometry(prologueBytes: 8, subObjectOffsets: [], displayList: [0x00000000u]);
+        var file = BuildGeometry(8, [], [0x00000000u]);
         Assert.True(NdsGeometryFile.TryParse(file, out var parsed));
         Assert.Equal(84 + 8, parsed!.DisplayListStart);
     }
@@ -46,7 +45,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
     [Fact]
     public void TryParse_EndsTheListAtTheFirstSubObjectOffset()
     {
-        var file = BuildGeometry(prologueBytes: 12, subObjectOffsets: [96 + 8], displayList: [0u, 0u]);
+        var file = BuildGeometry(12, [96 + 8], [0u, 0u]);
         Assert.True(NdsGeometryFile.TryParse(file, out var parsed));
         Assert.Equal(96, parsed!.DisplayListStart);
         Assert.Equal(104, parsed.DisplayListEnd);
@@ -107,10 +106,10 @@ public sealed class NdsGeometryTests(TestPaths paths)
     [Fact]
     public void Quads_BecomeTwoTrianglesAndTrianglesStandAlone()
     {
-        Assert.Equal(3, RunPrimitive(mode: 0, vertices: 3).Indices.Count);
-        Assert.Equal(6, RunPrimitive(mode: 1, vertices: 4).Indices.Count);
-        Assert.Equal(9, RunPrimitive(mode: 2, vertices: 5).Indices.Count);  // strip: n-2 triangles
-        Assert.Equal(12, RunPrimitive(mode: 3, vertices: 6).Indices.Count); // quad strip: 2 quads
+        Assert.Equal(3, RunPrimitive(0, 3).Indices.Count);
+        Assert.Equal(6, RunPrimitive(1, 4).Indices.Count);
+        Assert.Equal(9, RunPrimitive(2, 5).Indices.Count); // strip: n-2 triangles
+        Assert.Equal(12, RunPrimitive(3, 6).Indices.Count); // quad strip: 2 quads
     }
 
     [Fact]
@@ -142,7 +141,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
     {
         // 0x4db30000: 64x64 Palette16 with S and T repeat, VRAM address still zero
         // because the runtime patches it in.
-        var key = new NdsMaterialKey(0x4DB30000u, 0u, 0u, TextureIndex: 3);
+        var key = new NdsMaterialKey(0x4DB30000u, 0u, 0u, 3);
         Assert.Equal(64, key.TextureWidth);
         Assert.Equal(64, key.TextureHeight);
         Assert.Equal(NdsTextureFormat.Palette16, key.TextureFormat);
@@ -417,7 +416,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
     {
         // A record is {u32 scratch, u32 textureIndex, u32 count, i32 rel[count]},
         // and every rel is RECORD-relative, pointing back into the list.
-        var file = BuildTexturedGeometry(textureIndex: 7);
+        var file = BuildTexturedGeometry(7);
         Assert.True(NdsGeometryFile.TryParse(file, out var parsed));
 
         var subObject = Assert.Single(parsed!.SubObjects);
@@ -431,7 +430,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
     {
         // TEXIMAGE_PARAM's VRAM address is blank on disk, so the texture is named
         // only by whichever sub-object lists that word as a patch site.
-        var file = BuildTexturedGeometry(textureIndex: 7);
+        var file = BuildTexturedGeometry(7);
         Assert.True(NdsGeometryFile.TryParse(file, out var parsed));
 
         var group = Assert.Single(NdsGxInterpreter.Run(file, parsed!));
@@ -456,7 +455,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
     {
         // The true bank always satisfies the size/format constraints, so it is always
         // a candidate; a single survivor is therefore the answer rather than a guess.
-        var groups = TexturedGroups(index: 2, param: 0x4DB30000u);
+        var groups = TexturedGroups(2, 0x4DB30000u);
         var right = Bank(0x4DB30000u, 0x4DB30000u, 0x4DB30000u);
         var wrongSize = Bank(0x4DB30000u, 0x4DB30000u, 0x4D230000u);
         var tooSmall = Bank(0x4DB30000u, 0x4DB30000u);
@@ -469,7 +468,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
     {
         // Candidate banks never agree on the actual texel blob, so binding one of
         // several would put a plausible wrong image on the model.
-        var groups = TexturedGroups(index: 0, param: 0x4DB30000u);
+        var groups = TexturedGroups(0, 0x4DB30000u);
         Assert.Null(NdsTextureBankResolver.Resolve(
             groups, [Bank(0x4DB30000u), Bank(0x4DB30000u)]));
     }
@@ -479,7 +478,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
     {
         // Banks set bit 29 on 99-197 records per cart and no model site ever does,
         // so comparing it rejects the true bank for about a sixth of all models.
-        var groups = TexturedGroups(index: 0, param: 0x4DB30000u);
+        var groups = TexturedGroups(0, 0x4DB30000u);
         var keyed = Bank(0x4DB30000u | (1u << 29));
         Assert.Same(keyed, NdsTextureBankResolver.Resolve(groups, [keyed]));
     }
@@ -553,13 +552,16 @@ public sealed class NdsGeometryTests(TestPaths paths)
         {
             if (entry.Name.EndsWith(".texture.bin", StringComparison.Ordinal)
                 && uint.TryParse(entry.Name.AsSpan(0, 8),
-                    System.Globalization.NumberStyles.HexNumber, null, out var id))
+                    NumberStyles.HexNumber, null, out var id))
             {
                 texels[id] = entry.Size;
             }
         }
 
-        long? Length(uint id) => texels.TryGetValue(id, out var size) ? size : null;
+        long? Length(uint id)
+        {
+            return texels.TryGetValue(id, out var size) ? size : null;
+        }
 
         var banks = new List<IReadOnlyList<NdsTextureEntry>>();
         foreach (var entry in gob.Entries)
@@ -600,8 +602,11 @@ public sealed class NdsGeometryTests(TestPaths paths)
 
     private static NdsTextureEntry[] Bank(params uint[] parameters)
     {
-        return [.. parameters.Select((p, i) => new NdsTextureEntry(
-            (uint)(0x1000 + i), 2048, p, NdsTextureFormat.Palette16, 64, 64, false, []))];
+        return
+        [
+            .. parameters.Select((p, i) => new NdsTextureEntry(
+                (uint)(0x1000 + i), 2048, p, NdsTextureFormat.Palette16, 64, 64, false, []))
+        ];
     }
 
     /// <summary>A one-sub-object model: TEXIMAGE_PARAM, a triangle, and a record naming both.</summary>
@@ -677,7 +682,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
         var end = start + displayList.Length * 4;
         var file = new byte[end + 4];
 
-        BinaryPrimitives.WriteUInt32LittleEndian(file, 4);            // version
+        BinaryPrimitives.WriteUInt32LittleEndian(file, 4); // version
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(60), 84); // w15, constant
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(64), (uint)subObjectOffsets.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(68), (uint)(start - subObjectOffsets.Length * 4));

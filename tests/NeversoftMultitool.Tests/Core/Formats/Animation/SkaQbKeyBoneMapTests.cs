@@ -11,8 +11,10 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
 {
     private const string ThawGcBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const string Thug2Ps2Build =
         "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
+
     private static readonly int[] LegacySkippedSourceBones = [15, 16, 27, 28];
 
     [Fact]
@@ -60,8 +62,7 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
         var source = BuildSkeleton([0x100u, 0x101u, 0x102u]);
         var target = BuildSkeleton([0x900u, 0x101u, 0x102u]);
 
-        var error = Assert.Throws<InvalidDataException>(
-            () => SkaQbKeyBoneMap.Create(source, target));
+        var error = Assert.Throws<InvalidDataException>(() => SkaQbKeyBoneMap.Create(source, target));
 
         Assert.Contains("root QbKey 0x00000100", error.Message);
     }
@@ -72,10 +73,10 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
         var valid = BuildSkeleton([0x100u, 0x101u]);
         var duplicate = BuildSkeleton([0x100u, 0x100u]);
 
-        Assert.Contains("duplicate QbKey", Assert.Throws<InvalidDataException>(
-            () => SkaQbKeyBoneMap.Create(duplicate, valid)).Message);
-        Assert.Contains("duplicate QbKey", Assert.Throws<InvalidDataException>(
-            () => SkaQbKeyBoneMap.Create(valid, duplicate)).Message);
+        Assert.Contains("duplicate QbKey",
+            Assert.Throws<InvalidDataException>(() => SkaQbKeyBoneMap.Create(duplicate, valid)).Message);
+        Assert.Contains("duplicate QbKey",
+            Assert.Throws<InvalidDataException>(() => SkaQbKeyBoneMap.Create(valid, duplicate)).Message);
     }
 
     [Fact]
@@ -84,8 +85,7 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
         var malformed = BuildSkeleton([0x100u, 0x101u], [1, 0]);
         var target = BuildSkeleton([0x100u, 0x101u]);
 
-        var error = Assert.Throws<InvalidDataException>(
-            () => SkaQbKeyBoneMap.Create(malformed, target));
+        var error = Assert.Throws<InvalidDataException>(() => SkaQbKeyBoneMap.Create(malformed, target));
 
         Assert.Contains("cycle", error.Message);
     }
@@ -96,8 +96,7 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
         var source = BuildSkeleton([0x100u, 0x101u], [-1, 0]);
         var target = BuildSkeleton([0x100u, 0x900u, 0x101u], [-1, 0, 1]);
 
-        var error = Assert.Throws<InvalidDataException>(
-            () => SkaQbKeyBoneMap.Create(source, target));
+        var error = Assert.Throws<InvalidDataException>(() => SkaQbKeyBoneMap.Create(source, target));
 
         Assert.Contains("changes parent edge", error.Message);
         Assert.Contains("0x00000101", error.Message);
@@ -109,8 +108,7 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
         var source = BuildSkeleton([0x100u, 0x900u, 0x101u], [-1, 0, 1]);
         var target = BuildSkeleton([0x100u, 0x101u], [-1, 0]);
 
-        var error = Assert.Throws<InvalidDataException>(
-            () => SkaQbKeyBoneMap.Create(source, target));
+        var error = Assert.Throws<InvalidDataException>(() => SkaQbKeyBoneMap.Create(source, target));
 
         Assert.Contains("unmapped source parent", error.Message);
         Assert.Contains("0x00000900", error.Message);
@@ -327,8 +325,10 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
         }
     }
 
-    private string CorpusPath(string build, params string[] parts) =>
-        Path.Combine([paths.SampleBuildsDir!, build, .. parts]);
+    private string CorpusPath(string build, params string[] parts)
+    {
+        return Path.Combine([paths.SampleBuildsDir!, build, .. parts]);
+    }
 
     private static (Ps2Skeleton Source, Ps2Skeleton Target) BuildLegacyHumanSkeletons()
     {

@@ -14,7 +14,7 @@ public sealed class BitmapOutputPathPlannerTests
         string fileName,
         string expectedPath)
     {
-        var plan = Assert.Single(BitmapOutputPathPlanner.Plan([fileName], inputRoot: null));
+        var plan = Assert.Single(BitmapOutputPathPlanner.Plan([fileName], null));
 
         Assert.Equal(fileName, plan.Source);
         Assert.Equal(expectedPath, plan.RelativePngPath);
@@ -50,7 +50,7 @@ public sealed class BitmapOutputPathPlannerTests
     [InlineData(".img.n64", ".img.png")]
     public void Plan_NamedLeafKeepsExistingStem(string fileName, string expectedPath)
     {
-        var plan = Assert.Single(BitmapOutputPathPlanner.Plan([fileName], inputRoot: null));
+        var plan = Assert.Single(BitmapOutputPathPlanner.Plan([fileName], null));
 
         Assert.Equal(expectedPath, plan.RelativePngPath);
     }
@@ -82,7 +82,7 @@ public sealed class BitmapOutputPathPlannerTests
     public void Plan_SourcePngReservesItsNaturalOutputName()
     {
         var plans = BitmapOutputPathPlanner.Plan(
-            ["same.jpg", "same.png", "same_converted.png"], inputRoot: null);
+            ["same.jpg", "same.png", "same_converted.png"], null);
 
         Assert.Equal("same_converted_converted.png", plans[0].RelativePngPath);
         Assert.Equal("same.png", plans[1].RelativePngPath);
@@ -93,7 +93,7 @@ public sealed class BitmapOutputPathPlannerTests
     public void Plan_SourcePngAlsoReservesItsNameAgainstTiffMipOutputs()
     {
         var plans = BitmapOutputPathPlanner.Plan(
-            ["foo.tif", "foo_mip1.png", "foo_converted_mip1.png"], inputRoot: null);
+            ["foo.tif", "foo_mip1.png", "foo_converted_mip1.png"], null);
 
         Assert.Equal("foo_converted_converted.png", plans[0].RelativePngPath);
         Assert.Equal("foo_mip1.png", plans[1].RelativePngPath);
@@ -104,7 +104,7 @@ public sealed class BitmapOutputPathPlannerTests
     public void Plan_TiffMipAliasesCannotCollideWithAnotherPrimaryOutput()
     {
         var plans = BitmapOutputPathPlanner.Plan(
-            ["foo.tif", "foo_mip1.bmp"], inputRoot: null);
+            ["foo.tif", "foo_mip1.bmp"], null);
 
         Assert.Equal("foo.png", plans[0].RelativePngPath);
         Assert.Equal("foo_mip1_2.png", plans[1].RelativePngPath);

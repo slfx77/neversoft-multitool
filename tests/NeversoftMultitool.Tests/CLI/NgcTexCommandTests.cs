@@ -23,7 +23,7 @@ public sealed class NgcTexCommandTests
         File.WriteAllBytes(invalidPath, BuildProbeRejectedTruncatedCmprDictionary());
 
         var result = NgcTexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None);
+            input, output, true, CancellationToken.None);
 
         Assert.Equal(0, result);
         var pngPath = Path.Combine(output, "[good]", "12345678.png");
@@ -34,12 +34,12 @@ public sealed class NgcTexCommandTests
 
         var validOnlyOutput = Path.Combine(temp.Path, "valid-only-output");
         Assert.Equal(0, NgcTexCommand.Execute(
-            validPath, validOnlyOutput, verbose: true, CancellationToken.None));
+            validPath, validOnlyOutput, true, CancellationToken.None));
         Assert.True(File.Exists(Path.Combine(validOnlyOutput, "[good]", "12345678.png")));
 
         var invalidOnlyOutput = Path.Combine(temp.Path, "invalid-only-output");
         Assert.Equal(0, NgcTexCommand.Execute(
-            invalidPath, invalidOnlyOutput, verbose: true, CancellationToken.None));
+            invalidPath, invalidOnlyOutput, true, CancellationToken.None));
         Assert.False(Directory.Exists(invalidOnlyOutput));
     }
 
@@ -57,11 +57,11 @@ public sealed class NgcTexCommandTests
         File.WriteAllBytes(unsupported, NgcTexTestBuilder.CreateDictionary(0, 0));
 
         Assert.Equal(1, NgcTexCommand.Execute(
-            missing, missingOutput, verbose: true, CancellationToken.None));
+            missing, missingOutput, true, CancellationToken.None));
         Assert.Equal(0, NgcTexCommand.Execute(
-            empty, emptyOutput, verbose: true, CancellationToken.None));
+            empty, emptyOutput, true, CancellationToken.None));
         Assert.Equal(0, NgcTexCommand.Execute(
-            unsupported, unsupportedOutput, verbose: true, CancellationToken.None));
+            unsupported, unsupportedOutput, true, CancellationToken.None));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
         Assert.False(Directory.Exists(unsupportedOutput));
@@ -78,8 +78,8 @@ public sealed class NgcTexCommandTests
         Assert.Throws<OperationCanceledException>(() => NgcTexCommand.Execute(
             input,
             output,
-            verbose: true,
-            new CancellationToken(canceled: true)));
+            true,
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -102,7 +102,7 @@ public sealed class NgcTexCommandTests
 
         var relativeInput = Path.GetRelativePath(Directory.GetCurrentDirectory(), input);
         Assert.Equal(0, NgcTexCommand.Execute(
-            relativeInput, output, verbose: true, CancellationToken.None));
+            relativeInput, output, true, CancellationToken.None));
 
         var expected = new[]
         {
@@ -130,9 +130,9 @@ public sealed class NgcTexCommandTests
         File.WriteAllBytes(imagePath, BuildBareImg());
 
         Assert.Equal(0, NgcTexCommand.Execute(
-            input, directoryOutput, verbose: true, CancellationToken.None));
+            input, directoryOutput, true, CancellationToken.None));
         Assert.Equal(0, NgcTexCommand.Execute(
-            imagePath, directOutput, verbose: true, CancellationToken.None));
+            imagePath, directOutput, true, CancellationToken.None));
 
         var expectedDirectoryPng = Path.Combine(
             directoryOutput, "[image]", "12345678.png");
@@ -185,7 +185,7 @@ public sealed class NgcTexCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

@@ -44,7 +44,7 @@ internal static class N64EmbeddedAnimationDiscovery
                         // yet been established from a playback oracle.
                         entry.FrameCount / PsxAnimationBank.DefaultPreviewFps,
                         shell.Objects.Count,
-                        MatchesSkeleton: true,
+                        true,
                         entry.FrameCount);
                 })
                 .ToArray();

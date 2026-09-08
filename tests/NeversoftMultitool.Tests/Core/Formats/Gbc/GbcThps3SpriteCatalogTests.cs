@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -37,7 +36,8 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                     var flip = raster.GetProperty("flip").GetByte();
                     var layout = catalog.GetLayout(context.Index, frame.Index, flip);
                     AssertLayout(raster, layout);
-                    using var image = flip == 0 ? catalog.RenderFrame(context.Index, frame.Index)
+                    using var image = flip == 0
+                        ? catalog.RenderFrame(context.Index, frame.Index)
                         : catalog.RenderFrameTransformed(context.Index, frame.Index, flip);
                     Assert.Equal(layout.PixelWidth, image.Width);
                     Assert.Equal(layout.PixelHeight, image.Height);
@@ -53,11 +53,13 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                         Assert.Equal(layout.ObjectAnchorX, frame.ObjectAnchorX);
                         Assert.Equal(layout.ObjectAnchorY, frame.ObjectAnchorY);
                     }
+
                     cases++;
                     pixels += image.Width * image.Height;
                 }
             }
         }
+
         Assert.Equal(13568, cases);
         Assert.Equal(golden.RootElement.GetProperty("rasterCases").GetInt32() - 270, cases);
         Assert.Equal(golden.RootElement.GetProperty("independentPixels").GetInt64() - 270 * 24 * 32, pixels);
@@ -113,6 +115,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                 raw++;
             }
         }
+
         Assert.Equal(3362, compressed);
         Assert.Equal(27, raw);
         Assert.Equal(3389, unique.Count);
@@ -141,7 +144,8 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             Assert.Equal(group.Index < 6, group.IsRenderable);
             if (group.Index < 5)
             {
-                AssertSource(expected.GetProperty("compressionSelector"), group.CompressionSelector!, catalog.ReadSource(group.CompressionSelector!));
+                AssertSource(expected.GetProperty("compressionSelector"), group.CompressionSelector!,
+                    catalog.ReadSource(group.CompressionSelector!));
                 Assert.Equal(expected.GetProperty("compressionFlag").GetByte(), group.CompressionFlag);
             }
             else
@@ -149,6 +153,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                 Assert.Null(group.CompressionSelector);
                 Assert.Null(group.CompressionFlag);
             }
+
             foreach (var reference in group.Frames)
             {
                 var pointer = catalog.ReadFramePointer(group.Index, reference.Index);
@@ -164,12 +169,15 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                 templates.Write((byte)template.PieceCount);
                 foreach (var piece in template.Pieces)
                 {
-                    templates.Write(piece.X); templates.Write(piece.Y); templates.Write(piece.PaletteSelector);
+                    templates.Write(piece.X);
+                    templates.Write(piece.Y);
+                    templates.Write(piece.PaletteSelector);
                     Assert.Equal(unchecked((sbyte)piece.X), piece.SignedX);
                     Assert.Equal(piece.PaletteSelector & 1, piece.PaletteIndex);
                 }
             }
         }
+
         AssertDigest(golden.RootElement.GetProperty("pointerDigest"), pointerStream.ToArray());
         AssertDigest(golden.RootElement.GetProperty("templateDigest"), templateStream.ToArray());
     }
@@ -183,7 +191,8 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         foreach (var group in catalog.Groups)
         {
             var expected = source.RootElement.GetProperty("groups")[group.Index].GetProperty("palette");
-            AssertSource(expected.GetProperty("root"), group.Palette.RootPointer, catalog.ReadSource(group.Palette.RootPointer));
+            AssertSource(expected.GetProperty("root"), group.Palette.RootPointer,
+                catalog.ReadSource(group.Palette.RootPointer));
             Assert.Equal(expected.GetProperty("bank").GetByte(), group.Palette.Bank);
             Assert.Equal(expected.GetProperty("address").GetUInt16(), group.Palette.Address);
             if (group.Index == 6) continue;
@@ -195,6 +204,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             Assert.Equal(Hash(packed), group.Palette.PackedSha256);
             if (group.Index < 6) Assert.Equal(packed, catalog.ReadPalette(group.Index));
         }
+
         Assert.Equal(135, catalog.PlayerPaletteVariants.Count);
         var cases = 0;
         foreach (var variant in catalog.PlayerPaletteVariants)
@@ -204,8 +214,10 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             var expectedSource = source.RootElement.GetProperty("playerPalettes")[index];
             var raw = catalog.ReadPlayerPaletteSource(variant.MenuLevelIndex, variant.CharacterIndex);
             AssertSource(expectedSource.GetProperty("source"), variant.Source, raw);
-            Assert.Equal(expectedSource.GetProperty("initialPlayerGroupIndex").GetInt32(), variant.InitialPlayerGroupIndex);
-            AssertSource(expectedSource.GetProperty("initialPlayerGroupSelectorSource"), variant.InitialPlayerGroupSelectorSource,
+            Assert.Equal(expectedSource.GetProperty("initialPlayerGroupIndex").GetInt32(),
+                variant.InitialPlayerGroupIndex);
+            AssertSource(expectedSource.GetProperty("initialPlayerGroupSelectorSource"),
+                variant.InitialPlayerGroupSelectorSource,
                 catalog.ReadSource(variant.InitialPlayerGroupSelectorSource));
             Assert.Equal(expected.GetProperty("rawHex").GetString(), Convert.ToHexStringLower(raw));
             Assert.Equal(expected.GetProperty("sha256").GetString(), Hash(raw));
@@ -227,6 +239,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                 cases++;
             }
         }
+
         Assert.Equal(270, cases);
     }
 
@@ -246,6 +259,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("recordCount").GetInt32(), actual.RecordCount);
             AssertSource(expected.GetProperty("source"), actual.Source, catalog.ReadSource(actual.Source));
         }
+
         Assert.Equal(12, catalog.Evidence.Count);
         for (var index = 0; index < catalog.Evidence.Count; index++)
         {
@@ -256,6 +270,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             AssertSource(expected.GetProperty("source"), actual.Source, data);
             Assert.Equal(expected.GetProperty("rawHex").GetString(), Convert.ToHexStringLower(data));
         }
+
         Assert.Equal(9, catalog.PlayerPaletteTables.Count);
         foreach (var table in catalog.PlayerPaletteTables)
         {
@@ -275,13 +290,19 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         using var artGolden = LoadGolden("GbcThps3SpriteExport.json");
         var balance = artGolden.RootElement.GetProperty("balanceSource");
         var upload = catalog.ReadBalanceUpload();
-        Assert.Equal(160,upload.Length);Assert.Equal(balance.GetProperty("decodedSha256").GetString(),Hash(upload));
-        AssertSource(balance.GetProperty("storedSource"),catalog.BalanceUpload.StoredSource,catalog.ReadSource(catalog.BalanceUpload.StoredSource));
-        Assert.Equal("thps3-0e2a",catalog.BalanceUpload.Codec);
-        Assert.Equal(1,catalog.BalanceUpload.VramBank);Assert.Equal(0x8760,catalog.BalanceUpload.VramAddress);
-        foreach(var pair in new[]{(catalog.BalanceUpload.Loader,"loader"),(catalog.BalanceUpload.Initializer,"initializer"),
-            (catalog.BalanceUpload.ActorConstructor,"actorConstructor")})
-            AssertSource(balance.GetProperty(pair.Item2),pair.Item1,catalog.ReadSource(pair.Item1));
+        Assert.Equal(160, upload.Length);
+        Assert.Equal(balance.GetProperty("decodedSha256").GetString(), Hash(upload));
+        AssertSource(balance.GetProperty("storedSource"), catalog.BalanceUpload.StoredSource,
+            catalog.ReadSource(catalog.BalanceUpload.StoredSource));
+        Assert.Equal("thps3-0e2a", catalog.BalanceUpload.Codec);
+        Assert.Equal(1, catalog.BalanceUpload.VramBank);
+        Assert.Equal(0x8760, catalog.BalanceUpload.VramAddress);
+        foreach (var pair in new[]
+                 {
+                     (catalog.BalanceUpload.Loader, "loader"), (catalog.BalanceUpload.Initializer, "initializer"),
+                     (catalog.BalanceUpload.ActorConstructor, "actorConstructor")
+                 })
+            AssertSource(balance.GetProperty(pair.Item2), pair.Item1, catalog.ReadSource(pair.Item1));
         Assert.Equal(3, catalog.Groups[5].FramePointerCount);
         foreach (var frame in catalog.Groups[5].Frames)
         {
@@ -289,21 +310,28 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             Assert.False(frame.IsRuntime);
             Assert.True(frame.HasSourceArt);
             Assert.NotNull(frame.Art);
-            var binding=balance.GetProperty("frames")[frame.Index];var art=frame.Art;var slice=art.SharedSlice!;
-            Assert.Same(catalog.BalanceUpload,slice.Upload);Assert.Equal(catalog.BalanceUpload.StoredSource,art.StoredSource);
-            Assert.Equal("thps3-0e2a",art.Codec);Assert.True(art.IsCompressed);Assert.Equal(0,art.FlagGroups);
-            Assert.Equal(binding.GetProperty("decodedOffset").GetInt32(),slice.DecodedOffset);
-            Assert.Equal(binding.GetProperty("decodedBytes").GetInt32(),slice.DecodedBytes);
-            Assert.Equal(binding.GetProperty("nativeTileBase").GetByte(),slice.NativeInitialTileBase);
-            Assert.Equal(frame.Index==1 ? 32 : 0,slice.NativeInitialObjectFlip);
-            Assert.Equal(binding.GetProperty("decodedSha256").GetString(),art.DecodedSha256);
-            Assert.Equal(upload.AsSpan(slice.DecodedOffset,slice.DecodedBytes).ToArray(),catalog.ReadDecodedArt(5,frame.Index));
-            Assert.Equal(catalog.ReadSource(catalog.BalanceUpload.StoredSource),catalog.ReadStoredArt(5,frame.Index));
+            var binding = balance.GetProperty("frames")[frame.Index];
+            var art = frame.Art;
+            var slice = art.SharedSlice!;
+            Assert.Same(catalog.BalanceUpload, slice.Upload);
+            Assert.Equal(catalog.BalanceUpload.StoredSource, art.StoredSource);
+            Assert.Equal("thps3-0e2a", art.Codec);
+            Assert.True(art.IsCompressed);
+            Assert.Equal(0, art.FlagGroups);
+            Assert.Equal(binding.GetProperty("decodedOffset").GetInt32(), slice.DecodedOffset);
+            Assert.Equal(binding.GetProperty("decodedBytes").GetInt32(), slice.DecodedBytes);
+            Assert.Equal(binding.GetProperty("nativeTileBase").GetByte(), slice.NativeInitialTileBase);
+            Assert.Equal(frame.Index == 1 ? 32 : 0, slice.NativeInitialObjectFlip);
+            Assert.Equal(binding.GetProperty("decodedSha256").GetString(), art.DecodedSha256);
+            Assert.Equal(upload.AsSpan(slice.DecodedOffset, slice.DecodedBytes).ToArray(),
+                catalog.ReadDecodedArt(5, frame.Index));
+            Assert.Equal(catalog.ReadSource(catalog.BalanceUpload.StoredSource), catalog.ReadStoredArt(5, frame.Index));
             Assert.NotNull(frame.Template);
             Assert.Equal(0, frame.Template.ArtBank);
             Assert.Equal(0, frame.Template.ArtAddress);
             Assert.Equal(expected.GetProperty("sha256").GetString(), Hash(catalog.ReadFrameSource(5, frame.Index)));
         }
+
         Assert.Single(catalog.Groups[6].Frames);
         var runtime = catalog.Groups[6].Frames[0];
         Assert.True(runtime.IsRuntime);
@@ -320,8 +348,8 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrame(6, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadDecodedArt(5, 3));
         Assert.Throws<ArgumentException>(() => catalog.ReadPalette(5, 0, 0));
-        Array.Fill(upload,(byte)0);
-        Assert.Equal(balance.GetProperty("decodedSha256").GetString(),Hash(catalog.ReadBalanceUpload()));
+        Array.Fill(upload, (byte)0);
+        Assert.Equal(balance.GetProperty("decodedSha256").GetString(), Hash(catalog.ReadBalanceUpload()));
     }
 
     [Fact]
@@ -335,21 +363,28 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         var hash = Hash(Pixels(before));
         var unregistered = new GbcThps3SpriteCatalog.Source(0, 0x100, 0x100, 4, Hash(rom.AsSpan(0x100, 4).ToArray()));
         Assert.Throws<ArgumentException>(() => catalog.ReadSource(unregistered));
-        Assert.Throws<ArgumentException>(() => catalog.ReadSource(catalog.SourceTables[0].Source with { Sha256 = "incorrect" }));
+        Assert.Throws<ArgumentException>(() =>
+            catalog.ReadSource(catalog.SourceTables[0].Source with { Sha256 = "incorrect" }));
         Assert.Throws<ArgumentNullException>(() => catalog.ReadSource(null!));
         Array.Fill(rom, (byte)0);
         Assert.False(GbcThps3SpriteCatalog.IsSupported(rom));
         Assert.Throws<InvalidDataException>(() => GbcThps3SpriteCatalog.Load(rom));
-        byte[][] copies = [catalog.ReadFramePointer(0, 0), catalog.ReadFrameSource(0, 0),
+        byte[][] copies =
+        [
+            catalog.ReadFramePointer(0, 0), catalog.ReadFrameSource(0, 0),
             catalog.ReadStoredArt(0, 0), catalog.ReadDecodedArt(0, 0), catalog.ReadGroupPaletteSource(0),
             catalog.ReadPlayerPaletteSource(8, 14), catalog.ReadPalette(0, 14, 8),
-            catalog.ReadSource(catalog.SourceTables[0].Source),catalog.ReadBalanceUpload(),catalog.ReadDecodedArt(5,1)];
+            catalog.ReadSource(catalog.SourceTables[0].Source), catalog.ReadBalanceUpload(),
+            catalog.ReadDecodedArt(5, 1)
+        ];
         foreach (var copy in copies) Array.Fill(copy, (byte)0);
         using var after = catalog.RenderFrameTransformed(0, 0, 0x60, 14, 8);
         Assert.Equal(hash, Hash(Pixels(after)));
-        Assert.Throws<NotSupportedException>(() => ((IList<GbcThps3SpriteCatalog.Context>)catalog.Contexts)[0] = catalog.Contexts[1]);
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<GbcThps3SpriteCatalog.Context>)catalog.Contexts)[0] = catalog.Contexts[1]);
         Assert.Throws<NotSupportedException>(() => ((IList<byte>)catalog.Templates[0].BoundsBytes)[0] = 0);
-        Assert.Throws<NotSupportedException>(() => ((IList<GbcThps3SpriteCatalog.Piece>)catalog.Templates[0].Pieces).Clear());
+        Assert.Throws<NotSupportedException>(() =>
+            ((IList<GbcThps3SpriteCatalog.Piece>)catalog.Templates[0].Pieces).Clear());
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrame(-1, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadStoredArt(0, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadDecodedArt(0, 1681));
@@ -357,7 +392,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadGroupPaletteSource(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.GetLayout(0, 0, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrameTransformed(0, 0, 0x80));
-        Assert.Throws<ArgumentException>(() => catalog.ReadPalette(0, characterIndex: 0));
+        Assert.Throws<ArgumentException>(() => catalog.ReadPalette(0, 0));
         Assert.Throws<ArgumentException>(() => catalog.ReadPalette(0, menuLevelIndex: 0));
         Assert.Throws<ArgumentException>(() => catalog.ReadPalette(2, 0, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadPalette(0, 15, 0));
@@ -380,6 +415,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         Assert.Equal(expected.GetProperty("objectAnchorX").GetInt32(), actual.ObjectAnchorX);
         Assert.Equal(expected.GetProperty("objectAnchorY").GetInt32(), actual.ObjectAnchorY);
     }
+
     private static void AssertSource(JsonElement expected, GbcThps3SpriteCatalog.Source actual, byte[] bytes)
     {
         Assert.Equal(expected.GetProperty("bank").GetByte(), actual.Bank);
@@ -390,27 +426,35 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         Assert.Equal(actual.Bytes, bytes.Length);
         Assert.Equal(actual.Sha256, Hash(bytes));
     }
+
     private static void AssertDigest(JsonElement expected, byte[] bytes)
     {
         Assert.Equal(expected.GetProperty("bytes").GetInt32(), bytes.Length);
         Assert.Equal(expected.GetProperty("sha256").GetString(), Hash(bytes));
     }
+
     private byte[] LoadRom()
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 GBC cartridge not available");
         return File.ReadAllBytes(path!);
     }
+
     private JsonDocument LoadGolden(string name)
     {
         Assert.SkipWhen(paths.GoldenFilesDir == null, "GBC goldens unavailable");
         return JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, name)));
     }
+
     private static byte[] Pixels(Image<Rgba32> image)
     {
         var bytes = new byte[image.Width * image.Height * 4];
         image.CopyPixelDataTo(bytes);
         return bytes;
     }
-    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static string Hash(byte[] bytes)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
 }

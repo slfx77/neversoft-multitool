@@ -9,8 +9,7 @@ public sealed class NgcTexRgba8DecoderTests
     {
         var data = new byte[64];
 
-        var exception = Assert.Throws<InvalidDataException>(
-            () => NgcTexRgba8Decoder.DecodeToRgba(data, 1 << 29, 2));
+        var exception = Assert.Throws<InvalidDataException>(() => NgcTexRgba8Decoder.DecodeToRgba(data, 1 << 29, 2));
 
         Assert.Equal(
             "RGBA8 dimensions 536870912x2 exceed the runtime array limit",

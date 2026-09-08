@@ -23,7 +23,7 @@ public sealed class GlbRendererTests
             var input = Path.Combine(temp, "empty.glb");
             File.WriteAllBytes(input, BuildEmptySceneGlb());
 
-            GlbRenderer.RenderToFile(input, outputName, longEdge: 8);
+            GlbRenderer.RenderToFile(input, outputName, 8);
 
             Assert.True(File.Exists(outputPath));
             Assert.Equal(PngSignature, File.ReadAllBytes(outputPath)[..PngSignature.Length]);
@@ -32,7 +32,7 @@ public sealed class GlbRendererTests
         {
             File.Delete(outputPath);
             if (Directory.Exists(temp))
-                Directory.Delete(temp, recursive: true);
+                Directory.Delete(temp, true);
         }
     }
 
@@ -53,7 +53,7 @@ public sealed class GlbRendererTests
 
         using var image = GlbRenderer.RenderScene(
             scene,
-            longEdge: 64,
+            64,
             fixedWidth: 24,
             fixedHeight: 12);
 

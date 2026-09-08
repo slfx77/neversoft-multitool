@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
@@ -67,7 +68,7 @@ public sealed class N64CompressedAnimationBankTests
         Assert.Equal(78, animation.Channels[0, 3, 1]);
         Assert.Equal(-90, animation.Channels[0, 4, 1]);
         Assert.Equal(123, animation.Channels[0, 5, 1]);
-        Assert.All(animation.DirectRotations!.Cast<System.Numerics.Quaternion>(), rotation =>
+        Assert.All(animation.DirectRotations!.Cast<Quaternion>(), rotation =>
         {
             Assert.Equal(0f, rotation.X, 5);
             Assert.Equal(0f, rotation.Y, 5);

@@ -28,6 +28,7 @@ public sealed class GbcThps3CompressionTests
             source.Add(0);
             for (var item = 0; item < 8; item++) source.Add((byte)(group * 8 + item));
         }
+
         source.AddRange([3, 0x60, 0, 0]);
         var far = GbcThps3Compression.Decompress(source.ToArray());
         Assert.Equal(162, far.Data.Length);
@@ -73,6 +74,7 @@ public sealed class GbcThps3CompressionTests
             source.Add(0);
             for (var item = 0; item < 8; item++) source.Add((byte)(group * 8 + item));
         }
+
         source.Add(0x80);
         for (var item = 0; item < 7; item++) source.Add((byte)(4088 + item));
         source.AddRange([0x0F, 0xFF, 1, 0, 0]);
@@ -96,8 +98,11 @@ public sealed class GbcThps3CompressionTests
     [Fact]
     public void RejectsTruncationMissingHistoryAndLateDestinationOverflow()
     {
-        foreach (var source in new byte[][] { [], [0], [1], [1, 0], [2, 0x55],
-                     [2, 0x55, 0x50, 1], [1, 0xFF], [1, 0, 1] })
+        foreach (var source in new byte[][]
+                 {
+                     [], [0], [1], [1, 0], [2, 0x55],
+                     [2, 0x55, 0x50, 1], [1, 0xFF], [1, 0, 1]
+                 })
             Assert.Throws<InvalidDataException>(() => GbcThps3Compression.Decompress(source));
         Assert.Throws<InvalidDataException>(() => GbcThps3Compression.Decompress([6, 1, 0x50, 1, 255, 0, 0], 263));
         Assert.Throws<InvalidDataException>(() => GbcThps3Compression.Decompress(new byte[16385]));

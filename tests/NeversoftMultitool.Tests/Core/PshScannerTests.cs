@@ -72,7 +72,7 @@ public sealed class PshScannerTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(directory, true);
         }
     }
 }

@@ -31,6 +31,7 @@ public sealed class N64RomAudioCatalogTests
             Assert.Equal(32, bytes[starts[index] + 15]);
             Assert.Equal(index == 4 ? 0xE2 : 0x80, bytes[starts[index] + 16]);
         }
+
         Assert.Equal(0, bytes[149]);
         Assert.Equal(new byte[] { 0, 0, 0, 1, 0, 2 }, bytes[150..]);
     }
@@ -45,7 +46,8 @@ public sealed class N64RomAudioCatalogTests
         Assert.Equal(5, entries.Count(entry => entry.Id.Kind == N64RomAudioEntryKind.Effect));
         Assert.Equal(5, entries.Count(entry => entry.Id.Kind == N64RomAudioEntryKind.Cue));
         Assert.Equal(entries.Count, entries.Select(entry => entry.Id).Distinct().Count());
-        Assert.Equal(entries.Count, entries.Select(entry => entry.OutputRelativePath).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(entries.Count,
+            entries.Select(entry => entry.OutputRelativePath).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.True(catalog.HasPinnedCueMap);
         Assert.All(entries, entry => Assert.Equal(fixture.Identity.RomSha256, entry.Id.RomSha256));
 
@@ -125,7 +127,7 @@ public sealed class N64RomAudioCatalogTests
     public void Enumerate_NoPinnedCueMapKeepsUnavailableCuesInsteadOfDroppingThem()
     {
         var fixture = BuildSources();
-        var catalog = fixture.Open(withMap: false);
+        var catalog = fixture.Open(false);
         Assert.False(catalog.HasPinnedCueMap);
         var cues = catalog.Enumerate(Token).Where(entry => entry.Id.Kind == N64RomAudioEntryKind.Cue).ToArray();
         Assert.Equal(5, cues.Length);
@@ -245,8 +247,10 @@ public sealed class N64RomAudioCatalogTests
     public void Open_RejectsInvalidRomFramingRatherThanTrustingAFileName()
     {
         Assert.Throws<InvalidDataException>(() => N64RomAudioCatalog.Open(Array.Empty<byte>(), Token));
-        Assert.Throws<InvalidDataException>(() => N64RomAudioCatalog.Open(new byte[] { 0x80, 0x37, 0x12, 0x40 }, Token));
-        Assert.Throws<InvalidDataException>(() => N64RomAudioCatalog.Open(new byte[] { 0x37, 0x80, 0x40, 0x12 }, Token));
+        Assert.Throws<InvalidDataException>(() =>
+            N64RomAudioCatalog.Open(new byte[] { 0x80, 0x37, 0x12, 0x40 }, Token));
+        Assert.Throws<InvalidDataException>(() =>
+            N64RomAudioCatalog.Open(new byte[] { 0x37, 0x80, 0x40, 0x12 }, Token));
         using var scratch = new N64CatalogScratchDirectory();
         var path = Path.Combine(scratch.Path, "not-a-rom.z64");
         File.WriteAllBytes(path, [0x50, 0x54, 0x52, 0]);
@@ -261,8 +265,10 @@ public sealed class N64RomAudioCatalogTests
         var entries = catalog.Enumerate(Token);
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
-        Assert.ThrowsAny<OperationCanceledException>(() => N64RomAudioCatalog.Open("missing-cancelled.z64", cancelled.Token));
-        Assert.ThrowsAny<OperationCanceledException>(() => N64RomAudioCatalog.Open(Array.Empty<byte>(), cancelled.Token));
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            N64RomAudioCatalog.Open("missing-cancelled.z64", cancelled.Token));
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            N64RomAudioCatalog.Open(Array.Empty<byte>(), cancelled.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => fixture.Open(cancellationToken: cancelled.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => catalog.Enumerate(cancelled.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => catalog.GetEffect(0, cancelled.Token));
@@ -273,7 +279,7 @@ public sealed class N64RomAudioCatalogTests
 
     internal static SyntheticSources BuildSources()
     {
-        var (pointer, wave) = N64SoundToolsBankTests.BuildPair(pointerTail: 0, waveTail: 0);
+        var (pointer, wave) = N64SoundToolsBankTests.BuildPair(0, 0);
         // Keep the unsupported continuation opaque while making the combined
         // five-component region even: four 17-byte events plus this 18-byte
         // event put the u16 local-wave table at offset 150, not 149.
@@ -294,11 +300,14 @@ public sealed class N64RomAudioCatalogTests
         return new SyntheticSources(identity, pointer, wave, fx, cueBanks, BuildMap());
     }
 
-    private static byte[] BuildEvent(byte localWave, byte note) =>
-    [
-        0x81, localWave, 0x84, 1, 0x7F, 1, 0x7F, 1, 0x7F, 0x10,
-        0x9C, 0x7F, 0xA6, 0x7F, note, 32, 0x80
-    ];
+    private static byte[] BuildEvent(byte localWave, byte note)
+    {
+        return
+        [
+            0x81, localWave, 0x84, 1, 0x7F, 1, 0x7F, 1, 0x7F, 0x10,
+            0x9C, 0x7F, 0xA6, 0x7F, note, 32, 0x80
+        ];
+    }
 
     private static N64SfxCueBank BuildCueBank(params uint[] aliases)
     {
@@ -311,36 +320,49 @@ public sealed class N64RomAudioCatalogTests
             BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(offset + 6), 0x1000);
             BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(offset + 8), aliases[index]);
         }
+
         BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(bytes.Length - 4), uint.MaxValue);
         return N64SfxCueBank.Parse(bytes);
     }
 
-    private static N64CompiledSfxAliasMap BuildMap() => new(
-        "synthetic build", new string('A', 64), 0, 4, new string('B', 64), 4, new string('C', 64),
-        2, 5, sizeof(ushort), ushort.MaxValue, ushort.MaxValue,
-        N64CompiledSfxAliasMapResolver.EffectIndexMask,
-        N64CompiledSfxAliasMapResolver.DefaultPackedHighBitsMask, 0, null, [], null,
-        new Dictionary<N64CompiledSfxCueContextKey, N64CompiledSfxCueContextResolution>(),
-        new Dictionary<uint, N64CompiledSfxDynamicAliasRule>
-        {
-            [2] = new(2, "synthetic live selector",
-                [new("selector == 0", 0), new("otherwise", ushort.MaxValue)])
-        },
-        new Dictionary<uint, N64CompiledSfxDynamicTargetRule>(), [0, ushort.MaxValue, 0]);
-
-    internal sealed record SyntheticSources(N64RomAudioIdentity Identity, byte[] PointerData, byte[] WaveData,
-        byte[] FxData, N64SfxCueBankSource[] CueBanks, N64CompiledSfxAliasMap Map)
+    private static N64CompiledSfxAliasMap BuildMap()
     {
-        internal N64RomAudioCatalog Open(bool withMap = true, CancellationToken cancellationToken = default) =>
-            N64RomAudioCatalog.CreateForValidatedSources(Identity, PointerData, WaveData, FxData, CueBanks,
+        return new N64CompiledSfxAliasMap(
+            "synthetic build", new string('A', 64), 0, 4, new string('B', 64), 4, new string('C', 64),
+            2, 5, sizeof(ushort), ushort.MaxValue, ushort.MaxValue,
+            N64CompiledSfxAliasMapResolver.EffectIndexMask,
+            N64CompiledSfxAliasMapResolver.DefaultPackedHighBitsMask, 0, null, [], null,
+            new Dictionary<N64CompiledSfxCueContextKey, N64CompiledSfxCueContextResolution>(),
+            new Dictionary<uint, N64CompiledSfxDynamicAliasRule>
+            {
+                [2] = new(2, "synthetic live selector",
+                [
+                    new N64CompiledSfxDynamicAliasCase("selector == 0", 0),
+                    new N64CompiledSfxDynamicAliasCase("otherwise", ushort.MaxValue)
+                ])
+            },
+            new Dictionary<uint, N64CompiledSfxDynamicTargetRule>(), [0, ushort.MaxValue, 0]);
+    }
+
+    internal sealed record SyntheticSources(
+        N64RomAudioIdentity Identity,
+        byte[] PointerData,
+        byte[] WaveData,
+        byte[] FxData,
+        N64SfxCueBankSource[] CueBanks,
+        N64CompiledSfxAliasMap Map)
+    {
+        internal N64RomAudioCatalog Open(bool withMap = true, CancellationToken cancellationToken = default)
+        {
+            return N64RomAudioCatalog.CreateForValidatedSources(Identity, PointerData, WaveData, FxData, CueBanks,
                 withMap ? Map : null, cancellationToken);
+        }
     }
 }
 
 internal sealed class N64CatalogScratchDirectory : IDisposable
 {
     private readonly string _outputRoot;
-    internal string Path { get; }
 
     internal N64CatalogScratchDirectory()
     {
@@ -354,14 +376,17 @@ internal sealed class N64CatalogScratchDirectory : IDisposable
             Directory.CreateDirectory(Path);
             return;
         }
+
         throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
     }
+
+    internal string Path { get; }
 
     public void Dispose()
     {
         var target = System.IO.Path.GetFullPath(Path);
         Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
         if (Directory.Exists(target))
-            Directory.Delete(target, recursive: true);
+            Directory.Delete(target, true);
     }
 }

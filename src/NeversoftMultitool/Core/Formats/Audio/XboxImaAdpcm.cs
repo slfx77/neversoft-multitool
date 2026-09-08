@@ -11,8 +11,12 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 ///         State re-seeds from the header at every block; it does not carry across.
 ///     </para>
 ///     <para>
-///         A block emits exactly 64 samples: <b>the header predictor as sample 0,
-///         then 63 nibble-decoded samples</b>. The 64th nibble is encoder padding
+///         A block emits exactly 64 samples:
+///         <b>
+///             the header predictor as sample 0,
+///             then 63 nibble-decoded samples
+///         </b>
+///         . The 64th nibble is encoder padding
 ///         and is discarded. That is not an assumption — decoding
 ///         CarBrakeSqueal.pcm both ways and diffing against ffmpeg's dedicated
 ///         <c>adpcm_ima_xbox</c> decoder gives a bit-exact match for this layout

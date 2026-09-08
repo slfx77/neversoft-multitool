@@ -61,8 +61,10 @@ internal static class XmaRiffAudio
     }
 
     internal static bool RunFfmpeg(
-        string inputPath, string outputPath, out string error, CancellationToken cancellationToken = default) =>
-        StrictFfmpegAudioConverter.RunFfmpeg(inputPath, outputPath, out error, cancellationToken);
+        string inputPath, string outputPath, out string error, CancellationToken cancellationToken = default)
+    {
+        return StrictFfmpegAudioConverter.RunFfmpeg(inputPath, outputPath, out error, cancellationToken);
+    }
 
     internal static bool IsPcm16WaveFile(
         string path, int sampleRate, int channels, CancellationToken cancellationToken = default)
@@ -124,6 +126,7 @@ internal static class XmaRiffAudio
                     {
                         return false;
                     }
+
                     haveFormat = true;
                 }
                 else if (chunk[..4].SequenceEqual("data"u8))
@@ -137,11 +140,12 @@ internal static class XmaRiffAudio
                 // including after data, but their complete padded extents must fit.
                 stream.Position = next;
             }
+
             cancellationToken.ThrowIfCancellationRequested();
             return haveFormat && haveData;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             return false;
         }

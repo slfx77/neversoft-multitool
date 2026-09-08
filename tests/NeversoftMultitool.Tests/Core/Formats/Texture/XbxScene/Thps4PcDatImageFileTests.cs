@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core;
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
@@ -121,7 +120,7 @@ public sealed class Thps4PcDatImageFileTests(TestPaths paths)
             Assert.Equal(0, XbxTexCommand.Execute(
                 validPath,
                 output,
-                verbose: false,
+                false,
                 TestContext.Current.CancellationToken));
             var pngPath = Path.Combine(output, "badge.png");
             Assert.True(File.Exists(pngPath));
@@ -133,20 +132,20 @@ public sealed class Thps4PcDatImageFileTests(TestPaths paths)
             Assert.Equal(0, XbxTexCommand.Execute(
                 scanDirectory,
                 scanOutput,
-                verbose: false,
+                false,
                 TestContext.Current.CancellationToken));
             Assert.True(File.Exists(Path.Combine(scanOutput, "scanbadge.png")));
 
             Assert.Equal(1, XbxTexCommand.Execute(
                 malformedPath,
                 malformedOutput,
-                verbose: false,
+                false,
                 TestContext.Current.CancellationToken));
             Assert.False(File.Exists(Path.Combine(malformedOutput, "broken.png")));
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(directory, true);
         }
     }
 
@@ -374,7 +373,7 @@ public sealed class Thps4PcDatImageFileTests(TestPaths paths)
 
     private static byte[] ExpectedPalettePixels(int[] indices)
     {
-        return indices.SelectMany(index => new byte[]
+        return indices.SelectMany(index => new[]
         {
             (byte)(0x40 + index),
             (byte)(0x20 + index),

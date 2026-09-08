@@ -6,17 +6,19 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     Visual Impact's polygonal course container used by Tony Hawk's Downhill
 ///     Jam on GBA.  It is unrelated to the isometric tile/collision containers
 ///     used by the Vicarious Visions games.
-///
-///     <para>All pointers in the 0x20-byte header are relative to the header.
-///     The first two sections are a six-byte signed XYZ vertex bank and a
-///     fourteen-byte indexed triangle bank.  The 0x30-byte records between the
-///     header and vertex bank provide the engine's streamed course ranges and
-///     four packed references into the collision-polyline pool.</para>
-///
-///     <para>Discovery deliberately does not use retail ROM offsets.  A candidate
-///     must close its chunk, vertex, triangle, centre-line, collision, object and
-///     edge sections, and its immediately preceding texture resource must end at
-///     the course header exactly.</para>
+///     <para>
+///         All pointers in the 0x20-byte header are relative to the header.
+///         The first two sections are a six-byte signed XYZ vertex bank and a
+///         fourteen-byte indexed triangle bank.  The 0x30-byte records between the
+///         header and vertex bank provide the engine's streamed course ranges and
+///         four packed references into the collision-polyline pool.
+///     </para>
+///     <para>
+///         Discovery deliberately does not use retail ROM offsets.  A candidate
+///         must close its chunk, vertex, triangle, centre-line, collision, object and
+///         edge sections, and its immediately preceding texture resource must end at
+///         the course header exactly.
+///     </para>
 /// </summary>
 public static class GbaDhjCourse
 {
@@ -42,122 +44,6 @@ public static class GbaDhjCourse
     ///     record of the referencing course's own object bank.
     /// </summary>
     public const int MissingObjectIndex = -1;
-
-    public sealed record CourseInfo(
-        int Index,
-        int HeaderOffset,
-        int EndOffset,
-        int TextureOffset,
-        int TexturePageCount,
-        int ChunkCount,
-        int VertexDataOffset,
-        int VertexCount,
-        int FaceDataOffset,
-        int FaceCount,
-        int CentreLineOffset,
-        int CentreLinePointCount,
-        int CollisionPoolOffset,
-        int ObjectDataOffset,
-        int ObjectCount,
-        int LeftEdgeOffset,
-        int LeftEdgePointCount,
-        int RightEdgeOffset,
-        int RightEdgePointCount)
-    {
-        /// <summary>
-        ///     The table has one look-ahead record beyond the course-section count.
-        ///     That record is often a terminator, but carries the final mesh range
-        ///     on courses with an alternate branch.
-        /// </summary>
-        public int ChunkRecordCount => ChunkCount + 1;
-    }
-
-    public readonly record struct Vertex(short X, short Y, short Z);
-
-    /// <summary>
-    ///     UV words store U in the low byte and V in the high byte.  The low six
-    ///     material bits select a texture page; 63 selects a flat palette colour
-    ///     whose index is <c>Material &gt;&gt; 9</c>.
-    /// </summary>
-    public readonly record struct Face(
-        ushort V0,
-        ushort V1,
-        ushort V2,
-        ushort Uv0,
-        ushort Uv1,
-        ushort Uv2,
-        ushort Material)
-    {
-        public int TexturePage => Material & 0x3F;
-        public bool IsFlatColour => TexturePage == 0x3F;
-        public int PaletteIndex => Material >> 9;
-    }
-
-    public readonly record struct EdgePoint(short X, short Y, short Z);
-
-    /// <summary>
-    ///     Centre-line coordinates are stored in the renderer's Y/Z/X order,
-    ///     unlike mesh, edge and collision vertices.  For example, the first live
-    ///     course's (6,-805,1) centre point is the midpoint of edge points
-    ///     (-37,6,-805) and (40,6,-805).  Naming the fields explicitly prevents
-    ///     consumers from silently treating the first value as lateral X.
-    /// </summary>
-    public readonly record struct CentrePoint(int Y, int Z, int X);
-
-    /// <summary>
-    ///     One entry of the course's 16-byte placed-object bank.
-    ///
-    ///     <para>Only the first seven bytes are authored, so only those are
-    ///     surfaced.  The record's remaining nine bytes are a runtime-flag byte at
-    ///     +0x07, a halfword at +0x08 that the loader zeroes for every record —
-    ///     which is what identifies it as loader-initialised state rather than
-    ///     stored data — and six bytes of padding at +0x0A.  Exposing any of them
-    ///     as a named field would present scratch and padding as authored
-    ///     content, so this type deliberately stops at +0x06.</para>
-    ///
-    ///     <para><see cref="X" />, <see cref="Y" /> and <see cref="Z" /> are world
-    ///     coordinates in exactly the vertex and edge banks' integer space and
-    ///     axis order: the engine subtracts the camera's 24.8 X/Y/Z from these
-    ///     three halfwords and hands the result to the same projection routine the
-    ///     course triangles use.  All 1,344 retail objects fall inside their own
-    ///     course's vertex bounding box, and an object's median distance to the
-    ///     nearest centre-line point is 71.2 units against a control median of
-    ///     1,607-8,613.</para>
-    ///
-    ///     <para><see cref="Type" /> selects a global gameplay/visual behaviour; a
-    ///     sprite jump table at ROM 0x0801BE94 covers ids 0..54 with 29 distinct
-    ///     handlers.  It is not a per-course model index: the retail banks draw 32
-    ///     ids from one shared set, and courses that share an id are unrelated.
-    ///     Three of those ids (200-202) fall outside the jump table's range
-    ///     entirely, so that table does not account for the whole enum.  What an
-    ///     individual id denotes is not decoded, which is why the field carries no
-    ///     interpretation in its name.</para>
-    ///
-    ///     <para>The record carries no along-track distance.  Ordering along a
-    ///     course comes from the chunk that references the record; see
-    ///     <see cref="ReadChunkObjectReferences" />.</para>
-    /// </summary>
-    public readonly record struct PlacedObject(short X, short Y, short Z, byte Type);
-
-    /// <summary>
-    ///     The two placed-object index fields a 0x30-byte chunk record stores at
-    ///     +0x20 and +0x24.  They are how the engine reaches the object bank —
-    ///     the bank itself has no ordering field — and each is either
-    ///     <see cref="MissingObjectIndex" /> or an index into the same course's
-    ///     bank; the retail ROM stores 1,395 references with none out of range.
-    ///     What distinguishes the two slots from one another is not established,
-    ///     so they are named for their position in the record and nothing more.
-    /// </summary>
-    public readonly record struct ChunkObjectReference(
-        int ChunkIndex,
-        int FirstObjectIndex,
-        int SecondObjectIndex);
-
-    public readonly record struct CollisionPoint(short Meta, short X, short Y, short Z);
-
-    public sealed record CollisionPolyline(int PoolHalfwordOffset, CollisionPoint[] Points);
-
-    public sealed record TexturePage(int Index, int Width, int Height, byte[] Rgba);
 
     /// <summary>Find every structurally closed course in a Downhill Jam ROM.</summary>
     public static IReadOnlyList<CourseInfo> FindCourses(ReadOnlySpan<byte> rom)
@@ -185,8 +71,8 @@ public static class GbaDhjCourse
                     result.Add(course);
             }
             catch (Exception ex) when (ex is ArgumentException
-                                       or ArithmeticException
-                                       or InvalidDataException)
+                                           or ArithmeticException
+                                           or InvalidDataException)
             {
                 // A BXS-tagged malformed/truncated input can imitate the cheap
                 // header gate. Discovery is a probe, so reject that candidate
@@ -292,15 +178,19 @@ public static class GbaDhjCourse
         return result;
     }
 
-    public static EdgePoint[] ReadLeftEdge(ReadOnlySpan<byte> rom, CourseInfo course) =>
-        ReadEdge(rom, course.LeftEdgeOffset, course.LeftEdgePointCount);
+    public static EdgePoint[] ReadLeftEdge(ReadOnlySpan<byte> rom, CourseInfo course)
+    {
+        return ReadEdge(rom, course.LeftEdgeOffset, course.LeftEdgePointCount);
+    }
 
     /// <summary>
     ///     Returns the second road edge.  The shipped bonus/test course ends in
     ///     the engine's 0xCDCD terminator instead, for which this returns empty.
     /// </summary>
-    public static EdgePoint[] ReadRightEdge(ReadOnlySpan<byte> rom, CourseInfo course) =>
-        ReadEdge(rom, course.RightEdgeOffset, course.RightEdgePointCount);
+    public static EdgePoint[] ReadRightEdge(ReadOnlySpan<byte> rom, CourseInfo course)
+    {
+        return ReadEdge(rom, course.RightEdgeOffset, course.RightEdgePointCount);
+    }
 
     /// <summary>
     ///     Resolve all unique collision lists referenced by chunk fields
@@ -320,7 +210,7 @@ public static class GbaDhjCourse
             // Validate the count word before reading it; CourseInfo is public and
             // callers are not required to have obtained it from FindCourses.
             var at = ValidateRangeAndGetOffset(
-                rom, (long)course.CollisionPoolOffset + relative * 2L, 2);
+                rom, course.CollisionPoolOffset + relative * 2L, 2);
             var count = ReadU16(rom, at);
             var pointsStart = ValidateRangeAndGetOffset(
                 rom, (long)at + 2, (long)count * CollisionPointRecordSize);
@@ -450,7 +340,7 @@ public static class GbaDhjCourse
             return null;
 
         var centrePointCount = chunkCount + 1;
-        var centreEnd = (long)centre + 4L + centrePointCount * 12L;
+        var centreEnd = centre + 4L + centrePointCount * 12L;
         if (centreEnd > collision)
             return null;
 
@@ -459,14 +349,14 @@ public static class GbaDhjCourse
             return null;
 
         var leftCount = ReadU16(rom, left);
-        if (leftCount < 2 || (long)left + 2L + leftCount * 6L != right)
+        if (leftCount < 2 || left + 2L + leftCount * 6L != right)
             return null;
 
         var rightCountValue = ReadU16(rom, right);
         int rightCount;
         int end;
         if (rightCountValue is >= 2 and <= 4096
-            && (long)right + 2L + rightCountValue * 6L <= rom.Length)
+            && right + 2L + rightCountValue * 6L <= rom.Length)
         {
             rightCount = rightCountValue;
             end = checked(right + 2 + rightCount * 6);
@@ -601,6 +491,7 @@ public static class GbaDhjCourse
                     valid = false;
                     break;
                 }
+
             if (!valid)
                 continue;
 
@@ -631,14 +522,14 @@ public static class GbaDhjCourse
         var expected = course.CollisionPoolOffset;
         foreach (var relative in references)
         {
-            var atLong = (long)course.CollisionPoolOffset + relative * 2L;
+            var atLong = course.CollisionPoolOffset + relative * 2L;
             if (atLong != expected || atLong < course.CollisionPoolOffset || atLong > course.ObjectDataOffset - 2)
                 return false;
             var at = (int)atLong;
             var count = ReadU16(rom, at);
             if (count < 2)
                 return false;
-            var end = (long)at + 2L + count * CollisionPointRecordSize;
+            var end = at + 2L + count * CollisionPointRecordSize;
             if (end > course.ObjectDataOffset)
                 return false;
             expected = (int)end;
@@ -688,15 +579,17 @@ public static class GbaDhjCourse
         return result;
     }
 
-    private static bool IsDownhillJam(ReadOnlySpan<byte> rom) =>
-        rom.Length >= 0xB0
-        && rom[0xAC] == (byte)'B'
-        && rom[0xAD] == (byte)'X'
-        && rom[0xAE] == (byte)'S';
+    private static bool IsDownhillJam(ReadOnlySpan<byte> rom)
+    {
+        return rom.Length >= 0xB0
+               && rom[0xAC] == (byte)'B'
+               && rom[0xAD] == (byte)'X'
+               && rom[0xAE] == (byte)'S';
+    }
 
     private static bool TryAbsolute(int header, uint relative, int length, out int absolute)
     {
-        var value = (long)header + relative;
+        var value = header + relative;
         absolute = value is >= 0 and < int.MaxValue ? (int)value : -1;
         return value >= 0 && value <= length - 2;
     }
@@ -708,17 +601,148 @@ public static class GbaDhjCourse
         return (int)offset;
     }
 
-    private static byte Expand5(int value) => (byte)((value << 3) | (value >> 2));
+    private static byte Expand5(int value)
+    {
+        return (byte)((value << 3) | (value >> 2));
+    }
 
-    private static short ReadS16(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadInt16LittleEndian(data.Slice(offset, 2));
+    private static short ReadS16(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadInt16LittleEndian(data.Slice(offset, 2));
+    }
 
-    private static int ReadS32(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4));
+    private static int ReadS32(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4));
+    }
 
-    private static ushort ReadU16(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
+    private static ushort ReadU16(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
+    }
 
-    private static uint ReadU32(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+    }
+
+    public sealed record CourseInfo(
+        int Index,
+        int HeaderOffset,
+        int EndOffset,
+        int TextureOffset,
+        int TexturePageCount,
+        int ChunkCount,
+        int VertexDataOffset,
+        int VertexCount,
+        int FaceDataOffset,
+        int FaceCount,
+        int CentreLineOffset,
+        int CentreLinePointCount,
+        int CollisionPoolOffset,
+        int ObjectDataOffset,
+        int ObjectCount,
+        int LeftEdgeOffset,
+        int LeftEdgePointCount,
+        int RightEdgeOffset,
+        int RightEdgePointCount)
+    {
+        /// <summary>
+        ///     The table has one look-ahead record beyond the course-section count.
+        ///     That record is often a terminator, but carries the final mesh range
+        ///     on courses with an alternate branch.
+        /// </summary>
+        public int ChunkRecordCount => ChunkCount + 1;
+    }
+
+    public readonly record struct Vertex(short X, short Y, short Z);
+
+    /// <summary>
+    ///     UV words store U in the low byte and V in the high byte.  The low six
+    ///     material bits select a texture page; 63 selects a flat palette colour
+    ///     whose index is <c>Material &gt;&gt; 9</c>.
+    /// </summary>
+    public readonly record struct Face(
+        ushort V0,
+        ushort V1,
+        ushort V2,
+        ushort Uv0,
+        ushort Uv1,
+        ushort Uv2,
+        ushort Material)
+    {
+        public int TexturePage => Material & 0x3F;
+        public bool IsFlatColour => TexturePage == 0x3F;
+        public int PaletteIndex => Material >> 9;
+    }
+
+    public readonly record struct EdgePoint(short X, short Y, short Z);
+
+    /// <summary>
+    ///     Centre-line coordinates are stored in the renderer's Y/Z/X order,
+    ///     unlike mesh, edge and collision vertices.  For example, the first live
+    ///     course's (6,-805,1) centre point is the midpoint of edge points
+    ///     (-37,6,-805) and (40,6,-805).  Naming the fields explicitly prevents
+    ///     consumers from silently treating the first value as lateral X.
+    /// </summary>
+    public readonly record struct CentrePoint(int Y, int Z, int X);
+
+    /// <summary>
+    ///     One entry of the course's 16-byte placed-object bank.
+    ///     <para>
+    ///         Only the first seven bytes are authored, so only those are
+    ///         surfaced.  The record's remaining nine bytes are a runtime-flag byte at
+    ///         +0x07, a halfword at +0x08 that the loader zeroes for every record —
+    ///         which is what identifies it as loader-initialised state rather than
+    ///         stored data — and six bytes of padding at +0x0A.  Exposing any of them
+    ///         as a named field would present scratch and padding as authored
+    ///         content, so this type deliberately stops at +0x06.
+    ///     </para>
+    ///     <para>
+    ///         <see cref="X" />, <see cref="Y" /> and <see cref="Z" /> are world
+    ///         coordinates in exactly the vertex and edge banks' integer space and
+    ///         axis order: the engine subtracts the camera's 24.8 X/Y/Z from these
+    ///         three halfwords and hands the result to the same projection routine the
+    ///         course triangles use.  All 1,344 retail objects fall inside their own
+    ///         course's vertex bounding box, and an object's median distance to the
+    ///         nearest centre-line point is 71.2 units against a control median of
+    ///         1,607-8,613.
+    ///     </para>
+    ///     <para>
+    ///         <see cref="Type" /> selects a global gameplay/visual behaviour; a
+    ///         sprite jump table at ROM 0x0801BE94 covers ids 0..54 with 29 distinct
+    ///         handlers.  It is not a per-course model index: the retail banks draw 32
+    ///         ids from one shared set, and courses that share an id are unrelated.
+    ///         Three of those ids (200-202) fall outside the jump table's range
+    ///         entirely, so that table does not account for the whole enum.  What an
+    ///         individual id denotes is not decoded, which is why the field carries no
+    ///         interpretation in its name.
+    ///     </para>
+    ///     <para>
+    ///         The record carries no along-track distance.  Ordering along a
+    ///         course comes from the chunk that references the record; see
+    ///         <see cref="ReadChunkObjectReferences" />.
+    ///     </para>
+    /// </summary>
+    public readonly record struct PlacedObject(short X, short Y, short Z, byte Type);
+
+    /// <summary>
+    ///     The two placed-object index fields a 0x30-byte chunk record stores at
+    ///     +0x20 and +0x24.  They are how the engine reaches the object bank —
+    ///     the bank itself has no ordering field — and each is either
+    ///     <see cref="MissingObjectIndex" /> or an index into the same course's
+    ///     bank; the retail ROM stores 1,395 references with none out of range.
+    ///     What distinguishes the two slots from one another is not established,
+    ///     so they are named for their position in the record and nothing more.
+    /// </summary>
+    public readonly record struct ChunkObjectReference(
+        int ChunkIndex,
+        int FirstObjectIndex,
+        int SecondObjectIndex);
+
+    public readonly record struct CollisionPoint(short Meta, short X, short Y, short Z);
+
+    public sealed record CollisionPolyline(int PoolHalfwordOffset, CollisionPoint[] Points);
+
+    public sealed record TexturePage(int Index, int Width, int Height, byte[] Rgba);
 }

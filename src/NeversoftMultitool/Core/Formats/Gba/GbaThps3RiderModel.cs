@@ -10,123 +10,89 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     THPS2 skater it animates by <b>morph frames</b>: every pose stores the
 ///     complete rider vertex set; unlike THPS2 the deck is a separate rigid part
 ///     stored once and posed per frame by a translation in the frame header.
-///
-///     <para><b>Container</b> (located by shape — the only table of this shape in
-///     the ROM; every structure below closes by arithmetic that cannot hold by
-///     accident, re-measured against the retail ROM and a live emulator capture):
-///     a directory of <c>0x14</c>-byte records <c>{u32 mesh, u32 bankStart, u32
-///     bankEnd, u32 clipTable, u32 lz77}</c>. Each mesh header is <c>{u32
-///     frameStride; u8 part0Verts, part1Verts, part0Faces, part1Faces; u32 selfPtr
-///     == mesh + 0xC}</c>, and its 12-byte face bank ends exactly at
-///     <c>bankStart</c>. <c>frameStride == 12 + 3·ceil4(part0Verts)</c> for the
-///     animated rider, <c>4 + 3·ceil4(part0Verts) + 3·ceil4(part1Verts)</c> for a
-///     static record; the two forms cannot collide. The lz77 flag is proven from
-///     the loader (it gates the BIOS decompress), and record 0 — the rider — is raw.</para>
-///
-///     <para><b>Faces</b> are 12 bytes: <c>{u8 v0, v1, v2, 0; u8 u0, v0, u1, v1,
-///     u2, v2; u8 material; u8 flag}</c>. Vertex indices are GLOBAL — part 0 spans
-///     exactly <c>[0, part0Verts)</c> and part 1 (the deck) exactly
-///     <c>[part0Verts, part0Verts+part1Verts)</c>, both ends touched. The six
-///     bytes after the indices are per-corner texture coordinates: the library's
-///     textured rasterizer (<c>ldrb lr, [r3, lr, lsr #18]</c> after packing
-///     <c>(v &amp; 0x3F) &lt;&lt; 6 | u</c>) reads a <b>64×64 8bpp page</b> whose base
-///     it receives in <c>r3</c>, and the setup shifts each byte by 22 so a byte is
-///     the texel coordinate in <b>6.2 fixed point</b> (values reach 253 = 63.25).
-///     Its flat sibling instead stores <c>r3 + material</c> as the colour, so the
-///     material byte is a palette-relative colour for the flat path and the flag
-///     byte is consumed by neither rasterizer nor the sort. Which page the rider
-///     binds is NOT located: no ROM pointer in the live render descriptor names it,
-///     so the export carries the coordinates and no image.</para>
-///
-///     <para><b>Pose bank</b> (record 0): <c>3·ceil4(part1Verts)</c> bytes of deck
-///     vertices, then <c>frameCount × frameStride</c> frames, closing exactly
-///     against <c>bankEnd</c> (THPS3: 72 + 5,024 × 360). A frame is a 12-byte
-///     header then <c>part0Verts</c> s8 (x, y, z) triples in 12-byte blocks. Header
-///     bytes 4–6 are the <b>deck translation</b>: the live capture's transformed
-///     deck copy equals the stored deck plus exactly these three bytes on all 24
-///     vertices (frame 686). Bytes 0–2 are an anchor (not the AABB centre —
-///     28/296 sampled frames) and bytes 8–10 vary per frame but the same live copy
-///     ignores them, so both stay undecoded and unapplied.</para>
-///
-///     <para><b>Clips</b> use THPS2's exact grammar, which is what closed the
-///     earlier "entry 13 exceeds the bank" contradiction: the clip table is
-///     <c>{u16 tickStart, u16 tickCount}</c> into a <b>tick→frame remap</b> that
-///     fills the region after <c>bankEnd</c> up to the next record's mesh. Every
-///     remap entry is a frame in the pool, and the table's furthest tick, aligned
-///     to 4 bytes, is exactly the region's length — the same closure that fixes
-///     THPS2's clip count. Entries continue past authored-empty <c>(0, 0)</c>
-///     clips, so the table is read until an entry leaves the remap. THPS3: 239
-///     clips (7 empty), 8,507 ticks, holds of two ticks per frame throughout.</para>
+///     <para>
+///         <b>Container</b> (located by shape — the only table of this shape in
+///         the ROM; every structure below closes by arithmetic that cannot hold by
+///         accident, re-measured against the retail ROM and a live emulator capture):
+///         a directory of <c>0x14</c>-byte records
+///         <c>
+///             {u32 mesh, u32 bankStart, u32
+///             bankEnd, u32 clipTable, u32 lz77}
+///         </c>
+///         . Each mesh header is
+///         <c>
+///             {u32
+///             frameStride; u8 part0Verts, part1Verts, part0Faces, part1Faces; u32 selfPtr
+///             == mesh + 0xC}
+///         </c>
+///         , and its 12-byte face bank ends exactly at
+///         <c>bankStart</c>. <c>frameStride == 12 + 3·ceil4(part0Verts)</c> for the
+///         animated rider, <c>4 + 3·ceil4(part0Verts) + 3·ceil4(part1Verts)</c> for a
+///         static record; the two forms cannot collide. The lz77 flag is proven from
+///         the loader (it gates the BIOS decompress), and record 0 — the rider — is raw.
+///     </para>
+///     <para>
+///         <b>Faces</b> are 12 bytes:
+///         <c>
+///             {u8 v0, v1, v2, 0; u8 u0, v0, u1, v1,
+///             u2, v2; u8 material; u8 flag}
+///         </c>
+///         . Vertex indices are GLOBAL — part 0 spans
+///         exactly <c>[0, part0Verts)</c> and part 1 (the deck) exactly
+///         <c>[part0Verts, part0Verts+part1Verts)</c>, both ends touched. The six
+///         bytes after the indices are per-corner texture coordinates: the library's
+///         textured rasterizer (<c>ldrb lr, [r3, lr, lsr #18]</c> after packing
+///         <c>(v &amp; 0x3F) &lt;&lt; 6 | u</c>) reads a <b>64×64 8bpp page</b> whose base
+///         it receives in <c>r3</c>, and the setup shifts each byte by 22 so a byte is
+///         the texel coordinate in <b>6.2 fixed point</b> (values reach 253 = 63.25).
+///         Its flat sibling instead stores <c>r3 + material</c> as the colour, so the
+///         material byte is a palette-relative colour for the flat path and the flag
+///         byte is consumed by neither rasterizer nor the sort. Which page the rider
+///         binds is NOT located: no ROM pointer in the live render descriptor names it,
+///         so the export carries the coordinates and no image.
+///     </para>
+///     <para>
+///         <b>Pose bank</b> (record 0): <c>3·ceil4(part1Verts)</c> bytes of deck
+///         vertices, then <c>frameCount × frameStride</c> frames, closing exactly
+///         against <c>bankEnd</c> (THPS3: 72 + 5,024 × 360). A frame is a 12-byte
+///         header then <c>part0Verts</c> s8 (x, y, z) triples in 12-byte blocks. Header
+///         bytes 4–6 are the <b>deck translation</b>: the live capture's transformed
+///         deck copy equals the stored deck plus exactly these three bytes on all 24
+///         vertices (frame 686). Bytes 0–2 are an anchor (not the AABB centre —
+///         28/296 sampled frames) and bytes 8–10 vary per frame but the same live copy
+///         ignores them, so both stay undecoded and unapplied.
+///     </para>
+///     <para>
+///         <b>Clips</b> use THPS2's exact grammar, which is what closed the
+///         earlier "entry 13 exceeds the bank" contradiction: the clip table is
+///         <c>{u16 tickStart, u16 tickCount}</c> into a <b>tick→frame remap</b> that
+///         fills the region after <c>bankEnd</c> up to the next record's mesh. Every
+///         remap entry is a frame in the pool, and the table's furthest tick, aligned
+///         to 4 bytes, is exactly the region's length — the same closure that fixes
+///         THPS2's clip count. Entries continue past authored-empty <c>(0, 0)</c>
+///         clips, so the table is read until an entry leaves the remap. THPS3: 239
+///         clips (7 empty), 8,507 ticks, holds of two ticks per frame throughout.
+///     </para>
 /// </summary>
 public static class GbaThps3RiderModel
 {
     private const uint RomBase = 0x08000000;
 
-    /// <summary>The directory record stride — also the exact length of a carved
-    ///     THPS3 <c>.chr.gba</c> entry, which is what the GUI scanner gates on.</summary>
+    /// <summary>
+    ///     The directory record stride — also the exact length of a carved
+    ///     THPS3 <c>.chr.gba</c> entry, which is what the GUI scanner gates on.
+    /// </summary>
     public const int DirectoryRecordSize = 0x14;
 
     public const int MeshHeaderSize = 12;
     public const int FaceRecordSize = 12;
     public const int FrameHeaderSize = 12;
 
-    /// <summary>The textured rasterizer's page: 64 texels a side, addressed
-    ///     <c>v * 64 + u</c> from 6.2 fixed-point coordinate bytes.</summary>
-    public const int TexturePageSize = 64;
-
-    /// <summary>One directory record plus its mesh header.</summary>
-    public readonly record struct Record(
-        int DirectoryOffset,
-        int MeshOffset,
-        int BankStart,
-        int BankEnd,
-        int ClipTableOffset,
-        bool Compressed,
-        int FrameStride,
-        int Part0Verts,
-        int Part1Verts,
-        int Part0Faces,
-        int Part1Faces,
-        bool Animated)
-    {
-        public int VertexCount => Part0Verts + Part1Verts;
-        public int FaceCount => Part0Faces + Part1Faces;
-        public int FaceBankOffset => MeshOffset + MeshHeaderSize;
-    }
-
-    /// <summary>The closed complex. <see cref="Records" />[0] is the animated rider.</summary>
-    public sealed record ModelInfo(
-        int DirectoryOffset,
-        IReadOnlyList<Record> Records,
-        int FrameCount,
-        int FramePoolOffset,
-        int DeckVertexOffset,
-        int TickTableOffset,
-        int TickCount,
-        int ClipCount)
-    {
-        public Record Rider => Records[0];
-    }
-
-    /// <summary>A per-corner texture coordinate in 6.2 fixed-point texels of the 64×64 page.</summary>
-    public readonly record struct TexCoord(byte U, byte V);
-
-    public readonly record struct Face(
-        int Part, int V0, int V1, int V2, TexCoord T0, TexCoord T1, TexCoord T2, byte Material, byte Flag);
-
-    public readonly record struct Clip(int Index, int TickStart, int TickCount);
-
     /// <summary>
-    ///     The 12-byte frame header, kept raw. Only the deck translation is
-    ///     proven (see the class summary); the anchor and the trailing triple are
-    ///     exposed for inspection and never applied.
+    ///     The textured rasterizer's page: 64 texels a side, addressed
+    ///     <c>v * 64 + u</c> from 6.2 fixed-point coordinate bytes.
     /// </summary>
-    public readonly record struct FrameHeader(byte[] Raw)
-    {
-        public (sbyte X, sbyte Y, sbyte Z) Anchor => ((sbyte)Raw[0], (sbyte)Raw[1], (sbyte)Raw[2]);
-        public (sbyte X, sbyte Y, sbyte Z) DeckTranslation => ((sbyte)Raw[4], (sbyte)Raw[5], (sbyte)Raw[6]);
-        public (sbyte A, sbyte B, sbyte C) Unknown => ((sbyte)Raw[8], (sbyte)Raw[9], (sbyte)Raw[10]);
-    }
+    public const int TexturePageSize = 64;
 
     /// <summary>
     ///     Locates and closes the rider complex, or null when this ROM does not
@@ -161,7 +127,10 @@ public static class GbaThps3RiderModel
     }
 
     /// <summary>All face records, part 0 (rider) first, then part 1 (deck).</summary>
-    public static List<Face> ReadFaces(ReadOnlySpan<byte> rom, ModelInfo model) => ReadFaces(rom, model.Rider);
+    public static List<Face> ReadFaces(ReadOnlySpan<byte> rom, ModelInfo model)
+    {
+        return ReadFaces(rom, model.Rider);
+    }
 
     public static List<Face> ReadFaces(ReadOnlySpan<byte> rom, Record record)
     {
@@ -189,11 +158,16 @@ public static class GbaThps3RiderModel
     }
 
     /// <summary>The deck's vertices (part 1), stored once ahead of the frame pool.</summary>
-    public static sbyte[][] ReadDeckVertices(ReadOnlySpan<byte> rom, ModelInfo model) =>
-        ReadTriples(rom, model.DeckVertexOffset, model.Rider.Part1Verts);
+    public static sbyte[][] ReadDeckVertices(ReadOnlySpan<byte> rom, ModelInfo model)
+    {
+        return ReadTriples(rom, model.DeckVertexOffset, model.Rider.Part1Verts);
+    }
 
-    public static FrameHeader ReadFrameHeader(ReadOnlySpan<byte> rom, ModelInfo model, int frame) =>
-        new(rom.Slice(model.FramePoolOffset + frame * model.Rider.FrameStride, FrameHeaderSize).ToArray());
+    public static FrameHeader ReadFrameHeader(ReadOnlySpan<byte> rom, ModelInfo model, int frame)
+    {
+        return new FrameHeader(rom.Slice(model.FramePoolOffset + frame * model.Rider.FrameStride, FrameHeaderSize)
+            .ToArray());
+    }
 
     public static List<Clip> ReadClips(ReadOnlySpan<byte> rom, ModelInfo model)
     {
@@ -208,8 +182,10 @@ public static class GbaThps3RiderModel
     }
 
     /// <summary>The physical frame a clip tick plays (through the tick→frame remap).</summary>
-    public static int FrameForTick(ReadOnlySpan<byte> rom, ModelInfo model, int tick) =>
-        BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(model.TickTableOffset + tick * 2, 2));
+    public static int FrameForTick(ReadOnlySpan<byte> rom, ModelInfo model, int tick)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(model.TickTableOffset + tick * 2, 2));
+    }
 
     /// <summary>One clip's frame per tick, in playback order (holds and jumps are real).</summary>
     public static int[] ClipFrames(ReadOnlySpan<byte> rom, ModelInfo model, Clip clip)
@@ -238,7 +214,7 @@ public static class GbaThps3RiderModel
         {
             // The directory states this bank, so even a one-frame 28-byte record
             // (record 5) is a real stream, below the content scanners' floor.
-            if (!GbaBiosLz77.TryDecompress(rom, record.BankStart, out var payload, out _, minDecompressedSize: 1))
+            if (!GbaBiosLz77.TryDecompress(rom, record.BankStart, out var payload, out _, 1))
                 return null;
             bank = payload;
         }
@@ -304,11 +280,11 @@ public static class GbaThps3RiderModel
 
         return new ModelInfo(
             directory, records, frameCount,
-            FramePoolOffset: rider.BankStart + deckBytes,
-            DeckVertexOffset: rider.BankStart,
-            TickTableOffset: rider.BankEnd,
-            TickCount: maxEnd,
-            ClipCount: clipCount);
+            rider.BankStart + deckBytes,
+            rider.BankStart,
+            rider.BankEnd,
+            maxEnd,
+            clipCount);
     }
 
     private static bool TryReadRecord(ReadOnlySpan<byte> rom, int offset, out Record record)
@@ -357,11 +333,80 @@ public static class GbaThps3RiderModel
         return result;
     }
 
-    private static int Ceil4(int value) => (value + 3) / 4 * 4;
+    private static int Ceil4(int value)
+    {
+        return (value + 3) / 4 * 4;
+    }
 
-    private static bool InRom(ReadOnlySpan<byte> rom, uint address) =>
-        address >= RomBase && address < RomBase + (uint)rom.Length;
+    private static bool InRom(ReadOnlySpan<byte> rom, uint address)
+    {
+        return address >= RomBase && address < RomBase + (uint)rom.Length;
+    }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
+
+    /// <summary>One directory record plus its mesh header.</summary>
+    public readonly record struct Record(
+        int DirectoryOffset,
+        int MeshOffset,
+        int BankStart,
+        int BankEnd,
+        int ClipTableOffset,
+        bool Compressed,
+        int FrameStride,
+        int Part0Verts,
+        int Part1Verts,
+        int Part0Faces,
+        int Part1Faces,
+        bool Animated)
+    {
+        public int VertexCount => Part0Verts + Part1Verts;
+        public int FaceCount => Part0Faces + Part1Faces;
+        public int FaceBankOffset => MeshOffset + MeshHeaderSize;
+    }
+
+    /// <summary>The closed complex. <see cref="Records" />[0] is the animated rider.</summary>
+    public sealed record ModelInfo(
+        int DirectoryOffset,
+        IReadOnlyList<Record> Records,
+        int FrameCount,
+        int FramePoolOffset,
+        int DeckVertexOffset,
+        int TickTableOffset,
+        int TickCount,
+        int ClipCount)
+    {
+        public Record Rider => Records[0];
+    }
+
+    /// <summary>A per-corner texture coordinate in 6.2 fixed-point texels of the 64×64 page.</summary>
+    public readonly record struct TexCoord(byte U, byte V);
+
+    public readonly record struct Face(
+        int Part,
+        int V0,
+        int V1,
+        int V2,
+        TexCoord T0,
+        TexCoord T1,
+        TexCoord T2,
+        byte Material,
+        byte Flag);
+
+    public readonly record struct Clip(int Index, int TickStart, int TickCount);
+
+    /// <summary>
+    ///     The 12-byte frame header, kept raw. Only the deck translation is
+    ///     proven (see the class summary); the anchor and the trailing triple are
+    ///     exposed for inspection and never applied.
+    /// </summary>
+    public readonly record struct FrameHeader(byte[] Raw)
+    {
+        public (sbyte X, sbyte Y, sbyte Z) Anchor => ((sbyte)Raw[0], (sbyte)Raw[1], (sbyte)Raw[2]);
+        public (sbyte X, sbyte Y, sbyte Z) DeckTranslation => ((sbyte)Raw[4], (sbyte)Raw[5], (sbyte)Raw[6]);
+        public (sbyte A, sbyte B, sbyte C) Unknown => ((sbyte)Raw[8], (sbyte)Raw[9], (sbyte)Raw[10]);
+    }
 }

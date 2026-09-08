@@ -90,7 +90,7 @@ public class NextGenTexFileTests(TestPaths paths)
             XenosTiling.UntileUnits(
                 new byte[1024], 16, 32, 4, 0,
                 XenosTiling.SubTileBlockOffset * 4,
-                wrapAtEnd: true));
+                true));
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -249,7 +249,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -282,7 +282,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -317,7 +317,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -347,7 +347,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -380,7 +380,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -417,7 +417,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -453,7 +453,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -495,7 +495,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -532,7 +532,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -595,7 +595,7 @@ public class NextGenTexFileTests(TestPaths paths)
         }
 
         var linear = XenosTiling.UntileUnits(
-            tiled, blocksX, blocksY, blockBytes, swapWidth: 0);
+            tiled, blocksX, blocksY, blockBytes, 0);
 
         AssertStoredIndex(linear, blocksX, 0, 0, 0);
         AssertStoredIndex(linear, blocksX, 1, 0, 2);
@@ -629,7 +629,7 @@ public class NextGenTexFileTests(TestPaths paths)
             [0x0900939E] = (512, 512, "C97C6F0F14504FBCEF50578990F432C169E95F0316ED6B78299492007D885DE7"),
             [0x5C1FAA8C] = (128, 32, "38491630733F027340FB50799CC98A378E19BEEEA1EA54D2E504F5B2A31786A8"),
             [0xB334B4A5] = (64, 128, "84BF7E2AE7CFE89AD8F78AC689E5EBBD2E890BA1088638EAC18163FF1759D5E4"),
-            [0xFCBC3132] = (128, 128, "BAEDC37319B9C57F711D44E2EE81EC0CCD78B8A4E19A9937D07E956F1F2ABF2A"),
+            [0xFCBC3132] = (128, 128, "BAEDC37319B9C57F711D44E2EE81EC0CCD78B8A4E19A9937D07E956F1F2ABF2A")
         };
 
         foreach (var (checksum, want) in expected)
@@ -798,11 +798,11 @@ public class NextGenTexFileTests(TestPaths paths)
                         resolution.Source,
                         Convert.ToHexString(hash.GetHashAndReset()));
                 }
+
                 if (name.EndsWith(".ps3", StringComparison.OrdinalIgnoreCase)
                     && result.Textures.Count > 0)
                 {
-                    var resolvedTextures = result.Textures.Count(
-                        static texture => texture.Pixels != null);
+                    var resolvedTextures = result.Textures.Count(static texture => texture.Pixels != null);
                     if (resolvedTextures != 0 && resolvedTextures != result.Textures.Count)
                     {
                         failures.Add($"{name}: only {resolvedTextures}/" +
@@ -823,6 +823,7 @@ public class NextGenTexFileTests(TestPaths paths)
                         ps3UnresolvedTextures += result.Textures.Count;
                     }
                 }
+
                 textures += result.Textures.Count;
             }
         }
@@ -848,6 +849,7 @@ public class NextGenTexFileTests(TestPaths paths)
             Assert.Equal(expected.Source, actual.Source);
             Assert.Equal(expected.PixelHash, actual.PixelHash);
         }
+
         Assert.Equal(2_388,
             ps3SourceDictionaries.GetValueOrDefault(NextGenVramPayloadSource.ExactName));
         Assert.Equal(15_573,
@@ -937,7 +939,7 @@ public class NextGenTexFileTests(TestPaths paths)
     {
         using var output = new MemoryStream();
         using (var deflate = new DeflateStream(
-                   output, CompressionLevel.Optimal, leaveOpen: true))
+                   output, CompressionLevel.Optimal, true))
         {
             deflate.Write(data);
         }
@@ -998,7 +1000,7 @@ public class NextGenTexFileTests(TestPaths paths)
         var auxOffset = tableOffset + recordSize;
         BinaryPrimitives.WriteUInt32BigEndian(
             data.AsSpan(auxOffset + auxStride - 20),
-            6u | 2u << 6); // ARGB8888, 32-bit endian swap.
+            6u | (2u << 6)); // ARGB8888, 32-bit endian swap.
         // The fetch constant requests a 32-bit endian swap. Stored 30,20,10,255
         // becomes A,R,G,B = 255,10,20,30 before RGBA conversion.
         data[payloadOffset + surfaceOffset] = 30;
@@ -1032,15 +1034,19 @@ public class NextGenTexFileTests(TestPaths paths)
         public List<string> CompanionRequests { get; } = [];
         public override string DisplayName => "memory::" + entryName;
         public override string EntryName => entryName;
-        public override byte[] ReadBytes() => data;
+
+        public override byte[] ReadBytes()
+        {
+            return data;
+        }
 
         public override bool CompanionExists(string nameWithExtension)
         {
             return string.Equals(nameWithExtension, companionName,
                        StringComparison.OrdinalIgnoreCase)
-                   || secondCompanionData != null
-                   && string.Equals(nameWithExtension, secondCompanionName,
-                       StringComparison.OrdinalIgnoreCase);
+                   || (secondCompanionData != null
+                       && string.Equals(nameWithExtension, secondCompanionName,
+                           StringComparison.OrdinalIgnoreCase));
         }
 
         public override byte[]? TryReadCompanion(string nameWithExtension)

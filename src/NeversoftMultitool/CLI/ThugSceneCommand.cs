@@ -1,6 +1,5 @@
 using System.CommandLine;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mobile;
@@ -26,8 +25,10 @@ public static class ThugSceneCommand
             Description = "Output directory for tile, backdrop, object and composite PNGs plus placement JSON",
             DefaultValueFactory = _ => "TestOutput/thug-scene"
         };
-        var tick = new Option<int>("--tick") { Description = "Isolated animation update index, 0–4095; no frame rate is assumed" };
-        var command = new Command("thug-scene", "Export THUG/Level Pack J2ME Screen authored level layers and object placements");
+        var tick = new Option<int>("--tick")
+            { Description = "Isolated animation update index, 0–4095; no frame rate is assumed" };
+        var command = new Command("thug-scene",
+            "Export THUG/Level Pack J2ME Screen authored level layers and object placements");
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(tick);
@@ -54,31 +55,28 @@ public static class ThugSceneCommand
                 ImageWriter.WritePng(Path.Combine(directory, "objects.png"), view.Width, view.Height, scene.Objects);
                 ImageWriter.WritePng(Path.Combine(directory, "scene.png"), view.Width, view.Height, scene.Composite);
                 if (level.Backdrop != null)
-                    ImageWriter.WritePng(Path.Combine(directory, "backdrop.png"), view.Width, view.Height, scene.Backdrop);
+                    ImageWriter.WritePng(Path.Combine(directory, "backdrop.png"), view.Width, view.Height,
+                        scene.Backdrop);
                 var manifest = new ThugSceneManifest(Path.GetFullPath(path), file.IsLevelPack, tick,
                     "Tick 0 is the first Screen.h(int) animation update, initialized from the object constructor. No FPS is encoded.",
                     view, level, file.ObjectTypes, scene.Poses, scene.DrawOrder, Limitations);
                 File.WriteAllText(Path.Combine(directory, "scene.json"),
                     JsonSerializer.Serialize(manifest, ThugSceneJsonContext.Default.ThugSceneManifest));
             }
-            AnsiConsole.MarkupLine($"Exported [green]{file.Levels.Count}[/] authored level scenes with [green]{file.Levels.Sum(level => level.Objects.Count)}[/] object records. See scene.json for preview limits.");
+
+            AnsiConsole.MarkupLine(
+                $"Exported [green]{file.Levels.Count}[/] authored level scenes with [green]{file.Levels.Sum(level => level.Objects.Count)}[/] object records. See scene.json for preview limits.");
             return 0;
         }
-        catch (OperationCanceledException) { return 1; }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException or ArgumentException or OverflowException)
+        catch (OperationCanceledException)
+        {
+            return 1;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException
+                                       or ArgumentException or OverflowException)
         {
             AnsiConsole.MarkupLine($"[red]THUG scene export failed:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
     }
-}
-
-internal sealed record ThugSceneManifest(string Source, bool IsLevelPack, int Tick, string Timing,
-    ThugSceneView View, ThugLevel Level, IReadOnlyList<ThugObjectType> ObjectTypes,
-    IReadOnlyList<ThugObjectPose> Poses, IReadOnlyList<int> DrawOrder, IReadOnlyList<string> Limitations);
-
-[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(ThugSceneManifest))]
-internal sealed partial class ThugSceneJsonContext : JsonSerializerContext
-{
 }

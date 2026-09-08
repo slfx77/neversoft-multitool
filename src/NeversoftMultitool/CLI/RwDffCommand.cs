@@ -1,6 +1,6 @@
 using System.CommandLine;
-using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;

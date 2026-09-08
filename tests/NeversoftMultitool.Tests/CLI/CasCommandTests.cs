@@ -44,7 +44,7 @@ public sealed class CasCommandTests
         const string sentinel = "do-not-replace";
         File.WriteAllText(badOutput, sentinel);
 
-        var result = CasCommand.Execute(input, output, verbose: true, CancellationToken.None);
+        var result = CasCommand.Execute(input, output, true, CancellationToken.None);
 
         Assert.Equal(1, result);
         Assert.Equal(sentinel, File.ReadAllText(badOutput));
@@ -73,7 +73,7 @@ public sealed class CasCommandTests
         var output = Path.Combine(temp.Path, "output");
         File.WriteAllBytes(input, SyntheticXbox);
 
-        Assert.Equal(0, CasCommand.Execute(input, output, verbose: true, CancellationToken.None));
+        Assert.Equal(0, CasCommand.Execute(input, output, true, CancellationToken.None));
         Assert.True(File.Exists(Path.Combine(output, "[single].cas.xbx.json")));
     }
 
@@ -90,11 +90,11 @@ public sealed class CasCommandTests
         File.WriteAllBytes(Path.Combine(unsupported, "only.cas.ngc"), SyntheticXbox);
         File.WriteAllBytes(Path.Combine(unsupported, "only.cas"), SyntheticPs2);
 
-        Assert.Equal(1, CasCommand.Execute(missing, output, verbose: true, CancellationToken.None));
-        Assert.Equal(1, CasCommand.Execute(empty, output, verbose: true, CancellationToken.None));
-        Assert.Equal(1, CasCommand.Execute(unsupported, output, verbose: true, CancellationToken.None));
+        Assert.Equal(1, CasCommand.Execute(missing, output, true, CancellationToken.None));
+        Assert.Equal(1, CasCommand.Execute(empty, output, true, CancellationToken.None));
+        Assert.Equal(1, CasCommand.Execute(unsupported, output, true, CancellationToken.None));
         Assert.Equal(1, CasCommand.Execute(
-            Path.Combine(unsupported, "only.cas.ngc"), output, verbose: true, CancellationToken.None));
+            Path.Combine(unsupported, "only.cas.ngc"), output, true, CancellationToken.None));
         Assert.False(Directory.Exists(output));
     }
 
@@ -110,8 +110,8 @@ public sealed class CasCommandTests
             CasCommand.Execute(
                 input,
                 output,
-                verbose: true,
-                new CancellationToken(canceled: true)));
+                true,
+                new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -160,7 +160,7 @@ public sealed class CasCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

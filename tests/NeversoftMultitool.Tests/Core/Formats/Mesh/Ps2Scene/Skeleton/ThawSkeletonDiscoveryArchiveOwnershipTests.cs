@@ -23,7 +23,7 @@ public sealed class ThawSkeletonDiscoveryArchiveOwnershipTests
             fixture.Backend.Entries,
             fixture.Backend,
             "target",
-            isThawSkin: true);
+            true);
 
         Assert.Null(result);
     }
@@ -40,7 +40,7 @@ public sealed class ThawSkeletonDiscoveryArchiveOwnershipTests
             fixture.Backend.Entries,
             fixture.Backend,
             "target",
-            isThawSkin: true);
+            true);
 
         Assert.NotNull(result);
         Assert.Equal(skeleton, result.Value.Bytes);
@@ -57,7 +57,7 @@ public sealed class ThawSkeletonDiscoveryArchiveOwnershipTests
             fixture.Backend.Entries,
             fixture.Backend,
             "target",
-            isThawSkin: false);
+            false);
 
         Assert.NotNull(result);
         Assert.Equal(skeleton, result.Value.Bytes);
@@ -73,7 +73,7 @@ public sealed class ThawSkeletonDiscoveryArchiveOwnershipTests
 
         using var wad = new MemoryStream();
         using var hed = new MemoryStream();
-        using (var writer = new BinaryWriter(hed, Encoding.ASCII, leaveOpen: true))
+        using (var writer = new BinaryWriter(hed, Encoding.ASCII, true))
         {
             foreach (var (name, data) in files)
             {

@@ -9,11 +9,13 @@ public sealed class AudioCandidateCancellationTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
+
         IEnumerable<string> Candidates()
         {
             Assert.Fail("A canceled scan must not enumerate input paths.");
             yield break;
         }
+
         var error = Assert.ThrowsAny<OperationCanceledException>(() =>
             AudioCommand.SelectNamedCandidatePaths(Candidates(), cancellation.Token));
         Assert.Equal(cancellation.Token, error.CancellationToken);
@@ -24,6 +26,7 @@ public sealed class AudioCandidateCancellationTests
     {
         using var cancellation = new CancellationTokenSource();
         var visited = 0;
+
         IEnumerable<string> Candidates()
         {
             visited++;
@@ -33,6 +36,7 @@ public sealed class AudioCandidateCancellationTests
             yield return "missing.dee";
             Assert.Fail("Scan continued after cancellation.");
         }
+
         var error = Assert.ThrowsAny<OperationCanceledException>(() =>
             AudioCommand.SelectNamedCandidatePaths(Candidates(), cancellation.Token));
         Assert.Equal(cancellation.Token, error.CancellationToken);

@@ -37,14 +37,10 @@ public sealed class VabProgramSet
     private const int VagSizeTableEntries = 256;
 
     private readonly byte[] _data;
+    private readonly Dictionary<int, VabPcmSample?> _pcmCache = [];
     private readonly int _vagDataOffset;
     private readonly int[] _vagOffsets;
     private readonly int[] _vagSizes;
-    private readonly Dictionary<int, VabPcmSample?> _pcmCache = [];
-
-    public required int ProgramCount { get; init; }
-    public required int VagCount { get; init; }
-    public required IReadOnlyList<VabProgram> Programs { get; init; }
 
     private VabProgramSet(byte[] data, int vagDataOffset, int[] vagOffsets, int[] vagSizes)
     {
@@ -53,6 +49,10 @@ public sealed class VabProgramSet
         _vagOffsets = vagOffsets;
         _vagSizes = vagSizes;
     }
+
+    public required int ProgramCount { get; init; }
+    public required int VagCount { get; init; }
+    public required IReadOnlyList<VabProgram> Programs { get; init; }
 
     public static VabProgramSet? Parse(byte[] data)
     {
@@ -112,15 +112,15 @@ public sealed class VabProgramSet
                         continue;
 
                     tones.Add(new VabTone(
-                        Volume: data[tone + 2],
-                        Pan: data[tone + 3],
-                        Centre: data[tone + 4],
-                        Shift: data[tone + 5],
-                        MinNote: data[tone + 6],
-                        MaxNote: data[tone + 7],
-                        Adsr1: BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(tone + 16)),
-                        Adsr2: BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(tone + 18)),
-                        VagIndex: vagIndex));
+                        data[tone + 2],
+                        data[tone + 3],
+                        data[tone + 4],
+                        data[tone + 5],
+                        data[tone + 6],
+                        data[tone + 7],
+                        BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(tone + 16)),
+                        BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(tone + 18)),
+                        vagIndex));
                 }
             }
 
@@ -199,25 +199,4 @@ public sealed class VabProgramSet
             loops ? loopStart : -1,
             loops ? output.Count : -1);
     }
-}
-
-/// <summary>A VAB program slot: master volume plus its usable tones.</summary>
-public sealed record VabProgram(byte MasterVolume, IReadOnlyList<VabTone> Tones);
-
-/// <summary>One tone attribute row, engine field names.</summary>
-public readonly record struct VabTone(
-    byte Volume,
-    byte Pan,
-    byte Centre,
-    byte Shift,
-    byte MinNote,
-    byte MaxNote,
-    ushort Adsr1,
-    ushort Adsr2,
-    short VagIndex);
-
-/// <summary>Decoded sample data; loop bounds are -1 for one-shot samples.</summary>
-public sealed record VabPcmSample(short[] Samples, int LoopStart, int LoopEnd)
-{
-    public bool Loops => LoopStart >= 0;
 }

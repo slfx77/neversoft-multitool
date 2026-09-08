@@ -1,3 +1,5 @@
+using NeversoftMultitool.Core.BinaryIO;
+
 namespace NeversoftMultitool.Core.Formats.Texture.N64;
 
 /// <summary>
@@ -65,7 +67,7 @@ public static class N64TextureOutput
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
 
-        BinaryIO.ImageWriter.WritePng(topLevelPath, texture.Width, texture.Height, texture.Rgba);
+        ImageWriter.WritePng(topLevelPath, texture.Width, texture.Height, texture.Rgba);
 
         var paths = new List<string>(texture.MipLevels.Count) { topLevelPath };
         foreach (var mip in texture.MipLevels
@@ -73,7 +75,7 @@ public static class N64TextureOutput
                      .OrderBy(static level => level.Level))
         {
             var mipPath = BuildMipPath(topLevelPath, mip.Level);
-            BinaryIO.ImageWriter.WritePng(mipPath, mip.Width, mip.Height, mip.Rgba);
+            ImageWriter.WritePng(mipPath, mip.Width, mip.Height, mip.Rgba);
             paths.Add(mipPath);
         }
 

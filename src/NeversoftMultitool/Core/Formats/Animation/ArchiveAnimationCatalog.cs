@@ -8,9 +8,9 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 internal sealed class ArchiveAnimationCatalog : IDisposable
 {
     private readonly object _lifetimeLock = new();
-    private List<ArchiveAssetBackend>? _ownedBackends;
     private bool _disposeRequested;
     private int _leaseCount;
+    private List<ArchiveAssetBackend>? _ownedBackends;
 
     private ArchiveAnimationCatalog(
         List<ArchiveAssetBackend> ownedBackends,
@@ -21,6 +21,21 @@ internal sealed class ArchiveAnimationCatalog : IDisposable
     }
 
     public IReadOnlyList<AnimationProbe> Probes { get; }
+
+    public void Dispose()
+    {
+        List<ArchiveAssetBackend>? backends = null;
+        lock (_lifetimeLock)
+        {
+            if (_disposeRequested) return;
+            _disposeRequested = true;
+            if (_leaseCount == 0)
+                backends = DetachBackends();
+        }
+
+        if (backends != null)
+            DisposeBackends(backends);
+    }
 
     /// <summary>
     ///     Keeps every archive backend behind this catalog alive while a deferred
@@ -86,21 +101,6 @@ internal sealed class ArchiveAnimationCatalog : IDisposable
             DisposeBackends(owned);
             throw;
         }
-    }
-
-    public void Dispose()
-    {
-        List<ArchiveAssetBackend>? backends = null;
-        lock (_lifetimeLock)
-        {
-            if (_disposeRequested) return;
-            _disposeRequested = true;
-            if (_leaseCount == 0)
-                backends = DetachBackends();
-        }
-
-        if (backends != null)
-            DisposeBackends(backends);
     }
 
     private void ReleaseLease()

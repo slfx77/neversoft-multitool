@@ -18,16 +18,16 @@ public sealed class Vid1SeekTests(TestPaths paths)
     public void SeekAcrossLaterIntraWithBFrames_PreservesTheLinearPresentationTail()
     {
         var data = Vid1VideoTestBuilder.CreateVideoVid1(
-            width: 16,
-            height: 16,
+            16,
+            16,
             frames:
             [
-                new Vid1SyntheticVideoFrameSpec(0x2107, PreambleClass: 0),
-                new Vid1SyntheticVideoFrameSpec(0x4014, PreambleClass: 1),
-                new Vid1SyntheticVideoFrameSpec(0x8046, PreambleClass: 2),
-                new Vid1SyntheticVideoFrameSpec(0x2107, PreambleClass: 0),
-                new Vid1SyntheticVideoFrameSpec(0x8046, PreambleClass: 2),
-                new Vid1SyntheticVideoFrameSpec(0x4014, PreambleClass: 1)
+                new Vid1SyntheticVideoFrameSpec(0x2107, 0),
+                new Vid1SyntheticVideoFrameSpec(0x4014, 1),
+                new Vid1SyntheticVideoFrameSpec(0x8046, 2),
+                new Vid1SyntheticVideoFrameSpec(0x2107, 0),
+                new Vid1SyntheticVideoFrameSpec(0x8046, 2),
+                new Vid1SyntheticVideoFrameSpec(0x4014, 1)
             ]);
         Assert.True(Vid1VideoFile.TryParse(data, "synthetic.vid", out var file, out var error), error);
 

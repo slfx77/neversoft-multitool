@@ -1,4 +1,3 @@
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Qb;
@@ -36,64 +35,8 @@ internal static class ThugPs2LevelManifest
     private static readonly uint ParkEditorKey = QbChecksum.HashLower("park_editor");
     private static readonly uint EditorDefaultsKey = QbChecksum.HashLower("Level_sk5ed_defaults");
 
-    internal sealed record Entry(
-        uint StructureChecksum,
-        string StructureName,
-        uint LoadScriptChecksum,
-        string LoadScriptName,
-        string LevelName,
-        string? SkyName,
-        string? OuterShellName);
-
-    /// <summary>
-    ///     One runtime-selected park-editor theme. All five shipping alternatives
-    ///     inherit the same <c>sk5ed</c> main, so a selected GEOM path alone cannot
-    ///     choose one and these records are diagnostic rather than auto-resolvable.
-    /// </summary>
-    internal sealed record EditorAlternative(
-        uint StructureChecksum,
-        string StructureName,
-        uint LoadScriptChecksum,
-        string LoadScriptName,
-        string LevelName,
-        string SkyName,
-        string OuterShellName);
-
-    internal sealed record Resolved(
-        Entry ManifestEntry,
-        string ManifestPath,
-        string LevelScenePath,
-        string? SkyScenePath,
-        string? OuterShellScenePath,
-        string? LevelTexturePath,
-        string? SkyTexturePath,
-        string? OuterShellTexturePath,
-        bool IsNetworkVariant,
-        AssetSource LevelSource,
-        AssetSource? SkySource,
-        AssetSource? OuterShellSource);
-
-    private sealed record EditorDefaults(
-        uint LoadScriptChecksum,
-        string LoadScriptName,
-        string LevelName);
-
-    private sealed record RawEditorAlternative(
-        uint StructureChecksum,
-        string StructureName,
-        string SkyName,
-        string OuterShellName);
-
-    private sealed record SceneCall(int TokenIndex, uint ValueChecksum, IReadOnlySet<uint> Flags);
-
-    private enum DefinitionKind
-    {
-        NotLevelDefinition,
-        DirectEntry,
-        EditorDefaults,
-        EditorAlternative,
-        Malformed
-    }
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     /// <summary>
     ///     Resolves a canonical shipping owner from either the loose
@@ -263,9 +206,9 @@ internal static class ThugPs2LevelManifest
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or InvalidDataException or ArgumentException
-                                   or NotSupportedException or OverflowException
-                                   or IndexOutOfRangeException)
+                                       or InvalidDataException or ArgumentException
+                                       or NotSupportedException or OverflowException
+                                       or IndexOutOfRangeException)
         {
             return false;
         }
@@ -326,7 +269,7 @@ internal static class ThugPs2LevelManifest
                 ? null
                 : FindUniqueArchiveEntry(
                     backend.Entries,
-                    ArchiveScenePath(selected.SkyName, isNetworkVariant: false),
+                    ArchiveScenePath(selected.SkyName, false),
                     cancellationToken);
             if (selected.SkyName != null && sky == null)
                 return false;
@@ -335,7 +278,7 @@ internal static class ThugPs2LevelManifest
                 ? null
                 : FindUniqueArchiveEntry(
                     backend.Entries,
-                    ArchiveScenePath(selected.OuterShellName, isNetworkVariant: false),
+                    ArchiveScenePath(selected.OuterShellName, false),
                     cancellationToken);
             if (selected.OuterShellName != null && shell == null)
                 return false;
@@ -361,9 +304,9 @@ internal static class ThugPs2LevelManifest
             throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or InvalidDataException or ArgumentException
-                                   or NotSupportedException or OverflowException
-                                   or KeyNotFoundException or IndexOutOfRangeException)
+                                       or InvalidDataException or ArgumentException
+                                       or NotSupportedException or OverflowException
+                                       or KeyNotFoundException or IndexOutOfRangeException)
         {
             return false;
         }
@@ -405,7 +348,7 @@ internal static class ThugPs2LevelManifest
     /// <summary>
     ///     Parses direct level definitions and the separately retained park-editor
     ///     alternatives. Duplicate level names remain in the result so only the
-    ///     selected ambiguous owner is rejected by <see cref="TryResolve"/>.
+    ///     selected ambiguous owner is rejected by <see cref="TryResolve" />.
     /// </summary>
     internal static bool TryParse(
         QbFile qb,
@@ -555,8 +498,8 @@ internal static class ThugPs2LevelManifest
         defaults = null;
         editorAlternative = null;
         if (start < 0 || end >= qb.Tokens.Count
-            || qb.Tokens[start].Type != QbTokenType.StartStruct
-            || qb.Tokens[end].Type != QbTokenType.EndStruct)
+                      || qb.Tokens[start].Type != QbTokenType.StartStruct
+                      || qb.Tokens[end].Type != QbTokenType.EndStruct)
         {
             return DefinitionKind.Malformed;
         }
@@ -668,8 +611,8 @@ internal static class ThugPs2LevelManifest
         if (assignmentChecksum == EditorDefaultsKey)
         {
             if (structureChecksum != null || loadScriptChecksum == null
-                || level == null || sky != null || shell != null
-                || inheritsEditorDefaults || !hasParkEditorMarker)
+                                          || level == null || sky != null || shell != null
+                                          || inheritsEditorDefaults || !hasParkEditorMarker)
             {
                 return DefinitionKind.Malformed;
             }
@@ -814,10 +757,12 @@ internal static class ThugPs2LevelManifest
     private static IReadOnlyList<SceneCall> FindCalls(
         IReadOnlyList<SceneCall> calls,
         uint valueChecksum,
-        params uint[] exactFlags) =>
-        calls.Where(call => call.ValueChecksum == valueChecksum
-                            && call.Flags.SetEquals(exactFlags))
+        params uint[] exactFlags)
+    {
+        return calls.Where(call => call.ValueChecksum == valueChecksum
+                                   && call.Flags.SetEquals(exactFlags))
             .ToArray();
+    }
 
     private static SceneCall? FindUniqueCall(
         IReadOnlyList<SceneCall> calls,
@@ -864,12 +809,14 @@ internal static class ThugPs2LevelManifest
         return matches == 1;
     }
 
-    private static bool HasExactShippingEnvelope(QbFile qb, int byteLength) =>
-        qb.ScriptCount == 38
-        && qb.GlobalCount == 124
-        && qb.Tokens.Count > 0
-        && qb.Tokens[^1].Type == QbTokenType.EndOfFile
-        && qb.Tokens[^1].Offset == byteLength - 1;
+    private static bool HasExactShippingEnvelope(QbFile qb, int byteLength)
+    {
+        return qb.ScriptCount == 38
+               && qb.GlobalCount == 124
+               && qb.Tokens.Count > 0
+               && qb.Tokens[^1].Type == QbTokenType.EndOfFile
+               && qb.Tokens[^1].Offset == byteLength - 1;
+    }
 
     /// <summary>
     ///     Identifies THUG's canonical scene namespace without accepting an
@@ -908,7 +855,7 @@ internal static class ThugPs2LevelManifest
             throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -938,8 +885,8 @@ internal static class ThugPs2LevelManifest
 
         var owner = composition.ManifestEntry.LevelName;
         var packageName = owner + "scn"
-                          + (composition.IsNetworkVariant ? "_NET" : string.Empty)
-                          + ".pre";
+                                + (composition.IsNetworkVariant ? "_NET" : string.Empty)
+                                + ".pre";
         var entryPath = $"levels/{assetName}/{assetName}"
                         + (isNetworkAsset ? "_net" : string.Empty)
                         + TextureSuffix;
@@ -964,8 +911,8 @@ internal static class ThugPs2LevelManifest
         ArgumentNullException.ThrowIfNull(composition);
         var owner = composition.ManifestEntry.LevelName;
         var packageName = owner + "col"
-                          + (composition.IsNetworkVariant ? "_NET" : string.Empty)
-                          + ".pre";
+                                + (composition.IsNetworkVariant ? "_NET" : string.Empty)
+                                + ".pre";
         var entryPath = $"levels/{owner}/{owner}"
                         + (composition.IsNetworkVariant ? "_net" : string.Empty)
                         + ".col.ps2";
@@ -992,9 +939,9 @@ internal static class ThugPs2LevelManifest
         if (isNetworkAsset)
             return false;
         return (composition.ManifestEntry.SkyName?.Equals(
-                    assetName, StringComparison.OrdinalIgnoreCase) ?? false)
+                   assetName, StringComparison.OrdinalIgnoreCase) ?? false)
                || (composition.ManifestEntry.OuterShellName?.Equals(
-                    assetName, StringComparison.OrdinalIgnoreCase) ?? false);
+                   assetName, StringComparison.OrdinalIgnoreCase) ?? false);
     }
 
     private static byte[]? ReadRawPackageEntry(
@@ -1093,8 +1040,8 @@ internal static class ThugPs2LevelManifest
         start = item.StartTokenIndex;
         end = -1;
         return start >= 0 && start < tokens.Count
-               && tokens[start].Type == QbTokenType.KeywordScript
-               && TryFindEndScript(tokens, start, out end);
+                          && tokens[start].Type == QbTokenType.KeywordScript
+                          && TryFindEndScript(tokens, start, out end);
     }
 
     private static bool TryFindEndScript(
@@ -1112,6 +1059,7 @@ internal static class ThugPs2LevelManifest
                 end = index;
                 return true;
             }
+
             if (tokens[index].Type == QbTokenType.EndOfFile)
                 return false;
         }
@@ -1126,7 +1074,7 @@ internal static class ThugPs2LevelManifest
     {
         end = -1;
         if (start < 0 || start >= tokens.Count
-            || tokens[start].Type is not (QbTokenType.StartStruct or QbTokenType.StartArray))
+                      || tokens[start].Type is not (QbTokenType.StartStruct or QbTokenType.StartArray))
         {
             return false;
         }
@@ -1296,10 +1244,12 @@ internal static class ThugPs2LevelManifest
                && parts[1].Equals(levelStem, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string ArchiveScenePath(string assetName, bool isNetworkVariant) =>
-        $"levels/{assetName}/{assetName}"
-        + (isNetworkVariant ? "_net" : string.Empty)
-        + SceneSuffix;
+    private static string ArchiveScenePath(string assetName, bool isNetworkVariant)
+    {
+        return $"levels/{assetName}/{assetName}"
+               + (isNetworkVariant ? "_net" : string.Empty)
+               + SceneSuffix;
+    }
 
     private static ArchiveEntry? FindUniqueArchiveEntry(
         IEnumerable<ArchiveEntry> entries,
@@ -1353,8 +1303,10 @@ internal static class ThugPs2LevelManifest
         return match;
     }
 
-    private static string NormalizeArchivePath(string value) =>
-        value.Replace('\\', '/').Trim('/');
+    private static string NormalizeArchivePath(string value)
+    {
+        return value.Replace('\\', '/').Trim('/');
+    }
 
     private static string? FindUniqueScene(
         string levelsDirectory,
@@ -1406,9 +1358,9 @@ internal static class ThugPs2LevelManifest
                 : FindUniqueChildFile(assetDirectory, fileName, cancellationToken);
         }
         catch (Exception ex) when (ex is IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or NotSupportedException)
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException)
         {
             // Texture dictionaries are optional. Incomplete or inaccessible
             // extracted PRE state must not revoke already-proven scene ownership.
@@ -1419,30 +1371,38 @@ internal static class ThugPs2LevelManifest
     private static string? FindUniqueChildDirectory(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPath(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPath(
             Directory.EnumerateDirectories(directory), name, cancellationToken);
+    }
 
     private static string? FindUniqueChildFile(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPath(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPath(
             Directory.EnumerateFiles(directory), name, cancellationToken);
+    }
 
     private static string? FindUniqueChildDirectoryOrThrow(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPathOrThrow(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPathOrThrow(
             Directory.EnumerateDirectories(directory), name, cancellationToken);
+    }
 
     private static string? FindUniqueChildFileOrThrow(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPathOrThrow(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPathOrThrow(
             Directory.EnumerateFiles(directory), name, cancellationToken);
+    }
 
     private static string? SelectUniqueOwnedPathOrThrow(
         IEnumerable<string> candidates,
@@ -1510,15 +1470,75 @@ internal static class ThugPs2LevelManifest
         return IsIdentifier(levelStem);
     }
 
-    private static bool IsIdentifier(string value) =>
-        !string.IsNullOrWhiteSpace(value)
-        && value.Length <= 128
-        && value.All(static character =>
-            char.IsAsciiLetterOrDigit(character) || character == '_');
+    private static bool IsIdentifier(string value)
+    {
+        return !string.IsNullOrWhiteSpace(value)
+               && value.Length <= 128
+               && value.All(static character =>
+                   char.IsAsciiLetterOrDigit(character) || character == '_');
+    }
 
-    private static bool PathsEqual(string left, string right) =>
-        string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), PathComparison);
+    private static bool PathsEqual(string left, string right)
+    {
+        return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), PathComparison);
+    }
 
-    private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    internal sealed record Entry(
+        uint StructureChecksum,
+        string StructureName,
+        uint LoadScriptChecksum,
+        string LoadScriptName,
+        string LevelName,
+        string? SkyName,
+        string? OuterShellName);
+
+    /// <summary>
+    ///     One runtime-selected park-editor theme. All five shipping alternatives
+    ///     inherit the same <c>sk5ed</c> main, so a selected GEOM path alone cannot
+    ///     choose one and these records are diagnostic rather than auto-resolvable.
+    /// </summary>
+    internal sealed record EditorAlternative(
+        uint StructureChecksum,
+        string StructureName,
+        uint LoadScriptChecksum,
+        string LoadScriptName,
+        string LevelName,
+        string SkyName,
+        string OuterShellName);
+
+    internal sealed record Resolved(
+        Entry ManifestEntry,
+        string ManifestPath,
+        string LevelScenePath,
+        string? SkyScenePath,
+        string? OuterShellScenePath,
+        string? LevelTexturePath,
+        string? SkyTexturePath,
+        string? OuterShellTexturePath,
+        bool IsNetworkVariant,
+        AssetSource LevelSource,
+        AssetSource? SkySource,
+        AssetSource? OuterShellSource);
+
+    private sealed record EditorDefaults(
+        uint LoadScriptChecksum,
+        string LoadScriptName,
+        string LevelName);
+
+    private sealed record RawEditorAlternative(
+        uint StructureChecksum,
+        string StructureName,
+        string SkyName,
+        string OuterShellName);
+
+    private sealed record SceneCall(int TokenIndex, uint ValueChecksum, IReadOnlySet<uint> Flags);
+
+    private enum DefinitionKind
+    {
+        NotLevelDefinition,
+        DirectEntry,
+        EditorDefaults,
+        EditorAlternative,
+        Malformed
+    }
 }

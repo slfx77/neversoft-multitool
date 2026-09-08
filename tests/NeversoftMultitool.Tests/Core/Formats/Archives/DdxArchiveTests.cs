@@ -43,7 +43,7 @@ public class DdxArchiveTests
     [Fact]
     public void GetFileList_TruncatedTableThrowsInvalidData()
     {
-        var data = BuildRawDdx(279, dataOffset: 280, entryCount: 1);
+        var data = BuildRawDdx(279, 280, 1);
 
         Assert.Throws<InvalidDataException>(() => DdxArchive.GetFileList(data));
     }
@@ -51,7 +51,7 @@ public class DdxArchiveTests
     [Fact]
     public void GetFileList_UIntMaxEntryCountThrowsInvalidDataBeforeAllocation()
     {
-        var data = BuildRawDdx(16, dataOffset: 16, entryCount: uint.MaxValue);
+        var data = BuildRawDdx(16, 16, uint.MaxValue);
 
         Assert.Throws<InvalidDataException>(() => DdxArchive.GetFileList(data));
     }
@@ -59,7 +59,7 @@ public class DdxArchiveTests
     [Fact]
     public void GetFileList_DataRegionInsideTableThrowsInvalidData()
     {
-        var data = BuildRawDdx(280, dataOffset: 16, entryCount: 1);
+        var data = BuildRawDdx(280, 16, 1);
 
         Assert.Throws<InvalidDataException>(() => DdxArchive.GetFileList(data));
     }
@@ -67,8 +67,8 @@ public class DdxArchiveTests
     [Fact]
     public void GetFileList_OffsetAdditionCannotWrapIntoTable()
     {
-        var data = BuildRawDdx(281, dataOffset: 280, entryCount: 1,
-            relativeOffset: uint.MaxValue, size: 1);
+        var data = BuildRawDdx(281, 280, 1,
+            uint.MaxValue, 1);
 
         Assert.Throws<InvalidDataException>(() => DdxArchive.GetFileList(data));
     }
@@ -76,8 +76,8 @@ public class DdxArchiveTests
     [Fact]
     public void GetFileList_PayloadPastEndThrowsInvalidData()
     {
-        var data = BuildRawDdx(281, dataOffset: 280, entryCount: 1,
-            relativeOffset: 0, size: 2);
+        var data = BuildRawDdx(281, 280, 1,
+            0, 2);
 
         Assert.Throws<InvalidDataException>(() => DdxArchive.GetFileList(data));
     }

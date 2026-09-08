@@ -14,20 +14,23 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     composites it at load, for one stated outfit and deck. Where that cannot be
 ///     built the materials fall back to <b>diagnostic</b> colours named as such.
 ///     Normals are computed facets; the format stores none.
-///
-///     <para><b>The rigid parts' rotation is not applied</b> (see
-///     <see cref="GbaThps4RiderModel" /> — one part corroborates a Euler
-///     convention and the other picks a different one, so it stays a fit).
-///     At frame 0 that costs almost nothing: the deck's three fields are
-///     0.4°/0°/0.4° and the head's 0.4°/0°/11.2°, so the static export is
-///     faithful. Across the pose stream it is not — no frame has both parts within
-///     ±5° — so an animated export translates the head and deck without spinning
-///     them, which <see cref="GbaThps4RiderAnimatedWriter" /> states.</para>
+///     <para>
+///         <b>The rigid parts' rotation is not applied</b> (see
+///         <see cref="GbaThps4RiderModel" /> — one part corroborates a Euler
+///         convention and the other picks a different one, so it stays a fit).
+///         At frame 0 that costs almost nothing: the deck's three fields are
+///         0.4°/0°/0.4° and the head's 0.4°/0°/11.2°, so the static export is
+///         faithful. Across the pose stream it is not — no frame has both parts within
+///         ±5° — so an animated export translates the head and deck without spinning
+///         them, which <see cref="GbaThps4RiderAnimatedWriter" /> states.
+///     </para>
 /// </summary>
 internal static class GbaThps4RiderGeometryWriter
 {
-    /// <summary>Model-unit → GLB scale, matching THPS3's rider so the two carts'
-    ///     models come out the same size.</summary>
+    /// <summary>
+    ///     Model-unit → GLB scale, matching THPS3's rider so the two carts'
+    ///     models come out the same size.
+    /// </summary>
     public const float Scale = 2f;
 
     private const int StaticFrame = 0;
@@ -117,11 +120,15 @@ internal static class GbaThps4RiderGeometryWriter
     }
 
     /// <summary>Model 0 is the playable rider; the rest are numbered.</summary>
-    internal static string ModelName(GbaThps4RiderModel.ModelInfo model) =>
-        model.Index == 0 ? "rider" : $"model_{model.Index:D2}";
+    internal static string ModelName(GbaThps4RiderModel.ModelInfo model)
+    {
+        return model.Index == 0 ? "rider" : $"model_{model.Index:D2}";
+    }
 
-    /// <summary>Each part's base into the flat pose array. Faces index their own
-    ///     part's vertices, so a face's corner is <c>base[part] + corner</c>.</summary>
+    /// <summary>
+    ///     Each part's base into the flat pose array. Faces index their own
+    ///     part's vertices, so a face's corner is <c>base[part] + corner</c>.
+    /// </summary>
     internal static int[] PartBases(GbaThps4RiderModel.ModelInfo model)
     {
         var bases = new int[model.Parts.Count];
@@ -156,11 +163,17 @@ internal static class GbaThps4RiderGeometryWriter
     }
 
     // Model space is z-up; GLB is y-up right-handed: (x, z, -y) preserves chirality.
-    internal static Vector3 ToGlb(int x, int y, int z) => new(x * Scale, z * Scale, -y * Scale);
+    internal static Vector3 ToGlb(int x, int y, int z)
+    {
+        return new Vector3(x * Scale, z * Scale, -y * Scale);
+    }
 
     /// <summary>A 6.2 fixed-point texel byte as a normalised page coordinate.</summary>
-    internal static Vector2 ToTexCoord(GbaThps4RiderModel.TexCoord t) =>
-        new(t.U / (4f * GbaThps4RiderModel.TexturePageSize), t.V / (4f * GbaThps4RiderModel.TexturePageSize));
+    internal static Vector2 ToTexCoord(GbaThps4RiderModel.TexCoord t)
+    {
+        return new Vector2(t.U / (4f * GbaThps4RiderModel.TexturePageSize),
+            t.V / (4f * GbaThps4RiderModel.TexturePageSize));
+    }
 
     private static Vector4 DiagnosticColour(int material)
     {

@@ -82,6 +82,6 @@ public sealed class VideoOutputStemPlannerTests
     [InlineData("...sfd", "video")]
     public void Plan_OutputStemsAreWindowsSafe(string fileName, string expected)
     {
-        Assert.Equal([expected], VideoOutputStemPlanner.Plan([new(fileName, fileName)]));
+        Assert.Equal([expected], VideoOutputStemPlanner.Plan([new VideoOutputStemInput(fileName, fileName)]));
     }
 }

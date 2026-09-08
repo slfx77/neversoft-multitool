@@ -14,7 +14,6 @@ namespace NeversoftMultitool.Core.Formats.Audio.Gba;
 ///     addresses. <see cref="TryFindWaveSet" /> retains the original longest-packed-
 ///     run locator for the compact GAX 1.x song scanner; new extraction code uses
 ///     <see cref="FindWaveSets" /> to expose every bank and preserve slot indices.
-///
 ///     Samples are mono, uncompressed PCM8 (native GBA DirectSound): GAX 1/2 use
 ///     signed bytes and GAX 3 uses unsigned bytes centred at 0x80. This class
 ///     widens both conventions to PCM16 for standard WAV output. The mixing rate
@@ -23,8 +22,14 @@ namespace NeversoftMultitool.Core.Formats.Audio.Gba;
 /// </summary>
 public static class GbaGaxAudio
 {
+    public enum GaxPcmEncoding
+    {
+        Signed8,
+        Unsigned8
+    }
+
     private const uint RomBase = 0x08000000;
-    private const int MinRunLength = 16;      // guards against coincidental short runs
+    private const int MinRunLength = 16; // guards against coincidental short runs
     private const int MaxSampleSize = 0x20000; // 128 KB; real samples are far smaller
     private const int MinBankSampleCount = 8;
     private const int MaxBankSlots = 4096;
@@ -36,28 +41,11 @@ public static class GbaGaxAudio
     // before it. The trailing space keeps it from matching unrelated text.
     private static ReadOnlySpan<byte> EngineSignature => "GAX Sound Engine "u8;
 
-    public readonly record struct GaxSample(int Index, uint Address, int Size);
-
-    public enum GaxPcmEncoding
-    {
-        Signed8,
-        Unsigned8
-    }
-
-    /// <summary>
-    ///     One complete GAX sample table. <see cref="GaxSample.Index" /> is the
-    ///     original one-based table slot, so unused <c>{0,0}</c> slots remain
-    ///     observable as gaps instead of renumbering instrument references.
-    /// </summary>
-    public sealed record GaxWaveSet(
-        int Index,
-        int TableOffset,
-        int SlotCount,
-        GaxPcmEncoding Encoding,
-        IReadOnlyList<GaxSample> Samples);
-
     /// <summary>True when the ROM carries the GAX engine fingerprint string.</summary>
-    public static bool IsGaxRom(ReadOnlySpan<byte> rom) => FindSignature(rom) >= 0;
+    public static bool IsGaxRom(ReadOnlySpan<byte> rom)
+    {
+        return FindSignature(rom) >= 0;
+    }
 
     /// <summary>The numeric engine generation from the banner, or zero when it cannot be parsed.</summary>
     public static int GetEngineMajorVersion(ReadOnlySpan<byte> rom)
@@ -245,7 +233,9 @@ public static class GbaGaxAudio
 
     /// <summary>Widens signed 8-bit PCM to 16-bit PCM (sample &lt;&lt; 8) for a standard WAV.</summary>
     public static short[] DecodeToPcm16(ReadOnlySpan<byte> raw)
-        => DecodeToPcm16(raw, GaxPcmEncoding.Signed8);
+    {
+        return DecodeToPcm16(raw, GaxPcmEncoding.Signed8);
+    }
 
     /// <summary>
     ///     Converts the engine generation's native PCM8 convention to PCM16.
@@ -261,6 +251,7 @@ public static class GbaGaxAudio
                 : (sbyte)raw[i];
             pcm[i] = (short)(value << 8);
         }
+
         return pcm;
     }
 
@@ -300,18 +291,34 @@ public static class GbaGaxAudio
         return true;
     }
 
-    private static bool IsRomAddress(uint address, int romLength) =>
-        address >= RomBase && (ulong)address < (ulong)RomBase + (uint)romLength;
-
-    private sealed record WaveSetCandidate(
-        int TableOffset,
-        int EndOffset,
-        int SlotCount,
-        List<GaxSample> Samples);
+    private static bool IsRomAddress(uint address, int romLength)
+    {
+        return address >= RomBase && address < (ulong)RomBase + (uint)romLength;
+    }
 
     private static int FindSignature(ReadOnlySpan<byte> rom)
     {
         var idx = rom.IndexOf(EngineSignature);
         return idx;
     }
+
+    public readonly record struct GaxSample(int Index, uint Address, int Size);
+
+    /// <summary>
+    ///     One complete GAX sample table. <see cref="GaxSample.Index" /> is the
+    ///     original one-based table slot, so unused <c>{0,0}</c> slots remain
+    ///     observable as gaps instead of renumbering instrument references.
+    /// </summary>
+    public sealed record GaxWaveSet(
+        int Index,
+        int TableOffset,
+        int SlotCount,
+        GaxPcmEncoding Encoding,
+        IReadOnlyList<GaxSample> Samples);
+
+    private sealed record WaveSetCandidate(
+        int TableOffset,
+        int EndOffset,
+        int SlotCount,
+        List<GaxSample> Samples);
 }

@@ -68,6 +68,7 @@ internal static class Ps2GeomRenderSemantics
             // not turn into translucent panes.
             return isAdditive || isSubtractive ? "BLEND" : "MASK";
         }
+
         var isStandardBlend = IsStandardSourceAlphaBlend(alphaBlend);
         var isFixedStandardBlend = UsesFixedSourceAlphaBlend(alphaBlend);
         var isOpaqueEquivalent = alphaBlend is 0x00 or 0x0A or 0x1A;

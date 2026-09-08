@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Core;
 
 namespace NeversoftMultitool.Tests.Core;
@@ -174,7 +175,7 @@ public sealed class FormatProbeMeshTests
     public void ProbeMesh_XenColFileBigEndianV10_Supported()
     {
         var data = new byte[4];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(data, 10);
+        BinaryPrimitives.WriteInt32BigEndian(data, 10);
         var tempFile = FormatProbeTestHelper.CreateTempFile(".col.xen", data);
         try
         {

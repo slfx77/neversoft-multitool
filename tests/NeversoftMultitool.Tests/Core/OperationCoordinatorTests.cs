@@ -73,8 +73,7 @@ public sealed class OperationCoordinatorTests
         var first = coordinator.Begin();
         using var firstRegistration = first.Token.Register(() => firstCancellationCount++);
         var replacement = coordinator.Begin();
-        using var replacementRegistration = replacement.Token.Register(
-            () => replacementCancellationCount++);
+        using var replacementRegistration = replacement.Token.Register(() => replacementCancellationCount++);
 
         var cancelled = coordinator.CancelCurrent();
 
@@ -94,12 +93,10 @@ public sealed class OperationCoordinatorTests
         var operation = coordinator.Begin();
         var mutations = new List<string>();
 
-        Assert.True(operation.TryApplyUnlessCancellationRequested(
-            () => mutations.Add("before cancel")));
+        Assert.True(operation.TryApplyUnlessCancellationRequested(() => mutations.Add("before cancel")));
         Assert.Same(operation, coordinator.CancelCurrent());
         Assert.True(operation.CancellationRequested);
-        Assert.False(operation.TryApplyUnlessCancellationRequested(
-            () => mutations.Add("success after cancel")));
+        Assert.False(operation.TryApplyUnlessCancellationRequested(() => mutations.Add("success after cancel")));
         Assert.True(operation.TryApply(() => mutations.Add("cancel status")));
 
         Assert.Equal(["before cancel", "cancel status"], mutations);

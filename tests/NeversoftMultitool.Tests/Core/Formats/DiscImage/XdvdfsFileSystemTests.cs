@@ -51,7 +51,7 @@ public sealed class XdvdfsFileSystemTests
         var entry = Assert.Single(XdvdfsFileSystem.ReadFileList(source, 0));
         Assert.Equal("A", entry.Name);
         Assert.Equal(34L, entry.ExtentLba);
-        Assert.Equal((long)SectorSize, entry.Size);
+        Assert.Equal(SectorSize, entry.Size);
         Assert.False(entry.IsDirectory);
     }
 
@@ -65,7 +65,7 @@ public sealed class XdvdfsFileSystemTests
         var entry = Assert.Single(XdvdfsFileSystem.ReadFileList(source, baseSector));
         Assert.Equal("A", entry.Name);
         Assert.Equal(36L, entry.ExtentLba);
-        Assert.Equal((long)SectorSize, entry.Size);
+        Assert.Equal(SectorSize, entry.Size);
         Assert.False(entry.IsDirectory);
     }
 
@@ -105,28 +105,6 @@ public sealed class XdvdfsFileSystemTests
         Assert.Equal(baseSector, found);
     }
 
-    /// <summary>Serves the XDVDFS magic at one LBA and zeros everywhere else.</summary>
-    private sealed class SparseMagicSectorSource(long magicLba) : IDiscSectorSource
-    {
-        public long SectorCount => magicLba + 2;
-        public bool HasRawSectors => false;
-
-        public byte ReadSector(long lba, Span<byte> buffer)
-        {
-            buffer.Clear();
-            if (lba == magicLba)
-                "MICROSOFT*XBOX*MEDIA"u8.CopyTo(buffer);
-            return 0;
-        }
-
-        public byte ReadSectorTail(long lba, Span<byte> buffer) =>
-            throw new NotSupportedException();
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static byte[] CreateSingleFileImage(
         int sectorCount, uint startSector, uint fileSize, int baseSector = 0)
     {
@@ -144,5 +122,29 @@ public sealed class XdvdfsFileSystemTests
         root[14] = (byte)'A';
 
         return image;
+    }
+
+    /// <summary>Serves the XDVDFS magic at one LBA and zeros everywhere else.</summary>
+    private sealed class SparseMagicSectorSource(long magicLba) : IDiscSectorSource
+    {
+        public long SectorCount => magicLba + 2;
+        public bool HasRawSectors => false;
+
+        public byte ReadSector(long lba, Span<byte> buffer)
+        {
+            buffer.Clear();
+            if (lba == magicLba)
+                "MICROSOFT*XBOX*MEDIA"u8.CopyTo(buffer);
+            return 0;
+        }
+
+        public byte ReadSectorTail(long lba, Span<byte> buffer)
+        {
+            throw new NotSupportedException();
+        }
+
+        public void Dispose()
+        {
+        }
     }
 }

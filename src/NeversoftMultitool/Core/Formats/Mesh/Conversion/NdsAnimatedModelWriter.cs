@@ -13,13 +13,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     the list's PUSH/MULT/POP nesting — so the bones here are flat, carrying their
 ///     measured GLOBAL transform per frame. Portable TRS channels can still lose
 ///     non-TRS affine detail; quaternion normalization is not a fidelity proof.
-///
 ///     Fail-closed: a clip that cannot be applied (channel counts disagreeing with
 ///     the geometry's flag census), fails to decompose, or changes the set of
 ///     vertex-transforming matrices is skipped whole. If no clip survives, the
 ///     caller keeps the plain static document — an invalid selection never alters
 ///     the geometry that would have been exported without it.
-///
 ///     The 30 fps cadence is an explicit export policy, not a measured runtime
 ///     property of the DS engine.
 /// </summary>
@@ -133,8 +131,9 @@ internal static class NdsAnimatedModelWriter
                 SkeletonIndex = skeletonIndex,
                 BoneByProvenance = boneOf,
                 UseLocalPositions = useLocalPositions,
-                DrawableTrianglesByGroup = drawableTriangles == null ? null :
-                    bind.Groups.Select((group, i) => (group, selection: drawableTriangles[i]))
+                DrawableTrianglesByGroup = drawableTriangles == null
+                    ? null
+                    : bind.Groups.Select((group, i) => (group, selection: drawableTriangles[i]))
                         .ToDictionary(pair => pair.group, pair => pair.selection)
             });
         document.Animations.AddRange(animations);
@@ -243,8 +242,10 @@ internal static class NdsAnimatedModelWriter
         return animation;
     }
 
-    private static bool[][] CreateTriangleSelection(IReadOnlyList<NdsGeometryGroup> groups) =>
-        groups.Select(group => new bool[group.Indices.Count / 3]).ToArray();
+    private static bool[][] CreateTriangleSelection(IReadOnlyList<NdsGeometryGroup> groups)
+    {
+        return groups.Select(group => new bool[group.Indices.Count / 3]).ToArray();
+    }
 
     internal static bool TryInvertBind(Matrix4x4 bind, out Matrix4x4 inverse)
     {

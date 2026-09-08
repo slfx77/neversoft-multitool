@@ -11,33 +11,45 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     C string) and, in opcode <c>0x01</c>, the <b>animation clip index</b> the
 ///     engine plays for it — so it NAMES the otherwise-anonymous clips of
 ///     <see cref="GbaSkaterModel" />.
-///
-///     <para><b>Nothing here is a hardcoded address.</b> Three structures are
-///     located by shape, each provably unique in the ROM:</para>
+///     <para>
+///         <b>Nothing here is a hardcoded address.</b> Three structures are
+///         located by shape, each provably unique in the ROM:
+///     </para>
 ///     <list type="number">
-///         <item>The <b>opcode-width table</b> comes from the ROM's own
-///         <c>Trick_Skip</c> dispatcher — found as <c>ldr r0,[r0]; mov pc,r0</c>
-///         preceded within 16 bytes by <c>cmp rX,#0x5A</c> (the case bound) —
-///         by decoding each jump-table case body: <c>adds r2,#k</c> is a flat
-///         width, <c>k==1</c> plus <c>mov r1,r2</c> is the C-string class,
-///         <c>k==1</c> plus <c>ldrb r0,[r2]</c> is the counted class. Reading
-///         the table rather than assuming the PS1 one matters: <b>13 widths
-///         differ</b> (<c>0x01</c> is 2 bytes here, 3 on PS1), and a single wrong
-///         width desynchronises the stream within a few records.</item>
-///         <item>The <b>table base</b> is the literal-pool word that both
-///         satisfies the header identity (8×s16, <c>[7]==0</c>, the other seven
-///         distinct and in range, with sections 0 and 1 addressing 15 non-empty
-///         8-byte record lists each) AND is actually loaded by code. The header
-///         identity alone matches three places; requiring a <c>ldr [pc]</c> site
-///         — how the game itself reaches the table — makes it unique.</item>
-///         <item>The <b>extent</b> is derived, not guessed: the furthest
-///         terminator reachable by walking every script the bounded record lists
-///         (sections 0, 1, 4, 5, 6) name.</item>
+///         <item>
+///             The <b>opcode-width table</b> comes from the ROM's own
+///             <c>Trick_Skip</c> dispatcher — found as <c>ldr r0,[r0]; mov pc,r0</c>
+///             preceded within 16 bytes by <c>cmp rX,#0x5A</c> (the case bound) —
+///             by decoding each jump-table case body: <c>adds r2,#k</c> is a flat
+///             width, <c>k==1</c> plus <c>mov r1,r2</c> is the C-string class,
+///             <c>k==1</c> plus <c>ldrb r0,[r2]</c> is the counted class. Reading
+///             the table rather than assuming the PS1 one matters:
+///             <b>
+///                 13 widths
+///                 differ
+///             </b>
+///             (<c>0x01</c> is 2 bytes here, 3 on PS1), and a single wrong
+///             width desynchronises the stream within a few records.
+///         </item>
+///         <item>
+///             The <b>table base</b> is the literal-pool word that both
+///             satisfies the header identity (8×s16, <c>[7]==0</c>, the other seven
+///             distinct and in range, with sections 0 and 1 addressing 15 non-empty
+///             8-byte record lists each) AND is actually loaded by code. The header
+///             identity alone matches three places; requiring a <c>ldr [pc]</c> site
+///             — how the game itself reaches the table — makes it unique.
+///         </item>
+///         <item>
+///             The <b>extent</b> is derived, not guessed: the furthest
+///             terminator reachable by walking every script the bounded record lists
+///             (sections 0, 1, 4, 5, 6) name.
+///         </item>
 ///     </list>
-///
-///     <para>THPS2 GBA: 174 tricks, 146 distinct names, clip references bounded
-///     by the 221-entry clip table. Later VV carts carry no such dispatcher, so
-///     the locator declines them.</para>
+///     <para>
+///         THPS2 GBA: 174 tricks, 146 distinct names, clip references bounded
+///         by the 221-entry clip table. Later VV carts carry no such dispatcher, so
+///         the locator declines them.
+///     </para>
 /// </summary>
 public static class GbaTricksFile
 {
@@ -45,18 +57,6 @@ public static class GbaTricksFile
     private const int OpcodeBound = 0x5A;
     private const int RecordSize = 8;
     private const int MaxNameLength = 44;
-
-    /// <summary>One trick: its name and the clip indices its script plays.</summary>
-    public readonly record struct Trick(int Offset, string Name, IReadOnlyList<int> ClipIndices);
-
-    /// <summary>A width class for one opcode — a flat byte count, a trailing C
-    ///     string, or a counted list.</summary>
-    private enum WidthKind
-    {
-        Flat,
-        CString,
-        Counted
-    }
 
     /// <summary>
     ///     Reads the ROM's trick table, or null when this cart carries none
@@ -422,12 +422,32 @@ public static class GbaTricksFile
         }
     }
 
-    private static ushort ReadU16(ReadOnlySpan<byte> rom, int at) =>
-        BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(at, 2));
+    private static ushort ReadU16(ReadOnlySpan<byte> rom, int at)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(at, 2));
+    }
 
-    private static short ReadS16(ReadOnlySpan<byte> rom, int at) =>
-        BinaryPrimitives.ReadInt16LittleEndian(rom.Slice(at, 2));
+    private static short ReadS16(ReadOnlySpan<byte> rom, int at)
+    {
+        return BinaryPrimitives.ReadInt16LittleEndian(rom.Slice(at, 2));
+    }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int at) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(at, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int at)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(at, 4));
+    }
+
+    /// <summary>One trick: its name and the clip indices its script plays.</summary>
+    public readonly record struct Trick(int Offset, string Name, IReadOnlyList<int> ClipIndices);
+
+    /// <summary>
+    ///     A width class for one opcode — a flat byte count, a trailing C
+    ///     string, or a counted list.
+    /// </summary>
+    private enum WidthKind
+    {
+        Flat,
+        CString,
+        Counted
+    }
 }

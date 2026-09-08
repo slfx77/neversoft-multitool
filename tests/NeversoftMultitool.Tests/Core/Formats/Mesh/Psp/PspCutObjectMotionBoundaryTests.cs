@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
 
@@ -96,7 +95,7 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
         Assert.Equal(2, motion.AnimationCatalog.Clips.Count);
         Assert.Equal(2, motion.Owners.Count);
         Assert.Equal(isHead, motion.Owners[objectKey].IsHead);
-        Assert.Equal(isHead ? (uint?)FaceBody : null, motion.Owners[objectKey].ParentBodyObjectKey);
+        Assert.Equal(isHead ? FaceBody : null, motion.Owners[objectKey].ParentBodyObjectKey);
 
         var obaEntry = Assert.Single(backend.Entries, entry => entry.Crc == 0 && entry.Name.EndsWith(".oba"));
         var obaBytes = backend.ReadEntryBytes(obaEntry);
@@ -115,10 +114,11 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
             candidate.Owner.SkinNameChecksum == objectKey);
         Assert.True(PspCutAnimationImport.TryGetPlacement(motion, clip, out var placement, out var parent));
         Assert.Same(world, placement);
-        Assert.Equal(isHead ? (uint?)FaceBody : null, parent?.Owner.SkinNameChecksum);
+        Assert.Equal(isHead ? FaceBody : null, parent?.Owner.SkinNameChecksum);
 
         var skinEntry = Assert.Single(backend.Entries, entry => entry.Crc == objectKey
-            && entry.Offset == clip.Owner.SkinOffset && entry.Size == clip.Owner.SkinSize);
+                                                                && entry.Offset == clip.Owner.SkinOffset &&
+                                                                entry.Size == clip.Owner.SkinSize);
         var source = new ArchiveAssetSource(backend, skinEntry);
         var request = new MeshImportRequest
         {
@@ -143,8 +143,10 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
             if (channel.Property == ModelAnimationProperty.Scale)
                 Assert.All(channel.Values, value => Assert.Equal(1f, value));
         }
+
         var rootT = Assert.Single(animation.Channels, channel => channel.BoneIndex == 0
-            && channel.Property == ModelAnimationProperty.Translation);
+                                                                 && channel.Property ==
+                                                                 ModelAnimationProperty.Translation);
         Assert.True(new Vector3(rootT.Values[0], rootT.Values[1], rootT.Values[2]).Length() > 400);
     }
 
@@ -164,7 +166,10 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
         return path;
     }
 
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexString(SHA256.HashData(data));
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data));
+    }
 
     private static void AssertInstructions(byte[] data, params (int Address, uint Word)[] instructions)
     {

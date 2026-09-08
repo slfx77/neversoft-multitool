@@ -124,19 +124,23 @@ public sealed class GbaSkaterModelTests(TestPaths paths)
         var masks = Enumerable.Range(0, model.CharacterCount)
             .Select(c => GbaSkaterModel.GetPartMask(rom, model, c))
             .ToArray();
-        int Draws(int sub) => masks.Count(m => (m >> sub & 1) != 0);
 
-        Assert.Equal(0, Draws(7));   // the empty sub-object, worn by nobody
-        Assert.Equal(15, Draws(4));  // the body
-        Assert.Equal(15, Draws(6));  // the deck
+        int Draws(int sub)
+        {
+            return masks.Count(m => ((m >> sub) & 1) != 0);
+        }
+
+        Assert.Equal(0, Draws(7)); // the empty sub-object, worn by nobody
+        Assert.Equal(15, Draws(4)); // the body
+        Assert.Equal(15, Draws(6)); // the deck
         Assert.All(masks, m =>
-            Assert.Equal(1, (int)(m >> 1 & 1) + (int)(m >> 2 & 1))); // one leg style each
+            Assert.Equal(1, (int)((m >> 1) & 1) + (int)((m >> 2) & 1))); // one leg style each
 
         // Sub-object 5 is a flat plane behind the head, worn by exactly the two
         // female skaters: the ponytail. Sub-object 0 sits on top of the head and
         // four characters wear it, Muska among them: the hood.
         var ponytail = Enumerable.Range(0, model.CharacterCount)
-            .Where(c => (masks[c] >> 5 & 1) != 0)
+            .Where(c => ((masks[c] >> 5) & 1) != 0)
             .Select(c => GbaSkaterModel.TryGetCharacterName(rom, model, c))
             .ToArray();
         Assert.Equal(["Elissa Steamer", "Mindy"], ponytail);
@@ -188,7 +192,7 @@ public sealed class GbaSkaterModelTests(TestPaths paths)
         var model = GbaSkaterModel.TryLocate(rom)!;
 
         var record = rom.AsSpan(model.CharacterTableOffset + 13 * 0x4C, 0x4C).ToArray();
-        var native = new GbaModelNativeSource(record, rom, 13, "Spider-Man", Outfit: 0);
+        var native = new GbaModelNativeSource(record, rom, 13, "Spider-Man", 0);
         var document = ModelDocument.CreateNative("13_spider_man", ModelSourceKind.GbaModel, native);
         GbaModelGeometryWriter.Populate(document, native);
 

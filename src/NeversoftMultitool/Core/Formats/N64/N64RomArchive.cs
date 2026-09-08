@@ -9,11 +9,13 @@ namespace NeversoftMultitool.Core.Formats.N64;
 ///     live in SUB-FILE TABLES the boot code streams: a big-endian
 ///     <c>u32 count</c> followed by <c>count+1</c> ascending offsets relative
 ///     to the table start, whose first offset equals the table header size
-///     (<c>4 + 4*(count+1)</c>). Each entry is either an <see cref="ErzDecoder">
-///     ERZ</see>-compressed 64 KB block or stored raw; a table's blocks
+///     (<c>4 + 4*(count+1)</c>). Each entry is either an
+///     <see cref="ErzDecoder">
+///         ERZ
+///     </see>
+///     -compressed 64 KB block or stored raw; a table's blocks
 ///     concatenate into one logical file (the boot loop writes block N at
 ///     <c>dst + N*0x10000</c>).
-///
 ///     The authoritative enumeration is the ROM's own MASTER DIRECTORY
 ///     (RE'd 2026-08-05, verified on all four ROMs): the BE u32 immediately
 ///     BEFORE the boot table is a KSEG1 cart pointer (<c>0xB0......</c>);
@@ -30,7 +32,6 @@ namespace NeversoftMultitool.Core.Formats.N64;
 ///     ships 4). Extraction carves the reassembled streams into typed assets
 ///     via <see cref="N64AssetCarver" />; the flat magic scan remains as the
 ///     fallback for ROMs without the directory.
-///
 ///     Byte order gate: <c>.z64</c> big-endian (magic <c>80 37 12 40</c>) only.
 ///     Byte-swapped <c>.v64</c> and little-endian <c>.n64</c> dumps are
 ///     detected and rejected with an explicit message rather than mis-parsed.
@@ -67,11 +68,6 @@ public static class N64RomArchive
             N64Magic => "N64 ROM (little-endian .n64 — re-dump as .z64)",
             _ => null
         };
-    }
-
-    public readonly record struct SubFileTable(int Offset, IReadOnlyList<(int Offset, int Length)> Blocks)
-    {
-        public int DataLength => Blocks.Count == 0 ? 0 : Blocks[^1].Offset + Blocks[^1].Length - Blocks[0].Offset;
     }
 
     /// <summary>
@@ -174,7 +170,7 @@ public static class N64RomArchive
             var compressed = ErzDecoder.GetCompressedSize(rom.AsSpan(position));
             var length = ErzDecoder.HeaderSize + compressed;
             var decompressed = ErzDecoder.GetDecompressedSize(rom.AsSpan(position));
-            if (compressed <= 0 || position + length > rom.Length || decompressed is <= 0 or > (1 << 24))
+            if (compressed <= 0 || position + length > rom.Length || decompressed is <= 0 or > 1 << 24)
             {
                 position += 2;
                 continue;
@@ -186,12 +182,6 @@ public static class N64RomArchive
 
         return blocks;
     }
-
-    public readonly record struct StreamGroup(
-        int Index,
-        int DirectoryOffset,
-        IReadOnlyList<(int Offset, int Length)> Leaves,
-        bool IsCompressed);
 
     /// <summary>
     ///     Walks the master asset directory: boot table located by scan, the
@@ -219,7 +209,7 @@ public static class N64RomArchive
         var root = (int)(pointer & 0x0FFFFFFF);
         // Root tolerates pad bytes between the offset array and the first
         // child (THPS2 ships 4); children are strict.
-        var rootOffsets = TryReadDirectory(rom, root, slack: 16);
+        var rootOffsets = TryReadDirectory(rom, root, 16);
         if (rootOffsets == null || rootOffsets.Length - 1 > 64)
             return false;
 
@@ -227,7 +217,7 @@ public static class N64RomArchive
         for (var g = 0; g < rootOffsets.Length - 1; g++)
         {
             var directory = root + rootOffsets[g];
-            var offsets = TryReadDirectory(rom, directory, slack: 0);
+            var offsets = TryReadDirectory(rom, directory, 0);
             if (offsets == null)
                 return false;
 
@@ -418,4 +408,15 @@ public static class N64RomArchive
             onFileExtracted?.Invoke(++done, total);
         }
     }
+
+    public readonly record struct SubFileTable(int Offset, IReadOnlyList<(int Offset, int Length)> Blocks)
+    {
+        public int DataLength => Blocks.Count == 0 ? 0 : Blocks[^1].Offset + Blocks[^1].Length - Blocks[0].Offset;
+    }
+
+    public readonly record struct StreamGroup(
+        int Index,
+        int DirectoryOffset,
+        IReadOnlyList<(int Offset, int Length)> Leaves,
+        bool IsCompressed);
 }

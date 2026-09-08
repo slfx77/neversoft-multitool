@@ -47,8 +47,10 @@ public static class N64SfxInspectCommand
 
     internal static int Execute(
         string input,
-        string outputPath) =>
-        Execute(input, outputPath, CancellationToken.None);
+        string outputPath)
+    {
+        return Execute(input, outputPath, CancellationToken.None);
+    }
 
     internal static int Execute(
         string input,
@@ -106,13 +108,14 @@ public static class N64SfxInspectCommand
                     "(no independently proven compiled cue alias map for this build; " +
                     "falloff/volume were not applied and routing/playback were not executed)");
             }
+
             return 0;
         }
         catch (Exception ex) when (ex is InvalidDataException
-                                      or IOException
-                                      or UnauthorizedAccessException
-                                      or ArgumentException
-                                      or NotSupportedException)
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or ArgumentException
+                                       or NotSupportedException)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
@@ -145,6 +148,7 @@ public static class N64SfxInspectCommand
                     throw new InvalidDataException(
                         "known compiled SFX alias build did not resolve its pinned alias table");
                 }
+
                 effectBankBinding = N64SfxCueEffectBankBindingProvenance.Create(
                     fxSources.PointerBindingBasis,
                     fxSources.FxBankSource,
@@ -180,10 +184,3 @@ public static class N64SfxInspectCommand
         return N64RomAudioSelectors.SelectCueBanks(assets);
     }
 }
-
-internal sealed record N64SfxCueInputSources(
-    string InputSource,
-    string SelectionBasis,
-    IReadOnlyList<N64SfxCueBankSource> Banks,
-    N64CompiledSfxAliasMap? CompiledAliasMap,
-    N64SfxCueEffectBankBindingProvenance? EffectBankBinding);

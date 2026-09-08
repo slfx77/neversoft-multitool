@@ -8,7 +8,7 @@ public sealed class ThawSceneFileValidationTests
     [Fact]
     public void Parse_NegativeLinkCount_ThrowsInvalidData()
     {
-        var data = BuildMinimalScene(sectorCount: 0);
+        var data = BuildMinimalScene(0);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(428, 4), -1);
 
         Assert.True(ThawSceneFile.IsThawScene(data));
@@ -20,7 +20,7 @@ public sealed class ThawSceneFileValidationTests
     [Fact]
     public void Parse_NegativeSectorCount_ThrowsInvalidData()
     {
-        var data = BuildMinimalScene(sectorCount: -1);
+        var data = BuildMinimalScene(-1);
 
         Assert.True(ThawSceneFile.IsThawScene(data));
         var error = Assert.Throws<InvalidDataException>(() => ThawSceneFile.Parse(data));
@@ -31,7 +31,7 @@ public sealed class ThawSceneFileValidationTests
     [Fact]
     public void Parse_ZeroSectorCount_ReturnsEmptyScene()
     {
-        var scene = ThawSceneFile.Parse(BuildMinimalScene(sectorCount: 0));
+        var scene = ThawSceneFile.Parse(BuildMinimalScene(0));
 
         Assert.Single(scene.Materials);
         Assert.Empty(scene.Sectors);

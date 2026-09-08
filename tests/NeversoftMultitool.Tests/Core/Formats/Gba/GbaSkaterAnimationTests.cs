@@ -62,7 +62,7 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
         var staticDocument = BuildStatic(native);
         var animatedDocument = ModelDocument.CreateNative(
             "13_spider_man", ModelSourceKind.GbaModel, native);
-        Assert.True(GbaAnimatedModelWriter.TryPopulate(animatedDocument, native, clipIndex: 20));
+        Assert.True(GbaAnimatedModelWriter.TryPopulate(animatedDocument, native, 20));
 
         // The static path carries no animation and no morph data at all.
         Assert.Empty(staticDocument.Animations);
@@ -186,14 +186,14 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
     {
         var (rom, model, native) = LoadSpiderMan();
         var document = ModelDocument.CreateNative("13_spider_man", ModelSourceKind.GbaModel, native);
-        Assert.True(GbaAnimatedModelWriter.TryPopulate(document, native, clipIndex: 20));
+        Assert.True(GbaAnimatedModelWriter.TryPopulate(document, native, 20));
 
         var (glb, triangles) = ModelExportService.BuildGlbBytes(document);
         Assert.NotNull(glb);
         Assert.Equal(234, triangles); // Spider-Man's part set
         AssertKhronosClean(glb!);
 
-        using var stream = new MemoryStream(glb!, writable: false);
+        using var stream = new MemoryStream(glb!, false);
         var exported = ModelRoot.ReadGLB(stream);
 
         // The cart names clip 20 "Kickflip"; the clip carries its index because a
@@ -221,7 +221,7 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
         var record = rom.AsSpan(
             model.CharacterTableOffset + 13 * GbaSkaterModel.CharacterRecordSize,
             GbaSkaterModel.CharacterRecordSize).ToArray();
-        return (rom, model, new GbaModelNativeSource(record, rom, 13, "Spider-Man", Outfit: 0));
+        return (rom, model, new GbaModelNativeSource(record, rom, 13, "Spider-Man", 0));
     }
 
     private static ModelDocument BuildStatic(GbaModelNativeSource native)

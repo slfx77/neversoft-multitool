@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -58,7 +57,8 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
             var output = GbcBitmapTextureOutput.GetOutputDirectory(root, "nested/game.gbc", true);
             Assert.Equal(12, GbcBitmapTextureOutput.WritePngs(catalog, output, [input]));
             Assert.Equal(12, Directory.GetFiles(output).Length);
-            using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Bitmaps.json")));
+            using var golden =
+                JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Bitmaps.json")));
             for (var index = 0; index < 9; index++)
             {
                 using var image = Image.Load<Rgba32>(Path.Combine(output, $"screen_{index:D2}.png"));
@@ -67,14 +67,18 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
                 Assert.Equal(golden.RootElement.GetProperty("bitmaps")[index].GetProperty("rgba_sha256").GetString(),
                     Convert.ToHexStringLower(SHA256.HashData(pixels)));
             }
-            using var highColor = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps3HighColor.json")));
+
+            using var highColor =
+                JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps3HighColor.json")));
             for (var index = 0; index < 3; index++)
             {
                 using var image = Image.Load<Rgba32>(Path.Combine(output, $"highcolor_{index:D2}.png"));
-                var pixels = new byte[image.Width * image.Height * 4]; image.CopyPixelDataTo(pixels);
+                var pixels = new byte[image.Width * image.Height * 4];
+                image.CopyPixelDataTo(pixels);
                 Assert.Equal(highColor.RootElement.GetProperty("bitmaps")[index].GetProperty("rgbaSha256").GetString(),
                     Convert.ToHexStringLower(SHA256.HashData(pixels)));
             }
+
             Assert.Equal(rom, File.ReadAllBytes(input));
         });
     }
@@ -91,7 +95,8 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
             Assert.Empty(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
             var protectedPath = Path.Combine(root, "highcolor_02.png");
             File.WriteAllBytes(protectedPath, [3, 1, 4]);
-            Assert.Throws<InvalidDataException>(() => GbcBitmapTextureOutput.WritePngs(catalog, root, [input, protectedPath]));
+            Assert.Throws<InvalidDataException>(() =>
+                GbcBitmapTextureOutput.WritePngs(catalog, root, [input, protectedPath]));
             Assert.Equal(2, Directory.GetFiles(root).Length);
             Assert.Equal(new byte[] { 3, 1, 4 }, File.ReadAllBytes(protectedPath));
             Assert.Equal(rom, File.ReadAllBytes(input));

@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -104,7 +105,7 @@ internal static class SkaIntermediateJsonExporter
     }
 
     private static IntermediateRotationKey ToRotationKey(
-        uint frame, System.Numerics.Vector4 source, SkaRotationKey key)
+        uint frame, Vector4 source, SkaRotationKey key)
     {
         var q = key.Rotation;
         return new IntermediateRotationKey
@@ -127,10 +128,15 @@ internal static class SkaIntermediateJsonExporter
         };
     }
 
-    private static string Hex(uint value) => $"0x{value:X8}";
+    private static string Hex(uint value)
+    {
+        return $"0x{value:X8}";
+    }
 
-    private static string? ResolveNonzero(uint value) =>
-        value == 0 ? null : QbKey.QbKey.TryResolve(value);
+    private static string? ResolveNonzero(uint value)
+    {
+        return value == 0 ? null : QbKey.QbKey.TryResolve(value);
+    }
 
     private sealed class IntermediateManifest
     {

@@ -1,6 +1,5 @@
 using NeversoftMultitool.Core.Formats.GsDump.Oracle;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.GsDump.Oracle;
 
@@ -80,17 +79,17 @@ public sealed class WorldzoneOracleTests
     private static ulong ReconstructAlphaRegister(GsOracleStateBucket bucket)
     {
         return bucket.AlphaA
-               | (ulong)bucket.AlphaB << 2
-               | (ulong)bucket.AlphaC << 4
-               | (ulong)bucket.AlphaD << 6
-               | (ulong)bucket.AlphaFix << 32;
+               | ((ulong)bucket.AlphaB << 2)
+               | ((ulong)bucket.AlphaC << 4)
+               | ((ulong)bucket.AlphaD << 6)
+               | ((ulong)bucket.AlphaFix << 32);
     }
 
     private static ulong ReconstructTestRegister(GsOracleStateBucket bucket)
     {
         return (bucket.AlphaTestEnabled ? 1u : 0u)
-               | (ulong)bucket.AlphaTestMethod << 1
-               | (ulong)bucket.AlphaRef << 4
-               | (ulong)bucket.AlphaFailMode << 12;
+               | ((ulong)bucket.AlphaTestMethod << 1)
+               | ((ulong)bucket.AlphaRef << 4)
+               | ((ulong)bucket.AlphaFailMode << 12);
     }
 }

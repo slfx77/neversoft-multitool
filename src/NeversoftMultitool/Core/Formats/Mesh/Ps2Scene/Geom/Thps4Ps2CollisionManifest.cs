@@ -8,13 +8,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
 internal static partial class Thps4Ps2LevelManifest
 {
-    internal sealed record CollisionResolved(
-        Resolved Composition,
-        string MainPackagePath,
-        string? OuterShellPackagePath);
-
-    private sealed record CollisionOwner(Entry Entry, string PackageName);
-
     // These bytecode profiles include the control flow, not just the presence
     // of LoadPipPre/LoadCollision tokens. In the final PS2 Levels.qb, load_level
     // loads ARG colpre then ARG level, and park_editor separately loads
@@ -24,6 +17,7 @@ internal static partial class Thps4Ps2LevelManifest
     // independent render-only manifest reader deliberately remains unchanged.
     private const string CollisionLoaderSha256 =
         "506570C07ED7B2140B4E8D709DF7F9D86F6D15529BD287873FBEC523039B7697";
+
     private const string EditorLoaderSha256 =
         "32F8400726338388B29080C608E27AF678A5754D72D3001A228032BBF2AB5912";
 
@@ -48,6 +42,7 @@ internal static partial class Thps4Ps2LevelManifest
             return entryPath.StartsWith("Levels/", StringComparison.OrdinalIgnoreCase)
                    || entryPath.StartsWith("SKATE4/Levels/", StringComparison.OrdinalIgnoreCase);
         }
+
         if (source.FileSystemPath is not { } path)
             return false;
         try
@@ -63,10 +58,11 @@ internal static partial class Thps4Ps2LevelManifest
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             return false;
         }
+
         return false;
     }
 
@@ -108,9 +104,9 @@ internal static partial class Thps4Ps2LevelManifest
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or InvalidDataException or ArgumentException
-                                   or NotSupportedException or OverflowException
-                                   or IndexOutOfRangeException or KeyNotFoundException)
+                                       or InvalidDataException or ArgumentException
+                                       or NotSupportedException or OverflowException
+                                       or IndexOutOfRangeException or KeyNotFoundException)
         {
             return false;
         }
@@ -142,15 +138,17 @@ internal static partial class Thps4Ps2LevelManifest
                 // '='. Such an assignment can replace an otherwise valid owner.
                 var equalsIndex = index + 1;
                 while (equalsIndex < tokens.Count && tokens[equalsIndex].Type is
-                       QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
+                           QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     equalsIndex++;
                 }
+
                 if (equalsIndex < tokens.Count && tokens[equalsIndex].Type == QbTokenType.Equals
-                    && !symbols.Add(tokens[index].NameChecksum))
+                                               && !symbols.Add(tokens[index].NameChecksum))
                     return false;
             }
+
             if (tokens[index].Type == QbTokenType.KeywordScript)
             {
                 var start = index;
@@ -186,14 +184,16 @@ internal static partial class Thps4Ps2LevelManifest
                     }
                     else if (type is QbTokenType.KeywordScript or QbTokenType.KeywordEndScript or QbTokenType.EndOfFile)
                         return false;
+
                     if (stack.Count == 0)
                         break;
                 } while (++index < tokens.Count);
+
                 if (stack.Count != 0 || !definitions.TryAdd(key, (start, index)))
                     return false;
             }
             else if (tokens[index].Type is QbTokenType.StartStruct or QbTokenType.EndStruct
-                         or QbTokenType.StartArray or QbTokenType.EndArray or QbTokenType.KeywordEndScript)
+                     or QbTokenType.StartArray or QbTokenType.EndArray or QbTokenType.KeywordEndScript)
                 return false;
         }
 
@@ -214,6 +214,7 @@ internal static partial class Thps4Ps2LevelManifest
                     return false;
                 continue;
             }
+
             if (tokens[range.Start].Type != QbTokenType.StartStruct)
                 return false;
             var fields = new Dictionary<uint, QbToken>();
@@ -231,19 +232,22 @@ internal static partial class Thps4Ps2LevelManifest
                     return false;
                 if (token.NameChecksum == Key("park_editor"))
                 {
-                    if (parkEditor || index + 1 < range.End && tokens[index + 1].Type == QbTokenType.Equals)
+                    if (parkEditor || (index + 1 < range.End && tokens[index + 1].Type == QbTokenType.Equals))
                         return false;
                     parkEditor = true;
                     continue;
                 }
+
                 if (index + 2 >= range.End || tokens[index + 1].Type != QbTokenType.Equals
-                    || tokens[index + 2].Type is not (QbTokenType.Name or QbTokenType.Enum
-                        or QbTokenType.Integer or QbTokenType.HexInteger or QbTokenType.Float
-                        or QbTokenType.String or QbTokenType.LocalString or QbTokenType.Vector or QbTokenType.Pair)
-                    || !fields.TryAdd(token.NameChecksum, tokens[index + 2]))
+                                           || tokens[index + 2].Type is not (QbTokenType.Name or QbTokenType.Enum
+                                               or QbTokenType.Integer or QbTokenType.HexInteger or QbTokenType.Float
+                                               or QbTokenType.String or QbTokenType.LocalString or QbTokenType.Vector
+                                               or QbTokenType.Pair)
+                                           || !fields.TryAdd(token.NameChecksum, tokens[index + 2]))
                     return false;
                 index += 2;
             }
+
             if (!fields.ContainsKey(Key("level")) && !fields.ContainsKey(Key("colpre")))
                 continue;
             if (!fields.TryGetValue(Key("level"), out var levelToken)
@@ -268,8 +272,9 @@ internal static partial class Thps4Ps2LevelManifest
             if (parkEditor)
             {
                 if (loaderToken.NameChecksum != Key("Load_Sk4Ed")
-                    || !(structure == Key("Level_Sk4Ed") && level.Equals("sk4ed", StringComparison.OrdinalIgnoreCase)
-                         || structure == Key("Level_Sk4Ed2") && level.Equals("sk4ed2", StringComparison.OrdinalIgnoreCase))
+                    || !((structure == Key("Level_Sk4Ed") && level.Equals("sk4ed", StringComparison.OrdinalIgnoreCase))
+                         || (structure == Key("Level_Sk4Ed2") &&
+                             level.Equals("sk4ed2", StringComparison.OrdinalIgnoreCase)))
                     || !entry.OuterShellName!.Equals(level + "_shell", StringComparison.OrdinalIgnoreCase)
                     || !HasScriptFingerprint(bytes, tokens, loader, EditorLoaderSha256))
                     return false;
@@ -280,6 +285,7 @@ internal static partial class Thps4Ps2LevelManifest
             if (!owners.TryAdd(level, new CollisionOwner(entry, package)))
                 return false;
         }
+
         return owners.Count > 0 && owners.Count == renderEntries.Count;
     }
 
@@ -305,18 +311,20 @@ internal static partial class Thps4Ps2LevelManifest
             else
                 statement.Add(token);
         }
+
         if (statement.Count != 0 || statements.Count is not (1 or 2)
-            || statements[0].Count != 2
-            || !IsName(statements[0][0], "load_level") || statements[0][1].Type != QbTokenType.Name
-            || statements[0][1].NameChecksum != structure)
+                                 || statements[0].Count != 2
+                                 || !IsName(statements[0][0], "load_level") || statements[0][1].Type != QbTokenType.Name
+                                 || statements[0][1].NameChecksum != structure)
             return false;
         // School's sole extra statement unlocks its menu flag. No condition or
         // parameter override may change the selected collision scene.
         return statements.Count == 1
-               || structure == Key("level_Sch") && statements[1].Count == 4
-               && IsName(statements[1][0], "SetGlobalFlag")
-               && IsName(statements[1][1], "flag") && statements[1][2].Type == QbTokenType.Equals
-               && IsName(statements[1][3], "LEVEL_UNLOCKED_SCH");
+               || (structure == Key("level_Sch") && statements[1].Count == 4
+                                                 && IsName(statements[1][0], "SetGlobalFlag")
+                                                 && IsName(statements[1][1], "flag") &&
+                                                 statements[1][2].Type == QbTokenType.Equals
+                                                 && IsName(statements[1][3], "LEVEL_UNLOCKED_SCH"));
     }
 
     private static bool HasScriptFingerprint(ReadOnlySpan<byte> bytes,
@@ -328,11 +336,13 @@ internal static partial class Thps4Ps2LevelManifest
     }
 
     private static bool MatchesOptionalAsset(QbFile qb, Dictionary<uint, QbToken> fields,
-        string field, string? expected) =>
-        fields.TryGetValue(Key(field), out var token)
+        string field, string? expected)
+    {
+        return fields.TryGetValue(Key(field), out var token)
             ? expected != null && TryReadCollisionAssetName(qb, token, out var value)
                                && value.Equals(expected, StringComparison.Ordinal)
             : expected == null;
+    }
 
     private static bool TryReadCollisionAssetName(QbFile qb, QbToken token, out string value)
     {
@@ -345,13 +355,21 @@ internal static partial class Thps4Ps2LevelManifest
         return IsIdentifier(value);
     }
 
-    private static bool IsCollisionPackageName(string name) =>
-        name.EndsWith(".pre", StringComparison.OrdinalIgnoreCase)
-        && IsIdentifier(name[..^4]);
+    private static bool IsCollisionPackageName(string name)
+    {
+        return name.EndsWith(".pre", StringComparison.OrdinalIgnoreCase)
+               && IsIdentifier(name[..^4]);
+    }
 
-    private static uint Key(string name) => QbChecksum.HashLower(name);
-    private static bool IsName(QbToken token, string name) =>
-        token.Type == QbTokenType.Name && token.NameChecksum == Key(name);
+    private static uint Key(string name)
+    {
+        return QbChecksum.HashLower(name);
+    }
+
+    private static bool IsName(QbToken token, string name)
+    {
+        return token.Type == QbTokenType.Name && token.NameChecksum == Key(name);
+    }
 
     // QbFile is a diagnostic reader with deliberate recovery. Collision
     // ownership instead requires one contiguous classic token stream, exact
@@ -361,7 +379,7 @@ internal static partial class Thps4Ps2LevelManifest
     {
         ReadOnlySpan<byte> bytes = data;
         if (bytes.IsEmpty || QbSectionParser.IsSectionedQb(data)
-            || qb.Tokens.Count == 0 || qb.Tokens[^1].Type != QbTokenType.EndOfFile)
+                          || qb.Tokens.Count == 0 || qb.Tokens[^1].Type != QbTokenType.EndOfFile)
             return false;
         var cursor = 0;
         var names = new Dictionary<uint, string>();
@@ -394,8 +412,8 @@ internal static partial class Thps4Ps2LevelManifest
                         return false;
                     var length = BinaryPrimitives.ReadInt32LittleEndian(bytes[cursor..]);
                     if (length <= 0 || length > bytes.Length - cursor - 4
-                        || bytes[cursor + 4 + length - 1] != 0
-                        || bytes.Slice(cursor + 4, length - 1).Contains((byte)0))
+                                    || bytes[cursor + 4 + length - 1] != 0
+                                    || bytes.Slice(cursor + 4, length - 1).Contains((byte)0))
                         return false;
                     size = checked(4 + length);
                     break;
@@ -408,7 +426,7 @@ internal static partial class Thps4Ps2LevelManifest
                     var checksum = BinaryPrimitives.ReadUInt32LittleEndian(bytes[cursor..]);
                     var name = Encoding.ASCII.GetString(bytes.Slice(cursor + 4, nameLength));
                     if (QbChecksum.HashLower(name) != checksum
-                        || names.TryGetValue(checksum, out var previous) && previous != name)
+                        || (names.TryGetValue(checksum, out var previous) && previous != name))
                         return false;
                     names[checksum] = name;
                     size = checked(5 + nameLength);
@@ -429,10 +447,19 @@ internal static partial class Thps4Ps2LevelManifest
                         return false;
                     break;
             }
+
             if (size > bytes.Length - cursor)
                 return false;
             cursor += size;
         }
+
         return false;
     }
+
+    internal sealed record CollisionResolved(
+        Resolved Composition,
+        string MainPackagePath,
+        string? OuterShellPackagePath);
+
+    private sealed record CollisionOwner(Entry Entry, string PackageName);
 }

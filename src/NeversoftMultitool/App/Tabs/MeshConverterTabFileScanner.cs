@@ -306,6 +306,7 @@ internal static class MeshConverterTabFileScanner
                 if (progress != null) progress.Report(Interlocked.Increment(ref processed));
                 return;
             }
+
             var entry = item.IsWorldzoneProbe
                 ? ScanPakWorldzoneFile(source, virtualPath, rootDir: "")
                 : TryScanEntry(
@@ -332,7 +333,6 @@ internal static class MeshConverterTabFileScanner
     ///     model set whose pieces are separate container entries authored in world
     ///     space. The per-piece rows stay — they are perfectly good models — and this
     ///     adds the whole level beside them for the Levels tab.
-    ///
     ///     A set is a level when the cart NAMES it one; that needs the cart's code, so
     ///     a bare extracted .gob contributes no level rows and the tab simply shows
     ///     nothing rather than guessing from size.
@@ -554,6 +554,7 @@ internal static class MeshConverterTabFileScanner
                 buckets.GbcFiles.Add(file);
                 continue;
             }
+
             if (MeshTypeDetector.IsWorldzoneCandidate(fileName))
             {
                 buckets.PakWorldzoneFiles.Add(file);
@@ -707,8 +708,10 @@ internal static class MeshConverterTabFileScanner
                    objectCount: 1, meshCount: 1);
     }
 
-    /// <summary>Carved GBA character records — the shared skater mesh plus this
-    ///     character's colours, animated by the ROM's clip table.</summary>
+    /// <summary>
+    ///     Carved GBA character records — the shared skater mesh plus this
+    ///     character's colours, animated by the ROM's clip table.
+    /// </summary>
     private static MeshFileEntry? ScanGbaModelFile(AssetSource source, string displayPath, string rootDir)
     {
         // THPS2: every character is the same 8-sub-object mesh, emitted as one

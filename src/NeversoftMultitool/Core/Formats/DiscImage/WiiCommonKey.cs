@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace NeversoftMultitool.Core.Formats.DiscImage;
 
 /// <summary>
@@ -55,7 +57,7 @@ public static class WiiCommonKey
         key = new byte[16];
         for (var i = 0; i < 16; i++)
         {
-            if (!byte.TryParse(hex.AsSpan(i * 2, 2), System.Globalization.NumberStyles.HexNumber, null, out key[i]))
+            if (!byte.TryParse(hex.AsSpan(i * 2, 2), NumberStyles.HexNumber, null, out key[i]))
                 return false;
         }
 

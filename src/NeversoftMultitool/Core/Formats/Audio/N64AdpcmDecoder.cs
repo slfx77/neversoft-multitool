@@ -131,8 +131,10 @@ public static class N64AdpcmDecoder
         return samples;
     }
 
-    private static uint AddProduct(uint accumulator, short coefficient, int value) =>
-        unchecked(accumulator + (uint)((long)coefficient * value));
+    private static uint AddProduct(uint accumulator, short coefficient, int value)
+    {
+        return unchecked(accumulator + (uint)((long)coefficient * value));
+    }
 
     private static void ValidateBook(N64SoundToolsAdpcmBook book)
     {

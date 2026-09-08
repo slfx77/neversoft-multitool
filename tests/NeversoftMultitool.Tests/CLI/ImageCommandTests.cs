@@ -23,7 +23,9 @@ public sealed class ImageCommandTests
         File.WriteAllBytes(source, JarArchiveTests.Package(("res.raw", raw)));
         var output = Path.Combine(fixture.Root, "output");
         Assert.Equal(0, ImageCommand.Execute(source, output, false, TestContext.Current.CancellationToken));
-        var decoded = StandardImageFile.Parse(File.ReadAllBytes(Path.Combine(output, "game.jar", "res.raw", "resource_017_type_00.png")));
+        var decoded =
+            StandardImageFile.Parse(
+                File.ReadAllBytes(Path.Combine(output, "game.jar", "res.raw", "resource_017_type_00.png")));
         Assert.True(decoded.Success);
         Assert.Equal(StandardImageFile.Parse(png).Textures[0].Pixels, decoded.Textures[0].Pixels);
     }
@@ -67,8 +69,17 @@ public sealed class ImageCommandTests
 
     private sealed class Fixture : IDisposable
     {
-        internal string Root { get; } = Path.Combine(Path.GetTempPath(), "NsMultitool_Images_" + Guid.NewGuid().ToString("N"));
-        internal Fixture() => Directory.CreateDirectory(Root);
-        public void Dispose() => Directory.Delete(Root, true);
+        internal Fixture()
+        {
+            Directory.CreateDirectory(Root);
+        }
+
+        internal string Root { get; } =
+            Path.Combine(Path.GetTempPath(), "NsMultitool_Images_" + Guid.NewGuid().ToString("N"));
+
+        public void Dispose()
+        {
+            Directory.Delete(Root, true);
+        }
     }
 }

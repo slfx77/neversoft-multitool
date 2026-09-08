@@ -26,7 +26,7 @@ internal static class NextGenVertexDecoder
         if (pointer == uint.MaxValue)
             return ReadInline(data, scene, record, vertexCount);
 
-        var descriptor = scene + (long)pointer;
+        var descriptor = scene + pointer;
         return descriptor > int.MaxValue || !descriptors.Contains((int)descriptor)
             ? []
             : ReadBatched(data, (int)descriptor, vertexCount);
@@ -101,6 +101,7 @@ internal static class NextGenVertexDecoder
                     throw new InvalidDataException(
                         "Later native one-influence skin batch has populated spare palette slots");
                 }
+
                 if (influenceClass == 2 && palette2 != 0)
                 {
                     throw new InvalidDataException(
@@ -150,7 +151,7 @@ internal static class NextGenVertexDecoder
                              secondLane >= firstLane &&
                              secondLane >= residual &&
                              (uint)firstLane + 3 >= residual &&
-                             (uint)firstLane + residual > 0,
+                             firstLane + residual > 0,
                         _ => false
                     };
                     if (!lanesMatchClass)
@@ -240,7 +241,7 @@ internal static class NextGenVertexDecoder
                 $"{vertices.Length} * {stride}");
         }
 
-        var (_, start) = ResolveBlock(data, scene, pointer, vram: null);
+        var (_, start) = ResolveBlock(data, scene, pointer, null);
         RequireRange(data, start, size, "later Xbox 360 skin attribute stream");
         for (var i = 0; i < vertices.Length; i++)
         {
@@ -321,7 +322,7 @@ internal static class NextGenVertexDecoder
         if (stride < 12)
             return [];
 
-        var start = scene + (long)block + BlockHeaderSize;
+        var start = scene + block + BlockHeaderSize;
         if (start < 0 || byteSize > data.Length - start)
             return [];
 
@@ -474,8 +475,10 @@ internal static class NextGenVertexDecoder
         }
     }
 
-    private static bool AttributeFits(int offset, int size, int stride) =>
-        offset >= 0 && size >= 0 && offset <= stride - size;
+    private static bool AttributeFits(int offset, int size, int stride)
+    {
+        return offset >= 0 && size >= 0 && offset <= stride - size;
+    }
 
     /// <summary>
     ///     Decodes one UV pair while recognizing the only two non-finite raw pairs
@@ -506,8 +509,10 @@ internal static class NextGenVertexDecoder
     ///     colour. Declaration 36 lands on UV half-floats in 15 P8 meshes, so mere
     ///     in-stride placement is not evidence for a second colour layout.
     /// </summary>
-    private static bool HasPackedColor(int declaration, int stride) =>
-        declaration == PositionStreamSize && AttributeFits(0, sizeof(uint), stride);
+    private static bool HasPackedColor(int declaration, int stride)
+    {
+        return declaration == PositionStreamSize && AttributeFits(0, sizeof(uint), stride);
+    }
 
     /// <summary>
     ///     Later attributes store their packed colour as big-endian

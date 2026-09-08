@@ -26,7 +26,7 @@ public sealed class MeshCommandPspPakTests(TestPaths paths)
             .Select(static file => Path.GetFileName(file))
             .Order(StringComparer.OrdinalIgnoreCase));
         foreach (var glb in glbs)
-            AssertWeightedSkin(glb, expectedJoints: 52);
+            AssertWeightedSkin(glb, 52);
         AssertReleased(pak);
     }
 
@@ -43,7 +43,7 @@ public sealed class MeshCommandPspPakTests(TestPaths paths)
 
         var glb = Assert.Single(Directory.GetFiles(output, "*.glb", SearchOption.AllDirectories));
         Assert.Equal("0001A4F0.glb", Path.GetFileName(glb));
-        AssertWeightedSkin(glb, expectedJoints: 15);
+        AssertWeightedSkin(glb, 15);
         AssertReleased(pak);
         AssertReleased(qbPak);
         AssertReleased(qbPab);
@@ -79,7 +79,7 @@ public sealed class MeshCommandPspPakTests(TestPaths paths)
         var pak = WriteUnownedPak(testDirectory.Path);
         var output = Path.Combine(testDirectory.Path, "output");
 
-        Assert.Equal(1, Execute(pak, output, skeletonPath: "external.ske"));
+        Assert.Equal(1, Execute(pak, output, "external.ske"));
         Assert.False(Directory.Exists(output));
         AssertReleased(pak);
     }
@@ -197,19 +197,19 @@ public sealed class MeshCommandPspPakTests(TestPaths paths)
         return MeshCommand.Execute(
             input,
             output,
-            texturePath: null,
-            skeletonPath: skeletonPath,
-            ddxPath: null,
-            psxPath: null,
-            ddmTexturePath: null,
-            coordinateScale: coordinateScale,
-            worldzoneTimeOfDay: WorldzoneTimeOfDay.All,
-            psxLightPreset: null,
-            verbose: true,
-            format: MeshOutputFormat.Glb,
-            blenderHelperPath: null,
-            animationOptions: MeshAnimationExportOptions.None,
-            cancellationToken: cancellationToken ?? TestContext.Current.CancellationToken);
+            null,
+            skeletonPath,
+            null,
+            null,
+            null,
+            coordinateScale,
+            WorldzoneTimeOfDay.All,
+            null,
+            true,
+            MeshOutputFormat.Glb,
+            null,
+            MeshAnimationExportOptions.None,
+            cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
     private static string WriteUnownedPak(string directory)
@@ -243,7 +243,7 @@ public sealed class MeshCommandPspPakTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

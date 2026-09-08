@@ -77,7 +77,7 @@ public sealed class PspGeLightingRuntimeTests(TestPaths paths)
             (0x78B7C, 0x30C600FF), // andi a2,a2,FF
             (0x78BA0, 0x3C065C00), // lui a2,5C00
             (0x78BA4, 0x00A62825), // or a1,a1,a2
-            (0x78BA8, 0xAC850000)  // sw a1,0(a0)
+            (0x78BA8, 0xAC850000) // sw a1,0(a0)
         ];
         foreach (var (address, instruction) in runtimeAmbient)
             Assert.Equal(instruction, Word(boot, address));
@@ -135,7 +135,7 @@ public sealed class PspGeLightingRuntimeTests(TestPaths paths)
             (0x78D1C, 0x24C60001), // addiu a2,a2,1
             (0x78D24, 0x28C70003), // slti a3,a2,3
             (0x78D28, 0x14E0FFA3), // bnez a3,78BB8
-            (0x78D2C, 0x26940020)  // delay slot: addiu s4,s4,20
+            (0x78D2C, 0x26940020) // delay slot: addiu s4,s4,20
         ];
         foreach (var (address, instruction) in runtimeLights)
             Assert.Equal(instruction, Word(boot, address));
@@ -192,12 +192,22 @@ public sealed class PspGeLightingRuntimeTests(TestPaths paths)
             Assert.NotNull(lowerInstruction);
             Assert.Equal(lowerInstruction.Value, Word(boot, lowerAddress.Value));
         }
+
         Assert.Equal(0xAC850000u, Word(boot, storeAddress)); // sw a1,0(a0)
     }
 
-    private static uint Word(byte[] boot, int address) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(boot.AsSpan(checked(0x80 + address)));
-    private static uint FileWord(byte[] boot, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(boot.AsSpan(offset));
-    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private static uint Word(byte[] boot, int address)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(boot.AsSpan(checked(0x80 + address)));
+    }
+
+    private static uint FileWord(byte[] boot, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(boot.AsSpan(offset));
+    }
+
+    private static string Hash(ReadOnlySpan<byte> bytes)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
 }

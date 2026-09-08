@@ -52,6 +52,7 @@ public sealed class WadLanguageIndexRoutingTests
         {
             backend.FileSystem.Dispose();
         }
+
         Assert.Equal(wad, File.ReadAllBytes(wadPath));
         foreach (var indexName in LanguageIndexes)
             Assert.Equal(indexBytes, File.ReadAllBytes(Path.Combine(fixture.Path, indexName)));
@@ -93,7 +94,8 @@ public sealed class WadLanguageIndexRoutingTests
         var indexBytes = WadLanguageIndexFixture.BuildIndex((@"\streams\first", 0, 16));
         if (variant == "unknown-suffix") fixture.Write("streamsnx.hed", indexBytes);
         if (variant == "different-carrier")
-            foreach (var indexName in LanguageIndexes) fixture.Write(indexName, indexBytes);
+            foreach (var indexName in LanguageIndexes)
+                fixture.Write(indexName, indexBytes);
 
         Assert.Null(ArchiveTypeDetector.DetectAssetType(wadPath));
         var probe = FormatProbeArchive.Probe(wadPath);
@@ -151,12 +153,15 @@ public sealed class WadLanguageIndexRoutingTests
 
     private static string ReadSource(string relativePath)
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory != null;
+             directory = directory.Parent)
         {
             if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
             return File.ReadAllText(Path.Combine(directory.FullName, "src", "NeversoftMultitool", relativePath))
                 .Replace("\r\n", "\n", StringComparison.Ordinal);
         }
+
         throw new DirectoryNotFoundException("Source checkout root was not found.");
     }
 }

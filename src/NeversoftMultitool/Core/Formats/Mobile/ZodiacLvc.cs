@@ -63,7 +63,7 @@ public static class ZodiacLvc
                 var width = opcode == 0x83 ? 2 : 4;
                 RequireInput(data, inputPosition, 1 + width + 2);
                 var count = data[inputPosition++];
-                uint value = width == 2
+                var value = width == 2
                     ? BinaryPrimitives.ReadUInt16LittleEndian(data[inputPosition..])
                     : BinaryPrimitives.ReadUInt32LittleEndian(data[inputPosition..]);
                 inputPosition += width;
@@ -73,7 +73,8 @@ public static class ZodiacLvc
                 for (var i = 0; i < count; i++)
                 {
                     if (width == 2)
-                        BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(outputPosition), unchecked((ushort)value));
+                        BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(outputPosition),
+                            unchecked((ushort)value));
                     else
                         BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(outputPosition), value);
                     outputPosition += width;
@@ -97,6 +98,7 @@ public static class ZodiacLvc
                 }
             }
         }
+
         if (inputPosition != data.Length)
             throw Invalid("bytes remain after the declared output is complete", inputPosition);
         return output;
@@ -129,6 +131,8 @@ public static class ZodiacLvc
             throw Invalid("opcode exceeds the declared output length", opcodeOffset);
     }
 
-    private static InvalidDataException Invalid(string reason, int position) =>
-        new($"Invalid Zodiac LVC at 0x{position:X}: {reason}");
+    private static InvalidDataException Invalid(string reason, int position)
+    {
+        return new InvalidDataException($"Invalid Zodiac LVC at 0x{position:X}: {reason}");
+    }
 }

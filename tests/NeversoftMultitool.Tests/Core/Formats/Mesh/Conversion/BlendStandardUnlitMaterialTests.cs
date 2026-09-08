@@ -9,13 +9,133 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// Independent saved-Blender oracle for the standard unlit IR projection.
-/// Native/lit recipes are excluded; this is not native console shading parity.
+///     Independent saved-Blender oracle for the standard unlit IR projection.
+///     Native/lit recipes are excluded; this is not native console shading parity.
 /// </summary>
 public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutputHelper testOutput)
 {
     private const float OpaqueTolerance = 1f / 2048f;
     private const float BlendTolerance = 1f / 1024f;
+
+    private const string RenderScript = """
+                                        import bpy
+                                        import importlib.util
+                                        import io
+                                        import json
+                                        import os
+                                        import sys
+                                        import numpy as np
+                                        from mathutils import Vector
+                                        from bpy_extras.object_utils import world_to_camera_view
+
+                                        importer, package_path, report_path, output = sys.argv[sys.argv.index('--') + 1:]
+                                        spec = importlib.util.spec_from_file_location('actual_packaged_importer', importer)
+                                        helper = importlib.util.module_from_spec(spec)
+                                        spec.loader.exec_module(helper)
+                                        original_args, original_stdin = sys.argv, sys.stdin
+                                        try:
+                                            with open(package_path, 'rb') as package_stream:
+                                                sys.argv = [importer, '--', '--stdin-zip']
+                                                sys.stdin = io.TextIOWrapper(package_stream)
+                                                helper.main()
+                                        finally:
+                                            sys.argv, sys.stdin = original_args, original_stdin
+                                        bpy.ops.wm.open_mainfile(filepath=os.path.join(output, 'fixture.blend'))
+                                        scene = bpy.context.scene
+                                        bpy.context.view_layer.update()
+
+                                        def image_nodes(tree):
+                                            for node in tree.nodes:
+                                                if node.type == 'TEX_IMAGE' and node.image is not None:
+                                                    yield node
+                                                elif node.type == 'GROUP' and node.node_tree is not None:
+                                                    yield from image_nodes(node.node_tree)
+
+                                        meshes = [obj for obj in scene.objects if obj.type == 'MESH']
+                                        rows, centers = {}, {}
+                                        for obj in meshes:
+                                            material = obj.data.materials[0]
+                                            layer = obj.data.color_attributes['Color']
+                                            nodes = list(image_nodes(material.node_tree))
+                                            images = {node.image.as_pointer(): node.image for node in nodes}
+                                            assert len(images) <= 1, (material.name, list(images))
+                                            image = next(iter(images.values()), None)
+                                            rows[material.name] = {
+                                                'projection': material.get('neversoft_standard_unlit_material_projection'),
+                                                'jointLocalProjection': material.get('neversoft_joint_local_material_projection'),
+                                                'metadata': json.loads(material.get('neversoft_native_metadata', '[]')),
+                                                'hasStandardNodes': any(node.name.startswith('STANDARD_UNLIT_') for node in material.node_tree.nodes),
+                                                'recipe': material.get('neversoft_viewport_blend_hint'),
+                                                'backfaceCulling': material.use_backface_culling,
+                                                'surfaceMethod': material.surface_render_method,
+                                                'colorStorage': layer.data_type, 'colorDomain': layer.domain,
+                                                'loopColors': [list(corner.color) for corner in layer.data],
+                                                'imageName': image.name if image else None,
+                                                'imageAlphaMode': image.alpha_mode if image else None,
+                                                'samplers': [{'interpolation': node.interpolation, 'extension': node.extension} for node in nodes],
+                                                'wrapU': material.get('neversoft_texture_wrap_u'),
+                                                'wrapV': material.get('neversoft_texture_wrap_v')
+                                            }
+                                            if image is not None:
+                                                assert image.packed_file is not None
+                                                with open(os.path.join(output, material.name + '-packed.png'), 'wb') as packed:
+                                                    packed.write(bytes(image.packed_file.data))
+                                            centers[material.name] = obj.matrix_world @ (
+                                                sum((vertex.co for vertex in obj.data.vertices), Vector()) / len(obj.data.vertices))
+
+                                        # Actual exported geometry, material graphs, images and colors stay
+                                        # unchanged. Only camera/world context is fixed for scene-linear pixels.
+                                        for obj in list(scene.objects):
+                                            if obj.type in ('CAMERA', 'LIGHT'):
+                                                bpy.data.objects.remove(obj, do_unlink=True)
+                                        row_count = (len(meshes) + 7) // 8
+                                        camera_data = bpy.data.cameras.new('StandardUnlitCamera')
+                                        camera = bpy.data.objects.new('StandardUnlitCamera', camera_data)
+                                        scene.collection.objects.link(camera)
+                                        center_z = row_count / 2.0
+                                        camera.location = (4.0, -10.0, center_z)
+                                        camera.rotation_euler = (Vector((4.0, 0.0, center_z)) - camera.location).to_track_quat('-Z', 'Y').to_euler()
+                                        camera_data.type = 'ORTHO'
+                                        camera_data.ortho_scale = max(8, row_count) + .4
+                                        scene.camera = camera
+                                        scene.render.engine = 'BLENDER_EEVEE'
+                                        scene.render.resolution_x = 8 * 64
+                                        scene.render.resolution_y = row_count * 64
+                                        scene.render.resolution_percentage = 100
+                                        scene.render.film_transparent = False
+                                        scene.render.image_settings.file_format = 'OPEN_EXR'
+                                        scene.render.image_settings.color_mode = 'RGBA'
+                                        scene.render.image_settings.color_depth = '32'
+                                        scene.render.image_settings.exr_codec = 'ZIP'
+                                        scene.view_settings.view_transform = 'Standard'
+                                        scene.view_settings.look = 'None'
+                                        scene.view_settings.exposure = 0
+                                        scene.view_settings.gamma = 1
+                                        world = bpy.data.worlds.new('StandardUnlitWorld')
+                                        world.use_nodes = True
+                                        scene.world = world
+                                        background = world.node_tree.nodes.get('Background')
+                                        background.inputs['Strength'].default_value = 1
+                                        scene.view_layers[0].use_pass_z = False
+                                        for name, value in (('black', 0.0), ('gray', .25)):
+                                            background.inputs['Color'].default_value = (value, value, value, 1.0)
+                                            scene.render.filepath = os.path.join(output, name + '.exr')
+                                            bpy.ops.render.render(write_still=True)
+                                            image = bpy.data.images.load(scene.render.filepath, check_existing=False)
+                                            width, height = image.size
+                                            pixels = np.empty(width * height * 4, dtype=np.float32)
+                                            image.pixels.foreach_get(pixels)
+                                            pixels = pixels.reshape(height, width, 4)
+                                            for material, center in centers.items():
+                                                uv = world_to_camera_view(scene, camera, center)
+                                                x, y = round(uv.x * width - .5), round(uv.y * height - .5)
+                                                assert 4 <= x < width - 4 and 4 <= y < height - 4, (material, x, y)
+                                                rows[material][name] = pixels[y-3:y+4, x-3:x+4].mean(axis=(0, 1)).tolist()
+                                            bpy.data.images.remove(image)
+                                        with open(report_path, 'w', encoding='utf-8') as report:
+                                            json.dump({'version': bpy.app.version_string, 'engine': scene.render.engine,
+                                                       'reopened': True, 'materials': rows}, report, indent=2)
+                                        """;
 
     [Theory]
     [InlineData(false)]
@@ -161,6 +281,7 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
                 checkedPixels++;
             }
         }
+
         var standardImage = rows.GetProperty("shared_standard").GetProperty("imageName").GetString();
         foreach (var name in new[] { "shared_native", "shared_lit" })
         {
@@ -168,12 +289,16 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
             Assert.NotEqual(standardImage, control.GetProperty("imageName").GetString());
             Assert.NotEqual("CHANNEL_PACKED", control.GetProperty("imageAlphaMode").GetString());
         }
+
         testOutput.WriteLine($"{cases.Length} saved materials; {checkedPixels} independent RGB samples; " +
                              $"maximum scene-linear error {maximumPixelError:R}.");
     }
 
-    private static bool IsStandard(MaterialCase item, ModelSourceKind kind) => item.Unlit && !item.Native &&
-        !(kind == ModelSourceKind.Psx && item.Name is "lookalike__st1" or "lookalike__st3");
+    private static bool IsStandard(MaterialCase item, ModelSourceKind kind)
+    {
+        return item.Unlit && !item.Native &&
+               !(kind == ModelSourceKind.Psx && item.Name is "lookalike__st1" or "lookalike__st3");
+    }
 
     private static MaterialCase[] Cases()
     {
@@ -222,27 +347,37 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
                 cases.Add(new MaterialCase($"seam_{u}_{v}", Pixels: TexturePixels.Pattern,
                     WrapU: u, WrapV: v, Uv: new Vector2(1f, 0f)));
         }
+
         return cases.ToArray();
     }
 
-    private static Rgba32[] Pixels(TexturePixels kind) => kind == TexturePixels.Pattern
-        ? [new(160, 96, 32, 255), new(32, 192, 96, 255), new(96, 32, 224, 255), new(224, 160, 64, 255)]
-        : Enumerable.Repeat(new Rgba32(160, 96, 32, (byte)(kind switch
-        {
-            TexturePixels.ColoredZero => 0,
-            TexturePixels.ColoredHalf => 128,
-            _ => 255
-        })), 4).ToArray();
+    private static Rgba32[] Pixels(TexturePixels kind)
+    {
+        return kind == TexturePixels.Pattern
+            ?
+            [
+                new Rgba32(160, 96, 32, 255), new Rgba32(32, 192, 96, 255), new Rgba32(96, 32, 224, 255),
+                new Rgba32(224, 160, 64, 255)
+            ]
+            : Enumerable.Repeat(new Rgba32(160, 96, 32, kind switch
+            {
+                TexturePixels.ColoredZero => 0,
+                TexturePixels.ColoredHalf => 128,
+                _ => 255
+            }), 4).ToArray();
+    }
 
     private static Vector4 Sample(MaterialCase item)
     {
         if (item.Pixels == TexturePixels.None) return Vector4.One;
         var pixels = Pixels(item.Pixels);
+
         Vector4 Tap(int x, int y)
         {
             var pixel = pixels[Address(y, item.WrapV) * 2 + Address(x, item.WrapU)];
             return new Vector4(Linear(pixel.R), Linear(pixel.G), Linear(pixel.B), pixel.A / 255f);
         }
+
         if (item.Nearest)
             return Tap((int)MathF.Floor(item.SampleUv.X * 2), (int)MathF.Floor(item.SampleUv.Y * 2));
         var x = item.SampleUv.X * 2 - .5f;
@@ -293,7 +428,7 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
                 else
                 {
                     material.TextureIndex = document.Textures.Count;
-                    using var image = Image.LoadPixelData<Rgba32>(Pixels(item.Pixels), 2, 2);
+                    using var image = Image.LoadPixelData(Pixels(item.Pixels), 2, 2);
                     using var png = new MemoryStream();
                     image.SaveAsPng(png);
                     document.Textures.Add(new ModelTexture
@@ -304,6 +439,7 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
                     if (item.Shared) sharedTexture = material.TextureIndex;
                 }
             }
+
             document.Materials.Insert(0, material); // material order is independent of primitive order
             var x = index % 8 + .5f;
             var y = index / 8 + .5f;
@@ -312,14 +448,15 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
                 Name = item.Name, MaterialIndex = cases.Length - 1 - index,
                 Vertices =
                 [
-                    new(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, item.Color, item.SampleUv),
-                    new(new Vector3(x + .42f, y - .42f, 0), Vector3.UnitZ, item.Color, item.SampleUv),
-                    new(new Vector3(x + .42f, y + .42f, 0), Vector3.UnitZ, item.Color, item.SampleUv),
-                    new(new Vector3(x - .42f, y + .42f, 0), Vector3.UnitZ, item.Color, item.SampleUv)
+                    new ModelVertex(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, item.Color, item.SampleUv),
+                    new ModelVertex(new Vector3(x + .42f, y - .42f, 0), Vector3.UnitZ, item.Color, item.SampleUv),
+                    new ModelVertex(new Vector3(x + .42f, y + .42f, 0), Vector3.UnitZ, item.Color, item.SampleUv),
+                    new ModelVertex(new Vector3(x - .42f, y + .42f, 0), Vector3.UnitZ, item.Color, item.SampleUv)
                 ],
                 Indices = item.BackFacing ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]
             });
         }
+
         document.Meshes.Add(mesh);
         document.Nodes.Add(new ModelNode { Name = "cards", MeshIndex = 0 });
         document.Scenes[0].RootNodeIndices.Add(0);
@@ -335,8 +472,11 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true
         };
-        foreach (var argument in new[] { "--background", "--factory-startup", "--python-exit-code", "1", "--python",
-                     script, "--", importer, package, report, output }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[]
+                 {
+                     "--background", "--factory-startup", "--python-exit-code", "1", "--python",
+                     script, "--", importer, package, report, output
+                 }) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
         var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
@@ -347,10 +487,11 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (!process.HasExited) process.Kill(true);
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }
+
         var log = await stdout + "\n" + await stderr;
         await File.WriteAllTextAsync(Path.Combine(output, "blender-render.log"),
             $"PID {process.Id}; exit {process.ExitCode}; cancelled {cancelled}\n{log}", CancellationToken.None);
@@ -359,137 +500,36 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
         Assert.True(File.Exists(report), "Blender did not write the pixel report.\n" + log);
     }
 
-    private enum TexturePixels { None, Colored, ColoredZero, ColoredHalf, Pattern }
+    private enum TexturePixels
+    {
+        None,
+        Colored,
+        ColoredZero,
+        ColoredHalf,
+        Pattern
+    }
+
     private sealed record TestNativeMetadata() : NativeRenderMetadata("synthetic_native_control");
-    private sealed record MaterialCase(string Name, ModelAlphaMode Mode = ModelAlphaMode.Opaque,
-        TexturePixels Pixels = TexturePixels.None, bool Nearest = false,
-        ModelTextureWrap WrapU = ModelTextureWrap.Repeat, ModelTextureWrap WrapV = ModelTextureWrap.Repeat,
-        Vector2? Uv = null, bool DoubleSided = true, bool BackFacing = false,
-        float VertexAlpha = .37f, float BaseAlpha = .43f, float Cutoff = .5f,
-        bool Native = false, bool Unlit = true, bool Shared = false)
+
+    private sealed record MaterialCase(
+        string Name,
+        ModelAlphaMode Mode = ModelAlphaMode.Opaque,
+        TexturePixels Pixels = TexturePixels.None,
+        bool Nearest = false,
+        ModelTextureWrap WrapU = ModelTextureWrap.Repeat,
+        ModelTextureWrap WrapV = ModelTextureWrap.Repeat,
+        Vector2? Uv = null,
+        bool DoubleSided = true,
+        bool BackFacing = false,
+        float VertexAlpha = .37f,
+        float BaseAlpha = .43f,
+        float Cutoff = .5f,
+        bool Native = false,
+        bool Unlit = true,
+        bool Shared = false)
     {
         public Vector4 Color => new(.31f, .53f, .77f, VertexAlpha);
         public Vector4 BaseColor => new(.75f, .5f, .9f, BaseAlpha);
         public Vector2 SampleUv => Uv ?? new Vector2(.25f);
     }
-
-    private const string RenderScript = """
-        import bpy
-        import importlib.util
-        import io
-        import json
-        import os
-        import sys
-        import numpy as np
-        from mathutils import Vector
-        from bpy_extras.object_utils import world_to_camera_view
-
-        importer, package_path, report_path, output = sys.argv[sys.argv.index('--') + 1:]
-        spec = importlib.util.spec_from_file_location('actual_packaged_importer', importer)
-        helper = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(helper)
-        original_args, original_stdin = sys.argv, sys.stdin
-        try:
-            with open(package_path, 'rb') as package_stream:
-                sys.argv = [importer, '--', '--stdin-zip']
-                sys.stdin = io.TextIOWrapper(package_stream)
-                helper.main()
-        finally:
-            sys.argv, sys.stdin = original_args, original_stdin
-        bpy.ops.wm.open_mainfile(filepath=os.path.join(output, 'fixture.blend'))
-        scene = bpy.context.scene
-        bpy.context.view_layer.update()
-
-        def image_nodes(tree):
-            for node in tree.nodes:
-                if node.type == 'TEX_IMAGE' and node.image is not None:
-                    yield node
-                elif node.type == 'GROUP' and node.node_tree is not None:
-                    yield from image_nodes(node.node_tree)
-
-        meshes = [obj for obj in scene.objects if obj.type == 'MESH']
-        rows, centers = {}, {}
-        for obj in meshes:
-            material = obj.data.materials[0]
-            layer = obj.data.color_attributes['Color']
-            nodes = list(image_nodes(material.node_tree))
-            images = {node.image.as_pointer(): node.image for node in nodes}
-            assert len(images) <= 1, (material.name, list(images))
-            image = next(iter(images.values()), None)
-            rows[material.name] = {
-                'projection': material.get('neversoft_standard_unlit_material_projection'),
-                'jointLocalProjection': material.get('neversoft_joint_local_material_projection'),
-                'metadata': json.loads(material.get('neversoft_native_metadata', '[]')),
-                'hasStandardNodes': any(node.name.startswith('STANDARD_UNLIT_') for node in material.node_tree.nodes),
-                'recipe': material.get('neversoft_viewport_blend_hint'),
-                'backfaceCulling': material.use_backface_culling,
-                'surfaceMethod': material.surface_render_method,
-                'colorStorage': layer.data_type, 'colorDomain': layer.domain,
-                'loopColors': [list(corner.color) for corner in layer.data],
-                'imageName': image.name if image else None,
-                'imageAlphaMode': image.alpha_mode if image else None,
-                'samplers': [{'interpolation': node.interpolation, 'extension': node.extension} for node in nodes],
-                'wrapU': material.get('neversoft_texture_wrap_u'),
-                'wrapV': material.get('neversoft_texture_wrap_v')
-            }
-            if image is not None:
-                assert image.packed_file is not None
-                with open(os.path.join(output, material.name + '-packed.png'), 'wb') as packed:
-                    packed.write(bytes(image.packed_file.data))
-            centers[material.name] = obj.matrix_world @ (
-                sum((vertex.co for vertex in obj.data.vertices), Vector()) / len(obj.data.vertices))
-
-        # Actual exported geometry, material graphs, images and colors stay
-        # unchanged. Only camera/world context is fixed for scene-linear pixels.
-        for obj in list(scene.objects):
-            if obj.type in ('CAMERA', 'LIGHT'):
-                bpy.data.objects.remove(obj, do_unlink=True)
-        row_count = (len(meshes) + 7) // 8
-        camera_data = bpy.data.cameras.new('StandardUnlitCamera')
-        camera = bpy.data.objects.new('StandardUnlitCamera', camera_data)
-        scene.collection.objects.link(camera)
-        center_z = row_count / 2.0
-        camera.location = (4.0, -10.0, center_z)
-        camera.rotation_euler = (Vector((4.0, 0.0, center_z)) - camera.location).to_track_quat('-Z', 'Y').to_euler()
-        camera_data.type = 'ORTHO'
-        camera_data.ortho_scale = max(8, row_count) + .4
-        scene.camera = camera
-        scene.render.engine = 'BLENDER_EEVEE'
-        scene.render.resolution_x = 8 * 64
-        scene.render.resolution_y = row_count * 64
-        scene.render.resolution_percentage = 100
-        scene.render.film_transparent = False
-        scene.render.image_settings.file_format = 'OPEN_EXR'
-        scene.render.image_settings.color_mode = 'RGBA'
-        scene.render.image_settings.color_depth = '32'
-        scene.render.image_settings.exr_codec = 'ZIP'
-        scene.view_settings.view_transform = 'Standard'
-        scene.view_settings.look = 'None'
-        scene.view_settings.exposure = 0
-        scene.view_settings.gamma = 1
-        world = bpy.data.worlds.new('StandardUnlitWorld')
-        world.use_nodes = True
-        scene.world = world
-        background = world.node_tree.nodes.get('Background')
-        background.inputs['Strength'].default_value = 1
-        scene.view_layers[0].use_pass_z = False
-        for name, value in (('black', 0.0), ('gray', .25)):
-            background.inputs['Color'].default_value = (value, value, value, 1.0)
-            scene.render.filepath = os.path.join(output, name + '.exr')
-            bpy.ops.render.render(write_still=True)
-            image = bpy.data.images.load(scene.render.filepath, check_existing=False)
-            width, height = image.size
-            pixels = np.empty(width * height * 4, dtype=np.float32)
-            image.pixels.foreach_get(pixels)
-            pixels = pixels.reshape(height, width, 4)
-            for material, center in centers.items():
-                uv = world_to_camera_view(scene, camera, center)
-                x, y = round(uv.x * width - .5), round(uv.y * height - .5)
-                assert 4 <= x < width - 4 and 4 <= y < height - 4, (material, x, y)
-                rows[material][name] = pixels[y-3:y+4, x-3:x+4].mean(axis=(0, 1)).tolist()
-            bpy.data.images.remove(image)
-        with open(report_path, 'w', encoding='utf-8') as report:
-            json.dump({'version': bpy.app.version_string, 'engine': scene.render.engine,
-                       'reopened': True, 'materials': rows}, report, indent=2)
-        """;
 }

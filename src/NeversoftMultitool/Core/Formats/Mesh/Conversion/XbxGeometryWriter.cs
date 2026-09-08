@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
@@ -160,26 +161,6 @@ internal static class XbxGeometryWriter
         return worldByBone;
     }
 
-    private sealed class EmptyHierarchyTransforms : IReadOnlyDictionary<int, Matrix4x4>
-    {
-        public static readonly EmptyHierarchyTransforms Instance = new();
-        public int Count => 0;
-        public IEnumerable<int> Keys => [];
-        public IEnumerable<Matrix4x4> Values => [];
-        public Matrix4x4 this[int key] => throw new KeyNotFoundException();
-        public bool ContainsKey(int key) => false;
-        public bool TryGetValue(int key, out Matrix4x4 value)
-        {
-            value = default;
-            return false;
-        }
-
-        public IEnumerator<KeyValuePair<int, Matrix4x4>> GetEnumerator() =>
-            Enumerable.Empty<KeyValuePair<int, Matrix4x4>>().GetEnumerator();
-
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
-    }
-
     private static void ApplyXbxMaterial(
         ModelDocument document,
         RenderMaterial renderMaterial,
@@ -252,7 +233,7 @@ internal static class XbxGeometryWriter
         if (state.AlphaBlendEnable == 1 && state.Blend == 0x32)
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
         else if (state.AlphaBlendEnable == 0 && state.AlphaTestEnable == 1
-                 && PspGeMaterialRenderMetadata.IsPortableAlphaTest(state.AlphaTest))
+                                             && PspGeMaterialRenderMetadata.IsPortableAlphaTest(state.AlphaTest))
         {
             renderMaterial.AlphaMode = ModelAlphaMode.Mask;
             renderMaterial.AlphaCutoff = ((state.AlphaTest!.Value >> 8) & 0xFF) / 255f;
@@ -270,14 +251,16 @@ internal static class XbxGeometryWriter
                 png,
                 textureChecksum,
                 (state.TextureWrap.GetValueOrDefault() & 1) != 0
-                    ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
+                    ? ModelTextureWrap.ClampToEdge
+                    : ModelTextureWrap.Repeat,
                 (state.TextureWrap.GetValueOrDefault() & 0x100) != 0
-                    ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
-                distinguishChecksumVariantsByContent: true,
+                    ? ModelTextureWrap.ClampToEdge
+                    : ModelTextureWrap.Repeat,
+                true,
                 distinguishChecksumVariantsByName: textureNamePrefix != null);
             metadata = metadata with { BaseTextureDecoded = true };
             if (state.TextureEnable == 1 && state.MapMode is { } mapMode && (mapMode & 3) == 0
-                                         && !metadata.TextureFunctionUnapplied)
+                && !metadata.TextureFunctionUnapplied)
             {
                 renderMaterial.TextureIndex = textureIndex;
                 metadata = metadata with { BaseTextureBound = true };
@@ -352,7 +335,7 @@ internal static class XbxGeometryWriter
             checksum,
             pass.UAddressing == 3 ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
             pass.VAddressing == 3 ? ModelTextureWrap.ClampToEdge : ModelTextureWrap.Repeat,
-            distinguishChecksumVariantsByContent: true,
+            true,
             distinguishChecksumVariantsByName: textureNamePrefix != null);
 
         return (textureAlphaMode, bakeApplied);
@@ -611,5 +594,35 @@ internal static class XbxGeometryWriter
             vertex.HasNormal ? ModelDocumentGeometryAdapter.NormalizeOrDefault(vertex.Normal) : Vector3.UnitY,
             color,
             vertex.TexCoord);
+    }
+
+    private sealed class EmptyHierarchyTransforms : IReadOnlyDictionary<int, Matrix4x4>
+    {
+        public static readonly EmptyHierarchyTransforms Instance = new();
+        public int Count => 0;
+        public IEnumerable<int> Keys => [];
+        public IEnumerable<Matrix4x4> Values => [];
+        public Matrix4x4 this[int key] => throw new KeyNotFoundException();
+
+        public bool ContainsKey(int key)
+        {
+            return false;
+        }
+
+        public bool TryGetValue(int key, out Matrix4x4 value)
+        {
+            value = default;
+            return false;
+        }
+
+        public IEnumerator<KeyValuePair<int, Matrix4x4>> GetEnumerator()
+        {
+            return Enumerable.Empty<KeyValuePair<int, Matrix4x4>>().GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
     }
 }

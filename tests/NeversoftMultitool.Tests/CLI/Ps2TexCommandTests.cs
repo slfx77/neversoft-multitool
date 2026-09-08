@@ -22,7 +22,7 @@ public sealed class Ps2TexCommandTests
         File.WriteAllBytes(invalidPath, BuildTruncatedVersion2Img());
 
         var result = Ps2TexCommand.Execute(
-            input, output, verbose: true, gifQwordOrderText: "0123", CancellationToken.None);
+            input, output, true, "0123", CancellationToken.None);
 
         Assert.Equal(1, result);
         var pngPath = Path.Combine(output, "[good]", "DEADC0DE.png");
@@ -35,8 +35,8 @@ public sealed class Ps2TexCommandTests
         Assert.Equal(0, Ps2TexCommand.Execute(
             validPath,
             validOnlyOutput,
-            verbose: true,
-            gifQwordOrderText: "0123",
+            true,
+            "0123",
             CancellationToken.None));
         Assert.True(File.Exists(Path.Combine(validOnlyOutput, "[good]", "DEADC0DE.png")));
 
@@ -44,8 +44,8 @@ public sealed class Ps2TexCommandTests
         Assert.Equal(1, Ps2TexCommand.Execute(
             invalidPath,
             invalidOnlyOutput,
-            verbose: true,
-            gifQwordOrderText: "0123",
+            true,
+            "0123",
             CancellationToken.None));
         Assert.Empty(Directory.EnumerateFiles(
             invalidOnlyOutput, "*.png", SearchOption.AllDirectories));
@@ -67,7 +67,7 @@ public sealed class Ps2TexCommandTests
             Path.Combine(right, "shared.img.ps2"), BuildOnePixelPsmct32Img());
 
         var result = Ps2TexCommand.Execute(
-            input, output, verbose: true, gifQwordOrderText: "0123", CancellationToken.None);
+            input, output, true, "0123", CancellationToken.None);
 
         Assert.Equal(0, result);
         string[] expected =
@@ -97,14 +97,14 @@ public sealed class Ps2TexCommandTests
         Assert.Equal(1, Ps2TexCommand.Execute(
             missing,
             missingOutput,
-            verbose: true,
-            gifQwordOrderText: "0123",
+            true,
+            "0123",
             CancellationToken.None));
         Assert.Equal(0, Ps2TexCommand.Execute(
             empty,
             emptyOutput,
-            verbose: true,
-            gifQwordOrderText: "0123",
+            true,
+            "0123",
             CancellationToken.None));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
@@ -121,9 +121,9 @@ public sealed class Ps2TexCommandTests
         Assert.Throws<OperationCanceledException>(() => Ps2TexCommand.Execute(
             input,
             output,
-            verbose: true,
-            gifQwordOrderText: "0123",
-            new CancellationToken(canceled: true)));
+            true,
+            "0123",
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -138,9 +138,9 @@ public sealed class Ps2TexCommandTests
         Assert.Throws<OperationCanceledException>(() => Ps2TexCommand.Execute(
             input,
             output,
-            verbose: true,
-            gifQwordOrderText: "[0123]",
-            new CancellationToken(canceled: true)));
+            true,
+            "[0123]",
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -155,8 +155,8 @@ public sealed class Ps2TexCommandTests
         Assert.Equal(1, Ps2TexCommand.Execute(
             input,
             output,
-            verbose: true,
-            gifQwordOrderText: "[0123]",
+            true,
+            "[0123]",
             CancellationToken.None));
         Assert.False(Directory.Exists(output));
     }
@@ -201,7 +201,7 @@ public sealed class Ps2TexCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

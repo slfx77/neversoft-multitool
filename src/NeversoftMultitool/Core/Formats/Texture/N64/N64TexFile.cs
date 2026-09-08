@@ -10,7 +10,6 @@ namespace NeversoftMultitool.Core.Formats.Texture.N64;
 ///     s2ddi02t "hue" mystery was authored variant art, tagged by a hex
 ///     recolor id in the name field). Two record kinds ship in carved .z64
 ///     trees:
-///
 ///     DICTIONARY RECORD (.tex.n64, the global texture banks): 32-byte
 ///     NUL-padded name + BE u16 width/height at +0x20 + BE u16 format word at
 ///     +0x26 — high byte = G_IM_FMT (0 RGBA, 2 CI, 3 IA, 4 I), low byte =
@@ -36,7 +35,6 @@ namespace NeversoftMultitool.Core.Formats.Texture.N64;
 ///     and CI4 palette entries are BE u16 RGBA5551 (R bits 15-11, A bit 0);
 ///     the palette (16 entries, 32 bytes) sits at 0x3F+dataSize; IA8 = I4+A4
 ///     nibbles; IA4 = I3+A1; I4/I8 replicate intensity to every RGBA channel.
-///
 ///     IMAGE RECORD (.img.n64, fullscreen CI8 banks): a 3-slot sub-file
 ///     table {28-byte header (BE magic 0x00080410, BE constant 3, BE
 ///     width/height/paletteColors/stride/0), palette of BE u16 RGBA5551,
@@ -45,82 +43,6 @@ namespace NeversoftMultitool.Core.Formats.Texture.N64;
 /// </summary>
 public static class N64TexFile
 {
-    // 63-byte dictionary header: pixel data starts one byte before the
-    // "round" 0x40 (see the class comment for the off-by-one saga).
-    private const int DictPayloadOffset = 0x3F;
-    private const uint ImageMagic = 0x00080410;
-
-    private readonly record struct StoredLevelLayout(
-        int Level,
-        int Width,
-        int Height,
-        int StrideBytes,
-        int Offset);
-
-    private readonly record struct StoredLevelPlan(
-        IReadOnlyList<StoredLevelLayout> Levels,
-        int UndecodedPayloadByteCount);
-
-    public sealed record N64MipLevel(int Level, int Width, int Height, byte[] Rgba);
-
-    /// <summary>
-    ///     A decoded N64 texture. The positional properties remain the top
-    ///     level for backwards compatibility; <see cref="MipLevels" />
-    ///     contains that same image at index 0 followed by every level from a
-    ///     complete canonical stored chain.
-    /// </summary>
-    public sealed record N64Texture(string? Name, int Width, int Height, string Format, byte[] Rgba)
-    {
-        public N64Texture(
-            string? name,
-            int width,
-            int height,
-            string format,
-            byte[] rgba,
-            IReadOnlyList<N64MipLevel> mipLevels)
-            : this(name, width, height, format, rgba)
-        {
-            MipLevels = mipLevels;
-        }
-
-        public IReadOnlyList<N64MipLevel> MipLevels { get; init; } =
-            [new N64MipLevel(0, Width, Height, Rgba)];
-
-        /// <summary>
-        ///     Bytes beyond the published levels that were deliberately left
-        ///     uninterpreted. This includes the 0x0014 full-resolution 4bpp
-        ///     auxiliary plane; it is not a mip level.
-        /// </summary>
-        public int UndecodedPayloadByteCount { get; init; }
-
-        /// <summary>
-        ///     True for format word 0x0014, whose trailing bytes are a
-        ///     full-resolution 4bpp auxiliary alpha/coverage plane rather than
-        ///     mips.
-        /// </summary>
-        public bool HasAuxiliaryPlane { get; init; }
-
-        /// <summary>
-        ///     The dictionary record's authored RDP render class when its
-        ///     alpha-threshold byte is 0xFF. Low bits 1 and 3 select
-        ///     textured-terrain coverage and translucent blending; 0 and 2
-        ///     select the opaque surface path. Image records and the separate
-        ///     custom-threshold path retain <see cref="N64TextureRenderClass.Unspecified" />.
-        /// </summary>
-        public N64TextureRenderClass RenderClass { get; init; }
-
-        /// <summary>
-        ///     Authored horizontal RDP clamp/mirror mode from record byte
-        ///     +0x2C. Image records leave this <see cref="N64TextureWrap.Repeat" />.
-        /// </summary>
-        public N64TextureWrap WrapS { get; init; }
-
-        /// <summary>
-        ///     Authored vertical RDP clamp/mirror mode from record byte +0x2D.
-        /// </summary>
-        public N64TextureWrap WrapT { get; init; }
-    }
-
     public enum N64TextureRenderClass
     {
         Unspecified,
@@ -141,6 +63,11 @@ public static class N64TexFile
         Mirror = 1,
         Clamp = 2
     }
+
+    // 63-byte dictionary header: pixel data starts one byte before the
+    // "round" 0x40 (see the class comment for the off-by-one saga).
+    private const int DictPayloadOffset = 0x3F;
+    private const uint ImageMagic = 0x00080410;
 
     public static bool IsN64Texture(ReadOnlySpan<byte> data)
     {
@@ -356,7 +283,8 @@ public static class N64TexFile
         return rgba;
     }
 
-    private static bool TryGetPixelLayout(ReadOnlySpan<byte> data, int width, int height, out int format, out int bitsPerTexel)
+    private static bool TryGetPixelLayout(ReadOnlySpan<byte> data, int width, int height, out int format,
+        out int bitsPerTexel)
     {
         var word = BinaryPrimitives.ReadUInt16BigEndian(data[0x26..]);
         format = word >> 8;
@@ -556,5 +484,76 @@ public static class N64TexFile
                && stride >= width
                && offsets[2] - offsets[1] >= colors * 2
                && (long)offsets[3] - offsets[2] >= (long)stride * height;
+    }
+
+    private readonly record struct StoredLevelLayout(
+        int Level,
+        int Width,
+        int Height,
+        int StrideBytes,
+        int Offset);
+
+    private readonly record struct StoredLevelPlan(
+        IReadOnlyList<StoredLevelLayout> Levels,
+        int UndecodedPayloadByteCount);
+
+    public sealed record N64MipLevel(int Level, int Width, int Height, byte[] Rgba);
+
+    /// <summary>
+    ///     A decoded N64 texture. The positional properties remain the top
+    ///     level for backwards compatibility; <see cref="MipLevels" />
+    ///     contains that same image at index 0 followed by every level from a
+    ///     complete canonical stored chain.
+    /// </summary>
+    public sealed record N64Texture(string? Name, int Width, int Height, string Format, byte[] Rgba)
+    {
+        public N64Texture(
+            string? name,
+            int width,
+            int height,
+            string format,
+            byte[] rgba,
+            IReadOnlyList<N64MipLevel> mipLevels)
+            : this(name, width, height, format, rgba)
+        {
+            MipLevels = mipLevels;
+        }
+
+        public IReadOnlyList<N64MipLevel> MipLevels { get; init; } =
+            [new(0, Width, Height, Rgba)];
+
+        /// <summary>
+        ///     Bytes beyond the published levels that were deliberately left
+        ///     uninterpreted. This includes the 0x0014 full-resolution 4bpp
+        ///     auxiliary plane; it is not a mip level.
+        /// </summary>
+        public int UndecodedPayloadByteCount { get; init; }
+
+        /// <summary>
+        ///     True for format word 0x0014, whose trailing bytes are a
+        ///     full-resolution 4bpp auxiliary alpha/coverage plane rather than
+        ///     mips.
+        /// </summary>
+        public bool HasAuxiliaryPlane { get; init; }
+
+        /// <summary>
+        ///     The dictionary record's authored RDP render class when its
+        ///     alpha-threshold byte is 0xFF. Low bits 1 and 3 select
+        ///     textured-terrain coverage and translucent blending; 0 and 2
+        ///     select the opaque surface path. Image records and the separate
+        ///     custom-threshold path retain <see cref="N64TextureRenderClass.Unspecified" />.
+        /// </summary>
+        public N64TextureRenderClass RenderClass { get; init; }
+
+        /// <summary>
+        ///     Authored horizontal RDP clamp/mirror mode from record byte
+        ///     +0x2C. Image records leave this <see cref="N64TextureWrap.Repeat" />.
+        /// </summary>
+        public N64TextureWrap WrapS { get; init; }
+
+        /// <summary>
+        ///     Authored vertical RDP clamp/mirror mode from record byte +0x2D.
+        /// </summary>
+        public N64TextureWrap WrapT { get; init; }
     }
 }

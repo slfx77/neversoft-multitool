@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Video;
 
@@ -18,6 +19,7 @@ public sealed class FfmpegVideoFormatsTests : IDisposable
     private const string Thps4PcBuild = "Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)";
 
     private readonly TestPaths _paths;
+
     private readonly string _root = Path.Combine(
         Path.GetTempPath(), "nmt-ffmpeg-video-" + Guid.NewGuid().ToString("N"));
 
@@ -56,7 +58,7 @@ public sealed class FfmpegVideoFormatsTests : IDisposable
         var notBink = Write("script.tgr", new byte[64]);
         var disguisedPsmf = Write(
             "psmf.tgr",
-            Psmf(headerSize: 16, streamSize: 16, totalLength: 32));
+            Psmf(16, 16, 32));
 
         Assert.True(FfmpegVideoFormats.IsFfmpegVideo(bink));
         Assert.False(FfmpegVideoFormats.IsFfmpegVideo(notBink));
@@ -113,7 +115,7 @@ public sealed class FfmpegVideoFormatsTests : IDisposable
     [InlineData("KB2k")]
     public void IsBink_AcceptsEveryFfmpegFourCcRevision(string fourCc)
     {
-        Assert.True(FfmpegVideoFormats.IsBink(System.Text.Encoding.ASCII.GetBytes(fourCc)));
+        Assert.True(FfmpegVideoFormats.IsBink(Encoding.ASCII.GetBytes(fourCc)));
     }
 
     [Theory]
@@ -124,7 +126,7 @@ public sealed class FfmpegVideoFormatsTests : IDisposable
     [InlineData("biki")]
     public void IsBink_RejectsThreeBytePrefixWithUnknownRevision(string fourCc)
     {
-        Assert.False(FfmpegVideoFormats.IsBink(System.Text.Encoding.ASCII.GetBytes(fourCc)));
+        Assert.False(FfmpegVideoFormats.IsBink(Encoding.ASCII.GetBytes(fourCc)));
     }
 
     [CorpusFact]
@@ -161,8 +163,8 @@ public sealed class FfmpegVideoFormatsTests : IDisposable
     [Fact]
     public void IsFfmpegVideo_Pmf_RequiresPsmfSizeIdentity()
     {
-        var valid = Write("movie.pmf", Psmf(headerSize: 16, streamSize: 16, totalLength: 32));
-        var wrongIdentity = Write("bad.pmf", Psmf(headerSize: 16, streamSize: 999, totalLength: 32));
+        var valid = Write("movie.pmf", Psmf(16, 16, 32));
+        var wrongIdentity = Write("bad.pmf", Psmf(16, 999, 32));
         var notPsmf = Write("plain.pmf", new byte[32]);
 
         Assert.True(FfmpegVideoFormats.IsFfmpegVideo(valid));

@@ -1,7 +1,8 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Qb;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
@@ -11,8 +12,10 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
 {
     private const string RemixBuild =
         "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
+
     private const string Project8FinalBuild =
         "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
+
     private const string Project8Rev1Build =
         "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
 
@@ -20,8 +23,7 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
     public void Parser_RejectsDuplicateOwnershipMemberAndWrongLoaderOrder()
     {
         var duplicate = SyntheticManifest(PspLevelCompositionManifest.Game.Thug2Remix);
-        var structureEnd = duplicate.Tokens.FindLastIndex(
-            static token => token.Type == QbTokenType.EndStruct);
+        var structureEnd = duplicate.Tokens.FindLastIndex(static token => token.Type == QbTokenType.EndStruct);
         duplicate.Tokens.InsertRange(structureEnd,
         [
             Name("level"), Token(QbTokenType.Equals), String("other")
@@ -34,7 +36,7 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
 
         var wrongOrder = SyntheticManifest(
             PspLevelCompositionManifest.Game.Thug2Remix,
-            putSkyAfterMain: true);
+            true);
         Assert.False(PspLevelCompositionManifest.TryParse(
             wrongOrder,
             PspLevelCompositionManifest.Game.Thug2Remix,
@@ -70,7 +72,7 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
             var manifest = SyntheticManifest(game, includeSky: false);
             Assert.True(PspLevelCompositionManifest.TryParse(manifest, game, out var entries));
             var entry = Assert.Single(entries);
-            Assert.Equal("level_test", entry.StructureName, ignoreCase: true);
+            Assert.Equal("level_test", entry.StructureName, true);
             Assert.Equal("test", entry.LevelName);
             Assert.Null(entry.SkyName);
             Assert.False(entry.IsEditorAlternative);
@@ -205,7 +207,7 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
             var (glb, triangles) = ModelExportService.BuildGlbBytes(document);
             Assert.NotNull(glb);
             Assert.Equal(document.TriangleCount, triangles);
-            Assert.Equal("glTF", System.Text.Encoding.ASCII.GetString(glb, 0, 4));
+            Assert.Equal("glTF", Encoding.ASCII.GetString(glb, 0, 4));
             Assert.True(glb.Length > 100_000);
         }
     }
@@ -287,7 +289,7 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(temporaryRoot))
-                Directory.Delete(temporaryRoot, recursive: true);
+                Directory.Delete(temporaryRoot, true);
         }
     }
 
@@ -303,13 +305,19 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         });
     }
 
-    private string[] FindLevelFiles(string build) => paths
-        .FindSampleFiles(build, "*.psp_level")
-        .Order(StringComparer.OrdinalIgnoreCase)
-        .ToArray();
+    private string[] FindLevelFiles(string build)
+    {
+        return paths
+            .FindSampleFiles(build, "*.psp_level")
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
 
-    private string BuildDatap(string build) => Path.Combine(
-        paths.SampleBuildsDir!, build, "PSP_GAME", "USRDIR", "datap");
+    private string BuildDatap(string build)
+    {
+        return Path.Combine(
+            paths.SampleBuildsDir!, build, "PSP_GAME", "USRDIR", "datap");
+    }
 
     private static QbFile SyntheticManifest(
         PspLevelCompositionManifest.Game game,
@@ -319,7 +327,12 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         var tokens = new List<QbToken>();
         var items = new List<QbItem>();
         var names = new Dictionary<uint, string>();
-        void Register(string name) => names[QbChecksum.HashLower(name)] = name;
+
+        void Register(string name)
+        {
+            names[QbChecksum.HashLower(name)] = name;
+        }
+
         foreach (var name in new[]
                  {
                      "load_level", "Load_Test", "level_test", "loadscene", "scene", "sky", "level",
@@ -423,26 +436,43 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         tokens.Add(Token(QbTokenType.EndOfLine));
     }
 
-    private static QbToken Token(QbTokenType type) => new() { Type = type };
-    private static QbToken Name(string name) => new()
+    private static QbToken Token(QbTokenType type)
     {
-        Type = QbTokenType.Name,
-        NameChecksum = QbChecksum.HashLower(name)
-    };
-    private static QbToken String(string value) => new()
+        return new QbToken { Type = type };
+    }
+
+    private static QbToken Name(string name)
     {
-        Type = QbTokenType.String,
-        StringValue = value
-    };
-    private static QbToken Integer(int value) => new()
+        return new QbToken
+        {
+            Type = QbTokenType.Name,
+            NameChecksum = QbChecksum.HashLower(name)
+        };
+    }
+
+    private static QbToken String(string value)
     {
-        Type = QbTokenType.Integer,
-        IntValue = value
-    };
+        return new QbToken
+        {
+            Type = QbTokenType.String,
+            StringValue = value
+        };
+    }
+
+    private static QbToken Integer(int value)
+    {
+        return new QbToken
+        {
+            Type = QbTokenType.Integer,
+            IntValue = value
+        };
+    }
 }
 
 internal static class PspCompositionTestEnumerableExtensions
 {
-    internal static IEnumerable<T> WhereNotNull<T>(this IEnumerable<T?> values) where T : class =>
-        values.Where(static value => value != null).Select(static value => value!);
+    internal static IEnumerable<T> WhereNotNull<T>(this IEnumerable<T?> values) where T : class
+    {
+        return values.Where(static value => value != null).Select(static value => value!);
+    }
 }

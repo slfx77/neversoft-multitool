@@ -8,7 +8,7 @@ public sealed class Ps2VramAllocatorTests
     [Fact]
     public void BuildMapping_ShiftWrappedTextureWidth_ReturnsEmpty()
     {
-        var data = CreateVersion3Texture(tw: 32, th: 0, psm: 0, cpsm: 0, payloadBytes: 4);
+        var data = CreateVersion3Texture(32, 0, 0, 0, 4);
 
         var mapping = Ps2VramAllocator.BuildMapping(data);
 
@@ -21,7 +21,7 @@ public sealed class Ps2VramAllocatorTests
         const uint checksum = 0x89ABCDEF;
         // PSMT4 at 2048x1: 32-byte PSMCT16 CLUT plus 1024 bytes of pixels.
         var data = CreateVersion3Texture(
-            tw: 11, th: 0, psm: 0x14, cpsm: 0x02, payloadBytes: 32 + 1024);
+            11, 0, 0x14, 0x02, 32 + 1024);
 
         var entry = Assert.Single(Ps2VramAllocator.BuildMapping(data));
 
@@ -32,7 +32,7 @@ public sealed class Ps2VramAllocatorTests
     public void BuildMapping_OutOfRangeMipCount_ReturnsEmpty()
     {
         var data = CreateVersion3Texture(
-            tw: 0, th: 0, psm: 0, cpsm: 0, payloadBytes: 4, mxl: 13);
+            0, 0, 0, 0, 4, 13);
 
         var mapping = Ps2VramAllocator.BuildMapping(data);
 

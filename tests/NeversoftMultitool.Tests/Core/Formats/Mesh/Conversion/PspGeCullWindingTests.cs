@@ -11,25 +11,25 @@ using ParsedXbxScene = NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene;
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// Independent orientation contract, not a normals-based facing heuristic:
-/// PSPSDK sceGuFrontFace sends CULL = order ? 0 : 1; pspgu.h defines
-/// GU_CCW=1 and GU_CW=0. Thus native 9B=0 keeps CCW, 9B=1 keeps CW.
-/// https://github.com/pspdev/pspsdk/blob/master/src/gu/sceGuFrontFace.c
-/// https://github.com/pspdev/pspsdk/blob/master/src/gu/pspgu.h
-/// glTF 2.0 section 3.7.4 requires CCW for positive-determinant transforms.
-/// https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#instantiation
-/// The native (x,z,-y)/16 conversion is a rotation and positive scale, not a
-/// reflection. List order and the standard strip parity therefore need one
-/// reversal ONLY for an explicitly enabled native CW front-face state.
-/// SDK viewport Yscale is -height/2: that y-down framebuffer conversion is
-/// already accounted for by GU_CCW, not an additional model-space reflection.
-/// https://github.com/pspdev/pspsdk/blob/master/src/gu/sceGuViewport.c
-/// Independent PPSSPP software path: TransformUnit.cpp:528 maps 9B=0 to
-/// CullType::CW, and SendTriangle reverses that for BinManager's positive
-/// screen-cross acceptance. Model CCW with negative viewport Y has negative
-/// screen cross, so the internal reversal restores exactly that acceptance.
-/// https://github.com/hrydgard/ppsspp/blob/master/GPU/Software/TransformUnit.cpp
-/// https://github.com/hrydgard/ppsspp/blob/master/GPU/Software/BinManager.cpp
+///     Independent orientation contract, not a normals-based facing heuristic:
+///     PSPSDK sceGuFrontFace sends CULL = order ? 0 : 1; pspgu.h defines
+///     GU_CCW=1 and GU_CW=0. Thus native 9B=0 keeps CCW, 9B=1 keeps CW.
+///     https://github.com/pspdev/pspsdk/blob/master/src/gu/sceGuFrontFace.c
+///     https://github.com/pspdev/pspsdk/blob/master/src/gu/pspgu.h
+///     glTF 2.0 section 3.7.4 requires CCW for positive-determinant transforms.
+///     https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#instantiation
+///     The native (x,z,-y)/16 conversion is a rotation and positive scale, not a
+///     reflection. List order and the standard strip parity therefore need one
+///     reversal ONLY for an explicitly enabled native CW front-face state.
+///     SDK viewport Yscale is -height/2: that y-down framebuffer conversion is
+///     already accounted for by GU_CCW, not an additional model-space reflection.
+///     https://github.com/pspdev/pspsdk/blob/master/src/gu/sceGuViewport.c
+///     Independent PPSSPP software path: TransformUnit.cpp:528 maps 9B=0 to
+///     CullType::CW, and SendTriangle reverses that for BinManager's positive
+///     screen-cross acceptance. Model CCW with negative viewport Y has negative
+///     screen cross, so the internal reversal restores exactly that acceptance.
+///     https://github.com/hrydgard/ppsspp/blob/master/GPU/Software/TransformUnit.cpp
+///     https://github.com/hrydgard/ppsspp/blob/master/GPU/Software/BinManager.cpp
 /// </summary>
 public sealed class PspGeCullWindingTests(TestPaths paths)
 {
@@ -74,7 +74,7 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         bool list, uint? enable, uint? mode, bool singleSided, bool unapplied)
     {
         var state = State(enable, mode);
-        var scene = SyntheticScene(list, state, skinned: false);
+        var scene = SyntheticScene(list, state, false);
         var source = scene.Sectors[0].Meshes[0];
         var originalIndices = source.FaceIndices.ToArray();
         var originalVertices = source.Vertices.ToArray();
@@ -84,7 +84,7 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         Assert.Equal(unapplied, Assert.IsType<PspGeMaterialRenderMetadata>(
             Assert.Single(material.NativeMetadata)).CullUnapplied);
         var reverse = enable == 1 && mode == 1;
-        AssertCornerChannels(document, source.Vertices, reverse, skinned: false);
+        AssertCornerChannels(document, source.Vertices, reverse, false);
         Assert.Equal(originalIndices, source.FaceIndices);
         Assert.Equal(originalVertices, source.Vertices);
         AssertGltfPositions(document, ExpectedCorners(source.Vertices, reverse), !singleSided);
@@ -95,10 +95,10 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
     [InlineData(true)]
     public void CwSkin_ReordersInfluencesWithEveryCornerWithoutChangingTheRig(bool list)
     {
-        var scene = SyntheticScene(list, State(1, 1), skinned: true);
+        var scene = SyntheticScene(list, State(1, 1), true);
         var rig = IdentityRig();
         var document = BuildDocument(scene, rig);
-        AssertCornerChannels(document, scene.Sectors[0].Meshes[0].Vertices, reverse: true, skinned: true);
+        AssertCornerChannels(document, scene.Sectors[0].Meshes[0].Vertices, true, true);
         var skeleton = Assert.Single(document.Skeletons);
         Assert.Equal(4, skeleton.Bones.Count);
         Assert.All(skeleton.Bones, bone => Assert.Equal(Matrix4x4.Identity, bone.InverseBindMatrix));
@@ -152,10 +152,11 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
             decoded[i] = new Vector3(raw[0], raw[2], -raw[1]) / 16f;
             Assert.Equal(decoded[i], mesh.Vertices[i].Position);
         }
+
         var document = BuildDocument(Scene([material], [mesh]));
         Assert.False(Assert.Single(document.Materials).DoubleSided);
         var first = Assert.Single(Assert.Single(document.Meshes).Primitives).Vertices.Take(3).ToArray();
-        Vector3[] expected = mode == 0 ? decoded : [decoded[0], decoded[2], decoded[1]];
+        var expected = mode == 0 ? decoded : [decoded[0], decoded[2], decoded[1]];
         Assert.Equal(expected, first.Select(vertex => vertex.Position));
         if (draw == 98)
         {
@@ -170,12 +171,14 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
                 normalSum += new Vector3(unchecked((sbyte)bytes[at]), unchecked((sbyte)bytes[at + 1]),
                     unchecked((sbyte)bytes[at + 2]));
             }
+
             Assert.Equal(new Vector3(-378, 0, 14), normalSum);
             var cross = Vector3.Cross(rawPositions[1] - rawPositions[0], rawPositions[2] - rawPositions[0]);
             Assert.Equal(-10_604_412f, Vector3.Dot(cross, normalSum));
             Assert.Equal(10_604_412f, Vector3.Dot(-cross, normalSum));
         }
-        AssertGltfPositions(document, expected, false, firstTriangleOnly: true);
+
+        AssertGltfPositions(document, expected, false, true);
     }
 
     [Fact]
@@ -190,14 +193,17 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         var file = PspGeMeshFile.Parse(bytes);
         var meshes = file.Scene.Sectors.SelectMany(sector => sector.Meshes).ToArray();
         Assert.Equal(17, meshes.Length);
-        var firstMaterial = Assert.Single(file.Scene.Materials.Where(item => item.Checksum == meshes[0].MaterialChecksum));
+        var firstMaterial =
+            Assert.Single(file.Scene.Materials.Where(item => item.Checksum == meshes[0].MaterialChecksum));
         Assert.Equal(1u, firstMaterial.PspGe!.CullEnable);
         Assert.Null(firstMaterial.PspGe.CullMode);
         var firstDocument = BuildDocument(Scene([firstMaterial], [meshes[0]]));
         var firstOutput = Assert.Single(firstDocument.Materials);
         Assert.True(firstOutput.DoubleSided);
-        Assert.True(Assert.IsType<PspGeMaterialRenderMetadata>(Assert.Single(firstOutput.NativeMetadata)).CullUnapplied);
-        var nextMaterial = Assert.Single(file.Scene.Materials.Where(item => item.Checksum == meshes[1].MaterialChecksum));
+        Assert.True(Assert.IsType<PspGeMaterialRenderMetadata>(Assert.Single(firstOutput.NativeMetadata))
+            .CullUnapplied);
+        var nextMaterial =
+            Assert.Single(file.Scene.Materials.Where(item => item.Checksum == meshes[1].MaterialChecksum));
         Assert.Equal(0u, nextMaterial.PspGe!.CullMode);
         Assert.False(Assert.Single(BuildDocument(Scene([nextMaterial], [meshes[1]])).Materials).DoubleSided);
     }
@@ -206,8 +212,11 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
     public void FullNativeCorpus_PinsEveryCullModeAndExactly636ProjectableEnabledDraws()
     {
         Assert.SkipUnless(paths.SampleBuildsDir != null, "Sample builds unavailable");
-        string[] builds = [Remix, "Tony Hawk's Project 8 (2006-10-14, PSP - Final)",
-            "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)"];
+        string[] builds =
+        [
+            Remix, "Tony Hawk's Project 8 (2006-10-14, PSP - Final)",
+            "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)"
+        ];
         string[] suffixes = [".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl"];
         var pairs = new Dictionary<(uint? Enable, uint? Mode), int>();
         var candidates = 0;
@@ -218,7 +227,8 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
             var directory = Path.Combine(paths.SampleBuildsDir!, build);
             Assert.SkipUnless(Directory.Exists(directory), "All three PSP builds are required for the exact gate");
             foreach (var path in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
-                         .Where(path => suffixes.Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))))
+                         .Where(path =>
+                             suffixes.Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))))
             {
                 candidates++;
                 var bytes = File.ReadAllBytes(path);
@@ -255,9 +265,11 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
                     }
                     else Assert.Equal(enable != 0, metadata.CullUnapplied);
                 }
+
                 Assert.Equal(meshes.Length, draw);
             }
         }
+
         Assert.Equal(10_052, candidates);
         Assert.Equal(9_509, accepted);
         Assert.Equal(1_023_922, pairs.Values.Sum());
@@ -279,10 +291,16 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         return File.ReadAllBytes(path);
     }
 
-    private static uint U32(byte[] bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
+    private static uint U32(byte[] bytes, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset));
+    }
 
-    private static PspGeMaterialInfo State(uint? enable, uint? mode) => new(
-        enable, 0, 0, 0, null, null, null, null, null, null, null, CullMode: mode);
+    private static PspGeMaterialInfo State(uint? enable, uint? mode)
+    {
+        return new PspGeMaterialInfo(
+            enable, 0, 0, 0, null, null, null, null, null, null, null, CullMode: mode);
+    }
 
     private static ParsedXbxScene SyntheticScene(bool list, PspGeMaterialInfo state, bool skinned)
     {
@@ -303,24 +321,33 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         return Scene([material], [mesh], skinned);
     }
 
-    private static ParsedXbxScene Scene(XbxMaterial[] materials, XbxMesh[] meshes, bool skinned = false) => new()
+    private static ParsedXbxScene Scene(XbxMaterial[] materials, XbxMesh[] meshes, bool skinned = false)
     {
-        Materials = materials, Links = [], NativeSkinProfile = XbxNativeSkinProfile.Psp,
-        Sectors = [new XbxSector { Meshes = meshes, Flags = skinned ? 0x10 : 0 }]
-    };
+        return new ParsedXbxScene
+        {
+            Materials = materials, Links = [], NativeSkinProfile = XbxNativeSkinProfile.Psp,
+            Sectors = [new XbxSector { Meshes = meshes, Flags = skinned ? 0x10 : 0 }]
+        };
+    }
 
     private static ModelDocument BuildDocument(ParsedXbxScene scene, Ps2Skeleton? rig = null)
     {
         var document = new ModelDocument { Name = "psp-culling", SourceKind = ModelSourceKind.XbxScene };
         foreach (var material in scene.Materials)
             document.Materials.Add(new RenderMaterial { Name = $"mat_{material.Checksum:X8}" });
-        XbxGeometryWriter.PopulateXbxScene(document, scene, textureProvider: null, explicitSkeleton: rig);
+        XbxGeometryWriter.PopulateXbxScene(document, scene, null, explicitSkeleton: rig);
         return document;
     }
 
-    private static int[] CornerIds(bool reverse) => reverse ? [0, 2, 1, 2, 3, 1] : [0, 1, 2, 2, 1, 3];
-    private static Vector3[] ExpectedCorners(XbxVertex[] source, bool reverse) =>
-        CornerIds(reverse).Select(index => source[index].Position).ToArray();
+    private static int[] CornerIds(bool reverse)
+    {
+        return reverse ? [0, 2, 1, 2, 3, 1] : [0, 1, 2, 2, 1, 3];
+    }
+
+    private static Vector3[] ExpectedCorners(XbxVertex[] source, bool reverse)
+    {
+        return CornerIds(reverse).Select(index => source[index].Position).ToArray();
+    }
 
     private static void AssertCornerChannels(ModelDocument document, XbxVertex[] source, bool reverse, bool skinned)
     {
@@ -357,14 +384,17 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         Assert.Equal(expected, actual);
     }
 
-    private static Ps2Skeleton IdentityRig() => new()
+    private static Ps2Skeleton IdentityRig()
     {
-        Version = 2, Flags = 0,
-        Bones = Enumerable.Range(0, 4).Select(i => new Ps2Bone
+        return new Ps2Skeleton
         {
-            NameChecksum = (uint)i + 1, ParentChecksum = 0, FlipChecksum = (uint)i + 1,
-            ParentIndex = -1, LocalRotation = Quaternion.Identity, LocalTranslation = Vector3.Zero,
-            InverseBindMatrix = Matrix4x4.Identity
-        }).ToArray()
-    };
+            Version = 2, Flags = 0,
+            Bones = Enumerable.Range(0, 4).Select(i => new Ps2Bone
+            {
+                NameChecksum = (uint)i + 1, ParentChecksum = 0, FlipChecksum = (uint)i + 1,
+                ParentIndex = -1, LocalRotation = Quaternion.Identity, LocalTranslation = Vector3.Zero,
+                InverseBindMatrix = Matrix4x4.Identity
+            }).ToArray()
+        };
+    }
 }

@@ -117,9 +117,9 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
         var cases = new List<(TestGob Container, NdsModelNames Names)>
         {
             (TestGob.Create(null), Names()),
-            (TestGob.Create(CreateCollisionWorld(), duplicateCollision: true), Names()),
+            (TestGob.Create(CreateCollisionWorld(), true), Names()),
             (TestGob.Create("not an LWC"u8.ToArray()), Names()),
-            (TestGob.Create(CreateCollisionWorld(degenerate: true)), Names()),
+            (TestGob.Create(CreateCollisionWorld(true)), Names()),
             (TestGob.Create(CreateCollisionWorld(), collisionName: "level_Rio_Collision.lwc"), Names()),
             (TestGob.Create(CreateCollisionWorld(), collisionCrc: 0x12345678), Names()),
             (TestGob.Create(CreateCollisionWorld(), geometryCrc: 0x12345678), Names()),
@@ -245,10 +245,10 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
 
                     // This is the exact hook used by the Levels tab's synthetic row.
                     Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
-                        source,
-                        NdsSetNames.DisplayName(levelName),
-                        ModelSourceKind.NdsLevel,
-                        cancellationToken),
+                            source,
+                            NdsSetNames.DisplayName(levelName),
+                            ModelSourceKind.NdsLevel,
+                            cancellationToken),
                         levelName);
 
                     var collisionEntry = container.FindByPath(expectedCompanion!);
@@ -265,7 +265,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
                         NdsSetNames.ToStem(NdsSetNames.DisplayName(levelName)),
                         textures,
                         naming,
-                        placeEntities: false,
+                        false,
                         cancellationToken);
                     Assert.NotNull(composed);
                     var document = composed!.Document;
@@ -279,11 +279,11 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
 
                     var beforeMaterials = document.Materials.Count;
                     Assert.True(CollisionOverlayResolver.TryPopulate(
-                        document,
-                        source,
-                        NdsSetNames.DisplayName(levelName),
-                        ModelSourceKind.NdsLevel,
-                        cancellationToken),
+                            document,
+                            source,
+                            NdsSetNames.DisplayName(levelName),
+                            ModelSourceKind.NdsLevel,
+                            cancellationToken),
                         levelName);
                     var metadata = Assert.Single(
                         document.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
@@ -364,19 +364,27 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
         // with a one-unit tolerance for authored hulls sitting just outside a wall.
         Assert.Contains(collisionPositions, position =>
             position.X >= renderMin.X - 1f && position.X <= renderMax.X + 1f
-            && position.Y >= renderMin.Y - 1f && position.Y <= renderMax.Y + 1f
-            && position.Z >= renderMin.Z - 1f && position.Z <= renderMax.Z + 1f);
+                                           && position.Y >= renderMin.Y - 1f && position.Y <= renderMax.Y + 1f
+                                           && position.Z >= renderMin.Z - 1f && position.Z <= renderMax.Z + 1f);
     }
 
-    private static bool Overlaps(float aMin, float aMax, float bMin, float bMax) =>
-        aMin <= bMax && bMin <= aMax;
+    private static bool Overlaps(float aMin, float aMax, float bMin, float bMax)
+    {
+        return aMin <= bMax && bMin <= aMax;
+    }
 
-    private static Vector3 ToGltf(Vector3 value) => new(value.X, value.Z, -value.Y);
+    private static Vector3 ToGltf(Vector3 value)
+    {
+        return new Vector3(value.X, value.Z, -value.Y);
+    }
 
-    private static NdsModelNames Names(string levelName = LevelName) => new(
-        new Dictionary<uint, string> { [LevelId] = levelName },
-        new Dictionary<(uint, uint), string>(),
-        new Dictionary<(uint, uint), uint>());
+    private static NdsModelNames Names(string levelName = LevelName)
+    {
+        return new NdsModelNames(
+            new Dictionary<uint, string> { [LevelId] = levelName },
+            new Dictionary<(uint, uint), string>(),
+            new Dictionary<(uint, uint), uint>());
+    }
 
     private static ModelDocument CreateLevelDocument(
         ModelSourceKind sourceKind = ModelSourceKind.NdsLevel,
@@ -405,17 +413,20 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
         return document;
     }
 
-    private static string Fingerprint(ModelDocument document) => string.Join('|',
-        document.Materials.Count,
-        document.Meshes.Count,
-        document.Nodes.Count,
-        document.Scenes.Count,
-        document.NativeMetadata.Count,
-        document.TriangleCount,
-        string.Join(',', document.Materials.Select(static material => material.Name)),
-        string.Join(',', document.Meshes.Select(static mesh => mesh.Name)),
-        string.Join(',', document.Nodes.Select(static node => node.Name)),
-        string.Join(',', document.Scenes.SelectMany(static scene => scene.RootNodeIndices)));
+    private static string Fingerprint(ModelDocument document)
+    {
+        return string.Join('|',
+            document.Materials.Count,
+            document.Meshes.Count,
+            document.Nodes.Count,
+            document.Scenes.Count,
+            document.NativeMetadata.Count,
+            document.TriangleCount,
+            string.Join(',', document.Materials.Select(static material => material.Name)),
+            string.Join(',', document.Meshes.Select(static mesh => mesh.Name)),
+            string.Join(',', document.Nodes.Select(static node => node.Name)),
+            string.Join(',', document.Scenes.SelectMany(static scene => scene.RootNodeIndices)));
+    }
 
     private static byte[] CreateCollisionWorld(
         bool degenerate = false,
@@ -479,6 +490,41 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
         public IArchiveFileSystem? Parent => null;
         public IReadOnlyList<ArchiveEntry> Entries => _entries;
 
+        public byte[] ReadEntry(ArchiveEntry entry)
+        {
+            return _data[entry];
+        }
+
+        public ArchiveEntry? FindByPath(string relativePath)
+        {
+            return _entries.FirstOrDefault(entry => string.Equals(
+                entry.FullName,
+                relativePath.Replace('\\', '/').TrimStart('/'),
+                StringComparison.OrdinalIgnoreCase));
+        }
+
+        public ArchiveEntry? FindByName(string basename)
+        {
+            var matches = FindAllByName(basename);
+            return matches.Count == 0 ? null : matches[0];
+        }
+
+        public IReadOnlyList<ArchiveEntry> FindAllByName(string basename)
+        {
+            return _entries.Where(entry => string.Equals(
+                    Path.GetFileName(entry.Name), basename, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        }
+
+        public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry)
+        {
+            return null;
+        }
+
+        public void Dispose()
+        {
+        }
+
         public static TestGob Create(
             byte[]? collision,
             bool duplicateCollision = false,
@@ -524,31 +570,6 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
             _entries.Add(entry);
             _data.Add(entry, data);
             return entry;
-        }
-
-        public byte[] ReadEntry(ArchiveEntry entry) => _data[entry];
-
-        public ArchiveEntry? FindByPath(string relativePath) =>
-            _entries.FirstOrDefault(entry => string.Equals(
-                entry.FullName,
-                relativePath.Replace('\\', '/').TrimStart('/'),
-                StringComparison.OrdinalIgnoreCase));
-
-        public ArchiveEntry? FindByName(string basename)
-        {
-            var matches = FindAllByName(basename);
-            return matches.Count == 0 ? null : matches[0];
-        }
-
-        public IReadOnlyList<ArchiveEntry> FindAllByName(string basename) =>
-            _entries.Where(entry => string.Equals(
-                    Path.GetFileName(entry.Name), basename, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-
-        public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry) => null;
-
-        public void Dispose()
-        {
         }
     }
 }

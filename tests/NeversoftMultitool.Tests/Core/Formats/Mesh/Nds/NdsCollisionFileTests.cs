@@ -1,3 +1,4 @@
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.Mesh.Nds;
@@ -6,12 +7,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 
 /// <summary>
 ///     Pins the DS collision world.
-///
 ///     The parse gate is the file's own arithmetic: every section's stored offset is
 ///     reproduced by <c>align4(previous + count * stride)</c> at strides 6, 10 and 12.
 ///     Three strides landing on three stored offsets across every shipped file is not
 ///     a fit, and the ARM9 states the same strides independently.
-///
 ///     The edge network gets its own assertions because its FIELD ORDER rests on them:
 ///     <c>next</c> and <c>prev</c> are mutual inverses, and a joined pair shares the
 ///     vertex — <c>rec[next].v0 == rec.v1</c>. The three other orientations score at
@@ -38,10 +37,10 @@ public sealed class NdsCollisionFileTests(TestPaths paths)
         var bogus = new byte[64];
         "LWC"u8.CopyTo(bogus);
         bogus[3] = 1;
-        BitConverter.GetBytes(4).CopyTo(bogus, 4);      // vertexCount
-        BitConverter.GetBytes(32).CopyTo(bogus, 8);     // vertexOffset
-        BitConverter.GetBytes(1).CopyTo(bogus, 12);     // triangleCount
-        BitConverter.GetBytes(999).CopyTo(bogus, 16);   // triangleOffset — wrong
+        BitConverter.GetBytes(4).CopyTo(bogus, 4); // vertexCount
+        BitConverter.GetBytes(32).CopyTo(bogus, 8); // vertexOffset
+        BitConverter.GetBytes(1).CopyTo(bogus, 12); // triangleCount
+        BitConverter.GetBytes(999).CopyTo(bogus, 16); // triangleOffset — wrong
         Assert.False(NdsCollisionFile.IsCollisionWorld(bogus));
     }
 
@@ -141,8 +140,8 @@ public sealed class NdsCollisionFileTests(TestPaths paths)
         Assert.NotNull(entry);
         Assert.True(NdsCollisionFile.TryParse(gob.ReadEntry(entry!), out var world));
 
-        var min = world!.Vertices.Aggregate(System.Numerics.Vector3.Min);
-        var max = world.Vertices.Aggregate(System.Numerics.Vector3.Max);
+        var min = world!.Vertices.Aggregate(Vector3.Min);
+        var max = world.Vertices.Aggregate(Vector3.Max);
 
         // The level's own render box, measured earlier from its geometry headers:
         // (-18.7, -159.3, -2.1) .. (171.6, 174.5, 36.9) in the file's Z-up space.

@@ -23,7 +23,7 @@ public static class DxtDecoder
                     throw new InvalidDataException("Truncated DXT1 block data.");
                 DecodeDxt1Block(
                     data.Slice(offset, 8), output, bx * 4, by * 4, width, height,
-                    allowTransparentMode: true);
+                    true);
                 offset += 8;
             }
         }
@@ -49,7 +49,7 @@ public static class DxtDecoder
                 DecodeExplicitAlphaBlock(data.Slice(offset, 8), output, bx * 4, by * 4, width, height);
                 DecodeDxt1Block(
                     data.Slice(offset + 8, 8), output, bx * 4, by * 4, width, height,
-                    allowTransparentMode: false);
+                    false);
                 offset += 16;
             }
         }
@@ -75,7 +75,7 @@ public static class DxtDecoder
                 DecodeAlphaBlock(data.Slice(offset, 8), output, bx * 4, by * 4, width, height);
                 DecodeDxt1Block(
                     data.Slice(offset + 8, 8), output, bx * 4, by * 4, width, height,
-                    allowTransparentMode: false);
+                    false);
                 offset += 16;
             }
         }
@@ -100,10 +100,10 @@ public static class DxtDecoder
             {
                 DecodeBc4Block(
                     data.Slice(offset, 8), output, bx * 4, by * 4,
-                    width, height, channel: 0);
+                    width, height, 0);
                 DecodeBc4Block(
                     data.Slice(offset + 8, 8), output, bx * 4, by * 4,
-                    width, height, channel: 1);
+                    width, height, 1);
                 offset += 16;
             }
         }

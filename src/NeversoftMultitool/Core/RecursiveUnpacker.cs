@@ -1,7 +1,7 @@
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.DiscImage;
-using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
 

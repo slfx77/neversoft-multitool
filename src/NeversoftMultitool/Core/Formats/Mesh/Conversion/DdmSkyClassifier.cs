@@ -13,12 +13,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class DdmSkyClassifier
 {
-    internal sealed record Result(
-        IReadOnlySet<int> ObjectIndices,
-        IReadOnlyDictionary<int, int> LayerOrder,
-        Matrix4x4 AnchorTransform,
-        uint? SkyColor);
-
     /// <summary>
     ///     Resolves the complete registration set or returns null. One missing
     ///     or ambiguous checksum declines the whole sky: emitting only part of
@@ -71,4 +65,10 @@ internal static class DdmSkyClassifier
             anchorTransform,
             PsxSkyDomeClassifier.FindSkyColor(trg));
     }
+
+    internal sealed record Result(
+        IReadOnlySet<int> ObjectIndices,
+        IReadOnlyDictionary<int, int> LayerOrder,
+        Matrix4x4 AnchorTransform,
+        uint? SkyColor);
 }

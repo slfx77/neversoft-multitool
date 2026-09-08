@@ -17,7 +17,7 @@ public sealed class RwBspSection
 
     /// <summary>
     ///     Neversoft's raw per-triangle collision flags, in exactly the same
-    ///     order as <see cref="Triangles"/>. THPS3 stores these after the
+    ///     order as <see cref="Triangles" />. THPS3 stores these after the
     ///     atomic-sector STRUCT in its <c>0x0294AF01</c> extension payload:
     ///     version 6 followed by one little-endian <c>u16</c> per triangle.
     ///     An empty array means that the optional extension was absent,

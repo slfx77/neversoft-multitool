@@ -16,18 +16,10 @@ internal static class Thps4PcLevelManifest
     private static readonly uint SkyKey = QbChecksum.HashLower("sky");
     private static readonly uint OuterShellKey = QbChecksum.HashLower("outer_shell");
 
-    internal sealed record Entry(
-        string StructureName,
-        string LevelName,
-        string? SkyName,
-        string? OuterShellName);
-
-    internal sealed record Resolved(
-        Entry ManifestEntry,
-        string ManifestPath,
-        string LevelScenePath,
-        string? SkyScenePath,
-        string? OuterShellScenePath);
+    private static StringComparison PathComparison =>
+        OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
 
     /// <summary>
     ///     Resolves a main loose level scene and every scene that the shipping
@@ -66,7 +58,7 @@ internal static class Thps4PcLevelManifest
             manifest = QbFile.Parse(manifestPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or OverflowException)
+                                       or ArgumentException or OverflowException)
         {
             return false;
         }
@@ -395,8 +387,16 @@ internal static class Thps4PcLevelManifest
         }
     }
 
-    private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
+    internal sealed record Entry(
+        string StructureName,
+        string LevelName,
+        string? SkyName,
+        string? OuterShellName);
+
+    internal sealed record Resolved(
+        Entry ManifestEntry,
+        string ManifestPath,
+        string LevelScenePath,
+        string? SkyScenePath,
+        string? OuterShellScenePath);
 }

@@ -11,8 +11,52 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHelper testOutput)
 {
+    private const string Inspection = """
+                                      import bpy, json, os, struct, sys
+                                      output = sys.argv[sys.argv.index('--') + 1]
+                                      checks = 0
+                                      colors = struct.unpack('<4f', struct.pack('<4f', .31, .53, .77, .4))
+                                      for name in ('nearest', 'linear', 'ordinary'):
+                                          bpy.ops.wm.open_mainfile(filepath=os.path.join(output, name + '.blend'))
+                                          for reopened in (0, 1):
+                                              if reopened:
+                                                  path = os.path.join(output, name + '-reopened.blend')
+                                                  bpy.ops.wm.save_as_mainfile(filepath=path)
+                                                  bpy.ops.wm.open_mainfile(filepath=path)
+                                              marked = name != 'ordinary'
+                                              for material_name in ('single', 'double'):
+                                                  material = bpy.data.materials[material_name]
+                                                  assert material.use_backface_culling == (material_name == 'single')
+                                                  assert material.get('neversoft_standard_unlit_material_projection') == 'portable_unlit'
+                                                  assert ('neversoft_joint_local_material_projection' in material) == marked
+                                                  textures = [node for node in material.node_tree.nodes if node.type == 'TEX_IMAGE']
+                                                  assert len(textures) == 1
+                                                  texture = textures[0]
+                                                  assert texture.interpolation == ('Linear' if name == 'linear' else 'Closest')
+                                                  image = texture.image
+                                                  assert tuple(image.size) == (2, 2) and image.packed_file is not None
+                                                  assert image.alpha_mode == 'CHANNEL_PACKED'
+                                                  test = material.node_tree.nodes['STANDARD_UNLIT_ALPHA_TEST']
+                                                  assert test.operation == 'LESS_THAN' and test.inputs[1].default_value == .5
+                                                  assert material.node_tree.nodes['STANDARD_UNLIT_COVERAGE'].operation == 'SUBTRACT'
+                                                  assert material.surface_render_method == 'DITHERED'
+                                                  if material_name == 'single':
+                                                      with open(os.path.join(output, f'{name}-{reopened}.png'), 'wb') as f:
+                                                          f.write(bytes(image.packed_file.data))
+                                              meshes = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']
+                                              assert len(meshes) == 2
+                                              for obj in meshes:
+                                                  color = obj.data.color_attributes['Color']
+                                                  assert color.data_type == 'FLOAT_COLOR'
+                                                  for corner in color.data:
+                                                      assert tuple(corner.color) == colors, (tuple(corner.color), colors)
+                                              checks += 1
+                                      with open(os.path.join(output, 'report.json'), 'w', encoding='utf-8') as f:
+                                          json.dump({'checks': checks}, f, indent=2)
+                                      """;
+
     private static readonly byte[] SourcePixels =
-    [16, 32, 64, 255, 64, 128, 192, 128, 255, 0, 255, 0, 0, 0, 0, 255];
+        [16, 32, 64, 255, 64, 128, 192, 128, 255, 0, 255, 0, 0, 0, 0, 255];
 
     [Theory]
     [InlineData(false, false)]
@@ -37,7 +81,7 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
     [InlineData(true)]
     public void Package_NativeAndLitMaterialsStillRetainAuthoredSamplerData(bool native)
     {
-        var document = CreateDocument(marked: true, nearest: true);
+        var document = CreateDocument(true, true);
         foreach (var material in document.Materials)
         {
             if (native)
@@ -55,8 +99,6 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
         Assert.True(manifest.RootElement.GetProperty("Textures")[0].GetProperty("NearestFilter").GetBoolean());
     }
 
-    private sealed record TestNativeMetadata() : NativeRenderMetadata("synthetic_native_control");
-
     [Fact]
     public async Task Export_CullingSamplerSourcePixelsAndColorsSurviveSaveReopen()
     {
@@ -70,7 +112,7 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(3));
         foreach (var (name, marked, nearest) in new[]
-                 { ("nearest", true, true), ("linear", true, false), ("ordinary", false, true) })
+                     { ("nearest", true, true), ("linear", true, false), ("ordinary", false, true) })
         {
             var result = new BlendModelExporter().Export(CreateDocument(marked, nearest), new MeshExportRequest
             {
@@ -88,7 +130,9 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
             RedirectStandardOutput = true, RedirectStandardError = true
         };
         foreach (var argument in new[]
-                 { "--background", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", output })
+                 {
+                     "--background", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", output
+                 })
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
         var stdout = process.StandardOutput.ReadToEndAsync();
@@ -101,7 +145,7 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
         catch (OperationCanceledException)
         {
             if (!process.HasExited)
-                process.Kill(entireProcessTree: true);
+                process.Kill(true);
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }
@@ -162,55 +206,15 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
                 Skin = new ModelSkinBinding
                 {
                     SkeletonIndex = 0,
-                    Influences = [ModelBoneInfluences.Single(0), ModelBoneInfluences.Single(0), ModelBoneInfluences.Single(0)]
+                    Influences =
+                        [ModelBoneInfluences.Single(0), ModelBoneInfluences.Single(0), ModelBoneInfluences.Single(0)]
                 }
             });
         }
+
         ModelDocumentGeometryAdapter.AddMeshNode(document, "node", mesh);
         return document;
     }
 
-    private const string Inspection = """
-        import bpy, json, os, struct, sys
-        output = sys.argv[sys.argv.index('--') + 1]
-        checks = 0
-        colors = struct.unpack('<4f', struct.pack('<4f', .31, .53, .77, .4))
-        for name in ('nearest', 'linear', 'ordinary'):
-            bpy.ops.wm.open_mainfile(filepath=os.path.join(output, name + '.blend'))
-            for reopened in (0, 1):
-                if reopened:
-                    path = os.path.join(output, name + '-reopened.blend')
-                    bpy.ops.wm.save_as_mainfile(filepath=path)
-                    bpy.ops.wm.open_mainfile(filepath=path)
-                marked = name != 'ordinary'
-                for material_name in ('single', 'double'):
-                    material = bpy.data.materials[material_name]
-                    assert material.use_backface_culling == (material_name == 'single')
-                    assert material.get('neversoft_standard_unlit_material_projection') == 'portable_unlit'
-                    assert ('neversoft_joint_local_material_projection' in material) == marked
-                    textures = [node for node in material.node_tree.nodes if node.type == 'TEX_IMAGE']
-                    assert len(textures) == 1
-                    texture = textures[0]
-                    assert texture.interpolation == ('Linear' if name == 'linear' else 'Closest')
-                    image = texture.image
-                    assert tuple(image.size) == (2, 2) and image.packed_file is not None
-                    assert image.alpha_mode == 'CHANNEL_PACKED'
-                    test = material.node_tree.nodes['STANDARD_UNLIT_ALPHA_TEST']
-                    assert test.operation == 'LESS_THAN' and test.inputs[1].default_value == .5
-                    assert material.node_tree.nodes['STANDARD_UNLIT_COVERAGE'].operation == 'SUBTRACT'
-                    assert material.surface_render_method == 'DITHERED'
-                    if material_name == 'single':
-                        with open(os.path.join(output, f'{name}-{reopened}.png'), 'wb') as f:
-                            f.write(bytes(image.packed_file.data))
-                meshes = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']
-                assert len(meshes) == 2
-                for obj in meshes:
-                    color = obj.data.color_attributes['Color']
-                    assert color.data_type == 'FLOAT_COLOR'
-                    for corner in color.data:
-                        assert tuple(corner.color) == colors, (tuple(corner.color), colors)
-                checks += 1
-        with open(os.path.join(output, 'report.json'), 'w', encoding='utf-8') as f:
-            json.dump({'checks': checks}, f, indent=2)
-        """;
+    private sealed record TestNativeMetadata() : NativeRenderMetadata("synthetic_native_control");
 }

@@ -9,8 +9,10 @@ public sealed class PsxMeshObject
     public int RawX { get; init; }
     public int RawY { get; init; }
     public int RawZ { get; init; }
+
     /// <summary>Index of the mesh this object places.</summary>
     public ushort MeshIndex { get; init; }
+
     public int ParentIndex { get; set; } = -1;
 
     /// <summary>

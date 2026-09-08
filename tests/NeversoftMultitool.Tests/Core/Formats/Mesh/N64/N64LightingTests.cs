@@ -178,8 +178,8 @@ public sealed class N64LightingTests(TestPaths paths)
     ///     at roughly 0.3 mean.
     /// </summary>
     [CorpusTheory]
-    [InlineData("004")]   // Downtown, the user's report
-    [InlineData("008")]   // c_kart, which the geometric oracle mis-read as lit
+    [InlineData("004")] // Downtown, the user's report
+    [InlineData("008")] // c_kart, which the geometric oracle mis-read as lit
     public void UnlitBank_KeepsItsAuthoredColour(string bundle)
     {
         var document = ParseBundle(bundle, out var fs);

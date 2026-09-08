@@ -14,7 +14,11 @@ every investigation script.
   documentation instead of preserving the probe indefinitely.
 - Put generated reports, captures, binaries, caches, and temporary experiments
   under `TestOutput/` (or another ignored working directory), not beside tool
-  source.
+  source. Nothing prunes that directory automatically, so reclaim it with
+  `tools/maintenance/prune-testoutput.ps1` (reports by default; `-Execute`
+  deletes). Mark a capture set that must survive with a `.keep` file at its
+  root: research evidence whose conclusion is not yet in code or tests exists
+  nowhere else.
 - Keep external binaries out of Git. A vendor directory should contain a
   tracked acquisition/version note and ignore the downloaded payload.
 

@@ -23,7 +23,10 @@ public sealed class InfospaceImageCommandTests
             Assert.False(Directory.Exists(output));
             Assert.Equal(new byte[] { 0, 12, 0, 1 }, File.ReadAllBytes(source));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -55,6 +58,9 @@ public sealed class InfospaceImageCommandTests
             Assert.True(image.GetProperty("transparentIndexZero").GetBoolean());
             Assert.Equal(bank.Length - 2, image.GetProperty("encodedLength").GetInt32());
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 }

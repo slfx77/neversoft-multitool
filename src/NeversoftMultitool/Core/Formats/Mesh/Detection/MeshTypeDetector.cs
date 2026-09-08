@@ -1,4 +1,6 @@
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
+using NeversoftMultitool.Core.Formats.Mesh.Psp;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Detection;
@@ -39,7 +41,6 @@ public static class MeshTypeDetector
     ///     Vicarious Visions DS geometry. The loader composes the name
     ///     <c>.\%08x.%08x.geometry.bin</c>, so a named container entry ends in this
     ///     and is trusted by name like an N64 bundle or a GBA record.
-    ///
     ///     A DS file whose name was never recovered extracts as <c>&lt;crc&gt;.bin</c>,
     ///     which every DS asset also is — so a name-only gate would need a content
     ///     probe over the whole container to reach those. It does not have to:
@@ -83,7 +84,7 @@ public static class MeshTypeDetector
     private static readonly string[] Ps2SceneSuffixes = [".iskin.ps2", ".skin.ps2", ".mdl.ps2"];
 
     private static readonly string[] PspSceneSuffixes =
-        [Psp.PspLevelFile.Suffix, ".skin.psp", ".mdl.psp", ".geom.psp"];
+        [PspLevelFile.Suffix, ".skin.psp", ".mdl.psp", ".geom.psp"];
 
     private static readonly string[] CollisionSuffixes =
         [".col.xbx", ".col.wpc", ".col.ps2", ".col.psp", ".col.ngc", ".col.xen", Thps4PcDatCollisionSuffix, ".col"];
@@ -136,6 +137,7 @@ public static class MeshTypeDetector
             {
                 continue;
             }
+
             if (best == null || suffix.Length > best.Length)
                 best = suffix;
         }
@@ -227,7 +229,7 @@ public static class MeshTypeDetector
                 MeshFileKind.Ps2Geom, suffix, Ps2SceneSubFormat.Geom, DisplayFormat: "PS2 GEOM"),
             WorldzoneSuffix => new MeshFileRoute(
                 MeshFileKind.Ps2Worldzone, suffix, Ps2SceneSubFormat.PakWorldzone,
-                RequiresContentProbe: true, DisplayFormat: "THAW PS2 Worldzone"),
+                true, "THAW PS2 Worldzone"),
             N64ModelSuffix => new MeshFileRoute(MeshFileKind.N64Model, suffix, DisplayFormat: "N64 Model"),
             GbaLevelSuffix => new MeshFileRoute(MeshFileKind.GbaLevel, suffix, DisplayFormat: "GBA Level"),
             GbaModelSuffix => new MeshFileRoute(MeshFileKind.GbaModel, suffix, DisplayFormat: "GBA Character"),
@@ -313,7 +315,7 @@ public static class MeshTypeDetector
         // prefix, so it takes the path-based check rather than a bounded read.
         if (route.Kind == MeshFileKind.Ps2Worldzone)
         {
-            return Ps2Scene.Ps2WorldzoneDetection.IsWorldzonePak(filePath)
+            return Ps2WorldzoneDetection.IsWorldzonePak(filePath)
                 ? route with { RequiresContentProbe = false }
                 : MeshFileRoute.Rejected(
                     route.Suffix, "THAW PS2 Worldzone", "Not a recognized THAW PS2 worldzone PAK");
@@ -339,8 +341,8 @@ public static class MeshTypeDetector
             // TryParse saw the 64/256 KiB prefix.
             if (info.Length > buffer.Length
                 && route.Suffix is ".skin" or ".mdl"
-                && (XbxScene.NgcSceneFile.IsNgcScene(buffer)
-                    || Psp.PspGeMeshFile.ContainsMagic(buffer)))
+                && (NgcSceneFile.IsNgcScene(buffer)
+                    || PspGeMeshFile.ContainsMagic(buffer)))
             {
                 buffer = File.ReadAllBytes(filePath);
             }

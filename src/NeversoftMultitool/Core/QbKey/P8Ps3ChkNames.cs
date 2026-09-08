@@ -55,7 +55,7 @@ public static class P8Ps3ChkNames
     {
         var assembly = Assembly.GetExecutingAssembly();
         using var stream = assembly.GetManifestResourceStream("QbKeyNames.P8Ps3Disc.txt")
-            ?? throw new InvalidOperationException("QbKeyNames.P8Ps3Disc.txt resource missing.");
+                           ?? throw new InvalidOperationException("QbKeyNames.P8Ps3Disc.txt resource missing.");
         using var reader = new StreamReader(stream);
 
         var map = new Dictionary<uint, string>();

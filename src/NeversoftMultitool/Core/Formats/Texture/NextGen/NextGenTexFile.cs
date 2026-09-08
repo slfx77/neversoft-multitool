@@ -12,8 +12,11 @@ namespace NeversoftMultitool.Core.Formats.Texture.NextGen;
 /// </summary>
 /// <remarks>
 ///     Layout (derived 2026-08-26/27 and validated over the whole corpus —
-///     <b>12,335/12,335 files and 90,477 texture records parse with zero
-///     structural failures</b>):
+///     <b>
+///         12,335/12,335 files and 90,477 texture records parse with zero
+///         structural failures
+///     </b>
+///     ):
 ///     <list type="bullet">
 ///         <item>
 ///             Header: magic, <c>u8 platform</c> (1 = Xenon, 2 = PS3),
@@ -107,7 +110,7 @@ public static class NextGenTexFile
                     texture = ReadTexture(body, header, i, vramPayload);
                 }
                 catch (Exception ex) when (ex is ArgumentException or ArithmeticException
-                                           or InvalidDataException or IndexOutOfRangeException)
+                                               or InvalidDataException or IndexOutOfRangeException)
                 {
                     return Ps2TexResult.Fail($"Texture record {i}: {ex.Message}");
                 }
@@ -220,7 +223,7 @@ public static class NextGenTexFile
             : 0;
         var pixels = DecodePixels(body, header, record, vramPayload, xenonPayloadLength);
         return new Ps2Texture(record.Checksum, record.Width, record.Height,
-            (uint)record.Format, 0, pixels);
+            record.Format, 0, pixels);
     }
 
     private static byte[]? DecodePixels(
@@ -243,7 +246,7 @@ public static class NextGenTexFile
             // from dataStart (measured: adding dataStart puts every surface past
             // its real position and nothing decodes).
             if (record.PayloadOffset < 0 || xenonPayloadLength <= 0
-                || record.PayloadOffset > body.Length - xenonPayloadLength)
+                                         || record.PayloadOffset > body.Length - xenonPayloadLength)
             {
                 return null;
             }
@@ -260,7 +263,7 @@ public static class NextGenTexFile
         {
             if (vramPayload == null) return null;
             if (record.PayloadOffset < 0 || record.PayloadLength <= 0
-                || record.PayloadOffset > vramPayload.Length - record.PayloadLength)
+                                         || record.PayloadOffset > vramPayload.Length - record.PayloadLength)
             {
                 throw new InvalidDataException(
                     $"PS3 VRAM payload is truncated for the declared range " +
@@ -293,7 +296,7 @@ public static class NextGenTexFile
                 blockBytes,
                 swapWidth,
                 surfaceByteOffset,
-                wrapAtEnd: true)
+                true)
             : source.ToArray();
 
         var required = checked(unitsX * unitsY * blockBytes);
@@ -466,8 +469,8 @@ public static class NextGenTexFile
 
                 var record = ReadRecord(body, header, index);
                 if (record.Width <= 0 || record.Height <= 0
-                    || record.Width > 16_384 || record.Height > 16_384
-                    || (long)record.Width * record.Height * 4 > Array.MaxLength)
+                                      || record.Width > 16_384 || record.Height > 16_384
+                                      || (long)record.Width * record.Height * 4 > Array.MaxLength)
                 {
                     error = $"Texture record {index} has implausible dimensions " +
                             $"{record.Width}x{record.Height}";
@@ -481,7 +484,7 @@ public static class NextGenTexFile
                     return false;
                 }
 
-                if (record.PayloadOffset < 0 || header.Platform == 2 && record.PayloadLength <= 0)
+                if (record.PayloadOffset < 0 || (header.Platform == 2 && record.PayloadLength <= 0))
                 {
                     error = $"Texture record {index} has an invalid payload range";
                     return false;
@@ -521,14 +524,14 @@ public static class NextGenTexFile
                         blockBytes,
                         XenosTiling.GetSurfaceByteOffset(
                             record.Width, record.Height, blockBytes),
-                        wrapAtEnd: true);
+                        true);
                 }
             }
 
             return true;
         }
         catch (Exception ex) when (ex is ArgumentException or ArithmeticException
-                                   or InvalidDataException or IndexOutOfRangeException)
+                                       or InvalidDataException or IndexOutOfRangeException)
         {
             error = ex.Message;
             return false;
@@ -609,7 +612,7 @@ public static class NextGenTexFile
         }
 
         if (tableOffset < headerSize || tableOffset > body.Length
-            || dataStart < tableOffset || dataStart > body.Length)
+                                     || dataStart < tableOffset || dataStart > body.Length)
         {
             error = $"Invalid record/data offsets ({tableOffset}, {dataStart})";
             return false;
@@ -644,13 +647,13 @@ public static class NextGenTexFile
                 return false;
             }
 
-            if (platform == 2 && recordSize != 48 || platform == 1 && recordSize == 48)
+            if ((platform == 2 && recordSize != 48) || (platform == 1 && recordSize == 48))
             {
                 error = $"Record stride {recordSize} does not match platform {platform}";
                 return false;
             }
 
-            var auxOffsetLong = (long)tableOffset + (long)count * recordSize;
+            var auxOffsetLong = tableOffset + (long)count * recordSize;
             if (auxOffsetLong > int.MaxValue)
             {
                 error = "Texture record table is too large";
@@ -710,7 +713,7 @@ public static class NextGenTexFile
         var endianMode = 0;
         var resolvedFormat = format;
         var auxOffset = header.TableOffset + header.Count * header.RecordSize
-                                          + index * header.AuxStride;
+                                           + index * header.AuxStride;
         if (isXenon && header.AuxStride >= 24 && auxOffset + header.AuxStride <= body.Length)
         {
             // The tail of the Xenon aux record is the GPU fetch constant: its
@@ -730,9 +733,19 @@ public static class NextGenTexFile
     }
 
     private readonly record struct Header(
-        byte Platform, int Count, int TableOffset, int DataStart, int RecordSize, int AuxStride);
+        byte Platform,
+        int Count,
+        int TableOffset,
+        int DataStart,
+        int RecordSize,
+        int AuxStride);
 
     private readonly record struct Record(
-        uint Checksum, int Width, int Height, byte Format,
-        int PayloadOffset, int PayloadLength, int EndianMode);
+        uint Checksum,
+        int Width,
+        int Height,
+        byte Format,
+        int PayloadOffset,
+        int PayloadLength,
+        int EndianMode);
 }

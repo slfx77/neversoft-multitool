@@ -11,14 +11,14 @@ public sealed class AnimationDiscoveryCancellationTests
         var root = Directory.CreateTempSubdirectory("nmt-animation-discovery-cancellation-");
         try
         {
-            var token = new CancellationToken(canceled: true);
+            var token = new CancellationToken(true);
 
             Assert.Throws<OperationCanceledException>(() =>
                 AnimationDiscovery.FindInDirectory(root.FullName, null, token));
         }
         finally
         {
-            root.Delete(recursive: true);
+            root.Delete(true);
         }
     }
 
@@ -26,7 +26,7 @@ public sealed class AnimationDiscoveryCancellationTests
     public void FindForCharacter_PreCancelledNonFileSource_ThrowsBeforeReading()
     {
         var source = new TrackingAssetSource();
-        var token = new CancellationToken(canceled: true);
+        var token = new CancellationToken(true);
 
         Assert.Throws<OperationCanceledException>(() =>
             AnimationDiscovery.FindForCharacter(source, null, token));
@@ -46,13 +46,22 @@ public sealed class AnimationDiscoveryCancellationTests
             return [];
         }
 
-        public override bool CompanionExists(string nameWithExtension) => false;
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            return false;
+        }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension) => null;
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
+            return null;
+        }
 
         public override byte[]? TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) => null;
+            IReadOnlyList<string>? subdirs = null)
+        {
+            return null;
+        }
     }
 }

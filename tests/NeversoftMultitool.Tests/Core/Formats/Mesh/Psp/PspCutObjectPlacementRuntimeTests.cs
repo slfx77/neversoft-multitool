@@ -217,8 +217,15 @@ public sealed class PspCutObjectPlacementRuntimeTests(TestPaths paths)
         return data;
     }
 
-    private static uint U32(byte[] data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexString(SHA256.HashData(data));
+    private static uint U32(byte[] data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+    }
+
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexString(SHA256.HashData(data));
+    }
 
     private static void AssertSpans(byte[] data, params (int Address, int Length, string Hash)[] spans)
     {

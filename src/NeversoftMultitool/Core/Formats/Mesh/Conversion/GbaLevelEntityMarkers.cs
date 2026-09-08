@@ -6,23 +6,26 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>
 ///     Places a THPS2 level's entity records onto the exported collision surface:
 ///     the named trick gaps and the collectibles, one small marker each.
-///
-///     <para><b>Nothing here is fitted.</b> A record states its world X and Y, and
-///     the engine works out the rest — the constructor at <c>0x0801D96C</c> passes
-///     the entity's X and Y to the collision height query at <c>0x08023168</c> and
-///     stores what comes back as its Z. So a marker sits at the record's own
-///     position, at the height this level's own collision surface has there,
-///     evaluated at the exact point rather than snapped to a sample grid.</para>
-///
-///     <para>The gap names come from the cartridge's gap table
-///     (<see cref="GbaGapTable" />), which the gap constructor itself searches, and
-///     every gap record in the corpus resolves in it. Markers are grouped by the
-///     table's own categories, so the GRIND GAPS group is where the level's rails
-///     are — this is a location, not rail geometry: rails are absent from the
-///     collision grid, from its cell records and from this table.</para>
-///
-///     <para>Default OFF, like the PSX ghost and "What If?" layers: these are
-///     annotations over the level, not part of it.</para>
+///     <para>
+///         <b>Nothing here is fitted.</b> A record states its world X and Y, and
+///         the engine works out the rest — the constructor at <c>0x0801D96C</c> passes
+///         the entity's X and Y to the collision height query at <c>0x08023168</c> and
+///         stores what comes back as its Z. So a marker sits at the record's own
+///         position, at the height this level's own collision surface has there,
+///         evaluated at the exact point rather than snapped to a sample grid.
+///     </para>
+///     <para>
+///         The gap names come from the cartridge's gap table
+///         (<see cref="GbaGapTable" />), which the gap constructor itself searches, and
+///         every gap record in the corpus resolves in it. Markers are grouped by the
+///         table's own categories, so the GRIND GAPS group is where the level's rails
+///         are — this is a location, not rail geometry: rails are absent from the
+///         collision grid, from its cell records and from this table.
+///     </para>
+///     <para>
+///         Default OFF, like the PSX ghost and "What If?" layers: these are
+///         annotations over the level, not part of it.
+///     </para>
 /// </summary>
 internal static class GbaLevelEntityMarkers
 {
@@ -70,9 +73,9 @@ internal static class GbaLevelEntityMarkers
 
             // Sub-cell offset, carried into the accessor's own coordinate space.
             var u = entity.WorldX % GbaLevelEntityTable.RawUnitsPerCell
-                    * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
+                * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
             var v = entity.WorldY % GbaLevelEntityTable.RawUnitsPerCell
-                    * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
+                * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
             var z = grid.HeightAt(rom, cellX, cellY, u, v) / Fixed;
 
             var category = entity.IsGap
@@ -88,8 +91,10 @@ internal static class GbaLevelEntityMarkers
 
             // World units: the record counts 16 raw units to one, the same 48 per
             // three-unit cell the coordinates are stated in.
-            var worldX = entity.WorldX / (GbaLevelEntityTable.RawUnitsPerCell / GbaLevelArtProjection.WorldUnitsPerCell);
-            var worldY = entity.WorldY / (GbaLevelEntityTable.RawUnitsPerCell / GbaLevelArtProjection.WorldUnitsPerCell);
+            var worldX = entity.WorldX /
+                         (GbaLevelEntityTable.RawUnitsPerCell / GbaLevelArtProjection.WorldUnitsPerCell);
+            var worldY = entity.WorldY /
+                         (GbaLevelEntityTable.RawUnitsPerCell / GbaLevelArtProjection.WorldUnitsPerCell);
             AddMarker(buffers.Vertices, buffers.Indices, worldX, worldY, z, scale);
             placed++;
         }

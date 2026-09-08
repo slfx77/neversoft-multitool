@@ -125,7 +125,7 @@ public sealed class XbxTexFileValidationTests
     [Fact]
     public void Parse_OverflowingPaletteSize_FailsAsTruncatedPalette()
     {
-        var data = BuildSingleTexture(1, 1, 8, null, [], rawPaletteSize: uint.MaxValue);
+        var data = BuildSingleTexture(1, 1, 8, null, [], uint.MaxValue);
 
         var result = XbxTexFile.Parse(data);
 

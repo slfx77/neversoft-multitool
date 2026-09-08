@@ -10,47 +10,9 @@ public static class ZodiacNativeData
 {
     public const string SupportedArmSha256 = "d5dfa574470175fb48d18cba5a0239ee919498694a1321536185512739f34dc7";
     private const int ParentTable = 0xA39D0;
-    private static readonly string[] Names = ["cal_coll", "alcatraz", "kona", "shipyard", "zoo", "london", "zone", "skatshop", "cellblock"];
 
-    public sealed record Source(byte[] ArmImage, int ResourceOffset, int ResourceSize, IReadOnlyList<Level> Levels);
-    public sealed record Block(string Name, int Offset, int StoredSize, bool Compressed, byte[] Data);
-    public readonly record struct Point(int X, int Y, int Z);
-    public sealed record Rail(int Offset, uint SnapHandler, uint TangentHandler, uint Flags,
-        Point P0, Point P1, Point Centre, string Kind, byte[] Data);
-    public readonly record struct DepthStep(short DeltaU, short DeltaV);
-    public sealed record DepthProfile(int RelativeOffset, int Offset, short StartU, short StartV,
-        IReadOnlyList<DepthStep> Steps, byte[] Data)
-    {
-        /// <summary>
-        /// Evaluates the signed native predicate while it addresses authored profile data.
-        /// Returns false beyond the final endpoint: native lookahead then reaches neighboring
-        /// records, whose caller-dependent behavior is not inferred here. U/V remain caller coordinates.
-        /// </summary>
-        public bool TryEvaluate(int u, int v, out bool passes)
-        {
-            passes = false;
-            if (u < StartU) return true;
-            var currentU = (int)StartU;
-            var currentV = (int)StartV;
-            foreach (var step in Steps)
-            {
-                var endU = unchecked(currentU + step.DeltaU);
-                if (u < endU)
-                {
-                    passes = unchecked(step.DeltaV * (u - currentU)) <= unchecked(step.DeltaU * (v - currentV));
-                    return true;
-                }
-                currentU = endU;
-                currentV = unchecked(currentV + step.DeltaV);
-            }
-            return false;
-        }
-    }
-    public sealed record Occlusion(int TableOffset, int Width, int Height, IReadOnlyList<Block> Blocks,
-        Block? DepthTable = null, IReadOnlyList<DepthProfile>? DepthProfiles = null);
-    public sealed record Level(int Index, string Name, int ParentOffset, int HeaderOffset, int Width, int Height,
-        Block CellGrid, Block CellRecords, Block Surfaces, Block RailNodes,
-        IReadOnlyList<Rail> Rails, IReadOnlyList<int[]> CellRails, Occlusion? Mask);
+    private static readonly string[] Names =
+        ["cal_coll", "alcatraz", "kona", "shipyard", "zoo", "london", "zone", "skatshop", "cellblock"];
 
     /// <summary>Reads a Palm resource database, then accepts only the statically verified executable revision.</summary>
     public static Source Parse(ReadOnlySpan<byte> prc, CancellationToken token = default)
@@ -58,7 +20,8 @@ public static class ZodiacNativeData
         token.ThrowIfCancellationRequested();
         var (image, offset, size) = ReadArmResource(prc, token);
         if (Convert.ToHexStringLower(SHA256.HashData(image)) != SupportedArmSha256)
-            throw new NotSupportedException("This Zodiac ARMZ revision has not been verified; native table offsets are version-specific");
+            throw new NotSupportedException(
+                "This Zodiac ARMZ revision has not been verified; native table offsets are version-specific");
         var pools = new List<int>();
         for (var index = 0; index < Names.Length; index++)
         {
@@ -67,15 +30,17 @@ public static class ZodiacNativeData
             var table = Pointer(image, parent + 56, 28);
             for (var field = 0; field < 24; field += 4) pools.Add(Pointer(image, table + field, 4));
         }
+
         var levels = Enumerable.Range(0, Names.Length)
             .Select(index => ReadLevel(image, index, ParentTable + index * 0x3C, token, pools)).ToArray();
         return new Source(image, offset, size, levels);
     }
 
-    internal static (byte[] Image, int Offset, int Size) ReadArmResource(ReadOnlySpan<byte> prc, CancellationToken token = default)
+    internal static (byte[] Image, int Offset, int Size) ReadArmResource(ReadOnlySpan<byte> prc,
+        CancellationToken token = default)
     {
         if (prc.Length < 78 || !prc.Slice(60, 8).SequenceEqual("applTHSL"u8)
-            || (BinaryPrimitives.ReadUInt16BigEndian(prc.Slice(32, 2)) & 1) == 0)
+                            || (BinaryPrimitives.ReadUInt16BigEndian(prc.Slice(32, 2)) & 1) == 0)
             throw new InvalidDataException("Expected the Zodiac THPS4 Palm resource database");
         var count = BinaryPrimitives.ReadUInt16BigEndian(prc.Slice(76, 2));
         var directoryEnd = 78 + count * 10;
@@ -89,7 +54,7 @@ public static class ZodiacNativeData
         {
             var row = prc.Slice(78 + i * 10, 10);
             var key = ((ulong)BinaryPrimitives.ReadUInt32BigEndian(row) << 16)
-                | BinaryPrimitives.ReadUInt16BigEndian(row.Slice(4, 2));
+                      | BinaryPrimitives.ReadUInt16BigEndian(row.Slice(4, 2));
             var value = BinaryPrimitives.ReadUInt32BigEndian(row.Slice(6, 4));
             if (!keys.Add(key) || value < directoryEnd + 2 || value >= prc.Length
                 || (i > 0 && value <= starts[i - 1]))
@@ -102,6 +67,7 @@ public static class ZodiacNativeData
                 found = i;
             }
         }
+
         if (found < 0) throw new InvalidDataException("Palm database has no Zodiac ARMZ resource");
         var offset = starts[found];
         var size = starts[found + 1] - offset;
@@ -119,6 +85,7 @@ public static class ZodiacNativeData
                 throw new InvalidDataException("ARMZ resource exceeds the supported decompressed size bound");
             output.Write(buffer, 0, read);
         }
+
         return (output.ToArray(), offset, size);
     }
 
@@ -138,6 +105,7 @@ public static class ZodiacNativeData
             if (records.Data[i * 12 + 10] > 12) throw new InvalidDataException("Unsupported collision cell shape");
             surfaceCount = Math.Max(surfaceCount, U16(records.Data, i * 12 + 4) + 1);
         }
+
         var surfaces = Raw(image, "surface-objects", Pointer(image, header + 16, surfaceCount * 40), surfaceCount * 40);
         var nodePool = Pointer(image, header + 28, 8);
         var rails = new SortedDictionary<int, Rail>();
@@ -167,15 +135,19 @@ public static class ZodiacNativeData
                         if (!rails.ContainsKey(at)) rails.Add(at, ReadRail(image, at));
                         pointers.Add(at);
                     }
+
                     if (Word(image, node + 4) == 0) break;
                     node = Pointer(image, node + 4, 8);
                 }
             }
+
             memberships[i] = pointers.ToArray();
         }
+
         var nodes = Raw(image, "rail-nodes", nodePool, (maxNode + 1) * 8);
         var mask = Word(image, parent + 56) == 0 ? null : ReadOcclusion(image, parent, token, occlusionPoolStarts);
-        return new Level(index, (uint)index < Names.Length ? Names[index] : $"level_{index}", parent, header, width, height,
+        return new Level(index, (uint)index < Names.Length ? Names[index] : $"level_{index}", parent, header, width,
+            height,
             grid, records, surfaces, nodes, rails.Values.ToArray(), memberships, mask);
     }
 
@@ -190,34 +162,46 @@ public static class ZodiacNativeData
             (0x8194D, 0x81ABD) => "ground-following",
             _ => throw new InvalidDataException("Unverified Zodiac rail handler pair")
         };
-        Point PointAt(int at) => new(unchecked((int)Word(image, at)), unchecked((int)Word(image, at + 4)), unchecked((int)Word(image, at + 8)));
+
+        Point PointAt(int at)
+        {
+            return new Point(unchecked((int)Word(image, at)), unchecked((int)Word(image, at + 4)),
+                unchecked((int)Word(image, at + 8)));
+        }
+
         return new Rail(offset, first, second, Word(image, offset + 8), PointAt(offset + 12), PointAt(offset + 24),
             PointAt(offset + 36), kind, image.AsSpan(offset, 48).ToArray());
     }
 
-    private static Occlusion ReadOcclusion(byte[] image, int parent, CancellationToken token, IReadOnlyList<int>? poolStarts)
+    private static Occlusion ReadOcclusion(byte[] image, int parent, CancellationToken token,
+        IReadOnlyList<int>? poolStarts)
     {
         var table = Pointer(image, parent + 56, 28);
         var width = (U16(image, parent) * 8 + 32) / 64;
         var height = (U16(image, parent + 2) * 8 + 32) / 64;
         if (width < 1 || height < 1 || width > 128 || height > 128 || (long)width * height * 4096 > 32_000_000)
             throw new InvalidDataException("Invalid Zodiac occlusion dimensions");
+
         Block Read(string name, int field, bool compressed, int rawSize)
         {
             token.ThrowIfCancellationRequested();
             var offset = Pointer(image, table + field, 4);
             if (!compressed) return Raw(image, name, offset, rawSize);
-            var size = image[offset + 1] | image[offset + 2] << 8 | image[offset + 3] << 16;
-            if (size <= 0 || size > 4_000_000 || !GbaBiosLz77.TryDecompress(image, offset, out var data, out var consumed))
+            var size = image[offset + 1] | (image[offset + 2] << 8) | (image[offset + 3] << 16);
+            if (size <= 0 || size > 4_000_000 ||
+                !GbaBiosLz77.TryDecompress(image, offset, out var data, out var consumed))
                 throw new InvalidDataException("Invalid Zodiac occlusion LZ77 payload");
             return new Block(name, offset, consumed, true, data);
         }
+
         var elements = Read("occlusion-elements", 16, true, 0);
         var map = Read("occlusion-map", 0, image[table + 24] != 0, width * height * 2);
-        if (map.Data.Length != width * height * 2) throw new InvalidDataException("Occlusion map does not match native dimensions");
+        if (map.Data.Length != width * height * 2)
+            throw new InvalidDataException("Occlusion map does not match native dimensions");
         var minimumObjects = 0;
         for (var i = 0; i < map.Data.Length; i += 2)
-            if (U16(map.Data, i) < 0x8000) minimumObjects = Math.Max(minimumObjects, U16(map.Data, i) + 1);
+            if (U16(map.Data, i) < 0x8000)
+                minimumObjects = Math.Max(minimumObjects, U16(map.Data, i) + 1);
         // A raw table has no byte length. Its final map value is a chain START,
         // not the final object; walk each native rec[5] terminator to size it.
         if (image[table + 25] == 0)
@@ -229,8 +213,10 @@ public static class ZodiacNativeData
                 var other = Pointer(image, table + field, 4);
                 if (other > offset) limit = Math.Min(limit, other);
             }
+
             foreach (var other in poolStarts ?? [])
-                if (other > offset) limit = Math.Min(limit, other);
+                if (other > offset)
+                    limit = Math.Min(limit, other);
             for (var i = 0; i < map.Data.Length; i += 2)
             {
                 var first = U16(map.Data, i);
@@ -245,9 +231,11 @@ public static class ZodiacNativeData
                     Range(image, offset + last * 12, 12);
                     if (image[offset + last++ * 12 + 5] != 0) break;
                 }
+
                 minimumObjects = Math.Max(minimumObjects, last);
             }
         }
+
         var objects = Read("occlusion-objects", 4, image[table + 25] != 0, minimumObjects * 12);
         if (objects.Data.Length < minimumObjects * 12 || objects.Data.Length % 12 != 0)
             throw new InvalidDataException("Invalid occlusion object table");
@@ -267,6 +255,7 @@ public static class ZodiacNativeData
                 if (objects.Data[last++ * 12 + 5] != 0) break;
             }
         }
+
         var gridCells = 0;
         for (var i = 0; i < objects.Data.Length / 12; i++)
         {
@@ -279,13 +268,14 @@ public static class ZodiacNativeData
             if ((U16(rec, 8) & 1) != 0) throw new InvalidDataException("Unaligned occlusion grid reference");
             if (w > 0 && h > 0) gridCells = Math.Max(gridCells, U16(rec, 8) / 2 + (h - 1) * stride + w);
         }
+
         var grids = Read("occlusion-grids", 8, true, gridCells * 2);
         if (grids.Data.Length < gridCells * 2 || grids.Data.Length % 2 != 0)
             throw new InvalidDataException("Occlusion objects leave the grid pool");
         var metatiles = Read("occlusion-metatiles", 12, image[table + 26] != 0, (Highest(grids.Data, -1) + 1) * 8);
         if (metatiles.Data.Length % 8 != 0 || elements.Data.Length % 32 != 0
-            || Highest(grids.Data, -1) >= metatiles.Data.Length / 8
-            || Highest(metatiles.Data, -1) >= elements.Data.Length / 32)
+                                           || Highest(grids.Data, -1) >= metatiles.Data.Length / 8
+                                           || Highest(metatiles.Data, -1) >= elements.Data.Length / 32)
             throw new InvalidDataException("Occlusion metatile or element references leave their pools");
         var depthBase = Pointer(image, table + 20, 6);
         var profiles = new SortedDictionary<int, DepthProfile>();
@@ -297,20 +287,24 @@ public static class ZodiacNativeData
             var offset = depthBase + relative;
             Range(image, offset, 6);
             var count = unchecked((short)U16(image, offset));
-            if (count < 1 || count > 1024) throw new InvalidDataException("Invalid native occlusion depth-profile count");
+            if (count < 1 || count > 1024)
+                throw new InvalidDataException("Invalid native occlusion depth-profile count");
             // Count is points: one absolute pair followed by count-1 delta pairs.
             // All adjacent source profiles close exactly at 2 + count*4 bytes.
             var bytes = 2 + count * 4;
             Range(image, offset, bytes);
             var steps = new DepthStep[count - 1];
             for (var j = 0; j < steps.Length; j++)
-                steps[j] = new DepthStep(unchecked((short)U16(image, offset + 6 + j * 4)), unchecked((short)U16(image, offset + 8 + j * 4)));
+                steps[j] = new DepthStep(unchecked((short)U16(image, offset + 6 + j * 4)),
+                    unchecked((short)U16(image, offset + 8 + j * 4)));
             profiles.Add(relative, new DepthProfile(relative, offset, unchecked((short)U16(image, offset + 2)),
                 unchecked((short)U16(image, offset + 4)), steps, image.AsSpan(offset, bytes).ToArray()));
             depthBytes = Math.Max(depthBytes, relative + bytes);
         }
+
         var depth = Raw(image, "occlusion-depth-profiles", depthBase, depthBytes);
-        return new Occlusion(table, width * 64, height * 64, [map, objects, grids, metatiles, elements], depth, profiles.Values.ToArray());
+        return new Occlusion(table, width * 64, height * 64, [map, objects, grids, metatiles, elements], depth,
+            profiles.Values.ToArray());
     }
 
     /// <summary>Union of authored one-bit coverage in image coordinates, with transparent uncovered pixels.</summary>
@@ -325,7 +319,8 @@ public static class ZodiacNativeData
         var rgba = new byte[checked(mask.Width * mask.Height * 4)];
         var starts = new List<(int Cell, int Object)>();
         for (var i = 0; i < map.Length / 2; i++)
-            if (U16(map, i * 2) < 0x8000) starts.Add((i, U16(map, i * 2)));
+            if (U16(map, i * 2) < 0x8000)
+                starts.Add((i, U16(map, i * 2)));
         for (var run = 0; run < starts.Count; run++)
         {
             token.ThrowIfCancellationRequested();
@@ -357,12 +352,14 @@ public static class ZodiacNativeData
                             if (py + y >= mask.Height) continue;
                             var bits = U16(elements, element * 32 + y * 2);
                             for (var x = 0; x < 16 && px + x < mask.Width; x++)
-                                if ((bits & (1 << x)) != 0) rgba.AsSpan(((py + y) * mask.Width + px + x) * 4, 4).Fill(255);
+                                if ((bits & (1 << x)) != 0)
+                                    rgba.AsSpan(((py + y) * mask.Width + px + x) * 4, 4).Fill(255);
                         }
                     }
                 }
             }
         }
+
         return rgba;
     }
 
@@ -374,19 +371,23 @@ public static class ZodiacNativeData
             var value = U16(data, i);
             if (value != ignore) highest = Math.Max(highest, value);
         }
+
         return highest;
     }
+
     private static Block Raw(byte[] image, string name, int offset, int length)
     {
         Range(image, offset, length);
         return new Block(name, offset, length, false, image.AsSpan(offset, length).ToArray());
     }
+
     private static int Count(byte[] data, int at, int minimum, int maximum)
     {
         var value = Word(data, at);
         if (value < minimum || value > maximum) throw new InvalidDataException("Invalid native data count");
         return (int)value;
     }
+
     private static int Pointer(byte[] data, int at, int bytes)
     {
         var value = Word(data, at);
@@ -394,14 +395,99 @@ public static class ZodiacNativeData
         Range(data, (int)value, bytes);
         return (int)value;
     }
+
     private static uint Word(byte[] data, int at)
     {
         Range(data, at, 4);
         return BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at, 4));
     }
-    private static ushort U16(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(at, 2));
+
+    private static ushort U16(ReadOnlySpan<byte> data, int at)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(at, 2));
+    }
+
     private static void Range(byte[] data, int offset, int length)
     {
-        if (offset < 0 || length < 0 || offset > data.Length - length) throw new InvalidDataException("Native data range leaves ARMZ image");
+        if (offset < 0 || length < 0 || offset > data.Length - length)
+            throw new InvalidDataException("Native data range leaves ARMZ image");
     }
+
+    public sealed record Source(byte[] ArmImage, int ResourceOffset, int ResourceSize, IReadOnlyList<Level> Levels);
+
+    public sealed record Block(string Name, int Offset, int StoredSize, bool Compressed, byte[] Data);
+
+    public readonly record struct Point(int X, int Y, int Z);
+
+    public sealed record Rail(
+        int Offset,
+        uint SnapHandler,
+        uint TangentHandler,
+        uint Flags,
+        Point P0,
+        Point P1,
+        Point Centre,
+        string Kind,
+        byte[] Data);
+
+    public readonly record struct DepthStep(short DeltaU, short DeltaV);
+
+    public sealed record DepthProfile(
+        int RelativeOffset,
+        int Offset,
+        short StartU,
+        short StartV,
+        IReadOnlyList<DepthStep> Steps,
+        byte[] Data)
+    {
+        /// <summary>
+        ///     Evaluates the signed native predicate while it addresses authored profile data.
+        ///     Returns false beyond the final endpoint: native lookahead then reaches neighboring
+        ///     records, whose caller-dependent behavior is not inferred here. U/V remain caller coordinates.
+        /// </summary>
+        public bool TryEvaluate(int u, int v, out bool passes)
+        {
+            passes = false;
+            if (u < StartU) return true;
+            var currentU = (int)StartU;
+            var currentV = (int)StartV;
+            foreach (var step in Steps)
+            {
+                var endU = unchecked(currentU + step.DeltaU);
+                if (u < endU)
+                {
+                    passes = unchecked(step.DeltaV * (u - currentU)) <= unchecked(step.DeltaU * (v - currentV));
+                    return true;
+                }
+
+                currentU = endU;
+                currentV = unchecked(currentV + step.DeltaV);
+            }
+
+            return false;
+        }
+    }
+
+    public sealed record Occlusion(
+        int TableOffset,
+        int Width,
+        int Height,
+        IReadOnlyList<Block> Blocks,
+        Block? DepthTable = null,
+        IReadOnlyList<DepthProfile>? DepthProfiles = null);
+
+    public sealed record Level(
+        int Index,
+        string Name,
+        int ParentOffset,
+        int HeaderOffset,
+        int Width,
+        int Height,
+        Block CellGrid,
+        Block CellRecords,
+        Block Surfaces,
+        Block RailNodes,
+        IReadOnlyList<Rail> Rails,
+        IReadOnlyList<int[]> CellRails,
+        Occlusion? Mask);
 }

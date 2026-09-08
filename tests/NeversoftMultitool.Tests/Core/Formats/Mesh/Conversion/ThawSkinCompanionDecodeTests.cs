@@ -1,4 +1,6 @@
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.SceneTex;
 using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
 
@@ -16,10 +18,10 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
 {
     private const string ThawPs2Build = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
 
-    private static Dictionary<uint, NeversoftMultitool.Core.Formats.Texture.Ps2Texture> FirstWins(
-        IEnumerable<NeversoftMultitool.Core.Formats.Texture.Ps2Texture> textures)
+    private static Dictionary<uint, Ps2Texture> FirstWins(
+        IEnumerable<Ps2Texture> textures)
     {
-        var map = new Dictionary<uint, NeversoftMultitool.Core.Formats.Texture.Ps2Texture>();
+        var map = new Dictionary<uint, Ps2Texture>();
         foreach (var texture in textures)
             map.TryAdd(texture.Checksum, texture);
         return map;
@@ -45,7 +47,7 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
         var scene = FirstWins(ThawSceneTexFile.Parse(bytes).Textures.Where(static t => t.Pixels != null));
         Assert.NotEmpty(scene);
 
-        var provider = NeversoftMultitool.Core.Formats.Mesh.Conversion.MeshCompanionResolver
+        var provider = MeshCompanionResolver
             .BuildPs2TextureProvider(bytes);
         Assert.NotNull(provider);
         foreach (var (checksum, texture) in scene)
@@ -121,7 +123,8 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
                                        shared != sceneTextures.Count ||
                                        identical != sceneTextures.Count);
             if (divergent) divergentFiles++;
-            report.Add($"{Path.GetFileName(path)},{sceneTextures.Count},{claims},{zoneCount},{shared},{identical},{notes}");
+            report.Add(
+                $"{Path.GetFileName(path)},{sceneTextures.Count},{claims},{zoneCount},{shared},{identical},{notes}");
         }
 
         report.Insert(1, $"# files={companions.Count} zoneClaimed={zoneClaimed} divergentFiles={divergentFiles} " +

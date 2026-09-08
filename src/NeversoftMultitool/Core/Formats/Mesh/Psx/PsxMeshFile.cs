@@ -24,6 +24,16 @@ public sealed class PsxMeshFile
     /// </summary>
     public const uint HierChunkV2Tag = 0x2C;
 
+    /// <summary>
+    ///     Chunk tag <c>0x45</c> — the named sprite/effect animation table. Unlike the skeletal
+    ///     chunks this one carries 8-byte NUL-padded ASCII group names, and it ships in mesh-less
+    ///     files rather than character models. Verified in THPS2's <c>bits.psx</c>:
+    ///     <c>FONTSMLL</c> (41 anims), <c>SHADOW</c> (1), <c>SMOKE</c> (8), <c>ribbon</c> (1),
+    ///     <c>Buttons</c> (2). <c>FONTSMLL</c> is the same string <c>Font_Init</c> hands to
+    ///     <c>Spool_FindAnim</c> in the matched decomp (<c>FONT.cpp:146</c>).
+    /// </summary>
+    public const uint SpriteAnimChunkTag = 0x45;
+
     public required ushort Version { get; init; }
     public PsxMeshFormatRevision FormatRevision { get; init; } = PsxMeshFormatRevision.Unknown;
     public required List<PsxMeshObject> Objects { get; init; }
@@ -95,7 +105,7 @@ public sealed class PsxMeshFile
         // it); every caller of this overload is a little-endian PS1-era file.
         // The wrapper shares the reader, so the geometry pass below resumes at
         // the position the header pass left.
-        var header = PsxMeshHeaderReader.Parse(new EndianBinaryReader(reader, bigEndian: false));
+        var header = PsxMeshHeaderReader.Parse(new EndianBinaryReader(reader, false));
         if (header == null)
             return null;
 
@@ -243,16 +253,6 @@ public sealed class PsxMeshFile
     }
 
     /// <summary>
-    ///     Chunk tag <c>0x45</c> — the named sprite/effect animation table. Unlike the skeletal
-    ///     chunks this one carries 8-byte NUL-padded ASCII group names, and it ships in mesh-less
-    ///     files rather than character models. Verified in THPS2's <c>bits.psx</c>:
-    ///     <c>FONTSMLL</c> (41 anims), <c>SHADOW</c> (1), <c>SMOKE</c> (8), <c>ribbon</c> (1),
-    ///     <c>Buttons</c> (2). <c>FONTSMLL</c> is the same string <c>Font_Init</c> hands to
-    ///     <c>Spool_FindAnim</c> in the matched decomp (<c>FONT.cpp:146</c>).
-    /// </summary>
-    public const uint SpriteAnimChunkTag = 0x45;
-
-    /// <summary>
     ///     Finds the first tagged chunk matching <paramref name="tag" />, returning where its
     ///     data starts and how long it is. Walks the same chain as
     ///     <see cref="TryGetAnimChunkTag" /> but does not require the file to contain meshes.
@@ -306,7 +306,7 @@ public sealed class PsxMeshFile
     {
         using var stream = new MemoryStream(data, false);
         using var reader = new BinaryReader(stream);
-        var header = PsxMeshHeaderReader.Parse(new EndianBinaryReader(reader, bigEndian: false));
+        var header = PsxMeshHeaderReader.Parse(new EndianBinaryReader(reader, false));
         if (header == null || header.MeshTopPointers.Length == 0) return -1;
 
         var attachmentVertices = PsxMeshGeometryReader.CollectAttachableVertices(
@@ -418,7 +418,7 @@ public sealed class PsxMeshFile
     public static PsxMeshFile? ParseHeaderOnly(string filePath)
     {
         using var stream = File.OpenRead(filePath);
-        return ParseHeaderOnly(stream, bigEndian: false);
+        return ParseHeaderOnly(stream, false);
     }
 
     /// <summary>
@@ -429,7 +429,7 @@ public sealed class PsxMeshFile
     public static PsxMeshFile? ParseHeaderOnly(byte[] data)
     {
         using var stream = new MemoryStream(data, false);
-        return ParseHeaderOnly(stream, bigEndian: false);
+        return ParseHeaderOnly(stream, false);
     }
 
     /// <summary>

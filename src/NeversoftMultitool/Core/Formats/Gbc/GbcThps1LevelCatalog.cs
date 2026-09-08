@@ -6,51 +6,31 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace NeversoftMultitool.Core.Formats.Gbc;
 
 /// <summary>
-/// Five source-bound initial THPS1 CGB scrolling backgrounds. Outer row-major
-/// grids select 256x256 chunks; split low/high metatile indices select four
-/// attribute/tile pairs. Evidence: tools/research/gbc/THPS1-LEVELS.md.
+///     Five source-bound initial THPS1 CGB scrolling backgrounds. Outer row-major
+///     grids select 256x256 chunks; split low/high metatile indices select four
+///     attribute/tile pairs. Evidence: tools/research/gbc/THPS1-LEVELS.md.
 /// </summary>
 public sealed class GbcThps1LevelCatalog
 {
     public const string SupportedSha256 = GbcThps1ScreenCatalog.SupportedSha256;
     public const int LevelCount = 5;
-    public const string RasterPolicy = "Initial authored scrolling background, row-major chunk grid, signed CGB tile addressing and native full-bright fade/repack palette; sprites, HUD, dynamic palette effects, map changes, objects and collision remain outside this catalog";
-    public const string PalettePolicy = "Raw ROM RGB555 retained separately; native full-bright 4:471A..4790 repack makes effectiveWord=rawWord|((rawWord>>8)&2), because SWAP/SLA at4770 also sets red bit1 from green bit4";
-    public const string DictionaryExtentPolicy = "Required prefix through the largest metatile index in referenced authored chunks; unreferenced trailing allocation is not inferred";
-    public const string NamePolicy = "Numeric names follow native C446 selectors0..4; location-name bindings are not asserted";
-    private readonly byte[] _rom;
-    private readonly byte[][] _tiles;
+
+    public const string RasterPolicy =
+        "Initial authored scrolling background, row-major chunk grid, signed CGB tile addressing and native full-bright fade/repack palette; sprites, HUD, dynamic palette effects, map changes, objects and collision remain outside this catalog";
+
+    public const string PalettePolicy =
+        "Raw ROM RGB555 retained separately; native full-bright 4:471A..4790 repack makes effectiveWord=rawWord|((rawWord>>8)&2), because SWAP/SLA at4770 also sets red bit1 from green bit4";
+
+    public const string DictionaryExtentPolicy =
+        "Required prefix through the largest metatile index in referenced authored chunks; unreferenced trailing allocation is not inferred";
+
+    public const string NamePolicy =
+        "Numeric names follow native C446 selectors0..4; location-name bindings are not asserted";
+
     private readonly byte[][] _attributes;
     private readonly byte[][] _palettes;
-
-    public sealed record Source(byte Bank, ushort Address, int RomOffset, int Bytes, string Sha256)
-    {
-        public int RomEndExclusive => RomOffset + Bytes;
-    }
-    public sealed record Evidence(string Role, Source Source, string Hex);
-    public sealed record Chunk(int Index, Source Pointer, string PointerHex, Source Data);
-    public sealed record Transfer(int Index, Source Descriptor, string DescriptorHex, Source Data,
-        int VramBank, ushort VramAddress);
-    public sealed record Palette(int Index, byte NativeSelectorByte, Source Pointer, Source RawSource,
-        string EffectiveSha256)
-    {
-        public int Colors => 32;
-        public string EffectivePolicy => PalettePolicy;
-    }
-    public sealed record Level(int Index, string Name, int MapIndex, int WidthChunks, int HeightChunks,
-        Source Descriptor, string DescriptorHex, Source Grid, Source ChunkPointerTable,
-        Source MetatileDictionary, IReadOnlyList<Chunk> Chunks, IReadOnlyList<Transfer> Transfers,
-        IReadOnlyList<int> ReferencedTransferIndices, Palette Palette, Source ScriptPointer,
-        Source Script, IReadOnlyList<Evidence> SelectorEvidence, string TileIndicesSha256,
-        string AttributesSha256)
-    {
-        public int PixelWidth => WidthChunks * 256;
-        public int PixelHeight => HeightChunks * 256;
-        public int WidthTiles => WidthChunks * 32;
-        public int HeightTiles => HeightChunks * 32;
-        public string GridOrder => "y*width+x; native BC is vertical and DE horizontal";
-        public string MetatileExtentPolicy => DictionaryExtentPolicy;
-    }
+    private readonly byte[] _rom;
+    private readonly byte[][] _tiles;
 
     private GbcThps1LevelCatalog(byte[] rom, Level[] levels, byte[][] tiles, byte[][] attributes, byte[][] palettes)
     {
@@ -63,7 +43,11 @@ public sealed class GbcThps1LevelCatalog
 
     public string RomSha256 => SupportedSha256;
     public IReadOnlyList<Level> Levels { get; }
-    public static bool IsSupported(ReadOnlySpan<byte> rom) => GbcThps1ScreenCatalog.IsSupported(rom);
+
+    public static bool IsSupported(ReadOnlySpan<byte> rom)
+    {
+        return GbcThps1ScreenCatalog.IsSupported(rom);
+    }
 
     public static GbcThps1LevelCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
@@ -82,7 +66,8 @@ public sealed class GbcThps1LevelCatalog
         {
             token.ThrowIfCancellationRequested();
             var mapIndex = snapshot[0x220c + index];
-            if (mapIndex != index + 1) throw new InvalidDataException("THPS1 level selector no longer identifies its scrolling map");
+            if (mapIndex != index + 1)
+                throw new InvalidDataException("THPS1 level selector no longer identifies its scrolling map");
             var descriptor = Range(snapshot, 7, 0x4522 + mapIndex * 8, 8);
             var raw = snapshot.AsSpan(descriptor.RomOffset, 8);
             int height = raw[0], width = raw[1];
@@ -103,10 +88,12 @@ public sealed class GbcThps1LevelCatalog
                 var pointerBytes = snapshot.AsSpan(pointer.RomOffset, 3);
                 var data = Range(snapshot, pointerBytes[2], U16(pointerBytes, 0), 512);
                 var bytes = snapshot.AsSpan(data.RomOffset, 512).ToArray();
-                for (var cell = 0; cell < 256; cell++) maximumMetatile = Math.Max(maximumMetatile, bytes[cell] | bytes[cell + 256] << 8);
+                for (var cell = 0; cell < 256; cell++)
+                    maximumMetatile = Math.Max(maximumMetatile, bytes[cell] | (bytes[cell + 256] << 8));
                 chunkData.Add(chunkId, bytes);
-                chunks.Add(new(chunkId, pointer, Convert.ToHexStringLower(pointerBytes), data));
+                chunks.Add(new Chunk(chunkId, pointer, Convert.ToHexStringLower(pointerBytes), data));
             }
+
             var dictionary = Range(snapshot, raw[7], U16(raw, 5), checked((maximumMetatile + 1) * 8));
             var widthTiles = width * 32;
             tiles[index] = new byte[widthTiles * height * 32];
@@ -119,33 +106,38 @@ public sealed class GbcThps1LevelCatalog
                     var bytes = chunkData[grid[cy * width + cx]];
                     for (var cell = 0; cell < 256; cell++)
                     {
-                        var metatile = bytes[cell] | bytes[cell + 256] << 8;
+                        var metatile = bytes[cell] | (bytes[cell + 256] << 8);
                         for (var corner = 0; corner < 4; corner++)
                         {
                             var source = dictionary.RomOffset + metatile * 8 + corner * 2;
-                            var target = (cy * 32 + cell / 16 * 2 + corner / 2) * widthTiles + cx * 32 + cell % 16 * 2 + corner % 2;
+                            var target = (cy * 32 + cell / 16 * 2 + corner / 2) * widthTiles + cx * 32 + cell % 16 * 2 +
+                                         corner % 2;
                             attributes[index][target] = snapshot[source];
                             tiles[index][target] = snapshot[source + 1];
                         }
                     }
                 }
             }
+
             int[] common = [4, 5, 15, 16];
             var transferIds = common.Concat(snapshot.AsSpan(0x21f8 + index * 4, 4).ToArray()
                 .Where(value => value != 0).Select(value => (int)value)).Append(6).ToArray();
             var transfers = transferIds.Select(value => ReadTransfer(snapshot, value)).ToArray();
             var owners = Enumerable.Repeat(-1, 16384).ToArray();
             foreach (var transfer in transfers)
-                owners.AsSpan(transfer.VramBank * 8192 + transfer.VramAddress - 0x8000, transfer.Data.Bytes).Fill(transfer.Index);
+                owners.AsSpan(transfer.VramBank * 8192 + transfer.VramAddress - 0x8000, transfer.Data.Bytes)
+                    .Fill(transfer.Index);
             var referenced = new SortedSet<int>();
             for (var cell = 0; cell < tiles[index].Length; cell++)
             {
-                var address = ((attributes[index][cell] & 8) != 0 ? 8192 : 0) + 4096 + unchecked((sbyte)tiles[index][cell]) * 16;
+                var address = ((attributes[index][cell] & 8) != 0 ? 8192 : 0) + 4096 +
+                              unchecked((sbyte)tiles[index][cell]) * 16;
                 var owner = owners[address];
                 if (owner < 0 || owners.AsSpan(address, 16).ContainsAnyExcept(owner))
                     throw new InvalidDataException("THPS1 level tile has no complete source-selected upload owner");
                 referenced.Add(owner);
             }
+
             var paletteId = snapshot[0x2211 + index * 2];
             var paletteFlag = snapshot[0x2212 + index * 2];
             if (paletteId >= GbcThps1ScreenCatalog.PaletteCount || (paletteFlag & 0x80) != 0)
@@ -156,12 +148,15 @@ public sealed class GbcThps1LevelCatalog
             for (var color = 0; color < 32; color++)
             {
                 var word = U16(snapshot, rawPalette.RomOffset + color * 2);
-                BinaryPrimitives.WriteUInt16LittleEndian(palettes[index].AsSpan(color * 2, 2), (ushort)(word | ((word >> 8) & 2)));
+                BinaryPrimitives.WriteUInt16LittleEndian(palettes[index].AsSpan(color * 2, 2),
+                    (ushort)(word | ((word >> 8) & 2)));
             }
+
             var palette = new Palette(paletteId, paletteFlag, palettePointer, rawPalette, Hash(palettes[index]));
             var scriptPointer = Range(snapshot, 0, 0x2234 + index * 2, 2);
             var script = Range(snapshot, 0, U16(snapshot, scriptPointer.RomOffset), 28);
-            if (script.Address != 0x223e + index * 28) throw new InvalidDataException("THPS1 setup script extent differs");
+            if (script.Address != 0x223e + index * 28)
+                throw new InvalidDataException("THPS1 setup script extent differs");
             Require(snapshot, script.RomOffset, "24be2124d721");
             Require(snapshot, script.RomEndExclusive - 4, "24ca2200");
             var evidence = new[]
@@ -179,12 +174,13 @@ public sealed class GbcThps1LevelCatalog
                 Proof(snapshot, "postSetupUiTransfer", 0, 0x22d3, 10),
                 Proof(snapshot, "fullBrightPaletteRepack", 4, 0x4770, 5)
             };
-            levels[index] = new(index, $"Level {index + 1}", mapIndex, width, height, descriptor,
+            levels[index] = new Level(index, $"Level {index + 1}", mapIndex, width, height, descriptor,
                 Convert.ToHexStringLower(raw), gridSource, table, dictionary, chunks.AsReadOnly(),
                 Array.AsReadOnly(transfers), Array.AsReadOnly(referenced.ToArray()), palette, scriptPointer,
                 script, Array.AsReadOnly(evidence), Hash(tiles[index]), Hash(attributes[index]));
         }
-        return new(snapshot, levels, tiles, attributes, palettes);
+
+        return new GbcThps1LevelCatalog(snapshot, levels, tiles, attributes, palettes);
     }
 
     public Image<Rgba32> RenderBackground(int index, CancellationToken token = default)
@@ -193,38 +189,93 @@ public sealed class GbcThps1LevelCatalog
         var level = GetLevel(index);
         var vram = new byte[16384];
         foreach (var transfer in level.Transfers)
-            _rom.AsSpan(transfer.Data.RomOffset, transfer.Data.Bytes).CopyTo(vram.AsSpan(transfer.VramBank * 8192 + transfer.VramAddress - 0x8000));
+            _rom.AsSpan(transfer.Data.RomOffset, transfer.Data.Bytes)
+                .CopyTo(vram.AsSpan(transfer.VramBank * 8192 + transfer.VramAddress - 0x8000));
         return GbcGraphics.RenderTilemap(vram, _tiles[index], _attributes[index], _palettes[index],
-            level.WidthTiles, level.HeightTiles, unsignedTileAddressing: false);
+            level.WidthTiles, level.HeightTiles, false);
     }
 
-    public byte[] ReadDescriptor(int index) => Read(GetLevel(index).Descriptor);
-    public byte[] ReadGrid(int index) => Read(GetLevel(index).Grid);
-    public byte[] ReadChunkPointerTable(int index) => Read(GetLevel(index).ChunkPointerTable);
-    public byte[] ReadChunk(int index, int chunkIndex) => Read(GetLevel(index).Chunks.FirstOrDefault(chunk => chunk.Index == chunkIndex)?.Data
-        ?? throw new ArgumentOutOfRangeException(nameof(chunkIndex)));
-    public byte[] ReadMetatileDictionary(int index) => Read(GetLevel(index).MetatileDictionary);
-    public byte[] ReadTileIndices(int index) => (byte[])_tiles[GetLevel(index).Index].Clone();
-    public byte[] ReadAttributes(int index) => (byte[])_attributes[GetLevel(index).Index].Clone();
-    public byte[] ReadRawPalette(int index) => Read(GetLevel(index).Palette.RawSource);
-    public byte[] ReadEffectivePalette(int index) => (byte[])_palettes[GetLevel(index).Index].Clone();
-    public byte[] ReadTransferSource(int index, int transferIndex) => Read(GetLevel(index).Transfers.FirstOrDefault(transfer => transfer.Index == transferIndex)?.Data
-        ?? throw new ArgumentOutOfRangeException(nameof(transferIndex)));
-    public byte[] ReadScript(int index) => Read(GetLevel(index).Script);
+    public byte[] ReadDescriptor(int index)
+    {
+        return Read(GetLevel(index).Descriptor);
+    }
 
-    private Level GetLevel(int index) => (uint)index < LevelCount ? Levels[index] : throw new ArgumentOutOfRangeException(nameof(index));
-    private byte[] Read(Source source) => _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
+    public byte[] ReadGrid(int index)
+    {
+        return Read(GetLevel(index).Grid);
+    }
+
+    public byte[] ReadChunkPointerTable(int index)
+    {
+        return Read(GetLevel(index).ChunkPointerTable);
+    }
+
+    public byte[] ReadChunk(int index, int chunkIndex)
+    {
+        return Read(GetLevel(index).Chunks.FirstOrDefault(chunk => chunk.Index == chunkIndex)?.Data
+                    ?? throw new ArgumentOutOfRangeException(nameof(chunkIndex)));
+    }
+
+    public byte[] ReadMetatileDictionary(int index)
+    {
+        return Read(GetLevel(index).MetatileDictionary);
+    }
+
+    public byte[] ReadTileIndices(int index)
+    {
+        return (byte[])_tiles[GetLevel(index).Index].Clone();
+    }
+
+    public byte[] ReadAttributes(int index)
+    {
+        return (byte[])_attributes[GetLevel(index).Index].Clone();
+    }
+
+    public byte[] ReadRawPalette(int index)
+    {
+        return Read(GetLevel(index).Palette.RawSource);
+    }
+
+    public byte[] ReadEffectivePalette(int index)
+    {
+        return (byte[])_palettes[GetLevel(index).Index].Clone();
+    }
+
+    public byte[] ReadTransferSource(int index, int transferIndex)
+    {
+        return Read(GetLevel(index).Transfers.FirstOrDefault(transfer => transfer.Index == transferIndex)?.Data
+                    ?? throw new ArgumentOutOfRangeException(nameof(transferIndex)));
+    }
+
+    public byte[] ReadScript(int index)
+    {
+        return Read(GetLevel(index).Script);
+    }
+
+    private Level GetLevel(int index)
+    {
+        return (uint)index < LevelCount ? Levels[index] : throw new ArgumentOutOfRangeException(nameof(index));
+    }
+
+    private byte[] Read(Source source)
+    {
+        return _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
+    }
+
     private static Transfer ReadTransfer(byte[] rom, int index)
     {
-        if ((uint)index >= GbcThps1ScreenCatalog.TransferCount) throw new InvalidDataException("THPS1 transfer index exceeds its source table");
+        if ((uint)index >= GbcThps1ScreenCatalog.TransferCount)
+            throw new InvalidDataException("THPS1 transfer index exceeds its source table");
         var descriptor = Range(rom, 7, 0x401c + index * 6, 6);
         var bytes = rom.AsSpan(descriptor.RomOffset, 6);
         var size = bytes[0] * 16;
         var destination = U16(bytes, 4);
         if (size == 0 || destination < 0x8000 || destination > 0x9800 - size || destination % 16 != 0)
             throw new InvalidDataException("THPS1 upload crosses the native tile-data range");
-        return new(index, descriptor, Convert.ToHexStringLower(bytes), Range(rom, (byte)(bytes[1] & 127), U16(bytes, 2), size), bytes[1] >> 7, destination);
+        return new Transfer(index, descriptor, Convert.ToHexStringLower(bytes),
+            Range(rom, (byte)(bytes[1] & 127), U16(bytes, 2), size), bytes[1] >> 7, destination);
     }
+
     private static Source Range(byte[] rom, byte bank, int address, int bytes)
     {
         var start = bank == 0 ? 0 : 0x4000;
@@ -232,18 +283,86 @@ public sealed class GbcThps1LevelCatalog
         if (bank >= 64 || bytes <= 0 || address < start || address > end - bytes)
             throw new InvalidDataException("THPS1 source range crosses its cartridge bank");
         var offset = bank * 16384 + address - start;
-        return new(bank, (ushort)address, offset, bytes, Hash(rom.AsSpan(offset, bytes)));
+        return new Source(bank, (ushort)address, offset, bytes, Hash(rom.AsSpan(offset, bytes)));
     }
+
     private static Evidence Proof(byte[] rom, string role, byte bank, int address, int size)
     {
         var source = Range(rom, bank, address, size);
-        return new(role, source, Convert.ToHexStringLower(rom.AsSpan(source.RomOffset, size)));
+        return new Evidence(role, source, Convert.ToHexStringLower(rom.AsSpan(source.RomOffset, size)));
     }
+
     private static void Require(byte[] rom, int offset, string hex)
     {
         var expected = Convert.FromHexString(hex);
-        if (!rom.AsSpan(offset, expected.Length).SequenceEqual(expected)) throw new InvalidDataException("THPS1 source selector evidence differs");
+        if (!rom.AsSpan(offset, expected.Length).SequenceEqual(expected))
+            throw new InvalidDataException("THPS1 source selector evidence differs");
     }
-    private static ushort U16(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
-    private static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    private static ushort U16(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2));
+    }
+
+    private static string Hash(ReadOnlySpan<byte> data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
+
+    public sealed record Source(byte Bank, ushort Address, int RomOffset, int Bytes, string Sha256)
+    {
+        public int RomEndExclusive => RomOffset + Bytes;
+    }
+
+    public sealed record Evidence(string Role, Source Source, string Hex);
+
+    public sealed record Chunk(int Index, Source Pointer, string PointerHex, Source Data);
+
+    public sealed record Transfer(
+        int Index,
+        Source Descriptor,
+        string DescriptorHex,
+        Source Data,
+        int VramBank,
+        ushort VramAddress);
+
+    public sealed record Palette(
+        int Index,
+        byte NativeSelectorByte,
+        Source Pointer,
+        Source RawSource,
+        string EffectiveSha256)
+    {
+        public int Colors => 32;
+        public string EffectivePolicy => PalettePolicy;
+    }
+
+    public sealed record Level(
+        int Index,
+        string Name,
+        int MapIndex,
+        int WidthChunks,
+        int HeightChunks,
+        Source Descriptor,
+        string DescriptorHex,
+        Source Grid,
+        Source ChunkPointerTable,
+        Source MetatileDictionary,
+        IReadOnlyList<Chunk> Chunks,
+        IReadOnlyList<Transfer> Transfers,
+        IReadOnlyList<int> ReferencedTransferIndices,
+        Palette Palette,
+        Source ScriptPointer,
+        Source Script,
+        IReadOnlyList<Evidence> SelectorEvidence,
+        string TileIndicesSha256,
+        string AttributesSha256)
+    {
+        public int PixelWidth => WidthChunks * 256;
+        public int PixelHeight => HeightChunks * 256;
+        public int WidthTiles => WidthChunks * 32;
+        public int HeightTiles => HeightChunks * 32;
+        public string GridOrder => "y*width+x; native BC is vertical and DE horizontal";
+        public string MetatileExtentPolicy => DictionaryExtentPolicy;
+    }
 }

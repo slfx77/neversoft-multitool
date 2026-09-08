@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Numerics;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -31,12 +33,16 @@ public sealed class GbaDhjModelTests(TestPaths paths)
         Assert.Equal(24, models.Count);
         Assert.Equal(Enumerable.Range(0, 24), models.Select(static model => model.Index));
         Assert.Equal(
-            [125, 119, 128, 141, 121, 125, 135, 128, 124, 142, 141, 145,
-                141, 145, 134, 138, 139, 143, 128, 138, 132, 142, 146, 148],
+            [
+                125, 119, 128, 141, 121, 125, 135, 128, 124, 142, 141, 145,
+                141, 145, 134, 138, 139, 143, 128, 138, 132, 142, 146, 148
+            ],
             models.Select(static model => model.VertexCount));
         Assert.Equal(
-            [102, 104, 100, 104, 102, 102, 100, 104, 100, 124, 104, 104,
-                104, 104, 112, 112, 108, 108, 110, 110, 112, 112, 116, 116],
+            [
+                102, 104, 100, 104, 102, 102, 100, 104, 100, 124, 104, 104,
+                104, 104, 112, 112, 108, 108, 110, 110, 112, 112, 116, 116
+            ],
             models.Select(static model => model.FaceCount));
 
         Assert.Equal(0xEABA20, models[0].HeaderOffset);
@@ -195,8 +201,10 @@ public sealed class GbaDhjModelTests(TestPaths paths)
         Assert.Empty(GbaDhjModel.FindPoseLibraries(rom));
     }
 
-    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset) =>
-        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    private static uint ReadU32(ReadOnlySpan<byte> rom, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
+    }
 
     /// <summary>
     ///     The per-vertex u16 at record +6 is a texture coordinate, not the normal
@@ -303,10 +311,12 @@ public sealed class GbaDhjModelTests(TestPaths paths)
             (float)(Determinant(WithColumn(normal, 1, rhs)) / det),
             (float)(Determinant(WithColumn(normal, 2, rhs)) / det));
 
-        static double Determinant(double[,] a) =>
-            a[0, 0] * (a[1, 1] * a[2, 2] - a[1, 2] * a[2, 1])
-            - a[0, 1] * (a[1, 0] * a[2, 2] - a[1, 2] * a[2, 0])
-            + a[0, 2] * (a[1, 0] * a[2, 1] - a[1, 1] * a[2, 0]);
+        static double Determinant(double[,] a)
+        {
+            return a[0, 0] * (a[1, 1] * a[2, 2] - a[1, 2] * a[2, 1])
+                   - a[0, 1] * (a[1, 0] * a[2, 2] - a[1, 2] * a[2, 0])
+                   + a[0, 2] * (a[1, 0] * a[2, 1] - a[1, 1] * a[2, 0]);
+        }
 
         static double[,] WithColumn(double[,] a, int column, double[] values)
         {
@@ -359,7 +369,8 @@ public sealed class GbaDhjModelTests(TestPaths paths)
         Assert.Equal(17, document.Materials.Count);
         Assert.Single(document.Meshes);
         Assert.Equal(17, document.Meshes[0].Primitives.Count);
-        Assert.DoesNotContain(document.Materials, material => material.Name.EndsWith("_debug", StringComparison.Ordinal));
+        Assert.DoesNotContain(document.Materials,
+            material => material.Name.EndsWith("_debug", StringComparison.Ordinal));
 
         var allVertices = document.Meshes
             .SelectMany(static mesh => mesh.Primitives)
@@ -381,7 +392,7 @@ public sealed class GbaDhjModelTests(TestPaths paths)
             Assert.Null(material.TextureIndex);
             Assert.Contains("_flat_", material.Name);
         });
-        Assert.Contains(allVertices, vertex => vertex.TexCoord != System.Numerics.Vector2.Zero);
+        Assert.Contains(allVertices, vertex => vertex.TexCoord != Vector2.Zero);
         var deckCorners = document.Meshes[0].Primitives[0].Vertices;
         Assert.All(deckCorners, vertex =>
         {
@@ -395,11 +406,11 @@ public sealed class GbaDhjModelTests(TestPaths paths)
         Assert.Equal(110, triangles);
     }
 
-    private static System.Numerics.Vector3[] GroupCentres(
-        IReadOnlyList<System.Numerics.Vector3> vertices,
+    private static Vector3[] GroupCentres(
+        IReadOnlyList<Vector3> vertices,
         IReadOnlyList<ushort> counts)
     {
-        var result = new System.Numerics.Vector3[counts.Count];
+        var result = new Vector3[counts.Count];
         var first = 0;
         for (var group = 0; group < counts.Count; group++)
         {

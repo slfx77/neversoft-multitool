@@ -17,7 +17,7 @@ public sealed class GsDumpAuditPixelDiffTests
             referencePixels,
             1,
             1,
-            diffPath: null);
+            null);
 
         Assert.Equal(255d, stats.MeanAbsoluteError);
         Assert.Equal(255, stats.MaxChannelDifference);

@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
+using NeversoftMultitool.Core.QbKey;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Geom;
 
@@ -36,7 +37,7 @@ public sealed class Ps2WorldzoneLevelLightTests(TestPaths paths)
         // Z_BH_TRG_Night_LevelLight_04_Street70 — values verbatim from the
         // decompiled node array (TestOutput evidence, 2026-08-19).
         var street70 = Assert.Single(lights, static light =>
-            light.NameChecksum == NeversoftMultitool.Core.QbKey.QbKey
+            light.NameChecksum == QbKey
                 .HashLower("Z_BH_TRG_Night_LevelLight_04_Street70"));
         Assert.Equal(-14472.409f, street70.Position.X, 2);
         Assert.Equal(26.974388f, street70.Position.Y, 2);
@@ -46,7 +47,7 @@ public sealed class Ps2WorldzoneLevelLightTests(TestPaths paths)
         Assert.Equal(538.7f, street70.OuterRadius, 1);
         Assert.Equal(0f, street70.Brightness);
         Assert.Equal(
-            NeversoftMultitool.Core.QbKey.QbKey.HashLower("TOD_NightOn_08"),
+            QbKey.HashLower("TOD_NightOn_08"),
             street70.CreatedFromTod);
 
         // End-to-end: the lights ride the document into GLB scene extras.

@@ -18,8 +18,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </summary>
 internal static class GbaThps3RiderGeometryWriter
 {
-    /// <summary>Model-unit → GLB scale (the rider is ~97 s8 units tall; ×2 keeps it
-    ///     in the viewer's usual character range, matching the THPS2 skater).</summary>
+    /// <summary>
+    ///     Model-unit → GLB scale (the rider is ~97 s8 units tall; ×2 keeps it
+    ///     in the viewer's usual character range, matching the THPS2 skater).
+    /// </summary>
     public const float Scale = 2f;
 
     public const string MeshName = "rider";
@@ -108,11 +110,17 @@ internal static class GbaThps3RiderGeometryWriter
     }
 
     // Model space is z-up; GLB is y-up right-handed: (x, z, -y) preserves chirality.
-    internal static Vector3 ToGlb(int x, int y, int z) => new(x * Scale, z * Scale, -y * Scale);
+    internal static Vector3 ToGlb(int x, int y, int z)
+    {
+        return new Vector3(x * Scale, z * Scale, -y * Scale);
+    }
 
     /// <summary>A 6.2 fixed-point texel byte as a normalised page coordinate.</summary>
-    internal static Vector2 ToTexCoord(GbaThps3RiderModel.TexCoord t) =>
-        new(t.U / (4f * GbaThps3RiderModel.TexturePageSize), t.V / (4f * GbaThps3RiderModel.TexturePageSize));
+    internal static Vector2 ToTexCoord(GbaThps3RiderModel.TexCoord t)
+    {
+        return new Vector2(t.U / (4f * GbaThps3RiderModel.TexturePageSize),
+            t.V / (4f * GbaThps3RiderModel.TexturePageSize));
+    }
 
     private static Vector4 DiagnosticColour(int material)
     {

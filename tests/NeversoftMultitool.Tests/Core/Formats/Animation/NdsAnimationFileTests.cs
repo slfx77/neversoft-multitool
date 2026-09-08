@@ -10,7 +10,6 @@ namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 
 /// <summary>
 ///     Pins the DS animation clip format and the scatter that applies it.
-///
 ///     The load-bearing corpus facts: every clip the loader's naming reaches
 ///     parses with exact channel identities (rotation keys 12 bytes, vector keys
 ///     16, channel size == keysOffset + keys*size), every clip's channel counts
@@ -78,7 +77,7 @@ public sealed class NdsAnimationFileTests(TestPaths paths)
                 continue;
 
             var modelClips = 0;
-            for (var n = 0; ; n++)
+            for (var n = 0;; n++)
             {
                 if (!byKey.TryGetValue(NdsModelSet.ClipKey(idA, idB, n), out var clipEntry))
                     break;
@@ -156,13 +155,13 @@ public sealed class NdsAnimationFileTests(TestPaths paths)
     {
         var rotation = Channel(8, 12,
         [
-            [0, 0, 0, 0, 0, 4096],           // t=0 identity (x y z w)
-            [8, 0, 0, 0, 4096, 0]            // t=8 half-turn around Z
+            [0, 0, 0, 0, 0, 4096], // t=0 identity (x y z w)
+            [8, 0, 0, 0, 4096, 0] // t=8 half-turn around Z
         ]);
         var translation = Channel(8, 16,
         [
             [0, 0, 0, 0, 0],
-            [8, 0, 4096, 8192, 12288]        // t=8 -> (1,2,3)
+            [8, 0, 4096, 8192, 12288] // t=8 -> (1,2,3)
         ]);
         var scale = Channel(8, 16,
         [

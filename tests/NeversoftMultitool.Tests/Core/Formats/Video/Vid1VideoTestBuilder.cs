@@ -32,7 +32,6 @@ internal static class Vid1VideoTestBuilder
             {
                 new Vid1SyntheticVideoFrameSpec(
                     0x2107,
-                    0,
                     Quantizer: 7,
                     CurrentFrameStateWord: 0x11223344,
                     HasSpecialCallerGate: true,

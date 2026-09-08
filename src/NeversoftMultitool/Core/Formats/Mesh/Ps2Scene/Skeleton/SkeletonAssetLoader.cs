@@ -1,5 +1,3 @@
-using NeversoftMultitool.Core.Formats;
-
 namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 
 /// <summary>
@@ -11,13 +9,15 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 /// </summary>
 internal static class SkeletonAssetLoader
 {
-    public static bool IsSkeletonFileName(string name) =>
-        name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.ps2", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.ngc", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.xbx", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase)
-        || name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
+    public static bool IsSkeletonFileName(string name)
+    {
+        return name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".ske.ps2", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".ske.ngc", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".ske.xbx", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase)
+               || name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     ///     Exact skeleton-name policy for ordinary legacy Xbox/WPC/NGC mesh
@@ -26,10 +26,12 @@ internal static class SkeletonAssetLoader
     ///     <see cref="IsExplicitThawXenMeshSkeletonFileName" /> after an exact
     ///     THAW Xbox 360 skin has already been proven.
     /// </summary>
-    public static bool IsExplicitMeshSkeletonFileName(string name) =>
-        IsSkeletonFileName(name)
-        && !name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase)
-        && !name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
+    public static bool IsExplicitMeshSkeletonFileName(string name)
+    {
+        return IsSkeletonFileName(name)
+               && !name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase)
+               && !name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     ///     PSP corpus rigs are archive entries ending in plain <c>.ske</c>. Keep
@@ -37,44 +39,58 @@ internal static class SkeletonAssetLoader
     ///     skin can never acquire a PS2/Xbox/GameCube rig through directory-stem
     ///     inference.
     /// </summary>
-    public static bool IsExplicitPspMeshSkeletonFileName(string name) =>
-        name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase);
+    public static bool IsExplicitPspMeshSkeletonFileName(string name)
+    {
+        return name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase);
+    }
 
-    public static bool IsExplicitMeshSkeletonFileName(string name, bool requireThawXen) =>
-        requireThawXen
+    public static bool IsExplicitMeshSkeletonFileName(string name, bool requireThawXen)
+    {
+        return requireThawXen
             ? IsExplicitThawXenMeshSkeletonFileName(name)
             : IsExplicitMeshSkeletonFileName(name);
+    }
 
     /// <summary>
     ///     Contextual exception for a caller that has already proven an exact THAW
     ///     Xbox 360 native skin. This deliberately does not widen the legacy mesh
     ///     predicate or admit PS3/later-generation rigs.
     /// </summary>
-    public static bool IsExplicitThawXenMeshSkeletonFileName(string name) =>
-        name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase);
+    public static bool IsExplicitThawXenMeshSkeletonFileName(string name)
+    {
+        return name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase);
+    }
 
-    public static bool IsExactThawXenMeshSkeleton(string name, byte[] data) =>
-        IsExplicitThawXenMeshSkeletonFileName(name)
-        && ThawSkeletonFile.IsExactBigEndianThawSkeleton(data);
+    public static bool IsExactThawXenMeshSkeleton(string name, byte[] data)
+    {
+        return IsExplicitThawXenMeshSkeletonFileName(name)
+               && ThawSkeletonFile.IsExactBigEndianThawSkeleton(data);
+    }
 
     /// <summary>
     ///     Exact later-generation Xen rig gate used only after a strict Project 8
     ///     or Proving Ground Xbox 360 native skin has been proven.
     /// </summary>
-    public static bool IsExactLaterXenMeshSkeleton(string name, byte[] data) =>
-        name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase)
-        && NextGenSkeletonFile.IsNextGenSkeleton(data);
+    public static bool IsExactLaterXenMeshSkeleton(string name, byte[] data)
+    {
+        return name.EndsWith(".ske.xen", StringComparison.OrdinalIgnoreCase)
+               && NextGenSkeletonFile.IsNextGenSkeleton(data);
+    }
 
     /// <summary>
     ///     Exact Project 8 PS3 mesh-rig gate used only after a strict native PS3
     ///     skin and its VRAM companion have been proven.
     /// </summary>
-    public static bool IsExplicitLaterPs3MeshSkeletonFileName(string name) =>
-        name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
+    public static bool IsExplicitLaterPs3MeshSkeletonFileName(string name)
+    {
+        return name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
+    }
 
-    public static bool IsExactLaterPs3MeshSkeleton(string name, byte[] data) =>
-        IsExplicitLaterPs3MeshSkeletonFileName(name)
-        && NextGenSkeletonFile.IsNextGenSkeleton(data);
+    public static bool IsExactLaterPs3MeshSkeleton(string name, byte[] data)
+    {
+        return IsExplicitLaterPs3MeshSkeletonFileName(name)
+               && NextGenSkeletonFile.IsNextGenSkeleton(data);
+    }
 
     public static Ps2Skeleton Load(AssetSource source)
     {

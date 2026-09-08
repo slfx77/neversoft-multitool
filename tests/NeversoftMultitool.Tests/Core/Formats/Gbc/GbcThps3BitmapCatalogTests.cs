@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gbc;
-using NeversoftMultitool.Tests.Helpers;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -15,7 +14,8 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
         var rom = LoadRom();
         var catalog = GbcThps3BitmapCatalog.Load(rom);
         Assert.Equal(9, catalog.Bitmaps.Count);
-        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Bitmaps.json")));
+        using var golden =
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Bitmaps.json")));
         var count = 0;
         foreach (var bitmap in catalog.Bitmaps)
         {
@@ -34,19 +34,27 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
                 Assert.Equal(source.StoredSha256, Hash(catalog.ReadStoredStream(bitmap.Index, source.Slot)));
                 Assert.Equal(source.DecodedSha256, Hash(catalog.ReadDecodedStream(bitmap.Index, source.Slot)));
                 var stats = stream.GetProperty("counts");
-                int Count(string name) => stats.TryGetProperty(name, out var value) ? value.GetInt32() : 0;
+
+                int Count(string name)
+                {
+                    return stats.TryGetProperty(name, out var value) ? value.GetInt32() : 0;
+                }
+
                 Assert.Equal(Count("literal"), source.LiteralCount);
                 Assert.Equal(Count("short"), source.ShortCopyCount);
                 Assert.Equal(Count("long") + Count("extended"), source.LongCopyCount);
                 Assert.Equal(Count("extended"), source.ExtendedCopyCount);
                 count++;
             }
-            Assert.Equal(expected.GetProperty("palette").GetProperty("sha256").GetString(), Hash(catalog.ReadPalette(bitmap.Index)));
+
+            Assert.Equal(expected.GetProperty("palette").GetProperty("sha256").GetString(),
+                Hash(catalog.ReadPalette(bitmap.Index)));
             using var image = catalog.Render(bitmap.Index);
             Assert.Equal(160, image.Width);
             Assert.Equal(144, image.Height);
             Assert.Equal(expected.GetProperty("rgba_sha256").GetString(), Hash(Pixels(image)));
         }
+
         Assert.Equal(36, count);
         Assert.Contains("not yet located", catalog.Bitmaps[6].SelectorEvidence);
     }
@@ -66,6 +74,7 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
             Array.Fill(catalog.ReadDecodedStream(6, slot), (byte)0);
             Array.Fill(catalog.ReadStoredStream(6, slot), (byte)0);
         }
+
         using var after = catalog.Render(6);
         Assert.Equal(hash, Hash(Pixels(after)));
     }
@@ -103,5 +112,8 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
         return pixels;
     }
 
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+    private static string Hash(byte[] data)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(data));
+    }
 }

@@ -12,12 +12,6 @@ public static class InfospaceImageBank
     private const int MaximumBankBytes = 64 * 1024 * 1024;
     private const int MaximumBankPixels = 16 * 1024 * 1024;
 
-    public sealed record ImageRecord(int Offset, int EncodedLength, int Width, int Height,
-        int PaletteColors, string Encoding, bool TransparentIndexZero, byte[] Pixels)
-    {
-        public string FileName(int index) => $"image_{index:D3}_offset_{Offset:X6}.png";
-    }
-
     public static bool IsCandidateFileName(string path)
     {
         var name = Path.GetFileName(path);
@@ -29,7 +23,7 @@ public static class InfospaceImageBank
 
     public static string GetOutputDirectory(string outputRoot, string relativePath, bool createSubdirectories = true)
     {
-        var parts = relativePath.Replace('\\', '/').Split("::", StringSplitOptions.None);
+        var parts = relativePath.Replace('\\', '/').Split("::");
         if (parts.Length > 1) parts[0] = Path.GetFileName(parts[0]);
         var path = string.Join('/', parts);
         if (!createSubdirectories) path = Path.GetFileName(path);
@@ -63,9 +57,11 @@ public static class InfospaceImageBank
                 writer.WriteString("rgbaSha256", Convert.ToHexStringLower(SHA256.HashData(record.Pixels)));
                 writer.WriteEndObject();
             }
+
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
+
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
@@ -90,6 +86,7 @@ public static class InfospaceImageBank
             remainingPixels -= image.Width * image.Height;
             offset += length + 2;
         }
+
         return images;
     }
 
@@ -144,7 +141,8 @@ public static class InfospaceImageBank
                 {
                     var value = ReadByte(data, ref position);
                     var index = bits == 8 ? value : value >> (8 - bits);
-                    var run = bits == 8 ? ReadByte(data, ref position) + 1
+                    var run = bits == 8
+                        ? ReadByte(data, ref position) + 1
                         : (value & ((1 << (8 - bits)) - 1)) + 1;
                     WriteRun(indices, ref output, index, run, colors);
                 }
@@ -160,9 +158,11 @@ public static class InfospaceImageBank
                     var index = (data[position + pixel * bits / 8] >> (pixel * bits % 8)) & ((1 << bits) - 1);
                     WriteRun(indices, ref output, index, 1, colors);
                 }
+
                 position += length;
             }
         }
+
         if (position != data.Length)
             throw new InvalidDataException("Packed image record has trailing bytes.");
 
@@ -176,6 +176,7 @@ public static class InfospaceImageBank
             palette.Slice(index * 3, 3).CopyTo(rgba.AsSpan(pixel * 4, 3));
             rgba[pixel * 4 + 3] = transparent && index == 0 ? (byte)0 : (byte)255;
         }
+
         return new ImageRecord(sourceOffset, data.Length, width, height, colors, encoding, transparent, rgba);
     }
 
@@ -191,5 +192,21 @@ public static class InfospaceImageBank
             throw new InvalidDataException("Packed image palette index or pixel run is out of range.");
         indices.Slice(position, length).Fill((byte)index);
         position += length;
+    }
+
+    public sealed record ImageRecord(
+        int Offset,
+        int EncodedLength,
+        int Width,
+        int Height,
+        int PaletteColors,
+        string Encoding,
+        bool TransparentIndexZero,
+        byte[] Pixels)
+    {
+        public string FileName(int index)
+        {
+            return $"image_{index:D3}_offset_{Offset:X6}.png";
+        }
     }
 }

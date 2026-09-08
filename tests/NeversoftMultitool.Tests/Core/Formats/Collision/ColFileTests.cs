@@ -1,8 +1,9 @@
+using System.Buffers.Binary;
+using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Collision;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
-using System.Buffers.Binary;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Collision;
 
@@ -71,7 +72,7 @@ public sealed class ColFileTests(TestPaths paths)
     [Fact]
     public void Parse_DeclaredFloatVertexPastEndOfFile_Throws()
     {
-        var data = CreateOneObjectFile(totalVertices: 1, totalLargeVertices: 1);
+        var data = CreateOneObjectFile(1, 1);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(38, 2), 1);
 
         var error = Assert.Throws<InvalidDataException>(() => ColFile.Parse(data));
@@ -82,7 +83,7 @@ public sealed class ColFileTests(TestPaths paths)
     [Fact]
     public void Parse_DeclaredSmallFacePastEndOfFile_Throws()
     {
-        var data = CreateOneObjectFile(totalVertices: 3, totalLargeVertices: 3, length: 136);
+        var data = CreateOneObjectFile(3, 3, 136);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(12, 4), 1);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(16, 4), 1);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(38, 2), 3);
@@ -145,14 +146,14 @@ public sealed class ColFileTests(TestPaths paths)
         Assert.Equal(3, scene.TotalTriangles);
 
         var large = scene.Objects[0];
-        Assert.Equal(new System.Numerics.Vector3(10, 11, 12), large.Vertices[1]);
+        Assert.Equal(new Vector3(10, 11, 12), large.Vertices[1]);
         Assert.Equal(new ColFace(0x1234, 0x5678, 0, 1, 2), large.Faces[0]);
         Assert.Equal(new ColFace(0x4321, 0x8765, 2, 1, 0), large.Faces[1]);
         Assert.Equal([10, 20, 30, 40], large.VertexColorsRgba[..4]);
         Assert.Equal(20, large.Intensities[0]);
 
         var small = scene.Objects[1];
-        Assert.Equal(new System.Numerics.Vector3(30, 31, 32), small.Vertices[0]);
+        Assert.Equal(new Vector3(30, 31, 32), small.Vertices[0]);
         Assert.Equal(new ColFace(0x1111, 0x2222, 2, 0, 1), small.Faces[0]);
         Assert.Equal([40, 50, 60, 70], small.VertexColorsRgba[..4]);
     }
@@ -199,13 +200,11 @@ public sealed class ColFileTests(TestPaths paths)
         const int faceRegionEnd = 256 + 2 * 12 + 8;
         var complete = CreateThps4File();
 
-        var missingSize = Assert.Throws<InvalidDataException>(
-            () => ColFile.Parse(complete[..faceRegionEnd]));
+        var missingSize = Assert.Throws<InvalidDataException>(() => ColFile.Parse(complete[..faceRegionEnd]));
         Assert.Contains("BSP-size data is truncated", missingSize.Message);
 
         const int nodeBase = faceRegionEnd + sizeof(uint);
-        var truncatedNodes = Assert.Throws<InvalidDataException>(
-            () => ColFile.Parse(complete[..(nodeBase + 75)]));
+        var truncatedNodes = Assert.Throws<InvalidDataException>(() => ColFile.Parse(complete[..(nodeBase + 75)]));
         Assert.Contains("BSP-node data is truncated", truncatedNodes.Message);
     }
 
@@ -359,10 +358,10 @@ public sealed class ColFileTests(TestPaths paths)
         data[baseFace + 30] = 1;
 
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(baseFace + faceBytes), nodeBytes);
-        WriteBspNode(data, nodeBase, axis: 0, split: 25, left: 16, right: 36);
-        WriteBspLeaf(data, nodeBase + 16, faceCount: 1, firstFaceIndex: 0);
-        WriteBspLeaf(data, nodeBase + 36, faceCount: 1, firstFaceIndex: 1);
-        WriteBspLeaf(data, nodeBase + 56, faceCount: 1, firstFaceIndex: 2);
+        WriteBspNode(data, nodeBase, 0, 25, 16, 36);
+        WriteBspLeaf(data, nodeBase + 16, 1, 0);
+        WriteBspLeaf(data, nodeBase + 36, 1, 1);
+        WriteBspLeaf(data, nodeBase + 56, 1, 2);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(faceIndexBase), 0);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(faceIndexBase + 2), 1);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(faceIndexBase + 4), 0);
@@ -616,7 +615,7 @@ public sealed class ColFileTests(TestPaths paths)
 
         var unsupported = Assert.Single(rejected);
         Assert.Equal(1, unsupported.Version);
-        Assert.Equal("canada.col.ps2", Path.GetFileName(unsupported.Path), ignoreCase: true);
+        Assert.Equal("canada.col.ps2", Path.GetFileName(unsupported.Path), true);
         Assert.Contains(Thps4Ps2BuildName, unsupported.Path, StringComparison.OrdinalIgnoreCase);
     }
 

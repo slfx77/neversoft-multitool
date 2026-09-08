@@ -2,24 +2,6 @@ using System.Buffers.Binary;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-public enum LatePlatformAudioKind
-{
-    Ps3MpegLayer3,
-    Ps3Fsb3,
-    Xbox360Xma1
-}
-
-/// <summary>Metadata for a late-generation compound-suffix audio asset.</summary>
-public sealed record LatePlatformAudioProbeResult(
-    LatePlatformAudioKind Kind,
-    int? SampleRate,
-    int? Channels,
-    double? DurationSeconds,
-    int FrameOrPacketCount,
-    long? TimelineSampleCount,
-    int? LoopCount = null,
-    string? CodecName = null);
-
 /// <summary>
 ///     Strict content gate and WAV conversion for Project 8 / Proving Ground
 ///     <c>.wav.ps3</c> and <c>.wav.xen</c> assets. The former is either one raw
@@ -171,7 +153,7 @@ public static class LatePlatformAudio
     internal static LatePlatformAudioProbeResult? ProbeMpegLayer3(
         ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
-        return ProbeMpegLayer3(data, allowFsbAlignmentPadding: false, out _, cancellationToken);
+        return ProbeMpegLayer3(data, false, out _, cancellationToken);
     }
 
     private static LatePlatformAudioProbeResult? ProbeMpegLayer3(
@@ -344,7 +326,7 @@ public static class LatePlatformAudio
 
             var mp3 = ProbeMpegLayer3(
                 payload,
-                allowFsbAlignmentPadding: true,
+                true,
                 out _, cancellationToken);
             if (mp3 == null
                 || mp3.SampleRate != sampleRate
@@ -435,7 +417,7 @@ public static class LatePlatformAudio
             || channelMask != 0
             || loopStart > loopEnd
             || (loopCount == 0 && (loopStart != 0 || loopEnd != 0 || subframeData != 0))
-            || (subframeData >> 4) > 3
+            || subframeData >> 4 > 3
             || (subframeData & 0xf) > 4)
         {
             return null;
@@ -478,8 +460,8 @@ public static class LatePlatformAudio
             var seekValue = BinaryPrimitives.ReadUInt32LittleEndian(
                 data.Slice(seekOffset + 16 + packet * sizeof(uint), sizeof(uint)));
             if (seekValue % 512 != 0
-                || packet == 0 && seekValue != 0
-                || packet > 0 && seekValue < previousSeek)
+                || (packet == 0 && seekValue != 0)
+                || (packet > 0 && seekValue < previousSeek))
             {
                 return null;
             }
@@ -555,7 +537,7 @@ public static class LatePlatformAudio
         var payload = data[(24 + headerSize)..];
         if (ProbeMpegLayer3(
                 payload,
-                allowFsbAlignmentPadding: true,
+                true,
                 out var contentLength, cancellationToken) == null)
         {
             throw new InvalidDataException("Invalid FSB3 MPEG payload");

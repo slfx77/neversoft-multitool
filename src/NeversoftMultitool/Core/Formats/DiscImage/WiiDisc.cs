@@ -10,13 +10,16 @@ namespace NeversoftMultitool.Core.Formats.DiscImage;
 ///     each pointing at partition-info records <c>{u32 partitionOffset&gt;&gt;2, u32 type}</c>
 ///     (type 0 = DATA, the game partition). Every 20.12-style Wii offset in these
 ///     structures is stored as <c>value &gt;&gt; 2</c>.
-///
 ///     A partition begins with a 0x2A4-byte ticket; its title key is the 16
 ///     encrypted bytes at <c>ticket+0x1BF</c>, decrypted AES-128-CBC with the
 ///     <see cref="WiiCommonKey">common key</see> and an IV of the 8-byte title id
 ///     (<c>ticket+0x1DC</c>) padded to 16. The TMD-info block at
-///     <c>ticket+0x2A4</c> gives <c>{tmdSize, tmdOff, certSize, certOff, h3Off,
-///     dataOff, dataSize}</c> (offsets word-shifted, relative to the partition
+///     <c>ticket+0x2A4</c> gives
+///     <c>
+///         {tmdSize, tmdOff, certSize, certOff, h3Off,
+///         dataOff, dataSize}
+///     </c>
+///     (offsets word-shifted, relative to the partition
 ///     start), and the encrypted cluster region is
 ///     <c>[partitionOffset + dataOff, dataSize)</c>. <see cref="WiiPartitionStream" />
 ///     turns that region into a plaintext GameCube-shaped image.
@@ -87,7 +90,7 @@ public static class WiiDisc
         }
 
         // The returned stream owns the disc handle: disposing it closes the file.
-        return new WiiPartitionStream(disc, dataOffset, dataSize, titleKey, ownsDisc: true);
+        return new WiiPartitionStream(disc, dataOffset, dataSize, titleKey, true);
     }
 
     private static long FindDataPartition(Stream disc)

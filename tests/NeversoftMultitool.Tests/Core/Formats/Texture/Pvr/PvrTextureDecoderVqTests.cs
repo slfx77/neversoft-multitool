@@ -11,7 +11,7 @@ public sealed class PvrTextureDecoderVqTests
     {
         var data = CreateVqData(0, 1, 2, 3);
         var header = CreateHeader(0x300, data.Length);
-        using var stream = new MemoryStream(data, writable: false);
+        using var stream = new MemoryStream(data, false);
         using var reader = new BinaryReader(stream);
 
         var pixels = PvrTextureDecoder.Extract16BitTexture(reader, header);
@@ -33,7 +33,7 @@ public sealed class PvrTextureDecoderVqTests
         // then the four Morton-ordered blocks of the 4x4 main surface.
         var data = CreateVqData(0xFF, 4, 0, 1, 2, 3);
         var header = CreateHeader(0x400, data.Length);
-        using var stream = new MemoryStream(data, writable: false);
+        using var stream = new MemoryStream(data, false);
         using var reader = new BinaryReader(stream);
 
         var mipChain = PvrTextureDecoder.Extract16BitTextureWithMips(reader, header);

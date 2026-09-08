@@ -7,7 +7,7 @@ public sealed class ThawSkaterRendererTests
     [Fact]
     public void CanvasBudget_AccumulatesAcrossPosesBeforeAllocation()
     {
-        var budget = new ThawSkaterRenderBudget(maximumPixels: 1);
+        var budget = new ThawSkaterRenderBudget(1);
         budget.AllocateCanvas(1, 1);
         Assert.Throws<InvalidDataException>(() => budget.AllocateCanvas(1, 1));
     }
@@ -31,10 +31,11 @@ public sealed class ThawSkaterRendererTests
     [Fact]
     public void RenderBudgets_CannotBeRaisedOrDisabled()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ThawSkaterRenderBudget(maximumPixels: 16 * 1024 * 1024 + 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ThawSkaterRenderBudget(16 * 1024 * 1024 + 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ThawSkaterRenderBudget(maximumOperations: 100_001));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ThawSkaterRenderBudget(maximumRasterPixels: 64 * 1024 * 1024 + 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ThawSkaterRenderBudget(maximumPixels: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new ThawSkaterRenderBudget(maximumRasterPixels: 64 * 1024 * 1024 + 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ThawSkaterRenderBudget(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ThawSkaterRenderBudget(maximumOperations: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ThawSkaterRenderBudget(maximumRasterPixels: 0));
     }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -20,24 +21,104 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
 {
     private const string Thps4Build = "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
+
+    private const string InspectScript = """
+                                         import bpy, sys, json
+
+                                         argv = sys.argv[sys.argv.index("--") + 1:]
+                                         blend_path, out_path = argv[0], argv[1]
+                                         bpy.ops.wm.open_mainfile(filepath=blend_path)
+                                         scene = bpy.context.scene
+                                         arm = next((obj for obj in scene.objects if obj.type == "ARMATURE"), None)
+
+
+                                         def evaluated_vertices_for(action_name):
+                                             action = next((candidate for candidate in bpy.data.actions if action_name in candidate.name), None)
+                                             if arm is not None and action is not None:
+                                                 animation_data = arm.animation_data or arm.animation_data_create()
+                                                 animation_data.action = action
+                                                 try:
+                                                     if hasattr(action, "slots") and len(action.slots):
+                                                         animation_data.action_slot = action.slots[0]
+                                                 except Exception:
+                                                     pass
+                                             scene.frame_set(12)
+                                             bpy.context.view_layer.update()
+                                             depsgraph = bpy.context.evaluated_depsgraph_get()
+                                             result = []
+                                             for obj in scene.objects:
+                                                 if obj.type != "MESH":
+                                                     continue
+                                                 evaluated = obj.evaluated_get(depsgraph)
+                                                 mesh = evaluated.to_mesh()
+                                                 world = evaluated.matrix_world
+                                                 result.extend([list(world @ vertex.co) for vertex in mesh.vertices])
+                                                 evaluated.to_mesh_clear()
+                                             return result
+
+
+                                         with open(out_path, "w") as handle:
+                                             json.dump({
+                                                 "actions": len(bpy.data.actions),
+                                                 "bindPoseVertices": evaluated_vertices_for("bind_pose"),
+                                                 "animatedPoseVertices": evaluated_vertices_for("animated_pose"),
+                                             }, handle)
+                                         """;
+
+    private const string InspectActionScript = """
+                                               import bpy, sys, json
+
+                                               argv = sys.argv[sys.argv.index("--") + 1:]
+                                               blend_path, out_path, action_name, frame = argv[0], argv[1], argv[2], float(argv[3])
+                                               bpy.ops.wm.open_mainfile(filepath=blend_path)
+                                               scene = bpy.context.scene
+                                               arm = next((obj for obj in scene.objects if obj.type == "ARMATURE"), None)
+                                               action = next((candidate for candidate in bpy.data.actions if action_name in candidate.name), None)
+                                               if arm is not None and action is not None:
+                                                   animation_data = arm.animation_data or arm.animation_data_create()
+                                                   animation_data.action = action
+                                                   try:
+                                                       if hasattr(action, "slots") and len(action.slots):
+                                                           animation_data.action_slot = action.slots[0]
+                                                   except Exception:
+                                                       pass
+                                               scene.frame_set(int(frame), subframe=frame - int(frame))
+                                               bpy.context.view_layer.update()
+                                               depsgraph = bpy.context.evaluated_depsgraph_get()
+                                               bones = {
+                                                   bone.name: [value for row in bone.matrix for value in row]
+                                                   for bone in arm.pose.bones
+                                               }
+                                               with open(out_path, "w") as handle:
+                                                   json.dump({"bones": bones}, handle)
+                                               """;
+
     private static readonly Vector3 RootBindTranslation = new(3.5f, -2.0f, 4.25f);
+
     private static readonly Quaternion RootBindRotation = Quaternion.Normalize(
         Quaternion.CreateFromYawPitchRoll(0.35f, -0.20f, 0.15f));
+
     private static readonly Vector3 RootBindScale = Vector3.One;
 
     private static readonly Vector3 RootAnimatedTranslation = new(4.20f, -1.55f, 3.60f);
+
     private static readonly Quaternion RootAnimatedRotation = Quaternion.Normalize(
         Quaternion.CreateFromYawPitchRoll(-0.25f, 0.30f, -0.35f));
+
     private static readonly Vector3 RootAnimatedScale = new(1.05f, 0.95f, 1.10f);
 
     private static readonly Vector3 ChildBindTranslation = new(1.25f, 2.75f, -0.80f);
+
     private static readonly Quaternion ChildBindRotation = Quaternion.Normalize(
         Quaternion.CreateFromYawPitchRoll(-0.45f, 0.30f, 0.20f));
+
     private static readonly Vector3 ChildBindScale = Vector3.One;
 
     private static readonly Vector3 ChildAnimatedTranslation = new(2.10f, 2.20f, -0.15f);
+
     private static readonly Quaternion ChildAnimatedRotation = Quaternion.Normalize(
         Quaternion.CreateFromYawPitchRoll(0.40f, -0.35f, 0.55f));
+
     private static readonly Vector3 ChildAnimatedScale = new(0.75f, 1.30f, 0.95f);
 
     [Fact]
@@ -233,7 +314,7 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
 
     private static (ModelDocument Document, Vector3[] SourceVertices, float[] ChildWeights,
         Matrix4x4 RootInverseBind, Matrix4x4 ChildInverseBind) CreateDocument(
-        Vector3? childBindScaleOverride = null)
+            Vector3? childBindScaleOverride = null)
     {
         var document = new ModelDocument
         {
@@ -270,9 +351,9 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
         var childLocalVertices = new[]
         {
             new Vector3(-0.60f, -0.25f, 0.10f),
-            new Vector3( 0.85f, -0.10f, 0.25f),
-            new Vector3( 0.70f,  1.10f, -0.15f),
-            new Vector3(-0.45f,  0.95f, 0.35f)
+            new Vector3(0.85f, -0.10f, 0.25f),
+            new Vector3(0.70f, 1.10f, -0.15f),
+            new Vector3(-0.45f, 0.95f, 0.35f)
         };
         var sourceVertices = childLocalVertices
             .Select(vertex => Vector3.Transform(vertex, childBindGlobal))
@@ -387,13 +468,17 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
     }
 
     private static Matrix4x4 CreateLocalTransform(
-        Vector3 scale, Quaternion rotation, Vector3 translation) =>
-        Matrix4x4.CreateScale(scale)
-        * Matrix4x4.CreateFromQuaternion(rotation)
-        * Matrix4x4.CreateTranslation(translation);
+        Vector3 scale, Quaternion rotation, Vector3 translation)
+    {
+        return Matrix4x4.CreateScale(scale)
+               * Matrix4x4.CreateFromQuaternion(rotation)
+               * Matrix4x4.CreateTranslation(translation);
+    }
 
-    private static Vector3 ToBlenderWorld(Vector3 source) =>
-        new(source.X, -source.Z, source.Y);
+    private static Vector3 ToBlenderWorld(Vector3 source)
+    {
+        return new Vector3(source.X, -source.Z, source.Y);
+    }
 
     private static float MaxMatrixDifference(Matrix4x4 left, Matrix4x4 right)
     {
@@ -461,11 +546,13 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
             ReadVectors(root.GetProperty("animatedPoseVertices")));
     }
 
-    private static Vector3[] ReadVectors(JsonElement vectors) =>
-        vectors.EnumerateArray()
+    private static Vector3[] ReadVectors(JsonElement vectors)
+    {
+        return vectors.EnumerateArray()
             .Select(vector => new Vector3(
                 vector[0].GetSingle(), vector[1].GetSingle(), vector[2].GetSingle()))
             .ToArray();
+    }
 
     private static Dictionary<string, Matrix4x4> InspectActionBoneMatrices(
         string helperPath,
@@ -487,7 +574,7 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
         foreach (var arg in new[]
                  {
                      "-b", "--factory-startup", "--python", scriptPath, "--",
-                     blendPath, reportPath, actionName, frame.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                     blendPath, reportPath, actionName, frame.ToString(CultureInfo.InvariantCulture)
                  })
             process.StartInfo.ArgumentList.Add(arg);
 
@@ -525,77 +612,6 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
         int Actions,
         Vector3[] BindPoseVertices,
         Vector3[] AnimatedPoseVertices);
-
-    private const string InspectScript = """
-import bpy, sys, json
-
-argv = sys.argv[sys.argv.index("--") + 1:]
-blend_path, out_path = argv[0], argv[1]
-bpy.ops.wm.open_mainfile(filepath=blend_path)
-scene = bpy.context.scene
-arm = next((obj for obj in scene.objects if obj.type == "ARMATURE"), None)
-
-
-def evaluated_vertices_for(action_name):
-    action = next((candidate for candidate in bpy.data.actions if action_name in candidate.name), None)
-    if arm is not None and action is not None:
-        animation_data = arm.animation_data or arm.animation_data_create()
-        animation_data.action = action
-        try:
-            if hasattr(action, "slots") and len(action.slots):
-                animation_data.action_slot = action.slots[0]
-        except Exception:
-            pass
-    scene.frame_set(12)
-    bpy.context.view_layer.update()
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    result = []
-    for obj in scene.objects:
-        if obj.type != "MESH":
-            continue
-        evaluated = obj.evaluated_get(depsgraph)
-        mesh = evaluated.to_mesh()
-        world = evaluated.matrix_world
-        result.extend([list(world @ vertex.co) for vertex in mesh.vertices])
-        evaluated.to_mesh_clear()
-    return result
-
-
-with open(out_path, "w") as handle:
-    json.dump({
-        "actions": len(bpy.data.actions),
-        "bindPoseVertices": evaluated_vertices_for("bind_pose"),
-        "animatedPoseVertices": evaluated_vertices_for("animated_pose"),
-    }, handle)
-""";
-
-    private const string InspectActionScript = """
-import bpy, sys, json
-
-argv = sys.argv[sys.argv.index("--") + 1:]
-blend_path, out_path, action_name, frame = argv[0], argv[1], argv[2], float(argv[3])
-bpy.ops.wm.open_mainfile(filepath=blend_path)
-scene = bpy.context.scene
-arm = next((obj for obj in scene.objects if obj.type == "ARMATURE"), None)
-action = next((candidate for candidate in bpy.data.actions if action_name in candidate.name), None)
-if arm is not None and action is not None:
-    animation_data = arm.animation_data or arm.animation_data_create()
-    animation_data.action = action
-    try:
-        if hasattr(action, "slots") and len(action.slots):
-            animation_data.action_slot = action.slots[0]
-    except Exception:
-        pass
-scene.frame_set(int(frame), subframe=frame - int(frame))
-bpy.context.view_layer.update()
-depsgraph = bpy.context.evaluated_depsgraph_get()
-bones = {
-    bone.name: [value for row in bone.matrix for value in row]
-    for bone in arm.pose.bones
-}
-with open(out_path, "w") as handle:
-    json.dump({"bones": bones}, handle)
-""";
 
     private sealed class TempDirectory : IDisposable
     {

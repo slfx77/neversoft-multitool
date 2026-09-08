@@ -68,6 +68,7 @@ public class JamdatArchiveTests(TestPaths paths)
                 case "extra": File.WriteAllBytes(Path.Combine(root, "game.3"), [0]); break;
                 case "alias": File.Copy(second, Path.Combine(root, "game.01")); break;
             }
+
             Assert.False(JamdatArchive.IsArchive(path));
             Assert.Throws<InvalidDataException>(() => JamdatArchive.ReadData(path));
             var output = Path.Combine(root, "out");
@@ -99,6 +100,7 @@ public class JamdatArchiveTests(TestPaths paths)
             case "offset-order": data.AsSpan(9, 4).CopyTo(data.AsSpan(13)); break;
             case "offset-end": BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(13), data.Length); break;
         }
+
         Assert.False(JamdatArchive.IsArchive(data));
         Assert.Throws<InvalidDataException>(() => JamdatArchive.GetFileList(data));
     }
@@ -136,6 +138,7 @@ public class JamdatArchiveTests(TestPaths paths)
             families.TryGetValue(hash, out var prior);
             families[hash] = (prior.Copies + 1, entries.Count, data.Length);
         }
+
         Assert.Equal(2, families.Count);
         Assert.Equal((5, 42, 234507),
             families["6e1515b3d0f5ec7b645d1de322e15179af3d310de1abbdd5212015753ce33a06"]);
@@ -155,6 +158,7 @@ public class JamdatArchiveTests(TestPaths paths)
             encoded.Add((byte)((payload << 1) | (more ? 1 : 0)));
             if (!more) break;
         } while (true);
+
         var headerLength = 8 + encoded.Count + count * 4;
         var data = new byte[headerLength + count * memberSize];
         BinaryPrimitives.WriteInt32BigEndian(data, chunkSize);
@@ -165,6 +169,7 @@ public class JamdatArchiveTests(TestPaths paths)
             BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(8 + encoded.Count + i * 4), headerLength + i * memberSize);
             data.AsSpan(headerLength + i * memberSize, memberSize).Fill((byte)(i + 1));
         }
+
         return data;
     }
 
@@ -180,7 +185,13 @@ public class JamdatArchiveTests(TestPaths paths)
     {
         var root = Path.Combine(Path.GetTempPath(), "Neversoft_Jamdat_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        try { action(root); }
-        finally { Directory.Delete(root, recursive: true); }
+        try
+        {
+            action(root);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 }

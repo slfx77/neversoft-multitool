@@ -235,5 +235,4 @@ internal sealed class MeshConverterTabAnimationExporter(
     {
         return new string(name.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').ToArray()).Trim('_');
     }
-
 }

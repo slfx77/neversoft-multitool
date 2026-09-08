@@ -24,7 +24,7 @@ public sealed class N64TexCommandTests
         File.WriteAllBytes(invalidPath, "NOPE"u8.ToArray());
 
         Assert.Equal(1, N64TexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None));
+            input, output, true, CancellationToken.None));
         AssertPngSet(
             output,
             Path.Combine(output, "[good].png"),
@@ -33,7 +33,7 @@ public sealed class N64TexCommandTests
 
         var validOnlyOutput = Path.Combine(temp.Path, "valid-only-output");
         Assert.Equal(0, N64TexCommand.Execute(
-            validPath, validOnlyOutput, verbose: true, CancellationToken.None));
+            validPath, validOnlyOutput, true, CancellationToken.None));
         AssertPngSet(
             validOnlyOutput,
             Path.Combine(validOnlyOutput, "[good].png"),
@@ -41,7 +41,7 @@ public sealed class N64TexCommandTests
 
         var invalidOnlyOutput = Path.Combine(temp.Path, "invalid-only-output");
         Assert.Equal(1, N64TexCommand.Execute(
-            invalidPath, invalidOnlyOutput, verbose: true, CancellationToken.None));
+            invalidPath, invalidOnlyOutput, true, CancellationToken.None));
         Assert.Empty(Directory.EnumerateFiles(
             invalidOnlyOutput, "*.png", SearchOption.AllDirectories));
     }
@@ -63,11 +63,11 @@ public sealed class N64TexCommandTests
             N64TexTestBuilder.CreateImageRecord());
 
         Assert.Equal(1, N64TexCommand.Execute(
-            missing, missingOutput, verbose: true, CancellationToken.None));
+            missing, missingOutput, true, CancellationToken.None));
         Assert.Equal(0, N64TexCommand.Execute(
-            empty, emptyOutput, verbose: true, CancellationToken.None));
+            empty, emptyOutput, true, CancellationToken.None));
         Assert.Equal(0, N64TexCommand.Execute(
-            ignored, ignoredOutput, verbose: true, CancellationToken.None));
+            ignored, ignoredOutput, true, CancellationToken.None));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
         Assert.False(Directory.Exists(ignoredOutput));
@@ -84,7 +84,7 @@ public sealed class N64TexCommandTests
             N64TexTestBuilder.CreateDictionaryWithCompleteStoredMipChain());
 
         Assert.Equal(0, N64TexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None));
+            input, output, true, CancellationToken.None));
         AssertPngSet(
             output,
             Path.Combine(output, "[direct].png"),
@@ -104,8 +104,8 @@ public sealed class N64TexCommandTests
         Assert.Throws<OperationCanceledException>(() => N64TexCommand.Execute(
             input,
             output,
-            verbose: true,
-            new CancellationToken(canceled: true)));
+            true,
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -121,8 +121,8 @@ public sealed class N64TexCommandTests
             N64TexCommand.Execute(
                 input,
                 output,
-                verbose: true,
-                new CancellationToken(canceled: true)));
+                true,
+                new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -145,7 +145,7 @@ public sealed class N64TexCommandTests
             "NOPE"u8.ToArray());
 
         Assert.Equal(1, N64TexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None));
+            input, output, true, CancellationToken.None));
 
         AssertPngSet(
             output,
@@ -184,7 +184,7 @@ public sealed class N64TexCommandTests
             N64TexTestBuilder.CreateImageRecord());
 
         Assert.Equal(0, N64TexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None));
+            input, output, true, CancellationToken.None));
 
         AssertPngSet(
             output,
@@ -215,7 +215,7 @@ public sealed class N64TexCommandTests
             N64TexTestBuilder.CreateImageRecord());
 
         Assert.Equal(0, N64TexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None));
+            input, output, true, CancellationToken.None));
 
         AssertPngSet(
             output,
@@ -243,7 +243,7 @@ public sealed class N64TexCommandTests
             N64TexTestBuilder.CreateDictionaryWithCompleteStoredMipChain());
 
         Assert.Equal(0, N64TexCommand.Execute(
-            input, output, verbose: true, CancellationToken.None));
+            input, output, true, CancellationToken.None));
 
         AssertPngSet(
             output,
@@ -283,7 +283,7 @@ public sealed class N64TexCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

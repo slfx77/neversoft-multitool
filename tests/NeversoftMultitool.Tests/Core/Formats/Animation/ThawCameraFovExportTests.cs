@@ -14,8 +14,10 @@ public sealed class ThawCameraFovExportTests(TestPaths paths)
     private const uint CameraFlag = 1u << 27;
     private const string ThawPs2Build = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
     private const string ThawGcBuild = "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
+
     private const string StorySelectPs2 =
         "DATAP/worlds/worldzones/z_storyselect/z_storyselect.pak/00000310.ska";
+
     private const string StorySelectGc =
         "worlds/worldzones/z_storyselect/z_storyselect.apk/Skater_camera.ska.ngc";
 
@@ -69,9 +71,9 @@ public sealed class ThawCameraFovExportTests(TestPaths paths)
     [Fact]
     public void BuildSkeletonOnly_CameraProjectionGate_RejectsUnsupportedOrInvalidInputs()
     {
-        var cases = new SkaAnimation[]
+        var cases = new[]
         {
-            CreateAnimation(version: 0x20),
+            CreateAnimation(0x20),
             CreateAnimation(flags: CameraFlag),
             CreateAnimation(flags: PlatformFlag),
             CreateAnimation(trackCount: 2),
@@ -319,9 +321,11 @@ public sealed class ThawCameraFovExportTests(TestPaths paths)
         Assert.Equal(0, nonCameraFovFiles);
     }
 
-    private string GetFixturePath(string build, string relativePath) =>
-        Path.Combine(paths.SampleBuildsDir!, build,
+    private string GetFixturePath(string build, string relativePath)
+    {
+        return Path.Combine(paths.SampleBuildsDir!, build,
             relativePath.Replace('/', Path.DirectorySeparatorChar));
+    }
 
     private static SkaAnimation CreateAnimation(
         uint version = 0x28,
@@ -355,14 +359,17 @@ public sealed class ThawCameraFovExportTests(TestPaths paths)
         };
     }
 
-    private static SkaCustomKey CreateFovKey(uint timestamp, float fov) => new()
+    private static SkaCustomKey CreateFovKey(uint timestamp, float fov)
     {
-        Timestamp = timestamp,
-        Type = 1,
-        Size = 16,
-        Payload = BitConverter.GetBytes(fov),
-        Fov = fov
-    };
+        return new SkaCustomKey
+        {
+            Timestamp = timestamp,
+            Type = 1,
+            Size = 16,
+            Payload = BitConverter.GetBytes(fov),
+            Fov = fov
+        };
+    }
 
     private static Ps2Skeleton CreateFlatRig(SkaAnimation animation)
     {

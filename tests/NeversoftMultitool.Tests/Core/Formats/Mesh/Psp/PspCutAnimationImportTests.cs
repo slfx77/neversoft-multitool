@@ -1,5 +1,9 @@
+using System.Diagnostics;
+using System.IO.Compression;
 using System.Numerics;
 using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -32,67 +36,80 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         var document = new MeshModelParser().Parse(Request(fixture, indices: [segment]));
         var native = Assert.IsType<PspNativePoseAnimation>(Assert.Single(document.Animations).NativePspPose);
         var duration = native.EndTime - native.StartTime;
-        double[] times = [0, MathF.BitIncrement(0), .1234567890123, duration / 4.0,
+        double[] times =
+        [
+            0, MathF.BitIncrement(0), .1234567890123, duration / 4.0,
             duration / 2.0, 63 / 60f, MathF.BitDecrement(63 / 60f), MathF.BitIncrement(63 / 60f),
-            MathF.BitDecrement(duration), duration, duration + 1];
+            MathF.BitDecrement(duration), duration, duration + 1
+        ];
         var root = Directory.GetParent(paths.SampleBuildsDir!)!.Parent!.FullName;
         var output = Path.Combine(root, "TestOutput", "psp-native-cross-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(output);
         var payload = Path.Combine(output, "poses.json");
         var script = Path.Combine(output, "compare.mjs");
-        var cases = times.Select(time => new { time, matrices = native.Evaluate(time).Select(m => new[]
+        var cases = times.Select(time => new
         {
-            m.M11,m.M12,m.M13,m.M14,m.M21,m.M22,m.M23,m.M24,
-            m.M31,m.M32,m.M33,m.M34,m.M41,m.M42,m.M43,m.M44
-        }).ToArray() }).ToArray();
-        await File.WriteAllTextAsync(payload, System.Text.Json.JsonSerializer.Serialize(new
+            time, matrices = native.Evaluate(time).Select(m => new[]
+            {
+                m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24,
+                m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44
+            }).ToArray()
+        }).ToArray();
+        await File.WriteAllTextAsync(payload, JsonSerializer.Serialize(new
         {
             descriptor = native.ToJson(Enumerable.Range(0, native.BoneCount).ToArray()), cases
         }, BlendPackageManifest.JsonOptions), TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(script, """
-            import fs from 'node:fs';
-            import assert from 'node:assert/strict';
-            const api = await import('data:text/javascript;base64,'+fs.readFileSync(process.argv[2]).toString('base64'));
-            const data = JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
-            const pose = api.validatePspNativePose(data.descriptor,data.descriptor.nodes.length);
-            let maximum=0, values=0;
-            for(const c of data.cases) {
-              const result=api.evaluatePspNativePose(pose,c.time);
-              for(let b=0;b<result.length;b++) for(let i=0;i<16;i++) {
-                const delta=Math.abs(result[b][i]-Math.fround(c.matrices[b][i]));
-                maximum=Math.max(maximum,delta); values++;
-                // Matrix products may associate differently on SIMD/VFPU; the
-                // scalar source-key clock/interpolation remains explicit f32.
-                assert.ok(delta <= (i>=12 && i<15 ? .004 : .00001), `${c.time} bone${b}[${i}]: ${delta}`);
-              }
-            }
-            console.log(JSON.stringify({cases:data.cases.length,values,maximum}));
-            """, TestContext.Current.CancellationToken);
-        using var process = new System.Diagnostics.Process
+                                             import fs from 'node:fs';
+                                             import assert from 'node:assert/strict';
+                                             const api = await import('data:text/javascript;base64,'+fs.readFileSync(process.argv[2]).toString('base64'));
+                                             const data = JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+                                             const pose = api.validatePspNativePose(data.descriptor,data.descriptor.nodes.length);
+                                             let maximum=0, values=0;
+                                             for(const c of data.cases) {
+                                               const result=api.evaluatePspNativePose(pose,c.time);
+                                               for(let b=0;b<result.length;b++) for(let i=0;i<16;i++) {
+                                                 const delta=Math.abs(result[b][i]-Math.fround(c.matrices[b][i]));
+                                                 maximum=Math.max(maximum,delta); values++;
+                                                 // Matrix products may associate differently on SIMD/VFPU; the
+                                                 // scalar source-key clock/interpolation remains explicit f32.
+                                                 assert.ok(delta <= (i>=12 && i<15 ? .004 : .00001), `${c.time} bone${b}[${i}]: ${delta}`);
+                                               }
+                                             }
+                                             console.log(JSON.stringify({cases:data.cases.length,values,maximum}));
+                                             """, TestContext.Current.CancellationToken);
+        using var process = new Process
         {
-            StartInfo = new System.Diagnostics.ProcessStartInfo(node!)
+            StartInfo = new ProcessStartInfo(node!)
             {
                 UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true
             }
         };
-        foreach (var argument in new[] { script,
-                     Path.Combine(root,"src","NeversoftMultitool","Assets","psp-native-pose.js"), payload })
+        foreach (var argument in new[]
+                 {
+                     script,
+                     Path.Combine(root, "src", "NeversoftMultitool", "Assets", "psp-native-pose.js"), payload
+                 })
             process.StartInfo.ArgumentList.Add(argument);
         Assert.True(process.Start());
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(45));
-        try { await process.WaitForExitAsync(timeout.Token); }
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (!process.HasExited) process.Kill(true);
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await process.WaitForExitAsync(cleanup.Token);
             await Task.WhenAll(stdout, stderr).WaitAsync(cleanup.Token);
             throw;
         }
+
         var log = await stdout + await stderr;
         await File.WriteAllTextAsync(Path.Combine(output, "node.log"), log, CancellationToken.None);
         Assert.True(process.ExitCode == 0, log);
@@ -121,6 +138,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             if (native.Parents[bone] >= 0) locals[bone] *= locals[native.Parents[bone]];
             Assert.All(model.LogicalSkins, skin => Assert.Equal(nodes[bone], skin.GetJoint(bone).Joint.LogicalIndex));
         }
+
         var rendered = GlbModelLoader.Load(model, animation, 0);
         var submeshIndex = 0;
         foreach (var node in model.LogicalNodes.Where(node => node.Mesh != null))
@@ -132,7 +150,8 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             var weights = primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array();
             for (var vertex = 0; vertex < positions.Count; vertex++)
             {
-                var js = joints[vertex]; var ws = weights[vertex];
+                var js = joints[vertex];
+                var ws = weights[vertex];
                 var expected = Vector3.Zero;
                 for (var lane = 0; lane < 4; lane++)
                 {
@@ -141,10 +160,13 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
                         expected += Vector3.Transform(positions[vertex],
                             fixture.Rig.Bones[bone].InverseBindMatrix * locals[bone]) * ws[lane];
                 }
-                var actual = new Vector3(submesh.Positions[3 * vertex], submesh.Positions[3 * vertex + 1], submesh.Positions[3 * vertex + 2]);
+
+                var actual = new Vector3(submesh.Positions[3 * vertex], submesh.Positions[3 * vertex + 1],
+                    submesh.Positions[3 * vertex + 2]);
                 Assert.InRange(Vector3.Distance(expected, actual), 0, .004f);
             }
         }
+
         Assert.Equal(rendered.Submeshes.Count, submeshIndex);
         // No persistent scene mutation: bind and portable clips remain usable.
         var bind = GlbModelLoader.Load(model, null, 0);
@@ -152,8 +174,9 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         var portable = GlbModelLoader.Load(model, animation, 0);
         Assert.Equal(bind.Submeshes.Count, portable.Submeshes.Count);
         Assert.True(rendered.Submeshes.Zip(portable.Submeshes).Any(pair =>
-            pair.First.Positions.Zip(pair.Second.Positions).Any(values => Math.Abs(values.First - values.Second) > .01f)));
-        animation.Extras = new System.Text.Json.Nodes.JsonObject
+            pair.First.Positions.Zip(pair.Second.Positions)
+                .Any(values => Math.Abs(values.First - values.Second) > .01f)));
+        animation.Extras = new JsonObject
         {
             [PspNativePoseAnimation.MetadataKey] = null
         };
@@ -161,9 +184,9 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         var mismatched = native.ToJson(nodes);
         // In-range unique nodes still must represent the exact authored hierarchy.
         (nodes[0], nodes[1]) = (nodes[1], nodes[0]);
-        mismatched["nodes"] = new System.Text.Json.Nodes.JsonArray(
-            nodes.Select(index => (System.Text.Json.Nodes.JsonNode?)System.Text.Json.Nodes.JsonValue.Create(index)).ToArray());
-        animation.Extras = new System.Text.Json.Nodes.JsonObject
+        mismatched["nodes"] = new JsonArray(
+            nodes.Select(index => (JsonNode?)JsonValue.Create(index)).ToArray());
+        animation.Extras = new JsonObject
         {
             [PspNativePoseAnimation.MetadataKey] = mismatched
         };
@@ -172,9 +195,9 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         using var package = new MemoryStream();
         BlendPackageWriter.Write(document, package, "native.blend");
         package.Position = 0;
-        using var archive = new System.IO.Compression.ZipArchive(package);
+        using var archive = new ZipArchive(package);
         using var manifest = new StreamReader(archive.GetEntry("manifest.json")!.Open());
-        var manifestJson = System.Text.Json.Nodes.JsonNode.Parse(manifest.ReadToEnd())!;
+        var manifestJson = JsonNode.Parse(manifest.ReadToEnd())!;
         var retained = manifestJson["Animations"]![0]!;
         Assert.Equal(0, retained["NativePspSkeletonIndex"]!.GetValue<int>());
         var blendPose = PspNativePoseAnimation.FromJson(retained["NativePspPose"], native.BoneCount, out var slots);
@@ -191,7 +214,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         Assert.Empty(baseline.Animations);
         // No caller-supplied rig: the final import boundary must independently
         // recover and authenticate the physical CUT's authored skeleton.
-        var animated = parser.Parse(Request(fixture, all: true, omitPreparedRig: true));
+        var animated = parser.Parse(Request(fixture, true, omitPreparedRig: true));
         Assert.Equal(11, animated.Animations.Count);
         Assert.Equal(50, Assert.Single(animated.Skeletons).Bones.Count);
         AssertGeometryAndRigEqual(baseline, animated);
@@ -226,7 +249,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         // rotation or a scalar lookup. Bone 0 has NO skeletal Q bytes, but its
         // exported root must now include the parent's animated neck and OBA
         // world transform. That placement must not spill onto bone 1.
-        var source = ReadPoseSources(fixture, 1, parentBodyKey: 0xB2B6F5AE);
+        var source = ReadPoseSources(fixture, 1, 0xB2B6F5AE);
         Assert.Empty(source.Animation.BoneTracks[0].RotationKeys);
         var expectedRoot = SourceGlobalMatrices(source, fixture.Rig, segment.StartTime)[0];
         var actualRoot = PortableLocalMatrix(animation, 0, 0);
@@ -266,7 +289,8 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         // Physical OBA segment 0, ObjectName B2B6F5AE is track 6, not skeletal
         // root ordinal 0. Its first float Q/T packets are at 0x1178/0x2A18.
         var oba = Assert.Single(fixture.Backend.Entries, entry => entry.Crc == 0
-            && entry.Name.EndsWith(".oba", StringComparison.OrdinalIgnoreCase));
+                                                                  && entry.Name.EndsWith(".oba",
+                                                                      StringComparison.OrdinalIgnoreCase));
         var objectBytes = fixture.Backend.ReadEntryBytes(oba);
         Assert.Equal(4584L, oba.Offset);
         Assert.Equal("00000000D337F73EC93E043FC93E043F",
@@ -328,6 +352,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
                 // approximation; 0.06 native units is below 1/16 unit.
                 AssertRigidPoseNear(expected[bone], actual[bone], 0.0015f, 0.06f);
             }
+
             for (var index = 0; index < vertices.Length; index += Math.Max(1, vertices.Length / 256))
             {
                 var vertex = vertices[index];
@@ -350,7 +375,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         var (bytes, triangles) = new GltfModelExporter().BuildGlbBytes(document);
         Assert.NotNull(bytes);
         Assert.True(triangles > 0);
-        using var stream = new MemoryStream(bytes, writable: false);
+        using var stream = new MemoryStream(bytes, false);
         var glb = ModelRoot.ReadGLB(stream);
         var animation = Assert.Single(glb.LogicalAnimations);
         Assert.NotEmpty(glb.LogicalSkins);
@@ -453,7 +478,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             Request(fixture, indices: [1], scale: 2f)));
         Assert.Throws<InvalidDataException>(() => parser.Parse(
             Request(fixture, indices: [1], externalAnimations:
-            [("external", new SkaAnimation { Version = 1, Flags = 0, Duration = 0, BoneTracks = [] })])));
+                [("external", new SkaAnimation { Version = 1, Flags = 0, Duration = 0, BoneTracks = [] })])));
     }
 
     [Fact]
@@ -487,7 +512,8 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             Assert.NotNull(map);
             var owner = Assert.Single(map.SkinRigs.Bindings, binding => binding.SkinNameChecksum == skinKey);
             var entry = Assert.Single(backend.Entries, candidate => candidate.Offset == owner.SkinOffset
-                && candidate.Crc == skinKey && candidate.Size == owner.SkinSize);
+                                                                    && candidate.Crc == skinKey &&
+                                                                    candidate.Size == owner.SkinSize);
             var source = new ArchiveAssetSource(backend, entry);
             Assert.True(PspCutSkinRigResolver.TryPrepare(backend, entry,
                 PspGeMeshFile.Parse(source.ReadBytes()), map.SkinRigs, out var prepared));
@@ -505,21 +531,24 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         Fixture fixture, bool all = false, IReadOnlyList<int>? indices = null,
         bool omitPreparedRig = false, Ps2Skeleton? preparedRig = null, string? rigName = null,
         string? skeletonPath = null, float scale = 1, AssetSource? source = null,
-        IReadOnlyList<(string Name, SkaAnimation Animation)>? externalAnimations = null) => new()
+        IReadOnlyList<(string Name, SkaAnimation Animation)>? externalAnimations = null)
     {
-        Source = source ?? fixture.Source,
-        FileName = fixture.Source.EntryName,
-        OutputStem = "fixture",
-        SourceKind = ModelSourceKind.XbxScene,
-        IncludeAllPspCutAnimations = all,
-        PspCutAnimationIndices = indices,
-        PreparedSkeleton = omitPreparedRig ? null : preparedRig ?? fixture.Rig,
-        PreparedSkeletonSourceName = omitPreparedRig ? null : rigName ?? fixture.RigName,
-        SkeletonPath = skeletonPath,
-        SkaAnimations = externalAnimations,
-        WorldzoneScale = scale,
-        CancellationToken = TestContext.Current.CancellationToken
-    };
+        return new MeshImportRequest
+        {
+            Source = source ?? fixture.Source,
+            FileName = fixture.Source.EntryName,
+            OutputStem = "fixture",
+            SourceKind = ModelSourceKind.XbxScene,
+            IncludeAllPspCutAnimations = all,
+            PspCutAnimationIndices = indices,
+            PreparedSkeleton = omitPreparedRig ? null : preparedRig ?? fixture.Rig,
+            PreparedSkeletonSourceName = omitPreparedRig ? null : rigName ?? fixture.RigName,
+            SkeletonPath = skeletonPath,
+            SkaAnimations = externalAnimations,
+            WorldzoneScale = scale,
+            CancellationToken = TestContext.Current.CancellationToken
+        };
+    }
 
     private static void AssertCompleteLocalChannels(ModelAnimation animation, int bones, float duration)
     {
@@ -531,6 +560,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             var scale = Channel(animation, bone, ModelAnimationProperty.Scale);
             Assert.All(scale.Values, value => Assert.Equal(1, value));
         }
+
         foreach (var channel in animation.Channels)
         {
             Assert.Equal(0, channel.SkeletonIndex);
@@ -550,8 +580,10 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         }
     }
 
-    private static ModelAnimationChannel Channel(ModelAnimation animation, int bone, ModelAnimationProperty property) =>
-        Assert.Single(animation.Channels, channel => channel.BoneIndex == bone && channel.Property == property);
+    private static ModelAnimationChannel Channel(ModelAnimation animation, int bone, ModelAnimationProperty property)
+    {
+        return Assert.Single(animation.Channels, channel => channel.BoneIndex == bone && channel.Property == property);
+    }
 
     private static PoseSources ReadPoseSources(Fixture fixture, int segment, uint parentBodyKey = 0)
     {
@@ -568,7 +600,8 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
 
         var animation = ReadAnimation(fixture.Source.Entry.Crc);
         var oba = Assert.Single(fixture.Backend.Entries, entry => entry.Crc == (uint)segment
-            && entry.Name.EndsWith(".oba", StringComparison.OrdinalIgnoreCase));
+                                                                  && entry.Name.EndsWith(".oba",
+                                                                      StringComparison.OrdinalIgnoreCase));
         var objects = SkaFile.ParseLegacyExact(fixture.Backend.ReadEntryBytes(oba));
         var world = Assert.Single(objects.BoneTracks, track =>
             track.BoneNameChecksum == (parentBodyKey == 0 ? fixture.Source.Entry.Crc : parentBodyKey));
@@ -578,9 +611,11 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             binding => binding.SkinNameChecksum == parentBodyKey);
         var parentEntry = Assert.Single(fixture.Backend.Entries, entry =>
             entry.Crc == parentOwner.SkeletonNameChecksum && entry.Offset == parentOwner.SkeletonOffset
-            && entry.Size == parentOwner.SkeletonSize && entry.Name == parentOwner.SkeletonEntryName);
+                                                          && entry.Size == parentOwner.SkeletonSize &&
+                                                          entry.Name == parentOwner.SkeletonEntryName);
         return new PoseSources(animation, world,
-            RuntimeRig(Ps2SkeletonFile.Parse(fixture.Backend.ReadEntryBytes(parentEntry))), ReadAnimation(parentBodyKey));
+            RuntimeRig(Ps2SkeletonFile.Parse(fixture.Backend.ReadEntryBytes(parentEntry))),
+            ReadAnimation(parentBodyKey));
     }
 
     private static Matrix4x4[] SourceGlobalMatrices(PoseSources source, Ps2Skeleton rig, float time)
@@ -607,8 +642,10 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
                 basis.Translation = position;
                 attachment = basis;
             }
+
             actor = attachment * actor;
         }
+
         var result = GlobalMatrices(rig, bone => SourceLocalMatrix(source.Animation.BoneTracks[bone], time));
         for (var bone = 0; bone < result.Length; bone++) result[bone] *= actor;
         return result;
@@ -647,6 +684,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
                 InverseBindMatrix = RuntimeUniformInverse(neutral)
             };
         }
+
         return new Ps2Skeleton { Version = source.Version, Flags = source.Flags, Bones = bones };
     }
 
@@ -659,12 +697,15 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             Assert.True(parent < bone);
             result[bone] = parent < 0 ? local(bone) : local(bone) * result[parent];
         }
+
         return result;
     }
 
-    private static Matrix4x4 SourceLocalMatrix(SkaBoneTrack track, float time) =>
-        Matrix4x4.CreateFromQuaternion(SourceRotation(track.RotationKeys, time))
-        * Matrix4x4.CreateTranslation(SourceTranslation(track.TranslationKeys, time));
+    private static Matrix4x4 SourceLocalMatrix(SkaBoneTrack track, float time)
+    {
+        return Matrix4x4.CreateFromQuaternion(SourceRotation(track.RotationKeys, time))
+               * Matrix4x4.CreateTranslation(SourceTranslation(track.TranslationKeys, time));
+    }
 
     private static Quaternion SourceRotation(SkaRotationKey[] keys, float time)
     {
@@ -682,6 +723,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             // The runtime blends their original components then normalizes.
             return Quaternion.Normalize(left.Rotation * (1 - fraction) + q * fraction);
         }
+
         return Quaternion.Normalize(keys[^1].Rotation);
     }
 
@@ -697,14 +739,17 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             return Vector3.Lerp(left.Translation, right.Translation,
                 (time - left.Time) / (right.Time - left.Time));
         }
+
         return keys[^1].Translation;
     }
 
-    private static Matrix4x4 PortableLocalMatrix(ModelAnimation animation, int bone, float time) =>
-        Matrix4x4.CreateFromQuaternion(PortableRotation(Channel(animation, bone,
-            ModelAnimationProperty.Rotation), time))
-        * Matrix4x4.CreateTranslation(PortableTranslation(Channel(animation, bone,
-            ModelAnimationProperty.Translation), time));
+    private static Matrix4x4 PortableLocalMatrix(ModelAnimation animation, int bone, float time)
+    {
+        return Matrix4x4.CreateFromQuaternion(PortableRotation(Channel(animation, bone,
+                   ModelAnimationProperty.Rotation), time))
+               * Matrix4x4.CreateTranslation(PortableTranslation(Channel(animation, bone,
+                   ModelAnimationProperty.Translation), time));
+    }
 
     private static (int Left, int Right, float Fraction) PortableSpan(ModelAnimationChannel channel, float time)
     {
@@ -719,16 +764,24 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
 
     private static Quaternion PortableRotation(ModelAnimationChannel channel, float time)
     {
-        Quaternion Value(int index) => new(channel.Values[index * 4], channel.Values[index * 4 + 1],
-            channel.Values[index * 4 + 2], channel.Values[index * 4 + 3]);
+        Quaternion Value(int index)
+        {
+            return new Quaternion(channel.Values[index * 4], channel.Values[index * 4 + 1],
+                channel.Values[index * 4 + 2], channel.Values[index * 4 + 3]);
+        }
+
         var (left, right, fraction) = PortableSpan(channel, time);
         return Quaternion.Normalize(Quaternion.Slerp(Value(left), Value(right), fraction));
     }
 
     private static Vector3 PortableTranslation(ModelAnimationChannel channel, float time)
     {
-        Vector3 Value(int index) => new(channel.Values[index * 3], channel.Values[index * 3 + 1],
-            channel.Values[index * 3 + 2]);
+        Vector3 Value(int index)
+        {
+            return new Vector3(channel.Values[index * 3], channel.Values[index * 3 + 1],
+                channel.Values[index * 3 + 2]);
+        }
+
         var (left, right, fraction) = PortableSpan(channel, time);
         return Vector3.Lerp(Value(left), Value(right), fraction);
     }
@@ -736,10 +789,16 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
     private static Vector3 SkinPoint(Vector3 point, ModelBoneInfluences influence,
         Ps2Skeleton rig, Matrix4x4[] pose)
     {
-        Vector3 Contribution(int bone, float weight) => weight == 0 ? Vector3.Zero
-            : Vector3.Transform(point, rig.Bones[bone].InverseBindMatrix * pose[bone]) * weight;
+        Vector3 Contribution(int bone, float weight)
+        {
+            return weight == 0
+                ? Vector3.Zero
+                : Vector3.Transform(point, rig.Bones[bone].InverseBindMatrix * pose[bone]) * weight;
+        }
+
         return Contribution(influence.Joint0, influence.Weight0) + Contribution(influence.Joint1, influence.Weight1)
-            + Contribution(influence.Joint2, influence.Weight2) + Contribution(influence.Joint3, influence.Weight3);
+                                                                 + Contribution(influence.Joint2, influence.Weight2) +
+                                                                 Contribution(influence.Joint3, influence.Weight3);
     }
 
     private static void AssertRigidPoseNear(Matrix4x4 expected, Matrix4x4 actual,
@@ -759,8 +818,10 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         Assert.InRange((expected - actual).Length(), 0, tolerance);
     }
 
-    private static void AssertVectorNear(Vector3 expected, Vector3 actual, float tolerance) =>
+    private static void AssertVectorNear(Vector3 expected, Vector3 actual, float tolerance)
+    {
         Assert.InRange(Vector3.Distance(expected, actual), 0, tolerance);
+    }
 
     private static void AssertGeometryAndRigEqual(ModelDocument expected, ModelDocument actual)
     {
@@ -779,6 +840,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             Assert.Equal(before[index].Skin?.SkeletonIndex, after[index].Skin?.SkeletonIndex);
             Assert.Equal(before[index].Skin?.Influences, after[index].Skin?.Influences);
         }
+
         Assert.Equal(expected.Skeletons.Count, actual.Skeletons.Count);
         for (var index = 0; index < expected.Skeletons.Count; index++)
         {
@@ -796,12 +858,22 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         }
     }
 
-    private sealed record Fixture(ArchiveAssetBackend Backend, ArchiveAssetSource Source,
-        PspCutAnimationCatalog.Map Map, Ps2Skeleton Rig, string RigName) : IDisposable
+    private sealed record Fixture(
+        ArchiveAssetBackend Backend,
+        ArchiveAssetSource Source,
+        PspCutAnimationCatalog.Map Map,
+        Ps2Skeleton Rig,
+        string RigName) : IDisposable
     {
-        public void Dispose() => Backend.FileSystem.Dispose();
+        public void Dispose()
+        {
+            Backend.FileSystem.Dispose();
+        }
     }
 
-    private sealed record PoseSources(SkaAnimation Animation, SkaBoneTrack World,
-        Ps2Skeleton? ParentRig, SkaAnimation? ParentAnimation);
+    private sealed record PoseSources(
+        SkaAnimation Animation,
+        SkaBoneTrack World,
+        Ps2Skeleton? ParentRig,
+        SkaAnimation? ParentAnimation);
 }

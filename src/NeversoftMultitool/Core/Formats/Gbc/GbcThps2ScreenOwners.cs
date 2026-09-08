@@ -4,11 +4,6 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 
 public sealed partial class GbcThps2ScreenCatalog
 {
-    private sealed record Operation(int Transfer, int? Command, int? Compression = null, int? CompressionCommand = null);
-    private sealed record OwnerBinding(int Map, int Root, int? Selector, int? MapCommand, int? TransferCommand,
-        int PaletteCommand, byte Addend, byte Destination, byte Mode, byte? AttributeOverride, string Layer,
-        int[] TransferCommands, Operation[] Operations, SourceEvidence[] Evidence);
-
     // These literal source paths were established by the native script and
     // selector consumers, not by finding images that happen to look plausible.
     // tools/research/gbc/thps2_screens.py retains the independent census/oracle.
@@ -48,13 +43,16 @@ public sealed partial class GbcThps2ScreenCatalog
             {
                 Selector = selector,
                 AttributeOverride = 4,
-                Operations = [new(rom[pair], null), new(rom[pair + 1], null)],
-                Evidence = [.. binding.Evidence,
+                Operations = [new Operation(rom[pair], null), new Operation(rom[pair + 1], null)],
+                Evidence =
+                [
+                    .. binding.Evidence,
                     Evidence(rom, 0x11C97, 0x1B, "selector-domain0..7"),
                     Evidence(rom, 0x11E93, 0x1D, "transfer-consumer"),
                     Evidence(rom, pair, 2, "correlated-transfer-pair"),
                     Evidence(rom, 0x11EC9, 14, "map-selector-plus33"),
-                    Evidence(rom, 0x11ED7, 28, "authored-attribute-override04")]
+                    Evidence(rom, 0x11ED7, 28, "authored-attribute-override04")
+                ]
             };
         }
 
@@ -91,13 +89,19 @@ public sealed partial class GbcThps2ScreenCatalog
             yield return binding with
             {
                 TransferCommand = 0x18553,
-                Operations = [binding.Operations[0], binding.Operations[1],
-                    new(20, 0x18559, 0, 0x18557), new(23, 0x18561, 3, 0x1855F)],
+                Operations =
+                [
+                    binding.Operations[0], binding.Operations[1],
+                    new Operation(20, 0x18559, 0, 0x18557), new Operation(23, 0x18561, 3, 0x1855F)
+                ],
                 Layer = "authored rectangle before selected portrait and widget overlays",
-                Evidence = [.. binding.Evidence,
+                Evidence =
+                [
+                    .. binding.Evidence,
                     Evidence(rom, 0x1853B, 0x29, "ordered-script-map-palette-raw-and-compressed-transfers"),
                     Evidence(rom, 0x08CC, 0x31, "zero-source-WRAM2-upload-consumer"),
-                    Evidence(rom, 0x3502, 0x4F, "compressed-selector-consumer")]
+                    Evidence(rom, 0x3502, 0x4F, "compressed-selector-consumer")
+                ]
             };
         }
 
@@ -111,11 +115,14 @@ public sealed partial class GbcThps2ScreenCatalog
                 Selector = selector,
                 Mode = 2,
                 Layer = "authored template before source-driven text/progress overlays",
-                Evidence = [.. binding.Evidence,
+                Evidence =
+                [
+                    .. binding.Evidence,
                     Evidence(rom, 0x18BE2, 13, "level-selector-values0..6"),
                     Evidence(rom, 0x18A9E, 14, "selected-level-id"),
                     Evidence(rom, 0x1B45D, 17, "map-selector-plus21"),
-                    Evidence(rom, 0x1B421, 18, "script-transfer-palette-map-order")]
+                    Evidence(rom, 0x1B421, 18, "script-transfer-palette-map-order")
+                ]
             };
         }
     }
@@ -134,6 +141,7 @@ public sealed partial class GbcThps2ScreenCatalog
             mode = rom[at + 4];
             evidence.Add(Evidence(rom, at, 5, "script-map-command"));
         }
+
         if (rom[paletteCommand] != 0x12 || rom[paletteCommand + 4] >= PaletteCount)
             throw new InvalidDataException("THPS2 script palette command has no ROM palette binding");
         evidence.Add(Evidence(rom, paletteCommand, 6, "script-palette-command"));
@@ -144,9 +152,11 @@ public sealed partial class GbcThps2ScreenCatalog
                 throw new InvalidDataException("THPS2 script transfer list differs from its source binding");
             var count = rom[command + 1];
             evidence.Add(Evidence(rom, command, count + 2, "script-transfer-command"));
-            for (var index = 0; index < count; index++) operations.Add(new(rom[command + 2 + index], command));
+            for (var index = 0; index < count; index++)
+                operations.Add(new Operation(rom[command + 2 + index], command));
         }
-        return new(map, root, null, mapCommand, transferCommands.Length == 0 ? null : transferCommands[^1],
+
+        return new OwnerBinding(map, root, null, mapCommand, transferCommands.Length == 0 ? null : transferCommands[^1],
             paletteCommand, addend, destination, mode, null, "authored rectangle before live scene overlays",
             transferCommands, operations.ToArray(), evidence.ToArray());
     }
@@ -179,6 +189,7 @@ public sealed partial class GbcThps2ScreenCatalog
                 throw new InvalidDataException("THPS2 literal script selection differs from its source binding");
             yield return Evidence(rom, selection, 6, "literal-script-selection");
         }
+
         yield return Evidence(rom, root, source.End - root, "complete-display-script");
         if (root == 0x20CD) yield return Evidence(rom, 0x213B, 0x14, "graphics-preserving-wait-callback");
         if (root == 0x11B4F) yield return Evidence(rom, 0x11C0D, 0x19, "graphics-preserving-wait-callback");
@@ -188,20 +199,25 @@ public sealed partial class GbcThps2ScreenCatalog
         Palette[] palettes, CompressedResource[] resources, Dictionary<int, byte[]> decoded)
     {
         var palette = palettes[rom[binding.PaletteCommand + 4]];
-        if (palette.RomOffset is not int paletteOffset) throw new InvalidDataException("THPS2 image palette is runtime memory");
+        if (palette.RomOffset is not int paletteOffset)
+            throw new InvalidDataException("THPS2 image palette is runtime memory");
         var vram = new byte[16384];
         var owners = new int[16384];
         Array.Fill(owners, -1);
         var uploads = new List<Upload>();
         foreach (var operation in binding.Operations)
         {
-            var compressed = operation.Compression is int selector ? resources.Single(resource => resource.Index == selector) : null;
+            var compressed = operation.Compression is int selector
+                ? resources.Single(resource => resource.Index == selector)
+                : null;
             var transfer = ReadTransfer(rom, operation.Transfer, compressed, decoded);
-            uploads.Add(new(uploads.Count, operation.Command, operation.CompressionCommand, transfer, compressed));
+            uploads.Add(
+                new Upload(uploads.Count, operation.Command, operation.CompressionCommand, transfer, compressed));
             var target = transfer.VramBank * 8192 + transfer.VramAddress - 0x8000;
             TransferBytes(rom, decoded, transfer).CopyTo(vram.AsSpan(target));
             owners.AsSpan(target, transfer.Bytes).Fill(transfer.Index);
         }
+
         using var content = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         content.AppendData(rom.AsSpan(paletteOffset, 64));
         var referenced = new SortedSet<int>();
@@ -211,18 +227,26 @@ public sealed partial class GbcThps2ScreenCatalog
             var address = ((attributes[index] >> 3) & 1) * 8192 + 4096 + tile * 16;
             var owner = owners[address];
             if (owner < 0 || owners.AsSpan(address, 16).ContainsAnyExcept(owner))
-                throw new InvalidDataException("THPS2 image references a tile without one complete source upload owner");
+                throw new InvalidDataException(
+                    "THPS2 image references a tile without one complete source upload owner");
             referenced.Add(owner);
             content.AppendData(vram.AsSpan(address, 16));
         }
-        return new(binding.Selector.HasValue ? "native-selector" : binding.MapCommand.HasValue ? "display-script" : "native-template",
-            binding.Root, binding.Selector, Array.AsReadOnly(binding.TransferCommands), Array.AsReadOnly(binding.Evidence),
-            uploads.AsReadOnly(), Array.AsReadOnly(referenced.ToArray()), palette, Convert.ToHexStringLower(content.GetHashAndReset()));
+
+        return new SelectorContext(
+            binding.Selector.HasValue ? "native-selector" :
+            binding.MapCommand.HasValue ? "display-script" : "native-template",
+            binding.Root, binding.Selector, Array.AsReadOnly(binding.TransferCommands),
+            Array.AsReadOnly(binding.Evidence),
+            uploads.AsReadOnly(), Array.AsReadOnly(referenced.ToArray()), palette,
+            Convert.ToHexStringLower(content.GetHashAndReset()));
     }
 
-    private static Transfer ReadTransfer(byte[] rom, int index, CompressedResource? compressed, Dictionary<int, byte[]> decoded)
+    private static Transfer ReadTransfer(byte[] rom, int index, CompressedResource? compressed,
+        Dictionary<int, byte[]> decoded)
     {
-        if (index is < 0 or >= TransferCount) throw new InvalidDataException("THPS2 transfer selector exceeds source table");
+        if (index is < 0 or >= TransferCount)
+            throw new InvalidDataException("THPS2 transfer selector exceeds source table");
         var offset = TransferTable + index * 6;
         var source = rom.AsSpan(offset, 6);
         var size = source[0] * 16;
@@ -244,9 +268,35 @@ public sealed partial class GbcThps2ScreenCatalog
                 throw new InvalidDataException("THPS2 WRAM upload lacks its complete source-bound decoder output");
             hash = Hash(decoded[compressed.Index].AsSpan(0, size));
         }
-        return new(index, offset, Convert.ToHexStringLower(source), bank, address, start, size,
+
+        return new Transfer(index, offset, Convert.ToHexStringLower(source), bank, address, start, size,
             source[1] >> 7, destination, compressed is null ? "rom" : "decoded-WRAM2-D000", compressed?.Index, hash);
     }
+
     private static SourceEvidence Evidence(byte[] rom, int offset, int size, string role)
-        => new(role, offset, Convert.ToHexStringLower(rom.AsSpan(offset, size)));
+    {
+        return new SourceEvidence(role, offset, Convert.ToHexStringLower(rom.AsSpan(offset, size)));
+    }
+
+    private sealed record Operation(
+        int Transfer,
+        int? Command,
+        int? Compression = null,
+        int? CompressionCommand = null);
+
+    private sealed record OwnerBinding(
+        int Map,
+        int Root,
+        int? Selector,
+        int? MapCommand,
+        int? TransferCommand,
+        int PaletteCommand,
+        byte Addend,
+        byte Destination,
+        byte Mode,
+        byte? AttributeOverride,
+        string Layer,
+        int[] TransferCommands,
+        Operation[] Operations,
+        SourceEvidence[] Evidence);
 }

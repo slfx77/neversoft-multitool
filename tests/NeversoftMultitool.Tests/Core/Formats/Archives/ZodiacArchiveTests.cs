@@ -193,6 +193,7 @@ public class ZodiacArchiveTests
             writer.Write((uint)entry.Data.Length);
             offset += entry.Data.Length;
         }
+
         foreach (var entry in entries)
             writer.Write(entry.Data);
         return stream.ToArray();
@@ -202,7 +203,13 @@ public class ZodiacArchiveTests
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-zodiac-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        try { action(root); }
-        finally { Directory.Delete(root, true); }
+        try
+        {
+            action(root);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 }

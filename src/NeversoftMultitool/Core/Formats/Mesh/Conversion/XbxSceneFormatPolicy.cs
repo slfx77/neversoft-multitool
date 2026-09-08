@@ -1,0 +1,20 @@
+namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
+
+/// <summary>
+///     Display-format projection shared by the WinUI row and its conversion
+///     route. Keeping the complete platform set in Core makes a scanner label
+///     incapable of silently falling through to the DDM parser.
+/// </summary>
+internal static class XbxSceneFormatPolicy
+{
+    public static bool IsSceneFormat(string? format)
+    {
+        return format?.StartsWith("Xbox (", StringComparison.Ordinal) == true
+               || format?.StartsWith("Xbox 360 (", StringComparison.Ordinal) == true
+               || format?.StartsWith("PS3 (", StringComparison.Ordinal) == true
+               || format?.StartsWith("PC (", StringComparison.Ordinal) == true
+               || format?.StartsWith("GameCube (", StringComparison.Ordinal) == true
+               || format?.StartsWith("PSP (", StringComparison.Ordinal) == true
+               || format?.StartsWith("PSP Level (", StringComparison.Ordinal) == true;
+    }
+}

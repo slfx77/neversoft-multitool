@@ -25,8 +25,10 @@ public sealed class GbaDhjCourseTests(TestPaths paths)
         Assert.Equal(11, courses.Count);
         Assert.Equal(Enumerable.Range(0, 11), courses.Select(static course => course.Index));
         Assert.Equal(
-            [0x998BA4, 0xA10224, 0xA95EC4, 0xB040D8, 0xB7C518, 0xBE183C,
-                0xC5A838, 0xCF27F8, 0xD517B8, 0xDE523C, 0xE2BAF8],
+            [
+                0x998BA4, 0xA10224, 0xA95EC4, 0xB040D8, 0xB7C518, 0xBE183C,
+                0xC5A838, 0xCF27F8, 0xD517B8, 0xDE523C, 0xE2BAF8
+            ],
             courses.Select(static course => course.HeaderOffset));
         Assert.Equal(
             [510, 702, 470, 440, 530, 495, 634, 440, 640, 630, 629],
@@ -59,7 +61,7 @@ public sealed class GbaDhjCourseTests(TestPaths paths)
             Assert.Equal(course.ChunkCount + 1, course.ChunkRecordCount);
             Assert.Equal(course.HeaderOffset,
                 course.TextureOffset + GbaDhjCourse.TextureHeaderSize
-                + course.TexturePageCount * GbaDhjCourse.TexturePageSize);
+                                     + course.TexturePageCount * GbaDhjCourse.TexturePageSize);
             Assert.Equal(course.LeftEdgeOffset,
                 course.ObjectDataOffset + course.ObjectCount * GbaDhjCourse.ObjectRecordSize);
             Assert.Equal(course.RightEdgeOffset,

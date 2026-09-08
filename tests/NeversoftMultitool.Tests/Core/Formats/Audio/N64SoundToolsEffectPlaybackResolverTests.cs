@@ -12,11 +12,11 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
     [Fact]
     public void Resolve_SignedPtrDetuneInitialNotePitchAndLoop_AreExact()
     {
-        var (pointerData, _) = N64SoundToolsBankTests.BuildPair(pointerTail: 0, waveTail: 0);
+        var (pointerData, _) = N64SoundToolsBankTests.BuildPair(0, 0);
         var pointer = N64SoundToolsBank.ParsePointer(pointerData);
         var fx = N64SoundToolsFxBank.Parse(
             N64SoundToolsFxBankTests.BuildFxData(
-                [BuildEvent(localWave: 0, note: 0x30), BuildEvent(localWave: 1, note: 0x30)],
+                [BuildEvent(0, 0x30), BuildEvent(1, 0x30)],
                 [0, 1, 2]),
             pointer);
 
@@ -56,14 +56,14 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
     [Fact]
     public void Resolve_UnprovenEventsFailClosedAndRuntimePitchLimitIsExplicit()
     {
-        var (pointerData, _) = N64SoundToolsBankTests.BuildPair(pointerTail: 0, waveTail: 0);
+        var (pointerData, _) = N64SoundToolsBankTests.BuildPair(0, 0);
         var pointer = N64SoundToolsBank.ParsePointer(pointerData);
 
-        var rest = BuildEvent(localWave: 0, note: 0x60);
-        var noStop = BuildEvent(localWave: 1, note: 0x30);
+        var rest = BuildEvent(0, 0x60);
+        var noStop = BuildEvent(1, 0x30);
         noStop[^1] = 0xE2;
-        var tooHigh = BuildEvent(localWave: 0, note: 0x7F);
-        var finiteLoop = BuildEvent(localWave: 2, note: 0x2C);
+        var tooHigh = BuildEvent(0, 0x7F);
+        var finiteLoop = BuildEvent(2, 0x2C);
         var fx = N64SoundToolsFxBank.Parse(
             N64SoundToolsFxBankTests.BuildFxData(
                 [rest, noStop, tooHigh, finiteLoop], [0, 1, 2]),
@@ -227,6 +227,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                     Assert.All(cues, static cue =>
                         Assert.Equal(0u, cue.AliasRaw & 0xFFFF0000u));
                 }
+
                 if (expected.Rom == "Tony Hawk's Pro Skater 2 (USA).z64")
                     AssertThps2RuntimeCueRules(map, cueBanks);
                 else if (expected.Rom == "Tony Hawk's Pro Skater 3 (USA).z64")
@@ -323,7 +324,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
             cueParser.Sha256);
         var ownerDescriptor = Assert.Single(map.PinnedEvidenceRanges,
             static evidence => evidence.Purpose ==
-                "level descriptor selector table used by runtime state branches");
+                               "level descriptor selector table used by runtime state branches");
         Assert.Equal(N64CompiledSfxAliasMapResolver.DataEvidenceKind, ownerDescriptor.Kind);
         Assert.Equal(0xC6550, ownerDescriptor.Offset);
         Assert.Equal(0xA0, ownerDescriptor.Length);
@@ -367,7 +368,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
             static branch => branch.CompiledTargetRaw == null);
         Assert.Equal(0x0023u, map.StaticTableRaw[0xF4]);
         Assert.All(NoTargetAliases,
-            alias => Assert.Equal((uint)ushort.MaxValue, map.StaticTableRaw[alias]));
+            alias => Assert.Equal(ushort.MaxValue, map.StaticTableRaw[alias]));
     }
 
     private static void AssertThps3NoTargetCells(
@@ -393,7 +394,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                 [0x8071] = 0x0038,
                 [0x80B7] = 0x0000
             },
-            expectedCueCount: 32,
+            32,
             0x126C4,
             0x74,
             "7517D64E80D528F2C53D3D1731DF19E95FEA7CE36BCC8C7E7D28660E8C3837E9",
@@ -409,7 +410,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
         Assert.Empty(map.DynamicOverrideRules);
         Assert.Empty(map.ContextualResolutions);
         Assert.All(NoTargetAliases,
-            alias => Assert.Equal((uint)ushort.MaxValue, map.StaticTableRaw[alias]));
+            alias => Assert.Equal(ushort.MaxValue, map.StaticTableRaw[alias]));
     }
 
     private static void AssertTargetStateRules(
@@ -470,7 +471,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
             .Where(static resolution =>
                 resolution.Status == N64CompiledSfxAliasMapResolver.DynamicOverrideStatus &&
                 resolution.ResolutionBasis ==
-                    N64CompiledSfxAliasMapResolver.ExecutableTargetStateBranchBasis &&
+                N64CompiledSfxAliasMapResolver.ExecutableTargetStateBranchBasis &&
                 resolution.CompiledTargetRaw.HasValue &&
                 (resolution.CompiledTargetRaw.Value & 0x8000) != 0)
             .ToArray();
@@ -516,18 +517,22 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
             Histogram(mapped.Select(raw => $"{map.DecodeRoutingFlags(raw)!.Value:X8}")));
     }
 
-    private static byte[] BuildEvent(byte localWave, byte note) =>
-    [
-        0x81, localWave,
-        0x84, 1, 0x7F, 1, 0x7F, 1, 0x7F, 0x10,
-        0x9C, 0x7F,
-        0xA6, 0x7F,
-        note, 1,
-        0x80
-    ];
+    private static byte[] BuildEvent(byte localWave, byte note)
+    {
+        return
+        [
+            0x81, localWave,
+            0x84, 1, 0x7F, 1, 0x7F, 1, 0x7F, 0x10,
+            0x9C, 0x7F,
+            0xA6, 0x7F,
+            note, 1,
+            0x80
+        ];
+    }
 
-    private static string Histogram<T>(IEnumerable<T> values) where T : notnull =>
-        string.Join(",", values
+    private static string Histogram<T>(IEnumerable<T> values) where T : notnull
+    {
+        return string.Join(",", values
             .GroupBy(static value => value)
             .OrderBy(static group => group.Key)
             .Select(static group => string.Format(
@@ -535,6 +540,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                 "{0}:{1}",
                 group.Key,
                 group.Count())));
+    }
 
     private sealed record CorpusExpected(
         string Build,

@@ -106,7 +106,11 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         var entries = N64RomArchive.GetFileList(romPath!);
         Assert.Equal(3_995, entries.Count);
 
-        int CountUnder(string dir) => entries.Count(entry => entry.Name.StartsWith(dir + "/", StringComparison.Ordinal));
+        int CountUnder(string dir)
+        {
+            return entries.Count(entry => entry.Name.StartsWith(dir + "/", StringComparison.Ordinal));
+        }
+
         Assert.Equal(564, CountUnder("models")); // 141 bundles x 4 slots
         Assert.Equal(14, CountUnder("triggers"));
         Assert.Equal(2_905, CountUnder("textures"));
@@ -122,7 +126,7 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         Assert.Single(entries, static entry =>
             entry.Name.EndsWith(".bfx.n64", StringComparison.Ordinal));
         Assert.Equal(163, CountUnder("group2")); // N64-native render bank (decodes since 2026-08-06)
-        Assert.Equal(8, CountUnder("audio"));    // raw wavetable + instrument banks
+        Assert.Equal(8, CountUnder("audio")); // raw wavetable + instrument banks
         Assert.Contains(entries, static entry => entry.Name == "audio/000.wbk.n64");
         Assert.Equal(7, entries.Count(static entry =>
             entry.Name.StartsWith("audio/", StringComparison.Ordinal)
@@ -215,7 +219,7 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         }
         finally
         {
-            Directory.Delete(outputDir, recursive: true);
+            Directory.Delete(outputDir, true);
         }
     }
 

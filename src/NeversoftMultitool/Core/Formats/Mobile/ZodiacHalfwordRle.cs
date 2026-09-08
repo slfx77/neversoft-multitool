@@ -41,8 +41,10 @@ public static class ZodiacHalfwordRle
                 source.Slice(read, bytes).CopyTo(output.AsSpan(written));
                 written += bytes;
             }
+
             read += needed;
         }
+
         // Texture-bank resources are word-aligned; real alignment bytes are not
         // necessarily zero and are deliberately not interpreted as opcodes.
         if (((read + 3L) & ~3L) != source.Length)

@@ -1,7 +1,7 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Numerics;
 using System.Text.Json;
-using System.Diagnostics;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Rendering;
 using SharpGLTF.Schema2;
@@ -10,6 +10,38 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class SkeletonRootTransformTests
 {
+    private const string InspectPlacedSkeletonsScript = """
+                                                        import bpy, json, sys
+
+                                                        argv = sys.argv[sys.argv.index("--") + 1:]
+                                                        blend_path, report_path = argv[0], argv[1]
+                                                        bpy.ops.wm.open_mainfile(filepath=blend_path)
+                                                        scene = bpy.context.scene
+                                                        scene.frame_set(0)
+                                                        bpy.context.view_layer.update()
+                                                        depsgraph = bpy.context.evaluated_depsgraph_get()
+                                                        report = {}
+
+                                                        for obj in scene.objects:
+                                                            if obj.type != "MESH" or obj.name not in ("first_node", "second_node"):
+                                                                continue
+                                                            evaluated = obj.evaluated_get(depsgraph)
+                                                            mesh = evaluated.to_mesh()
+                                                            world = evaluated.matrix_world
+                                                            points = [world @ vertex.co for vertex in mesh.vertices]
+                                                            centroid = sum(points, points[0] * 0.0) / len(points)
+                                                            parent = obj.parent
+                                                            report[obj.name] = {
+                                                                "centroid": list(centroid),
+                                                                "meshWorld": [value for row in obj.matrix_world for value in row],
+                                                                "armatureWorld": [value for row in parent.matrix_world for value in row],
+                                                            }
+                                                            evaluated.to_mesh_clear()
+
+                                                        with open(report_path, "w", encoding="utf-8") as handle:
+                                                            json.dump(report, handle)
+                                                        """;
+
     private static readonly Matrix4x4 FirstRootTransform =
         Matrix4x4.CreateRotationY(0.45f)
         * Matrix4x4.CreateTranslation(12f, -3f, 5f);
@@ -280,12 +312,14 @@ public sealed class SkeletonRootTransformTests
         Assert.InRange(distance, 0f, 1e-6f);
     }
 
-    private static float QuaternionDistance(Quaternion left, Quaternion right) =>
-        MathF.Sqrt(
+    private static float QuaternionDistance(Quaternion left, Quaternion right)
+    {
+        return MathF.Sqrt(
             MathF.Pow(left.X - right.X, 2)
             + MathF.Pow(left.Y - right.Y, 2)
             + MathF.Pow(left.Z - right.Z, 2)
             + MathF.Pow(left.W - right.W, 2));
+    }
 
     private static void AssertMatrixClose(Matrix4x4 expected, Matrix4x4 actual)
     {
@@ -295,16 +329,21 @@ public sealed class SkeletonRootTransformTests
             Assert.Equal(expectedValues[i], actualValues[i], 5);
     }
 
-    private static float[] MatrixValues(Matrix4x4 matrix) =>
-    [
-        matrix.M11, matrix.M12, matrix.M13, matrix.M14,
-        matrix.M21, matrix.M22, matrix.M23, matrix.M24,
-        matrix.M31, matrix.M32, matrix.M33, matrix.M34,
-        matrix.M41, matrix.M42, matrix.M43, matrix.M44
-    ];
+    private static float[] MatrixValues(Matrix4x4 matrix)
+    {
+        return
+        [
+            matrix.M11, matrix.M12, matrix.M13, matrix.M14,
+            matrix.M21, matrix.M22, matrix.M23, matrix.M24,
+            matrix.M31, matrix.M32, matrix.M33, matrix.M34,
+            matrix.M41, matrix.M42, matrix.M43, matrix.M44
+        ];
+    }
 
-    private static Vector3 ToBlenderWorld(Vector3 source) =>
-        new(source.X, -source.Z, source.Y);
+    private static Vector3 ToBlenderWorld(Vector3 source)
+    {
+        return new Vector3(source.X, -source.Z, source.Y);
+    }
 
     private static void AssertVectorClose(
         Vector3 expected,
@@ -358,8 +397,10 @@ public sealed class SkeletonRootTransformTests
             StringComparer.Ordinal);
     }
 
-    private static Vector3 ReadVector(JsonElement values) =>
-        new(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle());
+    private static Vector3 ReadVector(JsonElement values)
+    {
+        return new Vector3(values[0].GetSingle(), values[1].GetSingle(), values[2].GetSingle());
+    }
 
     private static Matrix4x4 ReadBlenderMatrix(JsonElement values)
     {
@@ -376,38 +417,6 @@ public sealed class SkeletonRootTransformTests
         Vector3 Centroid,
         Matrix4x4 MeshWorld,
         Matrix4x4 ArmatureWorld);
-
-    private const string InspectPlacedSkeletonsScript = """
-import bpy, json, sys
-
-argv = sys.argv[sys.argv.index("--") + 1:]
-blend_path, report_path = argv[0], argv[1]
-bpy.ops.wm.open_mainfile(filepath=blend_path)
-scene = bpy.context.scene
-scene.frame_set(0)
-bpy.context.view_layer.update()
-depsgraph = bpy.context.evaluated_depsgraph_get()
-report = {}
-
-for obj in scene.objects:
-    if obj.type != "MESH" or obj.name not in ("first_node", "second_node"):
-        continue
-    evaluated = obj.evaluated_get(depsgraph)
-    mesh = evaluated.to_mesh()
-    world = evaluated.matrix_world
-    points = [world @ vertex.co for vertex in mesh.vertices]
-    centroid = sum(points, points[0] * 0.0) / len(points)
-    parent = obj.parent
-    report[obj.name] = {
-        "centroid": list(centroid),
-        "meshWorld": [value for row in obj.matrix_world for value in row],
-        "armatureWorld": [value for row in parent.matrix_world for value in row],
-    }
-    evaluated.to_mesh_clear()
-
-with open(report_path, "w", encoding="utf-8") as handle:
-    json.dump(report, handle)
-""";
 
     private sealed class TempDirectory : IDisposable
     {

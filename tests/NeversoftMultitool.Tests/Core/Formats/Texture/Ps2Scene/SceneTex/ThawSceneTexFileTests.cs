@@ -64,7 +64,7 @@ public sealed class ThawSceneTexFileTests(TestPaths paths)
     [Fact]
     public void Parse_FewerMetadataEntriesThanDeclared_Fails()
     {
-        var data = CreateSingleTextureFile(declaredTextureCount: 2);
+        var data = CreateSingleTextureFile(2);
 
         var result = ThawSceneTexFile.Parse(data);
 
@@ -78,7 +78,7 @@ public sealed class ThawSceneTexFileTests(TestPaths paths)
     [Fact]
     public void Parse_MetadataEntryCountMatchesHeader_DecodesTexture()
     {
-        var data = CreateSingleTextureFile(declaredTextureCount: 1);
+        var data = CreateSingleTextureFile(1);
 
         var result = ThawSceneTexFile.Parse(data);
 

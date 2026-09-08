@@ -7,9 +7,9 @@ using NeversoftMultitool.Core.Formats.Mesh.Psp;
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-/// Real source-to-viewer metadata witnesses. Portable BLEND must retain, not
-/// pretend to execute, the separate PSP test consumed by the browser/Blender.
-/// Pixel coverage and floating-point boundaries are tested by the consumers.
+///     Real source-to-viewer metadata witnesses. Portable BLEND must retain, not
+///     pretend to execute, the separate PSP test consumed by the browser/Blender.
+///     Pixel coverage and floating-point boundaries are tested by the consumers.
 /// </summary>
 public sealed class PspGeAlphaProjectionContractTests(TestPaths paths)
 {
@@ -76,6 +76,7 @@ public sealed class PspGeAlphaProjectionContractTests(TestPaths paths)
                 Assert.False(state.GetProperty("alphaTestUnapplied").GetBoolean());
                 continue;
             }
+
             tested++;
             Assert.Equal("BLEND", material.GetProperty("alphaMode").GetString());
             Assert.False(material.TryGetProperty("alphaCutoff", out _));
@@ -86,10 +87,14 @@ public sealed class PspGeAlphaProjectionContractTests(TestPaths paths)
             Assert.False(extras.TryGetProperty("neversoftPspGeAlphaTestProjection", out _));
             Assert.True(extras.TryGetProperty(PspGeMipChainExport.MaterialKey, out _));
         }
+
         Assert.True(tested > 0);
     }
 
-    private static bool IsCombined(PspGeMaterialInfo state) => state is
-        { AlphaBlendEnable: 1, Blend: 0x32, AlphaTestEnable: 1, AlphaTest: { } test }
-        && (test & 7) == 7 && ((test >> 16) & 255) == 255;
+    private static bool IsCombined(PspGeMaterialInfo state)
+    {
+        return state is
+                   { AlphaBlendEnable: 1, Blend: 0x32, AlphaTestEnable: 1, AlphaTest: { } test }
+               && (test & 7) == 7 && ((test >> 16) & 255) == 255;
+    }
 }

@@ -19,8 +19,54 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
         PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, TMaterial, VertexJoints4>,
         List<(int A, int B, int C)>> _skinnedTriangles = [];
 
+    IReadOnlyCollection<IPrimitiveReader<MaterialBuilder>> IMeshBuilder<MaterialBuilder>.Primitives =>
+        ReadPrimitives().ToArray();
+
+    bool IMeshBuilder<MaterialBuilder>.IsEmpty => !ReadPrimitives().Any();
+
+    // This is an export-only view. Callers must append complete skinned triangles,
+    // not mutate the underlying point topology through the general builder API.
+    IPrimitiveBuilder IMeshBuilder<MaterialBuilder>.UsePrimitive(MaterialBuilder material, int primitiveVertexCount)
+    {
+        throw new NotSupportedException("Use AddSkinnedTriangle to preserve skin-aware triangle topology.");
+    }
+
+    IMorphTargetBuilder IMeshBuilder<MaterialBuilder>.UseMorphTarget(int index)
+    {
+        throw new NotSupportedException("This skinned export adapter does not support morph targets.");
+    }
+
+    IMeshBuilder<MaterialBuilder> IMeshBuilder<MaterialBuilder>.Clone(
+        Func<MaterialBuilder, MaterialBuilder> materialCloneCallback)
+    {
+        var clone = new GltfSkinnedMeshBuilder<TMaterial>(Name) { Extras = Extras?.DeepClone() };
+        // These are already-preprocessed vertices. Do not normalize or quantize them again.
+        clone.VertexPreprocessor = null;
+        foreach (var source in ReadPrimitives())
+        {
+            var material = materialCloneCallback is null ? source.Material : materialCloneCallback(source.Material);
+            if (material is null)
+                continue;
+
+            var target = clone.UsePrimitive(material);
+            foreach (var (a, b, c) in source.Triangles)
+            {
+                clone.AddSkinnedTriangle(target,
+                    (VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4>)source.Vertices[a],
+                    (VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4>)source.Vertices[b],
+                    (VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4>)source.Vertices[c]);
+            }
+        }
+
+        clone.VertexPreprocessor = VertexPreprocessor;
+        return clone;
+    }
+
     internal PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, TMaterial, VertexJoints4> UsePrimitive(
-        MaterialBuilder material) => base.UsePrimitive(material, 1);
+        MaterialBuilder material)
+    {
+        return base.UsePrimitive(material, 1);
+    }
 
     internal bool AddSkinnedTriangle(
         PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, TMaterial, VertexJoints4> primitive,
@@ -74,21 +120,10 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
 
     private static bool CanSeparate(
         VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4> a,
-        VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4> b) =>
-        a.Geometry.Position != b.Geometry.Position || !a.Skinning.Equals(b.Skinning);
-
-    IReadOnlyCollection<IPrimitiveReader<MaterialBuilder>> IMeshBuilder<MaterialBuilder>.Primitives =>
-        ReadPrimitives().ToArray();
-
-    bool IMeshBuilder<MaterialBuilder>.IsEmpty => !ReadPrimitives().Any();
-
-    // This is an export-only view. Callers must append complete skinned triangles,
-    // not mutate the underlying point topology through the general builder API.
-    IPrimitiveBuilder IMeshBuilder<MaterialBuilder>.UsePrimitive(MaterialBuilder material, int primitiveVertexCount) =>
-        throw new NotSupportedException("Use AddSkinnedTriangle to preserve skin-aware triangle topology.");
-
-    IMorphTargetBuilder IMeshBuilder<MaterialBuilder>.UseMorphTarget(int index) =>
-        throw new NotSupportedException("This skinned export adapter does not support morph targets.");
+        VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4> b)
+    {
+        return a.Geometry.Position != b.Geometry.Position || !a.Skinning.Equals(b.Skinning);
+    }
 
     private IEnumerable<IPrimitiveReader<MaterialBuilder>> ReadPrimitives()
     {
@@ -97,32 +132,6 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
             if (_skinnedTriangles.TryGetValue(primitive, out var triangles))
                 yield return new SkinnedTriangleReader(primitive, triangles);
         }
-    }
-
-    IMeshBuilder<MaterialBuilder> IMeshBuilder<MaterialBuilder>.Clone(
-        Func<MaterialBuilder, MaterialBuilder> materialCloneCallback)
-    {
-        var clone = new GltfSkinnedMeshBuilder<TMaterial>(Name) { Extras = Extras?.DeepClone() };
-        // These are already-preprocessed vertices. Do not normalize or quantize them again.
-        clone.VertexPreprocessor = null;
-        foreach (var source in ReadPrimitives())
-        {
-            var material = materialCloneCallback is null ? source.Material : materialCloneCallback(source.Material);
-            if (material is null)
-                continue;
-
-            var target = clone.UsePrimitive(material);
-            foreach (var (a, b, c) in source.Triangles)
-            {
-                clone.AddSkinnedTriangle(target,
-                    (VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4>)source.Vertices[a],
-                    (VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4>)source.Vertices[b],
-                    (VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4>)source.Vertices[c]);
-            }
-        }
-
-        clone.VertexPreprocessor = VertexPreprocessor;
-        return clone;
     }
 
     private sealed class SkinnedTriangleReader(
@@ -137,6 +146,7 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
         public IReadOnlyList<int> Points => [];
         public IReadOnlyList<(int A, int B)> Lines => [];
         public IReadOnlyList<(int A, int B, int C)> Triangles => triangles;
+
         public IReadOnlyList<(int A, int B, int C, int? D)> Surfaces =>
             triangles.Select(static triangle => (triangle.A, triangle.B, triangle.C, (int?)null)).ToArray();
 

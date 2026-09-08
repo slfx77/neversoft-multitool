@@ -86,7 +86,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
     {
         using var scratch = new WiiDspSafetyDirectory();
         var valid = WiiDspStreamingFixture.BuildTransitions(out _);
-        byte[] encoded = variant switch
+        var encoded = variant switch
         {
             0 => Array.Empty<byte>(),
             1 => valid[..^1],
@@ -205,8 +205,12 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var linkPath = Path.Combine(scratch.Path, "source-alias");
         try
         {
-            try { Directory.CreateSymbolicLink(linkPath, sourceDirectory); }
-            catch (Exception error) when (error is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
+            try
+            {
+                Directory.CreateSymbolicLink(linkPath, sourceDirectory);
+            }
+            catch (Exception error) when (error is UnauthorizedAccessException or IOException
+                                              or PlatformNotSupportedException)
             {
                 Assert.Skip("Directory symbolic links are unavailable to this test process: " + error.Message);
             }
@@ -273,7 +277,8 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var result = WiiDspAudio.ConvertToWav(new ArchiveAssetSource(backend, entry), "sound", scratch.Path);
 
         Assert.True(result.Success, result.ErrorMessage);
-        Assert.Equal(WiiDspStreamingFixture.ExpectedWave(expected), File.ReadAllBytes(Path.Combine(scratch.Path, "sound.wav")));
+        Assert.Equal(WiiDspStreamingFixture.ExpectedWave(expected),
+            File.ReadAllBytes(Path.Combine(scratch.Path, "sound.wav")));
         Assert.Equal(package, File.ReadAllBytes(carrier));
         Assert.Equal(2, Directory.GetFiles(scratch.Path).Length);
         AssertNoTemporaryFiles(scratch.Path);
@@ -347,13 +352,19 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         {
             using var input = new WiiDspObservedInput(encoded);
             using var file = new FileStream(stage, FileMode.CreateNew, FileAccess.Write);
-            using var observed = new WiiDspObservedOutput(file, afterPcmWrite: () =>
+            using var observed = new WiiDspObservedOutput(file, () =>
             {
                 if (variant is 1 or 2 or 4) cancellation.Cancel();
                 if (variant is 3 or 4) throw new IOException("synthetic staged write failure");
             });
-            try { WiiDspAudio.WriteWave(observed, input, cancellation.Token); }
-            finally { stagedPcmBytes = Math.Max(0, observed.BytesWritten - 44); }
+            try
+            {
+                WiiDspAudio.WriteWave(observed, input, cancellation.Token);
+            }
+            finally
+            {
+                stagedPcmBytes = Math.Max(0, observed.BytesWritten - 44);
+            }
         }, cancellation.Token));
 
         Assert.NotNull(error);
@@ -405,7 +416,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
 
         var allocation = GC.GetAllocatedBytesForCurrentThread() - allocationStart;
         outputLog.WriteLine($"DSP physical conversion: samples={sampleCount}, allocatedBytes={allocation}, " +
-            $"encodedBytes={encoded.Length}, expectedWavBytes={44L + sampleCount * 2L}");
+                            $"encodedBytes={encoded.Length}, expectedWavBytes={44L + sampleCount * 2L}");
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(1, result.SamplesWritten);
         Assert.InRange(allocation, 0, 2_000_000);
@@ -415,12 +426,15 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
     }
 
     private static AudioConvertResult Convert(int overload, byte[] bytes, string path, string stem,
-        string directory, CancellationToken cancellationToken = default) => overload switch
+        string directory, CancellationToken cancellationToken = default)
     {
-        0 => WiiDspAudio.ConvertToWav(bytes, stem, directory, cancellationToken),
-        1 => WiiDspAudio.ConvertToWav(path, stem, directory, cancellationToken),
-        _ => WiiDspAudio.ConvertToWav(new FileSystemAssetSource(path), stem, directory, cancellationToken)
-    };
+        return overload switch
+        {
+            0 => WiiDspAudio.ConvertToWav(bytes, stem, directory, cancellationToken),
+            1 => WiiDspAudio.ConvertToWav(path, stem, directory, cancellationToken),
+            _ => WiiDspAudio.ConvertToWav(new FileSystemAssetSource(path), stem, directory, cancellationToken)
+        };
+    }
 
     private static void AssertFailure(AudioConvertResult result)
     {
@@ -437,22 +451,39 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         return output;
     }
 
-    private static void AssertNoTemporaryFiles(string directory) =>
+    private static void AssertNoTemporaryFiles(string directory)
+    {
         Assert.Empty(Directory.GetFiles(directory, "*.tmp", SearchOption.AllDirectories));
+    }
 
     private sealed class WiiDspObservedSource(byte[] bytes, Action? afterRead = null) : AssetSource
     {
         public int Reads { get; private set; }
         public override string DisplayName => "synthetic.jar::audio/source";
         public override string EntryName => "source";
-        public override byte[] ReadBytes() { Reads++; afterRead?.Invoke(); return bytes; }
-        public override bool CompanionExists(string nameWithExtension) =>
+
+        public override byte[] ReadBytes()
+        {
+            Reads++;
+            afterRead?.Invoke();
+            return bytes;
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
             throw new InvalidOperationException("DSP conversion requires no companion lookup");
-        public override byte[]? TryReadCompanion(string nameWithExtension) =>
+        }
+
+        public override byte[]? TryReadCompanion(string nameWithExtension)
+        {
             throw new InvalidOperationException("DSP conversion requires no companion lookup");
+        }
+
         public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
-            IReadOnlyList<string>? subdirs = null) =>
+            IReadOnlyList<string>? subdirs = null)
+        {
             throw new InvalidOperationException("DSP conversion requires no companion lookup");
+        }
     }
 }
 
@@ -460,7 +491,6 @@ internal sealed class WiiDspSafetyDirectory : IDisposable
 {
     private const string Prefix = "wii-dsp-streaming-safety-";
     private readonly string _outputRoot;
-    public string Path { get; }
 
     public WiiDspSafetyDirectory()
     {
@@ -472,7 +502,18 @@ internal sealed class WiiDspSafetyDirectory : IDisposable
             Directory.CreateDirectory(Path);
             return;
         }
+
         throw new DirectoryNotFoundException("Could not locate repository TestOutput.");
+    }
+
+    public string Path { get; }
+
+    public void Dispose()
+    {
+        var target = System.IO.Path.GetFullPath(Path);
+        Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
+        Assert.StartsWith(Prefix, System.IO.Path.GetFileName(target));
+        if (Directory.Exists(target)) Directory.Delete(target, true);
     }
 
     public string Write(string name, byte[] bytes)
@@ -481,13 +522,5 @@ internal sealed class WiiDspSafetyDirectory : IDisposable
         Assert.Equal(Path, System.IO.Path.GetDirectoryName(target));
         File.WriteAllBytes(target, bytes);
         return target;
-    }
-
-    public void Dispose()
-    {
-        var target = System.IO.Path.GetFullPath(Path);
-        Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
-        Assert.StartsWith(Prefix, System.IO.Path.GetFileName(target));
-        if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
     }
 }

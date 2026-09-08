@@ -8,35 +8,35 @@ namespace NeversoftMultitool.Core.Formats.Audio.Gba;
 ///     raw PCM wave set (<see cref="GbaGaxAudio" />). The three layouts used by the
 ///     Tony Hawk GBA line are supported: the compact GAX 1.x header, GAX 2.x's
 ///     handler graph, and GAX 3.x's 32-pointer channel table.
-///
-///     <para><b>Locating songs.</b> Headers are found structurally, never by a
-///     game-specific address. GAX 1.x references the shared null-led sample table;
-///     GAX 2.x is validated through its adjacent info handler and top-level handler
-///     graph; GAX 3.x requires all active channel pointers and all 32 inactive slots
-///     to agree with the declared channel count.</para>
-///
-///     <para><b>Order lists.</b> Each channel owns
-///     <c>orderLength</c> 4-byte entries <c>{u16 patternOffset, s8 transpose, u8}</c>;
-///     GAX 1.x stores the lists immediately before the header, GAX 2.x reaches them
-///     through per-channel sound handlers, and GAX 3.x stores their addresses in the
-///     header. The pattern entry and sequence grammar itself stays compatible.</para>
-///
-///     <para><b>Pattern grammar</b> (from the ROM's note interpreter at 0x080362FC):
-///     a pattern begins with a flag byte (nonzero ⇒ the channel is silent for that
-///     pattern), then one command per row — <c>0xFF n</c> rests n rows; <c>0x80</c>
-///     is an empty row; <c>0x80|k</c> (k=1..0x79) is a 2-byte <c>{note=k, param1}</c>;
-///     <c>0x80|k</c> (k=0x7A..0x7E) is a 3-byte effect-only command; a byte below
-///     0x80 is a 4-byte <c>{note, param1, effect, effParam}</c>. note 0 = continue,
-///     1 = note-off, ≥2 = play; <c>param1</c> is the instrument index (0 = keep).</para>
-///
+///     <para>
+///         <b>Locating songs.</b> Headers are found structurally, never by a
+///         game-specific address. GAX 1.x references the shared null-led sample table;
+///         GAX 2.x is validated through its adjacent info handler and top-level handler
+///         graph; GAX 3.x requires all active channel pointers and all 32 inactive slots
+///         to agree with the declared channel count.
+///     </para>
+///     <para>
+///         <b>Order lists.</b> Each channel owns
+///         <c>orderLength</c> 4-byte entries <c>{u16 patternOffset, s8 transpose, u8}</c>;
+///         GAX 1.x stores the lists immediately before the header, GAX 2.x reaches them
+///         through per-channel sound handlers, and GAX 3.x stores their addresses in the
+///         header. The pattern entry and sequence grammar itself stays compatible.
+///     </para>
+///     <para>
+///         <b>Pattern grammar</b> (from the ROM's note interpreter at 0x080362FC):
+///         a pattern begins with a flag byte (nonzero ⇒ the channel is silent for that
+///         pattern), then one command per row — <c>0xFF n</c> rests n rows; <c>0x80</c>
+///         is an empty row; <c>0x80|k</c> (k=1..0x79) is a 2-byte <c>{note=k, param1}</c>;
+///         <c>0x80|k</c> (k=0x7A..0x7E) is a 3-byte effect-only command; a byte below
+///         0x80 is a 4-byte <c>{note, param1, effect, effParam}</c>. note 0 = continue,
+///         1 = note-off, ≥2 = play; <c>param1</c> is the instrument index (0 = keep).
+///     </para>
 ///     This class is the faithful sequence decoder; timbre, tempo and the exact
 ///     instrument→sample binding are rendering concerns handled by
 ///     <see cref="GaxRenderer" />.
 /// </summary>
 public static class GbaGaxMusic
 {
-    private const uint RomBase = 0x08000000;
-
     public enum GaxSongLayout
     {
         Version1,
@@ -44,23 +44,7 @@ public static class GbaGaxMusic
         Version3
     }
 
-    public readonly record struct GaxSongHeader(
-        uint Address,
-        int ChannelCount,
-        int RowsPerPattern,
-        int OrderLength,
-        int LoopPoint,
-        uint NotesAddress,
-        uint InstrumentAddress,
-        uint SampleAddress,
-        int MasterVolume,
-        int MixingRate,
-        GaxSongLayout Layout,
-        IReadOnlyList<uint> ChannelOrderAddresses);
-
-    /// <summary>One decoded pattern row for a channel. Note: 0 = continue, 1 = off, ≥2 = play.</summary>
-    public readonly record struct GaxNoteEvent(
-        int Row, int Note, int Instrument, int Effect, int EffectParam, int Transpose);
+    private const uint RomBase = 0x08000000;
 
     /// <summary>
     ///     The wave-set base address that song headers reference: the 8-byte null
@@ -254,7 +238,7 @@ public static class GbaGaxMusic
             var mixingRate = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 0x18, 2));
             var fxMixingRate = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 0x1A, 2));
             if (!IsMixingRate(mixingRate)
-                || fxMixingRate != 0 && !IsMixingRate(fxMixingRate)
+                || (fxMixingRate != 0 && !IsMixingRate(fxMixingRate))
                 || rom[offset + 0x1C] > 16
                 || rom[offset + 0x1D] != 0
                 || BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 0x1E, 2)) != 0)
@@ -494,8 +478,10 @@ public static class GbaGaxMusic
         return true;
     }
 
-    private static uint ReadUInt32(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+    private static uint ReadUInt32(ReadOnlySpan<byte> data, int offset)
+    {
+        return BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+    }
 
     private static bool TryAddressToOffset(uint address, int romLength, out int offset)
     {
@@ -506,13 +492,44 @@ public static class GbaGaxMusic
         return true;
     }
 
-    private static bool IsRomPointer(uint address, int romLength) =>
-        address >= RomBase && (ulong)address < (ulong)RomBase + (uint)romLength;
+    private static bool IsRomPointer(uint address, int romLength)
+    {
+        return address >= RomBase && address < (ulong)RomBase + (uint)romLength;
+    }
 
-    private static bool IsMixingRate(int rate) => rate is
-        5735 or 9079 or 10513 or 11469 or 13380 or 15769 or 18158
-        or 21025 or 26760 or 31537 or 36316 or 40138 or 42049;
+    private static bool IsMixingRate(int rate)
+    {
+        return rate is
+            5735 or 9079 or 10513 or 11469 or 13380 or 15769 or 18158
+            or 21025 or 26760 or 31537 or 36316 or 40138 or 42049;
+    }
 
     /// <summary>The GAX engine banner, e.g. "GAX Sound Engine v1.99d (Mar 30 2001)".</summary>
-    public static string? GetBanner(ReadOnlySpan<byte> rom) => GbaGaxAudio.GetVersionBanner(rom);
+    public static string? GetBanner(ReadOnlySpan<byte> rom)
+    {
+        return GbaGaxAudio.GetVersionBanner(rom);
+    }
+
+    public readonly record struct GaxSongHeader(
+        uint Address,
+        int ChannelCount,
+        int RowsPerPattern,
+        int OrderLength,
+        int LoopPoint,
+        uint NotesAddress,
+        uint InstrumentAddress,
+        uint SampleAddress,
+        int MasterVolume,
+        int MixingRate,
+        GaxSongLayout Layout,
+        IReadOnlyList<uint> ChannelOrderAddresses);
+
+    /// <summary>One decoded pattern row for a channel. Note: 0 = continue, 1 = off, ≥2 = play.</summary>
+    public readonly record struct GaxNoteEvent(
+        int Row,
+        int Note,
+        int Instrument,
+        int Effect,
+        int EffectParam,
+        int Transpose);
 }

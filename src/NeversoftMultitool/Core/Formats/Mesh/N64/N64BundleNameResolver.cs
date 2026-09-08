@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
+using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Trg;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.N64;
@@ -55,11 +57,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.N64;
 /// </summary>
 internal static class N64BundleNameResolver
 {
-    /// <summary>One carved bundle: its slot directory name and its shell bytes.</summary>
-    internal readonly record struct Bundle(string Slot, byte[] Shell);
-
-    internal readonly record struct ContentIdentity(ulong Key, IReadOnlyList<string> Candidates);
-
     /// <summary>
     ///     Slot → name for every slot any source can name. Slots absent from
     ///     the result keep their bare number. <paramref name="boot" /> may be
@@ -69,7 +66,7 @@ internal static class N64BundleNameResolver
     internal static Dictionary<string, string> Resolve(
         IReadOnlyList<Bundle> bundles,
         IReadOnlyList<byte[]> triggers,
-        Formats.N64.N64BootImage? boot = null)
+        N64BootImage? boot = null)
     {
         // Content names first: they are the anchors the run alignment needs, and
         // the fallback for everything no trigger mentions.
@@ -137,7 +134,7 @@ internal static class N64BundleNameResolver
     /// </summary>
     private static void ApplyBootTable(
         IReadOnlyList<Bundle> bundles,
-        Formats.N64.N64BootImage? boot,
+        N64BootImage? boot,
         Dictionary<string, string> resolved)
     {
         var table = N64BundleNameTable.Resolve(boot);
@@ -301,6 +298,11 @@ internal static class N64BundleNameResolver
     {
         return shell.Length == 24
                && PsxN64ShellFile.IsN64Shell(shell)
-               && System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(shell.AsSpan(8)) == 0;
+               && BinaryPrimitives.ReadUInt32BigEndian(shell.AsSpan(8)) == 0;
     }
+
+    /// <summary>One carved bundle: its slot directory name and its shell bytes.</summary>
+    internal readonly record struct Bundle(string Slot, byte[] Shell);
+
+    internal readonly record struct ContentIdentity(ulong Key, IReadOnlyList<string> Candidates);
 }

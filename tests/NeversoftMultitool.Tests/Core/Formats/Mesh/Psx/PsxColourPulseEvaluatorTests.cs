@@ -1,3 +1,4 @@
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
@@ -150,7 +151,7 @@ public class PsxColourPulseEvaluatorTests
     [Fact]
     public void Evaluate_EmptyKeys_ReturnsZero()
     {
-        Assert.Equal(System.Numerics.Vector3.Zero, PsxColourPulseEvaluator.Evaluate([], 0, 0));
+        Assert.Equal(Vector3.Zero, PsxColourPulseEvaluator.Evaluate([], 0, 0));
     }
 
     [Fact]

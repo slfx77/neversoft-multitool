@@ -1,31 +1,38 @@
 namespace NeversoftMultitool.Core.Formats.Gba;
 
 /// <summary>
-///     A minimal ARMv4T THUMB interpreter, just large enough to <b>execute the
-///     Vicarious Visions GBA collision height accessors straight out of the ROM</b> rather than
+///     A minimal ARMv4T THUMB interpreter, just large enough to
+///     <b>
+///         execute the
+///         Vicarious Visions GBA collision height accessors straight out of the ROM
+///     </b>
+///     rather than
 ///     hand-transcribing them.
-///
-///     <para>The engine stores a level's collision surface as a per-cell shape byte plus
-///     a material index, and the material's vtable slot 0 is a <i>function</i> that
-///     computes the surface height at a sub-cell offset. THPS2 alone has 27 distinct
-///     such functions; reimplementing them by hand would be 27 chances to introduce a subtly
-///     wrong ramp, so this runs the real code instead. (The same approach is used
-///     elsewhere in this repo to validate the N64 ERZ decoders against ROM MIPS code.)</para>
-///
-///     <para>Scope is deliberately narrow: only the instruction forms these accessors
-///     actually execute are decoded — measured as <b>44 distinct forms / 30 mnemonics</b>
-///     over all 8,520 THPS2 cells, then extended against every referenced object in
-///     all 37 THPS4-through-Sk8land levels. Anything outside that set throws rather
-///     than silently computing a wrong height, so a decode gap can never masquerade as
-///     a flat surface. Pure arithmetic ROM/IWRAM veneers are supplied as hooks instead
-///     of being executed: divide-by-cell, remainder, signed divide, and the BIOS
-///     integer square root.</para>
-///
-///     <para>The memory model is equally narrow — ROM reads, a 32-byte THPS2 record
-///     or 40-byte later height object at <see cref="RecordAddress" />, explicitly
-///     named loader-published function/object-bank/scalar addresses, and a small
-///     stack. Every other RAM read fails closed. There is no MMIO and no DMA; these
-///     are pure computations over their arguments and authored record.</para>
+///     <para>
+///         The engine stores a level's collision surface as a per-cell shape byte plus
+///         a material index, and the material's vtable slot 0 is a <i>function</i> that
+///         computes the surface height at a sub-cell offset. THPS2 alone has 27 distinct
+///         such functions; reimplementing them by hand would be 27 chances to introduce a subtly
+///         wrong ramp, so this runs the real code instead. (The same approach is used
+///         elsewhere in this repo to validate the N64 ERZ decoders against ROM MIPS code.)
+///     </para>
+///     <para>
+///         Scope is deliberately narrow: only the instruction forms these accessors
+///         actually execute are decoded — measured as <b>44 distinct forms / 30 mnemonics</b>
+///         over all 8,520 THPS2 cells, then extended against every referenced object in
+///         all 37 THPS4-through-Sk8land levels. Anything outside that set throws rather
+///         than silently computing a wrong height, so a decode gap can never masquerade as
+///         a flat surface. Pure arithmetic ROM/IWRAM veneers are supplied as hooks instead
+///         of being executed: divide-by-cell, remainder, signed divide, and the BIOS
+///         integer square root.
+///     </para>
+///     <para>
+///         The memory model is equally narrow — ROM reads, a 32-byte THPS2 record
+///         or 40-byte later height object at <see cref="RecordAddress" />, explicitly
+///         named loader-published function/object-bank/scalar addresses, and a small
+///         stack. Every other RAM read fails closed. There is no MMIO and no DMA; these
+///         are pure computations over their arguments and authored record.
+///     </para>
 /// </summary>
 internal sealed class GbaThumbCpu
 {
@@ -42,7 +49,7 @@ internal sealed class GbaThumbCpu
     // THPS2 ROM routines supplied as hooks rather than executed.
     private const uint HookDivideByCell = 0x08037950; // bx r1, r1 = *(0x03001E9C)
     private const uint HookSignedDivide = 0x08001F6C;
-    private const uint HookSqrt = 0x08001088;         // BIOS SWI 0x08
+    private const uint HookSqrt = 0x08001088; // BIOS SWI 0x08
 
     // THUG/THUG2/Sk8land use IWRAM veneers whose targets are populated at runtime.
     private const uint HookLaterDivideByCell = 0x08000344;
@@ -75,17 +82,21 @@ internal sealed class GbaThumbCpu
 
     private const int Budget = 20000; // generous; the real accessors use far fewer steps
 
+    // The accessors dereference this slot and branch through it; the divide hook
+    // supplies the behaviour, so the value only has to be the hooked address.
+    private static readonly byte[] _dividePointer = [0x51, 0x79, 0x03, 0x08];
+
     private readonly uint[] _r = new uint[16];
-    private readonly byte[] _stack = new byte[StackBytes];
     private readonly byte[] _record = new byte[64];
+    private readonly byte[] _runtimeByte = new byte[1];
     private readonly byte[] _runtimeObjectBankPointer = new byte[4];
     private readonly byte[] _runtimeWordPointer = new byte[4];
-    private readonly byte[] _runtimeByte = new byte[1];
+    private readonly byte[] _stack = new byte[StackBytes];
+    private bool _n, _z, _c, _v;
+    private IReadOnlyDictionary<uint, byte>? _runtimeBytes;
     private uint _runtimeObjectBank;
     private uint _runtimeObjectBankAddress;
     private IReadOnlyDictionary<uint, uint>? _runtimeWords;
-    private IReadOnlyDictionary<uint, byte>? _runtimeBytes;
-    private bool _n, _z, _c, _v;
 
     /// <summary>
     ///     Executes one height accessor. <paramref name="a0" />/<paramref name="a1" /> are
@@ -124,7 +135,7 @@ internal sealed class GbaThumbCpu
         _n = _z = _c = _v = false;
 
         var pc = entry;
-        for (var steps = 0; ; steps++)
+        for (var steps = 0;; steps++)
         {
             if (steps > Budget)
                 throw new InvalidDataException("THUMB accessor exceeded its step budget");
@@ -202,13 +213,15 @@ internal sealed class GbaThumbCpu
                     _r[rd] = sum;
                     return next;
                 }
-                case 1: SubFlags(_r[rd], _r[rs]); return next;              // cmp
+                case 1:
+                    SubFlags(_r[rd], _r[rs]);
+                    return next; // cmp
                 case 2: // mov (no flags); writing PC is a branch
                     if (rd == 15)
                         return _r[rs];
                     _r[rd] = _r[rs];
                     return next;
-                default: return _r[rs];                                     // bx
+                default: return _r[rs]; // bx
             }
         }
 
@@ -235,10 +248,10 @@ internal sealed class GbaThumbCpu
             {
                 switch ((op >> 10) & 3)
                 {
-                    case 0: Store(addr, 2, _r[rd]); break;                       // strh
-                    case 1: _r[rd] = Load(rom, addr, 1, true); break;            // ldrsb
-                    case 2: _r[rd] = Load(rom, addr, 2, false); break;           // ldrh
-                    default: _r[rd] = Load(rom, addr, 2, true); break;           // ldrsh
+                    case 0: Store(addr, 2, _r[rd]); break; // strh
+                    case 1: _r[rd] = Load(rom, addr, 1, true); break; // ldrsb
+                    case 2: _r[rd] = Load(rom, addr, 2, false); break; // ldrh
+                    default: _r[rd] = Load(rom, addr, 2, true); break; // ldrsh
                 }
             }
 
@@ -317,6 +330,7 @@ internal sealed class GbaThumbCpu
                             $"unsupported GBA BIOS SWI 0x{(byte)op:X2} at 0x{pc:X8}");
                 }
             }
+
             if (cond >= 0xE)
                 throw new InvalidDataException($"unsupported conditional branch 0x{op:X4} at 0x{pc:X8}");
             var target = unchecked(pc + 4 + (uint)((sbyte)(byte)op * 2));
@@ -354,21 +368,21 @@ internal sealed class GbaThumbCpu
         var rs = (op >> 3) & 7;
         switch ((op >> 6) & 0xF)
         {
-            case 0x0: _r[rd] = SetNz(_r[rd] & _r[rs]); break;                 // and
-            case 0x1: _r[rd] = SetNz(_r[rd] ^ _r[rs]); break;                 // eor
+            case 0x0: _r[rd] = SetNz(_r[rd] & _r[rs]); break; // and
+            case 0x1: _r[rd] = SetNz(_r[rd] ^ _r[rs]); break; // eor
             case 0x2: _r[rd] = SetNz(Shift(0, _r[rd], (int)(_r[rs] & 0xFF))); break; // lsl
             case 0x3: _r[rd] = SetNz(Shift(1, _r[rd], (int)(_r[rs] & 0xFF))); break; // lsr
             case 0x4: _r[rd] = SetNz(Shift(2, _r[rd], (int)(_r[rs] & 0xFF))); break; // asr
             case 0x5: _r[rd] = AddFlags(_r[rd], _r[rs], _c ? 1u : 0u); break; // adc
             case 0x6: _r[rd] = AddFlags(_r[rd], ~_r[rs], _c ? 1u : 0u); break; // sbc
-            case 0x8: SetNz(_r[rd] & _r[rs]); break;                          // tst
-            case 0x9: _r[rd] = SubFlags(0, _r[rs]); break;                    // neg
-            case 0xA: SubFlags(_r[rd], _r[rs]); break;                        // cmp
-            case 0xB: AddFlags(_r[rd], _r[rs]); break;                        // cmn
-            case 0xC: _r[rd] = SetNz(_r[rd] | _r[rs]); break;                 // orr
+            case 0x8: SetNz(_r[rd] & _r[rs]); break; // tst
+            case 0x9: _r[rd] = SubFlags(0, _r[rs]); break; // neg
+            case 0xA: SubFlags(_r[rd], _r[rs]); break; // cmp
+            case 0xB: AddFlags(_r[rd], _r[rs]); break; // cmn
+            case 0xC: _r[rd] = SetNz(_r[rd] | _r[rs]); break; // orr
             case 0xD: _r[rd] = SetNz(unchecked((uint)((int)_r[rd] * (int)_r[rs]))); break; // mul
-            case 0xE: _r[rd] = SetNz(_r[rd] & ~_r[rs]); break;                // bic
-            case 0xF: _r[rd] = SetNz(~_r[rs]); break;                         // mvn
+            case 0xE: _r[rd] = SetNz(_r[rd] & ~_r[rs]); break; // bic
+            case 0xF: _r[rd] = SetNz(~_r[rs]); break; // mvn
             default: throw new InvalidDataException($"unsupported ALU op 0x{op:X4}");
         }
 
@@ -515,7 +529,7 @@ internal sealed class GbaThumbCpu
 
     private uint SetNz(uint value)
     {
-        _n = (value >> 31) != 0;
+        _n = value >> 31 != 0;
         _z = value == 0;
         return value;
     }
@@ -526,30 +540,36 @@ internal sealed class GbaThumbCpu
         var result = (uint)wide;
         _c = wide > 0xFFFFFFFFUL;
         _v = ((a ^ result) & (b ^ result) & 0x80000000u) != 0;
-        _n = (result >> 31) != 0;
+        _n = result >> 31 != 0;
         _z = result == 0;
         return result;
     }
 
-    private uint SubFlags(uint a, uint b) => AddFlags(a, ~b, 1);
-
-    private bool Condition(int cond) => cond switch
+    private uint SubFlags(uint a, uint b)
     {
-        0x0 => _z,
-        0x1 => !_z,
-        0x2 => _c,
-        0x3 => !_c,
-        0x4 => _n,
-        0x5 => !_n,
-        0x6 => _v,
-        0x7 => !_v,
-        0x8 => _c && !_z,
-        0x9 => !_c || _z,
-        0xA => _n == _v,
-        0xB => _n != _v,
-        0xC => !_z && _n == _v,
-        _ => _z || _n != _v
-    };
+        return AddFlags(a, ~b, 1);
+    }
+
+    private bool Condition(int cond)
+    {
+        return cond switch
+        {
+            0x0 => _z,
+            0x1 => !_z,
+            0x2 => _c,
+            0x3 => !_c,
+            0x4 => _n,
+            0x5 => !_n,
+            0x6 => _v,
+            0x7 => !_v,
+            0x8 => _c && !_z,
+            0x9 => !_c || _z,
+            0xA => _n == _v,
+            0xB => _n != _v,
+            0xC => !_z && _n == _v,
+            _ => _z || _n != _v
+        };
+    }
 
     private uint Load(ReadOnlySpan<byte> rom, uint address, int size, bool signed)
     {
@@ -640,10 +660,6 @@ internal sealed class GbaThumbCpu
 
         throw new InvalidDataException($"load outside the modelled memory map at 0x{address:X8}");
     }
-
-    // The accessors dereference this slot and branch through it; the divide hook
-    // supplies the behaviour, so the value only has to be the hooked address.
-    private static readonly byte[] _dividePointer = [0x51, 0x79, 0x03, 0x08];
 
     private static ushort ReadHalf(ReadOnlySpan<byte> rom, uint address)
     {

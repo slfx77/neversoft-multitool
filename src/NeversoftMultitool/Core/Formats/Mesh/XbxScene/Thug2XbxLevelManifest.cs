@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using NeversoftMultitool.Core.Formats;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -47,31 +46,6 @@ internal static class Thug2XbxLevelManifest
             "E7AA225C4A85F64953519DCD27FECBDDBBD9E404809DB340E2C250A770F62295")
     ];
 
-    internal enum Layout
-    {
-        XboxExtractedPre,
-        WindowsExtractedPre,
-        WindowsDirect
-    }
-
-    internal sealed record Entry(
-        string StructureName,
-        string LevelName,
-        string SkyName);
-
-    internal sealed record Resolved(
-        Entry ManifestEntry,
-        Layout SourceLayout,
-        string BuildLabel,
-        string LevelsManifestPath,
-        string MenuManifestPath,
-        string LevelScenePath,
-        string SkyScenePath,
-        string LevelTexturePath,
-        string SkyTexturePath,
-        string? CollisionPath,
-        bool IsNetworkVariant);
-
     /// <summary>
     ///     Identifies the authored THUG2 scene namespace without trusting the
     ///     manifests' contents. Callers use this as a terminal gate: a damaged,
@@ -99,7 +73,7 @@ internal static class Thug2XbxLevelManifest
             throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or ArgumentException or NotSupportedException)
+                                       or ArgumentException or NotSupportedException)
         {
             return false;
         }
@@ -130,7 +104,7 @@ internal static class Thug2XbxLevelManifest
                     out var isNetworkVariant)
                 || !Path.GetFileName(location.OwnerDirectory).Equals(
                     levelName, StringComparison.OrdinalIgnoreCase)
-                || location.IsExtractedPre && isNetworkVariant
+                || (location.IsExtractedPre && isNetworkVariant)
                 || !ShippingLevelNames.Contains(
                     levelName, StringComparer.OrdinalIgnoreCase))
             {
@@ -247,9 +221,9 @@ internal static class Thug2XbxLevelManifest
             throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                   or InvalidDataException or ArgumentException
-                                   or NotSupportedException or OverflowException
-                                   or IndexOutOfRangeException)
+                                       or InvalidDataException or ArgumentException
+                                       or NotSupportedException or OverflowException
+                                       or IndexOutOfRangeException)
         {
             return false;
         }
@@ -311,9 +285,11 @@ internal static class Thug2XbxLevelManifest
         return profile != null;
     }
 
-    private static bool HasSha256(byte[] bytes, string expectedHex) =>
-        Convert.ToHexString(SHA256.HashData(bytes))
+    private static bool HasSha256(byte[] bytes, string expectedHex)
+    {
+        return Convert.ToHexString(SHA256.HashData(bytes))
             .Equals(expectedHex, StringComparison.Ordinal);
+    }
 
     private static bool TryFindManifestPair(
         SceneLocation location,
@@ -349,7 +325,7 @@ internal static class Thug2XbxLevelManifest
         SceneLocation location,
         CancellationToken cancellationToken)
     {
-        IEnumerable<string> roots = location.IsExtractedPre
+        var roots = location.IsExtractedPre
             ? EnumerateNamedDirectories(
                 location.PreDirectory!, "qb_scripts", cancellationToken)
             : new[] { location.DataDirectory };
@@ -404,8 +380,8 @@ internal static class Thug2XbxLevelManifest
             ? null
             : Path.GetDirectoryName(ownerDirectory);
         if (ownerDirectory == null || levelsDirectory == null
-            || !Path.GetFileName(levelsDirectory).Equals(
-                "levels", StringComparison.OrdinalIgnoreCase))
+                                   || !Path.GetFileName(levelsDirectory).Equals(
+                                       "levels", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -425,12 +401,12 @@ internal static class Thug2XbxLevelManifest
             ? null
             : Path.GetDirectoryName(preDirectory);
         if (preDirectory == null || dataDirectory == null
-            || !Path.GetFileName(preDirectory).Equals(
-                "pre", StringComparison.OrdinalIgnoreCase)
-            || !Path.GetFileName(dataDirectory).Equals(
-                "data", StringComparison.OrdinalIgnoreCase)
-            || !Path.GetFileName(parent).EndsWith(
-                "scn", StringComparison.OrdinalIgnoreCase))
+                                 || !Path.GetFileName(preDirectory).Equals(
+                                     "pre", StringComparison.OrdinalIgnoreCase)
+                                 || !Path.GetFileName(dataDirectory).Equals(
+                                     "data", StringComparison.OrdinalIgnoreCase)
+                                 || !Path.GetFileName(parent).EndsWith(
+                                     "scn", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -469,24 +445,28 @@ internal static class Thug2XbxLevelManifest
     private static string? FindUniqueChildDirectory(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPath(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPath(
             Directory.Exists(directory)
                 ? Directory.EnumerateDirectories(directory)
                 : [],
             name,
             cancellationToken);
+    }
 
     private static string? FindUniqueChildFile(
         string directory,
         string name,
-        CancellationToken cancellationToken) =>
-        SelectUniqueOwnedPath(
+        CancellationToken cancellationToken)
+    {
+        return SelectUniqueOwnedPath(
             Directory.Exists(directory)
                 ? Directory.EnumerateFiles(directory)
                 : [],
             name,
             cancellationToken);
+    }
 
     internal static string? SelectUniqueOwnedPath(
         IEnumerable<string> candidates,
@@ -511,13 +491,40 @@ internal static class Thug2XbxLevelManifest
         return match;
     }
 
-    private static bool PathsEqual(string left, string right) =>
-        string.Equals(
+    private static bool PathsEqual(string left, string right)
+    {
+        return string.Equals(
             Path.GetFullPath(left),
             Path.GetFullPath(right),
             OperatingSystem.IsWindows()
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal);
+    }
+
+    internal enum Layout
+    {
+        XboxExtractedPre,
+        WindowsExtractedPre,
+        WindowsDirect
+    }
+
+    internal sealed record Entry(
+        string StructureName,
+        string LevelName,
+        string SkyName);
+
+    internal sealed record Resolved(
+        Entry ManifestEntry,
+        Layout SourceLayout,
+        string BuildLabel,
+        string LevelsManifestPath,
+        string MenuManifestPath,
+        string LevelScenePath,
+        string SkyScenePath,
+        string LevelTexturePath,
+        string SkyTexturePath,
+        string? CollisionPath,
+        bool IsNetworkVariant);
 
     private sealed record BuildProfile(
         Layout Layout,

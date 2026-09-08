@@ -1,5 +1,5 @@
-using System.Numerics;
 using System.Buffers.Binary;
+using System.Numerics;
 using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
@@ -136,8 +136,10 @@ internal static class SkaFile
                (BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) & FlagUseCompressTable) != 0;
     }
 
-    private static bool IsValidProbeDuration(float duration) =>
-        float.IsFinite(duration) && duration >= 0f;
+    private static bool IsValidProbeDuration(float duration)
+    {
+        return float.IsFinite(duration) && duration >= 0f;
+    }
 
     internal static SkaAnimation Parse(byte[] data, SkaCompressTable? compressTable = null)
     {
@@ -146,7 +148,7 @@ internal static class SkaFile
 
     internal static SkaAnimation Parse(ReadOnlySpan<byte> data, SkaCompressTable? compressTable = null)
     {
-        return ParseCore(data, compressTable, requireExactLegacyContainer: false);
+        return ParseCore(data, compressTable, false);
     }
 
     /// <summary>
@@ -157,7 +159,7 @@ internal static class SkaFile
     internal static SkaAnimation ParseLegacyExact(
         ReadOnlySpan<byte> data, SkaCompressTable? compressTable = null)
     {
-        return ParseCore(data, compressTable, requireExactLegacyContainer: true);
+        return ParseCore(data, compressTable, true);
     }
 
     private static SkaAnimation ParseCore(

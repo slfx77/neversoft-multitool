@@ -144,8 +144,8 @@ public static class Ps1TextureDecoder
         // Only a library caller that knows this is the last physical record may
         // omit the complete alignment gap. Missing texels or partial gaps fail.
         return actualLength == alignedLength ||
-               allowMissingFinalAlignment && actualLength == pixelLength &&
-               reader.BaseStream.Position == reader.BaseStream.Length;
+               (allowMissingFinalAlignment && actualLength == pixelLength &&
+                reader.BaseStream.Position == reader.BaseStream.Length);
     }
 
     private static byte[] BuildRuntimePaletteAlpha(ushort[] colors)

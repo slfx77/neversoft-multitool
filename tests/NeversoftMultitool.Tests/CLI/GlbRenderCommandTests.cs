@@ -98,7 +98,7 @@ public sealed class GlbRenderCommandTests
 
         var direct = Path.Combine(temp.Path, "[direct].bin");
         File.WriteAllBytes(direct, BuildEmptySceneGlb());
-        Assert.Equal(0, Execute(direct, output: null));
+        Assert.Equal(0, Execute(direct, null));
         AssertPng(Path.Combine(temp.Path, "[direct].png"));
     }
 
@@ -135,7 +135,7 @@ public sealed class GlbRenderCommandTests
         Assert.Throws<OperationCanceledException>(() => Execute(
             input,
             output,
-            new CancellationToken(canceled: true)));
+            new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -147,14 +147,14 @@ public sealed class GlbRenderCommandTests
         return GlbRenderCommand.Execute(
             input,
             output,
-            longEdge: 8,
-            azimuth: -90f,
-            elevation: 10f,
-            preset: null,
-            animIndex: null,
-            time: null,
-            verbose: true,
-            cancellationToken: cancellationToken);
+            8,
+            -90f,
+            10f,
+            null,
+            null,
+            null,
+            true,
+            cancellationToken);
     }
 
     private static byte[] BuildEmptySceneGlb()
@@ -204,7 +204,7 @@ public sealed class GlbRenderCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(Path, true);
         }
     }
 }

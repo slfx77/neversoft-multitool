@@ -3,38 +3,6 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-public enum Fsb3AudioCodec
-{
-    MpegLayer3,
-    Xma1
-}
-
-public sealed record Fsb3SampleInfo(
-    int Index,
-    string Name,
-    Fsb3AudioCodec Codec,
-    int DecodedSampleCount,
-    int CompressedSize,
-    int SampleRate,
-    int Channels,
-    int LoopStart,
-    int LoopEnd,
-    uint Mode,
-    int HeaderSize,
-    long DataOffset)
-{
-    public double DurationSeconds => DecodedSampleCount / (double)SampleRate;
-}
-
-public sealed record Fsb3BankInfo(
-    uint Version,
-    uint Flags,
-    int SampleHeaderSize,
-    int HeaderPaddingBytes,
-    long DataOffset,
-    long DataSize,
-    IReadOnlyList<Fsb3SampleInfo> Samples);
-
 /// <summary>
 ///     Strict reader and extractor for the FSB3.1 banks in Project 8 and
 ///     Proving Ground. The PS3 banks contain standard MP3 streams, while the
@@ -69,9 +37,6 @@ public static class Fsb3AudioBank
     private const int MaximumHeaderSectionSize = 64 * 1024 * 1024;
     private const int MaximumHeaderPadding = 15;
 
-    internal delegate bool AudioTranscoder(
-        string inputPath, string outputPath, out string error, CancellationToken cancellationToken);
-
     public static Fsb3BankInfo? Probe(string inputPath, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -91,15 +56,19 @@ public static class Fsb3AudioBank
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
-        using var stream = new MemoryStream(data, writable: false);
+        using var stream = new MemoryStream(data, false);
         return TryRead(stream, out var bank, cancellationToken) ? bank : null;
     }
 
-    public static bool IsFsb3(string inputPath, CancellationToken cancellationToken = default) =>
-        Probe(inputPath, cancellationToken) != null;
+    public static bool IsFsb3(string inputPath, CancellationToken cancellationToken = default)
+    {
+        return Probe(inputPath, cancellationToken) != null;
+    }
 
-    public static bool IsFsb3(byte[] data, CancellationToken cancellationToken = default) =>
-        Probe(data, cancellationToken) != null;
+    public static bool IsFsb3(byte[] data, CancellationToken cancellationToken = default)
+    {
+        return Probe(data, cancellationToken) != null;
+    }
 
     /// <summary>
     ///     Matches the plain and platform-qualified names used by FMOD and the
@@ -123,18 +92,19 @@ public static class Fsb3AudioBank
     ///     exactly; raw XMA1 packets receive the canonical 80-byte RIFF/XMA
     ///     header used by Microsoft's decoder and ffmpeg.
     /// </summary>
-    public static byte[] CreatePlayableStream(byte[] bankData, int sampleIndex, CancellationToken cancellationToken = default)
+    public static byte[] CreatePlayableStream(byte[] bankData, int sampleIndex,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(bankData);
-        using var input = new MemoryStream(bankData, writable: false);
+        using var input = new MemoryStream(bankData, false);
         if (!TryRead(input, out var bank, cancellationToken) || sampleIndex < 0 || sampleIndex >= bank.Samples.Count)
             return [];
 
         var sample = bank.Samples[sampleIndex];
         var headerSize = sample.Codec == Fsb3AudioCodec.Xma1 ? XmaWaveHeaderSize : 0;
         var output = new byte[checked(sample.CompressedSize + headerSize)];
-        using var destination = new MemoryStream(output, writable: true);
+        using var destination = new MemoryStream(output, true);
         WritePlayableStream(input, sample, destination, cancellationToken);
         return output;
     }
@@ -143,7 +113,8 @@ public static class Fsb3AudioBank
     ///     Extracts every named stream without transcoding. MP3 samples retain
     ///     their authored bytes; XMA samples are emitted as RIFF/XMA files.
     /// </summary>
-    public static AudioConvertResult ExtractEncoded(string inputPath, string outputDirectory, CancellationToken cancellationToken = default)
+    public static AudioConvertResult ExtractEncoded(string inputPath, string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return ExtractEncoded(inputPath, GetBankStem(inputPath), outputDirectory, cancellationToken);
@@ -178,7 +149,7 @@ public static class Fsb3AudioBank
         ArgumentNullException.ThrowIfNull(bankData);
         try
         {
-            using var input = new MemoryStream(bankData, writable: false);
+            using var input = new MemoryStream(bankData, false);
             return ExtractEncoded(input, outputStem, outputDirectory, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -188,7 +159,8 @@ public static class Fsb3AudioBank
         }
     }
 
-    public static AudioConvertResult ConvertToWav(string inputPath, string outputDirectory, CancellationToken cancellationToken = default)
+    public static AudioConvertResult ConvertToWav(string inputPath, string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return ConvertToWav(inputPath, GetBankStem(inputPath), outputDirectory, cancellationToken);
@@ -223,7 +195,7 @@ public static class Fsb3AudioBank
         ArgumentNullException.ThrowIfNull(bankData);
         try
         {
-            using var input = new MemoryStream(bankData, writable: false);
+            using var input = new MemoryStream(bankData, false);
             return ConvertToWav(input, outputStem, outputDirectory, RunFfmpeg, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -242,7 +214,7 @@ public static class Fsb3AudioBank
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(bankData);
-        using var input = new MemoryStream(bankData, writable: false);
+        using var input = new MemoryStream(bankData, false);
         return ConvertToWav(input, outputStem, outputDirectory, transcoder, cancellationToken);
     }
 
@@ -288,7 +260,7 @@ public static class Fsb3AudioBank
         ArgumentNullException.ThrowIfNull(bankData);
         try
         {
-            using var input = new MemoryStream(bankData, writable: false);
+            using var input = new MemoryStream(bankData, false);
             return ConvertSingleToWav(
                 input,
                 outputStem,
@@ -317,7 +289,7 @@ public static class Fsb3AudioBank
         ArgumentNullException.ThrowIfNull(transcoder);
         try
         {
-            using var input = new MemoryStream(bankData, writable: false);
+            using var input = new MemoryStream(bankData, false);
             return ConvertSingleToWav(input, outputStem, sampleIndex, outputDirectory, transcoder, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -350,11 +322,12 @@ public static class Fsb3AudioBank
                 var stagedPath = Path.Combine(bankDirectory, $".{Guid.NewGuid():N}.tmp");
                 try
                 {
-                    using (var output = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    using (var output =
+                           new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                         WritePlayableStream(input, sample, output, cancellationToken);
 
                     cancellationToken.ThrowIfCancellationRequested();
-                    File.Move(stagedPath, outputPath, overwrite: true);
+                    File.Move(stagedPath, outputPath, true);
                     filesWritten++;
                 }
                 finally
@@ -418,7 +391,7 @@ public static class Fsb3AudioBank
                     }
 
                     cancellationToken.ThrowIfCancellationRequested();
-                    File.Move(stagedOutputPath, outputPath, overwrite: true);
+                    File.Move(stagedOutputPath, outputPath, true);
                     filesWritten++;
                 }
                 finally
@@ -479,7 +452,7 @@ public static class Fsb3AudioBank
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(stagedOutputPath, outputPath, overwrite: true);
+            File.Move(stagedOutputPath, outputPath, true);
             return outputPath;
         }
         finally
@@ -659,7 +632,8 @@ public static class Fsb3AudioBank
         return true;
     }
 
-    private static bool ValidateXmaHeader(ReadOnlySpan<byte> header, uint compressedSize, CancellationToken cancellationToken)
+    private static bool ValidateXmaHeader(ReadOnlySpan<byte> header, uint compressedSize,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (header.Length < 108 || compressedSize % XmaPacketSize != 0)
@@ -682,7 +656,7 @@ public static class Fsb3AudioBank
             cancellationToken.ThrowIfCancellationRequested();
             var seekValue = BinaryPrimitives.ReadUInt32LittleEndian(
                 header.Slice(104 + packetIndex * sizeof(uint), sizeof(uint)));
-            if (packetIndex == 0 && seekValue != 0 || packetIndex > 0 && seekValue < previous)
+            if ((packetIndex == 0 && seekValue != 0) || (packetIndex > 0 && seekValue < previous))
                 return false;
 
             previous = seekValue;
@@ -775,8 +749,8 @@ public static class Fsb3AudioBank
     {
         var invalid = Path.GetInvalidFileNameChars();
         var cleaned = new string(value
-            .Select(character => character < ' ' || invalid.Contains(character) ? '_' : character)
-            .ToArray())
+                .Select(character => character < ' ' || invalid.Contains(character) ? '_' : character)
+                .ToArray())
             .TrimEnd(' ', '.');
         if (string.IsNullOrWhiteSpace(cleaned) || cleaned is "." or "..")
             return "audio";
@@ -820,7 +794,8 @@ public static class Fsb3AudioBank
         return Path.GetFileNameWithoutExtension(name);
     }
 
-    private static bool RunFfmpeg(string inputPath, string outputPath, out string error, CancellationToken cancellationToken)
+    private static bool RunFfmpeg(string inputPath, string outputPath, out string error,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return XmaRiffAudio.RunFfmpeg(inputPath, outputPath, out error, cancellationToken);
@@ -888,4 +863,7 @@ public static class Fsb3AudioBank
             // Best-effort cleanup for staged files.
         }
     }
+
+    internal delegate bool AudioTranscoder(
+        string inputPath, string outputPath, out string error, CancellationToken cancellationToken);
 }

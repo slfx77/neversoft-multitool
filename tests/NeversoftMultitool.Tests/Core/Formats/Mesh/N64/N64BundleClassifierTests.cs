@@ -27,14 +27,14 @@ public sealed class N64BundleClassifierTests(TestPaths paths)
 {
     [Theory]
     // radius, objectCount, expected
-    [InlineData(0f, 0, N64BundleClass.Empty)]           // authored-empty stub
-    [InlineData(5000f, 0, N64BundleClass.Empty)]        // objectCount wins: nothing to place
-    [InlineData(1129f, 40, N64BundleClass.CharacterProp)]  // the measured charprop ceiling
+    [InlineData(0f, 0, N64BundleClass.Empty)] // authored-empty stub
+    [InlineData(5000f, 0, N64BundleClass.Empty)] // objectCount wins: nothing to place
+    [InlineData(1129f, 40, N64BundleClass.CharacterProp)] // the measured charprop ceiling
     [InlineData(1212f, 400, N64BundleClass.CharacterProp)] // still below the band midpoint
-    [InlineData(1213f, 24, N64BundleClass.Level)]       // exactly at the threshold
-    [InlineData(1298f, 400, N64BundleClass.Level)]      // l8a5_g.psx, the level floor
-    [InlineData(1298f, 23, N64BundleClass.ObjectBank)]  // world-scale but too few objects
-    [InlineData(9000f, 1, N64BundleClass.ObjectBank)]   // a bank can be huge and sparse
+    [InlineData(1213f, 24, N64BundleClass.Level)] // exactly at the threshold
+    [InlineData(1298f, 400, N64BundleClass.Level)] // l8a5_g.psx, the level floor
+    [InlineData(1298f, 23, N64BundleClass.ObjectBank)] // world-scale but too few objects
+    [InlineData(9000f, 1, N64BundleClass.ObjectBank)] // a bank can be huge and sparse
     public void Classify_SplitsOnTheMeasuredBoundaries(
         float radius, int objectCount, N64BundleClass expected)
     {

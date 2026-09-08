@@ -1,5 +1,4 @@
 using NeversoftMultitool.Core.BinaryIO;
-using NeversoftMultitool.Tests.Helpers;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
