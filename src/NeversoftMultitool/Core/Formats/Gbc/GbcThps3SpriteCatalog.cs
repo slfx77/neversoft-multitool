@@ -225,9 +225,13 @@ public sealed class GbcThps3SpriteCatalog
                     template, art);
             }
 
-            var endOwner = groupIndex == 0 ? "first source artwork"
-                : groupIndex <= 4 ? "group palette"
-                : groupIndex == 5 ? "first source frame" : "native code at 002:78C1";
+            var endOwner = groupIndex switch
+            {
+                0 => "first source artwork",
+                <= 4 => "group palette",
+                5 => "first source frame",
+                _ => "native code at 002:78C1"
+            };
             groups[groupIndex] = new Group(groupIndex, root, table, (ushort)ends[groupIndex], endOwner,
                 compressionSelector, compressionFlag, palette, Array.AsReadOnly(frames));
         }
@@ -761,18 +765,46 @@ public sealed class GbcThps3SpriteCatalog
         int FlagGroups,
         SharedUploadSlice? SharedSlice = null)
     {
-        public string Codec => SharedSlice is not null ? "thps3-0e2a" : IsCompressed ? "thps3-1d3f" : "raw";
+        public string Codec
+        {
+            get
+            {
+                if (SharedSlice is not null)
+                {
+                    return "thps3-0e2a";
+                }
 
-        public string StoredKind => SharedSlice is not null ? "sharedInitializerUploadStream"
-            : IsCompressed ? "sparseFlagsAndLiterals" : "rawSequentialPieceTiles";
+                return IsCompressed ? "thps3-1d3f" : "raw";
+            }
+        }
+
+        public string StoredKind
+        {
+            get
+            {
+                if (SharedSlice is not null)
+                {
+                    return "sharedInitializerUploadStream";
+                }
+
+                return IsCompressed ? "sparseFlagsAndLiterals" : "rawSequentialPieceTiles";
+            }
+        }
 
         public int BytesPerPiece => 32;
 
-        public string DecoderPolicy => SharedSlice is not null
-            ? "Native 0E2A back-reference codec; decode the complete shared upload, then take the explicitly bounded frame slice. Original frame-template artwork pointers remain zero"
-            : IsCompressed
-                ? CompressionPolicy
-                : "Raw 32-byte artwork for each sequential 8x16 piece";
+        public string DecoderPolicy
+        {
+            get
+            {
+                if (SharedSlice is not null)
+                {
+                    return "Native 0E2A back-reference codec; decode the complete shared upload, then take the explicitly bounded frame slice. Original frame-template artwork pointers remain zero";
+                }
+
+                return IsCompressed ? CompressionPolicy : "Raw 32-byte artwork for each sequential 8x16 piece";
+            }
+        }
     }
 
     public sealed record FrameReference(
@@ -815,11 +847,20 @@ public sealed class GbcThps3SpriteCatalog
         public int FramePointerCount => Frames.Count;
         public bool IsRenderable => Index < ContextCount;
 
-        public string Status => IsRenderable
-            ? Index == 5
-                ? "source-bound balance frames from the original initializer's shared upload"
-                : "source-bound isolated frames; gameplay reachability unproven"
-            : "runtime WRAM frame and palette; inspection only";
+        public string Status
+        {
+            get
+            {
+                if (!IsRenderable)
+                {
+                    return "runtime WRAM frame and palette; inspection only";
+                }
+
+                return Index == 5
+                    ? "source-bound balance frames from the original initializer's shared upload"
+                    : "source-bound isolated frames; gameplay reachability unproven";
+            }
+        }
     }
 
     public sealed record Layout(

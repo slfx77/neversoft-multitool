@@ -460,13 +460,23 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         {
             var isNativeXenSkin = entry.IsThawXenSkin || entry.IsLaterXenSkin;
             var isPspSkin = entry.Format.StartsWith("PSP (", StringComparison.Ordinal);
-            var pickerExtensions = entry.IsLaterPs3Skin
-                ? new[] { ".ps3" }
-                : isNativeXenSkin
-                    ? new[] { ".xen" }
-                    : isPspSkin
-                        ? new[] { ".ske" }
-                        : [".ske", ".ps2", ".ngc", ".xbx"];
+            string[] pickerExtensions;
+            if (entry.IsLaterPs3Skin)
+            {
+                pickerExtensions = [".ps3"];
+            }
+            else if (isNativeXenSkin)
+            {
+                pickerExtensions = [".xen"];
+            }
+            else if (isPspSkin)
+            {
+                pickerExtensions = [".ske"];
+            }
+            else
+            {
+                pickerExtensions = [".ske", ".ps2", ".ngc", ".xbx"];
+            }
             var path = await FilePickerHelper.PickFileAsync(pickerExtensions);
             if (path == null || !IsCurrentXbxSkeletonOperation(entry, cts, generation))
             {
@@ -474,21 +484,37 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             }
 
             var fileName = Path.GetFileName(path);
-            var validFileName = entry.IsLaterPs3Skin
-                ? SkeletonAssetLoader.IsExplicitLaterPs3MeshSkeletonFileName(fileName)
-                : isPspSkin
-                    ? SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(fileName)
-                    : SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(
-                        fileName, isNativeXenSkin);
+            bool validFileName;
+            if (entry.IsLaterPs3Skin)
+            {
+                validFileName = SkeletonAssetLoader.IsExplicitLaterPs3MeshSkeletonFileName(fileName);
+            }
+            else if (isPspSkin)
+            {
+                validFileName = SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(fileName);
+            }
+            else
+            {
+                validFileName = SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(fileName, isNativeXenSkin);
+            }
             if (!validFileName)
             {
-                failure = entry.IsLaterPs3Skin
-                    ? "Choose an exact .ske.ps3 skeleton file for this Project 8 PS3 skin."
-                    : isNativeXenSkin
-                        ? "Choose an exact .ske.xen skeleton file for this Xbox 360 skin."
-                        : isPspSkin
-                            ? "Choose an extracted plain .ske that belongs to this PSP skin."
-                            : "Choose an extracted .ske, .ske.ps2, .ske.ngc, or .ske.xbx skeleton file.";
+                if (entry.IsLaterPs3Skin)
+                {
+                    failure = "Choose an exact .ske.ps3 skeleton file for this Project 8 PS3 skin.";
+                }
+                else if (isNativeXenSkin)
+                {
+                    failure = "Choose an exact .ske.xen skeleton file for this Xbox 360 skin.";
+                }
+                else if (isPspSkin)
+                {
+                    failure = "Choose an extracted plain .ske that belongs to this PSP skin.";
+                }
+                else
+                {
+                    failure = "Choose an extracted .ske, .ske.ps2, .ske.ngc, or .ske.xbx skeleton file.";
+                }
                 return;
             }
 

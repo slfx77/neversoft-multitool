@@ -199,13 +199,7 @@ public static class AudioCommand
             cancellationToken.ThrowIfCancellationRequested();
             var file = audioFiles[fileIndex];
             var filename = Path.GetFileName(file);
-            var ext = LatePlatformAudio.HasSupportedFileName(file)
-                ? ".lateaudio"
-                : ThawXmaBank.HasSupportedFileName(file)
-                    ? ".xmawad"
-                    : Fsb3AudioBank.HasSupportedFileName(file)
-                        ? ".fsb"
-                        : Path.GetExtension(file).ToLowerInvariant();
+            var ext = ConversionExtension(file);
             var result = ConvertFile(
                 file,
                 ext,
@@ -307,9 +301,7 @@ public static class AudioCommand
                     return NokiaOtaAudio.ConvertToWav(data, outputStem, outputDirectory);
                 }
 
-                var format = data.AsSpan().StartsWith("OggS"u8) ? "OGG"
-                    : data.AsSpan().StartsWith("#!AMR"u8) ? "AMR"
-                    : extension == ".mp3" ? "MP3" : MobileAudioFormatSupport.Probe(data)?.Format;
+                var format = MobileFormat(data, extension);
                 if (format != null)
                 {
                     return MobileAudioFormatSupport.ConvertToWav(format, data, outputStem, outputDirectory)!;
@@ -592,4 +584,46 @@ public static class AudioCommand
             ErrorMessage = "Not a VID1 movie"
         };
     }
+
+    /// <summary>
+    ///     The banks own whole families of names, so the first bank that claims the
+    ///     file decides the route; only an unclaimed file falls back to its own
+    ///     extension.
+    /// </summary>
+    private static string ConversionExtension(string file)
+    {
+        if (LatePlatformAudio.HasSupportedFileName(file))
+        {
+            return ".lateaudio";
+        }
+
+        if (ThawXmaBank.HasSupportedFileName(file))
+        {
+            return ".xmawad";
+        }
+
+        return Fsb3AudioBank.HasSupportedFileName(file)
+            ? ".fsb"
+            : Path.GetExtension(file).ToLowerInvariant();
+    }
+
+    /// <summary>
+    ///     Content wins over the name: a container that states its own magic is
+    ///     identified from the bytes, and only then is the extension consulted.
+    /// </summary>
+    private static string? MobileFormat(byte[] data, string extension)
+    {
+        if (data.AsSpan().StartsWith("OggS"u8))
+        {
+            return "OGG";
+        }
+
+        if (data.AsSpan().StartsWith("#!AMR"u8))
+        {
+            return "AMR";
+        }
+
+        return extension == ".mp3" ? "MP3" : MobileAudioFormatSupport.Probe(data)?.Format;
+    }
+
 }

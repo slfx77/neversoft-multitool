@@ -27,15 +27,30 @@ public readonly record struct PspGeWeightStatistics
     public int WideDeclaredVertexCount => checked(
         DeclaredWidth5 + DeclaredWidth6 + DeclaredWidth7 + DeclaredWidth8);
 
-    public int MaxPositiveCount => PositiveCount8 > 0 ? 8
-        : PositiveCount7 > 0 ? 7
-        : PositiveCount6 > 0 ? 6
-        : PositiveCount5 > 0 ? 5
-        : PositiveCount4 > 0 ? 4
-        : PositiveCount3 > 0 ? 3
-        : PositiveCount2 > 0 ? 2
-        : PositiveCount1 > 0 ? 1
-        : 0;
+    /// <summary>
+    ///     The widest weight count that any draw actually used, or zero when none did.
+    /// </summary>
+    public int MaxPositiveCount
+    {
+        get
+        {
+            int[] counts =
+            [
+                PositiveCount1, PositiveCount2, PositiveCount3, PositiveCount4,
+                PositiveCount5, PositiveCount6, PositiveCount7, PositiveCount8
+            ];
+
+            for (var width = counts.Length; width > 0; width--)
+            {
+                if (counts[width - 1] > 0)
+                {
+                    return width;
+                }
+            }
+
+            return 0;
+        }
+    }
 
     public int GetDeclaredWidthCount(int width)
     {
