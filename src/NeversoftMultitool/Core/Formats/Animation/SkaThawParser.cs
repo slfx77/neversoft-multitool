@@ -55,21 +55,34 @@ internal static class SkaThawParser
     {
         bigEndian = false;
         if (data.Length < 0x30)
+        {
             return false;
+        }
 
         var versionLe = BitConverter.ToUInt32(data);
         if (versionLe == ThawVersion << 24)
+        {
             bigEndian = true;
+        }
         else if (versionLe != ThawVersion)
+        {
             return false;
+        }
 
         // Belt-and-braces: byte@0x0C is always 0 and the 20-byte bone mask at
         // 0x14 is all-0xFF across the entire shipped corpus.
         if (data[0x0C] != 0)
+        {
             return false;
+        }
+
         for (var i = 0x14; i < 0x28; i++)
+        {
             if (data[i] != 0xFF)
+            {
                 return false;
+            }
+        }
 
         var flags = new EndianSpanReader(data, bigEndian).U32(4);
         return (flags & (SkaFile.FlagUseCompressTable | SkaFile.FlagPlatform)) != 0;
@@ -86,9 +99,14 @@ internal static class SkaThawParser
         int numCustomKeys = r.U16(0x12);
 
         if ((flags & SkaFile.FlagUseCompressTable) != 0)
+        {
             return ParseThawCompressed(data, r, flags, duration, numBones, numCustomKeys, compressTable);
+        }
+
         if ((flags & SkaFile.FlagPlatform) != 0)
+        {
             return ParseThawHiRes(data, r, flags, duration, numBones, numQKeys, numTKeys, numCustomKeys);
+        }
 
         throw new InvalidDataException(
             $"THAW SKA: unrecognized flags 0x{flags:X8} (neither USECOMPRESSTABLE nor PLATFORM)");
@@ -104,43 +122,62 @@ internal static class SkaThawParser
         var off = 0x30;
         var sizeTableEnd = off + 4L * numBones;
         if (sizeTableEnd > data.Length)
+        {
             throw new InvalidDataException(
                 $"THAW SKA compressed: {numBones}-bone Q/T size tables overrun file");
+        }
 
         var qSizes = new int[numBones];
         for (var i = 0; i < numBones; i++, off += 2)
+        {
             qSizes[i] = r.U16(off);
+        }
+
         var tSizes = new int[numBones];
         for (var i = 0; i < numBones; i++, off += 2)
+        {
             tSizes[i] = r.U16(off);
+        }
 
         if ((flags & SkaFile.FlagPartialAnim) != 0)
         {
             // u32 original bone count + one mask u32 per 32 original bones,
             // between the size tables and the key blobs.
             if (off > data.Length - 4)
+            {
                 throw new InvalidDataException("THAW SKA compressed: partial-animation header overruns file");
+            }
 
             var origBones = r.U32(off);
             var partialEnd = (long)off + 4 + 4 * (((long)origBones + 31) / 32);
             if (partialEnd > data.Length)
+            {
                 throw new InvalidDataException("THAW SKA compressed: partial-animation mask overruns file");
+            }
+
             off = (int)partialEnd;
         }
 
         var qSizeTotal = qSizes.Sum(static size => (long)size);
         var tSizeTotal = tSizes.Sum(static size => (long)size);
         if (qSizeTotal != declaredQBytes)
+        {
             throw new InvalidDataException(
                 $"THAW SKA compressed: Q size table totals {qSizeTotal} bytes, header declares {declaredQBytes}");
+        }
+
         if (tSizeTotal != declaredTBytes)
+        {
             throw new InvalidDataException(
                 $"THAW SKA compressed: T size table totals {tSizeTotal} bytes, header declares {declaredTBytes}");
+        }
 
         var streamsEnd = off + declaredQBytes + declaredTBytes;
         if (streamsEnd > data.Length)
+        {
             throw new InvalidDataException(
                 $"THAW SKA compressed: Q/T blobs end at 0x{streamsEnd:X}, beyond file length 0x{data.Length:X}");
+        }
 
         var qBytes = checked((int)declaredQBytes);
         var tBytes = checked((int)declaredTBytes);
@@ -168,11 +205,16 @@ internal static class SkaThawParser
         }
 
         if (qOff != qEnd)
+        {
             throw new InvalidDataException(
                 $"THAW SKA: Q blobs consumed {qOff - off} of {qBytes} bytes");
+        }
+
         if (tOff != tEnd)
+        {
             throw new InvalidDataException(
                 $"THAW SKA: T blobs consumed {tOff - off - qBytes} of {tBytes} bytes");
+        }
 
         var customKeys = ParseThawCustomKeys(data, r, tOff, numCustomKeys);
 
@@ -197,22 +239,31 @@ internal static class SkaThawParser
         {
             var boneNamesEnd = off + 4L * numBones;
             if (boneNamesEnd > data.Length)
+            {
                 throw new InvalidDataException("THAW SKA hi-res: bone-name table overruns file");
+            }
 
             boneNames = new uint[numBones];
             for (var i = 0; i < numBones; i++, off += 4)
+            {
                 boneNames[i] = r.U32(off);
+            }
         }
 
         if ((flags & SkaFile.FlagPartialAnim) != 0)
         {
             if (off > data.Length - 4)
+            {
                 throw new InvalidDataException("THAW SKA hi-res: partial-animation header overruns file");
+            }
 
             var origBones = r.U32(off);
             var partialEnd = (long)off + 4 + 4 * (((long)origBones + 31) / 32);
             if (partialEnd > data.Length)
+            {
                 throw new InvalidDataException("THAW SKA hi-res: partial-animation mask overruns file");
+            }
+
             off = (int)partialEnd;
         }
 
@@ -224,7 +275,9 @@ internal static class SkaThawParser
         {
             var countTableEnd = off + 4L * numBones;
             if (countTableEnd > data.Length)
+            {
                 throw new InvalidDataException("THAW SKA hi-res: Q/T count table overruns file");
+            }
 
             for (var i = 0; i < numBones; i++)
             {
@@ -238,7 +291,9 @@ internal static class SkaThawParser
         {
             var countTableEnd = off + 2L * numBones;
             if (countTableEnd > data.Length)
+            {
                 throw new InvalidDataException("THAW SKA hi-res: Q/T count table overruns file");
+            }
 
             for (var i = 0; i < numBones; i++)
             {
@@ -252,22 +307,32 @@ internal static class SkaThawParser
         var qCountTotal = qCounts.Sum();
         var tCountTotal = tCounts.Sum();
         if (qCountTotal != numQKeys)
+        {
             throw new InvalidDataException(
                 $"THAW SKA hi-res: per-bone Q counts total {qCountTotal}, header declares {numQKeys}");
+        }
+
         if (tCountTotal != numTKeys)
+        {
             throw new InvalidDataException(
                 $"THAW SKA hi-res: per-bone T counts total {tCountTotal}, header declares {numTKeys}");
+        }
 
         if ((off & 3) != 0)
+        {
             off += 4 - (off & 3);
+        }
 
         // 16-byte hi-res keys: u16 (timestamp:15 | signBit:15th), pad, 3 × f32.
         var qStart = off;
         var tStartLong = off + 16L * numQKeys;
         var endOfKeysLong = tStartLong + 16L * numTKeys;
         if (endOfKeysLong > data.Length)
+        {
             throw new InvalidDataException(
                 $"THAW SKA hi-res: {numQKeys}Q+{numTKeys}T keys overrun file ({endOfKeysLong} > {data.Length})");
+        }
+
         var tStart = (int)tStartLong;
         var endOfKeys = (int)endOfKeysLong;
 
@@ -321,8 +386,10 @@ internal static class SkaThawParser
         }
 
         if (qOff != tStart || tOff != endOfKeys)
+        {
             throw new InvalidDataException(
                 "THAW SKA hi-res: per-bone Q/T counts did not consume their declared streams");
+        }
 
         var customKeys = ParseThawCustomKeys(data, r, endOfKeys, numCustomKeys);
 
@@ -350,8 +417,11 @@ internal static class SkaThawParser
         if (count == 0)
         {
             if (offset != data.Length)
+            {
                 throw new InvalidDataException(
                     $"THAW SKA declares no custom keys, but {data.Length - offset} trailing bytes remain");
+            }
+
             return [];
         }
 
@@ -359,27 +429,38 @@ internal static class SkaThawParser
         for (var i = 0; i < keys.Length; i++)
         {
             if (offset < 0 || offset > data.Length - 12)
+            {
                 throw new InvalidDataException(
                     $"THAW SKA custom key {i}: 12-byte header overruns file at 0x{offset:X}");
+            }
 
             var timestamp = r.U32(offset);
             var type = r.U32(offset + 4);
             var size = r.U32(offset + 8);
             if (size < 12)
+            {
                 throw new InvalidDataException(
                     $"THAW SKA custom key {i}: record size {size} is smaller than its 12-byte header");
+            }
+
             if ((size & 3) != 0)
+            {
                 throw new InvalidDataException(
                     $"THAW SKA custom key {i}: record size {size} is not four-byte aligned");
+            }
 
             var end = offset + size;
             if (end > data.Length)
+            {
                 throw new InvalidDataException(
                     $"THAW SKA custom key {i}: record end 0x{end:X} exceeds file length 0x{data.Length:X}");
+            }
 
             if ((type == 1 || type == 4) && size != 16)
+            {
                 throw new InvalidDataException(
                     $"THAW SKA custom key {i}: decoded type {type} must be a 16-byte record (size {size})");
+            }
 
             var payloadLength = checked((int)size - 12);
             var payload = data.Slice(offset + 12, payloadLength).ToArray();
@@ -397,8 +478,10 @@ internal static class SkaThawParser
         }
 
         if (offset != data.Length)
+        {
             throw new InvalidDataException(
                 $"THAW SKA custom keys end at 0x{offset:X}, but file length is 0x{data.Length:X}");
+        }
 
         return keys;
     }

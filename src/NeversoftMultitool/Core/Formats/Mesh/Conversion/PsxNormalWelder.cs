@@ -36,13 +36,17 @@ internal sealed class PsxNormalWelder
     internal static PsxNormalWelder? Build(PsxMesh mesh)
     {
         if (mesh.HasPerVertexNormals)
+        {
             return null;
+        }
 
         Dictionary<(int X, int Y, int Z), List<Vector3>>? map = null;
         foreach (var face in mesh.Faces)
         {
             if (face.NormalIndex >= mesh.Normals.Count)
+            {
                 continue;
+            }
 
             var stored = mesh.Normals[(int)face.NormalIndex];
             var normal = ModelDocumentGeometryAdapter.NormalizeOrDefault(
@@ -53,7 +57,9 @@ internal sealed class PsxNormalWelder
             {
                 var vertexIndex = PsxGeometryHelpers.GetPsxFaceVertexIndex(face, slot);
                 if (vertexIndex >= mesh.Vertices.Count)
+                {
                     continue;
+                }
 
                 var vertex = mesh.Vertices[(int)vertexIndex];
                 var key = Quantize(new Vector3(vertex.X, -vertex.Y, -vertex.Z));
@@ -80,11 +86,15 @@ internal sealed class PsxNormalWelder
     internal Vector3 Resolve(Vector3 position, Vector3 faceNormal)
     {
         if (!_normalsByPosition.TryGetValue(Quantize(position), out var normals))
+        {
             return faceNormal;
+        }
 
         var sum = Vector3.Zero;
         foreach (var normal in normals.Where(n => Vector3.Dot(n, faceNormal) > SmoothingDotThreshold))
+        {
             sum += normal;
+        }
 
         var lengthSquared = sum.LengthSquared();
         return lengthSquared > 1e-12f

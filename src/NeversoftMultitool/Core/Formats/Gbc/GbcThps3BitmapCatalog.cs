@@ -46,9 +46,17 @@ public sealed class GbcThps3BitmapCatalog
     public static GbcThps3BitmapCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != RomBytes) throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+        if (rom.Length != RomBytes)
+        {
+            throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS3 GBC cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS3 GBC cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         var decoded = new byte[BitmapCount][][];
         var bitmaps = new Bitmap[BitmapCount];
@@ -66,7 +74,10 @@ public sealed class GbcThps3BitmapCatalog
                 var result = GbcThps3Compression.Decompress(snapshot.AsSpan(offset, available), 4096, token);
                 var size = result.Data.Length;
                 if ((slot & 1) != 0 ? size != WidthTiles * HeightTiles : size is < 16 or > 4096 || size % 16 != 0)
+                {
                     throw new InvalidDataException("Unexpected THPS3 GBC bitmap stream extent");
+                }
+
                 decoded[index][slot] = result.Data;
                 streams[slot] = new StreamSource(slot, field, bank, address, offset, result.ConsumedBytes, size,
                     Hash(snapshot.AsSpan(offset, result.ConsumedBytes)), Hash(result.Data), result.LiteralCount,
@@ -76,7 +87,10 @@ public sealed class GbcThps3BitmapCatalog
             var paletteField = descriptorOffset + 12;
             var (paletteBank, paletteAddress, paletteOffset) = ReadPointer(snapshot, paletteField);
             if (paletteAddress > 0x8000 - 64 || paletteOffset > snapshot.Length - 64)
+            {
                 throw new InvalidDataException("THPS3 GBC bitmap palette crosses its source bank");
+            }
+
             var palette = new PaletteSource(paletteField, paletteBank, paletteAddress, paletteOffset, 64,
                 Hash(snapshot.AsSpan(paletteOffset, 64)));
             // Native uploads begin at 9000, wrap at 9800 to 8800, and therefore
@@ -87,7 +101,9 @@ public sealed class GbcThps3BitmapCatalog
             {
                 var sourceSlot = (decoded[index][3][cell] & 8) == 0 ? 0 : 2;
                 if (decoded[index][1][cell] >= decoded[index][sourceSlot].Length / 16)
+                {
                     throw new InvalidDataException("THPS3 GBC bitmap requires uninitialized external tile data");
+                }
             }
 
             var evidence = index switch
@@ -169,7 +185,10 @@ public sealed class GbcThps3BitmapCatalog
         var bank = rom[field];
         var address = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(field + 1, 2));
         if (address is < 0x4000 or >= 0x8000 || bank >= rom.Length / 16384)
+        {
             throw new InvalidDataException("THPS3 GBC descriptor pointer is outside its selected ROM bank");
+        }
+
         return (bank, address, bank * 16384 + address - 0x4000);
     }
 

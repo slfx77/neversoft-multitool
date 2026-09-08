@@ -51,11 +51,15 @@ internal static class GlobalProgress
     private static void RequestFlush()
     {
         if (Interlocked.Exchange(ref _flushQueued, 1) == 1)
+        {
             return;
+        }
 
         var dispatcher = MainWindow.Instance?.DispatcherQueue;
         if (dispatcher == null || !dispatcher.TryEnqueue(Flush))
+        {
             Interlocked.Exchange(ref _flushQueued, 0);
+        }
     }
 
     private static void Flush()
@@ -82,10 +86,14 @@ internal static class GlobalProgress
         {
             var permille = (int)Math.Clamp(value * 1000.0, 0.0, 1000.0);
             if (Interlocked.Exchange(ref _permille, permille) == permille)
+            {
                 return;
+            }
 
             if (IsDisplayed())
+            {
                 RequestFlush();
+            }
         }
 
         public void Report(int current, int total)
@@ -108,7 +116,9 @@ internal static class GlobalProgress
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            {
                 return;
+            }
 
             lock (Sync)
             {

@@ -50,15 +50,23 @@ public static class NdsTextureBankResolver
             .Distinct()
             .ToArray();
         if (constraints.Length == 0)
+        {
             return null;
+        }
 
         IReadOnlyList<NdsTextureEntry>? found = null;
         foreach (var bank in banks)
         {
             if (!IsCompatible(bank, constraints))
+            {
                 continue;
+            }
+
             if (found != null)
+            {
                 return null; // ambiguous, and candidates disagree on the texture
+            }
+
             found = bank;
         }
 
@@ -71,9 +79,14 @@ public static class NdsTextureBankResolver
         foreach (var (index, param) in constraints)
         {
             if (index >= bank.Count)
+            {
                 return false;
+            }
+
             if (FormatKey(bank[index].TexImageParam) != FormatKey(param))
+            {
                 return false;
+            }
         }
 
         return true;

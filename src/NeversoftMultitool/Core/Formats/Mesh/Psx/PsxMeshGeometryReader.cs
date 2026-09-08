@@ -27,22 +27,33 @@ internal static class PsxMeshGeometryReader
         for (var mi = 0; mi < meshTopPointers.Length; mi++)
         {
             reader.BaseStream.Seek(meshTopPointers[mi], SeekOrigin.Begin);
-            if (version == 0x03) reader.ReadBytes(16);
-            else reader.ReadBytes(8);
+            if (version == 0x03)
+            {
+                reader.ReadBytes(16);
+            }
+            else
+            {
+                reader.ReadBytes(8);
+            }
+
             reader.ReadBytes(16); // bbox
             if (hasMeshLodField)
             {
                 reader.ReadInt16(); // lodDepth
                 var lodNext = reader.ReadUInt16();
                 if (lodNext != ushort.MaxValue && lodNext < meshTopPointers.Length)
+                {
                     lodVariants.Add(lodNext);
+                }
             }
         }
 
         for (var meshIndex = 0; meshIndex < meshTopPointers.Length; meshIndex++)
         {
             if (lodVariants.Contains(meshIndex))
+            {
                 continue;
+            }
 
             var objectOffset = Vector3.Zero;
             var objectIndex = -1;
@@ -63,7 +74,9 @@ internal static class PsxMeshGeometryReader
             reader.ReadBytes(16);
 
             if (hasMeshLodField)
+            {
                 reader.ReadBytes(4);
+            }
 
             for (uint vertexIndex = 0; vertexIndex < vertexCount; vertexIndex++)
             {
@@ -199,7 +212,9 @@ internal static class PsxMeshGeometryReader
     {
         var savedPos = reader.BaseStream.Position;
         if (savedPos + 12 > reader.BaseStream.Length)
+        {
             return false;
+        }
 
         reader.BaseStream.Seek(savedPos + 6, SeekOrigin.Begin);
         var typeA = reader.ReadUInt16();
@@ -210,8 +225,15 @@ internal static class PsxMeshGeometryReader
         var validA = (typeA & ~0x13) == 0;
         var validB = (typeB & ~0x13) == 0;
 
-        if (validA && !validB) return false;
-        if (!validA && validB) return true;
+        if (validA && !validB)
+        {
+            return false;
+        }
+
+        if (!validA && validB)
+        {
+            return true;
+        }
 
         var peekValue = reader.ReadInt16();
         reader.BaseStream.Seek(savedPos, SeekOrigin.Begin);
@@ -311,17 +333,26 @@ internal static class PsxMeshGeometryReader
                 var ys = new int[4];
 
                 for (var i = 0; i < 4; i++)
+                {
                     xs[i] = reader.ReadUInt16();
-                for (var i = 0; i < 4; i++)
-                    ys[i] = reader.ReadInt16();
+                }
 
                 for (var i = 0; i < 4; i++)
+                {
+                    ys[i] = reader.ReadInt16();
+                }
+
+                for (var i = 0; i < 4; i++)
+                {
                     textureCoordinates[i] = new PsxTextureCoordinate(xs[i], ys[i]);
+                }
             }
             else
             {
                 for (var i = 0; i < 4; i++)
+                {
                     textureCoordinates[i] = new PsxTextureCoordinate(reader.ReadByte(), reader.ReadByte());
+                }
             }
         }
 
@@ -330,7 +361,9 @@ internal static class PsxMeshGeometryReader
         var underreadBytes = Math.Max(faceLength - bytesConsumed, 0);
         var overreadBytes = Math.Max(bytesConsumed - faceLength, 0);
         if (reader.BaseStream.Position < expectedFaceEnd)
+        {
             reader.BaseStream.Seek(expectedFaceEnd, SeekOrigin.Begin);
+        }
 
         var faceReadInfo = new PsxFaceReadInfo
         {
@@ -385,7 +418,9 @@ internal static class PsxMeshGeometryReader
         {
             uint textureHash = 0;
             if (hasTexturePayload && textureIndex < (uint)textureHashes.Length)
+            {
                 textureHash = textureHashes[textureIndex];
+            }
 
             return new PsxFace
             {

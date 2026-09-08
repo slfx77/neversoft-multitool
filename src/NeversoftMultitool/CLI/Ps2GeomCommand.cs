@@ -48,7 +48,10 @@ public static class Ps2GeomCommand
             var texPath = parseResult.GetValue(texPathOption);
             var verbose = parseResult.GetValue(verboseOption);
             if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
+            {
                 return Task.FromResult(1);
+            }
+
             var blenderHelper = parseResult.GetValue(blenderHelperOption);
 
             return Task.FromResult(Execute(input, output, texPath, verbose, format, blenderHelper, cancellationToken));

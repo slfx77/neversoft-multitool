@@ -16,19 +16,31 @@ internal static class GbcSpritesThps3Export
     {
         token.ThrowIfCancellationRequested();
         if (selection.ClothingIndex != 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "THPS3 --clothing must be 0; PNGs use the default source group palette");
+        }
+
         if (selection.FrameIndex.HasValue && !selection.ContextIndex.HasValue)
+        {
             throw new ArgumentException("--frame requires --context");
+        }
+
         var catalog = GbcThps3SpriteCatalog.Load(rom, token);
         if (selection.ContextIndex is { } selectedContext && (uint)selectedContext >= catalog.Contexts.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "THPS3 context must be 0..5; group 6 runtime text remains separate");
+        }
+
         if (selection.FrameIndex is { } selectedFrame &&
             !catalog.Contexts[selection.ContextIndex!.Value].Frames
                 .Any(frame => frame.SourceFrameIndex == selectedFrame))
+        {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "Frame must be a source frame ID in the selected THPS3 group");
+        }
+
         var files = new List<GbcSpritesCommand.Planned>();
         var raw = new SortedDictionary<(int Offset, int Bytes), GbcThps3SpriteCatalog.Source>();
         var decoded = new List<GbcSpritesCommand.DecodedArtExport>();
@@ -39,24 +51,51 @@ internal static class GbcSpritesThps3Export
             catalog.BalanceUpload.DecodedBytes, catalog.BalanceUpload.DecodedSha256);
         files.Add(new GbcSpritesCommand.Planned(balance.Path, "decodedSharedInitializerUpload",
             catalog.ReadBalanceUpload));
-        foreach (var table in catalog.SourceTables) Collect(table.Source);
-        foreach (var evidence in catalog.Evidence) Collect(evidence.Source);
+        foreach (var table in catalog.SourceTables)
+        {
+            Collect(table.Source);
+        }
+
+        foreach (var evidence in catalog.Evidence)
+        {
+            Collect(evidence.Source);
+        }
+
         foreach (var group in catalog.Groups)
         {
             Collect(group.RootPointer);
             Collect(group.Table);
             Collect(group.Palette.RootPointer);
-            if (group.CompressionSelector is { } selector) Collect(selector);
-            if (group.Palette.StoredSource is { } palette) Collect(palette);
+            if (group.CompressionSelector is { } selector)
+            {
+                Collect(selector);
+            }
+
+            if (group.Palette.StoredSource is { } palette)
+            {
+                Collect(palette);
+            }
+
             foreach (var reference in group.Frames)
             {
                 Collect(reference.Pointer);
-                if (reference.Template is { } template) Collect(template.Source);
-                if (reference.Art is { } art) Collect(art.StoredSource);
+                if (reference.Template is { } template)
+                {
+                    Collect(template.Source);
+                }
+
+                if (reference.Art is { } art)
+                {
+                    Collect(art.StoredSource);
+                }
             }
         }
 
-        foreach (var template in catalog.Templates) Collect(template.Source);
+        foreach (var template in catalog.Templates)
+        {
+            Collect(template.Source);
+        }
+
         foreach (var table in catalog.PlayerPaletteTables)
         {
             Collect(table.Pointer);
@@ -100,12 +139,16 @@ internal static class GbcSpritesThps3Export
         var rawSources = raw.Values.Select(source => new GbcSpritesCommand.SourceExport(source.RomOffset, source.Bytes,
             $"raw/rom_{source.RomOffset:x6}_{source.Bytes:x4}.bin", source.Sha256)).ToArray();
         foreach (var source in raw.Values)
+        {
             files.Add(new GbcSpritesCommand.Planned($"raw/rom_{source.RomOffset:x6}_{source.Bytes:x4}.bin",
                 "sourceRomRegion", () => catalog.ReadSource(source)));
+        }
+
         var selectedCount = 0;
         foreach (var context in catalog.Contexts.Where(context =>
                      selection.ContextIndex is null || context.Index == selection.ContextIndex))
-        foreach (var frame in context.Frames.Where(frame =>
+        {
+            foreach (var frame in context.Frames.Where(frame =>
                      selection.FrameIndex is null || frame.SourceFrameIndex == selection.FrameIndex))
         {
             var path = $"frames/{context.Name}/default_palette/{frame.Name}.png";
@@ -123,6 +166,7 @@ internal static class GbcSpritesThps3Export
                     Hash(rgba), Hash(png), frame.SourceFrameIndex));
                 return png;
             }));
+        }
         }
 
         var metadata = JsonSerializer.SerializeToElement(new Metadata(catalog.RomSha256, SelectionPolicy,
@@ -145,7 +189,9 @@ internal static class GbcSpritesThps3Export
             token.ThrowIfCancellationRequested();
             if (!raw.TryAdd((source.RomOffset, source.Bytes), source) &&
                 raw[(source.RomOffset, source.Bytes)] != source)
+            {
                 throw new InvalidDataException("Conflicting owners for a THPS3 sprite source ROM region");
+            }
         }
     }
 

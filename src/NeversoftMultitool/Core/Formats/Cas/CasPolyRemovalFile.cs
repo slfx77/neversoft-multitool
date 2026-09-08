@@ -21,12 +21,16 @@ public static class CasPolyRemovalFile
 
         var version = BinaryPrimitives.ReadUInt32LittleEndian(data);
         if (version != SupportedVersion)
+        {
             throw new InvalidDataException($"Unsupported CAS version {version}; expected exactly version 2");
+        }
 
         var removalMask = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         var count = BinaryPrimitives.ReadInt32LittleEndian(data[8..]);
         if (count < 0)
+        {
             throw new InvalidDataException($"CAS entry count is negative: {count}");
+        }
 
         var recordSize = platform switch
         {

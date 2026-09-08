@@ -23,7 +23,9 @@ public static class RleImage
     {
         var ext = Path.GetExtension(filePath);
         if (IsZlbExtension(ext))
+        {
             return DetectWidth(File.ReadAllBytes(filePath), filePath);
+        }
 
         using var stream = File.OpenRead(filePath);
         var totalPixels = GetTotalPixelCount(stream, ext);
@@ -51,7 +53,9 @@ public static class RleImage
         var ext = Path.GetExtension(filePath);
 
         if (!IsSupportedExtension(ext))
+        {
             return new RleConversionResult { ErrorMessage = $"Unsupported file extension: {ext}" };
+        }
 
         using var stream = File.OpenRead(filePath);
         var data = new byte[stream.Length];
@@ -67,7 +71,9 @@ public static class RleImage
         var ext = Path.GetExtension(filePath);
 
         if (!IsSupportedExtension(ext))
+        {
             return new RleConversionResult { Width = width, ErrorMessage = $"Unsupported file extension: {ext}" };
+        }
 
         using var stream = File.OpenRead(filePath);
         var data = new byte[stream.Length];
@@ -84,7 +90,9 @@ public static class RleImage
     {
         var ext = Path.GetExtension(extensionOrName);
         if (!IsSupportedExtension(ext))
+        {
             return new RleConversionResult { ErrorMessage = $"Unsupported file extension: {ext}" };
+        }
 
         return ConvertCore(data, ext, width);
     }
@@ -107,7 +115,10 @@ public static class RleImage
     /// </summary>
     private static (byte[] data, string ext) UnwrapIfZlb(byte[] data, string ext)
     {
-        if (!IsZlbExtension(ext)) return (data, ext);
+        if (!IsZlbExtension(ext))
+        {
+            return (data, ext);
+        }
 
         var decompressed = Gunzip(data);
         var innerExt = LooksLikeRleMagic(decompressed) ? ".rle" : ".bmr";
@@ -325,7 +336,11 @@ public static class RleImage
         }
 
         // RLE: skip 8-byte magic, read decompressed size at offset 8
-        if (stream.Length < 12) return 0;
+        if (stream.Length < 12)
+        {
+            return 0;
+        }
+
         stream.Position = 0;
         reader.ReadBytes(8); // skip magic
         var decompressedFileSize = reader.ReadUInt32();
@@ -352,16 +367,26 @@ public static class RleImage
     /// </summary>
     internal static int GuessWidth(long totalPixels)
     {
-        if (totalPixels <= 0) return 512;
+        if (totalPixels <= 0)
+        {
+            return 512;
+        }
 
         var bestWidth = -1;
         var bestHasPreferredHeight = false;
 
         foreach (var candidate in CandidateWidths)
         {
-            if (totalPixels % candidate != 0) continue;
+            if (totalPixels % candidate != 0)
+            {
+                continue;
+            }
+
             var height = totalPixels / candidate;
-            if (height is < 1 or > 4096) continue;
+            if (height is < 1 or > 4096)
+            {
+                continue;
+            }
 
             var hasPreferredHeight = PreferredHeights.Contains(height);
 
@@ -424,13 +449,17 @@ public static class RleImage
             if (!isRepeat)
             {
                 for (var i = 0; i < quantity; i++)
+                {
                     values.Add(reader.ReadUInt16());
+                }
             }
             else
             {
                 var value = reader.ReadUInt16();
                 for (var i = 0; i < quantity; i++)
+                {
                     values.Add(value);
+                }
             }
         }
 
@@ -465,7 +494,9 @@ public static class RleImage
     private static RleConversionResult ParseBmpBytes(byte[] bytes)
     {
         if (bytes.Length < 54 || bytes[0] != 'B' || bytes[1] != 'M')
+        {
             return new RleConversionResult { ErrorMessage = "Expected BMP data after RLE decompression" };
+        }
 
         var pixelOffset = BitConverter.ToInt32(bytes, 10);
         var width = BitConverter.ToInt32(bytes, 18);
@@ -475,7 +506,9 @@ public static class RleImage
         var topDown = rawHeight < 0;
 
         if (bpp != 24)
+        {
             return new RleConversionResult { ErrorMessage = $"Unsupported BMP bit depth in RLE: {bpp}" };
+        }
 
         var rowStride = (width * 3 + 3) / 4 * 4; // BMP rows are 4-byte aligned
         var rgbPixels = new byte[width * height * 3];
@@ -489,7 +522,10 @@ public static class RleImage
             for (var x = 0; x < width; x++)
             {
                 var si = srcOffset + x * 3;
-                if (si + 2 >= bytes.Length) continue;
+                if (si + 2 >= bytes.Length)
+                {
+                    continue;
+                }
 
                 // BMP stores BGR, convert to RGB
                 rgbPixels[dstOffset + x * 3] = bytes[si + 2];
@@ -511,7 +547,10 @@ public static class RleImage
     /// </summary>
     private static byte[] FlattenToRgb(List<List<RgbColor>> canvas, int width)
     {
-        if (canvas.Count == 0) return [];
+        if (canvas.Count == 0)
+        {
+            return [];
+        }
 
         var height = canvas.Count;
         var pixels = new byte[width * height * 3];

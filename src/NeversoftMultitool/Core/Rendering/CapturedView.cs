@@ -68,7 +68,9 @@ public readonly record struct CapturedView(
         view = default;
 
         if (pose.ValueKind != JsonValueKind.Object)
+        {
             return false;
+        }
 
         if (!TryReadVector(pose, "eye", out var eye) ||
             !TryReadFloat(pose, "yaw", out var yaw) ||
@@ -83,7 +85,9 @@ public readonly record struct CapturedView(
         }
 
         if (width < 1 || height < 1)
+        {
             return false;
+        }
 
         view = new CapturedView(
             ReadString(pose, "projectionMode"),
@@ -103,9 +107,14 @@ public readonly record struct CapturedView(
     {
         result = 0f;
         if (!pose.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number)
+        {
             return false;
+        }
+
         if (!value.TryGetDouble(out var number) || !double.IsFinite(number))
+        {
             return false;
+        }
 
         result = (float)number;
         return float.IsFinite(result);
@@ -115,9 +124,14 @@ public readonly record struct CapturedView(
     {
         result = 0;
         if (!TryReadFloat(pose, name, out var number))
+        {
             return false;
+        }
+
         if (number < int.MinValue || number > int.MaxValue)
+        {
             return false;
+        }
 
         result = (int)MathF.Round(number);
         return true;

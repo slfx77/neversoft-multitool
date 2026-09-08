@@ -22,7 +22,9 @@ internal static class Ps2MdlPlacementResolver
         IReadOnlyList<(int Start, int End)> batchRanges)
     {
         if (preamble?.Trailer == null || preamble.Bones.Count == 0 || batchRanges.Count == 0)
+        {
             return new Dictionary<int, BatchPlacement>();
+        }
 
         // Current object samples expose the trailer header/count/index array, but the render-time
         // mapping from those entries to batch indices has not been proven yet.
@@ -52,19 +54,26 @@ internal static class Ps2MdlPlacementResolver
         ArgumentNullException.ThrowIfNull(preamble);
 
         if (preamble.Bones.Count == 0)
+        {
             return [];
+        }
 
         var rootIdx = -1;
         for (var i = 0; i < preamble.Bones.Count; i++)
         {
             if (preamble.Bones[i].ParentChecksum != 0)
+            {
                 continue;
+            }
+
             rootIdx = i;
             break;
         }
 
         if (rootIdx < 0)
+        {
             return [];
+        }
 
         var root = preamble.Bones[rootIdx];
         var rootRotation = Quaternion.CreateFromRotationMatrix(root.Transform);
@@ -80,7 +89,9 @@ internal static class Ps2MdlPlacementResolver
         for (var i = 0; i < preamble.Bones.Count; i++)
         {
             if (i == rootIdx)
+            {
                 continue;
+            }
 
             var bone = preamble.Bones[i];
             var combined = bone.Transform * root.Transform;
@@ -103,7 +114,9 @@ internal static class Ps2MdlPlacementResolver
     internal static Ps2Vertex[] ApplyPlacement(Ps2Vertex[] vertices, in BatchPlacement placement)
     {
         if (vertices.Length == 0)
+        {
             return vertices;
+        }
 
         var transformed = new Ps2Vertex[vertices.Length];
         for (var i = 0; i < vertices.Length; i++)
@@ -114,7 +127,9 @@ internal static class Ps2MdlPlacementResolver
             {
                 normal = Vector3.TransformNormal(normal, placement.Transform);
                 if (normal != Vector3.Zero)
+                {
                     normal = Vector3.Normalize(normal);
+                }
             }
 
             transformed[i] = new Ps2Vertex(

@@ -80,7 +80,10 @@ public static class QbSectionParser
     {
         var map = new Dictionary<uint, ItemKind>();
         foreach (var (kind, newValue, oldValue) in TypeTable)
+        {
             map.TryAdd(newEncoding ? newValue : oldValue, kind);
+        }
+
         return map;
     }
 
@@ -98,7 +101,9 @@ public static class QbSectionParser
     public static List<QbToken> ParseToTokens(byte[] data)
     {
         if (!IsSectionedQb(data))
+        {
             throw new InvalidDataException("Not a sectioned QB file (missing header signature)");
+        }
 
         // Endianness from the fileSize field (counts the whole file including this header).
         var sizeLe = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4));
@@ -134,11 +139,17 @@ public static class QbSectionParser
         var first = probeContext.U32(28);
         bool newEncoding;
         if (NewValues.TryGetValue(first, out var kn) && IsSection(kn))
+        {
             newEncoding = true;
+        }
         else if (OldValues.TryGetValue(first, out var ko) && IsSection(ko))
+        {
             newEncoding = false;
+        }
         else
+        {
             throw new InvalidDataException($"Unknown first section value 0x{first:X8}");
+        }
 
         var ctx = new Context(data, bigEndian, newEncoding, 0, fileSize);
         long pos = 28;
@@ -147,8 +158,10 @@ public static class QbSectionParser
             var sectionStart = pos;
             pos = EmitSection(ctx, pos, tokens);
             if (pos > fileSize)
+            {
                 throw new InvalidDataException(
                     $"Section at 0x{sectionStart:X} ends at 0x{pos:X}, beyond parse limit 0x{fileSize:X}");
+            }
         }
 
         tokens.Add(new QbToken { Type = QbTokenType.EndOfFile, Offset = pos });
@@ -164,7 +177,9 @@ public static class QbSectionParser
     {
         var kind = ctx.KindAt(pos);
         if (kind is null || !IsSection(kind.Value))
+        {
             throw new InvalidDataException($"Unknown section value 0x{ctx.U32(pos):X8} at 0x{pos:X}");
+        }
 
         var key = ctx.U32(pos + 4);
 
@@ -293,7 +308,9 @@ public static class QbSectionParser
         ctx.RequireRange(pos, 1);
         var nul = Array.IndexOf(ctx.Data, (byte)0, (int)pos, (int)(ctx.Limit - pos));
         if (nul < 0)
+        {
             throw new InvalidDataException($"Unterminated string at 0x{pos:X} before parse limit 0x{ctx.Limit:X}");
+        }
 
         tokens.Add(new QbToken
         {
@@ -308,7 +325,9 @@ public static class QbSectionParser
     private static long EmitFloats(Context ctx, long pos, int count, List<QbToken> tokens)
     {
         if (ctx.KindAt(pos) != ItemKind.Floats)
+        {
             throw new InvalidDataException($"Expected Floats marker at 0x{pos:X}, got 0x{ctx.U32(pos):X8}");
+        }
 
         tokens.Add(new QbToken
         {
@@ -337,14 +356,19 @@ public static class QbSectionParser
         if (expectMarker)
         {
             if (ctx.KindAt(pos) != ItemKind.StructHeader)
+            {
                 throw new InvalidDataException($"Expected StructHeader at 0x{pos:X}, got 0x{ctx.U32(pos):X8}");
+            }
+
             pos += 4;
         }
 
         var ptr = ctx.U32(pos) == 0 ? 0 : ctx.Pointer(pos);
         var end = pos + 4;
         if (ptr != 0)
+        {
             VerifyPointer(ptr, end, pos);
+        }
 
         tokens.Add(new QbToken { Type = QbTokenType.StartStruct, Offset = pos });
 
@@ -355,7 +379,9 @@ public static class QbSectionParser
         while (ptr != 0)
         {
             if (!visitedItems.Add(ptr))
+            {
                 throw new InvalidDataException($"Sectioned-QB struct item cycle at 0x{ptr:X}");
+            }
 
             // THAW-specific struct item: inline script. The info word packs the raw
             // (uncompressed) script byte length alongside the type marker; the data
@@ -376,7 +402,9 @@ public static class QbSectionParser
                 var body = ctx.Span(scriptData, scriptSize).ToArray();
                 tokens.AddRange(QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding));
                 if (tokens[^1].Type != QbTokenType.KeywordEndScript)
+                {
                     tokens.Add(new QbToken { Type = QbTokenType.KeywordEndScript, Offset = scriptData + scriptSize });
+                }
 
                 end = scriptData + scriptSize;
                 ptr = scriptNext;
@@ -506,8 +534,11 @@ public static class QbSectionParser
                 {
                     VerifyPointer(ctx.Pointer(pos + 8), pos + 12, pos);
                     for (long i = 0; i < count; i++)
-                        EmitSimpleValue(ctx, elemKind, pos + 12 + 4 * i, tokens);
-                    end = pos + 12 + 4L * count;
+                        {
+                            EmitSimpleValue(ctx, elemKind, pos + 12 + 4 * i, tokens);
+                        }
+
+                        end = pos + 12 + 4L * count;
                     break;
                 }
             }
@@ -531,7 +562,9 @@ public static class QbSectionParser
                 {
                     VerifyPointer(ctx.Pointer(pos + 8), pos + 12, pos);
                     for (long i = 0; i < count; i++)
+                    {
                         elemPositions.Add(ctx.Pointer(pos + 12 + 4 * i));
+                    }
                 }
 
                 foreach (var p in elemPositions)
@@ -571,7 +604,9 @@ public static class QbSectionParser
         tokens.AddRange(bodyTokens);
 
         if (bodyTokens.Count == 0 || bodyTokens[^1].Type != QbTokenType.KeywordEndScript)
+        {
             tokens.Add(new QbToken { Type = QbTokenType.KeywordEndScript, Offset = pos });
+        }
 
         return Align4(pos + 12 + compressedSize);
     }
@@ -593,7 +628,9 @@ public static class QbSectionParser
         var length = BinaryPrimitives.ReadUInt16LittleEndian(bodyContext.Span(pos, sizeof(ushort)));
         var structStart = (int)Align4(pos + 2);
         if (structStart >= body.Length)
+        {
             throw new InvalidDataException($"Inline struct at 0x{pos:X} overruns the script body");
+        }
 
         var ctx = new Context(body, bigEndian, newEncoding, structStart, body.LongLength);
         var end = EmitStruct(ctx, structStart, true, tokens);
@@ -607,8 +644,10 @@ public static class QbSectionParser
     private static void VerifyPointer(long pointer, long expected, long at)
     {
         if (pointer != expected)
+        {
             throw new InvalidDataException(
                 $"Pointer 0x{pointer:X} at 0x{at:X} does not match expected 0x{expected:X}");
+        }
     }
 
     private static long Align4(long value)
@@ -672,10 +711,16 @@ public static class QbSectionParser
         public ValueScope EnterValue(long position)
         {
             if (_activeValues.Contains(position))
+            {
                 throw new InvalidDataException($"Sectioned-QB value cycle at 0x{position:X}");
+            }
+
             if (_activeValues.Count >= MaximumValueDepth)
+            {
                 throw new InvalidDataException(
                     $"Sectioned-QB value nesting exceeds maximum depth {MaximumValueDepth} at 0x{position:X}");
+            }
+
             _activeValues.Add(position);
             return new ValueScope(this, position);
         }
@@ -711,8 +756,10 @@ public static class QbSectionParser
         public void RequireRange(long pos, long length)
         {
             if (pos < 0 || length < 0 || pos > Limit || length > Limit - pos)
+            {
                 throw new InvalidDataException(
                     $"Sectioned-QB access at 0x{pos:X} for 0x{length:X} bytes exceeds parse limit 0x{Limit:X}");
+            }
         }
 
         public ReadOnlySpan<byte> Span(long pos, long length)
@@ -724,8 +771,10 @@ public static class QbSectionParser
         public void RequirePosition(long pos)
         {
             if (pos < 0 || pos > Limit)
+            {
                 throw new InvalidDataException(
                     $"Sectioned-QB pointer target 0x{pos:X} is outside parse limit 0x{Limit:X}");
+            }
         }
 
         public uint U32(long pos)

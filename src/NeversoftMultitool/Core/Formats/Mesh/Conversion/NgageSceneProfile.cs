@@ -36,7 +36,10 @@ internal static class NgageSceneProfile
     internal static bool UsesExplicitSkyBindings(AssetSource source, TrgFile? trigger)
     {
         if (trigger == null || string.IsNullOrEmpty(trigger.FileName))
+        {
             return false;
+        }
+
         try
         {
             return source.TryReadCompanion(trigger.FileName) is { } bytes && IsKnownTriggerRevision(bytes);

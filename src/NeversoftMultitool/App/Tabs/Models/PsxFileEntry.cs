@@ -74,7 +74,11 @@ public class PsxFileEntry : BaseFileEntry, IListEntry
     {
         get
         {
-            if (!IsExpandable) return "";
+            if (!IsExpandable)
+            {
+                return "";
+            }
+
             return _isExpanded ? "\uE70D" : "\uE76C";
         }
     }

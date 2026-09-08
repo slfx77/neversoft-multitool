@@ -56,7 +56,10 @@ public static class GobNames
     {
         var path = name;
         if (path.StartsWith(".\\", StringComparison.Ordinal) || path.StartsWith("./", StringComparison.Ordinal))
+        {
             path = path[2..];
+        }
+
         return path.Replace('\\', '/').TrimStart('/');
     }
 
@@ -65,7 +68,9 @@ public static class GobNames
         var dict = new Dictionary<uint, string>();
         using var stream = typeof(GobNames).Assembly.GetManifestResourceStream("GobNames.txt");
         if (stream == null)
+        {
             return dict.ToFrozenDictionary();
+        }
 
         using var reader = new StreamReader(stream);
         while (reader.ReadLine() is { } line)
@@ -74,7 +79,10 @@ public static class GobNames
             // legitimately contain one.
             var separator = line.LastIndexOf('=');
             if (separator < 1 || separator + 3 >= line.Length)
+            {
                 continue;
+            }
+
             if (uint.TryParse(line.AsSpan(separator + 3), NumberStyles.HexNumber,
                     CultureInfo.InvariantCulture, out var hash))
             {

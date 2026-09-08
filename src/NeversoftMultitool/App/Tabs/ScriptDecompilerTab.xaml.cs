@@ -59,7 +59,11 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
+
         _disposed = true;
         Unloaded -= ScriptDecompilerTab_Unloaded;
         _loadCts?.Cancel();
@@ -73,13 +77,18 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         try
         {
             var path = await FilePickerHelper.PickFileAsync(ScriptPickerExtensions);
-            if (path == null || _disposed) return;
+            if (path == null || _disposed)
+            {
+                return;
+            }
 
             var loadCts = cts = BeginLoad(path, Path.GetDirectoryName(path));
             var kind = ScriptAssetParser.ClassifyEntryName(Path.GetFileName(path));
             if (kind == null)
+            {
                 throw new InvalidDataException(
                     $"'{Path.GetFileName(path)}' does not have a supported script suffix.");
+            }
 
             var entry = await Task.Run(() =>
             {
@@ -87,17 +96,24 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
                 return CreateParsedEntry(new FileSystemAssetSource(path), kind.Value);
             }, loadCts.Token);
 
-            if (!IsCurrentLoad(cts)) return;
+            if (!IsCurrentLoad(cts))
+            {
+                return;
+            }
+
             PublishEntries([entry]);
             MainWindow.Instance?.SetStatus($"Loaded {Path.GetFileName(path)}.");
         }
         catch (OperationCanceledException)
         {
+            // Cancellation is the expected outcome of a superseded request.
         }
         catch (Exception ex)
         {
             if (cts == null || IsCurrentLoad(cts))
+            {
                 MainWindow.Instance?.SetStatus($"Failed to parse: {ex.Message}");
+            }
         }
         finally
         {
@@ -111,7 +127,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         try
         {
             var path = await FolderPickerHelper.PickFolderAsync();
-            if (path == null || _disposed) return;
+            if (path == null || _disposed)
+            {
+                return;
+            }
 
             var loadCts = cts = BeginLoad(path, path);
             var entries = await Task.Run(() =>
@@ -137,7 +156,11 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
                 return loaded;
             }, loadCts.Token);
 
-            if (!IsCurrentLoad(cts)) return;
+            if (!IsCurrentLoad(cts))
+            {
+                return;
+            }
+
             PublishEntries(entries);
             MainWindow.Instance?.SetStatus(entries.Count == 0
                 ? $"{Path.GetFileName(path)}: no script files found."
@@ -145,11 +168,14 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
         catch (OperationCanceledException)
         {
+            // Cancellation is the expected outcome of a superseded request.
         }
         catch (Exception ex)
         {
             if (cts == null || IsCurrentLoad(cts))
+            {
                 MainWindow.Instance?.SetStatus($"Failed to scan folder: {ex.Message}");
+            }
         }
         finally
         {
@@ -163,7 +189,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         try
         {
             var path = await FilePickerHelper.PickFileAsync(ScriptArchiveCatalog.PickerExtensions);
-            if (path == null || _disposed) return;
+            if (path == null || _disposed)
+            {
+                return;
+            }
 
             var loadCts = cts = BeginLoad(path, Path.GetDirectoryName(path));
             var result = await Task.Run(() =>
@@ -194,7 +223,11 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
                 return new ArchiveLoadResult(loaded, unreadable);
             }, loadCts.Token);
 
-            if (!IsCurrentLoad(cts)) return;
+            if (!IsCurrentLoad(cts))
+            {
+                return;
+            }
+
             PublishEntries(result.Entries);
             var archiveName = Path.GetFileName(path);
             var failureSuffix = result.UnreadableCount == 0
@@ -206,11 +239,14 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
         catch (OperationCanceledException)
         {
+            // Cancellation is the expected outcome of a superseded request.
         }
         catch (Exception ex)
         {
             if (cts == null || IsCurrentLoad(cts))
+            {
                 MainWindow.Instance?.SetStatus($"Failed to scan archive: {ex.Message}");
+            }
         }
         finally
         {
@@ -226,7 +262,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
 
         InputPathText.Text = inputPath;
         if (!string.IsNullOrEmpty(defaultOutputDirectory))
+        {
             DefaultOutputToInput(defaultOutputDirectory);
+        }
+
         ClearDetail();
         _items.Clear();
         _parentFiles.Clear();
@@ -239,9 +278,16 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
 
     private void ReleaseLoad(CancellationTokenSource? cts)
     {
-        if (cts == null) return;
+        if (cts == null)
+        {
+            return;
+        }
+
         if (ReferenceEquals(_loadCts, cts))
+        {
             _loadCts = null;
+        }
+
         cts.Dispose();
     }
 
@@ -317,7 +363,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _outputDir = path;
         _outputManuallySet = true;
@@ -328,7 +377,9 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     private void DefaultOutputToInput(string dir)
     {
         if (_outputManuallySet)
+        {
             return;
+        }
 
         _outputDir = dir;
         OutputPathText.Text = dir;
@@ -362,13 +413,21 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         {
             case TrgFileEntry trg:
                 children = await Task.Run(() => GetTrgChildren(trg));
-                if (requestId != _nodeListRequestId) return;
+                if (requestId != _nodeListRequestId)
+                {
+                    return;
+                }
+
                 RefreshTrgDisplay(trg);
                 break;
 
             case QbFileEntry qb:
                 children = await Task.Run(() => GetQbChildren(qb));
-                if (requestId != _nodeListRequestId) return;
+                if (requestId != _nodeListRequestId)
+                {
+                    return;
+                }
+
                 RefreshQbDisplay(qb);
                 break;
 
@@ -377,7 +436,9 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
 
         foreach (var child in children)
+        {
             _nodeItems.Add(child);
+        }
 
         NodesPlaceholderText.Text = children.Count > 0
             ? "Select a file to list its nodes."
@@ -389,13 +450,17 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         // The file detail may have been shown before the parse finished —
         // re-present it now that counts/version are known.
         if (ReferenceEquals(FilesListView.SelectedItem, selected))
+        {
             _detailPresenter.ShowSelection(selected);
+        }
     }
 
     private void NodesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (NodesListView.SelectedItem is { } node)
+        {
             _detailPresenter.ShowSelection(node);
+        }
     }
 
     private static List<IListEntry> GetTrgChildren(TrgFileEntry parent)
@@ -459,14 +524,22 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
 
     private static void RefreshTrgDisplay(TrgFileEntry entry)
     {
-        if (entry.CachedParsedFile is not { } trg) return;
+        if (entry.CachedParsedFile is not { } trg)
+        {
+            return;
+        }
+
         entry.NodeCount = trg.NodeCount;
         entry.VersionDisplay = $"{trg.VersionMajor}.{trg.VersionMinor}";
     }
 
     private static void RefreshQbDisplay(QbFileEntry entry)
     {
-        if (entry.CachedParsedFile is not { } qb) return;
+        if (entry.CachedParsedFile is not { } qb)
+        {
+            return;
+        }
+
         entry.NodeCount = qb.Items.Count;
         entry.VersionDisplay = "QB";
     }

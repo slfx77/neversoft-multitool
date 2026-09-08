@@ -14,14 +14,18 @@ internal static class SkaCustomKeyParser
         bool allowTerminalAlignmentPadding = false)
     {
         if (rawCount > int.MaxValue)
+        {
             throw new InvalidDataException($"{context}: custom-key count {rawCount} is out of range");
+        }
 
         // Every record owns at least its 12-byte header. Check this before
         // allocating: a corrupt count in an otherwise valid compact stream
         // must not request a huge array before the first bounds check.
         if (offset < 0 || offset > data.Length || rawCount > (data.Length - offset) / 12)
+        {
             throw new InvalidDataException(
                 $"{context}: custom-key count {rawCount} overruns the remaining file");
+        }
 
         var count = (int)rawCount;
         var keys = new SkaCustomKey[count];
@@ -96,16 +100,22 @@ internal static class SkaCustomKeyParser
     private static bool IsZeroAlignmentPadding(ReadOnlySpan<byte> data, int offset)
     {
         if (offset < 0 || offset > data.Length)
+        {
             return false;
+        }
 
         var aligned = ((long)offset + 3) & ~3L;
         if (aligned != data.Length)
+        {
             return false;
+        }
 
         for (var i = offset; i < data.Length; i++)
         {
             if (data[i] != 0)
+            {
                 return false;
+            }
         }
 
         return true;

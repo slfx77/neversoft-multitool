@@ -33,7 +33,9 @@ internal static class NdsGeometryWriter
         foreach (var group in groups)
         {
             if (group.Indices.Count == 0)
+            {
                 continue;
+            }
 
             var name = $"{namePrefix}mesh_{index:D3}";
             var material = BuildMaterial(
@@ -86,7 +88,10 @@ internal static class NdsGeometryWriter
             var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, name, materialIndex, vertices, indices, binding);
             if (primitive != null && primitiveMetadata != null)
+            {
                 primitive.NativeMetadata.Add(primitiveMetadata);
+            }
+
             ModelDocumentGeometryAdapter.AddMeshNode(document, name, mesh);
             index++;
         }
@@ -104,7 +109,9 @@ internal static class NdsGeometryWriter
         // Animated callers supply the union of bind and all accepted frame
         // selections, so a source triangle hidden only at bind is not lost.
         if (!(drawable ?? IsDrawableTriangle(a, b, c)))
+        {
             return;
+        }
 
         var offset = vertices.Count;
         vertices.Add(Convert(a with { Position = a.LocalPosition }, scale));
@@ -186,18 +193,27 @@ internal static class NdsGeometryWriter
     {
         boundEntry = null;
         if (textures == null || !key.HasTexture || key.TextureIndex < 0)
+        {
             return null;
+        }
+
         if (key.TextureIndex >= textures.Bank.Count)
+        {
             return null;
+        }
 
         var entry = textures.Bank[key.TextureIndex];
         boundEntry = entry;
         if (entry.Format == NdsTextureFormat.Compressed4X4)
+        {
             return null;
+        }
 
         var texels = textures.ReadTexels(entry.PixelId);
         if (texels == null || texels.Length < entry.PixelBytes)
+        {
             return null;
+        }
 
         byte[] rgba;
         try
@@ -251,14 +267,20 @@ internal static class NdsGeometryWriter
     private static ModelTextureWrap Wrap(bool repeat, bool mirror)
     {
         if (!repeat)
+        {
             return ModelTextureWrap.ClampToEdge;
+        }
+
         return mirror ? ModelTextureWrap.MirroredRepeat : ModelTextureWrap.Repeat;
     }
 
     private static string MaterialName(NdsMaterialKey key, int index)
     {
         if (!key.HasTexture)
+        {
             return $"mat_{index:D3}_untextured";
+        }
+
         var slot = key.TextureIndex >= 0 ? $"tex{key.TextureIndex:D3}" : "texUnbound";
         return $"mat_{index:D3}_{slot}_{key.TextureFormat}_{key.TextureWidth}x{key.TextureHeight}";
     }

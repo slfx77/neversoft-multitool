@@ -15,9 +15,17 @@ internal static class GltfLightWriter
     /// </summary>
     internal static List<LitLight>? FindAndParseLitFile(string levelName, string? searchDir)
     {
-        if (string.IsNullOrEmpty(searchDir)) return null;
+        if (string.IsNullOrEmpty(searchDir))
+        {
+            return null;
+        }
+
         var litPath = MeshTextureHelper.FindCompanionFile(searchDir, levelName, ".lit");
-        if (litPath == null) return null;
+        if (litPath == null)
+        {
+            return null;
+        }
+
         try
         {
             return LitFile.Parse(litPath);
@@ -37,7 +45,10 @@ internal static class GltfLightWriter
         foreach (var lit in lights)
         {
             var gltfLight = CreateGltfLight(lit);
-            if (gltfLight == null) continue;
+            if (gltfLight == null)
+            {
+                continue;
+            }
 
             var pos = new Vector3(-lit.Position.X, -lit.Position.Y, lit.Position.Z);
             var node = new NodeBuilder(lit.Name);
@@ -102,7 +113,9 @@ internal static class GltfLightWriter
     private static Matrix4x4 CreateLightTransform(Vector3 position, Vector3? direction, LitLightType type)
     {
         if (direction == null || type == LitLightType.Point)
+        {
             return Matrix4x4.CreateTranslation(position);
+        }
 
         // Convert direction from .lit space to glTF space: (-X, -Y, +Z)
         var dir = direction.Value;
@@ -118,7 +131,10 @@ internal static class GltfLightWriter
     {
         var dot = Vector3.Dot(from, to);
         if (dot > 0.999999f)
+        {
             return Quaternion.Identity;
+        }
+
         if (dot < -0.999999f)
         {
             // 180-degree rotation around any perpendicular axis

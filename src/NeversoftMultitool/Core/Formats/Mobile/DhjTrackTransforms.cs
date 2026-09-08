@@ -13,8 +13,16 @@ public static class DhjTrackTransforms
     public static int Sine(int sourceAngle)
     {
         var n = sourceAngle & 4095;
-        if (n >= 3072) return -QuarterWave[4096 - n];
-        if (n >= 2048) return -QuarterWave[n - 2048];
+        if (n >= 3072)
+        {
+            return -QuarterWave[4096 - n];
+        }
+
+        if (n >= 2048)
+        {
+            return -QuarterWave[n - 2048];
+        }
+
         return n >= 1024 ? QuarterWave[2048 - n] : QuarterWave[n];
     }
 

@@ -75,15 +75,21 @@ internal static class PsxSkinnedGeometryWriter
             if (hiddenObjectIndices?.Contains(objectIndex) == true
                 || splineControllerObjects.Contains(objectIndex)
                 || (!reconstructSplineAppendages && embeddedTipPlacements.ContainsKey(objectIndex)))
+            {
                 continue;
+            }
 
             var meshIndex = PsxMeshSemantics.GetCharacterMeshIndex(psxFile, objectIndex);
             if (meshIndex < 0 || meshIndex >= psxFile.Meshes.Count || lodVariants.Contains(meshIndex))
+            {
                 continue;
+            }
 
             var psxMesh = psxFile.Meshes[meshIndex];
             if (psxMesh.Faces.Count == 0)
+            {
                 continue;
+            }
 
             foreach (var face in psxMesh.Faces)
             {
@@ -244,7 +250,9 @@ internal static class PsxSkinnedGeometryWriter
                 ? -1
                 : objects[i].ParentIndex;
             if (parent < 0 || parent >= objects.Count || parent == i)
+            {
                 parent = -1;
+            }
 
             var localBindGltf = parent >= 0
                 ? worldBindGltf - bonePositionsGltf[parent]
@@ -323,7 +331,9 @@ internal static class PsxSkinnedGeometryWriter
             c1 = PsxGeometryHelpers.BakeEngineLight(psxFile, meshIndex, mesh, face, 1, engineLight!);
             c2 = PsxGeometryHelpers.BakeEngineLight(psxFile, meshIndex, mesh, face, 2, engineLight!);
             if (face.IsQuad)
+            {
                 c3 = PsxGeometryHelpers.BakeEngineLight(psxFile, meshIndex, mesh, face, 3, engineLight!);
+            }
         }
 
         var isPs1TexturedModulation = isPs1 && face.IsTextured;

@@ -35,7 +35,10 @@ public static class WiiDisc
     public static bool IsWii(Stream stream)
     {
         if (stream.Length < 0x50000)
+        {
             return false;
+        }
+
         Span<byte> magic = stackalloc byte[4];
         stream.Position = 0x18;
         stream.ReadExactly(magic);
@@ -104,7 +107,9 @@ public static class WiiDisc
             var count = BinaryPrimitives.ReadUInt32BigEndian(table[(group * 8)..]);
             var infoOffset = (long)BinaryPrimitives.ReadUInt32BigEndian(table[(group * 8 + 4)..]) << 2;
             if (count == 0 || infoOffset <= 0 || count > 16)
+            {
                 continue;
+            }
 
             var info = new byte[count * 8];
             disc.Position = infoOffset;
@@ -114,7 +119,9 @@ public static class WiiDisc
                 var partitionOffset = (long)BinaryPrimitives.ReadUInt32BigEndian(info.AsSpan(i * 8)) << 2;
                 var type = BinaryPrimitives.ReadUInt32BigEndian(info.AsSpan(i * 8 + 4));
                 if (type == 0 && partitionOffset > 0 && partitionOffset < disc.Length)
+                {
                     return partitionOffset;
+                }
             }
         }
 

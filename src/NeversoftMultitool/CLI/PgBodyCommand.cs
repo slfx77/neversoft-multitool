@@ -38,7 +38,10 @@ public static class PgBodyCommand
                 token.ThrowIfCancellationRequested();
                 var directory = Path.Combine(output, "images", $"part_{atlas.Part:D2}", $"variant_{atlas.Variant:D2}");
                 if (atlas.EncodedLength != 0)
+                {
                     images.Add((Path.Combine(directory, "atlas.png"), atlas.Width, atlas.Height, atlas.Pixels));
+                }
+
                 images.AddRange(atlas.Cells.Select(cell => (Path.Combine(directory, $"cell_{cell.Index:D2}.png"),
                     cell.Width, cell.Height, cell.Pixels)));
             }
@@ -69,14 +72,23 @@ public static class PgBodyCommand
             ]);
             var json = JsonSerializer.SerializeToUtf8Bytes(manifest, PgBodyJsonContext.Default.PgBodyManifest);
             if (json.Length > 64 * 1024 * 1024)
+            {
                 throw new InvalidDataException("PG body manifest exceeds the output byte budget.");
+            }
+
             token.ThrowIfCancellationRequested();
             foreach (var resource in resources)
+            {
                 SourceSafeOutputFile.WriteTransactionally(resource.Path, sources,
                     path => File.WriteAllBytes(path, resource.Resource.Bytes), token);
+            }
+
             foreach (var image in images)
+            {
                 SourceSafeOutputFile.WriteTransactionally(image.Path, sources,
                     path => ImageWriter.WritePng(path, image.Width, image.Height, image.Pixels), token);
+            }
+
             SourceSafeOutputFile.WriteTransactionally(manifestPath, sources, path => File.WriteAllBytes(path, json),
                 token);
             AnsiConsole.MarkupLine(
@@ -109,7 +121,9 @@ public static class PgBodyCommand
             originals.Add(path);
             bytes = checked(bytes + new FileInfo(path).Length);
             if (originals.Count > 4096 || bytes > 256L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Adjacent PG source inventory exceeds its count or byte budget.");
+            }
         }
 
         return SourceSafeOutputFile.PrepareSources(originals, token);

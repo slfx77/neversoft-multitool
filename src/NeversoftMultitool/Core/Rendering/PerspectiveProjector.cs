@@ -66,7 +66,9 @@ internal static class PerspectiveProjector
 
             var count = ClipToNearPlane(corners, nearPlane, clipped);
             if (count < 3)
+            {
                 continue;
+            }
 
             // Fan from corner 0 so the winding of every emitted triangle matches the
             // input; the rasterizer decides backfacing from screen winding.
@@ -104,10 +106,14 @@ internal static class PerspectiveProjector
             var nextInside = next.Depth >= nearPlane;
 
             if (currentInside)
+            {
                 output[count++] = current;
+            }
 
             if (currentInside == nextInside)
+            {
                 continue;
+            }
 
             // The two depths straddle the plane, so their difference is non-zero.
             var t = (nearPlane - current.Depth) / (next.Depth - current.Depth);
@@ -227,7 +233,9 @@ internal static class PerspectiveProjector
             var normal = Vector3.Cross(e1, e2);
             var length = normal.Length();
             if (length > 0.0001f)
+            {
                 normal /= length;
+            }
 
             tri.FlatShade = SoftwareRasterizer.ComputeShade(
                 normal.X, normal.Y, normal.Z, source.IsDoubleSided);

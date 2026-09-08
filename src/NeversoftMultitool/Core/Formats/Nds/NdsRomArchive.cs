@@ -42,7 +42,10 @@ public static class NdsRomArchive
         {
             using var stream = File.OpenRead(path);
             if (stream.Length is < MinRomSize or > 0x20000000)
+            {
                 return false;
+            }
+
             var header = new byte[HeaderSize];
             stream.ReadExactly(header);
             return IsNdsHeader(header, stream.Length);
@@ -62,15 +65,22 @@ public static class NdsRomArchive
     private static bool IsNdsHeader(byte[] header, long fileLength)
     {
         if (header.Length < HeaderSize)
+        {
             return false;
+        }
 
         // Fixed logo CRC is the strongest, cheapest magic; the header CRC then
         // confirms the whole header is intact.
         if (BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(LogoCrcOffset)) != CommercialLogoCrc)
+        {
             return false;
+        }
+
         if (Crc16(header.AsSpan(0, HeaderCrcOffset)) !=
             BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(HeaderCrcOffset)))
+        {
             return false;
+        }
 
         var fntOff = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x40));
         var fntSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x44));
@@ -78,13 +88,25 @@ public static class NdsRomArchive
         var fatSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x4C));
 
         if ((fntOff & 3) != 0 || (fatOff & 3) != 0)
+        {
             return false;
+        }
+
         if (fatSize == 0 || fatSize % 8 != 0)
+        {
             return false;
+        }
+
         if (fntOff < HeaderSize || fatOff < HeaderSize)
+        {
             return false;
+        }
+
         if (fntOff + fntSize > fileLength || fatOff + fatSize > fileLength)
+        {
             return false;
+        }
+
         return true;
     }
 
@@ -97,7 +119,9 @@ public static class NdsRomArchive
     public static List<ArchiveEntry> BuildFileList(byte[] rom)
     {
         if (!IsNdsHeader(rom, rom.LongLength))
+        {
             throw new InvalidDataException("Not a Nintendo DS ROM (header/logo CRC or FNT/FAT check failed).");
+        }
 
         var entries = new List<ArchiveEntry>();
         AddSystemEntries(rom, entries);
@@ -110,7 +134,10 @@ public static class NdsRomArchive
         void AddRange(string name, long offset, long size)
         {
             if (size <= 0 || offset < 0 || offset + size > rom.LongLength)
+            {
                 return;
+            }
+
             entries.Add(new ArchiveEntry { Directory = "_system", Name = name, Offset = offset, Size = size });
         }
 
@@ -127,7 +154,9 @@ public static class NdsRomArchive
 
         var bannerOff = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(0x68));
         if (bannerOff != 0)
+        {
             AddRange("banner.bin", bannerOff, 0xA00); // standard v1 banner size
+        }
 
         AddOverlays(rom, entries, 0x50, "overlay9");
         AddOverlays(rom, entries, 0x58, "overlay7");
@@ -138,7 +167,9 @@ public static class NdsRomArchive
         var tableOff = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(tableFieldOffset));
         var tableSize = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(tableFieldOffset + 4));
         if (tableOff == 0 || tableSize == 0 || tableOff + tableSize > rom.LongLength)
+        {
             return;
+        }
 
         var fat = ReadFat(rom, out _);
         for (long i = 0; i + 32 <= tableSize; i += 32)
@@ -146,10 +177,16 @@ public static class NdsRomArchive
             var record = tableOff + i;
             var fileId = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan((int)record + 0x18));
             if (fileId >= (uint)fat.Count)
+            {
                 continue;
+            }
+
             var (start, end) = fat[(int)fileId];
             if (start >= end || end > rom.LongLength)
+            {
                 continue;
+            }
+
             entries.Add(new ArchiveEntry
             {
                 Directory = "_system",
@@ -185,7 +222,9 @@ public static class NdsRomArchive
         // Record 0 (root) stores the total directory count in the last field.
         var dirCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(fntOff + 6));
         if (dirCount is 0 or > 4096)
+        {
             return;
+        }
 
         var subOffset = new int[dirCount];
         var firstFile = new int[dirCount];
@@ -194,7 +233,10 @@ public static class NdsRomArchive
         {
             var record = fntOff + i * 8;
             if (record + 8 > rom.Length)
+            {
                 return;
+            }
+
             subOffset[i] = (int)BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(record));
             firstFile[i] = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(record + 4));
             parentId[i] = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(record + 6));
@@ -214,21 +256,32 @@ public static class NdsRomArchive
             {
                 var length = rom[pos++];
                 if (length == 0)
+                {
                     break;
+                }
+
                 var isDir = (length & 0x80) != 0;
                 var nameLen = length & 0x7F;
                 if (pos + nameLen > rom.Length)
+                {
                     break;
+                }
+
                 var name = Encoding.ASCII.GetString(rom, pos, nameLen);
                 pos += nameLen;
                 if (isDir)
                 {
                     if (pos + 2 > rom.Length)
+                    {
                         break;
+                    }
+
                     var childId = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(pos)) & 0x0FFF;
                     pos += 2;
                     if (childId < dirCount)
+                    {
                         localName[childId] = name;
+                    }
                 }
                 else
                 {
@@ -241,10 +294,16 @@ public static class NdsRomArchive
         foreach (var (dirIndex, name, fileId) in files)
         {
             if (fileId >= fat.Count)
+            {
                 continue;
+            }
+
             var (start, end) = fat[fileId];
             if (start > end || end > rom.LongLength)
+            {
                 continue;
+            }
+
             entries.Add(new ArchiveEntry
             {
                 Directory = BuildDirPath(dirIndex, localName, parentId),
@@ -258,7 +317,10 @@ public static class NdsRomArchive
     private static string BuildDirPath(int dirIndex, string[] localName, int[] parentId)
     {
         if (dirIndex == 0)
+        {
             return "";
+        }
+
         var parts = new List<string>();
         var current = dirIndex;
         var guard = 0;
@@ -267,7 +329,10 @@ public static class NdsRomArchive
             parts.Add(localName[current] ?? "");
             var parent = parentId[current] & 0x0FFF;
             if (parent == current || parent >= localName.Length)
+            {
                 break;
+            }
+
             current = parent;
         }
 
@@ -313,7 +378,9 @@ public static class NdsRomArchive
                 var carry = crc & 1;
                 crc >>= 1;
                 if (carry != 0)
+                {
                     crc ^= 0xA001;
+                }
             }
         }
 

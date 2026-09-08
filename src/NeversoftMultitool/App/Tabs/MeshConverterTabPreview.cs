@@ -34,7 +34,11 @@ internal sealed class MeshConverterTabPreview : IDisposable
     {
         _viewer.ViewPoseCopied -= OnViewPoseCopied;
         var cts = Interlocked.Exchange(ref _previewCts, null);
-        if (cts == null) return;
+        if (cts == null)
+        {
+            return;
+        }
+
         cts.Cancel();
         cts.Dispose();
     }
@@ -83,16 +87,27 @@ internal sealed class MeshConverterTabPreview : IDisposable
         bool includeCollisionOverlay = false)
     {
         var cts = await ReplacePreviewCancellationAsync();
-        if (cts == null) return null;
+        if (cts == null)
+        {
+            return null;
+        }
+
         var token = cts.Token;
 
         await _viewer.CancelPendingLoadAsync();
-        if (!IsCurrentPreview(cts)) return null;
+        if (!IsCurrentPreview(cts))
+        {
+            return null;
+        }
+
         _viewer.SetError(null);
         _viewer.SetInfo($"Converting {entry.FileName}...");
         _viewer.SetLoading(true);
         await _viewer.SetViewerStatusAsync("Converting...");
-        if (!IsCurrentPreview(cts)) return null;
+        if (!IsCurrentPreview(cts))
+        {
+            return null;
+        }
 
         try
         {
@@ -106,14 +121,21 @@ internal sealed class MeshConverterTabPreview : IDisposable
                     includeCollisionOverlay: includeCollisionOverlay,
                     cancellationToken: token), token);
 
-            if (token.IsCancellationRequested || !IsCurrentPreview(cts)) return null;
+            if (token.IsCancellationRequested || !IsCurrentPreview(cts))
+            {
+                return null;
+            }
 
             if (glbBytes == null || glbBytes.Length == 0)
             {
                 // Clear the previous model so render buttons can't act on
                 // stale bytes under this file's name.
                 await _viewer.ClearAsync();
-                if (!IsCurrentPreview(cts)) return null;
+                if (!IsCurrentPreview(cts))
+                {
+                    return null;
+                }
+
                 _viewer.SetInfo("No geometry in this file");
                 await _viewer.SetViewerStatusAsync("No geometry");
                 return visibilityGroups;
@@ -143,10 +165,17 @@ internal sealed class MeshConverterTabPreview : IDisposable
         }
         catch (Exception ex)
         {
-            if (token.IsCancellationRequested || !IsCurrentPreview(cts)) return null;
+            if (token.IsCancellationRequested || !IsCurrentPreview(cts))
+            {
+                return null;
+            }
 
             await _viewer.ClearAsync();
-            if (!IsCurrentPreview(cts)) return null;
+            if (!IsCurrentPreview(cts))
+            {
+                return null;
+            }
+
             _viewer.SetError($"Preview failed: {ex.Message}");
             await _viewer.SetViewerStatusAsync($"Error: {ex.Message}");
             return null;
@@ -167,16 +196,27 @@ internal sealed class MeshConverterTabPreview : IDisposable
         XbxSkeletonSelection? retainedXbxTargetRig = null)
     {
         var cts = await ReplacePreviewCancellationAsync();
-        if (cts == null) return null;
+        if (cts == null)
+        {
+            return null;
+        }
+
         var token = cts.Token;
 
         await _viewer.CancelPendingLoadAsync();
-        if (!IsCurrentPreview(cts)) return null;
+        if (!IsCurrentPreview(cts))
+        {
+            return null;
+        }
+
         _viewer.SetError(null);
         _viewer.SetInfo($"Building preview for {animation.DisplayName}…");
         _viewer.SetLoading(true);
         await _viewer.SetViewerStatusAsync("Building preview...");
-        if (!IsCurrentPreview(cts)) return null;
+        if (!IsCurrentPreview(cts))
+        {
+            return null;
+        }
 
         try
         {
@@ -190,14 +230,21 @@ internal sealed class MeshConverterTabPreview : IDisposable
                     retainedXbxTargetRig),
                 token);
 
-            if (token.IsCancellationRequested || !IsCurrentPreview(cts)) return null;
+            if (token.IsCancellationRequested || !IsCurrentPreview(cts))
+            {
+                return null;
+            }
 
             if (result.GlbBytes == null || result.Triangles == 0)
             {
                 // Clear the previous model so "Render GIF..." can't act on
                 // stale bytes for a failed selection.
                 await _viewer.ClearAsync();
-                if (!IsCurrentPreview(cts)) return null;
+                if (!IsCurrentPreview(cts))
+                {
+                    return null;
+                }
+
                 _viewer.SetError(result.Error ?? "Preview build returned no geometry.");
                 await _viewer.SetViewerStatusAsync("No preview");
                 return result.VisibilityGroups;
@@ -224,10 +271,17 @@ internal sealed class MeshConverterTabPreview : IDisposable
         }
         catch (Exception ex)
         {
-            if (token.IsCancellationRequested || !IsCurrentPreview(cts)) return null;
+            if (token.IsCancellationRequested || !IsCurrentPreview(cts))
+            {
+                return null;
+            }
 
             await _viewer.ClearAsync();
-            if (!IsCurrentPreview(cts)) return null;
+            if (!IsCurrentPreview(cts))
+            {
+                return null;
+            }
+
             _viewer.SetError($"Preview failed: {ex.Message}");
             return null;
         }
@@ -247,7 +301,11 @@ internal sealed class MeshConverterTabPreview : IDisposable
 
         // A newer selection may have started while cancellation callbacks ran.
         // In that case its preview owns the viewer and must not be cleared.
-        if (Volatile.Read(ref _previewCts) != null) return;
+        if (Volatile.Read(ref _previewCts) != null)
+        {
+            return;
+        }
+
         await _viewer.ClearAsync();
     }
 

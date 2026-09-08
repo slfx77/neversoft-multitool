@@ -9,7 +9,9 @@ internal sealed record PsxAnimationBoneRemap(IReadOnlyList<int> SourceToTarget)
             for (var i = 0; i < SourceToTarget.Count; i++)
             {
                 if (SourceToTarget[i] != i)
+                {
                     return false;
+                }
             }
 
             return true;
@@ -24,7 +26,9 @@ internal sealed record PsxAnimationBoneRemap(IReadOnlyList<int> SourceToTarget)
             for (var i = 0; i < SourceToTarget.Count; i++)
             {
                 if (SourceToTarget[i] != i)
+                {
                     count++;
+                }
             }
 
             return count;

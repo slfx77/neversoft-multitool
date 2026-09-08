@@ -45,7 +45,10 @@ public sealed class GbcThps3SpriteCatalog
         _rom = rom;
         var upload = GbcThps3Compression.Decompress(rom.AsSpan(FarOffset(0x32, 0x7F56, 1), 0xAA), 160, token);
         if (upload.ConsumedBytes != 86 || upload.Data.Length != 160)
+        {
             throw new InvalidDataException("THPS3 balance shared upload differs from its proven source extent");
+        }
+
         _balanceUpload = upload.Data;
         BalanceUpload = new SharedUpload(Far(2, 0x772E, 0x13), Far(2, 0x76FA, 0x34), Far(2, 0x7754, 0x19),
             At(0x0E17, 0x8D), Far(0x32, 0x7F56, upload.ConsumedBytes), _balanceUpload.Length, Hash(_balanceUpload), 1,
@@ -68,7 +71,10 @@ public sealed class GbcThps3SpriteCatalog
             var tableAddress = U16(root.RomOffset + 1);
             var table = Far(tableBank, tableAddress, counts[groupIndex] * 3);
             if (tableAddress + table.Bytes != ends[groupIndex])
+            {
                 throw new InvalidDataException("THPS3 frame table differs from its independently referenced end owner");
+            }
+
             tables.Add(new SourceTable($"groupFrames_{groupIndex}", table, 3, counts[groupIndex]));
             var paletteRoot = At(0x3778 + groupIndex * 3, 3);
             var paletteBank = rom[paletteRoot.RomOffset];
@@ -77,7 +83,10 @@ public sealed class GbcThps3SpriteCatalog
             if (groupIndex == 6)
             {
                 if (paletteBank != 0 || paletteAddress != 0xD76B)
+                {
                     throw new InvalidDataException("Unexpected THPS3 runtime palette pointer");
+                }
+
                 palette = new GroupPalette(groupIndex, paletteRoot, paletteBank, paletteAddress, null, null,
                     "runtime WRAM palette; no source colors inferred", null);
             }
@@ -86,14 +95,19 @@ public sealed class GbcThps3SpriteCatalog
                 var countOffset = Far(paletteBank, paletteAddress, 1).RomOffset;
                 var paletteCount = rom[countOffset];
                 if (paletteCount is not (1 or 2))
+                {
                     throw new InvalidDataException("Unexpected THPS3 group palette extent");
+                }
+
                 var source = Far(paletteBank, paletteAddress, 1 + paletteCount * 9);
                 var packed = PackPalettes(rom.AsSpan(source.RomOffset + 1, paletteCount * 9));
                 _groupPaletteBytes.Add(groupIndex, packed);
                 palette = new GroupPalette(groupIndex, paletteRoot, paletteBank, paletteAddress, source, paletteCount,
                     "source opaque colors with transparent-zero placeholder", Hash(packed));
                 if (groupIndex is >= 1 and <= 4 && (paletteBank != tableBank || paletteAddress != ends[groupIndex]))
+                {
                     throw new InvalidDataException("THPS3 frame table does not end at its source palette");
+                }
             }
 
             var compressionSelector = groupIndex < 5 ? At(0x37A2 + groupIndex, 1) : null;
@@ -108,7 +122,10 @@ public sealed class GbcThps3SpriteCatalog
                 if (groupIndex == 6)
                 {
                     if (bank != 0 || address != 0xD74B)
+                    {
                         throw new InvalidDataException("Unexpected THPS3 runtime frame pointer");
+                    }
+
                     frames[frameIndex] = new FrameReference(frameIndex, pointer, bank, address,
                         "runtime WRAM frame; inspection only", null, null);
                     continue;
@@ -117,7 +134,10 @@ public sealed class GbcThps3SpriteCatalog
                 var header = Far(bank, address, 8);
                 var pieceCount = rom[header.RomOffset + 4];
                 if (pieceCount is < 1 or > 64)
+                {
                     throw new InvalidDataException("THPS3 sprite exceeds the inspected piece-buffer bound");
+                }
+
                 var source = Far(bank, address, 8 + pieceCount * 3);
                 var artBank = rom[header.RomOffset + 5];
                 var artAddress = U16(header.RomOffset + 6);
@@ -154,21 +174,32 @@ public sealed class GbcThps3SpriteCatalog
                         compressed ? pieceCount * 4 : 0);
                     _art.Add((groupIndex, frameIndex), decoded);
                     if (pieces.Any(piece => piece.PaletteIndex >= palette.PaletteCount!.Value))
+                    {
                         throw new InvalidDataException("THPS3 piece selects a palette outside its source group");
+                    }
+
                     if (groupIndex == 0 && frameIndex == 0 && (artBank != tableBank || artAddress != ends[0]))
+                    {
                         throw new InvalidDataException("THPS3 group0 table does not end at its first source artwork");
+                    }
                 }
                 else
                 {
                     if (artBank != 0 || artAddress != 0)
+                    {
                         throw new InvalidDataException("Unexpected THPS3 non-pointer artwork owner");
+                    }
+
                     if (groupIndex == 5)
                     {
                         int[] starts = [0, 0, 128];
                         int[] sizes = [128, 96, 32];
                         byte[] tiles = [0x76, 0x76, 0x7E];
                         if (pieceCount * 32 != sizes[frameIndex])
+                        {
                             throw new InvalidDataException("THPS3 balance frame exceeds its native upload slice");
+                        }
+
                         var decoded = _balanceUpload.AsSpan(starts[frameIndex], sizes[frameIndex]).ToArray();
                         var binding = new SharedUploadSlice(BalanceUpload, starts[frameIndex], decoded.Length,
                             tiles[frameIndex], frameIndex == 1 ? (byte)0x20 : (byte)0);
@@ -176,12 +207,17 @@ public sealed class GbcThps3SpriteCatalog
                             binding);
                         _art.Add((groupIndex, frameIndex), decoded);
                         if (pieces.Any(piece => piece.PaletteIndex >= palette.PaletteCount!.Value))
+                        {
                             throw new InvalidDataException("THPS3 balance piece selects an unbound source palette");
+                        }
                     }
                 }
 
                 if (groupIndex == 5 && frameIndex == 0 && (bank != tableBank || address != ends[5]))
+                {
                     throw new InvalidDataException("THPS3 group5 table does not end at its first frame");
+                }
+
                 frames[frameIndex] = new FrameReference(frameIndex, pointer, bank, address,
                     art is null
                         ? "ROM frame without source artwork ownership; inspection only"
@@ -202,7 +238,10 @@ public sealed class GbcThps3SpriteCatalog
                                     || groups.Sum(group =>
                                         group.Frames.Count(frame => frame.Art?.IsCompressed == false)) != 27
                                     || groups[5].Frames.Count(frame => frame.Art?.SharedSlice is not null) != 3)
+        {
             throw new InvalidDataException("THPS3 sprite source census differs");
+        }
+
         Groups = Array.AsReadOnly(groups);
         Templates = templates.AsReadOnly();
         var contexts = new Context[ContextCount];
@@ -219,7 +258,10 @@ public sealed class GbcThps3SpriteCatalog
         }
 
         if (contexts.Sum(context => context.FrameCount) != RenderableFrameCount)
+        {
             throw new InvalidDataException("THPS3 renderable frame census differs");
+        }
+
         Contexts = Array.AsReadOnly(contexts);
 
         var playerTables = new PlayerPaletteTable[9];
@@ -230,7 +272,10 @@ public sealed class GbcThps3SpriteCatalog
             var address = U16(pointer.RomOffset);
             var source = Far(3, address, 15 * 18);
             if (address != 0x4FE1 + level * 270)
+            {
                 throw new InvalidDataException("THPS3 player palette table extent differs");
+            }
+
             playerTables[level] = new PlayerPaletteTable(level, pointer, source);
             tables.Add(new SourceTable($"playerPalettes_{level}", source, 18, 15));
             for (var character = 0; character < 15; character++)
@@ -240,8 +285,11 @@ public sealed class GbcThps3SpriteCatalog
                 var groupSelector = At(0x8000 + character, 1);
                 var initialGroup = rom[groupSelector.RomOffset];
                 if (initialGroup > 1)
+                {
                     throw new InvalidDataException(
                         "Unexpected THPS3 initial group for a known player palette selector");
+                }
+
                 variants.Add(new PlayerPaletteVariant(level, character, row, Hash(packed), initialGroup,
                     groupSelector));
                 _playerPaletteBytes.Add((level, character), packed);
@@ -286,9 +334,17 @@ public sealed class GbcThps3SpriteCatalog
     public static GbcThps3SpriteCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != SupportedRomBytes) throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+        if (rom.Length != SupportedRomBytes)
+        {
+            throw new InvalidDataException("Unsupported THPS3 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS3 GBC cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS3 GBC cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         return new GbcThps3SpriteCatalog(snapshot, token);
     }
@@ -314,8 +370,10 @@ public sealed class GbcThps3SpriteCatalog
             Span<byte> indices = stackalloc byte[128];
             Span<Rgba32> colors = stackalloc Rgba32[8];
             for (var color = 0; color < palette.Length / 2; color++)
+            {
                 colors[color] =
                     GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.AsSpan(color * 2, 2)));
+            }
             // Preserve original order for one isolated object. Native 166B
             // reverses spans only for larger multi-object display batches.
             for (var pieceIndex = 0; pieceIndex < template.Pieces.Count; pieceIndex++)
@@ -327,13 +385,19 @@ public sealed class GbcThps3SpriteCatalog
                 GbcGraphics.DecodeTile(art.AsSpan(pieceIndex * 32, 16), indices[..64]);
                 GbcGraphics.DecodeTile(art.AsSpan(pieceIndex * 32 + 16, 16), indices[64..]);
                 for (var y = 0; y < 16; y++)
-                for (var x = 0; x < 8; x++)
+                {
+                    for (var x = 0; x < 8; x++)
                 {
                     var sy = (flip & 64) != 0 ? 15 - y : y;
                     var sx = (flip & 32) != 0 ? 7 - x : x;
                     var color = indices[sy * 8 + sx];
-                    if (color == 0 || image[left + x, top + y].A != 0) continue;
-                    image[left + x, top + y] = colors[piece.PaletteIndex * 4 + color];
+                    if (color == 0 || image[left + x, top + y].A != 0)
+                        {
+                            continue;
+                        }
+
+                        image[left + x, top + y] = colors[piece.PaletteIndex * 4 + color];
+                }
                 }
             }
 
@@ -381,7 +445,11 @@ public sealed class GbcThps3SpriteCatalog
 
     public byte[] ReadGroupPaletteSource(int groupIndex)
     {
-        if ((uint)groupIndex >= Groups.Count) throw new ArgumentOutOfRangeException(nameof(groupIndex));
+        if ((uint)groupIndex >= Groups.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(groupIndex));
+        }
+
         return ReadSource(Groups[groupIndex].Palette.StoredSource
                           ?? throw new InvalidOperationException("THPS3 group palette is constructed in runtime WRAM"));
     }
@@ -402,48 +470,90 @@ public sealed class GbcThps3SpriteCatalog
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!_sources.Contains(source))
+        {
             throw new ArgumentException("Source does not belong to this THPS3 sprite catalog", nameof(source));
+        }
+
         return _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
     }
 
     private Frame GetFrame(int contextIndex, int frameIndex)
     {
-        if ((uint)contextIndex >= Contexts.Count) throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        if ((uint)contextIndex >= Contexts.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        }
+
         var frames = Contexts[contextIndex].Frames;
-        if ((uint)frameIndex >= frames.Count) throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        if ((uint)frameIndex >= frames.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        }
+
         return frames[frameIndex];
     }
 
     private FrameReference GetReference(int groupIndex, int frameIndex)
     {
-        if ((uint)groupIndex >= Groups.Count) throw new ArgumentOutOfRangeException(nameof(groupIndex));
+        if ((uint)groupIndex >= Groups.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(groupIndex));
+        }
+
         var frames = Groups[groupIndex].Frames;
-        if ((uint)frameIndex >= frames.Count) throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        if ((uint)frameIndex >= frames.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        }
+
         return frames[frameIndex];
     }
 
     private byte[] PaletteBytes(int contextIndex, int? characterIndex, int? menuLevelIndex)
     {
-        if ((uint)contextIndex >= Contexts.Count) throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        if ((uint)contextIndex >= Contexts.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        }
+
         if (characterIndex.HasValue != menuLevelIndex.HasValue)
+        {
             throw new ArgumentException("THPS3 player palette requires both character and menu-level selectors");
-        if (!characterIndex.HasValue) return _groupPaletteBytes[contextIndex];
+        }
+
+        if (!characterIndex.HasValue)
+        {
+            return _groupPaletteBytes[contextIndex];
+        }
+
         if (contextIndex > 1)
+        {
             throw new ArgumentException("THPS3 player palettes are source variants only for groups 0 and 1");
+        }
+
         ValidatePlayer(menuLevelIndex!.Value, characterIndex.Value);
         return _playerPaletteBytes[(menuLevelIndex.Value, characterIndex.Value)];
     }
 
     private static void ValidatePlayer(int menuLevelIndex, int characterIndex)
     {
-        if ((uint)menuLevelIndex >= 9) throw new ArgumentOutOfRangeException(nameof(menuLevelIndex));
-        if ((uint)characterIndex >= 15) throw new ArgumentOutOfRangeException(nameof(characterIndex));
+        if ((uint)menuLevelIndex >= 9)
+        {
+            throw new ArgumentOutOfRangeException(nameof(menuLevelIndex));
+        }
+
+        if ((uint)characterIndex >= 15)
+        {
+            throw new ArgumentOutOfRangeException(nameof(characterIndex));
+        }
     }
 
     private static void ValidateFlip(byte flip)
     {
         if ((flip & ~0x60) != 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(flip), "THPS3 flip bits must be 00, 20, 40 or 60");
+        }
     }
 
     private static Layout FrameLayout(FrameTemplate template, byte flip)
@@ -463,23 +573,35 @@ public sealed class GbcThps3SpriteCatalog
         }
 
         if (right - left is < 1 or > 64 || bottom - top is < 1 or > 32)
+        {
             throw new InvalidDataException("THPS3 isolated frame exceeds its source canvas bound");
+        }
+
         return new Layout(flip, right - left, bottom - top, left, top);
     }
 
     private static byte[] PackPalettes(ReadOnlySpan<byte> triples)
     {
         if (triples.Length is not (9 or 18))
+        {
             throw new InvalidDataException("THPS3 opaque palette triple extent differs");
+        }
+
         var packed = new byte[triples.Length / 9 * 8];
         for (var palette = 0; palette < triples.Length / 9; palette++)
-        for (var color = 0; color < 3; color++)
+        {
+            for (var color = 0; color < 3; color++)
         {
             var at = palette * 9 + color * 3;
             int r = triples[at], g = triples[at + 1], b = triples[at + 2];
-            if ((r | g | b) > 31) throw new InvalidDataException("THPS3 source palette component exceeds RGB555");
-            BinaryPrimitives.WriteUInt16LittleEndian(packed.AsSpan(palette * 8 + (color + 1) * 2, 2),
+            if ((r | g | b) > 31)
+                {
+                    throw new InvalidDataException("THPS3 source palette component exceeds RGB555");
+                }
+
+                BinaryPrimitives.WriteUInt16LittleEndian(packed.AsSpan(palette * 8 + (color + 1) * 2, 2),
                 (ushort)(r | (g << 5) | (b << 10)));
+        }
         }
 
         return packed;
@@ -489,19 +611,30 @@ public sealed class GbcThps3SpriteCatalog
         CancellationToken token)
     {
         if (pieceCount is < 1 or > 64)
+        {
             throw new InvalidDataException("THPS3 sparse piece count exceeds the native buffer bound");
+        }
+
         var output = new byte[pieceCount * 32];
         int at = 0, written = 0;
         for (var group = 0; group < pieceCount * 4; group++)
         {
             token.ThrowIfCancellationRequested();
-            if (at >= source.Length) throw new InvalidDataException("Truncated THPS3 sparse flag");
+            if (at >= source.Length)
+            {
+                throw new InvalidDataException("Truncated THPS3 sparse flag");
+            }
+
             var flags = source[at++];
             for (var bit = 0; bit < 8; bit++)
             {
                 if ((flags & (1 << bit)) != 0)
                 {
-                    if (at >= source.Length) throw new InvalidDataException("Truncated THPS3 sparse literal");
+                    if (at >= source.Length)
+                    {
+                        throw new InvalidDataException("Truncated THPS3 sparse literal");
+                    }
+
                     output[written] = source[at++];
                 }
 
@@ -517,10 +650,13 @@ public sealed class GbcThps3SpriteCatalog
         return new SourceTable(role, At(offset, stride * count), stride, count);
     }
 
-    private int FarOffset(int bank, int address, int bytes)
+    private static int FarOffset(int bank, int address, int bytes)
     {
         if (bank is < 0 or >= 64 || address is < 0x4000 or >= 0x8000 || bytes <= 0 || (long)address + bytes > 0x8000)
+        {
             throw new InvalidDataException("THPS3 sprite source crosses its selected ROM bank");
+        }
+
         return bank * 16384 + address - 0x4000;
     }
 
@@ -538,7 +674,10 @@ public sealed class GbcThps3SpriteCatalog
     {
         if (offset < 0 || bytes <= 0 || (long)offset + bytes > _rom.Length ||
             offset / 16384 != (offset + bytes - 1) / 16384)
+        {
             throw new InvalidDataException("Invalid THPS3 sprite source extent");
+        }
+
         var bank = offset / 16384;
         var source = new Source((byte)bank, (ushort)(offset % 16384 + (bank == 0 ? 0 : 0x4000)), offset, bytes,
             Hash(_rom.AsSpan(offset, bytes)));

@@ -30,7 +30,9 @@ public static class Vid1AudioExtractor
         {
             if (!TryParseVid1(data, out var tracks, out _) ||
                 trackIndex < 0 || trackIndex >= tracks.Count)
+            {
                 return null;
+            }
 
             return CreateProbe(tracks[trackIndex], tracks.Count);
         }
@@ -54,7 +56,9 @@ public static class Vid1AudioExtractor
         try
         {
             if (!TryParseVid1(data, out var tracks, out _))
+            {
                 return [];
+            }
 
             return tracks.Select(track => CreateProbe(track, tracks.Count)).ToArray();
         }
@@ -92,15 +96,21 @@ public static class Vid1AudioExtractor
     {
         var ffmpeg = SfdConverter.FindFfmpeg();
         if (ffmpeg == null)
+        {
             return new AudioConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
+        }
 
         if (!TryParseVid1(data, out var tracks, out var error))
+        {
             return new AudioConvertResult { ErrorMessage = error };
+        }
 
         if (trackIndex is { } requestedTrack)
         {
             if (requestedTrack < 0 || requestedTrack >= tracks.Count)
+            {
                 return new AudioConvertResult { ErrorMessage = $"VID1 track {requestedTrack} does not exist" };
+            }
 
             return ConvertTrackToWav(tracks[requestedTrack], TrackOutputPath(outputDir, stem, requestedTrack), ffmpeg,
                 out error)
@@ -113,7 +123,9 @@ public static class Vid1AudioExtractor
         foreach (var track in tracks)
         {
             if (!ConvertTrackToWav(track, TrackOutputPath(outputDir, stem, track.TrackIndex), ffmpeg, out error))
+            {
                 return new AudioConvertResult { ErrorMessage = error };
+            }
 
             written++;
         }
@@ -148,10 +160,14 @@ public static class Vid1AudioExtractor
         {
             var tempDir = Path.GetDirectoryName(tempOggPath);
             if (!string.IsNullOrWhiteSpace(tempDir))
+            {
                 Directory.CreateDirectory(tempDir);
+            }
 
             if (!TryWriteOggStream(track, tempOggPath, out error))
+            {
                 return false;
+            }
 
             if (!TryDecodeOggToWav(ffmpeg, tempOggPath, outputPath, out error))
             {
@@ -180,7 +196,9 @@ public static class Vid1AudioExtractor
         }
 
         if (!TryReadTrack(inputPath, trackIndex, out var track, out error))
+        {
             return false;
+        }
 
         var tempRoot = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Vid1Audio");
         var tempStem = $"{Guid.NewGuid():N}_{Path.GetFileNameWithoutExtension(inputPath)}";
@@ -192,10 +210,14 @@ public static class Vid1AudioExtractor
             Directory.CreateDirectory(tempRoot);
 
             if (!TryWriteOggStream(track, tempOggPath, out error))
+            {
                 return false;
+            }
 
             if (!TryDecodeOggToPcm16(ffmpeg, tempOggPath, tempPcmPath, out error))
+            {
                 return false;
+            }
 
             var pcm = File.ReadAllBytes(tempPcmPath);
             audio = new Vid1PcmAudio(pcm, track.SampleRate, track.Channels, track.TotalSamples);
@@ -214,7 +236,9 @@ public static class Vid1AudioExtractor
     {
         probe = null;
         if (!TryReadTrack(inputPath, trackIndex, out var track, out error, out var trackCount))
+        {
             return false;
+        }
 
         probe = CreateProbe(track, trackCount);
         error = "";
@@ -227,7 +251,9 @@ public static class Vid1AudioExtractor
         probes = [];
 
         if (!TryReadTracks(inputPath, out var tracks, out error))
+        {
             return false;
+        }
 
         probes = tracks.Select(track => CreateProbe(track, tracks.Count)).ToArray();
         error = "";
@@ -256,19 +282,27 @@ public static class Vid1AudioExtractor
         packetSize = 0;
 
         if (offset < 0 || offset >= endOffset || endOffset > data.Length)
+        {
             return false;
+        }
 
         var bitOffset = offset * 8;
         var bitEnd = endOffset * 8;
 
         if (!TryReadBitsLsb(data, ref bitOffset, bitEnd, 4, out var sizeBits))
+        {
             return false;
+        }
 
         if (!TryReadBitsLsb(data, ref bitOffset, bitEnd, sizeBits + 1, out packetSize))
+        {
             return false;
+        }
 
         if (sizeBits == 0 && packetSize == 0 && data[offset] == 0x80)
+        {
             packetSize = 1;
+        }
 
         bitOffset = AlignToNextByte(bitOffset);
         packetDataOffset = bitOffset / 8;
@@ -291,7 +325,9 @@ public static class Vid1AudioExtractor
         trackCount = 0;
 
         if (!TryReadTracks(inputPath, out var tracks, out error))
+        {
             return false;
+        }
 
         trackCount = tracks.Count;
         if (trackIndex < 0 || trackIndex >= tracks.Count)
@@ -317,7 +353,9 @@ public static class Vid1AudioExtractor
         {
             var data = File.ReadAllBytes(inputPath);
             if (!TryParseVid1(data, out var parsedTracks, out error))
+            {
                 return false;
+            }
 
             tracks = parsedTracks;
             return true;
@@ -339,7 +377,9 @@ public static class Vid1AudioExtractor
         tracks = [];
 
         if (!TryReadChunk(data, 0, data.Length, out var rootChunk, out error))
+        {
             return false;
+        }
 
         if (rootChunk.Tag != "VID1")
         {
@@ -348,7 +388,9 @@ public static class Vid1AudioExtractor
         }
 
         if (!TryReadChunk(data, rootChunk.EndOffset, data.Length, out var headChunk, out error))
+        {
             return false;
+        }
 
         if (headChunk.Tag != "HEAD")
         {
@@ -358,14 +400,18 @@ public static class Vid1AudioExtractor
 
         if (!TryCollectAudioHeaderChunks(data, headChunk.Offset + HeadChildOffset, headChunk.EndOffset,
                 out var audhChunks, out error))
+        {
             return false;
+        }
 
         var trackHeaders = new List<Vid1AudioTrack>(audhChunks.Count);
         foreach (var audhChunk in audhChunks)
         {
             if (!TryParseAudioHeader(data, audhChunk, out var sampleRate, out var channels, out var totalSamples,
                     out var idPacket, out var setupPacket, out error))
+            {
                 return false;
+            }
 
             trackHeaders.Add(new Vid1AudioTrack(
                 trackHeaders.Count, sampleRate, channels, totalSamples, idPacket, setupPacket, []));
@@ -379,13 +425,17 @@ public static class Vid1AudioExtractor
             if (!TryReadChunk(data, scanOffset, data.Length, out var chunk, out error))
             {
                 if (IsZeroPadding(data, scanOffset))
+                {
                     break;
+                }
 
                 return false;
             }
 
             if (chunk.Tag == "FRAM" && !TryCollectFrameAudioPackets(data, chunk, trackPackets, out error))
+            {
                 return false;
+            }
 
             scanOffset = chunk.EndOffset;
         }
@@ -423,7 +473,9 @@ public static class Vid1AudioExtractor
         chunks = [];
 
         if (!TryFindChunk(data, startOffset, endOffset, "AUDH", out var first, out error))
+        {
             return false;
+        }
 
         chunks.Add(first);
         var offset = first.EndOffset;
@@ -431,13 +483,19 @@ public static class Vid1AudioExtractor
         while (offset + 8 <= endOffset)
         {
             if (IsZeroPaddingRange(data, offset, endOffset))
+            {
                 break;
+            }
 
             if (!TryReadChunk(data, offset, endOffset, out var candidate, out _))
+            {
                 break;
+            }
 
             if (candidate.Tag != "AUDH")
+            {
                 break;
+            }
 
             chunks.Add(candidate);
             offset = candidate.EndOffset;
@@ -456,7 +514,9 @@ public static class Vid1AudioExtractor
         error = "";
         var childOffset = FindFrameChildOffset(data, frameChunk);
         if (childOffset < 0)
+        {
             return true;
+        }
 
         // Each frame carries one AUDD block per audio track, in the same order as the
         // AUDH headers in HEAD (e.g. English, French, Italian, German, Spanish).
@@ -464,13 +524,17 @@ public static class Vid1AudioExtractor
         while (childOffset + 8 <= frameChunk.EndOffset)
         {
             if (!TryReadChunk(data, childOffset, frameChunk.EndOffset, out var chunk, out error))
+            {
                 return false;
+            }
 
             if (chunk.Tag == "AUDD")
             {
                 var trackIndex = Math.Min(audioChunkIndex, trackPackets.Count - 1);
                 if (!TryCollectAudioBlockPackets(data, chunk, trackPackets[trackIndex], out error))
+                {
                     return false;
+                }
 
                 audioChunkIndex++;
             }
@@ -496,11 +560,15 @@ public static class Vid1AudioExtractor
         for (var offset = frameChunk.Offset + HeadChildOffset; offset <= searchEnd; offset++)
         {
             if (!LooksLikeFramePayloadTag(data, offset))
+            {
                 continue;
+            }
 
             if (TryReadChunk(data, offset, frameChunk.EndOffset, out var childChunk, out _) &&
                 IsFramePayloadTag(childChunk.Tag))
+            {
                 return offset;
+            }
         }
 
         return -1;
@@ -529,7 +597,9 @@ public static class Vid1AudioExtractor
         var packetDataStart = auddChunk.Offset + AuddPacketDataOffset;
         var declaredPacketBytes = checked((int)ReadUInt32BigEndian(data, auddChunk.Offset + 0x0C)) - 6;
         if (declaredPacketBytes <= 0)
+        {
             return true;
+        }
 
         var packetDataEnd = Math.Min(auddChunk.EndOffset, packetDataStart + declaredPacketBytes);
         var currentOffset = packetDataStart;
@@ -543,7 +613,9 @@ public static class Vid1AudioExtractor
             }
 
             if (packetSize > 0)
+            {
                 audioPackets.Add(data.AsSpan(packetOffset, packetSize).ToArray());
+            }
 
             currentOffset = packetOffset + packetSize;
         }
@@ -641,7 +713,9 @@ public static class Vid1AudioExtractor
         while (currentOffset + 8 <= endOffset)
         {
             if (!TryReadChunk(data, currentOffset, endOffset, out var candidate, out error))
+            {
                 return false;
+            }
 
             if (candidate.Tag == tag)
             {
@@ -731,9 +805,14 @@ public static class Vid1AudioExtractor
 
                 byte headerType = 0;
                 if (i == 0)
+                {
                     headerType |= 0x02;
+                }
+
                 if (i == packets.Count - 1)
+                {
                     headerType |= 0x04;
+                }
 
                 ulong granulePosition = 0;
                 if (i >= 3)
@@ -801,7 +880,9 @@ public static class Vid1AudioExtractor
         var lacingValues = new byte[segmentCount];
 
         for (var i = 0; i < fullSegments; i++)
+        {
             lacingValues[i] = 255;
+        }
 
         lacingValues[^1] = checked((byte)remainder);
         return lacingValues;
@@ -823,9 +904,11 @@ public static class Vid1AudioExtractor
         {
             crc ^= (uint)value << 24;
             for (var i = 0; i < 8; i++)
+            {
                 crc = (crc & 0x80000000) != 0
                     ? (crc << 1) ^ OggCrcPolynomial
                     : crc << 1;
+            }
         }
 
         return crc;
@@ -911,7 +994,9 @@ public static class Vid1AudioExtractor
         for (var i = offset; i < data.Length; i++)
         {
             if (data[i] != 0)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -922,7 +1007,9 @@ public static class Vid1AudioExtractor
         for (var i = start; i < end && i < data.Length; i++)
         {
             if (data[i] != 0)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -945,7 +1032,9 @@ public static class Vid1AudioExtractor
     {
         value = 0;
         if (bitOffset + bitCount > bitEnd)
+        {
             return false;
+        }
 
         for (var i = 0; i < bitCount; i++)
         {
@@ -974,7 +1063,9 @@ public static class Vid1AudioExtractor
         try
         {
             if (!string.IsNullOrWhiteSpace(path))
+            {
                 File.Delete(path);
+            }
         }
         catch
         {
@@ -1011,7 +1102,9 @@ public static class Vid1AudioExtractor
             get
             {
                 if (TotalSamples > 0 && SampleRate > 0)
+                {
                     return TimeSpan.FromSeconds((double)TotalSamples / SampleRate);
+                }
 
                 var seconds = BytesPerSecond > 0 ? (double)Pcm16.Length / BytesPerSecond : 0;
                 return TimeSpan.FromSeconds(seconds);

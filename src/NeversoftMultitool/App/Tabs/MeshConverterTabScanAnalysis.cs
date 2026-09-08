@@ -19,11 +19,15 @@ internal static class MeshConverterTabScanAnalysis
         foreach (var file in allFiles)
         {
             if (probed >= MaxUnsupportedProbe)
+            {
                 break;
+            }
 
             var fileName = Path.GetFileName(file);
             if (!MeshTypeDetector.IsMeshCandidate(fileName))
+            {
                 continue;
+            }
 
             var route = MeshTypeDetector.DetectByName(fileName);
             AddUnsupportedIfNeeded(unsupported, fileName, file, MeshTypeDetector.ReportsPartialSupport(route));
@@ -49,7 +53,9 @@ internal static class MeshConverterTabScanAnalysis
         var isUnsupported = probe.Support == FormatProbe.FormatSupport.Unsupported
                             || (includePartial && probe.Support == FormatProbe.FormatSupport.PartiallySupported);
         if (!isUnsupported)
+        {
             return;
+        }
 
         unsupported.Add(new ScanSummaryDialog.UnsupportedFile(
             fileName,

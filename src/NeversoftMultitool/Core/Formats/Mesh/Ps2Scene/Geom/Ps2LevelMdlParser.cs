@@ -48,14 +48,20 @@ internal static class Ps2LevelMdlParser
             .ToList();
 
         if (sortedLeaves.Count == 0)
+        {
             return new Ps2GeomScene { Leaves = [], MdlPreamble = preamble, Bones = null };
+        }
 
         var preambleStart = sortedLeaves[0].Offset;
         foreach (var r in preamble.Records.Values)
+        {
             preambleStart = Math.Min(preambleStart, r.Offset);
+        }
 
         if (!TryDeriveDataSectionOffset(data, sortedLeaves[0].Field40, preambleStart, out var k))
+        {
             return new Ps2GeomScene { Leaves = [], MdlPreamble = preamble, Bones = null };
+        }
 
         var outLeaves = new List<Ps2GeomLeaf>(sortedLeaves.Count);
 
@@ -127,7 +133,11 @@ internal static class Ps2LevelMdlParser
                     var scanned = Ps2GeomMdlBatchScanner.ScanBatchForGsContext(
                         data, billboard.Value.VifStart, billboard.Value.VifEnd);
                     var bbGsCtx = ResolveInheritedGsContext(inheritedGsCtx, scanned, out var updatesGsState);
-                    if (updatesGsState) inheritedGsCtx = bbGsCtx;
+                    if (updatesGsState)
+                    {
+                        inheritedGsCtx = bbGsCtx;
+                    }
+
                     outLeaves.Add(Ps2GeomFile.MakeLeafFromMdlMesh(
                         billboard.Value.Vertices,
                         bbGsCtx,
@@ -172,7 +182,11 @@ internal static class Ps2LevelMdlParser
 
                 var scanned = Ps2GeomMdlBatchScanner.ScanBatchForGsContext(data, batch.VifStart, batch.VifEnd);
                 var gsCtx = ResolveInheritedGsContext(inheritedGsCtx, scanned, out var updatesGsState);
-                if (updatesGsState) inheritedGsCtx = gsCtx;
+                if (updatesGsState)
+                {
+                    inheritedGsCtx = gsCtx;
+                }
+
                 outLeaves.Add(Ps2GeomFile.MakeLeafFromMdlMesh(
                     batch.Vertices, gsCtx, leaf.MaterialGroup,
                     recordFlags: leaf.Flags, recordClassHash: leaf.ClassHash));
@@ -211,13 +225,20 @@ internal static class Ps2LevelMdlParser
         for (var x = 0; x < limit; x += 4)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(x + 8)) != 0x02000000u)
+            {
                 continue;
+            }
+
             if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(x + 12)) != 0x01000101u)
+            {
                 continue;
+            }
 
             var candidate = x - (int)firstLeafField40;
             if (candidate < 0 || candidate >= data.Length)
+            {
                 continue;
+            }
 
             k = candidate;
             return true;

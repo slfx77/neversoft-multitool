@@ -64,7 +64,9 @@ public sealed class NdsTextureLookup
             }
 
             if (!NdsTextureBank.TryParseValidated(data, PixelLength, out var bank))
+            {
                 continue;
+            }
 
             catalog._banks.Add(bank);
             catalog._banksByKey[entry.Crc] = bank;
@@ -93,7 +95,10 @@ public sealed class NdsTextureLookup
     private byte[]? ReadTexels(uint pixelId)
     {
         if (!_texels.TryGetValue(pixelId, out var entry))
+        {
             return null;
+        }
+
         try
         {
             return _container.ReadEntry(entry);

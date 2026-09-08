@@ -61,7 +61,9 @@ internal sealed class PsxSpriteVertexResolver
         {
             var vertex = mesh.Vertices[vertexIndex];
             if (!vertex.IsSpriteVertex)
+            {
                 continue;
+            }
 
             resolved ??= [];
             var anchorIndex = vertex.SpriteAnchorVertexIndex;
@@ -83,7 +85,9 @@ internal sealed class PsxSpriteVertexResolver
         }
 
         if (resolved == null)
+        {
             return null;
+        }
 
         return new PsxSpriteVertexResolver(resolved, BuildBillboardMetadata(axes));
     }
@@ -116,7 +120,9 @@ internal sealed class PsxSpriteVertexResolver
             var cross = Vector3.Cross(axisDirection, Vector3.UnitZ);
             var crossLengthSquared = cross.LengthSquared();
             if (crossLengthSquared > 1e-12f)
+            {
                 perpendicular = cross / MathF.Sqrt(crossLengthSquared);
+            }
         }
 
         return anchor + widthFactor * halfWidth * perpendicular;
@@ -140,14 +146,18 @@ internal sealed class PsxSpriteVertexResolver
         List<(Vector3 Anchor, Vector3 Mate)>? axes)
     {
         if (axes == null || axes.Count == 0)
+        {
             return null;
+        }
 
         var direction = Vector3.Zero;
         foreach (var (anchor, mate) in axes)
         {
             var axis = mate - anchor;
             if (axis.LengthSquared() <= 1e-12f)
+            {
                 continue;
+            }
 
             var normalized = Vector3.Normalize(axis);
             direction = Canonicalize(normalized);
@@ -155,7 +165,9 @@ internal sealed class PsxSpriteVertexResolver
         }
 
         if (direction == Vector3.Zero)
+        {
             return null;
+        }
 
         var origin = axes[0].Anchor;
         var minProjection = float.PositiveInfinity;
@@ -168,7 +180,9 @@ internal sealed class PsxSpriteVertexResolver
                 var offset = point - origin;
                 var projection = Vector3.Dot(offset, direction);
                 if ((offset - projection * direction).LengthSquared() > toleranceSquared)
+                {
                     return null;
+                }
 
                 minProjection = MathF.Min(minProjection, projection);
                 maxProjection = MathF.Max(maxProjection, projection);
@@ -189,11 +203,18 @@ internal sealed class PsxSpriteVertexResolver
         var absZ = MathF.Abs(direction.Z);
         float dominant;
         if (absY >= absX && absY >= absZ)
+        {
             dominant = direction.Y;
+        }
         else if (absX >= absZ)
+        {
             dominant = direction.X;
+        }
         else
+        {
             dominant = direction.Z;
+        }
+
         return dominant < 0f ? -direction : direction;
     }
 

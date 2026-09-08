@@ -13,7 +13,11 @@ public static class XbxImgFile
     /// <summary>Returns true if the data begins with a valid Xbox IMG header (version 2).</summary>
     public static bool IsImgFile(ReadOnlySpan<byte> data)
     {
-        if (data.Length < 32) return false;
+        if (data.Length < 32)
+        {
+            return false;
+        }
+
         var version = BitConverter.ToUInt32(data);
         return version == 2;
     }
@@ -37,11 +41,15 @@ public static class XbxImgFile
         try
         {
             if (data.Length < 32)
+            {
                 return Ps2TexResult.Fail("File too small");
+            }
 
             var version = BitConverter.ToUInt32(data);
             if (version != 2)
+            {
                 return Ps2TexResult.Fail($"Unsupported IMG version {version} (expected 2)");
+            }
 
             // Header: version(4) + unk(4) + width(4) + height(4) + format(4) + unk(4) + pitch_w(2) + pitch_h(2) + clut_size(4) = 32 bytes
             var width = (int)BitConverter.ToUInt32(data[8..]);
@@ -54,7 +62,9 @@ public static class XbxImgFile
 
             // Dimensions sanity check
             if (width <= 0 || height <= 0 || width > 4096 || height > 4096)
+            {
                 return Ps2TexResult.Fail($"Invalid dimensions {width}x{height}");
+            }
 
             byte[]? pixels;
 
@@ -62,9 +72,14 @@ public static class XbxImgFile
             {
                 // Paletted: read BGRA palette, then 8-bit indexed pixels with morton swizzle
                 if (clutSize > (uint)(data.Length - offset))
+                {
                     return Ps2TexResult.Fail("Truncated palette");
+                }
+
                 if ((clutSize & 3u) != 0)
+                {
                     return Ps2TexResult.Fail($"Invalid palette size {clutSize} (BGRA entries require 4 bytes)");
+                }
 
                 var paletteSize = (int)clutSize;
                 var palette = data.Slice(offset, paletteSize).ToArray();
@@ -76,7 +91,9 @@ public static class XbxImgFile
                 var pixelCount = pw * ph;
 
                 if (offset + pixelCount > data.Length)
+                {
                     return Ps2TexResult.Fail("Truncated pixel data");
+                }
 
                 var indexData = data.Slice(offset, pixelCount);
                 pixels = DecodePalettedSwizzle(indexData, width, height, pw, ph, palette);
@@ -86,7 +103,9 @@ public static class XbxImgFile
                 // Raw BGRA32
                 var pixelBytes = width * height * 4;
                 if (offset + pixelBytes > data.Length)
+                {
                     return Ps2TexResult.Fail("Truncated pixel data");
+                }
 
                 pixels = DecodeBgra32(data.Slice(offset, pixelBytes), width, height);
             }
@@ -104,10 +123,16 @@ public static class XbxImgFile
     /// <summary>Save the parsed texture to a PNG file. Returns 1 if written, 0 otherwise.</summary>
     public static int SaveAsPng(Ps2TexResult result, string outputPath)
     {
-        if (!result.Success || result.Textures.Count == 0) return 0;
+        if (!result.Success || result.Textures.Count == 0)
+        {
+            return 0;
+        }
 
         var tex = result.Textures[0];
-        if (tex.Pixels == null) return 0;
+        if (tex.Pixels == null)
+        {
+            return 0;
+        }
 
         ImageWriter.WritePng(outputPath, tex.Width, tex.Height, tex.Pixels);
         return 1;
@@ -129,10 +154,16 @@ public static class XbxImgFile
             {
                 // Morton/Z-order curve: interleave bits of x and y
                 var swizzledIndex = MortonIndex(x, y, pitchW, pitchH);
-                if (swizzledIndex >= data.Length) continue;
+                if (swizzledIndex >= data.Length)
+                {
+                    continue;
+                }
 
                 var idx = data[swizzledIndex];
-                if (idx >= paletteEntries) continue;
+                if (idx >= paletteEntries)
+                {
+                    continue;
+                }
 
                 var pi = idx * 4;
                 var oi = (y * width + x) * 4;
@@ -197,7 +228,10 @@ public static class XbxImgFile
             if ((mask & bit) != 0)
             {
                 if ((value & valueBit) != 0)
+                {
                     result |= bit;
+                }
+
                 valueBit <<= 1;
             }
         }

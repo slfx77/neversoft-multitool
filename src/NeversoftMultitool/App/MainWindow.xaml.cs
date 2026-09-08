@@ -81,7 +81,9 @@ public sealed partial class MainWindow : Window
         UpdateCaptionButtonColors();
 
         if (Content is FrameworkElement rootElement)
+        {
             rootElement.ActualThemeChanged += (s, e) => UpdateCaptionButtonColors();
+        }
 
         // Title bar configured
     }
@@ -89,7 +91,10 @@ public sealed partial class MainWindow : Window
     private void UpdateCaptionButtonColors()
     {
         var titleBar = AppWindow.TitleBar;
-        if (titleBar == null) return;
+        if (titleBar == null)
+        {
+            return;
+        }
 
         var isDark = (Content as FrameworkElement)?.ActualTheme == ElementTheme.Dark
                      || ((Content as FrameworkElement)?.ActualTheme == ElementTheme.Default
@@ -121,7 +126,9 @@ public sealed partial class MainWindow : Window
     private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (args.InvokedItemContainer is not NavigationViewItem { Tag: "Settings" })
+        {
             return;
+        }
 
         if (SettingsDrawer.Visibility == Visibility.Visible)
         {
@@ -212,7 +219,10 @@ public sealed partial class MainWindow : Window
         foreach (var item in NavView.MenuItems.OfType<NavigationViewItem>())
         {
             if (!string.Equals(item.Tag?.ToString(), tag, StringComparison.Ordinal))
+            {
                 continue;
+            }
+
             NavView.SelectedItem = item;
             return;
         }
@@ -239,7 +249,10 @@ public sealed partial class MainWindow : Window
         GlobalProgressPanel.Visibility = Visibility.Visible;
         GlobalProgressBar.IsIndeterminate = snapshot.Indeterminate;
         if (!snapshot.Indeterminate)
+        {
             GlobalProgressBar.Value = snapshot.Fraction * 100;
+        }
+
         GlobalProgressLabel.Text = snapshot.Indeterminate
             ? snapshot.Label
             : $"{snapshot.Label} — {(int)(snapshot.Fraction * 100)}%";
@@ -250,7 +263,10 @@ public sealed partial class MainWindow : Window
     private async void LocateBlender_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync([".exe"]);
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         try
         {
@@ -310,9 +326,20 @@ public sealed partial class MainWindow : Window
         try
         {
             var path = await FilePickerHelper.PickFileAsync([soundFont ? ".sf2" : ".dll"]);
-            if (path == null) return;
-            if (soundFont) UserSettings.MidiSoundFontPath = path;
-            else UserSettings.FluidSynthLibraryPath = path;
+            if (path == null)
+            {
+                return;
+            }
+
+            if (soundFont)
+            {
+                UserSettings.MidiSoundFontPath = path;
+            }
+            else
+            {
+                UserSettings.FluidSynthLibraryPath = path;
+            }
+
             SetStatus($"{label} path saved: {path}");
         }
         catch (Exception ex)
@@ -332,8 +359,15 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            if (soundFont) UserSettings.MidiSoundFontPath = null;
-            else UserSettings.FluidSynthLibraryPath = null;
+            if (soundFont)
+            {
+                UserSettings.MidiSoundFontPath = null;
+            }
+            else
+            {
+                UserSettings.FluidSynthLibraryPath = null;
+            }
+
             SetStatus(soundFont ? "SoundFont selection cleared." : "FluidSynth library selection cleared.");
         }
         catch (Exception ex)

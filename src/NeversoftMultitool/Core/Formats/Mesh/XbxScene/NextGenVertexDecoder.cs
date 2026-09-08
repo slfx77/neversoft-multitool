@@ -24,7 +24,9 @@ internal static class NextGenVertexDecoder
     {
         var pointer = ReadUInt32(data, record + 0x60);
         if (pointer == uint.MaxValue)
+        {
             return ReadInline(data, scene, record, vertexCount);
+        }
 
         var descriptor = scene + pointer;
         return descriptor > int.MaxValue || !descriptors.Contains((int)descriptor)
@@ -49,10 +51,14 @@ internal static class NextGenVertexDecoder
     {
         batchCount = 0;
         if (vertexCount <= 0 || descriptor < 0 || descriptor > data.Length - BufferDescriptorSize)
+        {
             throw new InvalidDataException("Later native skin has an invalid vertex descriptor");
+        }
 
         if (DescriptorShape(data, descriptor).DataOffset != BufferDescriptorSize)
+        {
             throw new InvalidDataException("Later native skin uses an incompatible long descriptor shape");
+        }
 
         var groupCounts = new int[3];
         long declaredBatches = 0;
@@ -60,7 +66,10 @@ internal static class NextGenVertexDecoder
         {
             var raw = ReadUInt32(data, descriptor + 0x14 + group * 4);
             if (raw > int.MaxValue)
+            {
                 throw new InvalidDataException("Later native skin batch-group count overflows");
+            }
+
             groupCounts[group] = (int)raw;
             declaredBatches += raw;
         }
@@ -95,7 +104,10 @@ internal static class NextGenVertexDecoder
                 var palette1 = data[cursor + 5];
                 var palette2 = data[cursor + 6];
                 if (data[cursor + 7] != 0)
+                {
                     throw new InvalidDataException("Later native skin palette slot 3 is non-zero");
+                }
+
                 if (influenceClass == 1 && (palette1 != 0 || palette2 != 0))
                 {
                     throw new InvalidDataException(
@@ -130,7 +142,10 @@ internal static class NextGenVertexDecoder
                     var secondLane = ReadUInt16(data, offset + 0x0E);
                     var laneSum = (uint)firstLane + secondLane;
                     if (laneSum > ushort.MaxValue)
+                    {
                         throw new InvalidDataException("Later native skin weight lanes exceed 65535");
+                    }
+
                     var residual = ushort.MaxValue - laneSum;
 
                     // The descriptor group states the number of palette slots
@@ -227,11 +242,16 @@ internal static class NextGenVertexDecoder
         }
 
         if (pointer is 0 or uint.MaxValue || size == 0 || size == BadFood)
+        {
             throw new InvalidDataException("Later Xbox 360 skin attribute block is missing");
+        }
 
         var uvOffset = uvDeclaration - PositionStreamSize;
         if (stride <= 0 || !AttributeFits(uvOffset, sizeof(ushort) * 2, stride))
+        {
             throw new InvalidDataException("Later Xbox 360 skin UV0 declaration is invalid");
+        }
+
         var hasColor = HasPackedColor(colorDeclaration, stride);
 
         if ((long)stride * vertices.Length != size)
@@ -247,11 +267,16 @@ internal static class NextGenVertexDecoder
         {
             var entry = checked((int)start + stride * i);
             if (!TryDecodeUv(data, entry + uvOffset, out var uv))
+            {
                 throw new InvalidDataException("Later Xbox 360 skin contains an unknown non-finite UV0 value");
+            }
+
             vertices[i].TexCoord = uv;
 
             if (hasColor)
+            {
                 ApplyColor(data, entry, ref vertices[i]);
+            }
         }
     }
 
@@ -281,11 +306,16 @@ internal static class NextGenVertexDecoder
         }
 
         if (pointer == uint.MaxValue || size == 0 || size == BadFood)
+        {
             throw new InvalidDataException("Later PS3 skin attribute block is missing");
+        }
 
         var uvOffset = uvDeclaration - PositionStreamSize;
         if (stride <= 0 || !AttributeFits(uvOffset, sizeof(ushort) * 2, stride))
+        {
             throw new InvalidDataException("Later PS3 skin UV0 declaration is invalid");
+        }
+
         var hasColor = HasPackedColor(colorDeclaration, stride);
 
         if ((long)stride * vertices.Length != size)
@@ -300,11 +330,16 @@ internal static class NextGenVertexDecoder
         {
             var entry = checked((int)pointer + stride * i);
             if (!TryDecodeUv(vram, entry + uvOffset, out var uv))
+            {
                 throw new InvalidDataException("Later PS3 skin contains an unknown non-finite UV0 value");
+            }
+
             vertices[i].TexCoord = uv;
 
             if (hasColor)
+            {
                 ApplyColor(vram, entry, ref vertices[i]);
+            }
         }
     }
 
@@ -313,26 +348,36 @@ internal static class NextGenVertexDecoder
         var block = ReadUInt32(data, record + 0x40);
         var byteSize = ReadUInt32(data, record + 0x4C);
         if (vertexCount <= 0 || block == uint.MaxValue || byteSize == 0 || byteSize == BadFood)
+        {
             return [];
+        }
 
         if (byteSize % (uint)vertexCount != 0)
+        {
             return [];
+        }
 
         var stride = (int)(byteSize / (uint)vertexCount);
         if (stride < 12)
+        {
             return [];
+        }
 
         var start = scene + block + BlockHeaderSize;
         if (start < 0 || byteSize > data.Length - start)
+        {
             return [];
+        }
 
         var vertices = new XbxVertex[vertexCount];
         for (var i = 0; i < vertexCount; i++)
+        {
             vertices[i] = new XbxVertex
             {
                 Position = ReadVec3(data, (int)start + stride * i),
                 Color = Vector4.One
             };
+        }
 
         return vertices;
     }
@@ -347,7 +392,9 @@ internal static class NextGenVertexDecoder
     private static XbxVertex[] ReadBatched(byte[] data, int descriptor, int vertexCount)
     {
         if (vertexCount <= 0 || descriptor < 0 || descriptor + BufferDescriptorSize > data.Length)
+        {
             return [];
+        }
 
         var (countOffset, dataOffset) = DescriptorShape(data, descriptor);
         var vertices = new List<XbxVertex>(vertexCount);
@@ -371,7 +418,9 @@ internal static class NextGenVertexDecoder
 
             cursor += batch * VertexStride;
             if (vertices.Count >= vertexCount || cursor + BatchHeaderSize > data.Length)
+            {
                 break;
+            }
 
             batch = (int)ReadUInt32(data, cursor);
             cursor += BatchHeaderSize;
@@ -383,7 +432,9 @@ internal static class NextGenVertexDecoder
     private static bool IsReadableBatch(byte[] data, int cursor, int batch)
     {
         if (batch <= 0 || batch > 0xFFFF || cursor < 0)
+        {
             return false;
+        }
 
         return (long)batch * VertexStride <= data.Length - cursor;
     }
@@ -391,7 +442,9 @@ internal static class NextGenVertexDecoder
     private static void RequireRange(byte[] data, long offset, long size, string what)
     {
         if (offset < 0 || size < 0 || offset > data.Length || size > data.Length - offset)
+        {
             throw new InvalidDataException($"{what} lies outside the file");
+        }
     }
 
     /// <summary>
@@ -420,30 +473,43 @@ internal static class NextGenVertexDecoder
         byte[] data, int scene, int record, XbxVertex[] vertices, byte[]? vram)
     {
         if (ReadUInt32(data, record + 0x60) == uint.MaxValue)
+        {
             return;
+        }
 
         var pointer = ReadUInt32(data, record + 0x40);
         var size = ReadUInt32(data, record + 0x4C);
         if (pointer == uint.MaxValue || size == 0 || size == BadFood)
+        {
             return;
+        }
 
         int stride = data[record + 0x5A];
         var isPs3 = vram is not null;
         var uvOffset = data[record + (isPs3 ? 0x1E : 0x1A)] - PositionStreamSize;
         var colorDeclaration = data[record + (isPs3 ? 0x1F : 0x1B)];
         if (stride <= 0)
+        {
             return;
+        }
+
         var hasUv = AttributeFits(uvOffset, sizeof(ushort) * 2, stride);
         var hasColor = HasPackedColor(colorDeclaration, stride);
         if (!hasUv && !hasColor)
+        {
             return;
+        }
 
         if ((long)stride * vertices.Length != size)
+        {
             return;
+        }
 
         var (buffer, start) = ResolveBlock(data, scene, pointer, vram);
         if (start < 0 || size > buffer.Length - start)
+        {
             return;
+        }
 
         if (hasUv)
         {
@@ -451,7 +517,9 @@ internal static class NextGenVertexDecoder
             {
                 var entry = checked((int)start + stride * i);
                 if (TryDecodeUv(buffer, entry + uvOffset, out _))
+                {
                     continue;
+                }
 
                 // The generic viewer is deliberately recoverable: an unknown
                 // non-finite value suppresses UV0 for this mesh, while independent
@@ -471,7 +539,9 @@ internal static class NextGenVertexDecoder
             }
 
             if (hasColor)
+            {
                 ApplyColor(buffer, entry, ref vertices[i]);
+            }
         }
     }
 
@@ -547,14 +617,18 @@ internal static class NextGenVertexDecoder
     internal static void ComputeNormals(XbxVertex[] vertices, ushort[] indices)
     {
         if (vertices.Length == 0 || indices.Length < 3 || vertices[0].HasNormal)
+        {
             return;
+        }
 
         var sums = new Vector3[vertices.Length];
         for (var i = 0; i + 2 < indices.Length; i += 3)
         {
             int a = indices[i], b = indices[i + 1], c = indices[i + 2];
             if (a >= vertices.Length || b >= vertices.Length || c >= vertices.Length)
+            {
                 continue;
+            }
 
             // Unnormalized cross product weights each face by twice its area.
             var face = Vector3.Cross(
@@ -568,7 +642,9 @@ internal static class NextGenVertexDecoder
         for (var i = 0; i < vertices.Length; i++)
         {
             if (sums[i].LengthSquared() <= 0)
+            {
                 continue;
+            }
 
             vertices[i].Normal = Vector3.Normalize(sums[i]);
             vertices[i].HasNormal = true;

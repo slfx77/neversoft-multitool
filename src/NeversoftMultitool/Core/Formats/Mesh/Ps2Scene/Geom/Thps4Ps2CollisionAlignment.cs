@@ -30,7 +30,9 @@ internal static class Thps4Ps2CollisionAlignment
         cancellationToken.ThrowIfCancellationRequested();
         if (geomData.Length < 20 || collision.Version != 8
                                  || renderScene.Leaves.Count == 0 || collision.Objects.Length == 0)
+        {
             return false;
+        }
 
         var collisionObjects = new Dictionary<uint, ColObject>();
         foreach (var obj in collision.Objects)
@@ -41,17 +43,25 @@ internal static class Thps4Ps2CollisionAlignment
                 || obj.BBoxMin.X > obj.BBoxMax.X
                 || obj.BBoxMin.Y > obj.BBoxMax.Y
                 || obj.BBoxMin.Z > obj.BBoxMax.Z)
+            {
                 return false;
+            }
+
             foreach (var vertex in obj.Vertices)
             {
                 if (!IsFinite(vertex))
+                {
                     return false;
+                }
             }
         }
 
         var dataOffset = BinaryPrimitives.ReadInt32LittleEndian(geomData);
         if (dataOffset < 0 || dataOffset > geomData.Length - sizeof(int))
+        {
             return false;
+        }
+
         var rootOffset = BinaryPrimitives.ReadInt32LittleEndian(geomData[dataOffset..]);
         var pending = new Stack<(int Offset, uint? ParentObject)>();
         var visited = new HashSet<int>();
@@ -67,7 +77,9 @@ internal static class Thps4Ps2CollisionAlignment
             var absolute = (long)dataOffset + relative;
             if (relative < 0 || (absolute & 15) != 0
                              || absolute > geomData.Length - NodeSize || !visited.Add(relative))
+            {
                 return false;
+            }
 
             var node = geomData.Slice((int)absolute, NodeSize);
             var center = ReadVector(node);
@@ -82,14 +94,18 @@ internal static class Thps4Ps2CollisionAlignment
             if (!IsFinite(center) || !float.IsFinite(radius) || radius < 0
                 || !IsFinite(extent) || extent.X < 0 || extent.Y < 0 || extent.Z < 0
                 || (flags & (Transformed | Instance)) != 0)
+            {
                 return false;
+            }
 
             if ((flags & Object) != 0)
             {
                 if ((flags & Leaf) != 0 || !renderObjects.Add(checksum)
                                         || !collisionObjects.TryGetValue(checksum, out var obj)
                                         || !BoundsMatch(center, extent, obj.BBoxMin, obj.BBoxMax))
+                {
                     return false;
+                }
             }
 
             if ((flags & Leaf) != 0)
@@ -100,10 +116,16 @@ internal static class Thps4Ps2CollisionAlignment
                 var dma = (long)dataOffset + child;
                 if (owner == null || child < 0 || dma < 0 || dma > geomData.Length - 16
                     || leafIndex >= renderScene.Leaves.Count)
+                {
                     return false;
+                }
+
                 var qwc = BinaryPrimitives.ReadUInt16LittleEndian(geomData[(int)dma..]);
                 if (dma + 16L + qwc * 16L > geomData.Length)
+                {
                     return false;
+                }
+
                 var parsed = renderScene.Leaves[leafIndex++];
                 if (parsed.Checksum != checksum || parsed.Flags != flags
                                                 || parsed.GroupChecksum !=
@@ -113,11 +135,16 @@ internal static class Thps4Ps2CollisionAlignment
                                                 BinaryPrimitives.ReadUInt32LittleEndian(node[68..])
                                                 || parsed.BoundingSphere != new Vector4(center, radius)
                                                 || parsed.Vertices.Length == 0)
+                {
                     return false;
+                }
+
                 foreach (var vertex in parsed.Vertices)
                 {
                     if (!IsFinite(vertex.Position))
+                    {
                         return false;
+                    }
                 }
 
                 if (!positionsByObject.TryGetValue(owner.Value, out var positions))
@@ -131,17 +158,28 @@ internal static class Thps4Ps2CollisionAlignment
 
             // Match Ps2ObjectMdlParser.WalkNodeTree's child/sibling/LOD order.
             if (nextLod != -1)
+            {
                 pending.Push((nextLod, current.ParentObject));
+            }
+
             if (sibling != -1)
+            {
                 pending.Push((sibling, current.ParentObject));
+            }
+
             if ((flags & Leaf) == 0 && child != -1)
+            {
                 pending.Push((child, owner));
+            }
         }
 
         if (leafIndex != renderScene.Leaves.Count || renderObjects.Count == 0
                                                   || !HasCoordinateAnchor(positionsByObject, collisionObjects,
                                                       cancellationToken))
+        {
             return false;
+        }
+
         matchedRenderObjects = renderObjects.Count;
         return true;
     }
@@ -162,12 +200,18 @@ internal static class Thps4Ps2CollisionAlignment
             cancellationToken.ThrowIfCancellationRequested();
             if (!collisionObjects.TryGetValue(checksum, out var collision)
                 || collision.Faces.Length == 0 || collision.Vertices.Length == 0)
+            {
                 continue;
+            }
+
             var grid = new Dictionary<VertexCell, List<Vector3>>();
             foreach (var position in positions)
             {
                 if (!VertexCell.TryCreate(position, out var cell))
+                {
                     return false;
+                }
+
                 if (!grid.TryGetValue(cell, out var points))
                 {
                     points = [];
@@ -184,18 +228,26 @@ internal static class Thps4Ps2CollisionAlignment
                 if ((uint)face.V0 >= collision.Vertices.Length
                     || (uint)face.V1 >= collision.Vertices.Length
                     || (uint)face.V2 >= collision.Vertices.Length)
+                {
                     return false;
+                }
+
                 var a = collision.Vertices[face.V0];
                 var b = collision.Vertices[face.V1];
                 var c = collision.Vertices[face.V2];
                 if (ModelDocumentGeometryAdapter.IsDegenerate(a, b, c))
+                {
                     continue;
+                }
+
                 var renderA = Match(face.V0);
                 var renderB = Match(face.V1);
                 var renderC = Match(face.V2);
                 if (renderA is { } ra && renderB is { } rb && renderC is { } rc
                     && !ModelDocumentGeometryAdapter.IsDegenerate(ra, rb, rc))
+                {
                     return true;
+                }
             }
 
             continue;
@@ -203,26 +255,42 @@ internal static class Thps4Ps2CollisionAlignment
             Vector3? Match(int index)
             {
                 if (matches.TryGetValue(index, out var cached))
+                {
                     return cached;
+                }
+
                 var position = collision.Vertices[index];
                 if (!VertexCell.TryCreate(position, out var cell))
+                {
                     return null;
+                }
+
                 var closestDistance = float.PositiveInfinity;
                 Vector3? closest = null;
                 for (var x = -1; x <= 1; x++)
-                for (var y = -1; y <= 1; y++)
-                for (var z = -1; z <= 1; z++)
+                {
+                    for (var y = -1; y <= 1; y++)
+                    {
+                        for (var z = -1; z <= 1; z++)
                 {
                     if (!grid.TryGetValue(new VertexCell(cell.X + x, cell.Y + y, cell.Z + z), out var candidates))
-                        continue;
-                    foreach (var candidate in candidates)
+                            {
+                                continue;
+                            }
+
+                            foreach (var candidate in candidates)
                     {
                         var delta = Vector3.Abs(position - candidate);
                         var distance = MathF.Max(MathF.Max(delta.X, delta.Y), delta.Z);
                         if (distance > 1f / 32f || distance >= closestDistance)
-                            continue;
-                        closestDistance = distance;
+                                {
+                                    continue;
+                                }
+
+                                closestDistance = distance;
                         closest = candidate;
+                    }
+                }
                     }
                 }
 
@@ -280,7 +348,10 @@ internal static class Thps4Ps2CollisionAlignment
             var z = Math.Floor((double)position.Z * 16);
             // Leave one cell on each side for the bounded neighbor search.
             if (!InRange(x) || !InRange(y) || !InRange(z))
+            {
                 return false;
+            }
+
             cell = new VertexCell((int)x, (int)y, (int)z);
             return true;
 

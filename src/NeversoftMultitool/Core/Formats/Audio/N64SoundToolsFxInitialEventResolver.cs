@@ -103,7 +103,10 @@ public static class N64SoundToolsFxInitialEventResolver
     private static bool TryConsume(IReadOnlyList<byte> data, ref int offset, byte expected)
     {
         if (!TryReadByte(data, ref offset, out var actual) || actual != expected)
+        {
             return false;
+        }
+
         return true;
     }
 
@@ -114,7 +117,10 @@ public static class N64SoundToolsFxInitialEventResolver
     {
         value = 0;
         if ((uint)offset >= (uint)data.Count)
+        {
             return false;
+        }
+
         value = data[offset++];
         return true;
     }
@@ -128,7 +134,9 @@ public static class N64SoundToolsFxInitialEventResolver
         value = 0;
         encodedLength = 0;
         if (!TryReadByte(data, ref offset, out var first))
+        {
             return false;
+        }
 
         if ((first & 0x80) == 0)
         {
@@ -138,7 +146,10 @@ public static class N64SoundToolsFxInitialEventResolver
         }
 
         if (!TryReadByte(data, ref offset, out var second))
+        {
             return false;
+        }
+
         value = ((first & 0x7F) << 8) | second;
         encodedLength = 2;
         return true;

@@ -121,11 +121,16 @@ public static class NdsMeshCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (limit > 0 && converted >= limit)
+            {
                 break;
+            }
 
             var model = TryBuild(container, entry, catalog, clipSource, naming);
             if (model == null)
+            {
                 continue;
+            }
+
             if (model.Animations.Count > 0)
             {
                 animated++;
@@ -148,9 +153,14 @@ public static class NdsMeshCommand
             converted++;
             triangles += model.TriangleCount;
             if (model.Textures.Count > 0)
+            {
                 textured++;
+            }
+
             if (verbose)
+            {
                 Report(model, result.OutputPaths.Count > 0);
+            }
         }
 
         AnsiConsole.MarkupLine(
@@ -186,7 +196,9 @@ public static class NdsMeshCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (members.Count < 2)
+            {
                 continue;
+            }
 
             // The cart NAMES its sets, which settles level-or-model outright; the
             // size measurement is the answer for a bare .gob, which has no code.
@@ -201,7 +213,9 @@ public static class NdsMeshCommand
             var composed = NdsLevelComposer.Compose(
                 container, idA, name, catalog, naming, isLevel, cancellationToken);
             if (composed == null)
+            {
                 continue;
+            }
 
             if (collisionOverlay && isLevel && setName != null)
             {
@@ -225,7 +239,10 @@ public static class NdsMeshCommand
             });
             exported++;
             if (isLevel)
+            {
                 worlds++;
+            }
+
             pieces += composed.Pieces;
             authored += composed.NamedPieces;
             entities += composed.Entities;
@@ -241,7 +258,10 @@ public static class NdsMeshCommand
         }
 
         if (entities > 0)
+        {
             AnsiConsole.MarkupLine($"Placed [green]{entities}[/] gameplay entities.");
+        }
+
         AnsiConsole.MarkupLine(
             $"Composited [green]{exported}[/] model sets — [green]{worlds}[/] world-scale "
             + $"([green]{pieces}[/] pieces, [green]{triangles}[/] triangles, "
@@ -259,7 +279,9 @@ public static class NdsMeshCommand
             try
             {
                 if (NdsGeometryFile.TryParseValidated(container.ReadEntry(entry), out var geometry))
+                {
                     parsed.Add(geometry);
+                }
             }
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
             {
@@ -310,7 +332,9 @@ public static class NdsMeshCommand
         }
 
         if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
+        {
             return null;
+        }
 
         var groups = NdsGxInterpreter.Run(data, geometry);
         var textures = catalog.For(entry, groups);
@@ -322,7 +346,9 @@ public static class NdsMeshCommand
             var document = ModelDocument.CreateNative(
                 name, ModelSourceKind.Generic, new NdsGeometryNativeSource(geometry, groups));
             if (NdsAnimatedModelWriter.TryPopulate(document, data, geometry, clips, textures) > 0)
+            {
                 return document;
+            }
         }
 
         return BuildDocument(name, geometry, groups, textures);

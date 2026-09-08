@@ -35,7 +35,10 @@ public static class ZodiacProjection
     {
         token.ThrowIfCancellationRequested();
         if (Convert.ToHexStringLower(SHA256.HashData(arm)) != ZodiacNativeData.SupportedArmSha256)
+        {
             throw new NotSupportedException("Zodiac projection requires the verified ARMZ revision");
+        }
+
         var profiles = new Profile[Names.Length];
         for (var i = 0; i < profiles.Length; i++)
         {
@@ -71,7 +74,10 @@ public static class ZodiacProjection
     {
         var profiles = ReadProfiles(arm, token);
         if (archive.Length > 128 * 1024 * 1024)
+        {
             throw new InvalidDataException("Zodiac scene archive exceeds the input bound");
+        }
+
         var entries = ZodiacArchive.GetFileList(archive);
         var result = new List<SceneBinding>();
         foreach (var profile in profiles)
@@ -79,17 +85,26 @@ public static class ZodiacProjection
             token.ThrowIfCancellationRequested();
             var matches = entries.Where(entry => entry.FullName == profile.Name + ".lvc").ToArray();
             if (matches.Length != 1 || matches[0].Size > 4 * 1024 * 1024)
+            {
                 throw new InvalidDataException("Missing, ambiguous or oversized Zodiac scene: " + profile.Name);
+            }
+
             var entry = matches[0];
             var decoded = ZodiacLvc.Decompress(archive.AsSpan(checked((int)entry.Offset), checked((int)entry.Size)),
                 token);
             if (Convert.ToHexStringLower(SHA256.HashData(decoded)) != SceneHashes[profile.Index])
+            {
                 throw new NotSupportedException("Zodiac projection has no verified binding for scene revision: " +
                                                 profile.Name);
+            }
+
             var scene = ZodiacScene.Parse(decoded, token);
             var binding = new SceneBinding(profile, entry, scene);
             if (profile.Index != 7 && !binding.DimensionsMatch)
+            {
                 throw new InvalidDataException("Zodiac scene does not match its native image dimensions");
+            }
+
             result.Add(binding);
         }
 
@@ -104,9 +119,15 @@ public static class ZodiacProjection
     {
         token.ThrowIfCancellationRequested();
         if (profile.Index != level.Index || profile.Name != level.Name || profile.Index == 7)
+        {
             throw new InvalidDataException("Rail overlay requires a matching gameplay image profile");
+        }
+
         if (level.Rails.Count > 65536 || profile.ImageWidth is < 1 or > 8192 || profile.ImageHeight is < 1 or > 8192)
+        {
             throw new InvalidDataException("Zodiac rail overlay exceeds the geometry or canvas bound");
+        }
+
         using var stream = new MemoryStream();
         using (var w = XmlWriter.Create(stream,
                    new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true }))

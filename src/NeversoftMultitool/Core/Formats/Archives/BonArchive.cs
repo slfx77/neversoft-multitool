@@ -71,7 +71,9 @@ public static class BonArchive
                 var exportPath = exportPaths[i];
                 var exportDir = Path.GetDirectoryName(exportPath);
                 if (!string.IsNullOrEmpty(exportDir))
+                {
                     Directory.CreateDirectory(exportDir);
+                }
 
                 PvrFileDecoder.DecodeToPng(reader, entry.Offset, exportPath);
             }
@@ -82,7 +84,9 @@ public static class BonArchive
                 var exportPath = exportPaths[i];
                 var exportDir = Path.GetDirectoryName(exportPath);
                 if (!string.IsNullOrEmpty(exportDir))
+                {
                     Directory.CreateDirectory(exportDir);
+                }
 
                 var data = new byte[entry.Size];
                 stream.ReadExactly(data);
@@ -97,11 +101,15 @@ public static class BonArchive
     {
         var magic = reader.ReadBytes(4);
         if (!magic.AsSpan().SequenceEqual(Magic))
+        {
             throw new InvalidDataException("Invalid BON file: missing 'Bon\\0' magic");
+        }
 
         var version = reader.ReadUInt32();
         if (version is not (1 or 3 or 4))
+        {
             throw new NotSupportedException($"Unsupported BON version: {version}");
+        }
 
         var textureCount = version == 3
             ? reader.ReadUInt16()
@@ -133,7 +141,9 @@ public static class BonArchive
             var hasTexture = reader.ReadByte();
 
             if (hasTexture == 0)
+            {
                 continue; // No texture data for this entry
+            }
 
             // Dev build path (uint8 length + chars)
             var pathLen = reader.ReadByte();
@@ -151,7 +161,9 @@ public static class BonArchive
             // Use the filename stem from the dev path as the entry name
             var textureName = Path.GetFileNameWithoutExtension(devPath);
             if (string.IsNullOrEmpty(textureName))
+            {
                 textureName = $"texture_{entries.Count}";
+            }
 
             entries.Add(new ArchiveEntry
             {
@@ -189,7 +201,9 @@ public static class BonArchive
             var hasTexture = reader.ReadByte();
 
             if (hasTexture == 0)
+            {
                 continue; // No texture data for this material
+            }
 
             // Internal name (uint16 length + chars)
             var internalNameLen = reader.ReadUInt16();
@@ -220,7 +234,9 @@ public static class BonArchive
     {
         var payloadOffset = stream.Position;
         if (payloadOffset > stream.Length || payloadSize > stream.Length - payloadOffset)
+        {
             throw new InvalidDataException(
                 $"Invalid BON file: {payloadKind} payload for entry {entryIndex} extends past end of file");
+        }
     }
 }

@@ -31,7 +31,10 @@ public sealed partial class UnpackTab : UserControl, IDisposable
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _rootDir = path;
         InputPathText.Text = _rootDir;
@@ -83,7 +86,10 @@ public sealed partial class UnpackTab : UserControl, IDisposable
 
     private async void UnpackButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_archives.Count == 0 || string.IsNullOrEmpty(_rootDir)) return;
+        if (_archives.Count == 0 || string.IsNullOrEmpty(_rootDir))
+        {
+            return;
+        }
 
         var previousCts = _cts;
         if (previousCts != null)
@@ -146,7 +152,9 @@ public sealed partial class UnpackTab : UserControl, IDisposable
                             foreach (var info in newArchives)
                             {
                                 if (FindEntry(info.FilePath) != null)
+                                {
                                     continue;
+                                }
 
                                 _archives.Add(new UnpackArchiveEntry
                                 {
@@ -201,7 +209,10 @@ public sealed partial class UnpackTab : UserControl, IDisposable
     private UnpackArchiveEntry FindOrAddEntry(RecursiveUnpacker.ArchiveInfo info, string rootDir)
     {
         var existing = FindEntry(info.FilePath);
-        if (existing != null) return existing;
+        if (existing != null)
+        {
+            return existing;
+        }
 
         var entry = new UnpackArchiveEntry
         {

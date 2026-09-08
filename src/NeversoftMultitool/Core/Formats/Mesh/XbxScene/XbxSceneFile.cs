@@ -24,7 +24,11 @@ public static class XbxSceneFile
     /// </summary>
     public static bool IsXbxScene(byte[] data)
     {
-        if (data.Length < 12) return false;
+        if (data.Length < 12)
+        {
+            return false;
+        }
+
         var v0 = BitConverter.ToUInt32(data, 0);
         var v1 = BitConverter.ToUInt32(data, 4);
         var v2 = BitConverter.ToUInt32(data, 8);
@@ -47,20 +51,26 @@ public static class XbxSceneFile
         var vertVersion = r.ReadUInt32();
 
         if (matVersion != 1 || meshVersion != 1 || vertVersion != 1)
+        {
             throw new InvalidDataException(
                 $"Unexpected Xbox scene version ({matVersion},{meshVersion},{vertVersion}), expected (1,1,1)");
+        }
 
         // Materials (per material.cpp LoadMaterialsFromMemory)
         var numMaterials = r.ReadInt32();
         var materials = new XbxMaterial[numMaterials];
         for (var i = 0; i < numMaterials; i++)
+        {
             materials[i] = XbxSceneMaterialReader.ReadMaterial(r);
+        }
 
         // CScene: sector_count then sectors
         var numSectors = r.ReadInt32();
         var sectors = new XbxSector[numSectors];
         for (var i = 0; i < numSectors; i++)
+        {
             sectors[i] = ReadSector(r, materials);
+        }
 
         // Hierarchy links (present in MDL files with multi-part objects)
         var links = ReadLinks(r);
@@ -96,7 +106,9 @@ public static class XbxSceneFile
         // Per-mesh: ReadSMesh + ReadSMeshLOD with per-mesh vertex buffers
         var meshes = new XbxMesh[numMeshes];
         for (var m = 0; m < numMeshes; m++)
+        {
             meshes[m] = ReadMesh(r, flags, materials);
+        }
 
         return new XbxSector
         {
@@ -196,7 +208,9 @@ public static class XbxSceneFile
         for (var vb = 0; vb < vertexBufCount; vb++)
         {
             if (vb > 0)
+            {
                 r.ReadByte(); // pad byte between buffers
+            }
 
             var blockBytes = r.ReadInt32();
             var bufStart = r.BaseStream.Position;
@@ -306,11 +320,22 @@ public static class XbxSceneFile
     {
         // 11-bit X, 11-bit Y, 10-bit Z (signed)
         var ix = (int)(packed & 0x7FF);
-        if ((packed & 0x400) != 0) ix -= 0x800;
+        if ((packed & 0x400) != 0)
+        {
+            ix -= 0x800;
+        }
+
         var iy = (int)((packed >> 11) & 0x7FF);
-        if ((packed & (0x400 << 11)) != 0) iy -= 0x800;
+        if ((packed & (0x400 << 11)) != 0)
+        {
+            iy -= 0x800;
+        }
+
         var iz = (int)((packed >> 22) & 0x3FF);
-        if ((packed & (0x200 << 22)) != 0) iz -= 0x400;
+        if ((packed & (0x200 << 22)) != 0)
+        {
+            iz -= 0x400;
+        }
 
         var nx = ix / 1023f;
         var ny = iy / 1023f;
@@ -345,7 +370,10 @@ public static class XbxSceneFile
         r.BaseStream.Position += 3; // unknown 3 bytes
         var hasVcWibble = r.ReadByte();
         if (hasVcWibble != 0)
+        {
             r.BaseStream.Position += vertexCount;
+        }
+
         r.ReadInt32(); // num_index_sets
         var pixelShader = r.ReadUInt32();
         if (pixelShader == 1)
@@ -365,13 +393,20 @@ public static class XbxSceneFile
     private static XbxLink[] ReadLinks(BinaryReader r)
     {
         if (r.BaseStream.Position >= r.BaseStream.Length)
+        {
             return [];
+        }
 
         var numLinks = r.ReadInt32();
         if (numLinks < 0)
+        {
             throw new InvalidDataException($"Xbox scene link count {numLinks} is invalid");
+        }
+
         if (numLinks == 0)
+        {
             return [];
+        }
 
         var links = new XbxLink[numLinks];
         for (var i = 0; i < numLinks; i++)
@@ -408,7 +443,9 @@ public static class XbxSceneFile
         foreach (var mat in materials)
         {
             if (mat.Checksum == materialChecksum)
+            {
                 return mat.NumPasses;
+            }
         }
 
         return 1; // fallback
@@ -418,7 +455,10 @@ public static class XbxSceneFile
     {
         var arr = new ushort[count];
         for (var i = 0; i < count; i++)
+        {
             arr[i] = r.ReadUInt16();
+        }
+
         return arr;
     }
 }

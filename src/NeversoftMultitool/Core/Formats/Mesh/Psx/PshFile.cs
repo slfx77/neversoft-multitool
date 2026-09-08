@@ -15,7 +15,9 @@ public sealed class PshFile
         Bones = bones;
         _namesByIndex = [];
         foreach (var bone in bones)
+        {
             _namesByIndex.TryAdd(bone.Index, bone.Name);
+        }
     }
 
     public required IReadOnlyList<PshBone> Bones { get; init; }
@@ -34,7 +36,9 @@ public sealed class PshFile
     public static PshFile? Parse(string filePath)
     {
         if (!File.Exists(filePath))
+        {
             return null;
+        }
 
         return ParseLines(File.ReadAllLines(filePath));
     }
@@ -48,7 +52,10 @@ public sealed class PshFile
         using var reader = new StreamReader(stream);
         var lines = new List<string>();
         while (reader.ReadLine() is { } line)
+        {
             lines.Add(line);
+        }
+
         return ParseLines([.. lines]);
     }
 
@@ -60,18 +67,24 @@ public sealed class PshFile
         {
             var line = lines[i].TrimStart();
             if (!line.StartsWith("#define ", StringComparison.Ordinal))
+            {
                 continue;
+            }
 
             // Find PART_ prefix: #define HAWK2PART_HAWK_PELVIS  0
             var partIdx = line.IndexOf("PART_", StringComparison.Ordinal);
             if (partIdx < 0)
+            {
                 continue;
+            }
 
             // Extract bone name (everything after PART_ until whitespace)
             var afterPart = line[(partIdx + 5)..];
             var endIdx = afterPart.IndexOfAny([' ', '\t']);
             if (endIdx <= 0)
+            {
                 continue;
+            }
 
             // The runtime engine matches bone names with a case-sensitive
             // strcmp (CalculateAnimOrder, decomp byte-PERFECT) — but on the
@@ -85,7 +98,9 @@ public sealed class PshFile
             // Extract index number (after the name, skip whitespace)
             var indexStr = afterPart[endIdx..].Trim();
             if (!int.TryParse(indexStr, out var index) || index < 0)
+            {
                 continue;
+            }
 
             // Check next line for parent comment: "//   parent: hawk_pelvis"
             var parentName = i + 1 < lines.Length
@@ -128,7 +143,9 @@ public sealed class PshFile
         const string prefix = "//   parent: ";
         var trimmed = line.TrimStart();
         if (!trimmed.StartsWith(prefix, StringComparison.Ordinal))
+        {
             return null;
+        }
 
         var candidate = trimmed[prefix.Length..].Trim();
         return candidate.Equals("Scene Root", StringComparison.OrdinalIgnoreCase)

@@ -40,7 +40,9 @@ internal static class PspLevelCompositionManifest
     internal static bool IsProject8WorldzoneScenePath(string levelScenePath)
     {
         if (string.IsNullOrWhiteSpace(levelScenePath))
+        {
             return false;
+        }
 
         try
         {
@@ -68,7 +70,9 @@ internal static class PspLevelCompositionManifest
         cancellationToken.ThrowIfCancellationRequested();
         resolved = null;
         if (string.IsNullOrWhiteSpace(levelScenePath) || !File.Exists(levelScenePath))
+        {
             return false;
+        }
 
         string fullLevelPath;
         try
@@ -82,13 +86,17 @@ internal static class PspLevelCompositionManifest
         }
 
         if (!TryLocateBuild(fullLevelPath, out var game, out var datapRoot, out var assetRoot))
+        {
             return false;
+        }
 
         var manifestPath = game == Game.Thug2Remix
             ? FindUniqueRelativeFile(datapRoot, ["scripts", "game"], "levels.qb")
             : FindUniqueRelativeFile(datapRoot, ["pak", "qb.pak", "scripts", "game"], "levels.qb.psp");
         if (manifestPath == null)
+        {
             return false;
+        }
 
         QbFile qb;
         try
@@ -97,7 +105,10 @@ internal static class PspLevelCompositionManifest
             var bytes = File.ReadAllBytes(manifestPath);
             cancellationToken.ThrowIfCancellationRequested();
             if (!HasExactManifestEnvelope(bytes, game))
+            {
                 return false;
+            }
+
             qb = game == Game.Thug2Remix
                 ? QbFile.ParseLegacyFastBranches(bytes, Path.GetFileName(manifestPath))
                 : QbFile.Parse(bytes, Path.GetFileName(manifestPath));
@@ -111,11 +122,16 @@ internal static class PspLevelCompositionManifest
         }
 
         if (!TryParse(qb, game, out var entries, cancellationToken))
+        {
             return false;
+        }
 
         var fileName = Path.GetFileName(fullLevelPath);
         if (!fileName.EndsWith(PspLevelFile.Suffix, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
+
         var fileStem = fileName[..^PspLevelFile.Suffix.Length];
         var ownerName = Path.GetFileName(Path.GetDirectoryName(fullLevelPath));
 
@@ -127,7 +143,9 @@ internal static class PspLevelCompositionManifest
             .Take(2)
             .ToArray();
         if (matches.Length != 1)
+        {
             return false;
+        }
 
         var selected = matches[0];
         if (selected.LoadScriptChecksum == null
@@ -140,12 +158,16 @@ internal static class PspLevelCompositionManifest
         // the authored flag prevents unrelated non-streaming test scenes from
         // acquiring world-zone semantics merely because a directory moved.
         if (game == Game.Project8 && selected.IsStreamingLevel != true)
+        {
             return false;
+        }
 
         var isNetwork = fileStem.EndsWith("_net", StringComparison.OrdinalIgnoreCase);
         var expectedMain = FindUniqueScene(assetRoot, selected.LevelName!, isNetwork);
         if (expectedMain == null || !PathsEqual(expectedMain, fullLevelPath))
+        {
             return false;
+        }
 
         var skyRoot = game == Game.Thug2Remix
             ? assetRoot
@@ -154,13 +176,17 @@ internal static class PspLevelCompositionManifest
             ? null
             : FindUniqueScene(skyRoot, selected.SkyName, false);
         if (selected.SkyName != null && skyPath == null)
+        {
             return false;
+        }
 
         var shellPath = selected.OuterShellName == null
             ? null
             : FindUniqueScene(assetRoot, selected.OuterShellName, false);
         if (selected.OuterShellName != null && shellPath == null)
+        {
             return false;
+        }
 
         resolved = new Resolved(
             game,
@@ -200,12 +226,17 @@ internal static class PspLevelCompositionManifest
         for (var index = 0; index < tokens.Count; index++)
         {
             if ((index & 0xFFF) == 0)
+            {
                 cancellationToken.ThrowIfCancellationRequested();
+            }
 
             if (tokens[index].Type == QbTokenType.KeywordScript)
             {
                 if (!TryFindEndScript(tokens, index, out var scriptEnd))
+                {
                     return false;
+                }
+
                 index = scriptEnd;
                 continue;
             }
@@ -226,15 +257,23 @@ internal static class PspLevelCompositionManifest
             }
 
             if (!TryFindContainerEnd(tokens, index + 2, out var containerEnd))
+            {
                 return false;
+            }
+
             if (tokens[index + 2].Type == QbTokenType.StartStruct)
             {
                 var result = TryReadEntry(qb, game, tokens[index].NameChecksum,
                     index + 2, containerEnd, out var entry);
                 if (result == EntryReadResult.Malformed)
+                {
                     return false;
+                }
+
                 if (result == EntryReadResult.Valid)
+                {
                     parsed.Add(entry!);
+                }
             }
 
             index = containerEnd;
@@ -268,7 +307,10 @@ internal static class PspLevelCompositionManifest
             if (token.Type == QbTokenType.KeywordScript)
             {
                 if (!TryFindEndScript(qb.Tokens, index, out var scriptEnd) || scriptEnd >= end)
+                {
                     return EntryReadResult.Malformed;
+                }
+
                 index = scriptEnd;
                 continue;
             }
@@ -284,12 +326,17 @@ internal static class PspLevelCompositionManifest
             if (token.Type is QbTokenType.EndStruct or QbTokenType.EndArray)
             {
                 if (stack.Count == 0 || stack.Pop() != token.Type)
+                {
                     return EntryReadResult.Malformed;
+                }
+
                 continue;
             }
 
             if (stack.Count != 1 || token.Type != QbTokenType.Name)
+            {
                 continue;
+            }
 
             var target = token.NameChecksum switch
             {
@@ -302,32 +349,49 @@ internal static class PspLevelCompositionManifest
                 _ => 0
             };
             if (target == 0 || index + 2 >= end || qb.Tokens[index + 1].Type != QbTokenType.Equals)
+            {
                 continue;
+            }
 
             var value = qb.Tokens[index + 2];
             switch (target)
             {
                 case 1:
                     if (structureChecksum != null || value.Type is not (QbTokenType.Name or QbTokenType.Enum))
+                    {
                         return EntryReadResult.Malformed;
+                    }
+
                     structureChecksum = value.NameChecksum;
                     break;
                 case 2:
                     if (loadScriptChecksum != null || value.Type is not (QbTokenType.Name or QbTokenType.Enum))
+                    {
                         return EntryReadResult.Malformed;
+                    }
+
                     loadScriptChecksum = value.NameChecksum;
                     break;
                 case 3:
                     if (level != null || !TryReadAssetName(qb, value, out level))
+                    {
                         return EntryReadResult.Malformed;
+                    }
+
                     break;
                 case 4:
                     if (sky != null || !TryReadAssetName(qb, value, out sky))
+                    {
                         return EntryReadResult.Malformed;
+                    }
+
                     break;
                 case 5:
                     if (shell != null || !TryReadAssetName(qb, value, out shell))
+                    {
                         return EntryReadResult.Malformed;
+                    }
+
                     break;
                 case 6:
                     if (isStreamingLevel != null || value.Type != QbTokenType.Integer
@@ -342,9 +406,14 @@ internal static class PspLevelCompositionManifest
         }
 
         if (structureChecksum == null)
+        {
             return EntryReadResult.NotLevelDefinition;
+        }
+
         if (structureChecksum != assignmentChecksum)
+        {
             return EntryReadResult.Malformed;
+        }
 
         var structureName = DisplayChecksumName(qb, structureChecksum.Value);
         var loadScriptName = loadScriptChecksum.HasValue
@@ -356,7 +425,9 @@ internal static class PspLevelCompositionManifest
                                   && sky != null
                                   && shell != null;
         if (level == null && !isEditorAlternative)
+        {
             return EntryReadResult.NotLevelDefinition;
+        }
 
         entry = new Entry(
             structureChecksum.Value,
@@ -466,7 +537,9 @@ internal static class PspLevelCompositionManifest
             for (var candidate = index + 5; candidate < lineEnd; candidate++)
             {
                 if (tokens[candidate].Type == QbTokenType.Name)
+                {
                     flags.Add(tokens[candidate].NameChecksum);
+                }
             }
 
             result.Add(new LoadSceneCall(index, tokens[index + 4].NameChecksum, flags));
@@ -496,14 +569,19 @@ internal static class PspLevelCompositionManifest
         for (var index = start; index < skyCall; index++)
         {
             if (tokens[index].Type != QbTokenType.Name || tokens[index].NameChecksum != IsPspKey)
+            {
                 continue;
+            }
 
             var limit = Math.Min(skyCall, index + 16);
             var sawOr = false;
             for (var candidate = index + 1; candidate + 3 < limit; candidate++)
             {
                 if (tokens[candidate].Type == QbTokenType.Or)
+                {
                     sawOr = true;
+                }
+
                 if (sawOr
                     && tokens[candidate].Type == QbTokenType.Arg
                     && tokens[candidate + 1].Type == QbTokenType.Name
@@ -529,7 +607,9 @@ internal static class PspLevelCompositionManifest
         for (var index = start; index < end; index++)
         {
             if (tokens[index].Type == QbTokenType.Name && tokens[index].NameChecksum == checksum)
+            {
                 return true;
+            }
         }
 
         return false;
@@ -544,7 +624,10 @@ internal static class PspLevelCompositionManifest
         start = item.StartTokenIndex;
         end = -1;
         if (start < 0 || start >= tokens.Count || tokens[start].Type != QbTokenType.KeywordScript)
+        {
             return false;
+        }
+
         return TryFindEndScript(tokens, start, out end);
     }
 
@@ -557,7 +640,10 @@ internal static class PspLevelCompositionManifest
         for (var index = start + 1; index < tokens.Count; index++)
         {
             if (tokens[index].Type == QbTokenType.KeywordScript)
+            {
                 return false;
+            }
+
             if (tokens[index].Type == QbTokenType.KeywordEndScript)
             {
                 end = index;
@@ -565,7 +651,9 @@ internal static class PspLevelCompositionManifest
             }
 
             if (tokens[index].Type == QbTokenType.EndOfFile)
+            {
                 return false;
+            }
         }
 
         return false;
@@ -593,7 +681,10 @@ internal static class PspLevelCompositionManifest
             if (type == QbTokenType.KeywordScript)
             {
                 if (!TryFindEndScript(tokens, index, out var scriptEnd))
+                {
                     return false;
+                }
+
                 index = scriptEnd;
                 continue;
             }
@@ -607,7 +698,10 @@ internal static class PspLevelCompositionManifest
             else if (type is QbTokenType.EndStruct or QbTokenType.EndArray)
             {
                 if (stack.Count == 0 || stack.Pop() != type)
+                {
                     return false;
+                }
+
                 if (stack.Count == 0)
                 {
                     end = index;
@@ -651,7 +745,10 @@ internal static class PspLevelCompositionManifest
     private static bool IsIdentifier(string value)
     {
         if (string.IsNullOrEmpty(value) || value.Length > 128)
+        {
             return false;
+        }
+
         return value.All(static character => char.IsAsciiLetterOrDigit(character) || character == '_');
     }
 
@@ -664,10 +761,15 @@ internal static class PspLevelCompositionManifest
     private static bool HasExactManifestEnvelope(byte[] bytes, Game game)
     {
         if (game == Game.Thug2Remix)
+        {
             return bytes.Length > 0 && bytes[^1] == (byte)QbTokenType.EndOfFile;
+        }
 
         if (!QbSectionParser.IsSectionedQb(bytes) || bytes.Length < 28)
+        {
             return false;
+        }
+
         var little = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4));
         var big = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(4));
         return little == bytes.Length || big == bytes.Length;
@@ -685,13 +787,18 @@ internal static class PspLevelCompositionManifest
         var ownerDirectory = Path.GetDirectoryName(fullLevelPath);
         var parent = ownerDirectory == null ? null : Path.GetDirectoryName(ownerDirectory);
         if (ownerDirectory == null || parent == null)
+        {
             return false;
+        }
 
         if (Path.GetFileName(parent).Equals("levels", StringComparison.OrdinalIgnoreCase))
         {
             var datap = Path.GetDirectoryName(parent);
             if (datap == null || !Path.GetFileName(datap).Equals("datap", StringComparison.OrdinalIgnoreCase))
+            {
                 return false;
+            }
+
             game = Game.Thug2Remix;
             datapRoot = datap;
             assetRoot = parent;
@@ -699,7 +806,10 @@ internal static class PspLevelCompositionManifest
         }
 
         if (!Path.GetFileName(parent).Equals("worldzones", StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
+
         var worlds = Path.GetDirectoryName(parent);
         var p8Datap = worlds == null ? null : Path.GetDirectoryName(worlds);
         if (worlds == null || p8Datap == null
@@ -725,7 +835,10 @@ internal static class PspLevelCompositionManifest
         {
             var child = FindUniqueChildDirectory(current, directory);
             if (child == null)
+            {
                 return null;
+            }
+
             current = child;
         }
 
@@ -744,7 +857,10 @@ internal static class PspLevelCompositionManifest
     private static string? FindUniqueChildDirectory(string directory, string childName)
     {
         if (!Directory.Exists(directory))
+        {
             return null;
+        }
+
         try
         {
             var matches = Directory.EnumerateDirectories(directory)
@@ -762,7 +878,10 @@ internal static class PspLevelCompositionManifest
     private static string? FindUniqueChildFile(string directory, string fileName)
     {
         if (!Directory.Exists(directory))
+        {
             return null;
+        }
+
         try
         {
             var matches = Directory.EnumerateFiles(directory)

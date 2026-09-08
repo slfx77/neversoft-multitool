@@ -32,7 +32,10 @@ public static class GbcBitmapsCommand
         {
             using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (source.Length is < 32768 or > GbcCartridgeHeader.MaximumRomBytes)
+            {
                 throw new InvalidDataException("GBC cartridge exceeds its 8 MiB bound");
+            }
+
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
             var header = GbcCartridgeHeader.Read(rom);
@@ -63,12 +66,18 @@ public static class GbcBitmapsCommand
                         var blocks = map.MapBytes / 2;
                         var maximumBlock = 0;
                         for (var block = 0; block < blocks; block++)
+                        {
                             maximumBlock = Math.Max(maximumBlock,
                                 rom[sourceOffset + block] | (rom[sourceOffset + blocks + block] << 8));
+                        }
+
                         var prefixOffset = map.MetatileBank * 16384 + map.MetatileAddress - 0x4000;
                         var prefixBytes = checked((maximumBlock + 1) * 8);
                         if (map.MetatileAddress < 0x4000 || prefixBytes > 0x8000 - map.MetatileAddress)
+                        {
                             throw new InvalidDataException("THPS1 metatile prefix exceeds its selected source bank");
+                        }
+
                         var prefix = rom.AsSpan(prefixOffset, prefixBytes).ToArray();
                         metatilePrefixes.Add(new MetatilePrefix(sourceIndex, prefixOffset, prefixBytes, Hash(prefix)));
                         // Exact dictionary prefix through the highest referenced record;
@@ -153,6 +162,7 @@ public static class GbcBitmapsCommand
             }
 
             if (catalog.Thps3 is { } thps3)
+            {
                 foreach (var bitmap in thps3.Bitmaps)
                 {
                     var sourceIndex = bitmap.Index;
@@ -166,6 +176,7 @@ public static class GbcBitmapsCommand
                         Add($"{stem}/stream_{slot}.decoded.bin", () => thps3.ReadDecodedStream(sourceIndex, slot));
                     }
                 }
+            }
 
             if (catalog.Thps3HighColor is { } thps3HighColor)
             {
@@ -228,7 +239,11 @@ public static class GbcBitmapsCommand
                 token.ThrowIfCancellationRequested();
                 var bytes = output.Content();
                 total += bytes.Length;
-                if (total > 16 * 1024 * 1024) throw new InvalidDataException("GBC bitmap export exceeds 16 MiB");
+                if (total > 16 * 1024 * 1024)
+                {
+                    throw new InvalidDataException("GBC bitmap export exceeds 16 MiB");
+                }
+
                 materialized.Add((output.Path, bytes));
             }
 
@@ -239,8 +254,11 @@ public static class GbcBitmapsCommand
             }
 
             foreach (var output in materialized)
+            {
                 SourceSafeOutputFile.WriteTransactionally(output.Path, sources,
                     temporary => File.WriteAllBytes(temporary, output.Bytes), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{rasters.Count}[/] GBC bitmap records to [green]{Markup.Escape(root)}[/]");
             return 0;
@@ -248,11 +266,24 @@ public static class GbcBitmapsCommand
             void Add(string relative, Func<byte[]> content)
             {
                 var path = ArchiveExtractionPath.GetContainedPath(root, relative, "GBC bitmaps");
-                if (!destinations.Add(path)) throw new InvalidDataException("Duplicate GBC bitmap output");
-                if (Directory.Exists(path)) throw new InvalidDataException("GBC bitmap destination is a directory");
+                if (!destinations.Add(path))
+                {
+                    throw new InvalidDataException("Duplicate GBC bitmap output");
+                }
+
+                if (Directory.Exists(path))
+                {
+                    throw new InvalidDataException("GBC bitmap destination is a directory");
+                }
+
                 for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+                {
                     if (File.Exists(parent))
+                    {
                         throw new InvalidDataException("GBC bitmap destination parent is a file");
+                    }
+                }
+
                 sources.RejectAliases(path);
                 planned.Add((path, content));
             }
@@ -274,7 +305,10 @@ public static class GbcBitmapsCommand
             token.ThrowIfCancellationRequested();
             total += new FileInfo(path).Length;
             if (++count > 4096 || total > 128 * 1024 * 1024)
+            {
                 throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+            }
+
             yield return path;
         }
     }

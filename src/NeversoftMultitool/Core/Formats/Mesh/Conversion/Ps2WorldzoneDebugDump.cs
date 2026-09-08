@@ -32,7 +32,9 @@ internal static class Ps2WorldzoneDebugDump
     public static string Summarize(Ps2GeomDebugCollector collector)
     {
         if (collector.LeafRejections.Count == 0)
+        {
             return $"{collector.Materials.Count} leaves emitted, 0 rejections";
+        }
 
         var reasons = collector.LeafRejections
             .GroupBy(static rejection => $"{rejection.Stage}/{rejection.Reason}")

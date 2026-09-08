@@ -94,7 +94,9 @@ public static class GbaLaterLevelArt
         var levels = new List<LaterLevel>();
         var table = LocateTable(rom, out var count);
         if (table < 0)
+        {
             return levels;
+        }
 
         // The offset of the art pointer inside the parent level record is constant
         // per cartridge but differs between them, so it is measured once from the
@@ -102,26 +104,39 @@ public static class GbaLaterLevelArt
         // the candidate) and then applied to the whole table.
         var pointerDelta = MeasurePointerDelta(rom, table, count);
         if (pointerDelta < 0)
+        {
             return levels;
+        }
 
         var gridFlag = MeasureGridFlag(rom, table, count);
         if (gridFlag == int.MinValue)
+        {
             return levels;
+        }
 
         for (var i = 0; i < count; i++)
         {
             var art = table + i * ArtRecordStride;
             var site = FindPointerSite(rom, RomBase + (uint)art);
             if (site < 0 || site - pointerDelta < 0)
+            {
                 continue;
+            }
+
             var record = site - pointerDelta;
             var (w, h) = ReadPixelSize(rom, record);
             var mapW = MapCells(w);
             var mapH = MapCells(h);
             if (mapW <= 0 || mapH <= 0)
+            {
                 continue;
+            }
+
             if ((long)mapW * CellPixels > MaxImageDimension || (long)mapH * CellPixels > MaxImageDimension)
+            {
                 continue;
+            }
+
             levels.Add(new LaterLevel(i, art, record, w, h, mapW, mapH, gridFlag));
         }
 
@@ -137,12 +152,16 @@ public static class GbaLaterLevelArt
     {
         var payloads = ReadColourPayloads(rom, level);
         if (payloads == null)
+        {
             return null;
+        }
 
         var width = level.PixelWidth;
         var height = level.PixelHeight;
         if (width is <= 0 or > MaxImageDimension || height is <= 0 or > MaxImageDimension)
+        {
             return null;
+        }
 
         var rgba = new byte[width * height * 4];
         for (var i = 0; i < width * height; i++)
@@ -158,18 +177,23 @@ public static class GbaLaterLevelArt
         foreach (var plane in payloads.Planes)
         {
             for (var y = 0; y < plane.Height; y++)
-            for (var x = 0; x < plane.Width; x++)
+            {
+                for (var x = 0; x < plane.Width; x++)
             {
                 var metatile = plane.Metatiles[y * plane.Width + x];
                 if (metatile >= payloads.MetatileCount)
-                    return null;
-                // Map entry zero is the transparent/empty cell. As with tile zero,
-                // some ROMs leave its backing table bytes populated; the index is
-                // the semantic blank, not the contents at that storage address.
-                if (metatile == 0)
-                    continue;
+                    {
+                        return null;
+                    }
+                    // Map entry zero is the transparent/empty cell. As with tile zero,
+                    // some ROMs leave its backing table bytes populated; the index is
+                    // the semantic blank, not the contents at that storage address.
+                    if (metatile == 0)
+                    {
+                        continue;
+                    }
 
-                var px = x * ColourMetatilePixels;
+                    var px = x * ColourMetatilePixels;
                 var py = y * ColourMetatilePixels;
                 for (var quad = 0; quad < 4; quad++)
                 {
@@ -178,18 +202,24 @@ public static class GbaLaterLevelArt
                         + metatile * ColourMetatileBytes + quad * 2, 2));
                     var tile = tileRef & 0x3FFF;
                     if (tile >= payloads.TileCount)
-                        return null;
-                    // Tile zero is the hardware blank. Its backing bytes are not
-                    // consistently cleared, so drawing them turns every empty cell
-                    // in an overlay plane into an opaque palette-coloured square.
-                    if (tile == 0)
-                        continue;
-                    BlitColourTile(
+                        {
+                            return null;
+                        }
+                        // Tile zero is the hardware blank. Its backing bytes are not
+                        // consistently cleared, so drawing them turns every empty cell
+                        // in an overlay plane into an opaque palette-coloured square.
+                        if (tile == 0)
+                        {
+                            continue;
+                        }
+
+                        BlitColourTile(
                         rom, payloads, tile, (tileRef & 0x4000) != 0, (tileRef & 0x8000) != 0,
                         px + quad % 2 * ColourTilePixels,
                         py + quad / 2 * ColourTilePixels,
                         rgba, width, height);
                 }
+            }
             }
         }
 
@@ -201,13 +231,21 @@ public static class GbaLaterLevelArt
     {
         var rec = level.LevelRecordOffset;
         if (rec < 0 || rec + 0x24 > rom.Length)
+        {
             return null;
+        }
+
         var address = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(rec + 0x20, 4));
         if (!IsRomPointer(rom, address))
+        {
             return null;
+        }
+
         var offset = (int)(address - RomBase);
         if (offset < 0 || offset + PaletteBytes > rom.Length)
+        {
             return null;
+        }
 
         var rgba = new byte[PaletteColours * 4];
         for (var i = 0; i < PaletteColours; i++)
@@ -231,10 +269,15 @@ public static class GbaLaterLevelArt
     {
         if (level.MapWidth is <= 0 or > MaxImageDimension / CellPixels
             || level.MapHeight is <= 0 or > MaxImageDimension / CellPixels)
+        {
             return null;
+        }
+
         var p = ReadOcclusionPayloads(rom, level);
         if (p == null)
+        {
             return null;
+        }
 
         var width = level.MapWidth * CellPixels;
         var height = level.MapHeight * CellPixels;
@@ -252,7 +295,9 @@ public static class GbaLaterLevelArt
             var originX = cell % level.MapWidth * CellPixels;
             var originY = cell / level.MapWidth * CellPixels;
             for (var k = start; k < end; k++)
+            {
                 DrawObject(p, k, originX, originY, rgba, width, height);
+            }
         }
 
         return new GbaLevelImages.GbaLevelRender(width, height, rgba);
@@ -271,23 +316,31 @@ public static class GbaLaterLevelArt
     {
         var rec = level.LevelRecordOffset;
         if (rec < 0 || rec + 0x24 > rom.Length)
+        {
             return null;
+        }
 
         var tilesWide = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(rec, 2));
         var tilesHigh = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(rec + 2, 2));
         if (tilesWide * ColourTilePixels != level.PixelWidth
             || tilesHigh * ColourTilePixels != level.PixelHeight)
+        {
             return null;
+        }
 
         var tileCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(rec + 0x04, 2));
         var fourBppCount = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(rec + 0x06, 2));
         if (tileCount == 0 || fourBppCount > tileCount)
+        {
             return null;
+        }
 
         var tilePool = PointerToOffset(rom, rec + 0x08);
         var metatileTable = PointerToOffset(rom, rec + 0x0C);
         if (tilePool < 0 || metatileTable < 0)
+        {
             return null;
+        }
 
         var planes = new List<ColourPlane>(MaxColourPlanes);
         var maxMetatile = -1;
@@ -295,10 +348,15 @@ public static class GbaLaterLevelArt
         {
             var planeOffset = PointerToOffset(rom, rec + 0x10 + i * 4);
             if (planeOffset < 0)
+            {
                 continue;
+            }
+
             var plane = ReadColourPlane(rom, planeOffset);
             if (plane == null)
+            {
                 return null;
+            }
 
             // Plane zero covers the image exactly in 16-pixel metatiles. Overlay
             // maps can carry one guard row/column, which is clipped by the blitter.
@@ -307,7 +365,9 @@ public static class GbaLaterLevelArt
             if (planes.Count == 0)
             {
                 if (plane.Value.Width != expectedW || plane.Value.Height != expectedH)
+                {
                     return null;
+                }
             }
             else if (plane.Value.Width is < 1 || plane.Value.Width > expectedW + 1
                                               || plane.Value.Height is < 1 || plane.Value.Height > expectedH + 1)
@@ -316,15 +376,23 @@ public static class GbaLaterLevelArt
             }
 
             foreach (var metatile in plane.Value.Metatiles)
+            {
                 maxMetatile = Math.Max(maxMetatile, metatile);
+            }
+
             planes.Add(plane.Value);
         }
 
         if (planes.Count == 0 || maxMetatile < 0)
+        {
             return null;
+        }
+
         var metatileCount = maxMetatile + 1;
         if (metatileTable + (long)metatileCount * ColourMetatileBytes > rom.Length)
+        {
             return null;
+        }
 
         // The tile pool concatenates 4bpp pixels, 8bpp pixels, one u16 remap id
         // per 4bpp tile, aligns to a word, then stores 16-byte remap palettes.
@@ -332,29 +400,40 @@ public static class GbaLaterLevelArt
         var paletteIdsOffset = eightBppOffset + (long)(tileCount - fourBppCount) * EightBppTileBytes;
         var paletteRemapsOffset = (paletteIdsOffset + fourBppCount * 2L + 3) & ~3L;
         if (paletteIdsOffset < 0 || paletteRemapsOffset > rom.Length)
+        {
             return null;
+        }
 
         var maxRemap = -1;
         for (var tile = 0; tile < fourBppCount; tile++)
         {
             var idOffset = paletteIdsOffset + tile * 2L;
             if (idOffset + 2 > rom.Length)
+            {
                 return null;
+            }
+
             var id = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice((int)idOffset, 2));
             maxRemap = Math.Max(maxRemap, id);
         }
 
         if (maxRemap >= 0 && paletteRemapsOffset + (long)(maxRemap + 1) * 16 > rom.Length)
+        {
             return null;
+        }
 
         // A used metatile must resolve entirely within the declared tile pool.
         for (var metatile = 0; metatile < metatileCount; metatile++)
-        for (var quad = 0; quad < 4; quad++)
+        {
+            for (var quad = 0; quad < 4; quad++)
         {
             var tileRef = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(
                 metatileTable + metatile * ColourMetatileBytes + quad * 2, 2));
             if ((tileRef & 0x3FFF) >= tileCount)
-                return null;
+                {
+                    return null;
+                }
+            }
         }
 
         var palette = TryGetPalette(rom, level);
@@ -368,18 +447,26 @@ public static class GbaLaterLevelArt
     private static ColourPlane? ReadColourPlane(ReadOnlySpan<byte> rom, int offset)
     {
         if (offset < 0 || offset + 4 > rom.Length)
+        {
             return null;
+        }
+
         var width = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset, 2));
         var height = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(offset + 2, 2));
         if (width == 0 || height == 0
                        || width > MaxImageDimension / ColourMetatilePixels + 1
                        || height > MaxImageDimension / ColourMetatilePixels + 1)
+        {
             return null;
+        }
 
         var rowTableBytes = (long)height * 4;
         var streamBaseLong = (long)offset + 4 + rowTableBytes;
         if (streamBaseLong > rom.Length)
+        {
             return null;
+        }
+
         var metatiles = new ushort[width * height];
 
         for (var y = 0; y < height; y++)
@@ -387,13 +474,19 @@ public static class GbaLaterLevelArt
             var rowWords = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset + 4 + y * 4, 4));
             var cursorLong = streamBaseLong + rowWords * 2L;
             if (cursorLong < streamBaseLong || cursorLong + 2 > rom.Length)
+            {
                 return null;
+            }
+
             var cursor = (int)cursorLong;
             var x = 0;
             while (x < width)
             {
                 if (cursor + 2 > rom.Length)
+                {
                     return null;
+                }
+
                 var command = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(cursor, 2));
                 cursor += 2;
                 var kind = command >> 14;
@@ -405,11 +498,17 @@ public static class GbaLaterLevelArt
 
                 var count = command & 0x3FFF;
                 if (count == 0 || count > width - x)
+                {
                     return null;
+                }
+
                 if (kind == 2)
                 {
                     if (cursor + 2 > rom.Length)
+                    {
                         return null;
+                    }
+
                     var value = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(cursor, 2));
                     cursor += 2;
                     metatiles.AsSpan(y * width + x, count).Fill(value);
@@ -419,10 +518,16 @@ public static class GbaLaterLevelArt
 
                 var literalBytes = count * 2;
                 if (cursor + literalBytes > rom.Length)
+                {
                     return null;
+                }
+
                 for (var i = 0; i < count; i++)
+                {
                     metatiles[y * width + x + i] = BinaryPrimitives.ReadUInt16LittleEndian(
                         rom.Slice(cursor + i * 2, 2));
+                }
+
                 cursor += literalBytes;
                 x += count;
             }
@@ -460,13 +565,19 @@ public static class GbaLaterLevelArt
         {
             var destY = py + y;
             if (destY < 0 || destY >= height)
+            {
                 continue;
+            }
+
             var sourceY = flipY ? ColourTilePixels - 1 - y : y;
             for (var x = 0; x < ColourTilePixels; x++)
             {
                 var destX = px + x;
                 if (destX < 0 || destX >= width)
+                {
                     continue;
+                }
+
                 var sourceX = flipX ? ColourTilePixels - 1 - x : x;
                 int paletteIndex;
                 if (isFourBpp)
@@ -488,7 +599,10 @@ public static class GbaLaterLevelArt
                 }
 
                 if (paletteIndex == 0)
+                {
                     continue;
+                }
+
                 var dest = (destY * width + destX) * 4;
                 rgba[dest] = payloads.Palette[paletteIndex * 4];
                 rgba[dest + 1] = payloads.Palette[paletteIndex * 4 + 1];
@@ -501,7 +615,10 @@ public static class GbaLaterLevelArt
     private static int PointerToOffset(ReadOnlySpan<byte> rom, int pointerOffset)
     {
         if (pointerOffset < 0 || pointerOffset + 4 > rom.Length)
+        {
             return -1;
+        }
+
         var address = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(pointerOffset, 4));
         return IsRomPointer(rom, address) ? (int)(address - RomBase) : -1;
     }
@@ -525,7 +642,10 @@ public static class GbaLaterLevelArt
         for (var index = objectCount - 1; index >= 0; index--)
         {
             if (objects[index * ObjectRecordBytes + 5] != 0)
+            {
                 end = index + 1;
+            }
+
             ends[index] = end;
         }
 
@@ -533,8 +653,16 @@ public static class GbaLaterLevelArt
         for (var cell = 0; cell < map.Length / 2; cell++)
         {
             var start = BinaryPrimitives.ReadInt16LittleEndian(map.Slice(cell * 2, 2));
-            if (start < 0) continue;
-            if (start >= objectCount || ends[start] == 0) return null;
+            if (start < 0)
+            {
+                continue;
+            }
+
+            if (start >= objectCount || ends[start] == 0)
+            {
+                return null;
+            }
+
             runs.Add((cell, start, ends[start]));
         }
 
@@ -548,7 +676,9 @@ public static class GbaLaterLevelArt
         var gridW = (rec[2] - rec[0]) / MetatilePixels;
         var gridH = (rec[3] - rec[1]) / MetatilePixels;
         if (gridW <= 0 || gridH <= 0)
+        {
             return;
+        }
 
         // The record states its grid as a u16 BYTE offset into the grid pool.
         var baseCell = BinaryPrimitives.ReadUInt16LittleEndian(rec[8..10]) / 2;
@@ -556,25 +686,35 @@ public static class GbaLaterLevelArt
         var elementCount = p.Elements.Length / ElementBytes;
 
         for (var gy = 0; gy < gridH; gy++)
-        for (var gx = 0; gx < gridW; gx++)
+        {
+            for (var gx = 0; gx < gridW; gx++)
         {
             var index = baseCell + gy * rec[4] + gx;
             if (index < 0 || index * 2 + 2 > p.Grids.Length)
-                continue;
-            var metatile = BinaryPrimitives.ReadUInt16LittleEndian(p.Grids.AsSpan(index * 2, 2));
-            if (metatile >= metatileCount)
-                continue;
+                {
+                    continue;
+                }
 
-            for (var quad = 0; quad < 4; quad++)
+                var metatile = BinaryPrimitives.ReadUInt16LittleEndian(p.Grids.AsSpan(index * 2, 2));
+            if (metatile >= metatileCount)
+                {
+                    continue;
+                }
+
+                for (var quad = 0; quad < 4; quad++)
             {
                 var element = BinaryPrimitives.ReadUInt16LittleEndian(
                     p.Metatiles.AsSpan(metatile * MetatileBytes + quad * 2, 2));
                 if (element == 0 || element >= elementCount)
-                    continue;
-                var px = originX + rec[0] + gx * MetatilePixels + quad % 2 * ElementPixels;
+                    {
+                        continue;
+                    }
+
+                    var px = originX + rec[0] + gx * MetatilePixels + quad % 2 * ElementPixels;
                 var py = originY + rec[1] + gy * MetatilePixels + quad / 2 * ElementPixels;
                 BlitElement(p.Elements, element, px, py, rgba, width, height);
             }
+        }
         }
     }
 
@@ -586,17 +726,29 @@ public static class GbaLaterLevelArt
             var bits = BinaryPrimitives.ReadUInt16LittleEndian(
                 elements.AsSpan(element * ElementBytes + row * 2, 2));
             if (bits == 0)
+            {
                 continue;
+            }
+
             var y = py + row;
             if (y < 0 || y >= height)
+            {
                 continue;
+            }
+
             for (var col = 0; col < ElementPixels; col++)
             {
                 if (((bits >> col) & 1) == 0)
+                {
                     continue;
+                }
+
                 var x = px + col;
                 if (x < 0 || x >= width)
+                {
                     continue;
+                }
+
                 var o = (y * width + x) * 4;
                 rgba[o] = 0xE6;
                 rgba[o + 1] = 0xE6;
@@ -609,7 +761,9 @@ public static class GbaLaterLevelArt
     {
         var rec = level.ArtRecordOffset;
         if (rec < 0 || rec + ArtRecordStride > rom.Length)
+        {
             return null;
+        }
 
         // The elements are always compressed; every other field follows a byte of the
         // flags word. A raw field carries no length, so each is sized by whatever
@@ -619,12 +773,16 @@ public static class GbaLaterLevelArt
         // table from the grid pool's highest index.
         var elements = ReadCompressed(rom, rec + 0x10);
         if (elements == null || elements.Length % ElementBytes != 0)
+        {
             return null;
+        }
 
         var cells = level.MapWidth * level.MapHeight;
         var map = ReadField(rom, rec, 0x00, 0x18, cells * 2);
         if (map == null || map.Length != cells * 2)
+        {
             return null;
+        }
 
         byte[] objects;
         List<(int Cell, int Start, int End)>? runs;
@@ -632,41 +790,67 @@ public static class GbaLaterLevelArt
         {
             var decoded = ReadCompressed(rom, rec + 4);
             if (decoded == null || decoded.Length % ObjectRecordBytes != 0
-                                || decoded.Length > MaxOcclusionObjects * ObjectRecordBytes) return null;
+                                || decoded.Length > MaxOcclusionObjects * ObjectRecordBytes)
+            {
+                return null;
+            }
+
             objects = decoded;
             runs = ReadRuns(map, objects);
         }
         else
         {
             var offset = PointerToOffset(rom, rec + 4);
-            if (offset < 0) return null;
+            if (offset < 0)
+            {
+                return null;
+            }
             // Stop at the nearest other referenced pool: a missing terminal must
             // not wander into the grids, elements or depth-profile data.
             var limit = Math.Min(rom.Length, offset + MaxOcclusionObjects * ObjectRecordBytes);
             for (var field = 0; field < 6; field++)
             {
-                if (field == 1) continue;
+                if (field == 1)
+                {
+                    continue;
+                }
+
                 var next = PointerToOffset(rom, rec + field * 4);
-                if (next > offset && next < limit) limit = next;
+                if (next > offset && next < limit)
+                {
+                    limit = next;
+                }
             }
 
             runs = ReadRuns(map, rom.Slice(offset, limit - offset));
-            if (runs == null) return null;
+            if (runs == null)
+            {
+                return null;
+            }
+
             var count = runs.Count == 0 ? 0 : runs.Max(run => run.End);
             objects = rom.Slice(offset, count * ObjectRecordBytes).ToArray();
         }
 
-        if (runs == null) return null;
+        if (runs == null)
+        {
+            return null;
+        }
+
         var objectCount = objects.Length / ObjectRecordBytes;
 
         var grids = ReadField(rom, rec, 0x08, level.GridFlagOffset, GridPoolBytes(objects, objectCount));
         if (grids == null)
+        {
             return null;
+        }
 
         var metatileCount = HighestIndex(grids, -1) + 1;
         var metatiles = ReadField(rom, rec, 0x0C, 0x1A, metatileCount * MetatileBytes);
         if (metatiles == null || metatiles.Length < metatileCount * MetatileBytes)
+        {
             return null;
+        }
 
         return new OcclusionPayloads(objects, grids, metatiles, elements, runs);
     }
@@ -679,7 +863,9 @@ public static class GbaLaterLevelArt
         {
             int v = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(i, 2));
             if (v != ignore && v > max)
+            {
                 max = v;
+            }
         }
 
         return max;
@@ -689,7 +875,10 @@ public static class GbaLaterLevelArt
     {
         var address = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(pointerOffset, 4));
         if (!IsRomPointer(rom, address))
+        {
             return null;
+        }
+
         return GbaBiosLz77.TryDecompress(rom, (int)(address - RomBase), out var payload, out _)
             ? payload
             : null;
@@ -700,12 +889,21 @@ public static class GbaLaterLevelArt
     {
         var address = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(record + pointerOffset, 4));
         if (!IsRomPointer(rom, address))
+        {
             return null;
+        }
+
         var offset = (int)(address - RomBase);
         if (flagOffset == AlwaysCompressed || rom[record + flagOffset] != 0)
+        {
             return GbaBiosLz77.TryDecompress(rom, offset, out var payload, out _) ? payload : null;
+        }
+
         if (rawLength <= 0 || offset + rawLength > rom.Length)
+        {
             return null;
+        }
+
         return rom.Slice(offset, rawLength).ToArray();
     }
 
@@ -723,10 +921,15 @@ public static class GbaLaterLevelArt
             var w = (rec[2] - rec[0]) / MetatilePixels;
             var h = (rec[3] - rec[1]) / MetatilePixels;
             if (w <= 0 || h <= 0)
+            {
                 continue;
+            }
+
             var end = BinaryPrimitives.ReadUInt16LittleEndian(rec[8..10]) / 2 + (h - 1) * rec[4] + w;
             if (end > cells)
+            {
                 cells = end;
+            }
         }
 
         return cells * 2;
@@ -749,15 +952,26 @@ public static class GbaLaterLevelArt
             var compressed = ReadCompressed(rom, art + 0x08) != null;
             var flagged = rom[art + 0x1B] != 0;
             if (!compressed)
+            {
                 alwaysHolds = false;
+            }
+
             if (compressed != flagged)
+            {
                 flagHolds = false;
+            }
+
             if (flagged)
+            {
                 flagVaries = true;
+            }
         }
 
         if (alwaysHolds)
+        {
             return AlwaysCompressed;
+        }
+
         return flagHolds && flagVaries ? 0x1B : int.MinValue;
     }
 
@@ -790,25 +1004,42 @@ public static class GbaLaterLevelArt
         {
             var art = table + i * ArtRecordStride;
             if (rom[art + 0x18] == 0)
+            {
                 continue; // map stored raw: its cell count cannot referee a candidate
+            }
+
             var map = ReadCompressed(rom, art + 0x00);
             if (map == null)
+            {
                 continue;
+            }
+
             var cells = map.Length / 2;
             var site = FindPointerSite(rom, RomBase + (uint)art);
             if (site < 0)
+            {
                 continue;
+            }
 
             for (var delta = 0; delta <= 0x60; delta += 2)
             {
                 var record = site - delta;
                 if (record < 0 || record + 4 > rom.Length)
+                {
                     continue;
+                }
+
                 var (w, h) = ReadPixelSize(rom, record);
                 if (w is < 64 or > 32000 || h is < 64 or > 32000)
+                {
                     continue;
+                }
+
                 if (MapCells(w) * MapCells(h) != cells)
+                {
                     continue;
+                }
+
                 votes[delta] = votes.GetValueOrDefault(delta) + 1;
             }
         }
@@ -818,7 +1049,10 @@ public static class GbaLaterLevelArt
         foreach (var (delta, v) in votes)
         {
             if (v <= bestVotes)
+            {
                 continue;
+            }
+
             bestVotes = v;
             best = delta;
         }
@@ -831,7 +1065,9 @@ public static class GbaLaterLevelArt
         for (var offset = 0; offset + 4 <= rom.Length; offset += 4)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4)) == address)
+            {
                 return offset;
+            }
         }
 
         return -1;
@@ -854,18 +1090,29 @@ public static class GbaLaterLevelArt
         for (var offset = 0; offset + ArtRecordStride <= rom.Length; offset += 4)
         {
             if (IsArtRecord(rom, offset))
+            {
                 hits.Add(offset);
+            }
         }
 
         foreach (var start in hits)
         {
             if (hits.Contains(start - ArtRecordStride))
+            {
                 continue; // not the head of its run
+            }
+
             var run = 1;
             while (hits.Contains(start + run * ArtRecordStride))
+            {
                 run++;
+            }
+
             if (run <= count)
+            {
                 continue;
+            }
+
             count = run;
             best = start;
         }
@@ -882,15 +1129,22 @@ public static class GbaLaterLevelArt
     private static bool IsArtRecord(ReadOnlySpan<byte> rom, int offset)
     {
         if (offset < 0 || offset + ArtRecordStride > rom.Length)
+        {
             return false;
+        }
+
         for (var i = 0; i < 6; i++)
         {
             if (!IsRomPointer(rom, BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset + i * 4, 4))))
+            {
                 return false;
+            }
         }
 
         if (BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset + 0x18, 4)) >= 0x10000000)
+        {
             return false;
+        }
 
         // The element pool is the one field no cartridge stores raw, so requiring it
         // to decompress is what keeps ordinary pointer runs out. Gating on any other

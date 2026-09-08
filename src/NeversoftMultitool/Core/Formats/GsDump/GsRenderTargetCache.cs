@@ -42,7 +42,10 @@ internal sealed class GsRenderTargetCache
             foreach (var (_, surface) in _surfaces)
             {
                 if (surface.MaxYWritten < 0)
+                {
                     continue;
+                }
+
                 yield return (surface.Fbp, surface.Fbw, surface.Psm, surface.Width,
                     surface.MaxYWritten + 1, surface.SnapshotRgba());
             }
@@ -56,9 +59,14 @@ internal sealed class GsRenderTargetCache
     public void WritePixel(uint fbp, uint fbw, uint psm, int x, int y, byte r, byte g, byte b, byte a)
     {
         if (fbw == 0 || x < 0 || y < 0)
+        {
             return;
+        }
+
         if (!IsSupportedPsm(psm))
+        {
             return;
+        }
 
         var key = new RtKey(fbp, fbw, psm);
         if (!_surfaces.TryGetValue(key, out var surface))
@@ -81,17 +89,32 @@ internal sealed class GsRenderTargetCache
     {
         rgba = default;
         if (fbw == 0 || x < 0 || y < 0)
+        {
             return false;
+        }
+
         if (!IsSupportedPsm(psm))
+        {
             return false;
+        }
+
         var key = new RtKey(fbp, fbw, psm);
         if (!_surfaces.TryGetValue(key, out var surface))
+        {
             return false;
+        }
+
         if (x >= surface.Width)
+        {
             return false;
+        }
+
         var pixelIdx = y * surface.Width + x;
         if (!surface.IsPixelWritten(pixelIdx))
+        {
             return false;
+        }
+
         var byteIdx = pixelIdx * 4;
         rgba = (surface.Rgba[byteIdx], surface.Rgba[byteIdx + 1],
             surface.Rgba[byteIdx + 2], surface.Rgba[byteIdx + 3]);
@@ -113,9 +136,15 @@ internal sealed class GsRenderTargetCache
         height = 0;
         var key = new RtKey(fbp, fbw, psm);
         if (!_surfaces.TryGetValue(key, out var surface))
+        {
             return false;
+        }
+
         if (surface.MaxYWritten < 0)
+        {
             return false;
+        }
+
         rgba = surface.SnapshotRgba();
         width = surface.Width;
         height = surface.MaxYWritten + 1;
@@ -132,7 +161,9 @@ internal sealed class GsRenderTargetCache
     public byte[]? TryComposeSample(uint tbp, uint tbw, int tw, int th, uint tpsm)
     {
         if (!IsSupportedPsm(tpsm) || tw <= 0 || th <= 0)
+        {
             return null;
+        }
 
         // PSMCT32/24 pages are 64x32 pixels; PSMCT16/16S pages are 64x64.
         // FBW/TBW still counts 64-pixel page columns for both families. Keep the
@@ -140,7 +171,10 @@ internal sealed class GsRenderTargetCache
         // within-page block swizzles do not.
         var pageHeight = GetComposePageHeight(tpsm);
         if (pageHeight == 0)
+        {
             return null;
+        }
+
         var fallbackPagesPerRow = DivideRoundUp(tw, 64);
         var samplePageRows = DivideRoundUp(th, pageHeight);
 
@@ -159,7 +193,10 @@ internal sealed class GsRenderTargetCache
         var matched = ComposePass(tbp, tw, th, tpsm,
             tbw != 0 ? (int)tbw : fallbackPagesPerRow, tbw, samplePageRows, pageHeight);
         if (matched != null)
+        {
             return matched;
+        }
+
         return ComposePass(tbp, tw, th, tpsm,
             fallbackPagesPerRow, 0, samplePageRows, pageHeight);
     }
@@ -168,7 +205,9 @@ internal sealed class GsRenderTargetCache
         int samplePagesPerRow, uint requiredFbw, int samplePageRows, int pageHeight)
     {
         if (samplePagesPerRow <= 0 || samplePageRows <= 0)
+        {
             return null;
+        }
 
         // Sample's total page span (one page = 32 blocks). The sample reads VRAM block
         // addresses [tbp, tbp + samplePageRows * samplePagesPerRow * 32).
@@ -181,18 +220,28 @@ internal sealed class GsRenderTargetCache
         foreach (var (_, surface) in _surfaces)
         {
             if (!CanComposeSurface(tpsm, surface.Psm))
+            {
                 continue;
+            }
+
             if (requiredFbw != 0 && surface.Fbw != requiredFbw)
+            {
                 continue;
+            }
 
             var surfacePagesTall = (surface.MaxYWritten + pageHeight) / pageHeight;
             if (surfacePagesTall <= 0)
+            {
                 continue;
+            }
+
             var surfaceBlockStart = surface.Fbp;
 
             // Surface starts before the sample, or after the sample's range — skip.
             if (surfaceBlockStart < tbp || surfaceBlockStart >= sampleBlockEnd)
+            {
                 continue;
+            }
 
             var blockOffset = (int)(surfaceBlockStart - tbp);
             var pageOffset = blockOffset / 32;
@@ -211,15 +260,24 @@ internal sealed class GsRenderTargetCache
             {
                 var dstY = sampleY0 + y;
                 if (dstY < 0 || dstY >= th)
+                {
                     continue;
+                }
+
                 for (var x = 0; x < blitW; x++)
                 {
                     var srcPixelIdx = y * surface.Width + x;
                     if (!surface.IsPixelWritten(srcPixelIdx))
+                    {
                         continue;
+                    }
+
                     var dstX = sampleX0 + x;
                     if (dstX < 0 || dstX >= tw)
+                    {
                         continue;
+                    }
+
                     var srcByteIdx = srcPixelIdx * 4;
                     var dstByteIdx = (dstY * tw + dstX) * 4;
                     output[dstByteIdx] = surface.Rgba[srcByteIdx];
@@ -269,14 +327,19 @@ internal sealed class GsRenderTargetCache
     private static int GetComposePageHeight(uint psm)
     {
         if (IsPsmct32Family(psm))
+        {
             return 32;
+        }
+
         return psm is Ps2TexPixelDecoder.PSMCT16 or Ps2GsVram.PSMCT16S ? 64 : 0;
     }
 
     private static bool CanComposeSurface(uint texturePsm, uint surfacePsm)
     {
         if (IsPsmct32Family(texturePsm))
+        {
             return IsPsmct32Family(surfacePsm);
+        }
 
         // PSMCT16 and PSMCT16S share 64x64 page geometry but have different block
         // permutations. Cross-layout reinterpretation must keep using GS VRAM.
@@ -319,9 +382,14 @@ internal sealed class GsRenderTargetCache
         public void Write(int x, int y, byte r, byte g, byte b, byte a)
         {
             if (x < 0 || y < 0 || x >= Width)
+            {
                 return;
+            }
+
             if (y >= _allocatedHeight)
+            {
                 Grow(y + 1);
+            }
 
             var pixelIdx = y * Width + x;
             var byteIdx = pixelIdx * 4;
@@ -331,7 +399,9 @@ internal sealed class GsRenderTargetCache
             Rgba[byteIdx + 3] = a;
             _written[pixelIdx] = true;
             if (y > MaxYWritten)
+            {
                 MaxYWritten = y;
+            }
         }
 
         public bool IsPixelWritten(int pixelIdx)

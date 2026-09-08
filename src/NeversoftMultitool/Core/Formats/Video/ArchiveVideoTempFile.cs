@@ -21,7 +21,9 @@ internal sealed class ArchiveVideoTempFile : IDisposable
     {
         var directory = Interlocked.Exchange(ref _directory, null);
         if (directory != null)
+        {
             TryDeleteDirectory(directory);
+        }
     }
 
     public static ArchiveVideoTempFile Write(string scope, string entryFileName, byte[] data)
@@ -36,7 +38,10 @@ internal sealed class ArchiveVideoTempFile : IDisposable
         var normalizedEntryName = entryFileName.Replace('\\', '/');
         var fileName = System.IO.Path.GetFileName(normalizedEntryName);
         if (string.IsNullOrWhiteSpace(fileName) || fileName is "." or "..")
+        {
             throw new ArgumentException("Archive video entry must have a file name", nameof(entryFileName));
+        }
+
         if (fileName.Contains(':') ||
             !string.Equals(fileName, fileName.TrimEnd(' ', '.'), StringComparison.Ordinal) ||
             IsWindowsDeviceName(fileName))
@@ -71,7 +76,9 @@ internal sealed class ArchiveVideoTempFile : IDisposable
         try
         {
             if (Directory.Exists(directory))
+            {
                 Directory.Delete(directory, true);
+            }
         }
         catch
         {

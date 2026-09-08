@@ -35,10 +35,16 @@ public sealed class QbFile
     public string ResolveName(uint checksum)
     {
         if (LocalNames.TryGetValue(checksum, out var local))
+        {
             return local;
+        }
+
         var global = QbKey.QbKey.TryResolve(checksum);
         if (global != null)
+        {
             return global;
+        }
+
         return $"#\"0x{checksum:X8}\"";
     }
 
@@ -73,7 +79,9 @@ public sealed class QbFile
     {
         ArgumentNullException.ThrowIfNull(data);
         if (QbSectionParser.IsSectionedQb(data))
+        {
             throw new InvalidDataException("Legacy fast-branch parsing does not accept sectioned QB files");
+        }
 
         return FromTokens(TokenizeAll(data, false, (false, false)), fileName);
     }
@@ -147,7 +155,10 @@ public sealed class QbFile
             {
                 // THAW-generation inline struct: u16 length, pad to 4, serialized struct.
                 if (pos + 3 > length)
+                {
                     break;
+                }
+
                 pos = QbSectionParser.EmitInlineStruct(
                     data, pos + 1, structContext.BigEndian, structContext.NewEncoding, tokens);
                 continue;
@@ -159,7 +170,10 @@ public sealed class QbFile
                 // runtime skip offset. Explicit endif tokens still close the blocks,
                 // so the offset is redundant for decompilation.
                 if (pos + 3 > length)
+                {
                     return tokens;
+                }
+
                 tokens.Add(new QbToken
                 {
                     Type = tokenByte == 0x47 ? QbTokenType.KeywordIf : QbTokenType.KeywordElse,
@@ -174,7 +188,10 @@ public sealed class QbFile
                 // THAW-generation fast case-branch operand (u16 runtime skip after a
                 // case/default keyword) — structural keywords are emitted separately.
                 if (pos + 3 > length)
+                {
                     return tokens;
+                }
+
                 pos += 3;
                 continue;
             }
@@ -255,7 +272,11 @@ public sealed class QbFile
                 case QbTokenType.Enum:
                 case QbTokenType.RuntimeCFunction:
                 case QbTokenType.RuntimeMemberFunction:
-                    if (pos + 5 > length) return tokens;
+                    if (pos + 5 > length)
+                    {
+                        return tokens;
+                    }
+
                     token.NameChecksum = ReadU32(data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
@@ -263,28 +284,44 @@ public sealed class QbFile
 
                 case QbTokenType.Integer:
                 case QbTokenType.EndOfLineNumber:
-                    if (pos + 5 > length) return tokens;
+                    if (pos + 5 > length)
+                    {
+                        return tokens;
+                    }
+
                     token.IntValue = ReadI32(data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
                     break;
 
                 case QbTokenType.HexInteger:
-                    if (pos + 5 > length) return tokens;
+                    if (pos + 5 > length)
+                    {
+                        return tokens;
+                    }
+
                     token.HexValue = ReadU32(data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
                     break;
 
                 case QbTokenType.Float:
-                    if (pos + 5 > length) return tokens;
+                    if (pos + 5 > length)
+                    {
+                        return tokens;
+                    }
+
                     token.FloatValue = ReadF32(data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
                     break;
 
                 case QbTokenType.Jump:
-                    if (pos + 5 > length) return tokens;
+                    if (pos + 5 > length)
+                    {
+                        return tokens;
+                    }
+
                     token.JumpOffset = ReadI32(data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
@@ -292,7 +329,11 @@ public sealed class QbFile
 
                 // 13-byte: VECTOR (1 + 3×f32)
                 case QbTokenType.Vector:
-                    if (pos + 13 > length) return tokens;
+                    if (pos + 13 > length)
+                    {
+                        return tokens;
+                    }
+
                     token.FloatX = ReadF32(data, pos + 1, bigEndian);
                     token.FloatY = ReadF32(data, pos + 5, bigEndian);
                     token.FloatZ = ReadF32(data, pos + 9, bigEndian);
@@ -302,7 +343,11 @@ public sealed class QbFile
 
                 // 9-byte: PAIR (1 + 2×f32)
                 case QbTokenType.Pair:
-                    if (pos + 9 > length) return tokens;
+                    if (pos + 9 > length)
+                    {
+                        return tokens;
+                    }
+
                     token.FloatX = ReadF32(data, pos + 1, bigEndian);
                     token.FloatY = ReadF32(data, pos + 5, bigEndian);
                     tokens.Add(token);
@@ -312,7 +357,11 @@ public sealed class QbFile
                 // Variable: STRING/LOCALSTRING (1 + u32 length + data)
                 case QbTokenType.String:
                 case QbTokenType.LocalString:
-                    if (pos + 5 > length) return tokens;
+                    if (pos + 5 > length)
+                    {
+                        return tokens;
+                    }
+
                     var strLen = (int)ReadU32(data, pos + 1, bigEndian);
                     if (strLen <= 0 || strLen > 100000 || pos + 5 + strLen > length)
                     {
@@ -328,7 +377,11 @@ public sealed class QbFile
 
                 // Variable: CHECKSUM_NAME (1 + u32 checksum + null-terminated string)
                 case QbTokenType.ChecksumName:
-                    if (pos + 5 > length) return tokens;
+                    if (pos + 5 > length)
+                    {
+                        return tokens;
+                    }
+
                     token.NameChecksum = ReadU32(data, pos + 1, bigEndian);
                     var nullPos = Array.IndexOf(data, (byte)0, pos + 5);
                     if (nullPos == -1 || nullPos - (pos + 5) > 512)
@@ -348,7 +401,11 @@ public sealed class QbFile
                 case QbTokenType.KeywordRandom2:
                 case QbTokenType.KeywordRandomNoRepeat:
                 case QbTokenType.KeywordRandomPermute:
-                    if (pos + 5 > length) return tokens;
+                    if (pos + 5 > length)
+                    {
+                        return tokens;
+                    }
+
                     var numItems = (int)ReadU32(data, pos + 1, bigEndian);
                     if (numItems <= 0 || numItems > 10000)
                     {
@@ -357,7 +414,10 @@ public sealed class QbFile
                     }
 
                     var randomSize = 5 + 2 * numItems + 4 * numItems;
-                    if (pos + randomSize > length) return tokens;
+                    if (pos + randomSize > length)
+                    {
+                        return tokens;
+                    }
 
                     token.RandomItemCount = numItems;
                     var items = new (ushort Weight, int JumpOffset)[numItems];
@@ -395,7 +455,9 @@ public sealed class QbFile
         foreach (var t in tokens)
         {
             if (t.Type == QbTokenType.ChecksumName && t.StringValue != null)
+            {
                 names.TryAdd(t.NameChecksum, t.StringValue);
+            }
         }
 
         return names;
@@ -426,7 +488,9 @@ public sealed class QbFile
             }
 
             if (t.Type == QbTokenType.EndOfFile)
+            {
                 break;
+            }
 
             // Global: NAME = value... (terminated by ENDOFLINE or next top-level token)
             if (t.Type == QbTokenType.Name)
@@ -441,16 +505,22 @@ public sealed class QbFile
                 {
                     var ct = tokens[i];
                     if (ct.Type is QbTokenType.StartStruct or QbTokenType.StartArray)
+                    {
                         depth++;
+                    }
                     else if (ct.Type is QbTokenType.EndStruct or QbTokenType.EndArray)
+                    {
                         depth--;
+                    }
                     else if (ct.Type == QbTokenType.EndOfLine && depth <= 0)
                     {
                         i++; // Include the ENDOFLINE
                         break;
                     }
                     else if (ct.Type == QbTokenType.EndOfFile)
+                    {
                         break;
+                    }
 
                     i++;
                 }
@@ -481,9 +551,14 @@ public sealed class QbFile
 
                 // Find matching KEYWORD_ENDSCRIPT
                 while (i < tokens.Count && tokens[i].Type != QbTokenType.KeywordEndScript)
+                {
                     i++;
+                }
+
                 if (i < tokens.Count)
+                {
                     i++; // Include KEYWORD_ENDSCRIPT
+                }
 
                 items.Add(new QbItem
                 {
@@ -505,9 +580,16 @@ public sealed class QbFile
 
     private static string? ResolveName(uint checksum, Dictionary<uint, string> localNames)
     {
-        if (checksum == 0) return null;
+        if (checksum == 0)
+        {
+            return null;
+        }
+
         if (localNames.TryGetValue(checksum, out var local))
+        {
             return local;
+        }
+
         return QbKey.QbKey.TryResolve(checksum);
     }
 }

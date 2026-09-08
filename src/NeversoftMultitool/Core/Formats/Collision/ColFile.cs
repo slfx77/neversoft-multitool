@@ -33,7 +33,11 @@ public static class ColFile
     /// </summary>
     public static bool IsColFile(ReadOnlySpan<byte> data)
     {
-        if (data.Length < SizeofHeader) return false;
+        if (data.Length < SizeofHeader)
+        {
+            return false;
+        }
+
         var version = BinaryPrimitives.ReadInt32LittleEndian(data);
         return version is 8 or 9 or 10 ||
                BinaryPrimitives.ReadInt32BigEndian(data) == 10;
@@ -52,7 +56,9 @@ public static class ColFile
     public static ColScene Parse(ReadOnlySpan<byte> data)
     {
         if (data.Length < SizeofHeader)
+        {
             throw new InvalidDataException("File too small for COL header");
+        }
 
         // ── File header ──
         var version = BinaryPrimitives.ReadInt32LittleEndian(data);
@@ -60,7 +66,9 @@ public static class ColFile
         {
             var bigEndianVersion = BinaryPrimitives.ReadInt32BigEndian(data);
             if (bigEndianVersion == 10)
+            {
                 return ParseXen(data);
+            }
 
             throw new InvalidDataException(
                 $"Unsupported COL version: little-endian {version}, big-endian {bigEndianVersion}");
@@ -74,7 +82,9 @@ public static class ColFile
         var totalSmallVerts = BinaryPrimitives.ReadInt32LittleEndian(data[24..]);
 
         if (numObjects < 0 || numObjects > 100_000)
+        {
             throw new InvalidDataException($"Unreasonable object count: {numObjects}");
+        }
 
         EnsureNonNegative(totalVerts, "total vertex");
         EnsureNonNegative(totalLargeFaces, "total large-face");
@@ -201,7 +211,9 @@ public static class ColFile
         {
             var absIntensityOffset = baseIntensityOffset + intensityOffset;
             for (var v = 0; v < numVerts && absIntensityOffset + v < data.Length; v++)
+            {
                 intensities[v] = data[absIntensityOffset + v];
+            }
         }
 
         // ── Faces ──
@@ -302,9 +314,15 @@ public static class ColFile
             var smallFaceByte = data[hdr + 10];
             var fixedVertByte = data[hdr + 11];
             if (smallFaceByte > 1)
+            {
                 throw new InvalidDataException($"COL v8 object {i} has invalid small-face flag {smallFaceByte}");
+            }
+
             if (fixedVertByte > 1)
+            {
                 throw new InvalidDataException($"COL v8 object {i} has invalid fixed-vertex flag {fixedVertByte}");
+            }
+
             if (fixedVertByte != 0)
             {
                 throw new InvalidDataException(
@@ -336,15 +354,24 @@ public static class ColFile
             }
 
             if (numVerts != 0)
+            {
                 vertexRanges.Add((firstVert, vertexEnd));
+            }
+
             if (numFaces != 0)
+            {
                 faceRanges.Add((firstFaceOffset, faceEnd));
+            }
 
             declaredVerts += numVerts;
             if (useSmallFaces)
+            {
                 declaredSmallFaces += numFaces;
+            }
             else
+            {
                 declaredLargeFaces += numFaces;
+            }
 
             headers[i] = new Thps4ObjectHeader(
                 checksum,
@@ -368,7 +395,9 @@ public static class ColFile
 
         var objects = new ColObject[numObjects];
         for (var i = 0; i < headers.Length; i++)
+        {
             objects[i] = ParseThps4Object(data, headers[i], i, baseVertOffset, baseFaceOffset);
+        }
 
         return new ColScene
         {
@@ -465,7 +494,10 @@ public static class ColFile
                     }
 
                     if (faceCount != 0)
+                    {
                         faceIndexRanges.Add((firstFaceIndex, faceEnd, objectIndex));
+                    }
+
                     nodeRanges.Add((relativeOffset, end));
                     continue;
                 }
@@ -504,7 +536,9 @@ public static class ColFile
         var referencedFacesByObject = new bool[headers.Count][];
         var referencedFaceCounts = new int[headers.Count];
         for (var objectIndex = 0; objectIndex < headers.Count; objectIndex++)
+        {
             referencedFacesByObject[objectIndex] = new bool[headers[objectIndex].NumFaces];
+        }
 
         faceIndexRanges.Sort(static (left, right) => left.Start.CompareTo(right.Start));
         long cursor = 0;
@@ -548,12 +582,16 @@ public static class ColFile
         for (var objectIndex = 0; objectIndex < headers.Count; objectIndex++)
         {
             if (referencedFaceCounts[objectIndex] == headers[objectIndex].NumFaces)
+            {
                 continue;
+            }
 
             var referencedFaces = referencedFacesByObject[objectIndex];
             var firstMissingFace = 0;
             while (referencedFaces[firstMissingFace])
+            {
                 firstMissingFace++;
+            }
 
             throw new InvalidDataException(
                 $"COL v8 object {objectIndex} BSP does not reference face {firstMissingFace}; " +
@@ -581,7 +619,9 @@ public static class ColFile
                 BitConverter.ToSingle(data[(off + 4)..]),
                 BitConverter.ToSingle(data[(off + 8)..]));
             if (!IsFinite(vertex))
+            {
                 throw new InvalidDataException($"COL v8 object {objectIndex} vertex {v} is not finite");
+            }
 
             vertices[v] = vertex;
             data.Slice(off + 12, 4).CopyTo(vertexColors.AsSpan(v * 4, 4));
@@ -647,7 +687,10 @@ public static class ColFile
         var totalSmallVerts = BinaryPrimitives.ReadInt32BigEndian(data[24..]);
 
         if (numObjects < 0 || numObjects > 100_000)
+        {
             throw new InvalidDataException($"Unreasonable X360 COL object count: {numObjects}");
+        }
+
         EnsureNonNegative(totalVerts, "total vertex");
         EnsureNonNegative(totalLargeFaces, "total large-face");
         EnsureNonNegative(totalSmallFaces, "total small-face");
@@ -700,9 +743,14 @@ public static class ColFile
             var smallFaceByte = data[hdr + 10];
             var fixedVertByte = data[hdr + 11];
             if (smallFaceByte > 1)
+            {
                 throw new InvalidDataException($"X360 COL object {i} has invalid small-face flag {smallFaceByte}");
+            }
+
             if (fixedVertByte > 1)
+            {
                 throw new InvalidDataException($"X360 COL object {i} has invalid fixed-vertex flag {fixedVertByte}");
+            }
 
             var useSmallFaces = smallFaceByte != 0;
             var useFixedVerts = fixedVertByte != 0;
@@ -753,8 +801,10 @@ public static class ColFile
             }
 
             if ((firstFaceOffset & 1) != 0)
+            {
                 throw new InvalidDataException(
                     $"X360 COL object {i} face byte offset {firstFaceOffset} is not aligned");
+            }
 
             if (numVerts != 0)
             {
@@ -763,17 +813,28 @@ public static class ColFile
             }
 
             if (numFaces != 0)
+            {
                 faceRanges.Add((firstFaceOffset, faceEnd));
+            }
 
             declaredVerts += numVerts;
             if (useFixedVerts)
+            {
                 declaredSmallVerts += numVerts;
+            }
             else
+            {
                 declaredLargeVerts += numVerts;
+            }
+
             if (useSmallFaces)
+            {
                 declaredSmallFaces += numFaces;
+            }
             else
+            {
                 declaredLargeFaces += numFaces;
+            }
 
             headers[i] = new XenObjectHeader(
                 checksum,
@@ -848,7 +909,10 @@ public static class ColFile
             }
 
             if (!IsFinite(vertex))
+            {
                 throw new InvalidDataException($"X360 COL object {objectIndex} vertex {v} is not finite");
+            }
+
             vertices[v] = vertex;
         }
 
@@ -913,7 +977,9 @@ public static class ColFile
         string regionName)
     {
         if (count == 0)
+        {
             return 0;
+        }
 
         var start = (long)baseOffset + relativeOffset;
         var length = (long)count * stride;
@@ -1064,7 +1130,9 @@ public static class ColFile
     private static void EnsureNonNegative(int value, string fieldName)
     {
         if (value < 0)
+        {
             throw new InvalidDataException($"COL {fieldName} count is negative: {value}");
+        }
     }
 
     private readonly record struct Thps4ObjectHeader(

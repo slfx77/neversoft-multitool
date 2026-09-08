@@ -60,13 +60,19 @@ public static class FfmpegVideoFormats
     {
         var name = Path.GetFileName(path);
         if (!OrdinalFileName.HasAnySuffix(name, Suffixes))
+        {
             return false;
+        }
 
         if (!OrdinalFileName.HasAnySuffix(name, ContentGatedSuffixes))
+        {
             return true;
+        }
 
         if (OrdinalFileName.HasSuffix(name, ".pmf"))
+        {
             return IsPsmf(path);
+        }
 
         return OrdinalFileName.HasSuffix(name, ".smo")
             ? IsThps4PcSmo(path)
@@ -93,7 +99,9 @@ public static class FfmpegVideoFormats
     public static bool IsBink(string path)
     {
         if (!BinaryProbeReader.TryReadHeader(path, 4, out var header, out var bytesRead) || bytesRead < 4)
+        {
             return false;
+        }
 
         return IsBink(header);
     }
@@ -102,7 +110,9 @@ public static class FfmpegVideoFormats
     public static bool IsBink(ReadOnlySpan<byte> data)
     {
         if (data.Length < 4)
+        {
             return false;
+        }
 
         var revision = data[3];
         return data[0] == 'B' && data[1] == 'I' && data[2] == 'K'
@@ -126,7 +136,9 @@ public static class FfmpegVideoFormats
         const int requiredHeaderSize = 60;
         if (!BinaryProbeReader.TryReadHeader(path, requiredHeaderSize, out var header, out var bytesRead)
             || bytesRead < requiredHeaderSize)
+        {
             return false;
+        }
 
         try
         {
@@ -154,7 +166,9 @@ public static class FfmpegVideoFormats
     public static bool IsPsmf(string path)
     {
         if (!BinaryProbeReader.TryReadHeader(path, 16, out var header, out var bytesRead) || bytesRead < 16)
+        {
             return false;
+        }
 
         try
         {
@@ -175,7 +189,9 @@ public static class FfmpegVideoFormats
     private static bool IsPsmfHeader(ReadOnlySpan<byte> data, long fileLength)
     {
         if (data.Length < 16 || !data[..4].SequenceEqual("PSMF"u8))
+        {
             return false;
+        }
 
         var headerSize = BinaryPrimitives.ReadUInt32BigEndian(data[8..]);
         var streamSize = BinaryPrimitives.ReadUInt32BigEndian(data[12..]);
@@ -190,14 +206,20 @@ public static class FfmpegVideoFormats
         const int oneTrackMetadataSize = 12;
         const int firstFrameOffsetPosition = fixedHeaderSize + oneTrackMetadataSize;
         if (data.Length < firstFrameOffsetPosition + sizeof(uint) || fileLength < 0)
+        {
             return false;
+        }
 
         if (!data[..4].SequenceEqual("BIKi"u8))
+        {
             return false;
+        }
 
         var declaredPayloadSize = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         if ((long)declaredPayloadSize + 8 != fileLength)
+        {
             return false;
+        }
 
         var frameCount = BinaryPrimitives.ReadUInt32LittleEndian(data[8..]);
         var largestFrameSize = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
@@ -205,7 +227,9 @@ public static class FfmpegVideoFormats
             || BinaryPrimitives.ReadUInt32LittleEndian(data[16..]) != frameCount
             || largestFrameSize == 0
             || largestFrameSize > fileLength)
+        {
             return false;
+        }
 
         if (BinaryPrimitives.ReadUInt32LittleEndian(data[20..]) != 4
             || BinaryPrimitives.ReadUInt32LittleEndian(data[24..]) != 4
@@ -213,7 +237,9 @@ public static class FfmpegVideoFormats
             || BinaryPrimitives.ReadUInt32LittleEndian(data[32..]) != 1
             || BinaryPrimitives.ReadUInt32LittleEndian(data[36..]) != 0
             || BinaryPrimitives.ReadUInt32LittleEndian(data[40..]) != 1)
+        {
             return false;
+        }
 
         var maximumDecodedAudioSize = BinaryPrimitives.ReadUInt32LittleEndian(data[44..]);
         var sampleRate = BinaryPrimitives.ReadUInt16LittleEndian(data[48..]);
@@ -223,13 +249,17 @@ public static class FfmpegVideoFormats
             || sampleRate is not 44_100 and not 48_000
             || audioFlags != 0x7000
             || trackId != 0)
+        {
             return false;
+        }
 
         var frameIndexEnd = fixedHeaderSize
                             + oneTrackMetadataSize
                             + ((long)frameCount + 1) * sizeof(uint);
         if (frameIndexEnd >= fileLength)
+        {
             return false;
+        }
 
         var firstFrameOffset = BinaryPrimitives.ReadUInt32LittleEndian(data[firstFrameOffsetPosition..]);
         return (firstFrameOffset & ~1U) == frameIndexEnd;

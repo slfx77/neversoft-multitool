@@ -46,7 +46,9 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
         {
             var material = materialCloneCallback is null ? source.Material : materialCloneCallback(source.Material);
             if (material is null)
+            {
                 continue;
+            }
 
             var target = clone.UsePrimitive(material);
             foreach (var (a, b, c) in source.Triangles)
@@ -75,7 +77,9 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
         VertexBuilder<VertexPositionNormal, TMaterial, VertexJoints4> c)
     {
         if (!ReferenceEquals(primitive.Mesh, this) || primitive.VerticesPerPrimitive != 1)
+        {
             throw new ArgumentException("The vertex store must belong to this skinned mesh.", nameof(primitive));
+        }
 
         // Match the stock triangle builder: preprocess every corner before any
         // vertex insertion or degeneracy check, including its rejection/throw order.
@@ -91,7 +95,9 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
         // Equal positions with equal influences can never separate in any pose.
         // Different normals, UVs or colours alone do not make such an edge drawable.
         if (!CanSeparate(a, b) || !CanSeparate(b, c) || !CanSeparate(c, a))
+        {
             return false;
+        }
 
         int ia, ib, ic;
         // AddPoint must not preprocess these already-canonical vertices twice.
@@ -130,7 +136,9 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
         foreach (var primitive in Primitives)
         {
             if (_skinnedTriangles.TryGetValue(primitive, out var triangles))
+            {
                 yield return new SkinnedTriangleReader(primitive, triangles);
+            }
         }
     }
 

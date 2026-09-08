@@ -32,7 +32,9 @@ internal sealed record AnimationProbe(
         get
         {
             if (!string.IsNullOrWhiteSpace(DisplayName))
+            {
                 return DisplayName;
+            }
 
             var sourceName = Path.GetFileName(Source.EntryName);
             return string.IsNullOrWhiteSpace(sourceName) ? "Unnamed animation" : sourceName;

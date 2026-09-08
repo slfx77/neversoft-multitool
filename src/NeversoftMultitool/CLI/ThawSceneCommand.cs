@@ -67,13 +67,19 @@ public static class ThawSceneCommand
                 var width = assetGraph.Value(root, "m.bB");
                 var height = assetGraph.Value(root, "m.aQ");
                 if (width <= 0 || height <= 0)
+                {
                     throw new InvalidDataException("THAW authored level has an empty viewport.");
+                }
+
                 pixels += (long)width * height;
             }
 
             if (pixels > 16 * 1024 * 1024)
+            {
                 throw new InvalidDataException(
                     "THAW scene and sprite batch exceeds sixteen megapixels before rendering.");
+            }
+
             var outputs = new List<(string Path, Action<string> Write)>();
             var entries = JamdatArchive.GetFileList(joined);
             var originals = new List<ThawSceneOriginal>();
@@ -104,8 +110,11 @@ public static class ThawSceneCommand
                         ? null
                         : $"sprites/member_{bank.Binding.MemberIndex:D3}_node_{bank.Binding.NodeIndex:D5}/frame_{frame.Index:D5}.png";
                     if (name != null)
+                    {
                         outputs.Add((Path.Combine(output, name),
                             path => ImageWriter.WritePng(path, frame.Width, frame.Height, data)));
+                    }
+
                     frames.Add(new ThawSceneFrameExport(frame, name, Hash(data)));
                 }
 
@@ -123,7 +132,10 @@ public static class ThawSceneCommand
                     clockSamples.Add(timed.Timing);
                     view = timed.View;
                 }
-                else view = ThawSceneRenderer.Render(bundle, member, token);
+                else
+                {
+                    view = ThawSceneRenderer.Render(bundle, member, token);
+                }
 
                 var name = $"scenes/member_{member:D3}.png";
                 outputs.Add((Path.Combine(output, name),
@@ -151,7 +163,10 @@ public static class ThawSceneCommand
             }
 
             foreach (var item in outputs)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{scenes.Count}[/] authored THAW scenes and [green]{banks.Sum(bank => bank.Frames.Count)}[/] sprite frames in [green]{banks.Count}[/] banks; {banks.Sum(bank => bank.Frames.Count(frame => frame.Frame.Empty))} empty frames retained in metadata.");
             return 0;
@@ -159,7 +174,11 @@ public static class ThawSceneCommand
             void PlanJson(string name, byte[] data)
             {
                 jsonBytes += data.Length;
-                if (jsonBytes > 64 * 1024 * 1024) throw new InvalidDataException("THAW scene JSON exceeds 64 MiB.");
+                if (jsonBytes > 64 * 1024 * 1024)
+                {
+                    throw new InvalidDataException("THAW scene JSON exceeds 64 MiB.");
+                }
+
                 outputs.Add((Path.Combine(output, name), path => File.WriteAllBytes(path, data)));
             }
         }
@@ -179,10 +198,18 @@ public static class ThawSceneCommand
     private static byte[] ReadLoader(string path)
     {
         using var stream = File.OpenRead(path);
-        if (stream.Length > 1024 * 1024) throw new InvalidDataException("THAW loader exceeds one MiB.");
+        if (stream.Length > 1024 * 1024)
+        {
+            throw new InvalidDataException("THAW loader exceeds one MiB.");
+        }
+
         var data = new byte[checked((int)stream.Length)];
         stream.ReadExactly(data);
-        if (stream.ReadByte() != -1) throw new InvalidDataException("THAW loader changed while reading.");
+        if (stream.ReadByte() != -1)
+        {
+            throw new InvalidDataException("THAW loader changed while reading.");
+        }
+
         return data;
     }
 

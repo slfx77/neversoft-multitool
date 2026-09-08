@@ -38,7 +38,10 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         {
             var session = _mediaPlayer?.PlaybackSession;
             if (session == null || session.NaturalVideoWidth == 0)
+            {
                 return null;
+            }
+
             return (session.NaturalVideoWidth, session.NaturalVideoHeight);
         }
     }
@@ -46,7 +49,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     public void Dispose()
     {
         if (_disposed)
+        {
             return;
+        }
 
         _disposed = true;
         StopPlayback();
@@ -83,7 +88,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     public async Task ShowPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable)
     {
         if (_disposed)
+        {
             return;
+        }
 
         var previousCts = _previewCts;
         if (previousCts != null)
@@ -108,7 +115,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         // A tab unload can occur while the previous preview is winding down.
         // Do not create a new token, stage, or touch unloaded controls afterward.
         if (_disposed)
+        {
             return;
+        }
 
         var cts = new CancellationTokenSource();
         _previewCts = cts;
@@ -150,7 +159,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         }
 
         if (token.IsCancellationRequested || _disposed)
+        {
             return;
+        }
 
         if (!ffmpegAvailable)
         {
@@ -182,7 +193,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
                         cancellationToken: token,
                         previewQuality: true);
                     if (!result.Success || result.OutputPath == null)
+                    {
                         return null;
+                    }
 
                     Directory.CreateDirectory(_cacheDir);
                     File.Move(result.OutputPath, cachePath, true);
@@ -213,7 +226,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
             catch (Exception ex)
             {
                 if (token.IsCancellationRequested)
+                {
                     return;
+                }
 
                 ShowPreviewError($"Preview error: {ex.Message}");
                 return;
@@ -221,7 +236,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         }
 
         if (token.IsCancellationRequested)
+        {
             return;
+        }
 
         _view.PreviewLoading.IsActive = false;
         if (mp4Path != null && File.Exists(mp4Path))
@@ -236,7 +253,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     public void TogglePlayPause()
     {
         if (_mediaPlayer == null)
+        {
             return;
+        }
 
         var session = _mediaPlayer.PlaybackSession;
         if (session.PlaybackState == MediaPlaybackState.Playing)
@@ -255,7 +274,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     public void Stop()
     {
         if (_mediaPlayer == null)
+        {
             return;
+        }
 
         _mediaPlayer.Pause();
         _mediaPlayer.PlaybackSession.Position = TimeSpan.Zero;
@@ -268,17 +289,23 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     public void SetVolume(double volume)
     {
         if (_mediaPlayer != null)
+        {
             _mediaPlayer.Volume = volume;
+        }
     }
 
     public void Seek(double sliderValue)
     {
         if (_updatingSlider || _mediaPlayer == null)
+        {
             return;
+        }
 
         var duration = _mediaPlayer.PlaybackSession.NaturalDuration;
         if (duration.TotalSeconds <= 0)
+        {
             return;
+        }
 
         var position = TimeSpan.FromSeconds(sliderValue / 100.0 * duration.TotalSeconds);
         _mediaPlayer.PlaybackSession.Position = position;
@@ -328,7 +355,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         try
         {
             if (!Directory.Exists(_cacheDir))
+            {
                 return;
+            }
 
             var cutoff = DateTime.UtcNow - CacheMaxAge;
             foreach (var file in Directory.EnumerateFiles(_cacheDir, "*.mp4"))
@@ -336,7 +365,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
                 try
                 {
                     if (File.GetLastAccessTimeUtc(file) < cutoff)
+                    {
                         File.Delete(file);
+                    }
                 }
                 catch
                 {
@@ -362,11 +393,15 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         {
             var strData = await Task.Run(() => File.ReadAllBytes(filePath), cancellationToken);
             if (cancellationToken.IsCancellationRequested)
+            {
                 return false;
+            }
 
             var mediaSource = await Task.Run(() => StrMediaSource.Create(strData), cancellationToken);
             if (cancellationToken.IsCancellationRequested || mediaSource == null)
+            {
                 return false;
+            }
 
             _view.PreviewLoading.IsActive = false;
             StartPlayback(mediaSource);
@@ -388,7 +423,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         {
             var mediaSource = await Task.Run(() => Vid1MediaSource.Create(filePath), cancellationToken);
             if (cancellationToken.IsCancellationRequested || mediaSource == null)
+            {
                 return false;
+            }
 
             _view.PreviewLoading.IsActive = false;
             StartPlayback(mediaSource);
@@ -416,11 +453,20 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         _view.PreviewFileNameText.Text = entry.FileName;
         var infoItems = new List<string>();
         if (!string.IsNullOrEmpty(entry.ResolutionDisplay))
+        {
             infoItems.Add(entry.ResolutionDisplay);
+        }
+
         if (!string.IsNullOrEmpty(entry.DurationDisplay))
+        {
             infoItems.Add(entry.DurationDisplay);
+        }
+
         if (!string.IsNullOrEmpty(entry.SizeDisplay))
+        {
             infoItems.Add(entry.SizeDisplay);
+        }
+
         _view.PreviewInfoText.Text = string.Join(" | ", infoItems);
     }
 
@@ -516,12 +562,16 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     private void PositionTimer_Tick(object? sender, object e)
     {
         if (_mediaPlayer == null)
+        {
             return;
+        }
 
         var session = _mediaPlayer.PlaybackSession;
         var duration = session.NaturalDuration;
         if (duration.TotalSeconds <= 0)
+        {
             return;
+        }
 
         _updatingSlider = true;
         _view.PlaybackSlider.Value = session.Position.TotalSeconds / duration.TotalSeconds * 100;

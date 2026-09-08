@@ -33,7 +33,9 @@ internal static class SfxAliasResolver
 
         var directory = Path.GetDirectoryName(inputPath);
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        {
             return false;
+        }
 
         var sfxFiles = Directory.EnumerateFiles(directory)
             .Where(static path => Path.GetExtension(path).Equals(".sfx", StringComparison.OrdinalIgnoreCase))
@@ -44,20 +46,28 @@ internal static class SfxAliasResolver
         foreach (var siblingPath in sfxFiles)
         {
             if (!TryFindCompanionBank(siblingPath, out var siblingBankPath))
+            {
                 continue;
+            }
 
             if (!SfxPathResolver.TryParseEntries(siblingPath, out var siblingEntries, out _))
+            {
                 continue;
+            }
 
             if (siblingEntries.Count == 0)
+            {
                 continue;
+            }
 
             var score = ScoreEntries(entries, siblingEntries);
             candidates.Add(new SfxAliasCandidate(siblingPath, siblingBankPath, score));
         }
 
         if (candidates.Count == 0)
+        {
             return false;
+        }
 
         var ordered = candidates
             .OrderBy(static candidate => candidate.Score)
@@ -89,17 +99,34 @@ internal static class SfxAliasResolver
         for (var i = 0; i < count; i++)
         {
             if (left[i].Program != right[i].Program)
+            {
                 score += 6;
+            }
+
             if (left[i].Category != right[i].Category)
+            {
                 score += 6;
+            }
+
             if (left[i].Alias != right[i].Alias)
+            {
                 score += 6;
+            }
+
             if (left[i].Note != right[i].Note)
+            {
                 score += 3;
+            }
+
             if (left[i].Loop != right[i].Loop)
+            {
                 score += 3;
+            }
+
             if (left[i].Pitch != right[i].Pitch || left[i].Volume != right[i].Volume)
+            {
                 score += 2;
+            }
         }
 
         return score;
@@ -121,7 +148,9 @@ internal static class SfxAliasResolver
         for (var i = 0; i < SfxExtractor.EntrySize; i++)
         {
             if (data[offset + i] != 0)
+            {
                 return false;
+            }
         }
 
         return true;

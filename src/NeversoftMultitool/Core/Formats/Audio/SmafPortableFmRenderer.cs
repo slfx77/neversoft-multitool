@@ -60,16 +60,30 @@ public static class SmafPortableFmRenderer
         ArgumentNullException.ThrowIfNull(output);
         token.ThrowIfCancellationRequested();
         if (TableSha256 != ExpectedTableSha256)
+        {
             throw new NotSupportedException("This runtime does not reproduce the declared portable FM lookup tables.");
+        }
+
         limits ??= new Limits();
         if (limits.MaximumOperatorSteps is < 1 or > 256000000 ||
             limits.MaximumReleaseFrames is < 0 or > SampleRate * 120 ||
             limits.MaximumOutputFrames is < 1 or > (long)SampleRate * 720)
+        {
             throw Invalid("Only lower rendering limits may be requested");
-        if (!output.CanWrite) throw new ArgumentException("PCM destination must be writable.", nameof(output));
+        }
+
+        if (!output.CanWrite)
+        {
+            throw new ArgumentException("PCM destination must be writable.", nameof(output));
+        }
+
         var timeline = Validate(file, token);
         var sourceFrames = (long)timeline.DurationMilliseconds * 48;
-        if (sourceFrames > limits.MaximumOutputFrames) throw Invalid("Source timeline exceeds the output budget");
+        if (sourceFrames > limits.MaximumOutputFrames)
+        {
+            throw Invalid("Source timeline exceeds the output budget");
+        }
+
         var channels = Enumerable.Range(0, 16).Select(_ => new Channel()).ToArray();
         var voices = new Voice?[16];
         var buffer = new byte[4096 * 4];
@@ -79,7 +93,11 @@ public static class SmafPortableFmRenderer
 
         void Flush()
         {
-            if (used == 0) return;
+            if (used == 0)
+            {
+                return;
+            }
+
             token.ThrowIfCancellationRequested();
             hash.AppendData(buffer.AsSpan(0, used));
             output.Write(buffer, 0, used);
@@ -88,13 +106,29 @@ public static class SmafPortableFmRenderer
 
         void Frame()
         {
-            if ((frames & 1023) == 0) token.ThrowIfCancellationRequested();
-            if (frames >= limits.MaximumOutputFrames) throw Invalid("PCM frame budget exceeded");
+            if ((frames & 1023) == 0)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+
+            if (frames >= limits.MaximumOutputFrames)
+            {
+                throw Invalid("PCM frame budget exceeded");
+            }
+
             long left = 0, right = 0;
             for (var ch = 0; ch < voices.Length; ch++)
             {
-                if (voices[ch] is not { Active: true } voice) continue;
-                if (steps > limits.MaximumOperatorSteps - 2) throw Invalid("Operator work budget exceeded");
+                if (voices[ch] is not { Active: true } voice)
+                {
+                    continue;
+                }
+
+                if (steps > limits.MaximumOperatorSteps - 2)
+                {
+                    throw Invalid("Operator work budget exceeded");
+                }
+
                 steps += 2;
                 var sample = voice.Tick(channels[ch].Modulation);
                 var scaled = (long)sample * channels[ch].Volume * channels[ch].Expression / (127 * 127);
@@ -107,14 +141,21 @@ public static class SmafPortableFmRenderer
             BinaryPrimitives.WriteInt16LittleEndian(buffer.AsSpan(used + 2, 2), checked((short)(right / 16)));
             used += 4;
             frames++;
-            if (used == buffer.Length) Flush();
+            if (used == buffer.Length)
+            {
+                Flush();
+            }
         }
 
         foreach (var command in timeline.Commands)
         {
             token.ThrowIfCancellationRequested();
             var target = (long)command.Milliseconds * 48;
-            while (frames < target) Frame();
+            while (frames < target)
+            {
+                Frame();
+            }
+
             var ch = command.Channel;
             switch (command.Kind)
             {
@@ -125,9 +166,19 @@ public static class SmafPortableFmRenderer
                 case "note_on":
                 case "direct_on":
                     var pitch = Step(command.Key);
-                    if (command.Retrigger == true) voices[ch] = new Voice(file.Voices[command.VoiceIndex], pitch);
-                    else if (voices[ch] != null) voices[ch]!.SetPitch(pitch);
-                    else throw Invalid("Continuous command has no initialized voice");
+                    if (command.Retrigger == true)
+                    {
+                        voices[ch] = new Voice(file.Voices[command.VoiceIndex], pitch);
+                    }
+                    else if (voices[ch] != null)
+                    {
+                        voices[ch]!.SetPitch(pitch);
+                    }
+                    else
+                    {
+                        throw Invalid("Continuous command has no initialized voice");
+                    }
+
                     break;
                 case "note_off": voices[ch]?.KeyOff(); break;
                 case "direct_off":
@@ -143,12 +194,23 @@ public static class SmafPortableFmRenderer
             }
         }
 
-        while (frames < sourceFrames) Frame();
-        foreach (var voice in voices) voice?.KeyOff();
+        while (frames < sourceFrames)
+        {
+            Frame();
+        }
+
+        foreach (var voice in voices)
+        {
+            voice?.KeyOff();
+        }
+
         while (voices.Any(v => v is { Active: true }))
         {
             if (frames - sourceFrames >= limits.MaximumReleaseFrames)
+            {
                 throw Invalid("Instrument release exceeds the requested bound");
+            }
+
             Frame();
         }
 
@@ -170,21 +232,32 @@ public static class SmafPortableFmRenderer
 
     private static void ValidateVoices(SmafFile file)
     {
-        if (file.Voices.Count is < 1 or > 16) throw Invalid("Invalid authored voice count");
+        if (file.Voices.Count is < 1 or > 16)
+        {
+            throw Invalid("Invalid authored voice count");
+        }
+
         for (var i = 0; i < file.Voices.Count; i++)
         {
             var voice = file.Voices[i];
             if (voice.Index != i || voice.Algorithm != 0 || voice.BasicOctave != 1 || voice.RawOctave != 1 ||
                 voice.Operators.Count != 2 ||
                 voice.Feedback is < 0 or > 7 || voice.Lfo is < 0 or > 3)
+            {
                 throw Invalid("Portable model supports serial two-operator voices with basic octave1");
+            }
+
             foreach (var op in voice.Operators)
+            {
                 if (op.Multiplier is < 0 or > 15 || op.Waveform is < 0 or > 7 || op.TotalLevel is < 0 or > 63 ||
                     op.KeyScaleLevel is < 0 or > 3 || op.KeyScaleRate is < 0 or > 1 || op.Vibrato is < 0 or > 1 ||
                     op.EnvelopeType is < 0 or > 1 || op.Sustain is < 0 or > 1 || op.AmplitudeModulation is < 0 or > 1 ||
                     op.AttackRate is < 0 or > 15 || op.DecayRate is < 0 or > 15 || op.ReleaseRate is < 0 or > 15 ||
                     op.SustainLevel is < 0 or > 15 || op.VibratoDepth is < 0 or > 3 || op.AmplitudeDepth is < 0 or > 3)
+                {
                     throw Invalid("Invalid authored operator parameter");
+                }
+            }
         }
     }
 
@@ -192,7 +265,11 @@ public static class SmafPortableFmRenderer
     {
         if ((key & 0x80000000u) == 0)
         {
-            if (key > 127) throw Invalid("Invalid note pitch");
+            if (key > 127)
+            {
+                throw Invalid("Invalid note pitch");
+            }
+
             return NoteSteps[key];
         }
 
@@ -201,7 +278,11 @@ public static class SmafPortableFmRenderer
 
     private static ExtendedPitch ConvertPitch(uint key, int order)
     {
-        if ((key & 0x80000000u) == 0 || (key & 0x7fffe000u) != 0) throw Invalid("Invalid packed extended pitch");
+        if ((key & 0x80000000u) == 0 || (key & 0x7fffe000u) != 0)
+        {
+            throw Invalid("Invalid packed extended pitch");
+        }
+
         var originalFnum = (int)(key & 1023);
         var originalBlock = (int)(key >> 10) & 7;
         // Source GetFmBlockFnumMa2, with no user transposition: preserve its
@@ -211,7 +292,10 @@ public static class SmafPortableFmRenderer
         while (fnum > 1023)
         {
             fnum >>= 1;
-            if (block < 7) block++;
+            if (block < 7)
+            {
+                block++;
+            }
         }
 
         var register = ((fnum << 3) & 0x1c00) | (block << 7) | (fnum & 127);
@@ -223,7 +307,11 @@ public static class SmafPortableFmRenderer
     private static short[][] CreateWaves()
     {
         var waves = Enumerable.Range(0, 8).Select(_ => new short[4096]).ToArray();
-        for (var i = 0; i < 4096; i++) waves[0][i] = (short)Round(32767 * Math.Sin(2 * Math.PI * i / 4096));
+        for (var i = 0; i < 4096; i++)
+        {
+            waves[0][i] = (short)Round(32767 * Math.Sin(2 * Math.PI * i / 4096));
+        }
+
         for (var i = 0; i < 4096; i++)
         {
             var sine = waves[0][i];
@@ -245,12 +333,26 @@ public static class SmafPortableFmRenderer
         using var data = new MemoryStream();
         using var writer = new BinaryWriter(data);
         foreach (var row in Waves)
-        foreach (var value in row)
-            writer.Write(value);
+        {
+            foreach (var value in row)
+            {
+                writer.Write(value);
+            }
+        }
+
         foreach (var row in new[] { Attenuation, PitchRatios, AttackSamples, DecaySamples, ReleaseSamples })
-        foreach (var value in row)
+        {
+            foreach (var value in row)
+            {
+                writer.Write(value);
+            }
+        }
+
+        foreach (var value in NoteSteps)
+        {
             writer.Write(value);
-        foreach (var value in NoteSteps) writer.Write(value);
+        }
+
         return Convert.ToHexStringLower(SHA256.HashData(data.GetBuffer().AsSpan(0, checked((int)data.Length))));
     }
 
@@ -358,7 +460,10 @@ public static class SmafPortableFmRenderer
 
         public void KeyOff()
         {
-            if (stage != 4) stage = 3;
+            if (stage != 4)
+            {
+                stage = 3;
+            }
         }
 
         public void SetPitch(uint step)
@@ -404,22 +509,34 @@ public static class SmafPortableFmRenderer
             if (stage == 0)
             {
                 level = Math.Min(EnvelopeOne, level + attackStep);
-                if (level == EnvelopeOne) stage = 1;
+                if (level == EnvelopeOne)
+                {
+                    stage = 1;
+                }
             }
             else if (stage == 1 && decayStep != 0)
             {
                 level = Math.Max(sustainLevel, level - decayStep);
-                if (level == sustainLevel) stage = 2;
+                if (level == sustainLevel)
+                {
+                    stage = 2;
+                }
             }
             else if (stage == 2)
             {
                 level = Math.Max(0, level - sustainStep);
-                if (level == 0) stage = 4;
+                if (level == 0)
+                {
+                    stage = 4;
+                }
             }
             else if (stage == 3)
             {
                 level = Math.Max(0, level - releaseStep);
-                if (level == 0) stage = 4;
+                if (level == 0)
+                {
+                    stage = 4;
+                }
             }
 
             var channelDepth = modulation switch

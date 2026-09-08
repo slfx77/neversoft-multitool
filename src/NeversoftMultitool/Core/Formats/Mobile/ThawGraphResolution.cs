@@ -6,11 +6,18 @@ public sealed partial class ThawGraphFile
         IReadOnlyList<ThawGraphExternalTable> tables, int pixels, int pngBytes, int integerElements)
     {
         ArgumentNullException.ThrowIfNull(data);
-        if (data.Length > MaximumBytes) throw Invalid("Graph exceeds sixteen MiB");
+        if (data.Length > MaximumBytes)
+        {
+            throw Invalid("Graph exceeds sixteen MiB");
+        }
+
         if (pixels is <= 0 or > 16 * 1024 * 1024 || pngBytes is <= 0 or > 64 * 1024 * 1024 ||
             integerElements is <= 0 or > MaximumIntegerElements)
+        {
             throw new ArgumentOutOfRangeException(nameof(pixels),
                 "Resolution budgets cannot exceed standalone bounds.");
+        }
+
         var context = new ExternalContext(memberIndex, tables);
         return new GraphReader(data, pixels, pngBytes, integerElements).ReadResolved(context);
     }
@@ -19,11 +26,18 @@ public sealed partial class ThawGraphFile
     {
         public ExternalContext(int memberIndex, IReadOnlyList<ThawGraphExternalTable> tables)
         {
-            if (memberIndex < 0 || tables.Count > MaximumNodes) throw Invalid("Invalid external table context");
+            if (memberIndex < 0 || tables.Count > MaximumNodes)
+            {
+                throw Invalid("Invalid external table context");
+            }
+
             MemberIndex = memberIndex;
             Tables = tables;
             if (tables.Sum(table => (long)table.Roots.Count) > MaximumNodes)
+            {
                 throw Invalid("External root budget exceeded");
+            }
+
             FlatRoots = tables.SelectMany(table => table.Roots).ToArray();
         }
 
@@ -44,9 +58,16 @@ public sealed partial class ThawGraphFile
 
         private void ConfigureExternalTables()
         {
-            if (_externalContext == null) return;
+            if (_externalContext == null)
+            {
+                return;
+            }
+
             if (_externalContext.Tables.Count != _graph.DependencyMetadata.Count)
+            {
                 throw Invalid("Serialized dependency count disagrees with the audited caller's table count");
+            }
+
             var start = 0;
             _graph.ExternalTables = _externalContext.Tables.Select(table =>
             {

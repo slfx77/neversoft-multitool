@@ -42,12 +42,16 @@ internal static class ThpgPositionUnwrapper
     {
         var result = new List<SectionBounds>();
         if (data.Length < 0x20)
+        {
             return result;
+        }
 
         var numObjects = BitConverter.ToUInt32(data, 0);
         var totalMeshes = BitConverter.ToUInt32(data, 8);
         if (totalMeshes == 0 || totalMeshes > 500)
+        {
             return result;
+        }
 
         var recordBase = (int)(32 + numObjects * 8 + totalMeshes * 64);
         var previousOffset = 0;
@@ -55,7 +59,9 @@ internal static class ThpgPositionUnwrapper
         {
             var off = recordBase + i * 80;
             if (off + 80 > data.Length)
+            {
                 return [];
+            }
 
             var vifOffset = BitConverter.ToInt32(data, off + 0x14);
             var center = new Vector3(
@@ -97,11 +103,15 @@ internal static class ThpgPositionUnwrapper
     internal static bool UsesQ412Positions(byte[] data, int scanStart, int scanEnd)
     {
         if (data.Length < 0x20)
+        {
             return false;
+        }
 
         var extent = ReadBoundingSphereExtent(data);
         if (extent <= 0)
+        {
             return false;
+        }
 
         var maxAbs = 0;
         var ownedEnd = Math.Clamp(scanEnd, 0, data.Length);
@@ -114,7 +124,11 @@ internal static class ThpgPositionUnwrapper
                 (data[i + 7] & 0x6F) == 0x69)
             {
                 int n = data[i + 6];
-                if (n == 0) n = 256;
+                if (n == 0)
+                {
+                    n = 256;
+                }
+
                 var posOff = (long)i + 8;
                 var positionLength = 6L * n;
                 var posSize = (positionLength + 3) & ~3L;
@@ -128,7 +142,10 @@ internal static class ThpgPositionUnwrapper
                     for (var p = (int)posOff; p + 1 < end; p += 2)
                     {
                         var v = Math.Abs((int)BitConverter.ToInt16(data, p));
-                        if (v > maxAbs) maxAbs = v;
+                        if (v > maxAbs)
+                        {
+                            maxAbs = v;
+                        }
                     }
 
                     i = (int)nrmOff;
@@ -162,7 +179,9 @@ internal static class ThpgPositionUnwrapper
             BitConverter.ToSingle(header, 0x18));
         var radius = BitConverter.ToSingle(header, 0x1C);
         if (!float.IsFinite(radius) || radius <= 0)
+        {
             return;
+        }
 
         var meshStart = new int[meshes.Count];
         var total = 0;
@@ -173,7 +192,9 @@ internal static class ThpgPositionUnwrapper
         }
 
         if (total == 0)
+        {
             return;
+        }
 
         var fine = new Vector3[total];
         var vertexSection = new int[total];
@@ -205,9 +226,13 @@ internal static class ThpgPositionUnwrapper
             var q = Quantize(fine[idx]);
             var sectionKey = (q.X, q.Y, q.Z, vertexSection[idx]);
             if (bySectionKey.TryGetValue(sectionKey, out var representative))
+            {
                 uf.Union(representative, idx, 0, 0, 0);
+            }
             else
+            {
                 bySectionKey[sectionKey] = idx;
+            }
         }
 
         // 2) Strip-adjacency edges, most-confident first. Consecutive strip vertices are
@@ -220,7 +245,9 @@ internal static class ThpgPositionUnwrapper
             for (var i = 1; i < verts.Length; i++)
             {
                 if (verts[i].IsStripRestart)
+                {
                     continue;
+                }
 
                 var a = meshStart[m] + i - 1;
                 var b = meshStart[m] + i;
@@ -235,7 +262,9 @@ internal static class ThpgPositionUnwrapper
         // confident edges first lets the spanning tree avoid them entirely.
         edges.Sort(static (l, r) => l.MaxResid.CompareTo(r.MaxResid));
         foreach (var (a, b, dx, dy, dz, _) in edges)
+        {
             uf.Union(a, b, dx, dy, dz);
+        }
 
         // 3) Resolve each component's absolute band via ResolveComponentBand:
         //    per-vertex containment in the per-section bbox records (exact authored
@@ -269,7 +298,9 @@ internal static class ThpgPositionUnwrapper
         {
             var verts = meshes[m].Vertices;
             for (var i = 0; i < verts.Length; i++)
+            {
                 normals[meshStart[m] + i] = verts[i].Normal;
+            }
         }
 
         var unwrapped = new Vector3[total];
@@ -332,7 +363,9 @@ internal static class ThpgPositionUnwrapper
         {
             var verts = meshes[m].Vertices;
             for (var i = 0; i < verts.Length; i++)
+            {
                 verts[i] = WithPosition(verts[i], unwrapped[meshStart[m] + i]);
+            }
         }
     }
 
@@ -416,7 +449,9 @@ internal static class ThpgPositionUnwrapper
                         var (contact, exact) = ContactScore(unwrapped[idx] + offset, normals[idx], placedGrid);
                         score += contact;
                         if (exact)
+                        {
                             coincidence++;
+                        }
                     }
 
                     if (debug && component.Count >= 100)
@@ -474,13 +509,18 @@ internal static class ThpgPositionUnwrapper
             {
                 var section = vertexSection[idx];
                 if (section < 0 || section >= sections.Count)
+                {
                     continue;
+                }
+
                 sum += AxisOf(sections[section].Center, axis);
                 n++;
             }
 
             if (n > 0)
+            {
                 seedTarget = sum / n;
+            }
         }
 
         var seed = (int)MathF.Round((seedTarget - centroid) / BandSize);
@@ -500,7 +540,9 @@ internal static class ThpgPositionUnwrapper
                 {
                     var section = vertexSection[idx];
                     if (section < 0 || section >= sections.Count)
+                    {
                         continue;
+                    }
 
                     var p = AxisOf(unwrapped[idx], axis) + offset;
                     var c = AxisOf(sections[section].Center, axis);
@@ -582,7 +624,9 @@ internal static class ThpgPositionUnwrapper
         Dictionary<(int X, int Y, int Z), List<(Vector3 Position, Vector3 Normal)>> placedGrid)
     {
         if (placedGrid.Count == 0)
+        {
             return (0f, false);
+        }
 
         var (cx, cy, cz) = Cell(p);
         var bestSq = ProximityCap * ProximityCap;
@@ -594,7 +638,9 @@ internal static class ThpgPositionUnwrapper
                 for (var dz = -1; dz <= 1; dz++)
                 {
                     if (!placedGrid.TryGetValue((cx + dx, cy + dy, cz + dz), out var points))
+                    {
                         continue;
+                    }
 
                     foreach (var (q, n) in points)
                     {
@@ -614,7 +660,9 @@ internal static class ThpgPositionUnwrapper
         var exact = bestSq < 0.01f * 0.01f;
         var distance = MathF.Sqrt(bestSq);
         if (!exact && distance < 1.5f && bestDot < 0.3f)
+        {
             return (ProximityCap + 6f, false); // interpenetration with disagreeing normals
+        }
 
         return (distance, exact);
     }
@@ -710,7 +758,9 @@ internal static class ThpgPositionUnwrapper
         public int Find(int x)
         {
             if (_parent[x] == x)
+            {
                 return x;
+            }
 
             var root = Find(_parent[x]);
             if (_parent[x] != root)
@@ -736,7 +786,9 @@ internal static class ThpgPositionUnwrapper
             var rootA = Find(a);
             var rootB = Find(b);
             if (rootA == rootB)
+            {
                 return; // Later (less confident) edges never override earlier constraints.
+            }
 
             // Band(b) − Band(rootB) = _d[b]; requirement: Band(b) = Band(a) + d.
             // Attach rootB under rootA: Band(rootB) = Band(a) + d − _d[b].
@@ -759,14 +811,19 @@ internal static class ThpgPositionUnwrapper
             _dy[rootB] = offY;
             _dz[rootB] = offZ;
             if (_rank[rootA] == _rank[rootB])
+            {
                 _rank[rootA]++;
+            }
         }
 
         private static int[] CreateIdentity(int count)
         {
             var identity = new int[count];
             for (var i = 0; i < count; i++)
+            {
                 identity[i] = i;
+            }
+
             return identity;
         }
     }

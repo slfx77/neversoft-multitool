@@ -18,7 +18,9 @@ public static class LatePlatformAudio
     public static bool HasSupportedFileName(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
+        {
             return false;
+        }
 
         var name = Path.GetFileName(path);
         return name.EndsWith(Ps3Suffix, StringComparison.OrdinalIgnoreCase)
@@ -70,7 +72,9 @@ public static class LatePlatformAudio
             var probe = Probe(inputPath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (probe == null)
+            {
                 return NotThisFormat();
+            }
 
             // FFmpeg's FSB demuxer does not implement this corpus' FSB3 MP3
             // subtype. Route banks through the byte path so that subtype can
@@ -123,7 +127,9 @@ public static class LatePlatformAudio
         var probe = Probe(fileName, data, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (probe == null)
+        {
             return NotThisFormat();
+        }
 
         var stagedData = data;
         var stagedExtension = probe.Kind switch
@@ -186,11 +192,15 @@ public static class LatePlatformAudio
             }
 
             if (data.Length - position < sizeof(uint))
+            {
                 return null;
+            }
 
             var header = BinaryPrimitives.ReadUInt32BigEndian(data[position..]);
             if ((header & 0xffe00000U) != 0xffe00000U)
+            {
                 return null;
+            }
 
             var currentVersion = (int)((header >> 19) & 0x3);
             var layer = (int)((header >> 17) & 0x3);
@@ -215,7 +225,9 @@ public static class LatePlatformAudio
             var coefficient = currentVersion == 3 ? 144 : 72;
             var frameLength = checked(coefficient * bitrate * 1000 / currentSampleRate + padding);
             if (frameLength < 4 || frameLength > data.Length - position)
+            {
                 return null;
+            }
 
             if (frameCount == 0)
             {
@@ -238,10 +250,14 @@ public static class LatePlatformAudio
         // The corpus minimum is three complete frames. Requiring that measured
         // floor avoids claiming short sync-like data as a raw MP3 stream.
         if (position != data.Length || frameCount < 3)
+        {
             return null;
+        }
 
         if (contentLength == 0)
+        {
             contentLength = data.Length;
+        }
 
         var encodedSamples = checked((long)frameCount * samplesPerFrame);
         return new LatePlatformAudioProbeResult(
@@ -304,8 +320,8 @@ public static class LatePlatformAudio
             || BinaryPrimitives.ReadUInt16LittleEndian(header[56..58]) != 255
             || BinaryPrimitives.ReadInt16LittleEndian(header[58..60]) != 128
             || BinaryPrimitives.ReadUInt16LittleEndian(header[60..62]) != 255
-            || BinaryPrimitives.ReadSingleLittleEndian(header[64..68]) != 1f
-            || BinaryPrimitives.ReadSingleLittleEndian(header[68..72]) != 10_000f
+            || !BinaryPrimitives.ReadSingleLittleEndian(header[64..68]).Equals(1f)
+            || !BinaryPrimitives.ReadSingleLittleEndian(header[68..72]).Equals(10_000f)
             || BinaryPrimitives.ReadInt32LittleEndian(header[72..76]) != 0
             || BinaryPrimitives.ReadUInt16LittleEndian(header[76..78]) != 0
             || BinaryPrimitives.ReadInt16LittleEndian(header[78..80]) != 0)
@@ -350,7 +366,9 @@ public static class LatePlatformAudio
             var blockSize = checked(36 * channels);
             var blockCount = checked(((long)decodedSamples + 63) / 64);
             if (blockCount * blockSize != encodedSize)
+            {
                 return null;
+            }
 
             for (var blockOffset = 0; blockOffset < payload.Length; blockOffset += blockSize)
             {
@@ -359,7 +377,9 @@ public static class LatePlatformAudio
                 {
                     var stateOffset = blockOffset + channel * 4;
                     if (payload[stateOffset + 2] > 88 || payload[stateOffset + 3] != 0)
+                    {
                         return null;
+                    }
                 }
             }
 
@@ -424,20 +444,28 @@ public static class LatePlatformAudio
         }
 
         if (!data[52..56].SequenceEqual("data"u8))
+        {
             return null;
+        }
 
         var encodedSize = BinaryPrimitives.ReadUInt32LittleEndian(data[56..60]);
         if (encodedSize == 0 || encodedSize % XmaPacketSize != 0)
+        {
             return null;
+        }
 
         var dataEnd = XmaHeaderSize + (long)encodedSize;
         if (dataEnd + 12 > data.Length || dataEnd > int.MaxValue)
+        {
             return null;
+        }
 
         var packetCount = checked((int)(encodedSize / XmaPacketSize));
         var seekOffset = (int)dataEnd;
         if (!data.Slice(seekOffset, 4).SequenceEqual("seek"u8))
+        {
             return null;
+        }
 
         var seekSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(seekOffset + 4, 4));
         var expectedSeekSize = checked((packetCount + 2) * sizeof(uint));
@@ -455,7 +483,9 @@ public static class LatePlatformAudio
             cancellationToken.ThrowIfCancellationRequested();
             var packetOffset = XmaHeaderSize + packet * XmaPacketSize;
             if ((data[packetOffset + 2] & 0x07) != 0 || data[packetOffset + 3] != 0)
+            {
                 return null;
+            }
 
             var seekValue = BinaryPrimitives.ReadUInt32LittleEndian(
                 data.Slice(seekOffset + 16 + packet * sizeof(uint), sizeof(uint)));

@@ -9,13 +9,21 @@ public static class StandardImagePaths
     {
         var parts = relativePath.Replace('\\', '/').Split("::");
         if (parts.Length > 1)
+        {
             parts[0] = Path.GetFileName(parts[0]);
+        }
+
         var path = string.Join('/', parts);
         if (!createSubdirectories)
+        {
             path = Path.GetFileName(path);
+        }
         // Keep the source suffix to distinguish same-stem PNG and BMP resources.
         if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        {
             path += ".png";
+        }
+
         return ArchiveExtractionPath.GetContainedPath(outputRoot, path, "Image output");
     }
 }

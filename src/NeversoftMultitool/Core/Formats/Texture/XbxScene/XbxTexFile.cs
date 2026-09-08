@@ -14,7 +14,11 @@ public static class XbxTexFile
     /// <summary>Returns true if the data begins with a valid Xbox TEX header (version 1).</summary>
     public static bool IsTexFile(ReadOnlySpan<byte> data)
     {
-        if (data.Length < 8) return false;
+        if (data.Length < 8)
+        {
+            return false;
+        }
+
         var version = BitConverter.ToUInt32(data);
         return version == 1;
     }
@@ -38,11 +42,15 @@ public static class XbxTexFile
         try
         {
             if (data.Length < 8)
+            {
                 return Ps2TexResult.Fail("File too small");
+            }
 
             var version = BitConverter.ToUInt32(data);
             if (version != 1)
+            {
                 return Ps2TexResult.Fail($"Unsupported TEX version {version} (expected 1)");
+            }
 
             var numTextures = BitConverter.ToUInt32(data[4..]);
             var textures = new List<Ps2Texture>();
@@ -51,7 +59,9 @@ public static class XbxTexFile
             for (var i = 0; i < numTextures; i++)
             {
                 if (offset + 32 > data.Length)
+                {
                     return Ps2TexResult.Fail($"Truncated texture header at index {i}");
+                }
 
                 var checksum = BitConverter.ToUInt32(data[offset..]);
                 var rawWidth = BitConverter.ToUInt32(data[(offset + 4)..]);
@@ -64,19 +74,27 @@ public static class XbxTexFile
                 offset += 32;
 
                 if (rawWidth == 0 || rawHeight == 0 || rawWidth > 4096 || rawHeight > 4096)
+                {
                     return Ps2TexResult.Fail($"Texture {i} has invalid dimensions {rawWidth}x{rawHeight}");
+                }
+
                 var width = (int)rawWidth;
                 var height = (int)rawHeight;
 
                 if (levels <= 0)
+                {
                     return Ps2TexResult.Fail($"Texture {i} has invalid mip level count {levels}");
+                }
 
                 // Read optional palette
                 byte[]? palette = null;
                 if (rawPalSize > 0)
                 {
                     if (rawPalSize > (uint)(data.Length - offset))
+                    {
                         return Ps2TexResult.Fail($"Truncated palette at texture {i}");
+                    }
+
                     var palSize = (int)rawPalSize;
                     palette = data.Slice(offset, palSize).ToArray();
                     offset += palSize;
@@ -87,13 +105,18 @@ public static class XbxTexFile
                 for (var mip = 0; mip < levels; mip++)
                 {
                     if (offset + 4 > data.Length)
+                    {
                         return Ps2TexResult.Fail($"Truncated mip header at texture {i}, mip {mip}");
+                    }
 
                     var rawDataSize = BitConverter.ToUInt32(data[offset..]);
                     offset += 4;
 
                     if (rawDataSize > (uint)(data.Length - offset))
+                    {
                         return Ps2TexResult.Fail($"Truncated mip data at texture {i}, mip {mip}");
+                    }
+
                     var dataSize = (int)rawDataSize;
 
                     if (mip == 0)
@@ -128,12 +151,18 @@ public static class XbxTexFile
     /// <summary>Save all parsed textures to PNG files. Returns the count written.</summary>
     public static int SaveAllAsPng(Ps2TexResult result, string outputDir, string stem)
     {
-        if (!result.Success) return 0;
+        if (!result.Success)
+        {
+            return 0;
+        }
 
         var count = 0;
         foreach (var tex in result.Textures)
         {
-            if (tex.Pixels == null) continue;
+            if (tex.Pixels == null)
+            {
+                continue;
+            }
 
             var name = tex.Name ?? QbKey.QbKey.TryResolve(tex.Checksum) ?? $"{tex.Checksum:X8}";
             var path = Path.Combine(outputDir, stem, $"{name}.png");
@@ -206,7 +235,11 @@ public static class XbxTexFile
             for (var i = 0; i < width * height; i++)
             {
                 var byteIdx = i / 2;
-                if (byteIdx >= data.Length) break;
+                if (byteIdx >= data.Length)
+                {
+                    break;
+                }
+
                 var idx = (i & 1) == 0 ? data[byteIdx] & 0x0F : data[byteIdx] >> 4;
                 if (idx < paletteEntries)
                 {

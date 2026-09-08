@@ -33,7 +33,9 @@ internal static class PsxAnimDecompressor
     public static int Decompress(ReadOnlySpan<byte> src, Span<short> dst, int step, int streamLength)
     {
         if (src.IsEmpty)
+        {
             throw new InvalidDataException("PSX animation compressed stream is missing its header");
+        }
 
         var srcIdx = 0;
         var header = src[srcIdx++];
@@ -66,7 +68,10 @@ internal static class PsxAnimDecompressor
                 break;
             default:
                 if (mode is >= 1 and <= 13)
+                {
                     srcIdx = ModeBitPackedDelta(src, srcIdx, dst, step, mode + 1, numSegments, segLength, remainder);
+                }
+
                 break;
         }
 
@@ -200,7 +205,9 @@ internal static class PsxAnimDecompressor
 
         // If we ended mid-byte, the next stream starts on the following byte.
         if (bitOff != 0)
+        {
             byteIdx++;
+        }
 
         return byteIdx;
     }
@@ -250,7 +257,9 @@ internal static class PsxAnimDecompressor
         // Sign-extend from bitWidth.
         var signBit = 1 << (bitWidth - 1);
         if ((value & signBit) != 0)
+        {
             value |= -1 << bitWidth;
+        }
 
         var nextBit = bitOff + bitWidth;
         byteIdx += nextBit >> 3;

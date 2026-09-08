@@ -64,20 +64,26 @@ public static class NdsTextureDecoder
     private static uint TransparentIndices(NdsTextureEntry entry)
     {
         if (!entry.Color0Transparent || entry.Palette.Length == 0)
+        {
             return 0;
+        }
 
         var mask = 1u;
         var key = entry.Palette[0];
         int r0 = (key & 31) << 3, g0 = ((key >> 5) & 31) << 3, b0 = ((key >> 10) & 31) << 3;
         if (r0 < 200 || b0 < 200 || g0 > 100)
+        {
             return mask;
+        }
 
         for (var i = 1; i < Math.Min(entry.Palette.Length, 32); i++)
         {
             var c = entry.Palette[i];
             int r = (c & 31) << 3, g = ((c >> 5) & 31) << 3, b = ((c >> 10) & 31) << 3;
             if (Math.Abs(r - r0) <= 24 && Math.Abs(g - g0) <= 24 && Math.Abs(b - b0) <= 24)
+            {
                 mask |= 1u << i;
+            }
         }
 
         return mask;
@@ -138,7 +144,10 @@ public static class NdsTextureDecoder
     private static void Paletted(NdsTextureEntry entry, int index, Span<byte> dest, byte alpha)
     {
         if ((uint)index < (uint)entry.Palette.Length)
+        {
             Bgr555(entry.Palette[index], dest);
+        }
+
         dest[3] = alpha;
     }
 

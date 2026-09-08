@@ -67,9 +67,15 @@ public sealed class GbcThps1SpriteSequencer
         token.ThrowIfCancellationRequested();
         bounds ??= new ExecutionBounds();
         if (bounds.MaxCommands is < 1 or > 4096 || bounds.MaxSourceRecordBytes is < 1 or > 16384)
+        {
             throw new ArgumentOutOfRangeException(nameof(bounds));
+        }
+
         if (_state[14] is not (1 or 2))
+        {
             throw new InvalidDataException("A native THPS1 script call requires initialized phase 1 or active phase 2");
+        }
+
         var state = (byte[])_state.Clone();
         var ordinal = _ordinal;
         var visits = new List<CommandVisit>();
@@ -78,7 +84,10 @@ public sealed class GbcThps1SpriteSequencer
         {
             var selector = state[15];
             if (selector >= _catalog.Programs.Count || _catalog.Programs[selector].IsNull)
+            {
                 throw new InvalidDataException("THPS1 script selector has no source-owned program");
+            }
+
             Consume(2);
             state[14] = 2;
             Put(state, 15, _catalog.Programs[selector].Address);
@@ -90,9 +99,15 @@ public sealed class GbcThps1SpriteSequencer
         {
             token.ThrowIfCancellationRequested();
             if (visits.Count >= bounds.MaxCommands)
+            {
                 throw new InvalidDataException("THPS1 sprite call exceeds its command budget");
+            }
+
             if (!_commands.TryGetValue(pc, out var raw))
+            {
                 throw new InvalidDataException("THPS1 script PC is not a source command boundary");
+            }
+
             Consume(raw.Length);
             var current = pc;
             pc = checked((ushort)(pc + raw.Length));
@@ -122,8 +137,15 @@ public sealed class GbcThps1SpriteSequencer
                         }
                         else
                         {
-                            if (raw[0] is 0x10 or 0x14 or 0x3E) state[5] = raw[1];
-                            if (raw[0] is 0x12 or 0x14 or 0x3E) state[8] = raw[raw[0] == 0x12 ? 1 : 2];
+                            if (raw[0] is 0x10 or 0x14 or 0x3E)
+                            {
+                                state[5] = raw[1];
+                            }
+
+                            if (raw[0] is 0x12 or 0x14 or 0x3E)
+                            {
+                                state[8] = raw[raw[0] == 0x12 ? 1 : 2];
+                            }
                         }
                     }
 
@@ -138,7 +160,11 @@ public sealed class GbcThps1SpriteSequencer
                     break;
                 case 0x0C:
                     state[18] = unchecked((byte)(state[18] - 1));
-                    if (state[18] != 0) pc = Word(state, 19);
+                    if (state[18] != 0)
+                    {
+                        pc = Word(state, 19);
+                    }
+
                     break;
                 case 0x16:
                     state[5] = 0;
@@ -148,10 +174,16 @@ public sealed class GbcThps1SpriteSequencer
                 case 0x20: state[0] ^= 0x40; break;
                 case 0x2E:
                     if (state[29] >= 4)
+                    {
                         throw new InvalidDataException(
                             "THPS1 artwork slot is outside the four source-owned request records");
+                    }
+
                     var request = GlobalIndex((ushort)(0xC433 + state[29] * 4));
-                    if (state[request + 1] == raw[1]) outcome = "sameArtRequest";
+                    if (state[request + 1] == raw[1])
+                    {
+                        outcome = "sameArtRequest";
+                    }
                     else
                     {
                         state[request] = 1;
@@ -163,7 +195,11 @@ public sealed class GbcThps1SpriteSequencer
                 case 0x34: sound = raw[1]; break;
                 case 0x3A: state[0] &= 0xBF; break;
                 case 0x3C:
-                    if ((state[0] & 64) != 0) sound = raw[1];
+                    if ((state[0] & 64) != 0)
+                    {
+                        sound = raw[1];
+                    }
+
                     break;
                 case 0x40: state[2] = raw[1]; break;
                 case 0x42:
@@ -172,7 +208,10 @@ public sealed class GbcThps1SpriteSequencer
                         Put(state, 15, current);
                         outcome = reason = "artModeBusy";
                     }
-                    else state[GlobalIndex(0xC435)] = raw[1];
+                    else
+                    {
+                        state[GlobalIndex(0xC435)] = raw[1];
+                    }
 
                     break;
                 case 0x44:
@@ -185,7 +224,10 @@ public sealed class GbcThps1SpriteSequencer
                     }
 
                     if (state[29] >= 8)
+                    {
                         throw new InvalidDataException("THPS1 object palette slot exceeds its source bound");
+                    }
+
                     state[GlobalIndex(0xC10D)] = state[29];
                     var palette = GlobalIndex((ushort)(0xC158 + state[29] * 8));
                     if (raw[0] == 0x44)
@@ -193,16 +235,27 @@ public sealed class GbcThps1SpriteSequencer
                         state[palette + 2] = 0xFF;
                         state[palette + 3] = 0x7F;
                     }
-                    else state.AsSpan(palette + 64, 8).CopyTo(state.AsSpan(palette, 8));
+                    else
+                    {
+                        state.AsSpan(palette + 64, 8).CopyTo(state.AsSpan(palette, 8));
+                    }
 
                     state[GlobalIndex(0xC10C)] = 4;
                     break;
                 default: throw new InvalidDataException("THPS1 command lacks verified source-program behavior");
             }
 
-            if (ordinal == ulong.MaxValue) throw new InvalidDataException("THPS1 sprite command ordinal overflow");
+            if (ordinal == ulong.MaxValue)
+            {
+                throw new InvalidDataException("THPS1 sprite command ordinal overflow");
+            }
+
             visits.Add(new CommandVisit(ordinal++, current, raw[0], _catalog.GetCommand(current).Name, outcome, sound));
-            if (reason is null) continue;
+            if (reason is null)
+            {
+                continue;
+            }
+
             token.ThrowIfCancellationRequested();
             _state = state;
             _ordinal = ordinal;
@@ -214,7 +267,10 @@ public sealed class GbcThps1SpriteSequencer
             // Counts complete visited source records, including retained wait operands.
             // It is a publication bound, not a hardware memory-read trace.
             if (count > bounds.MaxSourceRecordBytes - reads)
+            {
                 throw new InvalidDataException("THPS1 sprite call exceeds its source-byte budget");
+            }
+
             reads += count;
         }
     }
@@ -222,8 +278,11 @@ public sealed class GbcThps1SpriteSequencer
     private static byte[] CopyState(ReadOnlySpan<byte> state)
     {
         if (state.Length != NativeContractBytes)
+        {
             throw new ArgumentException("THPS1 script state requires all 187 object/global contract bytes",
                 nameof(state));
+        }
+
         return state.ToArray();
     }
 

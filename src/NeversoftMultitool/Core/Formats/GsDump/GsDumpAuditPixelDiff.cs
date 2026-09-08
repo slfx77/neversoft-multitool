@@ -19,7 +19,9 @@ internal static class GsDumpAuditPixelDiff
     {
         using var reference = Image.Load<Rgba32>(pngPath);
         if (reference.Width != width || reference.Height != height)
+        {
             reference.Mutate(ctx => ctx.Resize(width, height));
+        }
 
         var referencePixels = new byte[width * height * 4];
         reference.CopyPixelDataTo(referencePixels);
@@ -67,7 +69,9 @@ internal static class GsDumpAuditPixelDiff
         }
 
         if (diffPath != null)
+        {
             GsDumpAuditResolvers.SaveRgba(diffPath, diffPixels, width, height);
+        }
 
         return new GsPixelDiffStats
         {
@@ -96,7 +100,9 @@ internal static class GsDumpAuditPixelDiff
             {
                 var i = (y * width + x) * 4;
                 if (pixels[i] == 0 && pixels[i + 1] == 0 && pixels[i + 2] == 0)
+                {
                     continue;
+                }
 
                 minX = Math.Min(minX, x);
                 minY = Math.Min(minY, y);

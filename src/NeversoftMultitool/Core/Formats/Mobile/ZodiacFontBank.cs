@@ -53,13 +53,20 @@ public sealed class ZodiacFontBank
             token.ThrowIfCancellationRequested();
             var at = checked((int)U32(arm, 0x186ED4 + i * 4));
             var end = Array.IndexOf(arm, (byte)0, at, Math.Min(256, arm.Length - at));
-            if (end < at) throw new InvalidDataException("Unterminated native font path");
+            if (end < at)
+            {
+                throw new InvalidDataException("Unterminated native font path");
+            }
+
             var path = Encoding.ASCII.GetString(arm, at, end - at);
             var name = path[(path.LastIndexOf('\\') + 1)..].ToLowerInvariant();
             var fontIndex = Array.FindIndex(Expected, row => row.Name == name);
             var family = checked((int)U32(arm, 0x186E84 + i * 4));
             if (fontIndex is < 0 or > 4 || family is not (0 or 2))
+            {
                 throw new InvalidDataException("Unverified font selector");
+            }
+
             selectors[i] = new FontSelector(i, fontIndex, name, path, new SourceBytes(arm, 0x186ED4 + i * 4, 4),
                 new SourceBytes(arm, at, end - at + 1), new SourceBytes(arm, 0x186E84 + i * 4, 4), family);
         }
@@ -71,7 +78,10 @@ public sealed class ZodiacFontBank
             var codes = Enumerable.Range(0, 15)
                 .Select(i => new IconCode(U32(arm, at + i * 4), checked((int)U32(arm, at + 60 + i * 4)))).ToArray();
             if (codes.Any(code => (uint)code.IconIndex >= 18))
+            {
                 throw new InvalidDataException("Unverified icon reference");
+            }
+
             return new IconMapping(family, new SourceBytes(arm, at, 120), ReadOnly(codes));
         }).ToArray());
         (string Name, int Offset, int Size)[] ranges =
@@ -108,7 +118,10 @@ public sealed class ZodiacFontBank
         ArgumentNullException.ThrowIfNull(members);
         token.ThrowIfCancellationRequested();
         if (prc.Length > 16 * 1024 * 1024 || members.Count != 6)
+        {
             throw new InvalidDataException("Expected one bounded PRC and exactly six Zodiac font members");
+        }
+
         var owned = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in members)
         {
@@ -117,21 +130,37 @@ public sealed class ZodiacFontBank
                 pair.Value.Length > MaximumMemberBytes
                 || !Expected.Any(row => row.Name.Equals(pair.Key, StringComparison.OrdinalIgnoreCase)) ||
                 owned.ContainsKey(pair.Key))
+            {
                 throw new InvalidDataException("Invalid, duplicated or oversized Zodiac font member");
+            }
+
             owned.Add(pair.Key, pair.Value.ToArray());
         }
 
-        if (owned.Count != 6) throw new InvalidDataException("Missing Zodiac font member");
+        if (owned.Count != 6)
+        {
+            throw new InvalidDataException("Missing Zodiac font member");
+        }
+
         foreach (var row in Expected)
         {
             if (!owned.TryGetValue(row.Name, out var bytes) || bytes.Length != row.Size)
+            {
                 throw new InvalidDataException("Missing or truncated Zodiac font member");
-            if (Hash(bytes) != row.Sha256) throw new NotSupportedException("Unverified Zodiac font member revision");
+            }
+
+            if (Hash(bytes) != row.Sha256)
+            {
+                throw new NotSupportedException("Unverified Zodiac font member revision");
+            }
         }
 
         var (arm, offset, size) = ZodiacNativeData.ReadArmResource(prc.ToArray(), token);
         if (Hash(arm) != ZodiacNativeData.SupportedArmSha256)
+        {
             throw new NotSupportedException("Unverified Zodiac font native revision");
+        }
+
         return new ZodiacFontBank(arm, owned, offset, size, token);
     }
 
@@ -139,22 +168,36 @@ public sealed class ZodiacFontBank
     {
         token.ThrowIfCancellationRequested();
         if (source.Length is < 14 or > MaximumMemberBytes)
+        {
             throw new InvalidDataException("Unbounded Zodiac font member");
+        }
+
         var split = BinaryPrimitives.ReadUInt32LittleEndian(source);
-        if (split < 9 || split > source.Length - 5) throw new InvalidDataException("Invalid Zodiac font stream offset");
+        if (split < 9 || split > source.Length - 5)
+        {
+            throw new InvalidDataException("Invalid Zodiac font stream offset");
+        }
+
         var raw = source.ToArray();
         var at = (int)split;
         var metadata = DecodeRle40(raw.AsSpan(4, at - 4), 520, token);
         var pixels = DecodeRle40(raw.AsSpan(at), 255 * 128, token);
         if (metadata.Length != 520 || metadata[0] != 128 || metadata[1] == 0 || metadata[2] != 16 || metadata[3] != 16
             || pixels.Length != metadata[1] * 128)
+        {
             throw new InvalidDataException("Unsupported Zodiac glyph header or pixel extent");
+        }
+
         var codes = new CharacterCode[256];
         for (var i = 0; i < codes.Length; i++)
         {
             var glyph = metadata[8 + i];
             var advance = metadata[264 + i];
-            if (glyph >= metadata[1]) throw new InvalidDataException("Invalid Zodiac character glyph reference");
+            if (glyph >= metadata[1])
+            {
+                throw new InvalidDataException("Invalid Zodiac character glyph reference");
+            }
+
             codes[i] = new CharacterCode(i, glyph, advance, (byte)Math.Min((advance >> 1) & 127, 8));
         }
 
@@ -177,27 +220,45 @@ public sealed class ZodiacFontBank
     {
         token.ThrowIfCancellationRequested();
         if (source.Length is < 4 or > MaximumMemberBytes || source[0] != 0x40)
+        {
             throw new InvalidDataException("Expected a bounded native type40 stream");
+        }
+
         var size = (int)(BinaryPrimitives.ReadUInt32LittleEndian(source) >> 8);
         if (size <= 0 || size > maximumDecoded || size > 255 * 128)
+        {
             throw new InvalidDataException("Native type40 output exceeds its verified bound");
+        }
+
         var result = new byte[size];
         var input = 4;
         var output = 0;
         while (output < size)
         {
             token.ThrowIfCancellationRequested();
-            if (input >= source.Length) throw new InvalidDataException("Truncated native type40 opcode");
+            if (input >= source.Length)
+            {
+                throw new InvalidDataException("Truncated native type40 opcode");
+            }
+
             var opcode = source[input++];
             var count = Math.Min((opcode & 128) != 0 ? opcode & 127 : opcode + 1, size - output);
             if ((opcode & 128) != 0)
             {
-                if (input >= source.Length) throw new InvalidDataException("Truncated native type40 repeat");
+                if (input >= source.Length)
+                {
+                    throw new InvalidDataException("Truncated native type40 repeat");
+                }
+
                 result.AsSpan(output, count).Fill(source[input++]);
             }
             else
             {
-                if (count > source.Length - input) throw new InvalidDataException("Truncated native type40 literal");
+                if (count > source.Length - input)
+                {
+                    throw new InvalidDataException("Truncated native type40 literal");
+                }
+
                 source.Slice(input, count).CopyTo(result.AsSpan(output));
                 input += count;
             }
@@ -205,7 +266,11 @@ public sealed class ZodiacFontBank
             output += count;
         }
 
-        if (input != source.Length) throw new InvalidDataException("Trailing native type40 bytes");
+        if (input != source.Length)
+        {
+            throw new InvalidDataException("Trailing native type40 bytes");
+        }
+
         return result;
     }
 
@@ -214,7 +279,11 @@ public sealed class ZodiacFontBank
         token.ThrowIfCancellationRequested();
         var font = GetFont(fontIndex);
         ValidatePalette(paletteIndex);
-        if ((uint)glyphIndex >= font.GlyphCount) throw new ArgumentOutOfRangeException(nameof(glyphIndex));
+        if ((uint)glyphIndex >= font.GlyphCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(glyphIndex));
+        }
+
         return new Raster(16, 16, RenderIndexed(font.Glyphs[glyphIndex].Source.Span, paletteWords[paletteIndex], token),
             ReadOnly(new[] { new Rectangle(glyphIndex, 0, 0, 16, 16) }));
     }
@@ -230,7 +299,11 @@ public sealed class ZodiacFontBank
     public Raster RenderIcon(int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if ((uint)index >= Icons.Count) throw new ArgumentOutOfRangeException(nameof(index));
+        if ((uint)index >= Icons.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         return new Raster(16, 16, RenderDirect(Icons[index].Source.Span, token),
             ReadOnly(new[] { new Rectangle(index, 0, 0, 16, 16) }));
     }
@@ -255,7 +328,9 @@ public sealed class ZodiacFontBank
             var y = i / columns * 16;
             rectangles[i] = new Rectangle(i, x, y, 16, 16);
             for (var row = 0; row < 16; row++)
+            {
                 cell.Rgba.AsSpan(row * 64, 64).CopyTo(rgba.AsSpan(((y + row) * width + x) * 4));
+            }
         }
 
         return new Raster(width, height, rgba, ReadOnly(rectangles));
@@ -266,13 +341,24 @@ public sealed class ZodiacFontBank
     {
         token.ThrowIfCancellationRequested();
         if (pixels.Length != 128 || palette.Length != 16)
+        {
             throw new InvalidDataException("Expected one 16x16 indexed glyph and sixteen colors");
+        }
+
         var rgba = new byte[1024];
         for (var i = 0; i < 256; i++)
         {
-            if ((i & 15) == 0) token.ThrowIfCancellationRequested();
+            if ((i & 15) == 0)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+
             var index = (pixels[i / 2] >> (i % 2 * 4)) & 15;
-            if (index == 0) continue;
+            if (index == 0)
+            {
+                continue;
+            }
+
             var color = ConvertPaletteColor(palette[index], false);
             rgba[i * 4] = color.R;
             rgba[i * 4 + 1] = color.G;
@@ -286,13 +372,25 @@ public sealed class ZodiacFontBank
     internal static byte[] RenderDirect(ReadOnlySpan<byte> pixels, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (pixels.Length != 512) throw new InvalidDataException("Expected one 16x16 direct icon");
+        if (pixels.Length != 512)
+        {
+            throw new InvalidDataException("Expected one 16x16 direct icon");
+        }
+
         var rgba = new byte[1024];
         for (var i = 0; i < 256; i++)
         {
-            if ((i & 15) == 0) token.ThrowIfCancellationRequested();
+            if ((i & 15) == 0)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+
             var value = BinaryPrimitives.ReadUInt16LittleEndian(pixels.Slice(i * 2, 2));
-            if (value == 0xF81F) continue;
+            if (value == 0xF81F)
+            {
+                continue;
+            }
+
             var (r, g, b) = Rgb(value);
             rgba[i * 4] = r;
             rgba[i * 4 + 1] = g;
@@ -327,7 +425,9 @@ public sealed class ZodiacFontBank
     private static void ValidatePalette(int index)
     {
         if ((uint)index >= 5)
+        {
             throw new ArgumentOutOfRangeException(nameof(index), "Only explicit text palettes 0..4 are supported");
+        }
     }
 
     private static ReadOnlyCollection<T> ReadOnly<T>(T[] array)

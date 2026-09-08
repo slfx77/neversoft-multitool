@@ -91,7 +91,9 @@ public static class MeshOutputPathPlanner
         foreach (var outputStems in flatOutputStems)
         {
             foreach (var outputStem in outputStems)
+            {
                 flatAliasCounts[outputStem] = flatAliasCounts.GetValueOrDefault(outputStem) + 1;
+            }
         }
 
         var naturalPlans = new List<NaturalPlan>(candidates.Count);
@@ -115,7 +117,9 @@ public static class MeshOutputPathPlanner
         // early `foo_2` backstop can steal a later record's preferred `foo_2`.
         var reservedPreferredKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var natural in naturalPlans)
+        {
             reservedPreferredKeys.UnionWith(OutputKeys(natural.Subdirectory, natural.OutputStems));
+        }
 
         var assignedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var planned = new PlannedOutput[naturalPlans.Count];
@@ -258,7 +262,9 @@ public static class MeshOutputPathPlanner
         {
             var root = inputRoot.Replace('\\', '/').TrimEnd('/');
             if (directory.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            {
                 directory = directory[root.Length..].TrimStart('/');
+            }
         }
         else
         {
@@ -278,22 +284,30 @@ public static class MeshOutputPathPlanner
     private static string Sanitize(string relativeDirectory)
     {
         if (string.IsNullOrEmpty(relativeDirectory))
+        {
             return "";
+        }
 
         var invalid = Path.GetInvalidFileNameChars();
         var parts = new List<string>();
         foreach (var segment in relativeDirectory.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             if (segment is "." or "..")
+            {
                 continue;
+            }
 
             var builder = new StringBuilder(segment.Length);
             foreach (var c in segment)
+            {
                 builder.Append(Array.IndexOf(invalid, c) >= 0 ? '_' : c);
+            }
 
             var cleaned = builder.ToString().Trim();
             if (cleaned.Length > 0)
+            {
                 parts.Add(cleaned);
+            }
         }
 
         return parts.Count == 0 ? "" : Path.Combine([.. parts]);

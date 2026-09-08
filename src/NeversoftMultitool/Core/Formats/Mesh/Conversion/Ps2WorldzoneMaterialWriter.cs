@@ -15,11 +15,15 @@ internal static class Ps2WorldzoneMaterialWriter
         Dictionary<Ps2DestinationAlphaLeafGeometryKey, Ps2DestinationAlphaMaskCandidate> recentAlphaMasks)
     {
         if (textureChecksum == 0 || leaf.IsBillboard)
+        {
             return false;
+        }
 
         var alphaBlend = (byte)(leaf.DmaAlpha1 & 0xFF);
         if (!Ps2GeomRenderSemantics.IsStandardSourceAlphaBlend(alphaBlend))
+        {
             return false;
+        }
 
         if (!recentAlphaMasks.TryGetValue(geometryKey, out var previous) ||
             previous.TextureChecksum != textureChecksum)
@@ -29,7 +33,9 @@ internal static class Ps2WorldzoneMaterialWriter
 
         var previousAlphaBlend = (byte)(previous.Leaf.DmaAlpha1 & 0xFF);
         if (previousAlphaBlend is not (0x0A or 0x1A or 0x00))
+        {
             return false;
+        }
 
         var (min, max) = Ps2WorldzoneGeometryWriter.ComputeBbox(leaf.Vertices);
         var size = max - min;
@@ -60,7 +66,9 @@ internal static class Ps2WorldzoneMaterialWriter
             leaf.IsBillboard,
             alphaModeKey);
         if (materialCache.TryGetValue(key, out var existing))
+        {
             return existing;
+        }
 
         var materialName = textureChecksum != 0
             ? ModelDocumentGeometryAdapter.ResolveQbName(textureChecksum, $"tex_{textureChecksum:X8}")
@@ -124,9 +132,15 @@ internal static class Ps2WorldzoneMaterialWriter
         Ps2TexaTextureResolver? texaTextureProvider)
     {
         if (texaTextureProvider != null)
+        {
             return texaTextureProvider;
+        }
+
         if (textureProvider == null)
+        {
             return null;
+        }
+
         return (checksum, _) => textureProvider(checksum);
     }
 

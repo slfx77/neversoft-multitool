@@ -51,19 +51,28 @@ public static class ImageCommand
                     .OrderBy(path => path, StringComparer.Ordinal).ToArray();
                 folderSources = SourceSafeOutputFile.PrepareSources(files, token);
                 foreach (var file in files)
+                {
                     Export(File.ReadAllBytes(file), Path.GetRelativePath(root, file), []);
+                }
             }
             else if (File.Exists(input) && StandardImageFile.IsCandidateFileName(input))
+            {
                 Export(File.ReadAllBytes(input), Path.GetFileName(input), [input]);
+            }
             else if (File.Exists(input))
             {
                 using var archive = ArchiveFileSystem.TryOpen(input);
                 if (archive == null)
+                {
                     throw new InvalidDataException("Input is not a readable image or supported archive.");
+                }
+
                 Visit(archive, Path.GetFileName(input));
             }
             else
+            {
                 throw new FileNotFoundException("Input file or directory was not found.", input);
+            }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or ArgumentException)
@@ -82,11 +91,16 @@ public static class ImageCommand
                 token.ThrowIfCancellationRequested();
                 var relativePath = prefix + "::" + entry.FullName;
                 if (StandardImageFile.IsCandidateFileName(entry.Name))
+                {
                     Export(archive.ReadEntry(entry), relativePath, [input]);
+                }
                 else
                 {
                     using var nested = archive.TryOpenNested(entry);
-                    if (nested != null) Visit(nested, relativePath);
+                    if (nested != null)
+                    {
+                        Visit(nested, relativePath);
+                    }
                 }
             }
         }
@@ -105,17 +119,27 @@ public static class ImageCommand
 
             var destination = StandardImagePaths.GetOutputPath(output, relativePath);
             if (!destinations.Add(destination))
+            {
                 throw new InvalidDataException($"Images map to the same output: {relativePath}");
+            }
+
             var image = parsed.Textures[0];
             if (folderSources != null)
+            {
                 SourceSafeOutputFile.WriteTransactionally(destination, folderSources,
                     path => ImageWriter.WritePng(path, image.Width, image.Height, image.Pixels!), token);
+            }
             else
+            {
                 SourceSafeOutputFile.WriteTransactionally(destination, sources,
                     path => ImageWriter.WritePng(path, image.Width, image.Height, image.Pixels!), token);
+            }
+
             written++;
             if (verbose)
+            {
                 AnsiConsole.MarkupLine($"[green]OK[/] {Markup.Escape(relativePath)} ({image.Width}x{image.Height})");
+            }
         }
     }
 }

@@ -19,11 +19,19 @@ internal static class ThawZoneTexHeaderDataSupport
     {
         var candidate = SelectHeaderDataSlotCandidate(fileData, uploads, dataBaseOffset, dataOffsetBias, entry);
         if (!candidate.HasValue)
+        {
             return null;
+        }
+
         if (sameCbpClutSources == null || !sameCbpClutSources.TryGetValue(entry, out var clutSource))
+        {
             return candidate.Value.Texture;
+        }
+
         if (clutSource.Entry == entry && clutSource.Bias == candidate.Value.Bias)
+        {
             return candidate.Value.Texture;
+        }
 
         return DecodeFromHeaderDataSlot(
             fileData,
@@ -54,11 +62,15 @@ internal static class ThawZoneTexHeaderDataSupport
         ZoneTexHeaderEntry entry)
     {
         if (dataOffsetBias <= 0)
+        {
             return DecodeHeaderDataSlotCandidate(fileData, uploads, dataBaseOffset, 0, entry);
+        }
 
         VramUpload? matchedUpload = null;
         if (FindUploadIndexForOffset(uploads, entry.UploadOffset) is var uploadIndex && uploadIndex.HasValue)
+        {
             matchedUpload = uploads[uploadIndex.Value];
+        }
 
         // Zero-offset entries still point at the literal slot base. For non-zero offsets, the files
         // mix both conventions, so try both starts and pick the one whose palette bytes look more
@@ -72,10 +84,14 @@ internal static class ThawZoneTexHeaderDataSupport
         {
             var candidate = DecodeHeaderDataSlotCandidate(fileData, uploads, dataBaseOffset, candidateBias, entry);
             if (candidate == null)
+            {
                 continue;
+            }
 
             if (bestCandidate == null || candidate.Value.Score > bestCandidate.Value.Score)
+            {
                 bestCandidate = candidate;
+            }
         }
 
         if (bestCandidate.HasValue
@@ -84,14 +100,18 @@ internal static class ThawZoneTexHeaderDataSupport
                 matchedUpload)
             && DecodeHeaderDataSlotCandidate(fileData, uploads, dataBaseOffset, dataOffsetBias, entry, true) is
                 { } biasedCandidate)
+        {
             return biasedCandidate;
+        }
 
         // Bias=32 selected but nobias consistently wins for this PSMT4 128×128 layout subgroup
         if (bestCandidate.HasValue
             && bestCandidate.Value.Bias > 0
             && ThawZoneTexHeaderLayoutSupport.ShouldPreferNobiasForBias32Bucket(entry, dataOffsetBias, matchedUpload)
             && DecodeHeaderDataSlotCandidate(fileData, uploads, dataBaseOffset, 0, entry) is { } nobiasCandidate)
+        {
             return nobiasCandidate;
+        }
 
         return bestCandidate;
     }
@@ -138,12 +158,16 @@ internal static class ThawZoneTexHeaderDataSupport
         var height = 1 << (int)((tex0 >> 30) & 0xF);
 
         if (!Ps2TexPixelDecoder.IsValidPsm(psm))
+        {
             return null;
+        }
 
         var slotOffset = (long)dataBaseOffset + dataOffsetBias + entry.DataOffset;
         var slotLength = (long)entry.PaletteBytes + entry.DataSize;
         if (slotOffset < 0 || slotLength <= 0 || slotOffset + slotLength > fileData.Length)
+        {
             return null;
+        }
 
         var slot = fileData.Slice((int)slotOffset, (int)slotLength);
         var inferredPixelBytes =
@@ -152,12 +176,17 @@ internal static class ThawZoneTexHeaderDataSupport
             ? entry.BasePixelBytes
             : inferredPixelBytes;
         if (selectedPixelBytes <= 0 || selectedPixelBytes > int.MaxValue)
+        {
             return null;
+        }
+
         var pixelBytes = (int)selectedPixelBytes;
 
         VramUpload? matchedUpload = null;
         if (FindUploadIndexForOffset(uploads, entry.UploadOffset) is var uploadIndex && uploadIndex.HasValue)
+        {
             matchedUpload = uploads[uploadIndex.Value];
+        }
 
         byte[]? clut = null;
         var paletteEntries = Ps2TexPixelDecoder.GetPaletteSize(psm);
@@ -174,7 +203,9 @@ internal static class ThawZoneTexHeaderDataSupport
             var sourceClutBpp = Ps2TexPixelDecoder.GetBitsPerPixel(sourceCpsm);
             var sourceClutBytes = paletteEntries * sourceClutBpp / 8;
             if (entry.PaletteBytes < sourceClutBytes || dataPos + sourceClutBytes > slot.Length)
+            {
                 return null;
+            }
 
             paletteScore = ScorePaletteBytes(slot.Slice(dataPos, sourceClutBytes));
             dataPos += (int)entry.PaletteBytes;
@@ -183,7 +214,9 @@ internal static class ThawZoneTexHeaderDataSupport
                 ? TryReadHeaderClutBytes(fileData, dataBaseOffset, clutSource.Value, sourceClutBytes)
                 : slot.Slice(0, sourceClutBytes).ToArray();
             if (clut == null)
+            {
                 return null;
+            }
 
             var clutLayout = clutSource?.Entry.LayoutMode ?? entry.LayoutMode;
             clut = NormalizeHeaderClutBytes(
@@ -194,11 +227,15 @@ internal static class ThawZoneTexHeaderDataSupport
                 clutLayout,
                 forceAutoPsmt4SlotDecode);
             if (clut == null)
+            {
                 return null;
+            }
         }
 
         if (dataPos + pixelBytes > slot.Length)
+        {
             return null;
+        }
 
         var texData = PrepareHeaderPixelBytes(
             slot.Slice(dataPos, pixelBytes),
@@ -210,7 +247,9 @@ internal static class ThawZoneTexHeaderDataSupport
             forceAutoPsmt4SlotDecode,
             matchedUpload);
         if (texData == null)
+        {
             return null;
+        }
 
         var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);
         return pixels == null
@@ -229,7 +268,9 @@ internal static class ThawZoneTexHeaderDataSupport
         VramUpload? matchedUpload)
     {
         if (Ps2TexPixelDecoder.GetPaletteSize(psm) == 0)
+        {
             return rawPixelData.ToArray();
+        }
 
         return psm switch
         {
@@ -255,7 +296,9 @@ internal static class ThawZoneTexHeaderDataSupport
         // the runtime prepared-source buffer. Keep the public-file unswizzle path here, but
         // use the decompiled 8-bit eligibility gate instead of sharing the 4-bit table.
         if (Ps2TexSwizzle.CanConv8to32(width, height))
+        {
             return Ps2TexSwizzle.UnswizzlePsmt8(rawPixelData, width, height);
+        }
 
         return rawPixelData.ToArray();
     }
@@ -325,7 +368,9 @@ internal static class ThawZoneTexHeaderDataSupport
     {
         var normalized = ConvertHeaderClutStorage(clutBytes, sourceCpsm, targetCpsm);
         if (normalized == null)
+        {
             return null;
+        }
 
         if (psm == Ps2TexPixelDecoder.PSMT8)
         {
@@ -355,7 +400,9 @@ internal static class ThawZoneTexHeaderDataSupport
     private static byte[]? ConvertHeaderClutStorage(byte[] clutBytes, uint sourceCpsm, uint targetCpsm)
     {
         if (sourceCpsm == targetCpsm)
+        {
             return clutBytes;
+        }
 
         return (sourceCpsm, targetCpsm) switch
         {
@@ -368,7 +415,9 @@ internal static class ThawZoneTexHeaderDataSupport
     private static byte[]? ConvertClut16To32(ReadOnlySpan<byte> clutBytes)
     {
         if ((clutBytes.Length & 1) != 0)
+        {
             return null;
+        }
 
         var converted = new byte[clutBytes.Length * 2];
         for (var i = 0; i < clutBytes.Length; i += 2)
@@ -387,7 +436,9 @@ internal static class ThawZoneTexHeaderDataSupport
     private static byte[]? ConvertClut32To16(ReadOnlySpan<byte> clutBytes)
     {
         if ((clutBytes.Length & 3) != 0)
+        {
             return null;
+        }
 
         var converted = new byte[clutBytes.Length / 2];
         for (var i = 0; i < clutBytes.Length; i += 4)

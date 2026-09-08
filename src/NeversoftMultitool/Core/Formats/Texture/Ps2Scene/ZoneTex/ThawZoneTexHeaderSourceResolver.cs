@@ -30,7 +30,9 @@ internal static class ThawZoneTexHeaderSourceResolver
         foreach (var headers in headerLists)
         {
             foreach (var entry in headers)
+            {
                 map.TryAdd(entry.Tex0, new ZoneTexHeaderSourceEntry(entry, sourceIndex));
+            }
 
             sourceIndex++;
         }
@@ -73,7 +75,9 @@ internal static class ThawZoneTexHeaderSourceResolver
         out ZoneTexHeaderSourceEntry resolved)
     {
         if (exactMap.TryGetValue(tex0, out resolved))
+        {
             return true;
+        }
 
         var key = ((uint)(tex0 & 0x3FFF), (uint)((tex0 >> 37) & 0x3FFF));
         if (!candidateGroups.TryGetValue(key, out var candidates) || candidates.Count == 0)
@@ -135,18 +139,34 @@ internal static class ThawZoneTexHeaderSourceResolver
         var score = 0;
 
         if (entry.Tex0 == tex0)
+        {
             score += 10_000;
+        }
 
         if (GetTex0BufferWidth(entry.Tex0) == GetTex0BufferWidth(tex0))
+        {
             score += 1_000;
+        }
+
         if (GetTex0Psm(entry.Tex0) == GetTex0Psm(tex0))
+        {
             score += 1_000;
+        }
+
         if (GetTex0Width(entry.Tex0) == GetTex0Width(tex0))
+        {
             score += 2_000;
+        }
+
         if (GetTex0Height(entry.Tex0) == GetTex0Height(tex0))
+        {
             score += 2_000;
+        }
+
         if (GetTex0Cpsm(entry.Tex0) == GetTex0Cpsm(tex0))
+        {
             score += 500;
+        }
 
         var requestedMipCount = GetTex1Mxl(tex1);
         if (requestedMipCount > 0)

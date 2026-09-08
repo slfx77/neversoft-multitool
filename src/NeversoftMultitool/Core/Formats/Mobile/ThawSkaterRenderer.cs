@@ -15,7 +15,10 @@ public static class ThawSkaterRenderer
         ArgumentNullException.ThrowIfNull(animations);
         token.ThrowIfCancellationRequested();
         if ((uint)sequenceIndex >= animations.SkaterSequences.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(sequenceIndex));
+        }
+
         var tableBinding = animations.SkaterSequences[sequenceIndex].Table;
         var table = animations.Table(tableBinding);
         var viewport = animations.SkaterViewport;
@@ -30,12 +33,19 @@ public static class ThawSkaterRenderer
             var bank = animations.Sprites.Banks.First(item => item.Binding == part.Bank);
             var sample = table.Sample(part.TrackIndex, milliseconds, token);
             if (sample.FixedPointValues.Count != 1)
+            {
                 throw new InvalidDataException("THAW skater part requires a scalar frame channel.");
+            }
+
             normalizedTime = sample.PeriodMillisecondsPosition;
             var selected = unchecked((sample.FixedPointValues[0] >> 16) +
                                      (positiveDirection ? part.PositiveDirectionFrameOffset : 0));
             selected %= bank.Frames.Count;
-            if (selected < 0) throw new InvalidDataException("THAW skater frame has a negative native remainder.");
+            if (selected < 0)
+            {
+                throw new InvalidDataException("THAW skater frame has a negative native remainder.");
+            }
+
             var frame = bank.Frames[selected];
             var destination = new ThawSceneRectangle(unchecked((short)frame.OffsetX), unchecked((short)frame.OffsetY),
                 frame.Width, frame.Height);
@@ -59,10 +69,17 @@ public static class ThawSkaterRenderer
                                4;
                     var to = (y * viewport.Width + x) * 4;
                     var alpha = image.Pixels![from + 3];
-                    if (alpha == 0) continue;
+                    if (alpha == 0)
+                    {
+                        continue;
+                    }
+
                     if (alpha != 255)
+                    {
                         throw new NotSupportedException(
                             "THAW numbered-part pose preview requires binary PNG transparency.");
+                    }
+
                     image.Pixels.AsSpan(from, 4).CopyTo(pixels.AsSpan(to, 4));
                 }
             }

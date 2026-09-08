@@ -46,7 +46,11 @@ public static class LzssDecoder
             flags >>= 1;
             if ((flags & 256) == 0)
             {
-                if (len <= 0) break;
+                if (len <= 0)
+                {
+                    break;
+                }
+
                 len--;
                 flags = compressed[inPos++] | 0xFF00u;
             }
@@ -54,7 +58,11 @@ public static class LzssDecoder
             if ((flags & 1) != 0)
             {
                 // Literal byte
-                if (len <= 0) break;
+                if (len <= 0)
+                {
+                    break;
+                }
+
                 len--;
                 var c = compressed[inPos++];
                 output[outPos++] = c;
@@ -64,10 +72,18 @@ public static class LzssDecoder
             else
             {
                 // Back-reference: 12-bit offset + 4-bit length
-                if (len <= 0) break;
+                if (len <= 0)
+                {
+                    break;
+                }
+
                 len--;
                 int i = compressed[inPos++];
-                if (len <= 0) break;
+                if (len <= 0)
+                {
+                    break;
+                }
+
                 len--;
                 int j = compressed[inPos++];
 
@@ -77,7 +93,11 @@ public static class LzssDecoder
                 for (var k = 0; k <= j; k++)
                 {
                     var c = textBuf[(i + k) & (RingBufferSize - 1)];
-                    if (outPos >= decompressedSize) break;
+                    if (outPos >= decompressedSize)
+                    {
+                        break;
+                    }
+
                     output[outPos++] = c;
                     textBuf[r++] = c;
                     r &= RingBufferSize - 1;
@@ -118,7 +138,10 @@ public static class LzssDecoder
             if ((flags & 256) == 0)
             {
                 flags = compressed[inPos++] | 0xFF00u;
-                if (inPos >= compressed.Length) break;
+                if (inPos >= compressed.Length)
+                {
+                    break;
+                }
             }
 
             if ((flags & 1) != 0)
@@ -130,7 +153,11 @@ public static class LzssDecoder
             }
             else
             {
-                if (inPos + 1 >= compressed.Length) break;
+                if (inPos + 1 >= compressed.Length)
+                {
+                    break;
+                }
+
                 int i = compressed[inPos++];
                 int j = compressed[inPos++];
 

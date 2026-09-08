@@ -60,18 +60,24 @@ internal static class N64TrgFileReferences
                 // The LAST SetObjFile executed is what survives into
                 // pCurrentObjFile, matching PsxTrgBootScript's rule.
                 if (command.Opcode == SetObjFileOpcode)
+                {
                     bank = text;
+                }
             }
         }
 
         if (bank.Length == 0)
+        {
             return new FileSet("", [], names.ToArray());
+        }
 
         var stem = LevelStem(bank);
         var family = new List<string>();
         var outsiders = new List<string>();
         foreach (var name in names)
+        {
             (name.StartsWith(stem, StringComparison.OrdinalIgnoreCase) ? family : outsiders).Add(name);
+        }
 
         return new FileSet(bank, family, outsiders);
     }

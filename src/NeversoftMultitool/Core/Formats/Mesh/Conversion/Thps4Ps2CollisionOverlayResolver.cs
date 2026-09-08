@@ -23,7 +23,9 @@ internal static partial class CollisionOverlayResolver
                 || !Thps4Ps2LevelManifest.TryResolveCollision(
                     scenePath, out var resolved, cancellationToken)
                 || resolved == null)
+            {
                 return false;
+            }
 
             var entry = resolved.Composition.ManifestEntry;
             var parsed = new List<Thps4Ps2CollisionComponent>(2);
@@ -34,13 +36,19 @@ internal static partial class CollisionOverlayResolver
                 entry.OuterShellName != null,
                 cancellationToken);
             if (main == null)
+            {
                 return false;
+            }
+
             parsed.Add(main);
             if (entry.OuterShellName != null)
             {
                 if (resolved.Composition.OuterShellScenePath == null
                     || resolved.OuterShellPackagePath == null)
+                {
                     return false;
+                }
+
                 var shell = ReadThps4Ps2CollisionComponent(
                     entry.OuterShellName,
                     resolved.Composition.OuterShellScenePath,
@@ -48,7 +56,10 @@ internal static partial class CollisionOverlayResolver
                     false,
                     cancellationToken);
                 if (shell == null)
+                {
                     return false;
+                }
+
                 parsed.Add(shell);
             }
 
@@ -84,13 +95,18 @@ internal static partial class CollisionOverlayResolver
         var collision = ColFile.Parse(payload);
         cancellationToken.ThrowIfCancellationRequested();
         if (collision.Version != 8 || !HasRenderableTriangle(collision, cancellationToken))
+        {
             return null;
+        }
+
         var renderBytes = File.ReadAllBytes(renderPath);
         cancellationToken.ThrowIfCancellationRequested();
         var renderScene = Ps2GeomFile.Parse(renderBytes);
         if (!Thps4Ps2CollisionAlignment.Matches(
                 renderBytes, renderScene, collision, out var matchedObjects, cancellationToken))
+        {
             return null;
+        }
 
         return new Thps4Ps2CollisionComponent(
             owner,
@@ -121,7 +137,9 @@ internal static partial class CollisionOverlayResolver
                 || composition == null || components == null || components.Count == 0
                 || !HasMatchingThps4Ps2Composition(document, composition.Composition)
                 || !HasMatchingThps4Ps2NativeScene(native.Scene, components[0].RenderScene, cancellationToken))
+            {
                 return false;
+            }
 
             // All ownership, packages, full COL geometry and same-object bounds
             // are verified before the first document write. Editor dictionary
@@ -181,7 +199,10 @@ internal static partial class CollisionOverlayResolver
         Ps2GeomScene documentScene, Ps2GeomScene sourceScene, CancellationToken cancellationToken)
     {
         if (documentScene.Leaves.Count != sourceScene.Leaves.Count)
+        {
             return false;
+        }
+
         for (var index = 0; index < sourceScene.Leaves.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -191,13 +212,21 @@ internal static partial class CollisionOverlayResolver
                                                              || documentLeaf.BoundingSphere != sourceLeaf.BoundingSphere
                                                              || documentLeaf.Vertices.Length !=
                                                              sourceLeaf.Vertices.Length)
+            {
                 return false;
+            }
+
             for (var vertex = 0; vertex < sourceLeaf.Vertices.Length; vertex++)
             {
                 if ((vertex & 0xFFF) == 0)
+                {
                     cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 if (documentLeaf.Vertices[vertex].Position != sourceLeaf.Vertices[vertex].Position)
+                {
                     return false;
+                }
             }
         }
 

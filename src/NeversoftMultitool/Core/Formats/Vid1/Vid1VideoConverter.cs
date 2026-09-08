@@ -64,14 +64,20 @@ public static class Vid1VideoConverter
         ArgumentNullException.ThrowIfNull(runNativeDecodePipeline);
 
         if (!TryProbe(inputPath, out _, out var error))
+        {
             return new SfdConvertResult { ErrorMessage = error };
+        }
 
         var ffmpeg = findFfmpeg();
         if (ffmpeg == null)
+        {
             return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
+        }
 
         if (outputStem != null && !VideoOutputStemPlanner.IsSafeOutputStem(outputStem))
+        {
             return new SfdConvertResult { ErrorMessage = "Output stem must be a safe file-name stem." };
+        }
 
         Directory.CreateDirectory(outputDir);
         var stem = Path.GetFileNameWithoutExtension(inputPath);
@@ -88,7 +94,9 @@ public static class Vid1VideoConverter
             progress?.Report(0.05);
 
             if (!Vid1VideoFile.TryParse(inputPath, out var file, out error))
+            {
                 return new SfdConvertResult { ErrorMessage = error };
+            }
 
             // Converts every dubbed-language audio track; each becomes its own
             // selectable audio stream in the muxed MP4.
@@ -100,7 +108,9 @@ public static class Vid1VideoConverter
                 {
                     var trackPath = Path.Combine(tempAudioDir, Vid1AudioExtractor.GetTrackFileName(stem, trackIndex));
                     if (File.Exists(trackPath))
+                    {
                         audioPaths.Add(trackPath);
+                    }
                 }
             }
 
@@ -108,17 +118,25 @@ public static class Vid1VideoConverter
 
             if (!runNativeDecodePipeline(ffmpeg, file!, audioPaths, stagedOutputPath,
                     progress, cancellationToken, out error))
+            {
                 return new SfdConvertResult { ErrorMessage = error };
+            }
 
             if (cancellationToken.IsCancellationRequested)
+            {
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
+            }
 
             if (!IsNonEmptyRegularFile(stagedOutputPath))
+            {
                 return new SfdConvertResult { ErrorMessage = MissingMp4Error };
+            }
 
             progress?.Report(1.0);
             if (cancellationToken.IsCancellationRequested)
+            {
                 return new SfdConvertResult { ErrorMessage = "Cancelled" };
+            }
 
             File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
@@ -144,11 +162,15 @@ public static class Vid1VideoConverter
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!TryProbe(inputPath, out _, out var error))
+        {
             return new SfdConvertResult { ErrorMessage = error };
+        }
 
-        var ffmpeg = SfdConverter.FindFfmpeg();
+        var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
         if (ffmpeg == null)
+        {
             return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
+        }
 
         Directory.CreateDirectory(outputDir);
         var tempDir = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Vid1Video", Guid.NewGuid().ToString("N"));
@@ -158,14 +180,18 @@ public static class Vid1VideoConverter
         {
             Directory.CreateDirectory(tempDir);
             if (!TryWriteDeterministicVideoStream(inputPath, tempVideoPath, out error))
+            {
                 return new SfdConvertResult { ErrorMessage = error };
+            }
 
             var framePattern = Path.Combine(outputDir, $"{Path.GetFileNameWithoutExtension(inputPath)}_%04d.png");
             var arguments =
                 $"-y -err_detect ignore_err -i \"{tempVideoPath}\" -vsync 0 \"{framePattern}\"";
 
             if (!TryRunProcess(ffmpeg, arguments, out _, out error, cancellationToken))
+            {
                 return new SfdConvertResult { ErrorMessage = error };
+            }
 
             return new SfdConvertResult { Success = true, OutputPath = outputDir };
         }
@@ -184,22 +210,30 @@ public static class Vid1VideoConverter
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!TryProbe(inputPath, out _, out var error))
+        {
             return new SfdConvertResult { ErrorMessage = error };
+        }
 
-        var ffmpeg = SfdConverter.FindFfmpeg();
+        var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
         if (ffmpeg == null)
+        {
             return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
+        }
 
         Directory.CreateDirectory(outputDir);
 
         try
         {
             if (!Vid1VideoFile.TryParse(inputPath, out var file, out error))
+            {
                 return new SfdConvertResult { ErrorMessage = error };
+            }
 
             var framePattern = Path.Combine(outputDir, $"{Path.GetFileNameWithoutExtension(inputPath)}_%04d.png");
             if (!RunNativeFrameExport(ffmpeg, file!, framePattern, cancellationToken, out error))
+            {
                 return new SfdConvertResult { ErrorMessage = error };
+            }
 
             return new SfdConvertResult { Success = true, OutputPath = outputDir };
         }
@@ -213,7 +247,9 @@ public static class Vid1VideoConverter
     {
         probe = null;
         if (!Vid1VideoFile.TryParse(inputPath, out var file, out error))
+        {
             return false;
+        }
 
         var audioProbe = Vid1AudioExtractor.Probe(inputPath);
         var fileInfo = new FileInfo(inputPath);
@@ -239,7 +275,9 @@ public static class Vid1VideoConverter
         error = "";
 
         if (!Vid1VideoFile.TryParse(inputPath, out var file, out error))
+        {
             return false;
+        }
 
         var ffmpeg = SfdConverter.FindFfmpeg();
         if (ffmpeg == null)
@@ -250,7 +288,9 @@ public static class Vid1VideoConverter
 
         if (!Vid1VideoRebuilder.TryBuildPrefix(ffmpeg, file!.Width, file.Height, file.FrameRate, out var prefix,
                 out error))
+        {
             return false;
+        }
 
         var candidate = Vid1VideoRebuilder.BuildDeterministicCandidateStream(prefix, file);
         if (candidate.Length == 0)
@@ -310,7 +350,9 @@ public static class Vid1VideoConverter
             }
 
             if (process.ExitCode == 0)
+            {
                 return true;
+            }
 
             error = string.IsNullOrWhiteSpace(stderr)
                 ? $"{Path.GetFileName(fileName)} exited with code {process.ExitCode}"
@@ -373,7 +415,10 @@ public static class Vid1VideoConverter
         var stderrBuf = new StringBuilder();
         process.ErrorDataReceived += (_, e) =>
         {
-            if (e.Data != null) stderrBuf.AppendLine(e.Data);
+            if (e.Data != null)
+            {
+                stderrBuf.AppendLine(e.Data);
+            }
         };
 
         using var killOnCancel = cancellationToken.Register(() =>
@@ -420,7 +465,9 @@ public static class Vid1VideoConverter
                 }
 
                 if (!provider.TryDecodeNextFrame(rgbBuffer, out _))
+                {
                     break;
+                }
 
                 try
                 {
@@ -510,7 +557,10 @@ public static class Vid1VideoConverter
         var stderrBuf = new StringBuilder();
         process.ErrorDataReceived += (_, e) =>
         {
-            if (e.Data != null) stderrBuf.AppendLine(e.Data);
+            if (e.Data != null)
+            {
+                stderrBuf.AppendLine(e.Data);
+            }
         };
 
         using var killOnCancel = cancellationToken.Register(() =>
@@ -553,7 +603,9 @@ public static class Vid1VideoConverter
                 }
 
                 if (!provider.TryDecodeNextFrame(rgbBuffer, out _))
+                {
                     break;
+                }
 
                 stdin.Write(rgbBuffer, 0, rgbBuffer.Length);
             }
@@ -589,7 +641,9 @@ public static class Vid1VideoConverter
         }
 
         if (process.ExitCode == 0)
+        {
             return true;
+        }
 
         var tail = stderrBuf.ToString();
         error = string.IsNullOrWhiteSpace(tail)
@@ -613,7 +667,9 @@ public static class Vid1VideoConverter
     private static bool IsNonEmptyRegularFile(string path)
     {
         if (!File.Exists(path))
+        {
             return false;
+        }
 
         var attributes = File.GetAttributes(path);
         return (attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0
@@ -628,9 +684,13 @@ public static class Vid1VideoConverter
             if ((attributes & FileAttributes.ReparsePoint) != 0)
             {
                 if ((attributes & FileAttributes.Directory) != 0)
+                {
                     Directory.Delete(path, false);
+                }
                 else
+                {
                     File.Delete(path);
+                }
             }
             else if ((attributes & FileAttributes.Directory) != 0)
             {
@@ -653,7 +713,9 @@ public static class Vid1VideoConverter
         try
         {
             if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
                 File.Delete(path);
+            }
         }
         catch
         {
@@ -666,7 +728,9 @@ public static class Vid1VideoConverter
         try
         {
             if (!string.IsNullOrWhiteSpace(path) && Directory.Exists(path))
+            {
                 Directory.Delete(path, true);
+            }
         }
         catch
         {

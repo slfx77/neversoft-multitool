@@ -91,9 +91,21 @@ internal static class QbKeyCrossRefCommand
         stopwatch.Stop();
 
         DisplaySummaryHeader(result);
-        if (verbose) DisplayPerFileDetails(result);
-        if (result.AllDiscoveredMappings.Count > 0) DisplayDiscoveredMappings(result);
-        if (showUnmatched) DisplayUnmatched(result);
+        if (verbose)
+        {
+            DisplayPerFileDetails(result);
+        }
+
+        if (result.AllDiscoveredMappings.Count > 0)
+        {
+            DisplayDiscoveredMappings(result);
+        }
+
+        if (showUnmatched)
+        {
+            DisplayUnmatched(result);
+        }
+
         DisplayCrossRefTotals(result, stopwatch.Elapsed);
 
         // Archive scan
@@ -124,8 +136,10 @@ internal static class QbKeyCrossRefCommand
 
         // Export (includes archive + PSH scan matches if available)
         if (!string.IsNullOrEmpty(export))
+        {
             ExportMappings(export, result.AllDiscoveredMappings,
                 archiveScan?.AllMatches, pshScan?.Matches);
+        }
 
         return 0;
     }
@@ -204,7 +218,9 @@ internal static class QbKeyCrossRefCommand
             nameTable.AddColumn("QBKey Hash");
 
             foreach (var name in allUnmatchedNames)
+            {
                 nameTable.AddRow(name, $"0x{QbKey.Hash(name):X8}");
+            }
 
             AnsiConsole.Write(nameTable);
             AnsiConsole.WriteLine();
@@ -331,7 +347,10 @@ internal static class QbKeyCrossRefCommand
 
     private static void DisplayArchiveMatchTable(string pool, List<QbKeyMapping> matches)
     {
-        if (matches.Count == 0) return;
+        if (matches.Count == 0)
+        {
+            return;
+        }
 
         AnsiConsole.WriteLine();
         AnsiConsole.MarkupLine($"[bold]Archive {pool} Matches ({matches.Count}):[/]");
@@ -357,29 +376,39 @@ internal static class QbKeyCrossRefCommand
         // Merge all sources with existing known names
         var merged = new Dictionary<uint, string>(QbKey.GetAllKnownMappings());
         foreach (var (name, hash) in crossRefMappings)
+        {
             merged.TryAdd(hash, name);
+        }
 
         if (archiveMatches != null)
         {
             foreach (var m in archiveMatches)
+            {
                 merged.TryAdd(m.Hash, m.Name.ToLowerInvariant());
+            }
         }
 
         if (pshMatches != null)
         {
             foreach (var m in pshMatches)
+            {
                 merged.TryAdd(m.Hash, m.Name);
+            }
         }
 
         var sorted = merged.OrderBy(kv => kv.Value, StringComparer.OrdinalIgnoreCase).ToList();
         var sb = new StringBuilder();
 
         foreach (var (hash, name) in sorted)
+        {
             sb.AppendLine($"{name}=0x{hash:X8}");
+        }
 
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir))
+        {
             Directory.CreateDirectory(dir);
+        }
 
         File.WriteAllText(path, sb.ToString());
         AnsiConsole.MarkupLine(

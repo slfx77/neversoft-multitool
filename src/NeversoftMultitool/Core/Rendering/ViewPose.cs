@@ -129,10 +129,14 @@ public readonly record struct ViewPose(
         }
 
         if (!TryParseEye(eye, out var eyePoint, out error))
+        {
             return false;
+        }
 
         if (!TryParseSize(size, fallbackEdge, out var width, out var height, out error))
+        {
             return false;
+        }
 
         var yaw = IsSupplied(yawDegrees) ? yawDegrees : 0f;
         var pitch = IsSupplied(pitchDegrees) ? pitchDegrees : 0f;
@@ -211,7 +215,7 @@ public readonly record struct ViewPose(
         width = 0;
         height = 0;
 
-        var parts = text.Split('x', 'X');
+        var parts = text.Split(['x', 'X']);
         if (parts.Length != 2 ||
             !int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture,
                 out width) ||

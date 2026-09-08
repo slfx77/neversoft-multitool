@@ -51,18 +51,24 @@ internal static class NdsAnimatedModelWriter
     {
         var applicable = clips.Where(c => NdsPoseScatter.CanApply(file, c.Clip)).ToList();
         if (applicable.Count == 0)
+        {
             return 0;
+        }
 
         var bind = NdsGxInterpreter.RunInterpreter(data, file);
         if (bind.UsedMatrices.Count == 0)
+        {
             return 0;
+        }
 
         // Bones in deterministic order; provenance -1 (the initial identity) too,
         // so unposed vertices still bind to a real joint.
         var provenances = bind.UsedMatrices.Keys.Order().ToArray();
         var boneOf = new Dictionary<int, int>(provenances.Length);
         for (var i = 0; i < provenances.Length; i++)
+        {
             boneOf[provenances[i]] = i;
+        }
 
         // Ordinary models keep their existing posed vertices and inverse binds.
         // If any bind is singular, retain every vertex in its original joint
@@ -84,7 +90,9 @@ internal static class NdsAnimatedModelWriter
             if (useLocalPositions)
             {
                 if (!ModelTransformDecomposition.TryDecomposeFiniteAffine(global, out _, out _, out _))
+                {
                     return 0;
+                }
             }
             else if (!TryInvertBind(global, out inverse))
             {
@@ -103,7 +111,10 @@ internal static class NdsAnimatedModelWriter
         var animations = new List<ModelAnimation>();
         var drawableTriangles = useLocalPositions ? CreateTriangleSelection(bind.Groups) : null;
         if (drawableTriangles != null)
+        {
             IncludeDrawableTriangles(drawableTriangles, bind.Groups);
+        }
+
         foreach (var (name, clip) in applicable)
         {
             var clipTriangles = useLocalPositions ? CreateTriangleSelection(bind.Groups) : null;
@@ -115,14 +126,20 @@ internal static class NdsAnimatedModelWriter
                 if (drawableTriangles != null && clipTriangles != null)
                 {
                     for (var g = 0; g < drawableTriangles.Length; g++)
-                    for (var t = 0; t < drawableTriangles[g].Length; t++)
-                        drawableTriangles[g][t] |= clipTriangles[g][t];
+                    {
+                        for (var t = 0; t < drawableTriangles[g].Length; t++)
+                        {
+                            drawableTriangles[g][t] |= clipTriangles[g][t];
+                        }
+                    }
                 }
             }
         }
 
         if (animations.Count == 0)
+        {
             return 0;
+        }
 
         document.Skeletons.Add(skeleton);
         NdsGeometryWriter.PopulateNdsGeometry(document, file, bind.Groups, textures,
@@ -169,32 +186,47 @@ internal static class NdsAnimatedModelWriter
             var posed = NdsGxInterpreter.RunInterpreter(patched, file);
             if (posed.UsedMatrices.Count != provenances.Length ||
                 (localBind != null && !HasSameLocalGeometry(localBind.Groups, posed.Groups)))
+            {
                 return null;
+            }
+
             if (drawableTriangles != null)
+            {
                 IncludeDrawableTriangles(drawableTriangles, posed.Groups);
+            }
 
             for (var b = 0; b < provenances.Length; b++)
             {
                 if (!posed.UsedMatrices.TryGetValue(provenances[b], out var native))
+                {
                     return null;
+                }
+
                 var global = Convert(native);
                 var decomposed = localBind != null
                     ? ModelTransformDecomposition.TryDecomposeFiniteAffine(global, out var s, out var r, out var t)
                     : Matrix4x4.Decompose(global, out s, out r, out t);
                 if (!decomposed)
+                {
                     return null;
+                }
 
                 // Required by glTF. Existing nonsingular TRS export can lose
                 // shear here (including the measured PG frontend clock); it needs
                 // an affine-preserving representation, not further normalization.
                 // The new raw-local route validates recomposition above.
                 if (localBind == null)
+                {
                     r = Quaternion.Normalize(r);
+                }
 
                 // glTF SLERPs the short way; keep successive keys on one hemisphere
                 // or an interpolated playhead snaps at sign flips.
                 if (f > 0 && Quaternion.Dot(r, previous[b]) < 0)
+                {
                     r = new Quaternion(-r.X, -r.Y, -r.Z, -r.W);
+                }
+
                 previous[b] = r;
 
                 translations[b][f * 3] = t.X;
@@ -265,7 +297,10 @@ internal static class NdsAnimatedModelWriter
             // homogeneous identity. Spatial round-trip fidelity remains a
             // separate source-vertex check, not an implication of this guard.
             if (!float.IsFinite(product.M41) || !float.IsFinite(product.M42) || !float.IsFinite(product.M43))
+            {
                 return false;
+            }
+
             ReadOnlySpan<float> errors =
             [
                 product.M11 - 1, product.M12, product.M13, product.M14,
@@ -274,8 +309,13 @@ internal static class NdsAnimatedModelWriter
                 product.M44 - 1
             ];
             foreach (var error in errors)
+            {
                 if (!float.IsFinite(error) || MathF.Abs(error) > 1e-4f)
+                {
                     return false;
+                }
+            }
+
             return true;
         }
     }
@@ -288,7 +328,10 @@ internal static class NdsAnimatedModelWriter
             for (var t = 0; t < selection[g].Length; t++)
             {
                 if (selection[g][t])
+                {
                     continue;
+                }
+
                 var at = t * 3;
                 selection[g][t] = NdsGeometryWriter.IsDrawableTriangle(
                     group.Vertices[group.Indices[at]], group.Vertices[group.Indices[at + 1]],
@@ -301,21 +344,29 @@ internal static class NdsAnimatedModelWriter
         IReadOnlyList<NdsGeometryGroup> bind, IReadOnlyList<NdsGeometryGroup> posed)
     {
         if (bind.Count != posed.Count)
+        {
             return false;
+        }
+
         for (var g = 0; g < bind.Count; g++)
         {
             var a = bind[g];
             var b = posed[g];
             if (a.Material != b.Material || a.Vertices.Count != b.Vertices.Count ||
                 !a.Indices.SequenceEqual(b.Indices))
+            {
                 return false;
+            }
+
             for (var v = 0; v < a.Vertices.Count; v++)
             {
                 var av = a.Vertices[v];
                 var bv = b.Vertices[v];
                 if (av.LocalPosition != bv.LocalPosition || av.Matrix != bv.Matrix ||
                     av.Color != bv.Color || av.TexCoord != bv.TexCoord)
+                {
                     return false;
+                }
             }
         }
 

@@ -15,9 +15,20 @@ internal sealed class NaturalStringComparer : IComparer<string?>
 
     public int Compare(string? left, string? right)
     {
-        if (ReferenceEquals(left, right)) return 0;
-        if (left == null) return -1;
-        if (right == null) return 1;
+        if (ReferenceEquals(left, right))
+        {
+            return 0;
+        }
+
+        if (left == null)
+        {
+            return -1;
+        }
+
+        if (right == null)
+        {
+            return 1;
+        }
 
         var leftIndex = 0;
         var rightIndex = 0;
@@ -27,28 +38,53 @@ internal sealed class NaturalStringComparer : IComparer<string?>
             {
                 var leftStart = leftIndex;
                 var rightStart = rightIndex;
-                while (leftIndex < left.Length && IsAsciiDigit(left[leftIndex])) leftIndex++;
-                while (rightIndex < right.Length && IsAsciiDigit(right[rightIndex])) rightIndex++;
+                while (leftIndex < left.Length && IsAsciiDigit(left[leftIndex]))
+                {
+                    leftIndex++;
+                }
+
+                while (rightIndex < right.Length && IsAsciiDigit(right[rightIndex]))
+                {
+                    rightIndex++;
+                }
 
                 var leftDigits = left.AsSpan(leftStart, leftIndex - leftStart).TrimStart('0');
                 var rightDigits = right.AsSpan(rightStart, rightIndex - rightStart).TrimStart('0');
                 var lengthComparison = leftDigits.Length.CompareTo(rightDigits.Length);
-                if (lengthComparison != 0) return lengthComparison;
+                if (lengthComparison != 0)
+                {
+                    return lengthComparison;
+                }
 
                 var digitComparison = leftDigits.CompareTo(rightDigits, StringComparison.Ordinal);
-                if (digitComparison != 0) return digitComparison;
+                if (digitComparison != 0)
+                {
+                    return digitComparison;
+                }
+
                 continue;
             }
 
             var characterComparison = char.ToUpperInvariant(left[leftIndex])
                 .CompareTo(char.ToUpperInvariant(right[rightIndex]));
-            if (characterComparison != 0) return characterComparison;
+            if (characterComparison != 0)
+            {
+                return characterComparison;
+            }
+
             leftIndex++;
             rightIndex++;
         }
 
-        if (leftIndex == left.Length && rightIndex != right.Length) return -1;
-        if (rightIndex == right.Length && leftIndex != left.Length) return 1;
+        if (leftIndex == left.Length && rightIndex != right.Length)
+        {
+            return -1;
+        }
+
+        if (rightIndex == right.Length && leftIndex != left.Length)
+        {
+            return 1;
+        }
 
         var totalLengthComparison = left.Length.CompareTo(right.Length);
         return totalLengthComparison != 0

@@ -147,13 +147,13 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                     item.Source,
                     item.Source.EntryName,
                     ModelSourceKind.Ps2Geom,
-                    TestContext.Current.CancellationToken)));
+                    cancellationToken: TestContext.Current.CancellationToken)));
             Assert.All(rejected, source => Assert.False(
                 CollisionOverlayResolver.HasSupportedCompanion(
                     source,
                     source.EntryName,
                     ModelSourceKind.Ps2Geom,
-                    TestContext.Current.CancellationToken)));
+                    cancellationToken: TestContext.Current.CancellationToken)));
 
             long bytes = 0;
             long objects = 0;
@@ -288,7 +288,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                 source,
                 source.EntryName,
                 ModelSourceKind.Ps2Geom,
-                TestContext.Current.CancellationToken));
+                cancellationToken: TestContext.Current.CancellationToken));
             Assert.Equal(before, (
                 wrongOwner.Materials.Count,
                 wrongOwner.Meshes.Count,
@@ -302,7 +302,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                 skySource,
                 skySource.EntryName,
                 ModelSourceKind.Ps2Geom,
-                TestContext.Current.CancellationToken));
+                cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -334,7 +334,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             canonicalSource,
             canonicalSource.EntryName,
             ModelSourceKind.Ps2Geom,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
 
         var customMain = Path.Combine(temp.Path, "custom", "NJ.geom.ps2");
         var customCollision = Path.Combine(temp.Path, "custom", "NJ.col.ps2");
@@ -345,7 +345,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             customSource,
             customSource.EntryName,
             ModelSourceKind.Ps2Geom,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private static long CountEmittedTriangles(ColScene collision)

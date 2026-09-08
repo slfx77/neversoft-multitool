@@ -6,7 +6,10 @@ public sealed class PspGeMeshTexture
     internal PspGeMeshTexture(uint checksum, int pixelFormat, PspGeMeshTextureMip[] mipLevels)
     {
         if (mipLevels.Length is < 1 or > 8)
+        {
             throw new ArgumentException("A PSP GE texture must have one to eight authored levels", nameof(mipLevels));
+        }
+
         Checksum = checksum;
         PixelFormat = pixelFormat;
         MipLevels = Array.AsReadOnly((PspGeMeshTextureMip[])mipLevels.Clone());

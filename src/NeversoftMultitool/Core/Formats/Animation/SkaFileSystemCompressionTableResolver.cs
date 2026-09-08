@@ -47,7 +47,9 @@ internal static class SkaFileSystemCompressionTableResolver
         }
 
         if (string.IsNullOrEmpty(startDirectory))
+        {
             return null;
+        }
 
         var resolution = ResolveCore(startDirectory);
         return resolution.Kind == SkaCompressionTableResolutionKind.Found
@@ -66,7 +68,9 @@ internal static class SkaFileSystemCompressionTableResolver
                 var candidateDirectory = Path.Combine(directory, relativeDirectory);
                 var resolution = ResolveExactDirectory(candidateDirectory);
                 if (resolution.Kind != SkaCompressionTableResolutionKind.Absent)
+                {
                     return resolution;
+                }
             }
         }
 
@@ -78,7 +82,9 @@ internal static class SkaFileSystemCompressionTableResolver
         try
         {
             if ((File.GetAttributes(directory) & FileAttributes.Directory) == 0)
+            {
                 return SkaCompressionTableResolution.Absent;
+            }
         }
         catch (Exception exception) when (exception is DirectoryNotFoundException
                                               or FileNotFoundException)
@@ -120,11 +126,15 @@ internal static class SkaFileSystemCompressionTableResolver
             var qCount = qMatches?.Count ?? 0;
             var tCount = tMatches?.Count ?? 0;
             if (qCount == 0 && tCount == 0)
+            {
                 continue;
+            }
 
             sawTableArtifact = true;
             if (qCount != 1 || tCount != 1 || selected is not null)
+            {
                 return SkaCompressionTableResolution.InvalidOrAmbiguous;
+            }
 
             selected = (qMatches![0], tMatches![0]);
         }
@@ -196,7 +206,10 @@ internal static class SkaFileSystemCompressionTableResolver
             var info = new FileInfo(fullPath);
             info.Refresh();
             if (!info.Exists)
+            {
                 throw new IOException($"Compression table '{fullPath}' no longer exists.");
+            }
+
             return new FileSnapshot(fullPath, info.Length, info.LastWriteTimeUtc.Ticks);
         }
     }

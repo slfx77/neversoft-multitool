@@ -4,25 +4,53 @@ internal static class P8PoseMath
 {
     internal static int Divide(int first, int second)
     {
-        if (second == 0) throw new InvalidDataException("Undefined native integer division.");
+        if (second == 0)
+        {
+            throw new InvalidDataException("Undefined native integer division.");
+        }
+
         return first == int.MinValue && second == -1 ? int.MinValue : first / second;
     }
 
     private static int Normalize(int angle)
     {
         angle %= 360;
-        if (angle > 180) angle -= 360;
-        if (angle < -180) angle += 360;
+        if (angle > 180)
+        {
+            angle -= 360;
+        }
+
+        if (angle < -180)
+        {
+            angle += 360;
+        }
+
         return angle;
     }
 
     internal static int Sin(int angle)
     {
         angle = Normalize(angle);
-        if (angle > 135) return Sin(180 - angle);
-        if (angle > 45) return Cos(angle - 90);
-        if (angle < -135) return -Sin(angle + 180);
-        if (angle < -45) return -Cos(angle + 90);
+        if (angle > 135)
+        {
+            return Sin(180 - angle);
+        }
+
+        if (angle > 45)
+        {
+            return Cos(angle - 90);
+        }
+
+        if (angle < -135)
+        {
+            return -Sin(angle + 180);
+        }
+
+        if (angle < -45)
+        {
+            return -Cos(angle + 90);
+        }
+
         unchecked
         {
             var x = (angle * 143) >> 3;
@@ -34,10 +62,26 @@ internal static class P8PoseMath
     internal static int Cos(int angle)
     {
         angle = Normalize(angle);
-        if (angle > 135) return -Cos(180 - angle);
-        if (angle > 45) return Sin(90 - angle);
-        if (angle < -135) return -Cos(angle + 180);
-        if (angle < -45) return Sin(90 + angle);
+        if (angle > 135)
+        {
+            return -Cos(180 - angle);
+        }
+
+        if (angle > 45)
+        {
+            return Sin(90 - angle);
+        }
+
+        if (angle < -135)
+        {
+            return -Cos(angle + 180);
+        }
+
+        if (angle < -45)
+        {
+            return Sin(90 + angle);
+        }
+
         unchecked
         {
             var x = (angle * 143) >> 3;
@@ -50,12 +94,17 @@ internal static class P8PoseMath
     {
         var result = value;
         if (value > 0)
+        {
             while (true)
             {
                 var prior = result;
                 result = unchecked(prior + Divide(value, prior)) >> 1;
-                if (result >= prior || result <= 0) break;
+                if (result >= prior || result <= 0)
+                {
+                    break;
+                }
             }
+        }
 
         return result;
     }
@@ -63,8 +112,15 @@ internal static class P8PoseMath
     internal static int Angle16(int dx, int dy)
     {
         if (Math.Abs((long)dx) > 4096 || Math.Abs((long)dy) > 4096)
+        {
             throw new InvalidDataException("P8 body direction exceeds its native arithmetic budget.");
-        if (dx == 0 && dy == 0) return 0;
+        }
+
+        if (dx == 0 && dy == 0)
+        {
+            return 0;
+        }
+
         unchecked
         {
             var x = dx;
@@ -84,8 +140,15 @@ internal static class P8PoseMath
             var vertical = Math.Abs(y) > Math.Abs(x);
             var result = vertical ? 0 : -1440;
             var t = Divide((vertical ? x : y) << 10, Root(x * x + y * y));
-            if ((vertical ? y : x) > 0) result += 2880;
-            else t = -t;
+            if ((vertical ? y : x) > 0)
+            {
+                result += 2880;
+            }
+            else
+            {
+                t = -t;
+            }
+
             var squared = t * t;
             var polynomial = 77 + ((squared * 46) >> 20);
             polynomial = 171 + ((squared * polynomial) >> 20);

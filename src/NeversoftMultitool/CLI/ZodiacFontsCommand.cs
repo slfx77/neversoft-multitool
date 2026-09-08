@@ -41,17 +41,28 @@ public static class ZodiacFontsCommand
             var archiveBytes = ZodiacNativeCommand.ReadSnapshot(archiveStream, 128 * 1024 * 1024, token);
             var entries = ZodiacArchive.GetFileList(archiveBytes)
                 .Where(entry => entry.FullName.EndsWith(".fnt", StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (entries.Length != 6) throw new InvalidDataException("Expected exactly six Zodiac font/icon members");
+            if (entries.Length != 6)
+            {
+                throw new InvalidDataException("Expected exactly six Zodiac font/icon members");
+            }
+
             var members = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             var memberSources = new List<Member>();
             foreach (var entry in entries)
             {
                 token.ThrowIfCancellationRequested();
-                if (entry.Size > 1024 * 1024) throw new InvalidDataException("Zodiac font member exceeds 1 MiB");
+                if (entry.Size > 1024 * 1024)
+                {
+                    throw new InvalidDataException("Zodiac font member exceeds 1 MiB");
+                }
+
                 var name = Path.GetFileName(entry.FullName);
                 var bytes = archiveBytes.AsSpan(checked((int)entry.Offset), checked((int)entry.Size)).ToArray();
                 if (!members.TryAdd(name, bytes))
+                {
                     throw new InvalidDataException("Ambiguous Zodiac font member basename");
+                }
+
                 memberSources.Add(new Member(name, entry.Offset, entry.Size, Hash(bytes)));
             }
 
@@ -62,7 +73,10 @@ public static class ZodiacFontsCommand
             var planned = new List<(string Path, Func<byte[]> Content)>();
             var atlases = new List<Atlas>();
             foreach (var member in members.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+            {
                 Add("source/" + member.Key, () => member.Value);
+            }
+
             for (var index = 0; index < bank.Fonts.Count; index++)
             {
                 var fontIndex = index;
@@ -88,7 +102,10 @@ public static class ZodiacFontsCommand
                     AtlasPolicy, ZodiacFontBank.RasterPolicy, bank, atlases);
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest, ZodiacFontsJsonContext.Default.Manifest);
                 if (bytes.Length > 8 * 1024 * 1024)
+                {
                     throw new InvalidDataException("Zodiac font manifest exceeds 8 MiB");
+                }
+
                 return bytes;
             });
             // All destinations have been validated before any atlas rendering. The publication
@@ -103,7 +120,10 @@ public static class ZodiacFontsCommand
                 token.ThrowIfCancellationRequested();
                 if (raster.Width is <= 0 or > 256 || raster.Height is <= 0 or > 256 ||
                     raster.Rgba.Length != raster.Width * raster.Height * 4)
+                {
                     throw new InvalidDataException("Zodiac font atlas exceeds its physical glyph bound");
+                }
+
                 var png = ImageWriter.WritePngToMemory(raster.Width, raster.Height, raster.Rgba);
                 atlases.Add(new Atlas(name, palette, relative, raster.Width, raster.Height, raster.Rectangles,
                     Hash(raster.Rgba), Hash(png)));
@@ -113,7 +133,11 @@ public static class ZodiacFontsCommand
             void Add(string relative, Func<byte[]> content)
             {
                 var path = ArchiveExtractionPath.GetContainedPath(root, relative, "Zodiac fonts");
-                if (!unique.Add(path)) throw new InvalidDataException("Duplicate Zodiac font output path");
+                if (!unique.Add(path))
+                {
+                    throw new InvalidDataException("Duplicate Zodiac font output path");
+                }
+
                 sources.RejectAliases(path);
                 planned.Add((path, content));
             }
@@ -132,13 +156,21 @@ public static class ZodiacFontsCommand
         long bytes = 0;
         foreach (var directory in inputs.Select(path => Path.GetDirectoryName(Path.GetFullPath(path))!)
                      .Distinct(StringComparer.OrdinalIgnoreCase))
-        foreach (var file in Directory.EnumerateFiles(directory))
+        {
+            foreach (var file in Directory.EnumerateFiles(directory))
         {
             token.ThrowIfCancellationRequested();
-            if (!files.Add(file)) continue;
-            bytes += new FileInfo(file).Length;
+            if (!files.Add(file))
+                {
+                    continue;
+                }
+
+                bytes += new FileInfo(file).Length;
             if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
-                throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
+                {
+                    throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
+                }
+            }
         }
 
         return files.Order(StringComparer.OrdinalIgnoreCase).ToArray();

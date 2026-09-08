@@ -36,14 +36,18 @@ public static class GbaBiosLz77
         compressedLength = 0;
 
         if (offset < 0 || offset + 4 > data.Length || data[offset] != 0x10)
+        {
             return false;
+        }
 
         // Content SCANS keep the default floor so a stray 0x10 cannot pass as a
         // tiny stream; a caller whose stream is STATED by a directory (a
         // 28-byte one-frame mesh bank, say) lowers it.
         var size = data[offset + 1] | (data[offset + 2] << 8) | (data[offset + 3] << 16);
         if (size < minDecompressedSize || size > MaxDecompressedSize)
+        {
             return false;
+        }
 
         var outBuf = new byte[size];
         var outPos = 0;
@@ -53,14 +57,20 @@ public static class GbaBiosLz77
         while (outPos < size)
         {
             if (pos >= n)
+            {
                 return false;
+            }
+
             var flags = data[pos++];
             for (var bit = 7; bit >= 0 && outPos < size; bit--)
             {
                 if ((flags & (1 << bit)) != 0)
                 {
                     if (pos + 2 > n)
+                    {
                         return false;
+                    }
+
                     var b0 = data[pos];
                     var b1 = data[pos + 1];
                     pos += 2;
@@ -68,14 +78,22 @@ public static class GbaBiosLz77
                     var disp = ((b0 & 0xF) << 8) | b1;
                     var src = outPos - disp - 1;
                     if (src < 0 || outPos + length > size)
+                    {
                         return false; // out-of-range or overshoot -> not a valid stream here
+                    }
+
                     for (var k = 0; k < length; k++)
+                    {
                         outBuf[outPos++] = outBuf[src++];
+                    }
                 }
                 else
                 {
                     if (pos >= n)
+                    {
                         return false;
+                    }
+
                     outBuf[outPos++] = data[pos++];
                 }
             }

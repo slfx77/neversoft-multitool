@@ -109,9 +109,14 @@ public static class NgcColCommand
     private static string[] FindFiles(string input)
     {
         if (File.Exists(input))
+        {
             return [input];
+        }
+
         if (!Directory.Exists(input))
+        {
             return [];
+        }
 
         return Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories)
             .Where(static file => file.EndsWith(".col.ngc", StringComparison.OrdinalIgnoreCase))

@@ -5,7 +5,11 @@ public sealed partial class GbcThps12AudioSequencer
     private void Modulation(int at)
     {
         var phase = _state[at + 0xD] & 0x7F;
-        if (phase == 0) return;
+        if (phase == 0)
+        {
+            return;
+        }
+
         if (phase is not (2 or 3))
         {
             _state[at + 0xD] = 0x82;
@@ -16,7 +20,10 @@ public sealed partial class GbcThps12AudioSequencer
                 _state[at + 0x10] = 0;
                 PutWord(at + 0x13, 0);
                 _state[at] |= 8;
-                if (delay != 1) return;
+                if (delay != 1)
+                {
+                    return;
+                }
             }
 
             _state[at + 0xD]++;
@@ -24,7 +31,11 @@ public sealed partial class GbcThps12AudioSequencer
         else if (phase == 2)
         {
             Put(at + 0xF, _state[at + 0xF] - 1);
-            if (_state[at + 0xF] != 0) return;
+            if (_state[at + 0xF] != 0)
+            {
+                return;
+            }
+
             _state[at + 0xD]++;
         }
 
@@ -51,7 +62,10 @@ public sealed partial class GbcThps12AudioSequencer
                 return;
             }
 
-            if (command == 2) Put(at + 0x10, _state[at + 0x10] + Rom(pc + 1));
+            if (command == 2)
+            {
+                Put(at + 0x10, _state[at + 0x10] + Rom(pc + 1));
+            }
             else
             {
                 _state[at + 0xD] = 0x80;
@@ -64,14 +78,22 @@ public sealed partial class GbcThps12AudioSequencer
 
     private void Envelope(int at)
     {
-        if ((_state[at] & 0xE0) != 0x80 || _state[at + 0x1D] == 0) return;
+        if ((_state[at] & 0xE0) != 0x80 || _state[at + 0x1D] == 0)
+        {
+            return;
+        }
+
         var phase = _state[at + 0x1D];
         var target = _state[at + 0x1C] & 15;
         var volume = _state[at + 0x1C] >> 4;
         if ((phase & 0x80) != 0)
         {
             Put(at + 0x1F, _state[at + 0x1F] - 1);
-            if (_state[at + 0x1F] != 0) return;
+            if (_state[at + 0x1F] != 0)
+            {
+                return;
+            }
+
             _state[at + 0x1D] = 0;
             volume = 0;
         }
@@ -80,7 +102,11 @@ public sealed partial class GbcThps12AudioSequencer
             var address = 0x4BCF + _delta + ((_state[at + 0x1E] + phase) & 255);
             var data = Rom(address);
             Put(at + 0x1F, _state[at + 0x1F] + 16);
-            if (_state[at + 0x1F] != (data & 0xF0)) return;
+            if (_state[at + 0x1F] != (data & 0xF0))
+            {
+                return;
+            }
+
             _state[at + 0x1F] = 0;
             var step = data & 15;
             if (phase == 1)
@@ -116,7 +142,10 @@ public sealed partial class GbcThps12AudioSequencer
                     _state[at + 0x1D] = 3;
                 }
             }
-            else return;
+            else
+            {
+                return;
+            }
         }
 
         Put(at + 0x1C, (volume << 4) | target);
@@ -127,17 +156,32 @@ public sealed partial class GbcThps12AudioSequencer
     {
         var flags = _state[at];
         _state[at] &= 0xE0;
-        if (index is 0 or 3 && (flags & 0x44) == 0x44 && Preset(at, index)) return;
-        if ((flags & 1) != 0) Routing(_state[at + 0xB]);
+        if (index is 0 or 3 && (flags & 0x44) == 0x44 && Preset(at, index))
+        {
+            return;
+        }
+
+        if ((flags & 1) != 0)
+        {
+            Routing(_state[at + 0xB]);
+        }
+
         if (index < 2)
         {
-            if ((flags & 2) != 0) Emit(index == 0 ? 0xFF11 : 0xFF16, _state[at + 0xC], 0x4621);
+            if ((flags & 2) != 0)
+            {
+                Emit(index == 0 ? 0xFF11 : 0xFF16, _state[at + 0xC], 0x4621);
+            }
         }
         else if (index == 2 && (flags & 2) != 0)
         {
             var source = 0x4C4F + _delta + ((_state[at + 0xC] & 15) << 4);
             Emit(0xFF1A, 0, 0x4629);
-            for (var i = 0; i < 16; i++) Emit(0xFF30 + i, Rom(source + i), 0x4629);
+            for (var i = 0; i < 16; i++)
+            {
+                Emit(0xFF30 + i, Rom(source + i), 0x4629);
+            }
+
             var control = _state[at + 0x1B] | 0x80;
             Emit(0xFF1A, control, 0x4629);
             Emit(0xFF1E, control, 0x4629);
@@ -145,7 +189,10 @@ public sealed partial class GbcThps12AudioSequencer
 
         if ((flags & 8) != 0)
         {
-            if (index == 3) Emit(0xFF22, _state[at + 0x15], 0x46A8);
+            if (index == 3)
+            {
+                Emit(0xFF22, _state[at + 0x15], 0x46A8);
+            }
             else
             {
                 var pitch = (Word(at + 0x13) + Word(at + 0x15) + Word(at + 0x17) + Word(at + 0x19)) & 65535;
@@ -158,10 +205,17 @@ public sealed partial class GbcThps12AudioSequencer
                 Put(at + 0x1B, frequency >> 8);
             }
 
-            if (index == 0) Emit(0xFF10, 0, 0x4511);
+            if (index == 0)
+            {
+                Emit(0xFF10, 0, 0x4511);
+            }
         }
 
-        if ((flags & 0x10) == 0) return;
+        if ((flags & 0x10) == 0)
+        {
+            return;
+        }
+
         if (index == 2)
         {
             var volume = Math.Max((_state[at + 0x1C] & 0xF0) - _state[7], 0);
@@ -188,7 +242,11 @@ public sealed partial class GbcThps12AudioSequencer
         var source = (index == 0 ? 0x4C10 : 0x4C22) + _delta + strideOffset;
         var register = index == 0 ? 0xFF10 : 0xFF20;
         var handler = index == 0 ? 0x457D : 0x4563;
-        if (index == 0) Emit(register++, Rom(source++), handler);
+        if (index == 0)
+        {
+            Emit(register++, Rom(source++), handler);
+        }
+
         Emit(register++, Rom(source++), handler);
         var envelope = Rom(source++);
         var volume = (envelope & 0xF0) - attenuation <= 0 ? 8 : envelope - attenuation;
@@ -204,7 +262,11 @@ public sealed partial class GbcThps12AudioSequencer
 
     private void Routing(int value)
     {
-        if (_state[7] == 0xF0) return;
+        if (_state[7] == 0xF0)
+        {
+            return;
+        }
+
         var bits = Rom(0x4A3C + _delta + (value & 3));
         var mask = 0xEE;
         for (var i = 0; i < (value & 0x30) >> 4; i++)

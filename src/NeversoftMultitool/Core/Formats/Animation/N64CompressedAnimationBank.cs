@@ -48,15 +48,22 @@ internal sealed class N64CompressedAnimationBank
         var chunk = data.AsMemory(start, length);
         var span = chunk.Span;
         if (span.Length < 4)
+        {
             return null;
+        }
 
         var count = BinaryPrimitives.ReadUInt32BigEndian(span);
         if (count is 0 or > MaxEntries)
+        {
             return null;
+        }
 
         var tableLength64 = 4L + count * EntrySize;
         if (tableLength64 > span.Length)
+        {
             return null;
+        }
+
         var tableLength = (int)tableLength64;
 
         var entries = new List<N64CompressedAnimationEntry>((int)count);
@@ -66,7 +73,10 @@ internal sealed class N64CompressedAnimationBank
             var entryOffset = 4 + i * EntrySize;
             var poolOffsetValue = BinaryPrimitives.ReadUInt32BigEndian(span[entryOffset..]);
             if (poolOffsetValue > int.MaxValue)
+            {
                 return null;
+            }
+
             var poolOffset = (int)poolOffsetValue;
 
             // Direct 0x2A:     {u32be dataOff, u16be playbackFrames, u16be tween}
@@ -107,7 +117,9 @@ internal sealed class N64CompressedAnimationBank
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(boneCount);
         if ((uint)index >= (uint)Entries.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(index));
+        }
 
         var entry = Entries[index];
         var end = index + 1 < Entries.Count
@@ -115,10 +127,14 @@ internal sealed class N64CompressedAnimationBank
             : _chunk.Length;
         var available = end - entry.PoolOffset;
         if (available <= 0)
+        {
             throw new InvalidDataException($"N64 animation {index} has an empty or reversed payload range.");
+        }
 
         if (ChunkTag == PsxMeshFile.HierChunkV1Tag)
+        {
             return DecodeDirectSlot(index, boneCount, entry, available, oneShot);
+        }
 
         // DecompressStream's bit-window reader peeks up to two bytes beyond
         // the last logically consumed byte. Supply zero sentinels rather than
@@ -196,35 +212,54 @@ internal sealed class N64CompressedAnimationBank
         animationStart = -1;
         animationLength = 0;
         if (data.Length < 12)
+        {
             return false;
+        }
 
         var metaTopValue = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4));
         if (metaTopValue > int.MaxValue)
+        {
             return false;
+        }
+
         var cursor = (int)metaTopValue;
         if (cursor < 12 || cursor > data.Length - 4)
+        {
             return false;
+        }
 
         var found = false;
         for (var chunks = 0; chunks < 64; chunks++)
         {
             if (cursor < 0 || cursor > data.Length - 4)
+            {
                 return false;
+            }
 
             var tag = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor));
             if (tag == uint.MaxValue)
+            {
                 return found;
+            }
+
             if (cursor > data.Length - 8)
+            {
                 return false;
+            }
 
             var lengthValue = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor + 4));
             if (lengthValue > int.MaxValue)
+            {
                 return false;
+            }
+
             var length = (int)lengthValue;
             var start = cursor + 8;
             var end64 = (long)start + length;
             if (end64 > data.Length)
+            {
                 return false;
+            }
 
             if (tag is PsxMeshFile.HierChunkV1Tag or PsxMeshFile.HierChunkV2Tag)
             {

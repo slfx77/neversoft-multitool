@@ -76,17 +76,32 @@ internal static class ThawZoneTexOwnerBlobDecoder
         for (var off = 0; off + 32 <= data.Length; off += 16)
         {
             var tag = BitConverter.ToUInt32(data[off..]);
-            if (tag != 0x10000006u) continue;
+            if (tag != 0x10000006u)
+            {
+                continue;
+            }
+
             var gifLo = BitConverter.ToUInt64(data[(off + 16)..]);
             var gifHi = BitConverter.ToUInt64(data[(off + 24)..]);
-            if (gifHi != 0x0E) continue;
+            if (gifHi != 0x0E)
+            {
+                continue;
+            }
+
             var nloop = (int)(gifLo & 0x7FFF);
-            if (nloop is < 1 or > 32) continue;
+            if (nloop is < 1 or > 32)
+            {
+                continue;
+            }
+
             firstCntStart = off;
             break;
         }
 
-        if (firstCntStart < 0) return false;
+        if (firstCntStart < 0)
+        {
+            return false;
+        }
 
         // Standalone .stex owner blobs put this header at byte 0, while prefixed
         // diagnostic captures can place it deeper in the file. Validate base-A against
@@ -96,16 +111,40 @@ internal static class ThawZoneTexOwnerBlobDecoder
         {
             var prim = BitConverter.ToUInt16(data[(off + 2)..]);
             var sec = BitConverter.ToInt32(data[(off + 4)..]);
-            if (prim is < 0 or > 200) continue;
-            if (sec is < 1 or > 5000) continue;
+            if (prim is < 0 or > 200)
+            {
+                continue;
+            }
+
+            if (sec is < 1 or > 5000)
+            {
+                continue;
+            }
+
             var expectedEndLong = off + 0x10L + prim * 0x50L + sec * 0x40L;
-            if (expectedEndLong > int.MaxValue) continue;
+            if (expectedEndLong > int.MaxValue)
+            {
+                continue;
+            }
+
             var expectedEnd = (int)expectedEndLong;
             var ba = BitConverter.ToInt32(data[(off + 8)..]);
             var bb = BitConverter.ToInt32(data[(off + 0xc)..]);
-            if (ba < 0 || ba >= data.Length) continue;
-            if (bb < 0 || bb >= data.Length) continue;
-            if ((long)off + ba != expectedEnd) continue;
+            if (ba < 0 || ba >= data.Length)
+            {
+                continue;
+            }
+
+            if (bb < 0 || bb >= data.Length)
+            {
+                continue;
+            }
+
+            if ((long)off + ba != expectedEnd)
+            {
+                continue;
+            }
+
             if (expectedEnd != firstCntStart &&
                 !IsSingleDmaPrelude(data, expectedEnd, firstCntStart))
             {
@@ -133,13 +172,17 @@ internal static class ThawZoneTexOwnerBlobDecoder
     private static bool IsSingleDmaPrelude(ReadOnlySpan<byte> data, int tableEnd, int firstCntStart)
     {
         if (tableEnd < 0 || tableEnd + 0x10 > data.Length || tableEnd >= firstCntStart)
+        {
             return false;
+        }
 
         var tag = BitConverter.ToUInt64(data[tableEnd..]);
         var qwc = (int)(tag & 0xFFFF);
         var tagId = (int)((tag >> 28) & 0x07);
         if (qwc <= 0 || tagId != 6) // RET
+        {
             return false;
+        }
 
         return tableEnd + 0x10L + qwc * 0x10L == firstCntStart;
     }
@@ -156,13 +199,17 @@ internal static class ThawZoneTexOwnerBlobDecoder
 
         if (!TryFindOwnerBlobHeader(fileData, out var headerBase, out _, out _,
                 out var baseA, out var baseB, out var dmaStart))
+        {
             return result;
+        }
 
         foreach (var entry in entries)
         {
             var texture = DecodeRecord(fileData, entry, headerBase, baseA, baseB, dmaStart);
             if (texture != null)
+            {
                 result.Add(texture);
+            }
         }
 
         return result;
@@ -196,18 +243,30 @@ internal static class ThawZoneTexOwnerBlobDecoder
 
         if (psm != Ps2TexPixelDecoder.PSMT4 && psm != Ps2TexPixelDecoder.PSMT8
                                             && psm != Ps2TexPixelDecoder.PSMCT32 && psm != Ps2TexPixelDecoder.PSMCT16)
+        {
             return null;
+        }
+
         if (entry.DataSize == 0)
+        {
             return null;
+        }
 
         // Direct-color formats (no palette)
         if (psm == Ps2TexPixelDecoder.PSMCT32)
+        {
             return DecodePsmct32Record(fileData, entry, headerBase + entry.CumulativeOffset + baseB, tw, th);
+        }
+
         if (psm == Ps2TexPixelDecoder.PSMCT16)
+        {
             return DecodePsmct16Record(fileData, entry, headerBase + entry.CumulativeOffset + baseB, tw, th);
+        }
 
         if (entry.PaletteBytes == 0)
+        {
             return null;
+        }
 
         // Relocate per FUN_001e9ac0
         var pixelAbs = headerBase + entry.CumulativeOffset + baseB;
@@ -216,11 +275,19 @@ internal static class ThawZoneTexOwnerBlobDecoder
 
         // Clamp pixel read to available file data (last record may extend past file end)
         if (pixelAbs < 0 || pixelAbs >= fileData.Length)
+        {
             return null;
+        }
+
         if (pixelAbs + pixelSize > fileData.Length)
+        {
             pixelSize = fileData.Length - pixelAbs;
+        }
+
         if (clutAbs < 0 || clutAbs + entry.PaletteBytes > fileData.Length)
+        {
             return null;
+        }
 
         var pixelBytes = fileData.Slice((int)pixelAbs, (int)pixelSize);
         var clutBytes = fileData.Slice((int)clutAbs, (int)entry.PaletteBytes);
@@ -302,19 +369,28 @@ internal static class ThawZoneTexOwnerBlobDecoder
         mipTexture = default;
 
         if (entry.MipLevelCount == 0 || entry.DataSize == 0)
+        {
             return false;
+        }
+
         if (pixelAbs < 0 || pixelAbs >= fileData.Length)
+        {
             return false;
+        }
 
         var availableBytes = Math.Min(entry.DataSize, fileData.Length - pixelAbs);
         if (availableBytes <= 0)
+        {
             return false;
+        }
 
         var offset = entry.BasePixelBytes != 0
             ? entry.BasePixelBytes
             : (long)baseWidth * baseHeight;
         if (offset <= 0 || offset >= availableBytes)
+        {
             return false;
+        }
 
         for (var level = 1; level <= entry.MipLevelCount; level++)
         {
@@ -322,7 +398,9 @@ internal static class ThawZoneTexOwnerBlobDecoder
             var mipHeight = Math.Max(1, baseHeight >> level);
             var mipBytes = (long)mipWidth * mipHeight;
             if (offset + mipBytes > availableBytes)
+            {
                 break;
+            }
 
             var mipPixelBytes = fileData.Slice((int)(pixelAbs + offset), (int)mipBytes);
             var psmt8NeedsLinear = mipWidth < 128 && mipHeight > 64;
@@ -350,9 +428,14 @@ internal static class ThawZoneTexOwnerBlobDecoder
         for (var i = 0; i < rgba.Length; i += 4)
         {
             if (rgba[i + 3] != 0)
+            {
                 return false;
+            }
+
             if (!hasRgb && (rgba[i] != 0 || rgba[i + 1] != 0 || rgba[i + 2] != 0))
+            {
                 hasRgb = true;
+            }
         }
 
         return hasRgb;
@@ -363,7 +446,9 @@ internal static class ThawZoneTexOwnerBlobDecoder
         for (var i = 3; i < rgba.Length; i += 4)
         {
             if (rgba[i] != 0)
+            {
                 return true;
+            }
         }
 
         return false;
@@ -382,15 +467,26 @@ internal static class ThawZoneTexOwnerBlobDecoder
         var hasRgb = false;
         for (var i = 0; i < rgba.Length; i += 4)
         {
-            if (rgba[i + 3] != 0) return; // any non-zero alpha — no fixup needed
+            if (rgba[i + 3] != 0)
+            {
+                return; // any non-zero alpha — no fixup needed
+            }
+
             if (!hasRgb && (rgba[i] != 0 || rgba[i + 1] != 0 || rgba[i + 2] != 0))
+            {
                 hasRgb = true;
+            }
         }
 
-        if (!hasRgb) return;
+        if (!hasRgb)
+        {
+            return;
+        }
 
         for (var i = 3; i < rgba.Length; i += 4)
+        {
             rgba[i] = 255;
+        }
     }
 
     /// <summary>
@@ -427,7 +523,11 @@ internal static class ThawZoneTexOwnerBlobDecoder
     {
         var nibblePos = srcY * tw + x;
         var byteIdx = nibblePos / 2;
-        if (byteIdx >= pixelBytes.Length) return 0;
+        if (byteIdx >= pixelBytes.Length)
+        {
+            return 0;
+        }
+
         var shift = (nibblePos & 1) * 4;
         return (pixelBytes[byteIdx] >> shift) & 0xF;
     }
@@ -443,9 +543,14 @@ internal static class ThawZoneTexOwnerBlobDecoder
         var idx = byteIdx >= pixelBytes.Length ? 0 : pixelBytes[byteIdx];
         var block = idx & 0x18;
         if (block == 0x08)
+        {
             idx = (idx & ~0x18) | 0x10;
+        }
         else if (block == 0x10)
+        {
             idx = (idx & ~0x18) | 0x08;
+        }
+
         return idx;
     }
 
@@ -459,9 +564,14 @@ internal static class ThawZoneTexOwnerBlobDecoder
         var pixelSize = (long)tw * th * 4;
 
         if (entry.DataSize < pixelSize)
+        {
             return null;
+        }
+
         if (pixelAbs < 0 || pixelAbs > fileData.Length || pixelSize > fileData.Length - pixelAbs)
+        {
             return null;
+        }
 
         var srcBytes = fileData.Slice((int)pixelAbs, (int)pixelSize);
 
@@ -474,7 +584,11 @@ internal static class ThawZoneTexOwnerBlobDecoder
             for (var x = 0; x < tw; x++)
             {
                 var srcIdx = srcY * tw + x;
-                if (srcIdx >= srcPixels) continue;
+                if (srcIdx >= srcPixels)
+                {
+                    continue;
+                }
+
                 var srcOff = srcIdx * 4;
                 var outOff = (y * tw + x) * 4;
                 rgba[outOff] = srcBytes[srcOff];
@@ -498,9 +612,14 @@ internal static class ThawZoneTexOwnerBlobDecoder
         var pixelSize = (long)tw * th * 2;
 
         if (entry.DataSize < pixelSize)
+        {
             return null;
+        }
+
         if (pixelAbs < 0 || pixelAbs > fileData.Length || pixelSize > fileData.Length - pixelAbs)
+        {
             return null;
+        }
 
         var srcBytes = fileData.Slice((int)pixelAbs, (int)pixelSize);
 
@@ -513,7 +632,11 @@ internal static class ThawZoneTexOwnerBlobDecoder
             for (var x = 0; x < tw; x++)
             {
                 var srcIdx = srcY * tw + x;
-                if (srcIdx >= srcPixels) continue;
+                if (srcIdx >= srcPixels)
+                {
+                    continue;
+                }
+
                 var pixel = BitConverter.ToUInt16(srcBytes[(srcIdx * 2)..]);
                 var r = pixel & 0x1F;
                 var g = (pixel >> 5) & 0x1F;

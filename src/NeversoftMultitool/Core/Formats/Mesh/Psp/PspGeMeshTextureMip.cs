@@ -10,12 +10,17 @@ public sealed class PspGeMeshTextureMip
     internal PspGeMeshTextureMip(int width, int height, byte[]? rgba)
     {
         if (width <= 0 || height <= 0 || (rgba != null && rgba.Length != checked(width * height * 4)))
+        {
             throw new ArgumentException("PSP GE mip dimensions and pixels are inconsistent", nameof(rgba));
+        }
+
         Width = width;
         Height = height;
         Rgba = rgba;
         if (rgba != null)
+        {
             _png = new Lazy<byte[]>(() => ImageWriter.WritePngToMemory(width, height, rgba));
+        }
     }
 
     public int Width { get; }

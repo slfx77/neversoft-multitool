@@ -27,12 +27,16 @@ internal static class DdmGeometryWriter
             {
                 var split = obj.Splits[splitIndex];
                 if (split.IndexCount < 3 || split.MaterialIndex >= obj.Materials.Count)
+                {
                     continue;
+                }
 
                 var material = obj.Materials[split.MaterialIndex];
                 var materialIndex = materialBase + split.MaterialIndex;
                 if (materialIndex >= 0 && materialIndex < document.Materials.Count)
+                {
                     ApplyDdmMaterial(document, document.Materials[materialIndex], material, ddxTextures, textureDirs);
+                }
 
                 var vertices = new List<ModelVertex>();
                 var indices = new List<int>();
@@ -54,9 +58,13 @@ internal static class DdmGeometryWriter
                     var vb = MakeDdmVertex(obj.Vertices[bi]);
                     var vc = MakeDdmVertex(obj.Vertices[ci]);
                     if ((i - split.IndexOffset) % 2 == 0)
+                    {
                         ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, va, vb, vc);
+                    }
                     else
+                    {
                         ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, vb, va, vc);
+                    }
                 }
 
                 ModelDocumentGeometryAdapter.AddPrimitive(mesh, $"split_{splitIndex:D3}", materialIndex, vertices,
@@ -83,8 +91,10 @@ internal static class DdmGeometryWriter
         textureDirs ??= [];
         PopulateDdmWithLayout(document, levelDdm, levelPsx, ddxTextures, textureDirs, "level");
         if (objectsDdm != null)
+        {
             PopulateDdmWithLayout(
                 document, objectsDdm, objectsPsx, ddxTextures, textureDirs, "objects", objectSky);
+        }
 
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
     }
@@ -114,18 +124,28 @@ internal static class DdmGeometryWriter
                 renderMaterial.TextureIndex ??=
                     AddDdmTexture(document, material.TextureName, pngBytes);
                 if (isAdditive || loaded.Value.HasAlpha)
+                {
                     renderMaterial.AlphaMode = ModelAlphaMode.Blend;
+                }
                 else if (material.BlendMode == 2)
+                {
                     renderMaterial.AlphaMode = ModelAlphaMode.Mask;
+                }
                 else
+                {
                     renderMaterial.AlphaMode = ModelAlphaMode.Opaque;
+                }
             }
         }
 
         if (isAdditive)
+        {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
+        }
         else if (material.BlendMode == 2)
+        {
             renderMaterial.AlphaMode = ModelAlphaMode.Mask;
+        }
     }
 
     private static int AddDdmTexture(ModelDocument document, string name, byte[] pngBytes)
@@ -192,7 +212,9 @@ internal static class DdmGeometryWriter
             placedIndices.Add(ddmIndex);
             var isSky = sky?.ObjectIndices.Contains(ddmIndex) == true;
             if (isSky && !emittedSkyIndices.Add(ddmIndex))
+            {
                 continue;
+            }
 
             if (!meshCache.TryGetValue(ddmIndex, out var meshIndices))
             {
@@ -202,7 +224,9 @@ internal static class DdmGeometryWriter
                 {
                     var addedIndex = ModelDocumentGeometryAdapter.AddMesh(document, mesh);
                     if (addedIndex.HasValue)
+                    {
                         meshIndices.Add(addedIndex.Value);
+                    }
                 }
 
                 meshCache[ddmIndex] = meshIndices;
@@ -225,7 +249,9 @@ internal static class DdmGeometryWriter
         for (var objectIndex = 0; objectIndex < ddm.Objects.Count; objectIndex++)
         {
             if (placedIndices.Contains(objectIndex))
+            {
                 continue;
+            }
 
             var obj = ddm.Objects[objectIndex];
             var isSky = sky?.ObjectIndices.Contains(objectIndex) == true;
@@ -290,7 +316,9 @@ internal static class DdmGeometryWriter
         var meshName = isSky ? "sky__" + obj.Name : obj.Name;
         var baseMesh = new ModelMesh { Name = meshName };
         if (obj.Vertices.Count == 0 || obj.Indices.Length == 0)
+        {
             return [baseMesh];
+        }
 
         var materialIndices = AddDdmObjectMaterials(document, obj, ddxTextures, textureDirs);
         var minExtent = Math.Min(obj.BBoxExtentX, Math.Min(obj.BBoxExtentY, obj.BBoxExtentZ));
@@ -302,7 +330,9 @@ internal static class DdmGeometryWriter
         {
             var split = obj.Splits[splitIndex];
             if (split.IndexCount < 3 || split.MaterialIndex >= obj.Materials.Count)
+            {
                 continue;
+            }
 
             var mat = obj.Materials[split.MaterialIndex];
             var rank = drawOrderRanks.GetValueOrDefault(mat.DrawOrder);
@@ -337,7 +367,9 @@ internal static class DdmGeometryWriter
             }
 
             if (primitive != null && isSky)
+            {
                 primitive.NativeMetadata.Add(new PsxSkyRenderMetadata(sky!.SkyColor, skyLayer));
+            }
         }
 
         return [.. meshesByRank.Values];
@@ -351,7 +383,9 @@ internal static class DdmGeometryWriter
         {
             var vertexIndex = obj.Indices[i];
             if (vertexIndex >= obj.Vertices.Count)
+            {
                 continue;
+            }
 
             var vertex = obj.Vertices[vertexIndex];
             sum += ModelDocumentGeometryAdapter.NormalizeOrDefault(
@@ -415,9 +449,13 @@ internal static class DdmGeometryWriter
             var vb = MakeDdmVertex(obj.Vertices[bi]);
             var vc = MakeDdmVertex(obj.Vertices[ci]);
             if ((i - split.IndexOffset) % 2 == 0)
+            {
                 ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, va, vb, vc);
+            }
             else
+            {
                 ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, vb, va, vc);
+            }
         }
 
         return ModelDocumentGeometryAdapter.AddPrimitive(mesh, name, materialIndex, vertices, indices);

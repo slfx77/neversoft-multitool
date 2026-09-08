@@ -76,11 +76,15 @@ public static class SfxExtractor
     public static string? ExtractSingleToWav(string inputPath, int cueIndex, string outputDir)
     {
         if (!SfxPathResolver.TryResolvePlan(inputPath, out var plan, out _))
+        {
             return null;
+        }
 
         var mapping = plan.Mappings.FirstOrDefault(candidate => candidate.CueIndex == cueIndex);
         if (mapping == null)
+        {
             return null;
+        }
 
         return SfxPathResolver.ExtractBankSampleToWav(
             plan.BankSource,
@@ -94,10 +98,15 @@ public static class SfxExtractor
         byte[] sfxData, string stem, int cueIndex, SfxBankBytes? bankBytes, string outputDir)
     {
         if (!SfxByteBankResolver.TryResolvePlanFromBytes(sfxData, bankBytes, out var plan, out _))
+        {
             return null;
+        }
 
         var mapping = plan.Mappings.FirstOrDefault(candidate => candidate.CueIndex == cueIndex);
-        if (mapping == null) return null;
+        if (mapping == null)
+        {
+            return null;
+        }
 
         return SfxPathResolver.ExtractBankSampleToWav(
             plan.BankSource,
@@ -116,7 +125,9 @@ public static class SfxExtractor
     public static AudioConvertResult ExtractToWav(string inputPath, string stem, string outputDir)
     {
         if (!SfxPathResolver.TryResolvePlan(inputPath, out var plan, out var error))
+        {
             return new AudioConvertResult { ErrorMessage = error };
+        }
 
         return ExtractToWavCore(plan, stem, outputDir);
     }
@@ -126,7 +137,9 @@ public static class SfxExtractor
         byte[] sfxData, string stem, SfxBankBytes? bankBytes, string outputDir)
     {
         if (!SfxByteBankResolver.TryResolvePlanFromBytes(sfxData, bankBytes, out var plan, out var error))
+        {
             return new AudioConvertResult { ErrorMessage = error };
+        }
 
         return ExtractToWavCore(plan, stem, outputDir);
     }
@@ -153,7 +166,9 @@ public static class SfxExtractor
                     mapping.EffectiveSampleRate,
                     stem);
                 if (tempPath == null || !File.Exists(tempPath))
+                {
                     continue;
+                }
 
                 Directory.CreateDirectory(outDir);
                 var finalPath = Path.Combine(outDir, $"{mapping.CueIndex:D3}.wav");
@@ -171,7 +186,9 @@ public static class SfxExtractor
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 

@@ -41,13 +41,18 @@ public static class PsxTextureProviderFactory
             var suffix = stem.AsSpan(familySeparator + 1);
             var digitCount = 0;
             while (digitCount < suffix.Length && char.IsAsciiDigit(suffix[digitCount]))
+            {
                 digitCount++;
+            }
+
             if (digitCount > 0 &&
                 int.TryParse(suffix[..digitCount], out var regionNumber) &&
                 regionNumber <= 32)
             {
                 for (var region = regionNumber; region >= 2; region--)
+                {
                     candidates.Add($"{family}{region}_lib");
+                }
             }
 
             candidates.Add(family + "_lib");
@@ -74,12 +79,16 @@ public static class PsxTextureProviderFactory
         }
 
         if (stem.EndsWith("_l", StringComparison.OrdinalIgnoreCase))
+        {
             return;
+        }
 
         candidates.Add(stem + "_l");
         var cut = stem.LastIndexOf('_');
         if (cut <= 0)
+        {
             return;
+        }
 
         // Two-player variants first try their own reduced library — both
         // shipped spellings: <base>_l2 (all THPS2, THPS1 sksf_l2) and the
@@ -109,7 +118,9 @@ public static class PsxTextureProviderFactory
             var matches = Directory.GetFiles(dir, candidate + ".psx",
                 new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive });
             if (matches.Length > 0 && !libraries.Contains(matches[0]))
+            {
                 libraries.Add(matches[0]);
+            }
         }
 
         return hash =>
@@ -126,7 +137,11 @@ public static class PsxTextureProviderFactory
                     preserveRuntimeSemiTransparency: true);
             }
 
-            if (result == null) return null;
+            if (result == null)
+            {
+                return null;
+            }
+
             var (rgba, w, h) = result.Value;
             return ImageWriter.WritePngToMemory(w, h, rgba);
         };

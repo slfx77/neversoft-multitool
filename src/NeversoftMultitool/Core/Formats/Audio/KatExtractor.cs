@@ -40,18 +40,26 @@ public static class KatExtractor
     {
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
-        if (stream.Length < 4) return [];
+        if (stream.Length < 4)
+        {
+            return [];
+        }
 
         var entryCount = reader.ReadUInt32();
         if (!TryReadEntries(stream, reader, entryCount, out var entries, out _))
+        {
             return [];
+        }
 
         var results = new List<KatSampleInfo>(entries.Length);
         for (var i = 0; i < entries.Length; i++)
         {
             var entry = entries[i];
 
-            if (entry.Size == 0 || entry.SampleRate == 0) continue;
+            if (entry.Size == 0 || entry.SampleRate == 0)
+            {
+                continue;
+            }
 
             var encoding = entry.Bits switch
             {
@@ -110,7 +118,11 @@ public static class KatExtractor
     {
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
-        if (stream.Length < 4) return null;
+        if (stream.Length < 4)
+        {
+            return null;
+        }
+
         var entryCount = reader.ReadUInt32();
         if (sampleIndex < 0 ||
             entryCount > int.MaxValue ||
@@ -123,16 +135,24 @@ public static class KatExtractor
         stream.Position = 4 + (long)sampleIndex * EntrySize;
         var entry = ReadEntry(reader);
 
-        if (entry.Size == 0 || entry.SampleRate == 0) return null;
+        if (entry.Size == 0 || entry.SampleRate == 0)
+        {
+            return null;
+        }
 
         var dataOffset = (long)entry.Offset;
         var dataSize = (long)entry.Size;
         if (dataOffset > stream.Length || dataSize > stream.Length - dataOffset)
+        {
             return null;
+        }
 
         stream.Position = entry.Offset;
         var rawData = reader.ReadBytes((int)entry.Size);
-        if (IsAllZeros(rawData)) return null;
+        if (IsAllZeros(rawData))
+        {
+            return null;
+        }
 
         var pcm = entry.Bits switch
         {
@@ -142,7 +162,10 @@ public static class KatExtractor
             _ => []
         };
 
-        if (pcm.Length == 0) return null;
+        if (pcm.Length == 0)
+        {
+            return null;
+        }
 
         var wavPath = Path.Combine(outputDir, $"{stem}_{sampleIndex:D3}.wav");
         WavWriter.WritePcm16(wavPath, (int)entry.SampleRate, 1, pcm);
@@ -181,11 +204,15 @@ public static class KatExtractor
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
         if (stream.Length < 4)
+        {
             return new AudioConvertResult { ErrorMessage = "File too small for KAT header" };
+        }
 
         var entryCount = reader.ReadUInt32();
         if (!TryReadEntries(stream, reader, entryCount, out var entries, out var error))
+        {
             return new AudioConvertResult { ErrorMessage = error };
+        }
 
         var outDir = Path.Combine(outputDir, stem);
         var filesWritten = 0;
@@ -194,13 +221,17 @@ public static class KatExtractor
         {
             var entry = entries[i];
             if (entry.Size == 0 || entry.SampleRate == 0)
+            {
                 continue;
+            }
 
             stream.Position = entry.Offset;
             var rawData = reader.ReadBytes((int)entry.Size);
 
             if (IsAllZeros(rawData))
+            {
                 continue;
+            }
 
             short[] pcm;
             switch (entry.Bits)
@@ -246,13 +277,17 @@ public static class KatExtractor
 
         var parsed = new KatEntry[(int)entryCount];
         for (var i = 0; i < parsed.Length; i++)
+        {
             parsed[i] = ReadEntry(reader);
+        }
 
         for (var i = 0; i < parsed.Length; i++)
         {
             var entry = parsed[i];
             if (entry.Size == 0)
+            {
                 continue;
+            }
 
             var dataOffset = (long)entry.Offset;
             var dataSize = (long)entry.Size;
@@ -320,8 +355,16 @@ public static class KatExtractor
     {
         // MAME-accurate AICA ADPCM: magnitude from lower 3 bits, sign from bit 3
         var diff = stepSize * DiffLookup[nibble & 0x07] / 8;
-        if (diff > 0x7FFF) diff = 0x7FFF;
-        if ((nibble & 8) != 0) diff = -diff;
+        if (diff > 0x7FFF)
+        {
+            diff = 0x7FFF;
+        }
+
+        if ((nibble & 8) != 0)
+        {
+            diff = -diff;
+        }
+
         history = Math.Clamp(history + diff, short.MinValue, short.MaxValue);
 
         stepSize = (stepSize * IndexScale[nibble & 0x07]) >> 8;

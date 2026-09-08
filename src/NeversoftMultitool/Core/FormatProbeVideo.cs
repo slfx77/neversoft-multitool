@@ -99,8 +99,10 @@ internal static class FormatProbeVideo
         {
             var info = new FileInfo(filePath);
             if (info.Length == 0)
+            {
                 return new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Unsupported, "Unknown", "Empty file");
+            }
 
             // Read first 12 bytes to detect format variant
             if (!BinaryProbeReader.TryReadHeader(filePath, 12, out var header, out var bytesRead) || bytesRead < 12)

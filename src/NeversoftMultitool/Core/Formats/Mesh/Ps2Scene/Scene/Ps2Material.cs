@@ -51,7 +51,10 @@ public sealed class Ps2Material
             var fix = (int)((RegAlpha >> 32) & 0xFF);
             // (Cs-Cd)*FIX + Cd = standard alpha blend with fixed alpha
             if (a == 0 && b == 1 && c == 2 && d == 1)
+            {
                 return fix / 128f;
+            }
+
             return null;
         }
     }

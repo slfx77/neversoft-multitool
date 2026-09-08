@@ -136,13 +136,21 @@ internal static class PsxPowerupPlacementResolver
         PsxTerrainHeightField? terrain = null)
     {
         if (trg == null || itemsFile.Objects.Count == 0)
+        {
             return null;
+        }
 
         var objectByHash = BuildObjectIndexByHash(itemsFile);
         if (objectByHash.Count == 0)
+        {
             return null;
+        }
+
         if (SelectTable(objectByHash) is not { } table)
+        {
             return null;
+        }
+
         var hoverWorldUnits = HoverWorldUnitsForTable(table);
 
         Dictionary<int, List<PsxLevelObjectPlacement>>? placements = null;
@@ -191,7 +199,9 @@ internal static class PsxPowerupPlacementResolver
         IReadOnlyDictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>? powerupPlacements)
     {
         if (powerupPlacements == null || powerupPlacements.Count == 0)
+        {
             return EmptyHashSet;
+        }
 
         var hashes = new HashSet<uint>();
         foreach (var objectIndex in powerupPlacements.Keys)
@@ -200,7 +210,9 @@ internal static class PsxPowerupPlacementResolver
             {
                 var meshIndex = itemsFile.Objects[objectIndex].MeshIndex;
                 if (meshIndex < itemsFile.MeshNameHashes.Length)
+                {
                     hashes.Add(itemsFile.MeshNameHashes[meshIndex]);
+                }
             }
         }
 
@@ -234,7 +246,9 @@ internal static class PsxPowerupPlacementResolver
         foreach (var hash in candidates)
         {
             if (objectByHash.TryGetValue(hash, out objectIndex))
+            {
                 return true;
+            }
         }
 
         objectIndex = -1;
@@ -244,15 +258,30 @@ internal static class PsxPowerupPlacementResolver
     private static Dictionary<int, uint[]>? SelectTable(Dictionary<uint, int> objectByHash)
     {
         if (objectByHash.ContainsKey(PanelModel7))
+        {
             return FinalTable;
+        }
+
         if (objectByHash.ContainsKey(PanelModel6))
+        {
             return AprProtoTable;
+        }
+
         if (objectByHash.ContainsKey(QuestionMark) || objectByHash.ContainsKey(WebCartridge))
+        {
             return FebProtoTable;
+        }
+
         if (objectByHash.ContainsKey(ThpsLetterS))
+        {
             return ThpsTable;
+        }
+
         if (objectByHash.ContainsKey(ApocalypseItemsMarker))
+        {
             return ApocalypseTable;
+        }
+
         return null;
     }
 
@@ -263,7 +292,9 @@ internal static class PsxPowerupPlacementResolver
         {
             var meshIndex = itemsFile.Objects[objectIndex].MeshIndex;
             if (meshIndex < itemsFile.MeshNameHashes.Length)
+            {
                 objectByHash.TryAdd(itemsFile.MeshNameHashes[meshIndex], objectIndex);
+            }
         }
 
         return objectByHash;
@@ -286,7 +317,9 @@ internal static class PsxPowerupPlacementResolver
     private static float? HoverWorldUnitsForTable(Dictionary<int, uint[]> table)
     {
         if (ReferenceEquals(table, ApocalypseTable) || ReferenceEquals(table, ThpsTable))
+        {
             return null;
+        }
 
         return PsxGroundSnap.SpiderManHoverWorldUnits;
     }

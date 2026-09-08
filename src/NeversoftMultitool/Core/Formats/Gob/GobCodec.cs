@@ -41,14 +41,19 @@ internal static class GobCodec
     public static byte[] Decode(in GobChunk chunk, byte[] stored, long maxLength, string what)
     {
         if (Adler0(stored) != chunk.Checksum)
+        {
             throw new InvalidDataException(
                 $"{what}: stored checksum mismatch (index says 0x{chunk.Checksum:X8}).");
+        }
 
         if (chunk.Codec == Stored)
         {
             if (stored.LongLength > maxLength)
+            {
                 throw new InvalidDataException(
                     $"{what}: stored chunk of {stored.Length} bytes exceeds the {maxLength} bytes left in the file.");
+            }
+
             return stored;
         }
 
@@ -58,15 +63,19 @@ internal static class GobCodec
     private static byte[] Inflate(byte[] stored, long maxLength, string what)
     {
         if (stored.Length < ZlibOverhead)
+        {
             throw new InvalidDataException($"{what}: compressed chunk is only {stored.Length} bytes.");
+        }
 
         // Standard zlib header rules — the container keeps these even though its
         // trailer does not follow the spec.
         var cmf = stored[0];
         var flg = stored[1];
         if ((cmf & 0x0F) != 8 || ((cmf << 8) | flg) % 31 != 0 || (flg & 0x20) != 0)
+        {
             throw new InvalidDataException(
                 $"{what}: bad zlib header {cmf:X2} {flg:X2}.");
+        }
 
         using var input = new MemoryStream(stored, 2, stored.Length - ZlibOverhead, false);
         using var deflate = new DeflateStream(input, CompressionMode.Decompress);
@@ -76,16 +85,22 @@ internal static class GobCodec
         while ((read = deflate.Read(buffer, 0, buffer.Length)) > 0)
         {
             if (output.Length + read > maxLength)
+            {
                 throw new InvalidDataException(
                     $"{what}: decompressed output exceeds the {maxLength} bytes left in the file.");
+            }
+
             output.Write(buffer, 0, read);
         }
 
         var payload = output.ToArray();
         var trailer = BinaryPrimitives.ReadUInt32BigEndian(stored.AsSpan(stored.Length - 4));
         if (Adler0(payload) != trailer)
+        {
             throw new InvalidDataException(
                 $"{what}: decompressed checksum mismatch (stream trailer is 0x{trailer:X8}).");
+        }
+
         return payload;
     }
 

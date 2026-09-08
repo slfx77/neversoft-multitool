@@ -43,7 +43,11 @@ public static class ThawAnimationCommand
         try
         {
             token.ThrowIfCancellationRequested();
-            if (sequenceIndex is < 0 or >= 32) throw new ArgumentOutOfRangeException(nameof(sequenceIndex));
+            if (sequenceIndex is < 0 or >= 32)
+            {
+                throw new ArgumentOutOfRangeException(nameof(sequenceIndex));
+            }
+
             input = Path.GetFullPath(input);
             var directory = Path.GetDirectoryName(input)!;
             var sources = SourceSafeOutputFile.PrepareSources(Directory.GetFiles(directory), token);
@@ -58,8 +62,11 @@ public static class ThawAnimationCommand
                 milliseconds.HasValue ? 2L : animations.Table(item.Table).KeyMilliseconds.Count * 2L);
             var pixels = poseCount * animations.SkaterViewport.Width * animations.SkaterViewport.Height;
             if (poseCount > 1024 || pixels > 16 * 1024 * 1024 || poseCount * animations.SkaterParts.Count > 100_000)
+            {
                 throw new InvalidDataException(
                     "THAW skater export exceeds its whole-plan pose, pixel or operation budget before rendering.");
+            }
+
             var outputs = new List<(string Path, Action<string> Write)>();
             var originals = new List<ThawAnimationOriginal>();
             var entries = JamdatArchive.GetFileList(joined);
@@ -115,7 +122,10 @@ public static class ThawAnimationCommand
             }
 
             foreach (var item in outputs)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{animations.Tables.Count}[/] THAW key tables and [green]{poses.Count}[/] numbered skater poses from [green]{sequences.Length}[/] native sequences.");
             return 0;
@@ -123,7 +133,11 @@ public static class ThawAnimationCommand
             void PlanJson(string name, byte[] bytes)
             {
                 jsonBytes += bytes.Length;
-                if (jsonBytes > 64 * 1024 * 1024) throw new InvalidDataException("THAW animation JSON exceeds 64 MiB.");
+                if (jsonBytes > 64 * 1024 * 1024)
+                {
+                    throw new InvalidDataException("THAW animation JSON exceeds 64 MiB.");
+                }
+
                 outputs.Add((Path.Combine(output, name), path => File.WriteAllBytes(path, bytes)));
             }
         }
@@ -173,8 +187,11 @@ public static class ThawAnimationCommand
             token.ThrowIfCancellationRequested();
             var hash = Hash(ReadLoader(Path.Combine(directory, names[index])));
             if (hash != expected[index] && !(index == 3 && hash == motorolaMain))
+            {
                 throw new InvalidDataException(
                     $"THAW animation caller {names[index]} differs from its audited {profile} source.");
+            }
+
             result.Add(names[index], hash);
         }
 
@@ -184,10 +201,18 @@ public static class ThawAnimationCommand
     private static byte[] ReadLoader(string path)
     {
         using var stream = File.OpenRead(path);
-        if (stream.Length > 1024 * 1024) throw new InvalidDataException("THAW loader exceeds one MiB.");
+        if (stream.Length > 1024 * 1024)
+        {
+            throw new InvalidDataException("THAW loader exceeds one MiB.");
+        }
+
         var data = new byte[checked((int)stream.Length)];
         stream.ReadExactly(data);
-        if (stream.ReadByte() != -1) throw new InvalidDataException("THAW loader changed while reading.");
+        if (stream.ReadByte() != -1)
+        {
+            throw new InvalidDataException("THAW loader changed while reading.");
+        }
+
         return data;
     }
 

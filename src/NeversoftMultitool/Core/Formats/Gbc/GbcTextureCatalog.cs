@@ -28,44 +28,75 @@ public sealed class GbcTextureCatalog
             bitmap.Index, bitmap.SourceKind, bitmap.SourceIndex,
             TilemapX: bitmap.TilemapX, TilemapY: bitmap.TilemapY)).ToList();
         if (thps1 is not null)
+        {
             foreach (var context in thps1.Contexts)
-            foreach (var frame in context.Frames)
-                entries.Add(new Entry(entries.Count, "sprite", $"sprites/{context.Name}/clothing_0/{frame.Name}",
+            {
+                foreach (var frame in context.Frames)
+                {
+                    entries.Add(new Entry(entries.Count, "sprite", $"sprites/{context.Name}/clothing_0/{frame.Name}",
                     frame.PixelWidth, frame.PixelHeight,
                     SourceKind: "source-bound-sprite", ContextIndex: context.Index, FrameIndex: frame.Index,
                     SourceFrameIndex: frame.SourceFrameIndex, ClothingIndex: 0,
                     MinimumOamOffsetX: frame.MinimumOamOffsetX, MinimumOamOffsetY: frame.MinimumOamOffsetY,
                     PixelOriginOffsetX: frame.PixelOriginOffsetX, PixelOriginOffsetY: frame.PixelOriginOffsetY,
                     ObjectAnchorX: frame.ObjectAnchorX, ObjectAnchorY: frame.ObjectAnchorY));
+                }
+            }
+        }
+
         if (thps2 is not null)
+        {
             foreach (var context in thps2.Contexts)
-            foreach (var frame in context.Frames)
-                entries.Add(new Entry(entries.Count, "sprite", $"sprites/{context.Name}/clothing_0/{frame.Name}",
+            {
+                foreach (var frame in context.Frames)
+                {
+                    entries.Add(new Entry(entries.Count, "sprite", $"sprites/{context.Name}/clothing_0/{frame.Name}",
                     frame.PixelWidth, frame.PixelHeight,
                     SourceKind: "source-bound-sprite", ContextIndex: context.Index, FrameIndex: frame.Index,
                     SourceFrameIndex: frame.Index, ClothingIndex: 0,
                     MinimumOamOffsetX: frame.MinimumOamOffsetX, MinimumOamOffsetY: frame.MinimumOamOffsetY,
                     PixelOriginOffsetX: frame.PixelOriginOffsetX, PixelOriginOffsetY: frame.PixelOriginOffsetY,
                     ObjectAnchorX: frame.ObjectAnchorX, ObjectAnchorY: frame.ObjectAnchorY));
+                }
+            }
+        }
+
         if (thps3 is not null)
+        {
             foreach (var context in thps3.Contexts)
-            foreach (var frame in context.Frames)
-                entries.Add(new Entry(entries.Count, "sprite", $"sprites/{context.Name}/default_palette/{frame.Name}",
+            {
+                foreach (var frame in context.Frames)
+                {
+                    entries.Add(new Entry(entries.Count, "sprite", $"sprites/{context.Name}/default_palette/{frame.Name}",
                     frame.PixelWidth, frame.PixelHeight,
                     SourceKind: "source-bound-sprite", ContextIndex: context.Index, FrameIndex: frame.Index,
                     SourceFrameIndex: frame.SourceFrameIndex,
                     MinimumOamOffsetX: frame.MinimumOamOffsetX, MinimumOamOffsetY: frame.MinimumOamOffsetY,
                     PixelOriginOffsetX: frame.PixelOriginOffsetX, PixelOriginOffsetY: frame.PixelOriginOffsetY,
                     ObjectAnchorX: frame.ObjectAnchorX, ObjectAnchorY: frame.ObjectAnchorY));
+                }
+            }
+        }
+
         if (text is not null)
+        {
             foreach (var style in text.Styles)
-            foreach (var sheet in text.FontSheets)
-                entries.Add(new Entry(entries.Count, "font", $"fonts/sheet_{sheet.Index}_style_{style.Index}", 64, 64,
+            {
+                foreach (var sheet in text.FontSheets)
+                {
+                    entries.Add(new Entry(entries.Count, "font", $"fonts/sheet_{sheet.Index}_style_{style.Index}", 64, 64,
                     SourceKind: $"source-font-sheet-{sheet.Index}-style-{style.Index}", FontSheetIndex: sheet.Index,
                     PaletteStyleIndex: style.Index));
+                }
+            }
+        }
+
         if (entries.Count > MaximumEntries ||
             entries.Select(entry => entry.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != entries.Count)
+        {
             throw new InvalidDataException("GBC image catalog exceeds its count or unique-name bound");
+        }
+
         Entries = entries.AsReadOnly();
     }
 
@@ -111,11 +142,22 @@ public sealed class GbcTextureCatalog
     public Image<Rgba32> Render(int index, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if ((uint)index >= Entries.Count) throw new ArgumentOutOfRangeException(nameof(index));
+        if ((uint)index >= Entries.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         var entry = Entries[index];
-        if (entry.BitmapIndex is { } bitmap) return Bitmaps.Render(bitmap, token);
+        if (entry.BitmapIndex is { } bitmap)
+        {
+            return Bitmaps.Render(bitmap, token);
+        }
+
         if (entry.FontSheetIndex is { } sheet)
+        {
             return Thps3Text!.RenderAtlas(sheet, entry.PaletteStyleIndex!.Value, token);
+        }
+
         return Thps1Sprites is not null
             ? Thps1Sprites.RenderFrame(entry.ContextIndex!.Value, entry.FrameIndex!.Value, 0, token)
             : Thps2Sprites is not null

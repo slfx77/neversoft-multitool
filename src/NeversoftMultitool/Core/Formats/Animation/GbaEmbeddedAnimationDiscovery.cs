@@ -18,20 +18,26 @@ internal static class GbaEmbeddedAnimationDiscovery
         {
             var rom = source.TryReadCompanion(GbaLevelCarver.RomEntryName);
             if (rom == null)
+            {
                 return [];
+            }
             // THPS4 carries six models with their own clip tables, so the record
             // says which; THPS2 and THPS3 ignore it.
             var record = source.ReadBytes();
             var clips = GbaRiderClips.TryList(rom, record);
             if (clips == null)
+            {
                 return [];
+            }
 
             var boneCount = GbaRiderClips.TryGetVertexCount(rom, record);
             var probes = new List<AnimationProbe>(clips.Count);
             foreach (var clip in clips)
             {
                 if (clip.TickCount == 0)
+                {
                     continue;
+                }
 
                 // THPS2 ships the same tricks.bin the PS1 discs do; clips a single
                 // trick uniquely owns are listed by their real name.

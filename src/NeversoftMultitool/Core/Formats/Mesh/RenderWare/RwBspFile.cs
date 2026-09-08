@@ -26,12 +26,16 @@ public static class RwBspFile
     public static RwBspWorld Parse(byte[] data)
     {
         if (data.Length < 12)
+        {
             throw new InvalidDataException("RW World header is truncated");
+        }
 
         var offset = 0;
         var (type, size, _) = ReadChunkHeader(data, ref offset);
         if (type != RW_WORLD)
+        {
             throw new InvalidDataException($"Not an RW World (got 0x{type:X4})");
+        }
 
         // Some shipped worlds over-declare the outer container while still carrying a
         // complete, usable prefix. Preserve that salvage behavior, but never let the
@@ -40,7 +44,9 @@ public static class RwBspFile
 
         // World STRUCT: 52 bytes for version 0x0310
         if (!TryReadStruct(data, ref offset, worldEnd, out _, out var structSize))
+        {
             throw new InvalidDataException("Missing World Struct");
+        }
 
         var structStart = offset;
         if (structSize < 52)
@@ -71,11 +77,16 @@ public static class RwBspFile
         while (offset < worldEnd && offset + 12 <= data.Length)
         {
             if (!TryReadAnyChunk(data, ref offset, worldEnd, out var childType, out var childSize))
+            {
                 break;
+            }
 
             var childEndLong = offset + childSize;
             if (childEndLong > worldEnd || childEndLong > data.Length)
+            {
                 break;
+            }
+
             var childEnd = (int)childEndLong;
 
             switch (childType)
@@ -89,7 +100,10 @@ public static class RwBspFile
                 case RW_ATOMIC_SECTION:
                     var section = ParseAtomicSection(data, offset, childEnd, formatFlags);
                     if (section != null)
+                    {
                         sections.Add(section);
+                    }
+
                     break;
             }
 
@@ -109,7 +123,11 @@ public static class RwBspFile
     /// <summary>Check if data starts with RW_WORLD chunk type (0x000B).</summary>
     public static bool IsBspFile(byte[] data)
     {
-        if (data.Length < 12) return false;
+        if (data.Length < 12)
+        {
+            return false;
+        }
+
         return BitConverter.ToUInt32(data, 0) == RW_WORLD;
     }
 
@@ -121,20 +139,31 @@ public static class RwBspFile
     {
         // PlaneSection STRUCT (24 bytes): sector type, value, leftIsAtomic, rightIsAtomic, leftValue, rightValue
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return;
+        }
+
         if (structSize > endOffset - offset)
+        {
             return;
+        }
+
         offset += (int)structSize;
 
         // Two children: left and right (each can be PlaneSection or AtomicSection)
         for (var i = 0; i < 2 && offset < endOffset; i++)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var childSize))
+            {
                 break;
+            }
 
             var childEndLong = offset + childSize;
             if (childEndLong > endOffset || childEndLong > data.Length)
+            {
                 break;
+            }
+
             var childEnd = (int)childEndLong;
 
             switch (childType)
@@ -145,7 +174,10 @@ public static class RwBspFile
                 case RW_ATOMIC_SECTION:
                     var section = ParseAtomicSection(data, offset, childEnd, formatFlags);
                     if (section != null)
+                    {
                         sections.Add(section);
+                    }
+
                     break;
             }
 
@@ -163,37 +195,65 @@ public static class RwBspFile
         int formatFlags)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return null;
+        }
 
         var structStart = offset;
         var pos = structStart;
         if (structSize < 44 || structSize > endOffset - pos)
+        {
             return null;
+        }
 
         var matListWindowBase = BitConverter.ToInt32(data, pos);
         var numTriangles = BitConverter.ToInt32(data, pos + 4);
         var numVertices = BitConverter.ToInt32(data, pos + 8);
         pos += 12;
 
-        if (numVertices == 0) return null;
-        if (numVertices < 0 || numVertices > 100000) return null;
-        if (numTriangles < 0 || numTriangles > 200000) return null;
+        if (numVertices == 0)
+        {
+            return null;
+        }
+
+        if (numVertices < 0 || numVertices > 100000)
+        {
+            return null;
+        }
+
+        if (numTriangles < 0 || numTriangles > 200000)
+        {
+            return null;
+        }
 
         var bytesPerVertex = 12L;
         if ((formatFlags & WF_NORMALS) != 0)
+        {
             bytesPerVertex += 4;
+        }
+
         if ((formatFlags & WF_PRELIT) != 0)
+        {
             bytesPerVertex += 4;
+        }
+
         if ((formatFlags & (WF_TEXTURED | WF_TEXTURED2)) != 0)
+        {
             bytesPerVertex += 8;
+        }
+
         if ((formatFlags & WF_TEXTURED2) != 0)
+        {
             bytesPerVertex += 8;
+        }
 
         var requiredStructSize = 44L
                                  + numVertices * bytesPerVertex
                                  + (long)numTriangles * 8;
         if (requiredStructSize > structSize)
+        {
             return null;
+        }
 
         // structSize is measured from the beginning of the STRUCT payload,
         // not from the cursor after the three atomic header fields. Using the
@@ -211,7 +271,11 @@ public static class RwBspFile
         var vertices = new Vector3[numVertices];
         for (var i = 0; i < numVertices; i++)
         {
-            if (pos > structEnd - 12) return null;
+            if (pos > structEnd - 12)
+            {
+                return null;
+            }
+
             vertices[i] = new Vector3(
                 BitConverter.ToSingle(data, pos),
                 BitConverter.ToSingle(data, pos + 4),
@@ -226,7 +290,11 @@ public static class RwBspFile
             normals = new Vector3[numVertices];
             for (var i = 0; i < numVertices; i++)
             {
-                if (pos > structEnd - 4) return null;
+                if (pos > structEnd - 4)
+                {
+                    return null;
+                }
+
                 var nx = (sbyte)data[pos];
                 var ny = (sbyte)data[pos + 1];
                 var nz = (sbyte)data[pos + 2];
@@ -245,7 +313,11 @@ public static class RwBspFile
             colors = new RwVertexColor[numVertices];
             for (var i = 0; i < numVertices; i++)
             {
-                if (pos > structEnd - 4) return null;
+                if (pos > structEnd - 4)
+                {
+                    return null;
+                }
+
                 colors[i] = new RwVertexColor(data[pos], data[pos + 1], data[pos + 2], data[pos + 3]);
                 pos += 4;
             }
@@ -259,7 +331,11 @@ public static class RwBspFile
             uvs = new Vector2[numVertices];
             for (var i = 0; i < numVertices; i++)
             {
-                if (pos > structEnd - 8) return null;
+                if (pos > structEnd - 8)
+                {
+                    return null;
+                }
+
                 var u = BitConverter.ToSingle(data, pos);
                 var v = BitConverter.ToSingle(data, pos + 4);
                 uvs[i] = new Vector2(u, v);
@@ -268,7 +344,9 @@ public static class RwBspFile
 
             // Skip second UV set (TEXTURED2 = lightmap UVs, not needed for glTF)
             if ((formatFlags & WF_TEXTURED2) != 0)
+            {
                 pos += numVertices * 8;
+            }
         }
 
         // Triangles: M × 8 bytes (matId:u16, v0:u16, v1:u16, v2:u16)
@@ -278,7 +356,11 @@ public static class RwBspFile
         var triangles = new RwTriangle[numTriangles];
         for (var i = 0; i < numTriangles; i++)
         {
-            if (pos > structEnd - 8) return null;
+            if (pos > structEnd - 8)
+            {
+                return null;
+            }
+
             var matId = BitConverter.ToUInt16(data, pos);
             var v0 = BitConverter.ToUInt16(data, pos + 2);
             var v1 = BitConverter.ToUInt16(data, pos + 4);
@@ -316,7 +398,9 @@ public static class RwBspFile
         int triangleCount)
     {
         if (triangleCount < 0 || triangleCount > (int.MaxValue - sizeof(uint)) / sizeof(ushort))
+        {
             return [];
+        }
 
         var requiredPayloadBytes = sizeof(uint) + triangleCount * sizeof(ushort);
         ushort[]? result = null;
@@ -324,11 +408,16 @@ public static class RwBspFile
         while (offset < endOffset)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var type, out var size))
+            {
                 return [];
+            }
 
             var chunkEndLong = offset + size;
             if (chunkEndLong > endOffset || chunkEndLong > data.Length)
+            {
                 return [];
+            }
+
             var chunkEnd = (int)chunkEndLong;
 
             if (type == RW_EXTENSION)
@@ -345,7 +434,10 @@ public static class RwBspFile
 
                     var pluginEndLong = pluginOffset + pluginSize;
                     if (pluginEndLong > chunkEnd || pluginEndLong > data.Length)
+                    {
                         return [];
+                    }
+
                     var pluginEnd = (int)pluginEndLong;
 
                     if (pluginType == RW_NS_MATERIAL_PLG
@@ -356,13 +448,17 @@ public static class RwBspFile
                         // More than one matching payload would make ownership
                         // ambiguous, so do not silently take first or last.
                         if (result != null)
+                        {
                             return [];
+                        }
 
                         result = new ushort[triangleCount];
                         var flagsOffset = pluginOffset + sizeof(uint);
                         for (var i = 0; i < result.Length; i++)
+                        {
                             result[i] = BinaryPrimitives.ReadUInt16LittleEndian(
                                 data.AsSpan(flagsOffset + i * sizeof(ushort), sizeof(ushort)));
+                        }
                     }
 
                     pluginOffset = pluginEnd;
@@ -382,11 +478,15 @@ public static class RwBspFile
     private static RwMaterial[] ParseMaterialList(byte[] data, ref int offset, int endOffset)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return [];
+        }
 
         var numMaterials = BitConverter.ToInt32(data, offset);
         if (numMaterials <= 0 || numMaterials > 2000)
+        {
             return [];
+        }
 
         // Skip material indices array (numMaterials × i32, all -1 for World)
         offset += (int)structSize;
@@ -395,13 +495,20 @@ public static class RwBspFile
         for (var i = 0; i < numMaterials && offset < endOffset; i++)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var mType, out var mSize))
+            {
                 break;
+            }
 
             var matEnd = offset + (int)mSize;
-            if (matEnd > data.Length) break;
+            if (matEnd > data.Length)
+            {
+                break;
+            }
 
             if (mType == RW_MATERIAL)
+            {
                 materials.Add(ParseMaterial(data, ref offset, matEnd));
+            }
 
             offset = matEnd;
         }
@@ -412,7 +519,9 @@ public static class RwBspFile
     private static RwMaterial ParseMaterial(byte[] data, ref int offset, int endOffset)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return DefaultMaterial();
+        }
 
         var pos = offset;
         pos += 4; // flags
@@ -440,7 +549,9 @@ public static class RwBspFile
             while (offset < endOffset && offset + 12 <= data.Length)
             {
                 if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var childSize))
+                {
                     break;
+                }
 
                 var childEnd = offset + (int)childSize;
                 if (childType == RW_TEXTURE)
@@ -460,7 +571,9 @@ public static class RwBspFile
         while (offset < endOffset && offset + 12 <= data.Length)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var extType, out var extSize))
+            {
                 break;
+            }
 
             var extEnd = offset + (int)extSize;
             if (extType == RW_EXTENSION)
@@ -470,7 +583,9 @@ public static class RwBspFile
                 while (extOffset + 12 <= extEnd)
                 {
                     if (!TryReadAnyChunk(data, ref extOffset, extEnd, out var plgType, out var plgSize))
+                    {
                         break;
+                    }
 
                     if (plgType == RW_NS_MATERIAL_PLG && plgSize >= 44)
                     {
@@ -505,7 +620,10 @@ public static class RwBspFile
     private static (string? name, string? mask) ParseTexture(byte[] data, ref int offset, int endOffset)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
+        {
             return (null, null);
+        }
+
         offset += (int)structSize;
 
         string? name = null;
@@ -519,7 +637,11 @@ public static class RwBspFile
         if (TryReadChunk(data, ref offset, endOffset, RW_STRING, out var maskSize))
         {
             mask = ReadNullTerminatedString(data, offset, (int)maskSize);
-            if (string.IsNullOrEmpty(mask)) mask = null;
+            if (string.IsNullOrEmpty(mask))
+            {
+                mask = null;
+            }
+
             offset += (int)maskSize;
         }
 

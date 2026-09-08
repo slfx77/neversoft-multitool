@@ -38,7 +38,9 @@ public static class SpuAdpcm
             var block = data.Slice(blockIndex * BlockSize, BlockSize);
             samples += SamplesPerBlock;
             if ((block[1] & FlagEnd) != 0)
+            {
                 break;
+            }
         }
 
         return samples;
@@ -62,7 +64,9 @@ public static class SpuAdpcm
             {
                 samples += SamplesPerBlock;
                 if ((buffer[blockIndex * BlockSize + 1] & FlagEnd) != 0)
+                {
                     return samples;
+                }
             }
 
             remainingBlocks -= blocksToRead;
@@ -89,7 +93,9 @@ public static class SpuAdpcm
             DecodeBlock(block, ref prev1, ref prev2, samples);
 
             if ((flags & FlagEnd) != 0)
+            {
                 break;
+            }
         }
 
         return samples.ToArray();
@@ -103,9 +109,16 @@ public static class SpuAdpcm
     {
         var shiftFilter = block[0];
         var shift = shiftFilter & 0x0F;
-        if (shift > 12) shift = 9;
+        if (shift > 12)
+        {
+            shift = 9;
+        }
+
         var filter = (shiftFilter >> 4) & 0x0F;
-        if (filter > 4) filter = 0;
+        if (filter > 4)
+        {
+            filter = 0;
+        }
 
         var f0 = F0[filter];
         var f1 = F1[filter];
@@ -116,7 +129,11 @@ public static class SpuAdpcm
 
             // Low nibble first (earlier sample)
             var lo = byteVal & 0x0F;
-            if (lo >= 8) lo -= 16;
+            if (lo >= 8)
+            {
+                lo -= 16;
+            }
+
             var sample = (lo << (12 - shift)) + ((f0 * prev1) >> 6) + ((f1 * prev2) >> 6);
             sample = Math.Clamp(sample, short.MinValue, short.MaxValue);
             prev2 = prev1;
@@ -125,7 +142,11 @@ public static class SpuAdpcm
 
             // High nibble (later sample)
             var hi = (byteVal >> 4) & 0x0F;
-            if (hi >= 8) hi -= 16;
+            if (hi >= 8)
+            {
+                hi -= 16;
+            }
+
             sample = (hi << (12 - shift)) + ((f0 * prev1) >> 6) + ((f1 * prev2) >> 6);
             sample = Math.Clamp(sample, short.MinValue, short.MaxValue);
             prev2 = prev1;

@@ -30,7 +30,9 @@ public sealed partial class GbcThps2ScreenCatalog
             (10, 0x1A654, 0x1A679, 0x1A67E, [0x1A663, 0x1A66B, 0x1A671])
         ];
         foreach (var item in direct)
+        {
             yield return ScriptBinding(rom, item.Map, item.Root, item.MapCommand, item.PaletteCommand, item.Transfers);
+        }
 
         // C653 is wrapped over 0..7 at 4:5C97. Both transfer and map consumers
         // use that byte. 4:5ED7 replaces all 360 attributes with 04, retaining
@@ -66,7 +68,10 @@ public sealed partial class GbcThps2ScreenCatalog
             var native = rom.AsSpan(item.NativeMap, 8);
             if (native[0] != 1 || native[1] != 0 || native[2] != item.Map ||
                 !native[3..].SequenceEqual(new byte[] { 0x16, 0, 0xCD, 0x12, 0x0A }))
+            {
                 throw new InvalidDataException("THPS2 native template submission differs from its source binding");
+            }
+
             var binding = ScriptBinding(rom, item.Map, item.Root, null, item.Palette, item.Transfers);
             yield return binding with
             {
@@ -85,7 +90,10 @@ public sealed partial class GbcThps2ScreenCatalog
                 0x1854D, [0x18553, 0x18559, 0x18561]);
             if (rom[0x18557] != 0x2C || rom[0x18558] != 0 || rom[0x1855F] != 0x2C || rom[0x18560] != 3 ||
                 !binding.Operations.Select(operation => operation.Transfer).SequenceEqual(new[] { 21, 22, 20, 23 }))
+            {
                 throw new InvalidDataException("THPS2 compressed menu upload order differs from its source binding");
+            }
+
             yield return binding with
             {
                 TransferCommand = 0x18553,
@@ -135,7 +143,10 @@ public sealed partial class GbcThps2ScreenCatalog
         if (mapCommand is int at)
         {
             if (rom[at] != 0x10 || rom[at + 1] != map || rom[at + 4] == 1)
+            {
                 throw new InvalidDataException("THPS2 script map command differs from its source binding");
+            }
+
             destination = rom[at + 2];
             addend = rom[at + 3];
             mode = rom[at + 4];
@@ -143,17 +154,25 @@ public sealed partial class GbcThps2ScreenCatalog
         }
 
         if (rom[paletteCommand] != 0x12 || rom[paletteCommand + 4] >= PaletteCount)
+        {
             throw new InvalidDataException("THPS2 script palette command has no ROM palette binding");
+        }
+
         evidence.Add(Evidence(rom, paletteCommand, 6, "script-palette-command"));
         var operations = new List<Operation>();
         foreach (var command in transferCommands)
         {
             if (rom[command] != 0x0E || rom[command + 1] == 0)
+            {
                 throw new InvalidDataException("THPS2 script transfer list differs from its source binding");
+            }
+
             var count = rom[command + 1];
             evidence.Add(Evidence(rom, command, count + 2, "script-transfer-command"));
             for (var index = 0; index < count; index++)
+            {
                 operations.Add(new Operation(rom[command + 2 + index], command));
+            }
         }
 
         return new OwnerBinding(map, root, null, mapCommand, transferCommands.Length == 0 ? null : transferCommands[^1],
@@ -186,13 +205,23 @@ public sealed partial class GbcThps2ScreenCatalog
             var address = root < 0x4000 ? root : 0x4000 + root % 0x4000;
             if (rom[selection] != 0x11 || U16(rom, selection + 1) != address ||
                 rom[selection + 3] != 0xCD || U16(rom, selection + 4) != 0x190A)
+            {
                 throw new InvalidDataException("THPS2 literal script selection differs from its source binding");
+            }
+
             yield return Evidence(rom, selection, 6, "literal-script-selection");
         }
 
         yield return Evidence(rom, root, source.End - root, "complete-display-script");
-        if (root == 0x20CD) yield return Evidence(rom, 0x213B, 0x14, "graphics-preserving-wait-callback");
-        if (root == 0x11B4F) yield return Evidence(rom, 0x11C0D, 0x19, "graphics-preserving-wait-callback");
+        if (root == 0x20CD)
+        {
+            yield return Evidence(rom, 0x213B, 0x14, "graphics-preserving-wait-callback");
+        }
+
+        if (root == 0x11B4F)
+        {
+            yield return Evidence(rom, 0x11C0D, 0x19, "graphics-preserving-wait-callback");
+        }
     }
 
     private static SelectorContext ReadContext(byte[] rom, byte[] tiles, byte[] attributes, OwnerBinding binding,
@@ -200,7 +229,10 @@ public sealed partial class GbcThps2ScreenCatalog
     {
         var palette = palettes[rom[binding.PaletteCommand + 4]];
         if (palette.RomOffset is not int paletteOffset)
+        {
             throw new InvalidDataException("THPS2 image palette is runtime memory");
+        }
+
         var vram = new byte[16384];
         var owners = new int[16384];
         Array.Fill(owners, -1);
@@ -227,8 +259,11 @@ public sealed partial class GbcThps2ScreenCatalog
             var address = ((attributes[index] >> 3) & 1) * 8192 + 4096 + tile * 16;
             var owner = owners[address];
             if (owner < 0 || owners.AsSpan(address, 16).ContainsAnyExcept(owner))
+            {
                 throw new InvalidDataException(
                     "THPS2 image references a tile without one complete source upload owner");
+            }
+
             referenced.Add(owner);
             content.AppendData(vram.AsSpan(address, 16));
         }
@@ -246,7 +281,10 @@ public sealed partial class GbcThps2ScreenCatalog
         Dictionary<int, byte[]> decoded)
     {
         if (index is < 0 or >= TransferCount)
+        {
             throw new InvalidDataException("THPS2 transfer selector exceeds source table");
+        }
+
         var offset = TransferTable + index * 6;
         var source = rom.AsSpan(offset, 6);
         var size = source[0] * 16;
@@ -254,7 +292,10 @@ public sealed partial class GbcThps2ScreenCatalog
         var address = U16(source, 2);
         var destination = U16(source, 4);
         if (size == 0 || destination < 0x8000 || destination + size > 0x9800 || destination % 16 != 0)
+        {
             throw new InvalidDataException("THPS2 image upload is outside the native tile range");
+        }
+
         int? start = null;
         string hash;
         if (compressed is null)
@@ -265,7 +306,10 @@ public sealed partial class GbcThps2ScreenCatalog
         else
         {
             if (address != 0 || size > compressed.DecodedBytes || size != compressed.RequestedBytes)
+            {
                 throw new InvalidDataException("THPS2 WRAM upload lacks its complete source-bound decoder output");
+            }
+
             hash = Hash(decoded[compressed.Index].AsSpan(0, size));
         }
 

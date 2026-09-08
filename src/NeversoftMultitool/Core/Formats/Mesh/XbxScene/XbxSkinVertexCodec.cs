@@ -49,7 +49,9 @@ internal static class XbxSkinVertexCodec
     {
         var storedIndex = r.ReadUInt16();
         if (storedIndex % 3 != 0 || storedIndex / 3 > byte.MaxValue)
+        {
             throw new InvalidDataException($"Invalid pre-multiplied bone index: {storedIndex}");
+        }
 
         return (byte)(storedIndex / 3);
     }

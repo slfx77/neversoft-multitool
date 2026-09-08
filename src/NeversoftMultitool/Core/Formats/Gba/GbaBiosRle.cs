@@ -30,11 +30,15 @@ public static class GbaBiosRle
         compressedLength = 0;
 
         if (offset < 0 || offset + 4 > data.Length || data[offset] != 0x30)
+        {
             return false;
+        }
 
         var size = data[offset + 1] | (data[offset + 2] << 8) | (data[offset + 3] << 16);
         if (size < minDecompressedSize || size > MaxDecompressedSize)
+        {
             return false;
+        }
 
         var outBuf = new byte[size];
         var outPos = 0;
@@ -44,13 +48,19 @@ public static class GbaBiosRle
         while (outPos < size)
         {
             if (pos >= n)
+            {
                 return false;
+            }
+
             var flag = data[pos++];
             if ((flag & 0x80) != 0)
             {
                 var run = (flag & 0x7F) + 3;
                 if (pos >= n || outPos + run > size)
+                {
                     return false;
+                }
+
                 outBuf.AsSpan(outPos, run).Fill(data[pos++]);
                 outPos += run;
             }
@@ -58,7 +68,10 @@ public static class GbaBiosRle
             {
                 var count = (flag & 0x7F) + 1;
                 if (pos + count > n || outPos + count > size)
+                {
                     return false;
+                }
+
                 data.Slice(pos, count).CopyTo(outBuf.AsSpan(outPos));
                 pos += count;
                 outPos += count;

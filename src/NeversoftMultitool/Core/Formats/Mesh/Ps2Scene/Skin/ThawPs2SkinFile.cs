@@ -23,8 +23,15 @@ public static class ThawPs2SkinFile
 {
     public static bool IsThawPs2Skin(byte[] data, long fileSize = 0)
     {
-        if (data.Length < 32) return false;
-        if (fileSize == 0) fileSize = data.Length;
+        if (data.Length < 32)
+        {
+            return false;
+        }
+
+        if (fileSize == 0)
+        {
+            fileSize = data.Length;
+        }
 
         var numObjects = BitConverter.ToUInt32(data, 0);
         var totalMeshes1 = BitConverter.ToUInt32(data, 4);
@@ -32,15 +39,35 @@ public static class ThawPs2SkinFile
         var dataSize = BitConverter.ToUInt32(data, 12);
 
         if (numObjects is 3 or 5 or 6 && totalMeshes1 is 4 or 6 && totalMeshes2 == 1)
+        {
             return false;
+        }
 
-        if (numObjects == 0 || numObjects > 20) return false;
-        if (totalMeshes2 == 0 || totalMeshes2 > 500) return false;
-        if (totalMeshes1 > totalMeshes2) return false;
-        if ((long)dataSize + 16 > fileSize) return false;
+        if (numObjects == 0 || numObjects > 20)
+        {
+            return false;
+        }
+
+        if (totalMeshes2 == 0 || totalMeshes2 > 500)
+        {
+            return false;
+        }
+
+        if (totalMeshes1 > totalMeshes2)
+        {
+            return false;
+        }
+
+        if ((long)dataSize + 16 > fileSize)
+        {
+            return false;
+        }
 
         var bsR = BitConverter.ToSingle(data, 0x1C);
-        if (float.IsNaN(bsR) || float.IsInfinity(bsR) || bsR <= 0) return false;
+        if (float.IsNaN(bsR) || float.IsInfinity(bsR) || bsR <= 0)
+        {
+            return false;
+        }
 
         return EntryTableIsValid(data, fileSize, numObjects, totalMeshes2);
     }
@@ -55,21 +82,31 @@ public static class ThawPs2SkinFile
     private static bool EntryTableIsValid(byte[] data, long fileSize, uint numObjects, uint totalMeshes2)
     {
         var entryTableEnd = 32 + numObjects * 8 + totalMeshes2 * 64;
-        if (entryTableEnd > fileSize) return false;
+        if (entryTableEnd > fileSize)
+        {
+            return false;
+        }
 
         // Header-only prefix (FormatProbeMesh) — table not in the buffer, can't validate.
-        if (entryTableEnd > data.Length) return true;
+        if (entryTableEnd > data.Length)
+        {
+            return true;
+        }
 
         Span<uint> objectChecksums = stackalloc uint[(int)numObjects];
         for (var i = 0; i < numObjects; i++)
+        {
             objectChecksums[i] = BitConverter.ToUInt32(data, 0x20 + i * 8);
+        }
 
         var entryBase = 0x20 + (int)numObjects * 8;
         for (var i = 0; i < totalMeshes2; i++)
         {
             var owner = BitConverter.ToUInt32(data, entryBase + i * 64 + 44);
             if (owner != 0 && !objectChecksums.Contains(owner))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -96,11 +133,15 @@ public static class ThawPs2SkinFile
         ms.Position = 0x20;
 
         for (var i = 0; i < numObjects; i++)
+        {
             reader.ReadBytes(8);
+        }
 
         var entries = new EntryRecord[totalMeshes2];
         for (var i = 0; i < totalMeshes2; i++)
+        {
             entries[i] = ReadEntry(reader);
+        }
 
         var mappingInfo = ThawPs2SkinSetupMapping.BuildSetupMappingInfo(data, companionTexData, entries, setupStarts);
         var entryTextureOverrides = mappingInfo.EntryTextureOverrides;
@@ -113,13 +154,17 @@ public static class ThawPs2SkinFile
             var textureChecksum = entry.TextureChecksum;
 
             if (entryTextureOverrides != null && entryTextureOverrides.TryGetValue(i, out var directTexChecksum))
+            {
                 textureChecksum = directTexChecksum;
+            }
 
             if (!materialMap.ContainsKey(entry.MaterialChecksum))
             {
                 var alphaRef = 0;
                 if (entryAlphaRefs != null && entryAlphaRefs.TryGetValue(i, out var directAlphaRef))
+                {
                     alphaRef = directAlphaRef;
+                }
 
                 materialMap[entry.MaterialChecksum] = new Ps2Material
                 {
@@ -149,7 +194,9 @@ public static class ThawPs2SkinFile
             foreach (var mesh in kick.Meshes)
             {
                 if (mesh.Vertices.Length >= 3)
+                {
                     list.Add(mesh);
+                }
             }
         }
 
@@ -172,7 +219,9 @@ public static class ThawPs2SkinFile
     internal static IReadOnlyList<ThawReplayBatch> ReplayBatches(byte[] data)
     {
         if (!IsThawPs2Skin(data, data.Length))
+        {
             return [];
+        }
 
         var numObjects = BitConverter.ToUInt32(data, 0);
         var totalMeshes2 = BitConverter.ToUInt32(data, 8);
@@ -190,7 +239,9 @@ public static class ThawPs2SkinFile
         byte[] data, byte[]? companionTexData = null)
     {
         if (!IsThawPs2Skin(data, data.Length))
+        {
             return [];
+        }
 
         var numObjects = BitConverter.ToUInt32(data, 0);
         var totalMeshes2 = BitConverter.ToUInt32(data, 8);
@@ -211,20 +262,28 @@ public static class ThawPs2SkinFile
         using var reader = new BinaryReader(ms);
         reader.ReadBytes(32);
         for (var i = 0; i < numObjects; i++)
+        {
             reader.ReadBytes(8);
+        }
 
         var entries = new EntryRecord[totalMeshes2];
         for (var i = 0; i < totalMeshes2; i++)
+        {
             entries[i] = ReadEntry(reader);
+        }
 
         var mappingInfo = ThawPs2SkinSetupMapping.BuildSetupMappingInfo(data, companionTexData, entries, setupStarts);
         var replayEntries = new (uint MaterialChecksum, bool HasVertexColors)[entries.Length];
         for (var i = 0; i < entries.Length; i++)
+        {
             replayEntries[i] = (entries[i].MaterialChecksum, entries[i].HasVertexColors);
+        }
 
         var kicks = ThawReplayKickExtractor.ExtractKicks(replayEntries, mappingInfo.SetupEntryIndices, replayBatches);
         if (usesQ412)
+        {
             UnwrapQ412Kicks(data, kicks);
+        }
 
         return kicks;
     }
@@ -255,25 +314,43 @@ public static class ThawPs2SkinFile
     {
         var sectionIndex = -1;
         for (var s = 0; s < sections.Count && sections[s].VifOffset <= vifOffset; s++)
+        {
             sectionIndex = s;
+        }
+
         return sectionIndex;
     }
 
     public static bool IsPakSkin(byte[] data)
     {
-        if (data.Length < 256) return false;
-        if (IsThawPs2Skin(data, data.Length)) return false;
-        if (Ps2SceneFile.IsPs2Scene(data)) return false;
+        if (data.Length < 256)
+        {
+            return false;
+        }
+
+        if (IsThawPs2Skin(data, data.Length))
+        {
+            return false;
+        }
+
+        if (Ps2SceneFile.IsPs2Scene(data))
+        {
+            return false;
+        }
 
         var searchEnd = Math.Min(data.Length, 8192);
         for (var i = 0; i < searchEnd - 3; i += 4)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(i)) != 0x11000000)
+            {
                 continue;
+            }
 
             var next = VifNextCode(data, i, data.Length);
             if (next + 4 <= data.Length && (data[next + 3] & 0x7F) is 0x50 or 0x51)
+            {
                 return true;
+            }
         }
 
         return false;
@@ -303,11 +380,15 @@ public static class ThawPs2SkinFile
         }
 
         if (vifStart < 0)
+        {
             return emptyScene;
+        }
 
         var setupStarts = ThawPs2SkinVifLayout.FindSetupBoundaries(data, vifStart, data.Length);
         if (setupStarts.Count == 0)
+        {
             return emptyScene;
+        }
 
         var setupRegisters = new GsRegisters[setupStarts.Count];
 
@@ -323,13 +404,20 @@ public static class ThawPs2SkinFile
 
         var replayEntries = new (uint MaterialChecksum, bool HasVertexColors)[setupStarts.Count];
         for (var i = 0; i < setupStarts.Count; i++)
+        {
             replayEntries[i] = (setupMaterialChecksums[i], false);
+        }
 
         var setupEntryIndices = new int[setupStarts.Count + 1];
         if (setupEntryIndices.Length > 0)
+        {
             setupEntryIndices[0] = 0;
+        }
+
         for (var i = 0; i < setupStarts.Count; i++)
+        {
             setupEntryIndices[i + 1] = i;
+        }
 
         var kicks = ThawReplayKickExtractor.ExtractKicks(replayEntries, setupEntryIndices, replayBatches);
 
@@ -339,7 +427,9 @@ public static class ThawPs2SkinFile
             foreach (var mesh in kick.Meshes)
             {
                 if (mesh.Vertices.Length >= 3)
+                {
                     allMeshes.Add(mesh);
+                }
             }
         }
 
@@ -377,7 +467,9 @@ public static class ThawPs2SkinFile
             var gsRegisters = setupRegisters[setupIndex];
             var textureChecksum = tex0Resolver?.Invoke(gsRegisters.Tex0, 0) ?? 0;
             if (textureChecksum == 0)
+            {
                 textureChecksum = gsRegisters.Tex0Cbp;
+            }
 
             var key = new PakSkinMaterialKey(
                 gsRegisters.Tex0,

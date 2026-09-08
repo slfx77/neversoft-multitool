@@ -6,17 +6,29 @@ public static class P8SceneRenderer
     public static P8SceneBounds GetBounds(P8SceneFile file, P8Level level)
     {
         var commands = Commands(file, level);
-        if (commands.Count == 0) return new P8SceneBounds(0, 0, file.ViewportWidth, file.ViewportHeight);
+        if (commands.Count == 0)
+        {
+            return new P8SceneBounds(0, 0, file.ViewportWidth, file.ViewportHeight);
+        }
+
         return new P8SceneBounds(commands.Min(item => item.Left), commands.Min(item => item.Top),
             commands.Max(item => item.Right), commands.Max(item => item.Bottom));
     }
 
     public static P8SceneView Overview(P8SceneBounds bounds, int maximumAxis = 2048)
     {
-        if (maximumAxis is < 64 or > 2048) throw new ArgumentOutOfRangeException(nameof(maximumAxis));
+        if (maximumAxis is < 64 or > 2048)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximumAxis));
+        }
+
         var width = checked(bounds.Right - bounds.Left);
         var height = checked(bounds.Bottom - bounds.Top);
-        if (width <= 0 || height <= 0) throw new InvalidDataException("P8 scene bounds are empty.");
+        if (width <= 0 || height <= 0)
+        {
+            throw new InvalidDataException("P8 scene bounds are empty.");
+        }
+
         var scale = Math.Max(1, Math.Max((width - 1) / maximumAxis + 1, (height - 1) / maximumAxis + 1));
         return new P8SceneView(bounds.Left, bounds.Top, (width - 1) / scale + 1, (height - 1) / scale + 1, scale);
     }
@@ -28,9 +40,14 @@ public static class P8SceneRenderer
         var backdrop = new byte[view.Width * view.Height * 4];
         var environment = file.Environments[level.Environment];
         for (var y = 0; y < view.Height; y++)
-        for (var x = 0; x < view.Width; x++)
-            Color(backdrop, (y * view.Width + x) * 4,
+        {
+            for (var x = 0; x < view.Width; x++)
+            {
+                Color(backdrop, (y * view.Width + x) * 4,
                 view.Y + y * view.Scale < file.ViewportHeight / 2 ? environment.UpperColor : environment.LowerColor);
+            }
+        }
+
         foreach (var command in Commands(file, level))
         {
             var x0 = Math.Clamp(Ceil(command.Left - view.X, view.Scale), 0, view.Width);
@@ -39,13 +56,18 @@ public static class P8SceneRenderer
             var y1 = Math.Clamp(Ceil(command.Bottom - view.Y, view.Scale), 0, view.Height);
             var output = layers[command.Layer];
             for (var y = y0; y < y1; y++)
-            for (var x = x0; x < x1; x++)
+            {
+                for (var x = x0; x < x1; x++)
             {
                 var px = view.X + x * view.Scale;
                 var py = view.Y + y * view.Scale;
                 var destination = (y * view.Width + x) * 4;
-                if (command.Triangle is { } triangle && !InTriangle(px, py, triangle)) continue;
-                if (command.Image is not { } image)
+                if (command.Triangle is { } triangle && !InTriangle(px, py, triangle))
+                    {
+                        continue;
+                    }
+
+                    if (command.Image is not { } image)
                 {
                     Color(output, destination, command.Color);
                     continue;
@@ -59,17 +81,32 @@ public static class P8SceneRenderer
                     sy %= image.Height;
                 }
 
-                if (sx < 0 || sy < 0 || sx >= image.Width || sy >= image.Height) continue;
-                var source = (sy * image.Width + sx) * 4;
-                if (image.Pixels[source + 3] != 0) image.Pixels.AsSpan(source, 4).CopyTo(output.AsSpan(destination, 4));
+                if (sx < 0 || sy < 0 || sx >= image.Width || sy >= image.Height)
+                    {
+                        continue;
+                    }
+
+                    var source = (sy * image.Width + sx) * 4;
+                if (image.Pixels[source + 3] != 0)
+                    {
+                        image.Pixels.AsSpan(source, 4).CopyTo(output.AsSpan(destination, 4));
+                    }
+                }
             }
         }
 
         var composite = (byte[])backdrop.Clone();
         foreach (var layer in layers)
+        {
             for (var pixel = 0; pixel < layer.Length; pixel += 4)
+            {
                 if (layer[pixel + 3] != 0)
+                {
                     layer.AsSpan(pixel, 4).CopyTo(composite.AsSpan(pixel, 4));
+                }
+            }
+        }
+
         return new P8SceneRender(backdrop, layers, composite);
     }
 
@@ -77,7 +114,10 @@ public static class P8SceneRenderer
     {
         if (view.Width is < 1 or > 2048 || view.Height is < 1 or > 2048 || view.Scale is < 1 or > 65536 ||
             Math.Abs((long)view.X) > 16_777_216 || Math.Abs((long)view.Y) > 16_777_216)
+        {
             throw new InvalidDataException("P8 scene view exceeds the preview budget.");
+        }
+
         _ = checked(view.X + view.Width * view.Scale);
         _ = checked(view.Y + view.Height * view.Scale);
         long work = 0;
@@ -88,7 +128,10 @@ public static class P8SceneRenderer
             var y0 = Math.Clamp(Ceil(command.Top - view.Y, view.Scale), 0, view.Height);
             var y1 = Math.Clamp(Ceil(command.Bottom - view.Y, view.Scale), 0, view.Height);
             work += (long)(x1 - x0) * (y1 - y0);
-            if (work > 67_108_864) throw new InvalidDataException("P8 scene exceeds the raster work budget.");
+            if (work > 67_108_864)
+            {
+                throw new InvalidDataException("P8 scene exceeds the raster work budget.");
+            }
         }
     }
 
@@ -96,7 +139,11 @@ public static class P8SceneRenderer
     {
         var result = new List<Primitive>();
         var images = file.Images.ToDictionary(image => (image.Slot, image.Id));
-        foreach (var image in file.GeneratedSlopeImages) images[(image.Slot, image.Id)] = image.AsRenderImage();
+        foreach (var image in file.GeneratedSlopeImages)
+        {
+            images[(image.Slot, image.Id)] = image.AsRenderImage();
+        }
+
         var types = file.ObjectTypes.ToDictionary(type => (type.Layer, type.Id));
         var environment = file.Environments[level.Environment];
         var patterns = environment.Patterns.ToDictionary(pattern => pattern.TypeId);
@@ -104,9 +151,16 @@ public static class P8SceneRenderer
 
         P8SceneImage? Image(int layer, int id)
         {
-            if (!presentSlots.Contains(layer)) return null; // Source accessor tolerates a null whole bank.
+            if (!presentSlots.Contains(layer))
+            {
+                return null; // Source accessor tolerates a null whole bank.
+            }
+
             if (!images.TryGetValue((layer, id), out var image))
+            {
                 throw new InvalidDataException("P8 drawing references an out-of-range logical image.");
+            }
+
             return image.Missing ? null : image;
         }
 
@@ -124,16 +178,27 @@ public static class P8SceneRenderer
 
         void Add(Primitive primitive)
         {
-            if (primitive.Right <= primitive.Left || primitive.Bottom <= primitive.Top) return;
+            if (primitive.Right <= primitive.Left || primitive.Bottom <= primitive.Top)
+            {
+                return;
+            }
+
             if (result.Count >= 100_000 || new[] { primitive.Left, primitive.Top, primitive.Right, primitive.Bottom }
                     .Any(value => Math.Abs((long)value) > 16_777_216))
+            {
                 throw new InvalidDataException("P8 scene primitives exceed preview bounds.");
+            }
+
             result.Add(primitive);
         }
 
         void Sprite(int layer, int id, int x, int y, int clipLeft = int.MinValue, int clipRight = int.MaxValue)
         {
-            if (Image(layer, id) is not { } image) return;
+            if (Image(layer, id) is not { } image)
+            {
+                return;
+            }
+
             Add(new Primitive(layer, Math.Max(x, clipLeft), y, Math.Min(checked(x + image.Width), clipRight),
                 checked(y + image.Height),
                 image, x, y, false, 0, null));
@@ -153,12 +218,21 @@ public static class P8SceneRenderer
 
         for (var layer = 0; layer < 5; layer++)
         {
-            if (!file.EnabledLayers[layer] || layer == 3) continue; // Native layer 3 draws the simulated skater.
+            if (!file.EnabledLayers[layer] || layer == 3)
+            {
+                continue; // Native layer 3 draws the simulated skater.
+            }
+
             if (environment.DisplayLayer == layer)
+            {
                 foreach (var placement in level.Placements.Where(item => item.Layer == environment.SourceLayer))
                 {
                     var type = types[(placement.Layer, placement.TypeId)];
-                    if ((type.Flags & 1) == 0 || !patterns.TryGetValue(placement.TypeId, out var pattern)) continue;
+                    if ((type.Flags & 1) == 0 || !patterns.TryGetValue(placement.TypeId, out var pattern))
+                    {
+                        continue;
+                    }
+
                     var left = X(layer, placement.X);
                     var top = Y(layer, placement.Y);
                     var right = X(layer, placement.X + placement.Width);
@@ -169,19 +243,36 @@ public static class P8SceneRenderer
                         : 0;
                     var slopeStart = tangent == 0 ? 0 : Math.Max(0, right - left + ((bottom - top) << 10) / tangent);
                     if ((long)(right - left) / period * pattern.Parts.Count > 100_000)
+                    {
                         throw new InvalidDataException("P8 decoration repeats exceed the preview budget.");
+                    }
+
                     for (var origin = left; origin < right; origin += period)
+                    {
                         foreach (var part in pattern.Parts)
                         {
-                            if (Image(layer, part.ImageId) is not { } image) continue;
+                            if (Image(layer, part.ImageId) is not { } image)
+                            {
+                                continue;
+                            }
+
                             var x = origin + ((part.XFraction * period) >> 8);
-                            if (x >= right) continue;
+                            if (x >= right)
+                            {
+                                continue;
+                            }
+
                             var y = top + ((part.YFraction * period) >> 8);
                             if (x - left > slopeStart)
+                            {
                                 y -= checked((int)(((long)(x - left - slopeStart) * tangent) >> 10));
+                            }
+
                             Sprite(layer, part.ImageId, x - image.Width / 2, y - image.Height / 2);
                         }
+                    }
                 }
+            }
 
             foreach (var placement in level.Placements.Where(item => item.Layer == layer))
             {
@@ -191,7 +282,11 @@ public static class P8SceneRenderer
                 var top = Y(layer, placement.Y);
                 if ((type.Flags & 1) == 0)
                 {
-                    if (image != null) Sprite(layer, placement.TypeId, left - image.Width / 2, top - image.Height + 1);
+                    if (image != null)
+                    {
+                        Sprite(layer, placement.TypeId, left - image.Width / 2, top - image.Height + 1);
+                    }
+
                     continue;
                 }
 
@@ -202,11 +297,18 @@ public static class P8SceneRenderer
                     var cosine = Cos(type.Angle);
                     var sine = Sin(type.Angle);
                     if (cosine == 0 || sine == 0)
+                    {
                         throw new InvalidDataException("P8 slope has an unsupported zero divisor.");
+                    }
+
                     var tangent = type.Angle is 30 or -30 ? 37837 : Math.Abs(((long)sine << 16) / cosine);
                     var width = right + 1 - left;
                     var height = bottom + 1 - top;
-                    if (width <= 0 || height <= 0) continue;
+                    if (width <= 0 || height <= 0)
+                    {
+                        continue;
+                    }
+
                     var dx = (int)Math.Min(width, ((long)height << 16) / tangent);
                     var dy = (int)Math.Min(height, (width * tangent) >> 16);
                     var positive = type.Angle > 0;
@@ -217,10 +319,16 @@ public static class P8SceneRenderer
                     var ay = top + oy;
                     if (file.CachedSlopeCellSize != 0)
                     {
-                        if (image == null) throw new InvalidDataException("P8 cached slope image is absent.");
+                        if (image == null)
+                        {
+                            throw new InvalidDataException("P8 cached slope image is absent.");
+                        }
+
                         var tiles = ((long)dx + image.Width - 1) / image.Width;
                         if (tiles > 100_000)
+                        {
                             throw new InvalidDataException("P8 slope tile repeats exceed the preview budget.");
+                        }
                         // Native setClip covers BOTH the tile and its completing
                         // rectangle. Retain the authored tile phase in world
                         // overviews; output clipping replaces handset x-culling.
@@ -242,33 +350,61 @@ public static class P8SceneRenderer
                         // The native helper restores the canvas clip before the
                         // remaining horizontal/vertical rectangle below.
                     }
-                    else if (type.Angle > 90) Triangle(layer, type.Color, ax, ay, ax + dx, ay, ax + dx, ay + dy);
-                    else if (type.Angle > 0) Triangle(layer, type.Color, ax, ay + dy, ax + dx, ay, ax + dx, ay + dy);
-                    else if (type.Angle > -90) Triangle(layer, type.Color, ax, ay, ax, ay + dy, ax + dx, ay + dy);
-                    else Triangle(layer, type.Color, ax, ay, ax, ay + dy, ax + dx, ay);
+                    else if (type.Angle > 90)
+                    {
+                        Triangle(layer, type.Color, ax, ay, ax + dx, ay, ax + dx, ay + dy);
+                    }
+                    else if (type.Angle > 0)
+                    {
+                        Triangle(layer, type.Color, ax, ay + dy, ax + dx, ay, ax + dx, ay + dy);
+                    }
+                    else if (type.Angle > -90)
+                    {
+                        Triangle(layer, type.Color, ax, ay, ax, ay + dy, ax + dx, ay + dy);
+                    }
+                    else
+                    {
+                        Triangle(layer, type.Color, ax, ay, ax, ay + dy, ax + dx, ay);
+                    }
 
                     if (dx != width)
+                    {
                         Fill(layer, positive ? left + dx : left, top,
                             positive ? right + 1 : left + width - dx, top + dy, type.Color);
+                    }
                     else if (dy != height)
+                    {
                         Fill(layer, ax, front ? top + dy : top,
                             ax + dx, front ? bottom + 1 : top + height - dy, type.Color);
+                    }
                 }
-                else if (image == null) Fill(layer, left, top, right, bottom, type.Color);
+                else if (image == null)
+                {
+                    Fill(layer, left, top, right, bottom, type.Color);
+                }
                 else if ((type.Flags & 4) != 0)
                 {
                     var leftCap = Image(layer, placement.TypeId + 1)?.Width ?? 0;
                     var rightCap = Image(layer, placement.TypeId + 2)?.Width ?? 0;
                     Sprite(layer, placement.TypeId + 1, left, top);
                     if ((long)(right - left) / image.Width > 100_000)
+                    {
                         throw new InvalidDataException("P8 cap repeats exceed the preview budget.");
+                    }
+
                     for (var x = left + leftCap; x < right - rightCap; x += image.Width)
+                    {
                         Sprite(layer, placement.TypeId, x, checked(top + (x - left) * type.CapRise / type.CapRun),
                             left + leftCap, right - rightCap);
+                    }
+
                     Sprite(layer, placement.TypeId + 2, right - rightCap,
                         checked(top + (right - rightCap - left) * type.CapRise / type.CapRun));
                 }
-                else Add(new Primitive(layer, left, top, right, bottom, image, left, top, true, 0, null));
+                else
+                {
+                    Add(new Primitive(layer, left, top, right, bottom, image, left, top, true, 0, null));
+                }
             }
         }
 
@@ -279,10 +415,26 @@ public static class P8SceneRenderer
     internal static int Sin(int angle)
     {
         angle = Normalize(angle);
-        if (angle > 135) return Sin(180 - angle);
-        if (angle > 45) return Cos(angle - 90);
-        if (angle < -135) return -Sin(angle + 180);
-        if (angle < -45) return -Cos(angle + 90);
+        if (angle > 135)
+        {
+            return Sin(180 - angle);
+        }
+
+        if (angle > 45)
+        {
+            return Cos(angle - 90);
+        }
+
+        if (angle < -135)
+        {
+            return -Sin(angle + 180);
+        }
+
+        if (angle < -45)
+        {
+            return -Cos(angle + 90);
+        }
+
         var x = (angle * 143) >> 3;
         var t = (((x * x) >> 11) * x / 3) >> 10;
         return x - t + ((((t * x) >> 12) * x / 5) >> 10);
@@ -291,10 +443,26 @@ public static class P8SceneRenderer
     internal static int Cos(int angle)
     {
         angle = Normalize(angle);
-        if (angle > 135) return -Cos(180 - angle);
-        if (angle > 45) return Sin(90 - angle);
-        if (angle < -135) return -Cos(angle + 180);
-        if (angle < -45) return Sin(90 + angle);
+        if (angle > 135)
+        {
+            return -Cos(180 - angle);
+        }
+
+        if (angle > 45)
+        {
+            return Sin(90 - angle);
+        }
+
+        if (angle < -135)
+        {
+            return -Cos(angle + 180);
+        }
+
+        if (angle < -45)
+        {
+            return Sin(90 + angle);
+        }
+
         var x = (angle * 143) >> 3;
         var t = (x * x) >> 11;
         return 1024 - t + ((((t * x / 3) >> 10) * x) >> 12);

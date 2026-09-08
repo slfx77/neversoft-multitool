@@ -15,17 +15,23 @@ internal static class ThawZoneTexHeaderLayoutSupport
         int xorMask)
     {
         if (texData.IsEmpty)
+        {
             return [];
+        }
 
         if (width % blockWidthPixels != 0 || height % blockHeightPixels != 0)
+        {
             return texData.ToArray();
+        }
 
         var blocksPerRow = width / blockWidthPixels;
         var blockRows = height / blockHeightPixels;
         var blockCount = blocksPerRow * blockRows;
         var expectedBitCount = BitOperations.TrailingZeroCount((uint)blockCount);
         if (!BitOperations.IsPow2((uint)blockCount) || bitPermutation.Count != expectedBitCount)
+        {
             return texData.ToArray();
+        }
 
         var rowBytes = width / 2;
         var blockRowBytes = blockWidthPixels / 2;
@@ -40,8 +46,10 @@ internal static class ThawZoneTexHeaderLayoutSupport
             var destY = destIndex / blocksPerRow * blockHeightPixels;
 
             for (var row = 0; row < blockHeightPixels; row++)
+            {
                 texData.Slice((sourceY + row) * rowBytes + sourceX, blockRowBytes)
                     .CopyTo(transformed.AsSpan((destY + row) * rowBytes + destX, blockRowBytes));
+            }
         }
 
         return transformed;
@@ -82,9 +90,14 @@ internal static class ThawZoneTexHeaderLayoutSupport
         VramUpload? matchedUpload)
     {
         if (selectedBias <= 0 || entry.LayoutMode != 0x02000005)
+        {
             return false;
+        }
+
         if (entry.DataSize != 0x2000 || entry.PaletteBytes != 0x40 || !matchedUpload.HasValue)
+        {
             return false;
+        }
 
         var upload = matchedUpload.Value;
         return upload.Width == 64 && upload.Height == 32;
@@ -96,15 +109,22 @@ internal static class ThawZoneTexHeaderLayoutSupport
         VramUpload? matchedUpload)
     {
         if (selectedBias <= 0 || entry.LayoutMode != 0x02000001)
+        {
             return false;
+        }
+
         if (entry.DataSize != 0x2000 || entry.PaletteBytes != 0x20 || entry.DataOffset < 0x138B20 ||
             !matchedUpload.HasValue)
+        {
             return false;
+        }
 
         var width = 1 << (int)((entry.Tex0 >> 26) & 0xF);
         var height = 1 << (int)((entry.Tex0 >> 30) & 0xF);
         if (width != 128 || height != 128)
+        {
             return false;
+        }
 
         var upload = matchedUpload.Value;
         return upload.Width == 64 && upload.Height == 32;
@@ -116,15 +136,22 @@ internal static class ThawZoneTexHeaderLayoutSupport
         VramUpload? matchedUpload)
     {
         if (selectedBias <= 0 || entry.LayoutMode != 0x02000001)
+        {
             return false;
+        }
+
         if (entry.DataSize != 0x2000 || entry.PaletteBytes != 0x20 || entry.DataOffset < 0x100000 ||
             !matchedUpload.HasValue)
+        {
             return false;
+        }
 
         var width = 1 << (int)((entry.Tex0 >> 26) & 0xF);
         var height = 1 << (int)((entry.Tex0 >> 30) & 0xF);
         if (width != 128 || height != 128)
+        {
             return false;
+        }
 
         var upload = matchedUpload.Value;
         return upload.Width == 64 && upload.Height == 32;
@@ -133,11 +160,16 @@ internal static class ThawZoneTexHeaderLayoutSupport
     internal static byte[] ReorderClut(byte[] clut, int[] table, int entrySize)
     {
         if (clut.Length < table.Length * entrySize)
+        {
             return clut;
+        }
 
         var reordered = new byte[table.Length * entrySize];
         for (var i = 0; i < table.Length; i++)
+        {
             Buffer.BlockCopy(clut, table[i] * entrySize, reordered, i * entrySize, entrySize);
+        }
+
         return reordered;
     }
 
@@ -145,7 +177,10 @@ internal static class ThawZoneTexHeaderLayoutSupport
     {
         var result = 0;
         for (var bit = 0; bit < bitPermutation.Count; bit++)
+        {
             result |= ((value >> bitPermutation[bit]) & 1) << bit;
+        }
+
         return result;
     }
 }

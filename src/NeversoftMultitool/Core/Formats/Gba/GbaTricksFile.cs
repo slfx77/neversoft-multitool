@@ -66,13 +66,21 @@ public static class GbaTricksFile
     {
         var widths = TryReadOpcodeWidths(rom);
         if (widths == null)
+        {
             return null;
+        }
+
         var tableBase = FindTableBase(rom);
         if (tableBase < 0)
+        {
             return null;
+        }
+
         var end = FindTableEnd(rom, tableBase, widths);
         if (end <= tableBase)
+        {
             return null;
+        }
 
         var tricks = new List<Trick>();
         var offset = tableBase;
@@ -103,7 +111,9 @@ public static class GbaTricksFile
     {
         var tricks = TryRead(rom);
         if (tricks == null)
+        {
             return null;
+        }
 
         // A trick's OWN animation is the first clip its script plays; later
         // references are transitions into shared recoveries.
@@ -111,12 +121,21 @@ public static class GbaTricksFile
         foreach (var trick in tricks)
         {
             if (trick.ClipIndices.Count == 0)
+            {
                 continue;
+            }
+
             var clip = trick.ClipIndices[0];
             if (clip < 0 || clip >= clipCount)
+            {
                 continue;
+            }
+
             if (!claimants.TryGetValue(clip, out var names))
+            {
                 claimants[clip] = names = new HashSet<string>(StringComparer.Ordinal);
+            }
+
             names.Add(trick.Name);
         }
 
@@ -136,7 +155,9 @@ public static class GbaTricksFile
                      .Where(group => group.Count() > 1))
         {
             foreach (var (clip, name) in collision.ToList())
+            {
                 resolved[clip] = $"{name} ({clip})";
+            }
         }
 
         return resolved.Count > 0 ? resolved : null;
@@ -149,21 +170,31 @@ public static class GbaTricksFile
     {
         var dispatch = FindDispatch(rom);
         if (dispatch < 0)
+        {
             return null;
+        }
 
         var jumpTable = FindJumpTable(rom, dispatch);
         if (jumpTable < 0 || jumpTable + (OpcodeBound + 1) * 4 > rom.Length)
+        {
             return null;
+        }
 
         var widths = new (WidthKind, int)[OpcodeBound + 1];
         for (var opcode = 0; opcode <= OpcodeBound; opcode++)
         {
             var target = (int)(ReadU32(rom, jumpTable + opcode * 4) & ~1u) - (int)RomBase;
             if (target < 0 || target + 4 > rom.Length)
+            {
                 return null;
+            }
+
             var head = ReadU16(rom, target);
             if ((head & 0xFF00) != 0x3200) // adds r2, #k
+            {
                 return null;
+            }
+
             var k = head & 0xFF;
             var next = ReadU16(rom, target + 2);
             widths[opcode] = (k, next) switch
@@ -183,7 +214,9 @@ public static class GbaTricksFile
         for (var offset = 0; offset + 4 <= rom.Length; offset += 2)
         {
             if (ReadU16(rom, offset) != 0x6800 || ReadU16(rom, offset + 2) != 0x4687)
+            {
                 continue;
+            }
 
             // The case bound identifies THIS dispatcher among the ROM's others.
             var windowStart = Math.Max(0, offset - 16);
@@ -199,9 +232,15 @@ public static class GbaTricksFile
             }
 
             if (!bounded)
+            {
                 continue;
+            }
+
             if (found >= 0)
+            {
                 return -1; // ambiguous: decline rather than guess
+            }
+
             found = offset;
         }
 
@@ -216,11 +255,16 @@ public static class GbaTricksFile
         {
             var instruction = ReadU16(rom, offset);
             if ((instruction & 0xF800) == 0x4800) // ldr rX, [pc, #imm]
+            {
                 pool = (int)(((RomBase + (uint)offset + 4) & ~3u) + (uint)(instruction & 0xFF) * 4 - RomBase);
+            }
         }
 
         if (pool < 0 || pool + 4 > rom.Length)
+        {
             return -1;
+        }
+
         return (int)(ReadU32(rom, pool) - RomBase);
     }
 
@@ -231,12 +275,21 @@ public static class GbaTricksFile
         {
             var value = ReadU32(rom, offset);
             if (value < RomBase || value >= RomBase + (uint)rom.Length)
+            {
                 continue;
+            }
+
             var candidate = (int)(value - RomBase);
             if (!HasHeaderIdentity(rom, candidate) || !HasLoadSite(rom, offset))
+            {
                 continue;
+            }
+
             if (found >= 0 && found != candidate)
+            {
                 return -1; // ambiguous: decline rather than guess
+            }
+
             found = candidate;
         }
 
@@ -246,16 +299,30 @@ public static class GbaTricksFile
     private static bool HasHeaderIdentity(ReadOnlySpan<byte> rom, int at)
     {
         if (at < 0 || at + 16 > rom.Length)
+        {
             return false;
+        }
+
         var sections = new short[8];
         for (var i = 0; i < 8; i++)
+        {
             sections[i] = ReadS16(rom, at + i * 2);
+        }
+
         if (sections[7] != 0)
+        {
             return false;
+        }
+
         if (sections.Take(7).Distinct().Count() != 7)
+        {
             return false;
+        }
+
         if (sections.Take(7).Any(v => v <= 0 || v >= 0x7FF0))
+        {
             return false;
+        }
 
         // Sections 0 and 1 are per-skater: 15 entries each, every one addressing
         // a non-empty record list.
@@ -265,10 +332,15 @@ public static class GbaTricksFile
             {
                 var entryAt = at + sections[section] + skater * 2;
                 if (entryAt + 2 > rom.Length)
+                {
                     return false;
+                }
+
                 var value = ReadS16(rom, entryAt);
                 if (value <= 0 || value >= 0x7FF0 || CountRecords(rom, at + value) == 0)
+                {
                     return false;
+                }
             }
         }
 
@@ -295,9 +367,14 @@ public static class GbaTricksFile
         {
             var instruction = ReadU16(rom, offset);
             if ((instruction & 0xF800) != 0x4800)
+            {
                 continue;
+            }
+
             if (((RomBase + (uint)offset + 4) & ~3u) + (uint)(instruction & 0xFF) * 4 == target)
+            {
                 return true;
+            }
         }
 
         return false;
@@ -313,18 +390,24 @@ public static class GbaTricksFile
     {
         var sections = new short[8];
         for (var i = 0; i < 8; i++)
+        {
             sections[i] = ReadS16(rom, tableBase + i * 2);
+        }
 
         var roots = new HashSet<int>();
         foreach (var section in (int[])[0, 1])
+        {
             for (var skater = 0; skater < 15; skater++)
             {
                 var listAt = tableBase + ReadS16(rom, tableBase + sections[section] + skater * 2);
                 AddScriptRoots(rom, tableBase, listAt, roots);
             }
+        }
 
         foreach (var section in (int[])[4, 5, 6])
+        {
             AddScriptRoots(rom, tableBase, tableBase + sections[section], roots);
+        }
 
         var end = 0;
         foreach (var root in roots)
@@ -340,7 +423,10 @@ public static class GbaTricksFile
 
                 var next = Skip(rom, offset, widths);
                 if (next <= offset)
+                {
                     break;
+                }
+
                 offset = next;
             }
         }
@@ -368,9 +454,14 @@ public static class GbaTricksFile
         var start = at + 1;
         var stop = start;
         while (stop < end && rom[stop] >= 0x20 && rom[stop] <= 0x7E && stop - start <= MaxNameLength)
+        {
             stop++;
+        }
+
         if (stop - start < 2 || stop >= end || rom[stop] != 0)
+        {
             return false;
+        }
 
         name = Encoding.ASCII.GetString(rom[start..stop]);
         afterName = stop + 1;
@@ -386,15 +477,26 @@ public static class GbaTricksFile
         {
             var opcode = rom[offset];
             if (opcode == 0x07)
+            {
                 break;
+            }
+
             if (opcode == 0x0B && offset != at)
+            {
                 break;
+            }
+
             if (opcode == 0x01 && offset + 1 < end)
+            {
                 clips.Add(rom[offset + 1]);
+            }
 
             var next = Skip(rom, offset, widths);
             if (next <= offset)
+            {
                 break;
+            }
+
             offset = next;
         }
 
@@ -407,7 +509,9 @@ public static class GbaTricksFile
         var opcode = rom[at];
         // The dispatcher's default for an out-of-range opcode is a single byte.
         if (opcode > OpcodeBound)
+        {
             return at + 1;
+        }
 
         var (kind, width) = widths[opcode];
         switch (kind)

@@ -37,7 +37,11 @@ internal static partial class AudioConverterTabOperations
     private static string? ConvertN64Preview(AudioSampleEntry sample, string tempDirectory,
         CancellationToken cancellationToken)
     {
-        if (sample.N64Entry is not { IsPlayable: true } entry) return null;
+        if (sample.N64Entry is not { IsPlayable: true } entry)
+        {
+            return null;
+        }
+
         var result = RequireN64Session(sample.Parent).Render(entry.Id, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var directory = Path.Combine(tempDirectory, Guid.NewGuid().ToString("N"));

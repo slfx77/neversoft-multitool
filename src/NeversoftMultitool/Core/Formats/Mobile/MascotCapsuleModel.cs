@@ -37,7 +37,9 @@ public sealed class MascotCapsuleModel
     {
         token.ThrowIfCancellationRequested();
         if (data.Length > MaximumFileSize || data.Length < 46 || !HasSupportedHeader(data))
+        {
             throw new InvalidDataException("Unsupported or truncated MBAC v5 profile");
+        }
         // The footer is opaque and must never satisfy a truncated field read.
         var reader = new BitReader(data[..^20]);
         reader.ReadBits(32);
@@ -58,7 +60,9 @@ public sealed class MascotCapsuleModel
         if (vertexCount is < 1 or > 21845 || boneCount < 1 || boneCount > vertexCount
             || coloredTriangles != 0 || coloredQuads != 0 || textureCount != 1 || colorCount != 0
             || patternCount is not (1 or 7) || triangles + quads > 65536)
+        {
             throw new InvalidDataException("Unsupported MBAC counts or resource budget");
+        }
 
         reader.RequireBits(checked(patternCount * 64 + vertexCount * 24 + boneCount * 224));
         var patterns = new Pattern[patternCount];
@@ -66,15 +70,22 @@ public sealed class MascotCapsuleModel
         var quadSum = 0;
         for (var i = 0; i < patternCount; i++)
         {
-            if (reader.U16() != 0 || reader.U16() != 0)
+            var colouredPatterns = reader.U16();
+            var colouredVertices = reader.U16();
+            if (colouredPatterns != 0 || colouredVertices != 0)
+            {
                 throw new InvalidDataException("MBAC coloured pattern counts are unsupported");
+            }
+
             patterns[i] = new Pattern(reader.U16(), reader.U16());
             triangleSum += patterns[i].TriangleCount;
             quadSum += patterns[i].QuadCount;
         }
 
         if (triangleSum != triangles || quadSum != quads)
+        {
             throw new InvalidDataException("MBAC pattern coverage differs from polygon counts");
+        }
 
         var vertexOffset = reader.ByteOffset;
         var vertices = new IntVector[vertexCount];
@@ -86,11 +97,16 @@ public sealed class MascotCapsuleModel
             var count = (chunk & 63) + 1;
             var width = (chunk >> 6) switch { 0 => 8, 1 => 10, 2 => 13, _ => 16 };
             if (count > vertexCount - vertexCursor)
+            {
                 throw new InvalidDataException("MBAC vertex chunk exceeds its declared array");
+            }
+
             reader.RequireBits(count * width * 3);
             for (var i = 0; i < count; i++)
+            {
                 vertices[vertexCursor++] = new IntVector(reader.SignedBits(width), reader.SignedBits(width),
                     reader.SignedBits(width));
+            }
         }
 
         var vertexPadding = reader.Align();
@@ -98,7 +114,11 @@ public sealed class MascotCapsuleModel
         var normals = formats[1] == 2 ? new IntVector[vertexCount] : [];
         for (var i = 0; i < normals.Length; i++)
         {
-            if ((i & 255) == 0) token.ThrowIfCancellationRequested();
+            if ((i & 255) == 0)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+
             var x = reader.ReadBits(7);
             if (x == 64)
             {
@@ -129,29 +149,44 @@ public sealed class MascotCapsuleModel
         var uvBits = reader.ReadBits(8);
         var reserved = reader.ReadBits(8);
         if (materialBits > 16 || indexBits is < 1 or > 16 || uvBits is < 1 or > 8 || reserved != 0)
+        {
             throw new InvalidDataException("Unsupported MBAC polygon bit widths");
+        }
+
         reader.RequireBits(checked(triangles * (materialBits + 3 * (indexBits + uvBits * 2))
                                    + quads * (materialBits + 4 * (indexBits + uvBits * 2)) + boneCount * 224));
         var polygons = new Polygon[triangles + quads];
         for (var i = 0; i < polygons.Length; i++)
         {
-            if ((i & 255) == 0) token.ThrowIfCancellationRequested();
+            if ((i & 255) == 0)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+
             var start = reader.BitOffset;
             var arity = i < triangles ? 3 : 4;
             var material = reader.ReadBits(materialBits);
             if ((material & 0xFC08) != 0)
+            {
                 throw new InvalidDataException("Unsupported MBAC polygon material flags");
+            }
+
             var indices = new int[arity];
             var uv = new PixelUv[arity];
             for (var j = 0; j < arity; j++)
             {
                 indices[j] = reader.ReadBits(indexBits);
                 if (indices[j] >= vertexCount)
+                {
                     throw new InvalidDataException("MBAC polygon references an absent vertex");
+                }
             }
 
             for (var j = 0; j < arity; j++)
+            {
                 uv[j] = new PixelUv(reader.ReadBits(uvBits), reader.ReadBits(uvBits));
+            }
+
             polygons[i] = new Polygon(start, material, indices, uv, 0, 0);
         }
 
@@ -160,9 +195,14 @@ public sealed class MascotCapsuleModel
         for (var i = 0; i < patterns.Length; i++)
         {
             for (var j = 0; j < patterns[i].TriangleCount; j++, triCursor++)
+            {
                 polygons[triCursor] = polygons[triCursor] with { PatternIndex = i };
+            }
+
             for (var j = 0; j < patterns[i].QuadCount; j++, quadCursor++)
+            {
                 polygons[quadCursor] = polygons[quadCursor] with { PatternIndex = i };
+            }
         }
 
         var polygonPadding = reader.Align();
@@ -177,15 +217,25 @@ public sealed class MascotCapsuleModel
             var count = reader.U16();
             var parent = reader.SignedBits(16);
             if (parent < -1 || parent >= i || count > vertexCount - vertexCursor)
+            {
                 throw new InvalidDataException("MBAC bone parent or contiguous vertex extent is invalid");
+            }
+
             var affine = new short[12];
-            for (var j = 0; j < 12; j++) affine[j] = (short)reader.SignedBits(16);
+            for (var j = 0; j < 12; j++)
+            {
+                affine[j] = (short)reader.SignedBits(16);
+            }
+
             bones[i] = new Bone(start, vertexCursor, count, parent, affine);
             vertexCursor += count;
         }
 
         if (vertexCursor != vertexCount || reader.BitOffset != (data.Length - 20) * 8)
+        {
             throw new InvalidDataException("MBAC bone coverage or opaque footer position is invalid");
+        }
+
         return new MascotCapsuleModel
         {
             Formats = formats, Patterns = patterns, Vertices = vertices, Normals = normals,
@@ -207,7 +257,10 @@ public sealed class MascotCapsuleModel
     public Matrix4x4[] BuildPosedBoneTransforms(ReadOnlySpan<Matrix4x4> actionTransforms)
     {
         if (actionTransforms.Length != Bones.Length)
+        {
             throw new ArgumentException("MTRA and MBAC bone counts must match exactly.", nameof(actionTransforms));
+        }
+
         return BuildBoneTransforms(actionTransforms);
     }
 
@@ -222,7 +275,11 @@ public sealed class MascotCapsuleModel
                 raw[1] / 4096f, raw[5] / 4096f, raw[9] / 4096f, 0,
                 raw[2] / 4096f, raw[6] / 4096f, raw[10] / 4096f, 0,
                 raw[3], raw[7], raw[11], 1);
-            if (!actionTransforms.IsEmpty) local = actionTransforms[i] * local;
+            if (!actionTransforms.IsEmpty)
+            {
+                local = actionTransforms[i] * local;
+            }
+
             result[i] = Bones[i].Parent < 0 ? local : local * result[Bones[i].Parent];
         }
 
@@ -262,16 +319,25 @@ public sealed class MascotCapsuleModel
         public void RequireBits(int count)
         {
             if (count < 0 || count > _bytes.Length * 8 - BitOffset)
+            {
                 throw new InvalidDataException($"Truncated MBAC field at bit {BitOffset}");
+            }
         }
 
         public int ReadBits(int count)
         {
-            if (count is < 0 or > 32) throw new InvalidDataException("Invalid MBAC bit width");
+            if (count is < 0 or > 32)
+            {
+                throw new InvalidDataException("Invalid MBAC bit width");
+            }
+
             RequireBits(count);
             uint value = 0;
             for (var i = 0; i < count; i++, BitOffset++)
+            {
                 value |= (uint)((_bytes[BitOffset / 8] >> (BitOffset & 7)) & 1) << i;
+            }
+
             return unchecked((int)value);
         }
 

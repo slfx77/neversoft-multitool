@@ -138,7 +138,9 @@ public static class FntJsonExporter
         // The prototype loader only reads the paletted layout, so it says nothing about how a
         // palette-less font would build its fallback. Claim nothing there.
         if (!font.HasPalette)
+        {
             return null;
+        }
 
         var first = font.Glyphs[0];
         return new ManifestFallbackGlyph

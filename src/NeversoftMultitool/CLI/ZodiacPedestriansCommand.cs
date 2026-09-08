@@ -34,7 +34,11 @@ public static class ZodiacPedestriansCommand
             "Export Zodiac pedestrian sprites, source clips and authored placements");
         command.Arguments.Add(input);
         command.Arguments.Add(archive);
-        foreach (var option in new Option[] { output, config, clip, updates, step }) command.Options.Add(option);
+        foreach (var option in new Option[] { output, config, clip, updates, step })
+        {
+            command.Options.Add(option);
+        }
+
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
             result.GetValue(output), result.GetValue(config), result.GetValue(clip), result.GetValue(updates),
             result.GetValue(step), token)));
@@ -47,11 +51,21 @@ public static class ZodiacPedestriansCommand
         token.ThrowIfCancellationRequested();
         try
         {
-            if (configIndex is < 0 or > 30) throw new ArgumentException("Configuration must be within 0..30");
+            if (configIndex is < 0 or > 30)
+            {
+                throw new ArgumentException("Configuration must be within 0..30");
+            }
+
             if (clipIndex.HasValue != (updates != null) || (clipIndex.HasValue && configIndex == null))
+            {
                 throw new ArgumentException("Clip and updates must be supplied together with a configuration");
+            }
+
             if (step != null && clipIndex == null)
+            {
                 throw new ArgumentException("Step requires an explicit clip and updates");
+            }
+
             var requested = updates == null ? null : ZodiacAnimationCommand.ParseNumbers(updates, false);
             using var prcStream = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             using var archiveStream = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -60,7 +74,10 @@ public static class ZodiacPedestriansCommand
             var entries = ZodiacArchive.GetFileList(archiveBytes).Where(entry => entry.FullName == "peddata.lvc")
                 .ToArray();
             if (entries.Length != 1 || entries[0].Size > 16 * 1024 * 1024)
+            {
                 throw new InvalidDataException("Missing, ambiguous or oversized pedestrian bank");
+            }
+
             var entry = entries[0];
             var decoded =
                 ZodiacLvc.Decompress(archiveBytes.AsSpan(checked((int)entry.Offset), checked((int)entry.Size)), token);
@@ -70,8 +87,10 @@ public static class ZodiacPedestriansCommand
                 ? bank.SampleClip(configIndex!.Value, clip, requested!, step, token)
                 : null;
             if (timeline != null && timeline.Samples.Any(sample => sample.PhysicalFrameIndex == null))
+            {
                 throw new InvalidDataException(
                     "At least one update selects an unavailable native frame; the complete export plan is rejected");
+            }
 
             var selections = new Dictionary<(int Config, int Frame, uint Flags), ImageSelection>();
 
@@ -81,17 +100,27 @@ public static class ZodiacPedestriansCommand
             }
 
             if (timeline != null)
+            {
                 foreach (var sample in timeline.Samples)
+                {
                     Select(timeline.ConfigIndex, sample.FrameReferenceIndex, sample.PhysicalFrameIndex!.Value,
                         sample.DrawFlags);
+                }
+            }
             else
+            {
                 foreach (var config in bank.Configs.Where(config => configIndex == null || config.Index == configIndex))
                 {
                     var table = bank.FrameTables[config.FrameTableIndex];
                     foreach (var flags in config.Clips.Select(clip => clip.DrawFlags).Distinct().Order())
+                    {
                         for (var reference = 0; reference < table.PhysicalFrames.Count; reference++)
+                        {
                             Select(config.Index, reference, table.PhysicalFrames[reference], flags);
+                        }
+                    }
                 }
+            }
 
             var ordered = selections.Values.OrderBy(image => image.ConfigIndex)
                 .ThenBy(image => image.PhysicalFrameIndex)
@@ -107,13 +136,17 @@ public static class ZodiacPedestriansCommand
             // Preflight every destination before allocating a raster. All PNGs and the complete
             // manifest are then materialized and bounded before publishing the first output.
             foreach (var selection in ordered)
+            {
                 Add(selection.OutputName, () =>
                 {
                     var rendered = bank.Render(selection.ConfigIndex, selection.FrameReferenceIndex,
                         selection.DrawFlags, token);
                     totalPixels += (long)rendered.Bounds.Width * rendered.Bounds.Height;
                     if (totalPixels > 16 * 1024 * 1024)
+                    {
                         throw new InvalidDataException("Pedestrian raster plan exceeds 16 million pixels");
+                    }
+
                     var png = ImageWriter.WritePngToMemory(rendered.Bounds.Width, rendered.Bounds.Height,
                         rendered.Rgba);
                     images.Add(new ImageOutput(selection.ConfigIndex, selection.FrameReferenceIndex,
@@ -122,6 +155,8 @@ public static class ZodiacPedestriansCommand
                         Hash(png)));
                     return png;
                 });
+            }
+
             Add("zodiac-pedestrians-manifest.json", () =>
             {
                 var samples = timeline?.Samples.Select((sample, index) => new SampleOutput(index, sample.Update,
@@ -136,7 +171,10 @@ public static class ZodiacPedestriansCommand
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest,
                     ZodiacPedestriansJsonContext.Default.Manifest);
                 if (bytes.Length > 16 * 1024 * 1024)
+                {
                     throw new InvalidDataException("Pedestrian manifest exceeds 16 MiB");
+                }
+
                 return bytes;
             });
             ZodiacActorSceneCommand.PublishOutputs(planned, sources, token, 128L * 1024 * 1024);
@@ -147,7 +185,11 @@ public static class ZodiacPedestriansCommand
             void Add(string relative, Func<byte[]> content)
             {
                 var path = ArchiveExtractionPath.GetContainedPath(root, relative, "Zodiac pedestrians");
-                if (!destinations.Add(path)) throw new InvalidDataException("Duplicate pedestrian output path");
+                if (!destinations.Add(path))
+                {
+                    throw new InvalidDataException("Duplicate pedestrian output path");
+                }
+
                 sources.RejectAliases(path);
                 planned.Add((path, content));
             }
@@ -166,13 +208,21 @@ public static class ZodiacPedestriansCommand
         long bytes = 0;
         foreach (var directory in inputs.Select(path => Path.GetDirectoryName(Path.GetFullPath(path))!)
                      .Distinct(StringComparer.OrdinalIgnoreCase))
-        foreach (var file in Directory.EnumerateFiles(directory))
+        {
+            foreach (var file in Directory.EnumerateFiles(directory))
         {
             token.ThrowIfCancellationRequested();
-            if (!files.Add(file)) continue;
-            bytes += new FileInfo(file).Length;
+            if (!files.Add(file))
+                {
+                    continue;
+                }
+
+                bytes += new FileInfo(file).Length;
             if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
-                throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
+                {
+                    throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
+                }
+            }
         }
 
         return files.Order(StringComparer.OrdinalIgnoreCase).ToArray();

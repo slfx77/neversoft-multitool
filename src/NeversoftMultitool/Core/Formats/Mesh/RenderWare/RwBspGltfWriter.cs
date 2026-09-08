@@ -28,10 +28,16 @@ public static class RwBspGltfWriter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         var (model, triangles) = Build(world, textureProvider);
-        if (triangles == 0) return 0;
+        if (triangles == 0)
+        {
+            return 0;
+        }
+
         GltfNormalSmoother.SmoothNormals(model);
         model.SaveGLB(outputPath);
         return triangles;
@@ -47,7 +53,9 @@ public static class RwBspGltfWriter
         var gltfMesh = new MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty>("level");
 
         foreach (var section in world.Sections)
+        {
             totalTriangles += AddSection(section, world.Materials, gltfMesh, materialCache, textureProvider);
+        }
 
         if (totalTriangles > 0)
         {
@@ -64,7 +72,9 @@ public static class RwBspGltfWriter
         MeshNamedTextureResolver? textureProvider)
     {
         if (section.Vertices.Length == 0 || section.Triangles.Length == 0)
+        {
             return 0;
+        }
 
         // Group triangles by material index
         var trisByMaterial = new Dictionary<int, List<RwTriangle>>();
@@ -85,17 +95,23 @@ public static class RwBspGltfWriter
             // Resolve material from the World's shared list (with matListWindowBase offset)
             var globalMatIndex = section.MatListWindowBase + matIndex;
             if (globalMatIndex < 0 || globalMatIndex >= materials.Length)
+            {
                 continue;
+            }
 
             var rwMat = materials[globalMatIndex];
 
             // Skip untextured materials (collision/triggers) and debug wireframe textures.
             if (string.IsNullOrEmpty(rwMat.TextureName))
+            {
                 continue;
+            }
 
             var texBaseName = Path.GetFileNameWithoutExtension(rwMat.TextureName);
             if (IsDevTexture(texBaseName))
+            {
                 continue;
+            }
 
             var material = GetOrCreateMaterial(rwMat, materialCache, textureProvider);
             var prim = gltfMesh.UsePrimitive(material);
@@ -137,7 +153,9 @@ public static class RwBspGltfWriter
 
         var uv = Vector2.Zero;
         if (section.UVs != null && index < section.UVs.Length)
+        {
             uv = section.UVs[index];
+        }
 
         return new VERTEX(
             new VertexPositionNormal(pos, normal),
@@ -152,10 +170,14 @@ public static class RwBspGltfWriter
         // Cache key includes GsAlpha so the same texture with different blend modes gets separate materials
         var key = material.TextureName ?? $"mat_{material.R}_{material.G}_{material.B}_{material.A}";
         if (material.GsAlpha != 0)
+        {
             key += $"_gs{material.GsAlpha:X2}";
+        }
 
         if (cache.TryGetValue(key, out var existing))
+        {
             return existing;
+        }
 
         var builder = new MaterialBuilder(key)
             .WithUnlitShader()
@@ -203,9 +225,13 @@ public static class RwBspGltfWriter
         // - Texture has alpha (from TXD palette, magenta color-key, or blend conversion) → MASK
         // - Degenerate values (0x0A, 0x20, 0x2A etc. → formula = Cs = opaque) → OPAQUE
         if (material.A < 255 || material.IsBlend)
+        {
             builder.WithAlpha(AlphaMode.BLEND);
+        }
         else if (textureHasAlpha)
+        {
             builder.WithAlpha(AlphaMode.MASK);
+        }
 
         cache[key] = builder;
         return builder;

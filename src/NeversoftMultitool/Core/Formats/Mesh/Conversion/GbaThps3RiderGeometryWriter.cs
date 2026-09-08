@@ -79,7 +79,9 @@ internal static class GbaThps3RiderGeometryWriter
             var indices = new List<int>();
             var sources = morphTargets == null ? null : new List<int>();
             foreach (var face in group)
+            {
                 AppendFace(vertices, indices, sources, pose, normals, face);
+            }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, $"m{material:D2}", materialIndex, vertices, indices,
@@ -103,9 +105,15 @@ internal static class GbaThps3RiderGeometryWriter
 
         var pose = new Vector3[rider.Length + deck.Length];
         for (var i = 0; i < rider.Length; i++)
+        {
             pose[i] = ToGlb(rider[i][0], rider[i][1], rider[i][2]);
+        }
+
         for (var i = 0; i < deck.Length; i++)
+        {
             pose[rider.Length + i] = ToGlb(deck[i][0] + dx, deck[i][1] + dy, deck[i][2] + dz);
+        }
+
         return pose;
     }
 
@@ -150,7 +158,10 @@ internal static class GbaThps3RiderGeometryWriter
         Vector3[] pose, Vector3[]? normals, GbaThps3RiderModel.Face face)
     {
         if (face.V0 >= pose.Length || face.V1 >= pose.Length || face.V2 >= pose.Length)
+        {
             return;
+        }
+
         var a = pose[face.V0];
         var b = pose[face.V1];
         var c = pose[face.V2];
@@ -163,7 +174,9 @@ internal static class GbaThps3RiderGeometryWriter
             new ModelVertex(b, normals?[face.V1] ?? faceNormal, Vector4.One, ToTexCoord(face.T1)),
             new ModelVertex(c, normals?[face.V2] ?? faceNormal, Vector4.One, ToTexCoord(face.T2)));
         if (sources == null || vertices.Count == before)
+        {
             return; // a degenerate triangle the adapter dropped
+        }
 
         sources.Add(face.V0);
         sources.Add(face.V1);
@@ -179,11 +192,17 @@ internal static class GbaThps3RiderGeometryWriter
         foreach (var face in faces)
         {
             if (face.V0 >= pose.Length || face.V1 >= pose.Length || face.V2 >= pose.Length)
+            {
                 continue;
+            }
+
             var a = pose[face.V0];
             var normal = Vector3.Cross(pose[face.V1] - a, pose[face.V2] - a);
             if (normal.LengthSquared() < 1e-12f)
+            {
                 continue;
+            }
+
             normal = Vector3.Normalize(normal);
             normals[face.V0] += normal;
             normals[face.V1] += normal;
@@ -191,7 +210,10 @@ internal static class GbaThps3RiderGeometryWriter
         }
 
         for (var i = 0; i < normals.Length; i++)
+        {
             normals[i] = normals[i].LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(normals[i]);
+        }
+
         return normals;
     }
 }

@@ -88,13 +88,19 @@ internal static class PsxMeshSemantics
     internal static int GetCharacterMeshIndex(PsxMeshFile psxFile, int objectIndex)
     {
         if (objectIndex < 0)
+        {
             return -1;
+        }
 
         if (UsesCharacterObjectOrder(psxFile))
+        {
             return objectIndex < psxFile.Meshes.Count ? objectIndex : -1;
+        }
 
         if (objectIndex >= psxFile.Objects.Count)
+        {
             return -1;
+        }
 
         var meshIndex = psxFile.Objects[objectIndex].MeshIndex;
         return meshIndex < psxFile.Meshes.Count ? meshIndex : -1;
@@ -103,10 +109,14 @@ internal static class PsxMeshSemantics
     internal static int GetCharacterObjectIndex(PsxMeshFile psxFile, int meshIndex)
     {
         if (meshIndex < 0)
+        {
             return -1;
+        }
 
         if (UsesCharacterObjectOrder(psxFile))
+        {
             return meshIndex < psxFile.Objects.Count ? meshIndex : -1;
+        }
 
         return meshIndex < psxFile.MeshToObjectIndex.Count
             ? psxFile.MeshToObjectIndex[meshIndex]
@@ -117,7 +127,9 @@ internal static class PsxMeshSemantics
     {
         var objectIndex = GetCharacterObjectIndex(psxFile, meshIndex);
         if (objectIndex < 0 || objectIndex >= psxFile.Objects.Count)
+        {
             return Vector3.Zero;
+        }
 
         return GetObjectOffset(psxFile, psxFile.Objects[objectIndex]);
     }
@@ -140,33 +152,45 @@ internal static class PsxMeshSemantics
     {
         var groups = new List<PsxAlternateLeafGroup>();
         if (!psxFile.HasHierarchy || psxFile.Objects.Count == 0)
+        {
             return groups;
+        }
 
         var hasChild = new bool[psxFile.Objects.Count];
         for (var i = 0; i < psxFile.Objects.Count; i++)
         {
             var parent = psxFile.Objects[i].ParentIndex;
             if (parent >= 0 && parent < hasChild.Length && parent != i)
+            {
                 hasChild[parent] = true;
+            }
         }
 
         var leavesByPlacement = new Dictionary<AlternateLeafKey, List<int>>();
         for (var objectIndex = 0; objectIndex < psxFile.Objects.Count; objectIndex++)
         {
             if (hasChild[objectIndex])
+            {
                 continue;
+            }
 
             var obj = psxFile.Objects[objectIndex];
             if (obj.ParentIndex < 0)
+            {
                 continue;
+            }
 
             var meshIndex = GetCharacterMeshIndex(psxFile, objectIndex);
             if (meshIndex < 0 || meshIndex >= psxFile.Meshes.Count)
+            {
                 continue;
+            }
 
             var mesh = psxFile.Meshes[meshIndex];
             if (mesh.Faces.Count == 0)
+            {
                 continue;
+            }
 
             var key = new AlternateLeafKey(obj.ParentIndex, obj.RawX, obj.RawY, obj.RawZ);
             if (!leavesByPlacement.TryGetValue(key, out var leaves))
@@ -181,7 +205,9 @@ internal static class PsxMeshSemantics
         foreach (var leaves in leavesByPlacement.Values)
         {
             if (leaves.Count < 2)
+            {
                 continue;
+            }
 
             // The PS1 v4 and PC/DC v6 super formats both place simultaneous
             // parts at identical parent-local pivots. A placement-only rule
@@ -192,7 +218,10 @@ internal static class PsxMeshSemantics
             if (psxFile.Version is not (0x04 or 0x06))
             {
                 for (var leafIndex = 1; leafIndex < leaves.Count; leafIndex++)
+                {
                     groups.Add(CreateAlternateLeafGroup(psxFile, leaves[0], leaves[leafIndex]));
+                }
+
                 continue;
             }
 
@@ -203,7 +232,10 @@ internal static class PsxMeshSemantics
             if (IsTightlyOverlappingUnstitchedFourLeafGroup(psxFile, leaves))
             {
                 for (var leafIndex = 1; leafIndex < leaves.Count; leafIndex++)
+                {
                     groups.Add(CreateAlternateLeafGroup(psxFile, leaves[0], leaves[leafIndex]));
+                }
+
                 continue;
             }
 
@@ -296,7 +328,9 @@ internal static class PsxMeshSemantics
         }
 
         if (!isMixedPair)
+        {
             return false;
+        }
 
         return HaveSimilarTopologyAndOverlap(
             psxFile, firstObjectIndex, candidateObjectIndex, 0.5f);
@@ -315,18 +349,24 @@ internal static class PsxMeshSemantics
         List<int> leaves)
     {
         if (leaves.Count != 4)
+        {
             return false;
+        }
 
         var firstMeshIndex = GetCharacterMeshIndex(psxFile, leaves[0]);
         if (firstMeshIndex < 0 || firstMeshIndex >= psxFile.Meshes.Count)
+        {
             return false;
+        }
 
         var vertexCount = psxFile.Meshes[firstMeshIndex].Vertices.Count;
         foreach (var objectIndex in leaves)
         {
             var meshIndex = GetCharacterMeshIndex(psxFile, objectIndex);
             if (meshIndex < 0 || meshIndex >= psxFile.Meshes.Count)
+            {
                 return false;
+            }
 
             var mesh = psxFile.Meshes[meshIndex];
             if (mesh.Vertices.Count != vertexCount
@@ -401,7 +441,9 @@ internal static class PsxMeshSemantics
         var intersection = Vector3.Min(firstBounds.Max, candidateBounds.Max)
                            - Vector3.Max(firstBounds.Min, candidateBounds.Min);
         if (intersection.X <= 0f || intersection.Y <= 0f || intersection.Z <= 0f)
+        {
             return false;
+        }
 
         var firstSize = firstBounds.Max - firstBounds.Min;
         var candidateSize = candidateBounds.Max - candidateBounds.Min;
@@ -409,7 +451,9 @@ internal static class PsxMeshSemantics
         var candidateVolume = candidateSize.X * candidateSize.Y * candidateSize.Z;
         var smallerVolume = MathF.Min(firstVolume, candidateVolume);
         if (smallerVolume <= float.Epsilon)
+        {
             return false;
+        }
 
         var intersectionVolume = intersection.X * intersection.Y * intersection.Z;
         return intersectionVolume / smallerVolume >= minimumOverlap;
@@ -429,11 +473,15 @@ internal static class PsxMeshSemantics
     {
         bounds = default;
         if (meshIndex < 0 || meshIndex >= psxFile.Meshes.Count)
+        {
             return false;
+        }
 
         var vertices = psxFile.Meshes[meshIndex].Vertices;
         if (vertices.Count == 0)
+        {
             return false;
+        }
 
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);

@@ -84,7 +84,10 @@ public sealed class GbcThps2SpriteCatalog
             var artTable = byAddress[U16(pointer.RomOffset)];
             var references = templateTables[kind].References;
             if (artTable.Records.Count > references.Count)
+            {
                 throw new InvalidDataException("THPS2 skater art exceeds its piece-pointer table");
+            }
+
             var frames = new Frame[artTable.Records.Count];
             for (var frame = 0; frame < frames.Length; frame++)
             {
@@ -93,12 +96,18 @@ public sealed class GbcThps2SpriteCatalog
                                throw new InvalidDataException("Runtime frame cannot own source skater art");
                 if (template.Pieces.Count != 16 || template.Pieces.Any(piece =>
                         piece.Tile > 30 || (piece.Tile & 1) != 0 || ((piece.XorFlags | piece.OrFlags) & 0x88) != 0))
+                {
                     throw new InvalidDataException("Unexpected THPS2 skater piece layout");
+                }
+
                 var minX = (int)template.Pieces.Min(piece => piece.X);
                 var minY = (int)template.Pieces.Min(piece => piece.Y);
                 if (template.Pieces.Max(piece => piece.X + 8) - minX != 32
                     || template.Pieces.Max(piece => piece.Y + 16) - minY != 32)
+                {
                     throw new InvalidDataException("THPS2 source skater canvas is not 32x32");
+                }
+
                 frames[frame] = new Frame(frame, $"frame_{frame:D3}", reference.Pointer, template,
                     artTable.Records[frame], minX, minY);
             }
@@ -108,7 +117,10 @@ public sealed class GbcThps2SpriteCatalog
         }
 
         if (contexts.Sum(context => context.FrameCount) != BodyFrameCount)
+        {
             throw new InvalidDataException("Unexpected THPS2 source body-frame census");
+        }
+
         Contexts = Array.AsReadOnly(contexts);
 
         var palettes = new List<PaletteVariant>();
@@ -171,9 +183,17 @@ public sealed class GbcThps2SpriteCatalog
     public static GbcThps2SpriteCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != 2097152) throw new InvalidDataException("Unsupported THPS2 GBC cartridge extent");
+        if (rom.Length != 2097152)
+        {
+            throw new InvalidDataException("Unsupported THPS2 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS2 GBC cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         return new GbcThps2SpriteCatalog(snapshot, token);
     }
@@ -191,8 +211,11 @@ public sealed class GbcThps2SpriteCatalog
             Span<byte> indices = stackalloc byte[128];
             Span<Rgba32> colors = stackalloc Rgba32[32];
             for (var color = 0; color < colors.Length; color++)
+            {
                 colors[color] =
                     GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.AsSpan(color * 2, 2)));
+            }
+
             for (var index = frame.Template.Pieces.Count - 1; index >= 0; index--)
             {
                 token.ThrowIfCancellationRequested();
@@ -201,14 +224,20 @@ public sealed class GbcThps2SpriteCatalog
                 GbcGraphics.DecodeTile(art.AsSpan(piece.Tile * 16, 16), indices[..64]);
                 GbcGraphics.DecodeTile(art.AsSpan((piece.Tile + 1) * 16, 16), indices[64..]);
                 for (var y = 0; y < 16; y++)
-                for (var x = 0; x < 8; x++)
+                {
+                    for (var x = 0; x < 8; x++)
                 {
                     var sy = (flags & 64) != 0 ? 15 - y : y;
                     var sx = (flags & 32) != 0 ? 7 - x : x;
                     var color = indices[sy * 8 + sx];
-                    if (color == 0) continue;
-                    image[piece.X - frame.MinimumOamOffsetX + x, piece.Y - frame.MinimumOamOffsetY + y]
+                    if (color == 0)
+                        {
+                            continue;
+                        }
+
+                        image[piece.X - frame.MinimumOamOffsetX + x, piece.Y - frame.MinimumOamOffsetY + y]
                         = colors[(flags & 7) * 4 + color];
+                }
                 }
             }
 
@@ -259,22 +288,41 @@ public sealed class GbcThps2SpriteCatalog
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!_sources.Contains(source))
+        {
             throw new ArgumentException("Source does not belong to this THPS2 sprite catalog", nameof(source));
+        }
+
         return _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
     }
 
     private Frame GetFrame(int contextIndex, int frameIndex)
     {
-        if ((uint)contextIndex >= Contexts.Count) throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        if ((uint)contextIndex >= Contexts.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        }
+
         var frames = Contexts[contextIndex].Frames;
-        if ((uint)frameIndex >= frames.Count) throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        if ((uint)frameIndex >= frames.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(frameIndex));
+        }
+
         return frames[frameIndex];
     }
 
     private byte[] GetPaletteBytes(int characterIndex, int clothingIndex)
     {
-        if ((uint)characterIndex >= 13) throw new ArgumentOutOfRangeException(nameof(characterIndex));
-        if ((uint)clothingIndex >= ClothingCount) throw new ArgumentOutOfRangeException(nameof(clothingIndex));
+        if ((uint)characterIndex >= 13)
+        {
+            throw new ArgumentOutOfRangeException(nameof(characterIndex));
+        }
+
+        if ((uint)clothingIndex >= ClothingCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(clothingIndex));
+        }
+
         return _paletteBytes[characterIndex * ClothingCount + clothingIndex];
     }
 
@@ -282,14 +330,20 @@ public sealed class GbcThps2SpriteCatalog
     {
         var starts = Enumerable.Range(0, 52).Select(index => U16(0x1C000 + index * 2)).Distinct().Order().ToArray();
         if (starts.Length != 34 || starts[0] != 0x4068)
+        {
             throw new InvalidDataException("Unexpected THPS2 art table roots");
+        }
+
         var tables = new ArtTable[starts.Length];
         for (var tableIndex = 0; tableIndex < starts.Length; tableIndex++)
         {
             var start = starts[tableIndex];
             var end = tableIndex + 1 == starts.Length ? 0x71EC : starts[tableIndex + 1];
             if (end <= start || (end - start) % 4 != 0)
+            {
                 throw new InvalidDataException("Invalid THPS2 art table extent");
+            }
+
             var source = At(0x18000 + start, end - start);
             var records = new ArtRecord[source.Bytes / 4];
             for (var index = 0; index < records.Length; index++)
@@ -315,11 +369,18 @@ public sealed class GbcThps2SpriteCatalog
                     header = Far(bank, address, 4);
                     relative = U16(header.RomOffset);
                     declared = U16(header.RomOffset + 2);
-                    if (relative < 4) throw new InvalidDataException("THPS2 sprite tokens overlap their frame header");
+                    if (relative < 4)
+                    {
+                        throw new InvalidDataException("THPS2 sprite tokens overlap their frame header");
+                    }
+
                     stored = Far(bank, address + relative, declared);
                     (decoded, seedReads) = DecodeSpriteTokens(_rom.AsSpan(stored.RomOffset, stored.Bytes), token);
                 }
-                else throw new InvalidDataException("Unexpected THPS2 sprite tile count");
+                else
+                {
+                    throw new InvalidDataException("Unexpected THPS2 sprite tile count");
+                }
 
                 _decodedArt.Add(at, decoded);
                 records[index] = new ArtRecord(index, descriptor, Convert.ToHexStringLower(_rom.AsSpan(at, 4)),
@@ -332,7 +393,10 @@ public sealed class GbcThps2SpriteCatalog
 
         if (tables.Sum(table => table.Records.Count(record => record.IsCompressed)) != 1693
             || tables.Sum(table => table.Records.Count(record => !record.IsCompressed)) != 1476)
+        {
             throw new InvalidDataException("Unexpected THPS2 raw/compressed art census");
+        }
+
         return tables;
     }
 
@@ -345,7 +409,10 @@ public sealed class GbcThps2SpriteCatalog
             var start = roots[kind];
             var end = kind == 0 ? 0x46BF : kind == 1 ? 0x49FB : kind == 17 ? 0x68D5 : roots[kind + 1];
             if (end <= start || (end - start) % 2 != 0)
+            {
                 throw new InvalidDataException("Invalid THPS2 piece table extent");
+            }
+
             var source = Far(8, start, end - start);
             var references = new TemplateReference[source.Bytes / 2];
             for (var index = 0; index < references.Length; index++)
@@ -355,7 +422,10 @@ public sealed class GbcThps2SpriteCatalog
                 if (address >= 0x8000)
                 {
                     if (kind != 0 || index != 12 || address != 0xC402)
+                    {
                         throw new InvalidDataException("Unexpected runtime THPS2 piece pointer");
+                    }
+
                     references[index] =
                         new TemplateReference(index, pointer, address, "runtimeFrame; metadata only", null);
                     continue;
@@ -365,7 +435,11 @@ public sealed class GbcThps2SpriteCatalog
                 {
                     var countSource = Far(8, address, 1);
                     var count = _rom[countSource.RomOffset];
-                    if (count > 40) throw new InvalidDataException("THPS2 piece frame exceeds hardware OAM capacity");
+                    if (count > 40)
+                    {
+                        throw new InvalidDataException("THPS2 piece frame exceeds hardware OAM capacity");
+                    }
+
                     var templateSource = Far(8, address, 1 + count * 5);
                     var pieces = new Piece[count];
                     for (var piece = 0; piece < count; piece++)
@@ -389,7 +463,10 @@ public sealed class GbcThps2SpriteCatalog
         }
 
         if (templates.Count != 132 || tables.Sum(table => table.References.Count) != 1187)
+        {
             throw new InvalidDataException("Unexpected THPS2 piece template census");
+        }
+
         return tables;
     }
 
@@ -402,26 +479,53 @@ public sealed class GbcThps2SpriteCatalog
         while (pending.TryPop(out var address))
         {
             token.ThrowIfCancellationRequested();
-            if (commands.ContainsKey(address)) continue;
+            if (commands.ContainsKey(address))
+            {
+                continue;
+            }
+
             if (address is < 0x4E2E or >= 0x5E94)
+            {
                 throw new InvalidDataException("THPS2 script escaped its proven bytecode region");
+            }
+
             var at = 0x8000 + address;
             var opcode = _rom[at];
             if ((opcode & 1) != 0 || opcode >= CommandSchema.Length * 2)
+            {
                 throw new InvalidDataException("Unknown THPS2 animation opcode");
+            }
+
             var (name, operands) = CommandSchema[opcode / 2];
             if (operands is null || address + operands.Value + 1 > 0x5E94)
+            {
                 throw new InvalidDataException("Null or truncated THPS2 animation command");
+            }
+
             var targets = new List<ushort>();
-            if (opcode is 4 or 8) targets.Add(U16(at + 1));
-            if (opcode is not (0 or 6 or 8 or 14)) targets.Add((ushort)(address + operands.Value + 1));
+            if (opcode is 4 or 8)
+            {
+                targets.Add(U16(at + 1));
+            }
+
+            if (opcode is not (0 or 6 or 8 or 14))
+            {
+                targets.Add((ushort)(address + operands.Value + 1));
+            }
+
             commands.Add(address,
                 new ScriptCommand(address, opcode, name, At(at, operands.Value + 1), targets.AsReadOnly()));
-            foreach (var target in targets) pending.Push(target);
+            foreach (var target in targets)
+            {
+                pending.Push(target);
+            }
         }
 
         if (roots.Count(root => root.IsNull) != 9 || commands.Count != 2191)
+        {
             throw new InvalidDataException("Unexpected THPS2 script census");
+        }
+
         var observed = commands.Values.Select(command => command.Opcode).ToHashSet();
         var handlers = CommandSchema.Select((command, index) => new CommandHandler((byte)(index * 2),
             command.Name, command.Operands, U16(0x2A5C + index * 2), At(0x2A5C + index * 2, 2),
@@ -460,14 +564,20 @@ public sealed class GbcThps2SpriteCatalog
                 var from = (((high & 0xF0) << 4) | low) & 0x7FF;
                 var length = (high & 15) + 3;
                 if (written + length > output.Length)
+                {
                     throw new InvalidDataException("THPS2 sprite token overshoots its 512-byte frame");
+                }
+
                 for (var index = 0; index < length; index++)
                 {
                     var read = (from + index) & 0x7FF;
                     if (!initialized[read])
                     {
                         if (read is < 0x7DC or >= 0x7EE)
+                        {
                             throw new InvalidDataException("THPS2 sprite requires unproven live history bytes");
+                        }
+
                         seedReads++;
                     }
 
@@ -484,13 +594,20 @@ public sealed class GbcThps2SpriteCatalog
         }
 
         if (at != source.Length)
+        {
             throw new InvalidDataException("THPS2 sprite stored extent differs from native token consumption");
+        }
+
         return (output, seedReads);
     }
 
     private static byte TokenByte(ReadOnlySpan<byte> source, ref int at)
     {
-        if ((uint)at >= source.Length) throw new InvalidDataException("Truncated THPS2 sprite token stream");
+        if ((uint)at >= source.Length)
+        {
+            throw new InvalidDataException("Truncated THPS2 sprite token stream");
+        }
+
         return source[at++];
     }
 
@@ -502,7 +619,10 @@ public sealed class GbcThps2SpriteCatalog
     private Source Far(int bank, int address, int bytes)
     {
         if (bank is < 1 or > 127 || address is < 0x4000 or >= 0x8000 || bytes <= 0 || (long)address + bytes > 0x8000)
+        {
             throw new InvalidDataException("THPS2 sprite source crosses its selected ROM bank");
+        }
+
         return At(bank * 16384 + address - 0x4000, bytes);
     }
 
@@ -510,7 +630,10 @@ public sealed class GbcThps2SpriteCatalog
     {
         if (offset < 0 || bytes <= 0 || (long)offset + bytes > _rom.Length ||
             offset / 16384 != (offset + bytes - 1) / 16384)
+        {
             throw new InvalidDataException("THPS2 sprite source has an invalid extent");
+        }
+
         var bank = offset / 16384;
         var address = offset % 16384 + (bank == 0 ? 0 : 0x4000);
         var source = new Source((byte)bank, (ushort)address, offset, bytes, Hash(_rom.AsSpan(offset, bytes)));

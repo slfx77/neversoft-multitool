@@ -49,7 +49,10 @@ public static class QbStructBuffer
         var pos = 0;
         var components = ParseStruct(data, ref pos, 0);
         if (pos != data.Length)
+        {
             throw new InvalidDataException($"{data.Length - pos} trailing bytes after struct");
+        }
+
         return components;
     }
 
@@ -60,7 +63,10 @@ public static class QbStructBuffer
         while (true)
         {
             if (pos >= data.Length)
+            {
                 throw new InvalidDataException("unterminated struct");
+            }
+
             var type = data[pos];
             if (type == TypeNone)
             {
@@ -69,11 +75,16 @@ public static class QbStructBuffer
             }
 
             if ((type & MaskNameLookup) != 0)
+            {
                 throw new InvalidDataException(
                     $"compression-table name at 0x{pos:X} (type byte 0x{type:X2}) — tables are game data");
+            }
 
             if (pos + 5 > data.Length)
+            {
                 throw new InvalidDataException("truncated component header");
+            }
+
             var name = BitConverter.ToUInt32(data[(pos + 1)..]);
             pos += 5;
 
@@ -149,7 +160,9 @@ public static class QbStructBuffer
         var elemType = header[0];
         int count = BitConverter.ToUInt16(header[1..]);
         if (elemType == TypeNone && count != 0)
+        {
             throw new InvalidDataException($"NONE array declares nonzero element count {count}");
+        }
 
         var array = new Array { ElementType = elemType };
         for (var i = 0; i < count; i++)
@@ -203,14 +216,19 @@ public static class QbStructBuffer
     private static void EnsureNestingDepth(int depth)
     {
         if (depth > MaxNestingDepth)
+        {
             throw new InvalidDataException(
                 $"serialized struct nesting exceeds the limit of {MaxNestingDepth}");
+        }
     }
 
     private static ReadOnlySpan<byte> Slice(ReadOnlySpan<byte> data, ref int pos, int length)
     {
         if (pos + length > data.Length)
+        {
             throw new InvalidDataException($"truncated value at 0x{pos:X}");
+        }
+
         var slice = data.Slice(pos, length);
         pos += length;
         return slice;
@@ -220,7 +238,10 @@ public static class QbStructBuffer
     {
         var end = data[pos..].IndexOf((byte)0);
         if (end < 0)
+        {
             throw new InvalidDataException($"unterminated string at 0x{pos:X}");
+        }
+
         var value = Encoding.Latin1.GetString(data.Slice(pos, end));
         pos += end + 1;
         return value;

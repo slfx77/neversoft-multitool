@@ -80,7 +80,9 @@ public static class UnpackCommand
                 archive =>
                 {
                     if (verbose && archive.Error != null)
+                    {
                         AnsiConsole.MarkupLine($"    [red]Error:[/] {Markup.Escape(archive.Error)}");
+                    }
                 },
                 (pass, newArchives) =>
                 {

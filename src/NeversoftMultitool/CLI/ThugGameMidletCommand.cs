@@ -46,7 +46,9 @@ public static class ThugGameMidletCommand
         {
             token.ThrowIfCancellationRequested();
             if (!Directory.Exists(input))
+            {
                 throw new DirectoryNotFoundException("THUG GameMIDlet resource directory was not found.");
+            }
             // Protect every immediate resource, including loose images or an
             // unrelated file that happens to match a generated output name.
             var sources = SourceSafeOutputFile.PrepareSources(Directory.GetFiles(input), token);
@@ -55,7 +57,10 @@ public static class ThugGameMidletCommand
             if (embeddedAudio)
             {
                 if (new FileInfo(audioSource).Length > ThugGameMidletEmbeddedAudio.MaximumClassBytes)
+                {
                     throw new InvalidDataException("GameMIDlet embedded-audio class exceeds one MiB.");
+                }
+
                 audio = ThugGameMidletEmbeddedAudio.Parse(File.ReadAllBytes(audioSource));
             }
 
@@ -68,11 +73,16 @@ public static class ThugGameMidletCommand
                 var path = Path.Combine(input, $"l{index}.bin");
                 inputBytes += new FileInfo(path).Length;
                 if (inputBytes > 64 * 1024 * 1024)
+                {
                     throw new InvalidDataException("THUG GameMIDlet input batch exceeds 64 MiB.");
+                }
+
                 files[index] = ThugGameMidletFile.Parse(File.ReadAllBytes(path));
                 decodedPixels += files[index].Resources.Sum(resource => (long)resource.Width * resource.Height);
                 if (decodedPixels > 16 * 1024 * 1024)
+                {
                     throw new InvalidDataException("THUG GameMIDlet image batch exceeds sixteen megapixels.");
+                }
             }
 
             var box = File.ReadAllBytes(Path.Combine(input, "s.box"));
@@ -89,8 +99,11 @@ public static class ThugGameMidletCommand
                 animationSteps += animation.Steps.Count;
                 animationPixels += (long)canvas.Width * canvas.Height * animation.Steps.Count;
                 if (animationSteps > 8192 || animationPixels > 16 * 1024 * 1024)
+                {
                     throw new InvalidDataException(
                         "THUG GameMIDlet animation export exceeds 8192 steps or 64 MiB of RGBA pixels.");
+                }
+
                 animations.Add(animation);
             }
 
@@ -98,8 +111,11 @@ public static class ThugGameMidletCommand
             if (audio != null)
             {
                 foreach (var tone in audio.Tones)
+                {
                     outputs.Add((Path.Combine(output, "audio", tone.FileName),
                         path => File.WriteAllBytes(path, tone.Bytes)));
+                }
+
                 AddJson(Path.Combine(output, "audio", "embedded_tones.json"), JsonSerializer.Serialize(
                     new ThugGameMidletEmbeddedAudioManifest(audioSource, audio,
                         "Exact constant byte arrays recovered statically; no Java code executed. Cue dispatch uses priority 2, Nokia FORMAT_TONE (1), gain 128 and one playback. Handset synthesis timbre is not encoded in these bytes."),
@@ -116,7 +132,11 @@ public static class ThugGameMidletCommand
                 var names = new Dictionary<int, string>();
                 foreach (var resource in file.Resources)
                 {
-                    if (resource.Png == null) continue;
+                    if (resource.Png == null)
+                    {
+                        continue;
+                    }
+
                     var name = ResourceName(resource);
                     names.Add(resource.Index, name);
                     outputs.Add((Path.Combine(directory, name), path => File.WriteAllBytes(path, resource.Png)));
@@ -131,8 +151,11 @@ public static class ThugGameMidletCommand
             }
 
             foreach (var sprite in sprites.Sprites)
+            {
                 outputs.Add((Path.Combine(output, "sprites", $"sprite_{sprite.Index:D3}.png"),
                     path => ImageWriter.WritePng(path, sprite.Width, sprite.Height, sprite.Pixels)));
+            }
+
             var stepCount = 0;
             foreach (var animation in animations)
             {
@@ -164,7 +187,10 @@ public static class ThugGameMidletCommand
             }
 
             foreach (var item in outputs)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{embeddedCount}[/] embedded PNGs, [green]{sprites.Sprites.Count}[/] skater sprites and [green]{animations.Count}[/] directional programs ({stepCount} step PNGs).");
             return 0;

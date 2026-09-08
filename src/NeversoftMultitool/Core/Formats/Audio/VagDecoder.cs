@@ -44,10 +44,14 @@ public static class VagDecoder
         try
         {
             if (KvagAudio.HasMagic(data))
+            {
                 return KvagAudio.ConvertToWav(data, stem, outputDir, overrideSampleRate);
+            }
 
             if (data.Length < SpuAdpcm.BlockSize)
+            {
                 return new AudioConvertResult { ErrorMessage = "File too small to contain audio data" };
+            }
 
             int sampleRate;
             ReadOnlySpan<byte> adpcmData;
@@ -72,7 +76,9 @@ public static class VagDecoder
                 // (see SpuStereoMusicStream for the engine-source derivation).
                 var stereoPcm = SpuStereoMusicStream.DecodeInterleaved(data);
                 if (stereoPcm.Length == 0)
+                {
                     return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
+                }
 
                 var stereoRate = overrideSampleRate > 0 ? overrideSampleRate : SpuStereoMusicStream.SampleRate;
                 var stereoWavPath = Path.Combine(outputDir, $"{stem}.wav");
@@ -89,7 +95,9 @@ public static class VagDecoder
 
             var pcm = SpuAdpcm.Decode(adpcmData);
             if (pcm.Length == 0)
+            {
                 return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
+            }
 
             var wavPath = Path.Combine(outputDir, $"{stem}.wav");
             WavWriter.WritePcm16(wavPath, sampleRate, 1, pcm);
@@ -108,16 +116,23 @@ public static class VagDecoder
         try
         {
             if (KvagAudio.HasMagic(data))
+            {
                 return KvagAudio.Probe(data) is { } kvag
                     ? new VagProbeResult(kvag.SampleRate, kvag.DurationSeconds, true, null, kvag.Channels)
                     : null;
+            }
 
-            if (data.Length < SpuAdpcm.BlockSize) return null;
+            if (data.Length < SpuAdpcm.BlockSize)
+            {
+                return null;
+            }
 
             if (TryParseVagHeader(data, out var header))
             {
                 if (!HasCompleteVagPayload(data.Length, header.DataSize))
+                {
                     return null;
+                }
 
                 var totalSamples = SpuAdpcm.CountDecodedSamples(
                     data.AsSpan(VagHeaderSize, header.DataSize));
@@ -157,20 +172,30 @@ public static class VagDecoder
         try
         {
             using var stream = File.OpenRead(filePath);
-            if (stream.Length < 4) return null;
+            if (stream.Length < 4)
+            {
+                return null;
+            }
 
             var headerBytes = new byte[Math.Min(VagHeaderSize, stream.Length)];
             stream.ReadExactly(headerBytes);
 
             if (KvagAudio.HasMagic(headerBytes))
+            {
                 return Probe(File.ReadAllBytes(filePath));
+            }
 
-            if (stream.Length < SpuAdpcm.BlockSize) return null;
+            if (stream.Length < SpuAdpcm.BlockSize)
+            {
+                return null;
+            }
 
             if (TryParseVagHeader(headerBytes, out var header))
             {
                 if (!HasCompleteVagPayload(stream.Length, header.DataSize))
+                {
                     return null;
+                }
 
                 var totalSamples = CountDecodedSamples(
                     stream,
@@ -230,11 +255,17 @@ public static class VagDecoder
     private static bool TryParseVagHeader(ReadOnlySpan<byte> data, out VagHeader header)
     {
         header = default;
-        if (data.Length < VagHeaderSize) return false;
+        if (data.Length < VagHeaderSize)
+        {
+            return false;
+        }
 
         // "VAGp" is stored big-endian in the file
         var magic = BinaryPrimitives.ReadUInt32BigEndian(data);
-        if (magic != VagpMagic) return false;
+        if (magic != VagpMagic)
+        {
+            return false;
+        }
 
         var version = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
         var dataSize = BinaryPrimitives.ReadInt32BigEndian(data[12..]);
@@ -242,7 +273,9 @@ public static class VagDecoder
 
         // Sanity check
         if (sampleRate <= 0 || sampleRate > 96000 || dataSize <= 0)
+        {
             return false;
+        }
 
         // Name is at offset 32, 16 bytes, null-terminated ASCII
         var nameSpan = data.Slice(32, 16);

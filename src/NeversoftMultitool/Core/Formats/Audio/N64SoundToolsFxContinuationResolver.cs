@@ -25,12 +25,17 @@ public static class N64SoundToolsFxContinuationResolver
         var initialEvent = N64SoundToolsFxInitialEventResolver.Resolve(
             bank, pointerBank, component);
         if (initialEvent == null || initialEvent.ComponentIndex != component.Index)
+        {
             return null;
+        }
 
         var data = component.OpaqueData;
         var offset = initialEvent.EndOffset;
         if ((uint)offset > (uint)data.Count)
+        {
             return null;
+        }
+
         var remaining = data.Count - offset;
         if (initialEvent.LeadingLoopCountRaw == null &&
             remaining == 1 && data[offset] == 0x80)

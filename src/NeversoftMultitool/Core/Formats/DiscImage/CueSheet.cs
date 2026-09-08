@@ -31,7 +31,9 @@ public sealed class CueSheet
         void FlushTrack()
         {
             if (trackNumber == null || trackType == null || currentFile == null)
+            {
                 return;
+            }
 
             tracks.Add(new CueTrack(
                 trackNumber.Value,
@@ -49,7 +51,10 @@ public sealed class CueSheet
         foreach (var rawLine in lines)
         {
             var line = rawLine.Trim();
-            if (line.Length == 0) continue;
+            if (line.Length == 0)
+            {
+                continue;
+            }
 
             if (line.StartsWith("FILE ", StringComparison.OrdinalIgnoreCase))
             {
@@ -90,7 +95,9 @@ public sealed class CueSheet
         FlushTrack();
 
         if (tracks.Count == 0)
+        {
             throw new InvalidDataException("Cue sheet contains no tracks.");
+        }
 
         return new CueSheet(tracks);
     }
@@ -113,7 +120,9 @@ public sealed class CueSheet
         foreach (var track in Tracks)
         {
             if (track.FileLength <= 0 || !emittedFiles.Add(track.FilePath))
+            {
                 continue;
+            }
 
             regions.Add(new DiscTrackRegion(
                 lba,
@@ -141,7 +150,11 @@ public sealed class CueSheet
     private static string? ExtractQuoted(string line)
     {
         var first = line.IndexOf('"');
-        if (first < 0) return null;
+        if (first < 0)
+        {
+            return null;
+        }
+
         var second = line.IndexOf('"', first + 1);
         return second < 0 ? null : line.Substring(first + 1, second - first - 1);
     }

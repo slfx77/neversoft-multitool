@@ -40,7 +40,10 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _inputDir = path;
         InputPathText.Text = _inputDir;
@@ -66,7 +69,10 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
             DispatcherQueue.TryEnqueue(() =>
             {
                 foreach (var entry in entries)
+                {
                     _files.Add(entry);
+                }
+
                 UpdateUiState();
             });
         });
@@ -75,12 +81,17 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _inputDir = Path.GetDirectoryName(path) ?? "";
         InputPathText.Text = path;
         if (_inputDir.Length > 0)
+        {
             DefaultOutputToInput(_inputDir);
+        }
 
         _files.Clear();
 
@@ -103,7 +114,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
             {
                 var name = archiveEntry.Name;
                 if (!BitmapFile.IsSupportedExtension(name))
+                {
                     continue;
+                }
 
                 var source = new ArchiveAssetSource(backend, archiveEntry);
                 var detectedWidth = BitmapFile.DetectWidth(source.ReadBytes(), name);
@@ -119,7 +132,10 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
             DispatcherQueue.TryEnqueue(() =>
             {
                 foreach (var entry in entries)
+                {
                     _files.Add(entry);
+                }
+
                 MainWindow.Instance?.SetStatus(entries.Count == 0
                     ? $"{archiveName}: no supported bitmap entries."
                     : $"Found {entries.Count} bitmap entrie(s) in {archiveName}.");
@@ -130,7 +146,11 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
 
     private static string MakeRelativePath(string file, string rootDir)
     {
-        if (string.IsNullOrEmpty(rootDir)) return Path.GetFileName(file);
+        if (string.IsNullOrEmpty(rootDir))
+        {
+            return Path.GetFileName(file);
+        }
+
         try
         {
             return Path.GetRelativePath(rootDir, file);
@@ -144,7 +164,10 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         _outputDir = path;
         _outputManuallySet = true;
@@ -155,7 +178,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
     private void DefaultOutputToInput(string dir)
     {
         if (_outputManuallySet)
+        {
             return;
+        }
 
         _outputDir = dir;
         OutputPathText.Text = dir;
@@ -177,8 +202,15 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
         var isAuto = AutoWidthCheckbox.IsChecked == true;
         WidthNumberBox.IsEnabled = !isAuto && AutoWidthCheckbox.IsEnabled;
 
-        if (_suppressWidthEvents) return;
-        if (FilesListView.SelectedItem is not RleFileEntry entry) return;
+        if (_suppressWidthEvents)
+        {
+            return;
+        }
+
+        if (FilesListView.SelectedItem is not RleFileEntry entry)
+        {
+            return;
+        }
 
         _suppressWidthEvents = true;
         if (isAuto)
@@ -198,7 +230,10 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
 
     private async void ConvertButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_files.Count == 0 || string.IsNullOrEmpty(_outputDir)) return;
+        if (_files.Count == 0 || string.IsNullOrEmpty(_outputDir))
+        {
+            return;
+        }
 
         foreach (var file in _files)
         {
@@ -238,7 +273,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
                     // Mip-chain TIFFs also write their lower levels as
                     // _mipN.png companions (the N64 exporter's convention).
                     if (!BitmapOutputPathPlanner.IsInPlaceFileSystemOutput(entry.Source, outputFile))
+                    {
                         BitmapFile.SavePngWithMipLevels(result, data, entry.FileName, outputFile);
+                    }
                 }
 
                 var status = result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
@@ -331,7 +368,10 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
                 () => BitmapFile.Convert(source.ReadBytes(), fileName, width),
                 token);
 
-            if (token.IsCancellationRequested) return;
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
 
             if (result.Success)
             {
@@ -340,11 +380,15 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
                     : BitmapHelper.CreateFromRgb(result.Width, result.Height, result.RgbPixels);
                 BitmapPreview.SetSource(bitmap);
                 if (BitmapFile.HasSelfDescribedDimensions(fileName))
+                {
                     PreviewInfoText.Text = "Dimensions from file header";
+                }
                 else
+                {
                     PreviewInfoText.Text = entry.WidthOverride.HasValue
                         ? "Manual width override"
                         : "Width auto-detected";
+                }
             }
             else
             {
@@ -360,10 +404,25 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
 
     private async void WidthNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_suppressWidthEvents) return;
-        if (double.IsNaN(args.NewValue)) return;
-        if (FilesListView.SelectedItem is not RleFileEntry entry) return;
-        if (AutoWidthCheckbox.IsChecked == true) return;
+        if (_suppressWidthEvents)
+        {
+            return;
+        }
+
+        if (double.IsNaN(args.NewValue))
+        {
+            return;
+        }
+
+        if (FilesListView.SelectedItem is not RleFileEntry entry)
+        {
+            return;
+        }
+
+        if (AutoWidthCheckbox.IsChecked == true)
+        {
+            return;
+        }
 
         entry.WidthOverride = (int)args.NewValue;
 
@@ -383,7 +442,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable
         {
             await Task.Delay(300, token);
             if (!token.IsCancellationRequested)
+            {
                 await LoadBitmapPreview(entry);
+            }
         }
         catch (TaskCanceledException)
         {

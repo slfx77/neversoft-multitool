@@ -52,9 +52,13 @@ public static class FormatProbe
         {
             var result = probe(file);
             if (result.Support == FormatSupport.Unsupported)
+            {
                 unsupported.Add((Path.GetFileName(file), result.UnsupportedReason ?? "Unknown format"));
+            }
             else
+            {
                 supported.Add(file);
+            }
         }
 
         return (supported, unsupported);

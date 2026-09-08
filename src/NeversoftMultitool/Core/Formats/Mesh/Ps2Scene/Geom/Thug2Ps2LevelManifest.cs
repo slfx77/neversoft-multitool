@@ -45,7 +45,9 @@ internal static class Thug2Ps2LevelManifest
     internal static bool IsCanonicalLevelTreeScenePath(string scenePath)
     {
         if (string.IsNullOrWhiteSpace(scenePath))
+        {
             return false;
+        }
 
         try
         {
@@ -75,7 +77,9 @@ internal static class Thug2Ps2LevelManifest
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(scenePath))
+        {
             return false;
+        }
 
         try
         {
@@ -156,7 +160,10 @@ internal static class Thug2Ps2LevelManifest
         ArgumentNullException.ThrowIfNull(source);
         resolved = null;
         if (source.FileSystemPath is { } scenePath)
+        {
             return TryResolve(scenePath, out resolved, cancellationToken);
+        }
+
         return source is ArchiveAssetSource archive
                && TryResolveArchive(archive, out resolved, cancellationToken);
     }
@@ -173,7 +180,9 @@ internal static class Thug2Ps2LevelManifest
     {
         resolved = null;
         if (string.IsNullOrWhiteSpace(scenePath) || !File.Exists(scenePath))
+        {
             return false;
+        }
 
         try
         {
@@ -206,7 +215,9 @@ internal static class Thug2Ps2LevelManifest
                 : FindUniqueChildFile(
                     menuDirectory, MenuManifestName, cancellationToken);
             if (levelsManifestPath == null || menuManifestPath == null)
+            {
                 return false;
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             var levelsBytes = File.ReadAllBytes(levelsManifestPath);
@@ -230,7 +241,9 @@ internal static class Thug2Ps2LevelManifest
                 .Take(2)
                 .ToArray();
             if (matches.Length != 1)
+            {
                 return false;
+            }
 
             var selected = matches[0];
             var expectedMain = FindUniqueScene(
@@ -239,12 +252,16 @@ internal static class Thug2Ps2LevelManifest
                 isNetworkVariant,
                 cancellationToken);
             if (expectedMain == null || !PathsEqual(expectedMain, fullScenePath))
+            {
                 return false;
+            }
 
             var skyPath = FindUniqueScene(
                 levelsDirectory, selected.SkyName, false, cancellationToken);
             if (skyPath == null)
+            {
                 return false;
+            }
 
             resolved = new Resolved(
                 selected,
@@ -293,7 +310,9 @@ internal static class Thug2Ps2LevelManifest
                 "scripts/game/menu/gamemenu_levelselect.qb",
                 cancellationToken);
             if (levelsManifest == null || menuManifest == null)
+            {
                 return false;
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             var levelsBytes = backend.ReadEntryBytes(levelsManifest);
@@ -317,7 +336,9 @@ internal static class Thug2Ps2LevelManifest
                 .Take(2)
                 .ToArray();
             if (matches.Length != 1)
+            {
                 return false;
+            }
 
             var selected = matches[0];
             var expectedMainPath = ArchiveScenePath(
@@ -325,13 +346,17 @@ internal static class Thug2Ps2LevelManifest
             var expectedMain = FindUniqueArchiveEntry(
                 backend.Entries, expectedMainPath, cancellationToken);
             if (expectedMain == null || !ReferenceEquals(expectedMain, source.Entry))
+            {
                 return false;
+            }
 
             var skyPath = ArchiveScenePath(selected.SkyName, false);
             var sky = FindUniqueArchiveEntry(
                 backend.Entries, skyPath, cancellationToken);
             if (sky == null)
+            {
                 return false;
+            }
 
             resolved = new Resolved(
                 selected,
@@ -397,7 +422,9 @@ internal static class Thug2Ps2LevelManifest
         ArgumentNullException.ThrowIfNull(qb);
         cancellationToken.ThrowIfCancellationRequested();
         if (!HasSingleTerminalEof(qb))
+        {
             return false;
+        }
 
         var globals = qb.Items
             .Where(item => item.Kind == QbItemKind.Global
@@ -405,7 +432,9 @@ internal static class Thug2Ps2LevelManifest
             .Take(2)
             .ToArray();
         if (globals.Length != 1)
+        {
             return false;
+        }
 
         var item = globals[0];
         var tokens = qb.Tokens;
@@ -428,11 +457,16 @@ internal static class Thug2Ps2LevelManifest
 
         var itemLimit = Math.Min(item.EndTokenIndex, tokens.Count);
         if (arrayEnd >= itemLimit)
+        {
             return false;
+        }
+
         for (var trailing = arrayEnd + 1; trailing < itemLimit; trailing++)
         {
             if (!IsLineTerminator(tokens[trailing].Type))
+            {
                 return false;
+            }
         }
 
         var parsed = new List<MenuEntry>();
@@ -451,7 +485,10 @@ internal static class Thug2Ps2LevelManifest
             }
 
             if (!seenLoaders.Add(entry.LoadScriptChecksum))
+            {
                 return false;
+            }
+
             parsed.Add(entry);
             index = SkipLineTerminators(tokens, structureEnd + 1);
         }
@@ -582,25 +619,36 @@ internal static class Thug2Ps2LevelManifest
             if (token.Type is QbTokenType.EndStruct or QbTokenType.EndArray)
             {
                 if (--depth < 1)
+                {
                     return false;
+                }
+
                 continue;
             }
 
             if (depth != 1 || token.Type != QbTokenType.Name)
+            {
                 continue;
+            }
 
             var hasEquals = index + 1 < end
                             && qb.Tokens[index + 1].Type == QbTokenType.Equals;
             if (token.NameChecksum == DevkitOnlyKey && !hasEquals)
             {
                 if (sawDevkitOnly)
+                {
                     return false;
+                }
+
                 sawDevkitOnly = true;
                 continue;
             }
 
             if (token.NameChecksum != LevelKey)
+            {
                 continue;
+            }
+
             if (!hasEquals || loadScript != null || index + 2 >= end
                 || qb.Tokens[index + 2].Type is not (QbTokenType.Name or QbTokenType.Enum))
             {
@@ -619,7 +667,9 @@ internal static class Thug2Ps2LevelManifest
 
         var resolvedName = qb.ResolveName(loadScript.Value);
         if (!resolvedName.Equals(expected.Name, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         entry = new MenuEntry(loadScript.Value, expected.Name, expected.Kind);
         return true;
@@ -639,7 +689,9 @@ internal static class Thug2Ps2LevelManifest
             .Take(2)
             .ToArray();
         if (structures.Length != 1)
+        {
             return false;
+        }
 
         var start = structures[0].StartTokenIndex;
         if (start < 0 || start + 2 >= qb.Tokens.Count
@@ -672,7 +724,10 @@ internal static class Thug2Ps2LevelManifest
             if (token.Type is QbTokenType.EndStruct or QbTokenType.EndArray)
             {
                 if (--depth < 1)
+                {
                     return false;
+                }
+
                 continue;
             }
 
@@ -696,14 +751,20 @@ internal static class Thug2Ps2LevelManifest
             if (key == ScenePreKey)
             {
                 if (sawScenePre)
+                {
                     return false;
+                }
+
                 sawScenePre = true;
                 scenePre = qb.Tokens[index + 2].StringValue!;
             }
             else
             {
                 if (sawCollisionPre)
+                {
                     return false;
+                }
+
                 sawCollisionPre = true;
                 collisionPre = qb.Tokens[index + 2].StringValue!;
             }
@@ -758,7 +819,10 @@ internal static class Thug2Ps2LevelManifest
             }
 
             if (match != null)
+            {
                 return null;
+            }
+
             match = entry;
         }
 
@@ -888,7 +952,9 @@ internal static class Thug2Ps2LevelManifest
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (Path.GetFileName(path).Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -904,9 +970,15 @@ internal static class Thug2Ps2LevelManifest
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!Path.GetFileName(candidate).Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             if (match != null)
+            {
                 return null;
+            }
+
             match = candidate;
         }
 
@@ -941,7 +1013,10 @@ internal static class Thug2Ps2LevelManifest
             else if (type is QbTokenType.EndStruct or QbTokenType.EndArray)
             {
                 if (stack.Count == 0 || stack.Pop() != type)
+                {
                     return false;
+                }
+
                 if (stack.Count == 0)
                 {
                     end = index;
@@ -961,7 +1036,10 @@ internal static class Thug2Ps2LevelManifest
     private static int SkipLineTerminators(IReadOnlyList<QbToken> tokens, int index)
     {
         while (index < tokens.Count && IsLineTerminator(tokens[index].Type))
+        {
             index++;
+        }
+
         return index;
     }
 
@@ -1028,7 +1106,9 @@ internal static class Thug2Ps2LevelManifest
         void Add(string name, MenuEntryKind kind, string? level)
         {
             if (!entries.TryAdd(QbChecksum.HashLower(name), (name, kind, level)))
+            {
                 throw new InvalidOperationException($"Duplicate THUG2 menu checksum for {name}");
+            }
         }
     }
 

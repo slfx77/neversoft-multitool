@@ -103,7 +103,9 @@ internal static class ThawPs2SkinningTransfer
     {
         var companionPath = TryFindPcSkinCompanion(ps2SkinPath);
         if (companionPath is null)
+        {
             return null;
+        }
 
         return Apply(ps2Scene, ThawSceneFile.Parse(companionPath), skeleton);
     }
@@ -114,7 +116,11 @@ internal static class ThawPs2SkinningTransfer
     /// </summary>
     public static Result? TryApplyFromBytes(Scene.Ps2Scene ps2Scene, byte[] pcCompanionBytes, Ps2Skeleton skeleton)
     {
-        if (pcCompanionBytes.Length == 0) return null;
+        if (pcCompanionBytes.Length == 0)
+        {
+            return null;
+        }
+
         var pcScene = ThawSceneFile.IsThawScene(pcCompanionBytes)
             ? ThawSceneFile.Parse(pcCompanionBytes)
             : XbxSceneFile.Parse(pcCompanionBytes);
@@ -138,7 +144,9 @@ internal static class ThawPs2SkinningTransfer
                 foreach (var vertex in mesh.Vertices)
                 {
                     if (!vertex.HasSkinData)
+                    {
                         continue;
+                    }
 
                     var key = QuantizedPositionKey.From(vertex.Position);
                     if (!materialVertices.TryGetValue(key, out var candidates))
@@ -237,7 +245,9 @@ internal static class ThawPs2SkinningTransfer
         int boneCount)
     {
         if ((uint)boneIndex >= (uint)boneCount || weight <= 0.0001f)
+        {
             return;
+        }
 
         influences.Add((boneIndex, weight));
     }
@@ -252,17 +262,25 @@ internal static class ThawPs2SkinningTransfer
     {
         var dir = Path.GetDirectoryName(ps2SkinPath);
         if (dir is null)
+        {
             return null;
+        }
 
         var stem = Path.GetFileName(ps2SkinPath);
         if (stem.EndsWith(".skin.ps2", StringComparison.OrdinalIgnoreCase))
+        {
             stem = stem[..^".skin.ps2".Length];
+        }
         else
+        {
             stem = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(stem));
+        }
 
         var directMatch = CompanionSearch.FindCompanion(dir, stem, [".skin.wpc", ".skin.xbx"], ["SKIN", "Models"]);
         if (directMatch != null)
+        {
             return directMatch;
+        }
 
         var ancestor = dir;
         for (var depth = 0; depth < 4 && ancestor != null; depth++)
@@ -270,12 +288,16 @@ internal static class ThawPs2SkinningTransfer
             var wpcMatch = Directory.EnumerateFiles(ancestor, stem + ".skin.wpc", SearchOption.AllDirectories)
                 .FirstOrDefault(path => !path.Equals(ps2SkinPath, StringComparison.OrdinalIgnoreCase));
             if (wpcMatch != null)
+            {
                 return wpcMatch;
+            }
 
             var xbxMatch = Directory.EnumerateFiles(ancestor, stem + ".skin.xbx", SearchOption.AllDirectories)
                 .FirstOrDefault(path => !path.Equals(ps2SkinPath, StringComparison.OrdinalIgnoreCase));
             if (xbxMatch != null)
+            {
                 return xbxMatch;
+            }
 
             ancestor = Path.GetDirectoryName(ancestor);
         }

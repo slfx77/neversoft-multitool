@@ -35,8 +35,15 @@ public sealed class ThawAnimationTable
         ArgumentNullException.ThrowIfNull(source);
         token.ThrowIfCancellationRequested();
         if (maximumKeys is < 0 or > 40_000 || maximumValues is < 0 or > 100_000)
+        {
             throw new ArgumentOutOfRangeException(nameof(maximumKeys));
-        if (source.Count < 7) throw Invalid("Truncated key table header");
+        }
+
+        if (source.Count < 7)
+        {
+            throw Invalid("Truncated key table header");
+        }
+
         var keyCount = source[0];
         var tracks = source[1];
         var components = source[2];
@@ -46,21 +53,39 @@ public sealed class ThawAnimationTable
         var period = source[6];
         if (keyCount <= 0 || tracks <= 0 || components is < 1 or > 4 || storage is not (1 or 2) ||
             fraction is < 0 or > 16 || period < 0)
+        {
             throw Invalid("Invalid key table dimensions, storage, fixed-point precision or period");
+        }
+
         if (interpolation is not (0 or 1))
+        {
             throw new NotSupportedException("THAW animation interpolation selector is not verified.");
+        }
+
         var elements = (long)keyCount * tracks * components;
         var bytes = elements * storage;
         if (keyCount > maximumKeys || elements > maximumValues)
+        {
             throw Invalid("Key table exceeds the remaining aggregate key/value budget");
+        }
+
         if (source.Count != 7L + keyCount + (bytes + 1) / 2)
+        {
             throw Invalid("Key table does not close at its exact packed boundary");
+        }
+
         if (source.Any(value => value is < short.MinValue or > short.MaxValue))
+        {
             throw Invalid("Key table contains a value outside signed-short storage");
+        }
+
         var times = source.Skip(7).Take(keyCount).ToArray();
         if (times[0] < 0 || times.Zip(times.Skip(1), (first, second) => first >= second).Any(value => value) ||
             (period != 0 && period <= times[^1]))
+        {
             throw Invalid("Key times are not strictly ordered inside their optional period");
+        }
+
         var channels = new List<ThawAnimationChannel>();
         for (var track = 0; track < tracks; track++)
         {
@@ -91,12 +116,19 @@ public sealed class ThawAnimationTable
     public ThawAnimationSample Sample(int trackIndex, int milliseconds, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if ((uint)trackIndex >= TrackCount) throw new ArgumentOutOfRangeException(nameof(trackIndex));
+        if ((uint)trackIndex >= TrackCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(trackIndex));
+        }
+
         var time = milliseconds;
         if (PeriodMilliseconds != 0)
         {
             time %= PeriodMilliseconds;
-            if (time < 0) time += PeriodMilliseconds;
+            if (time < 0)
+            {
+                time += PeriodMilliseconds;
+            }
         }
 
         // Equivalent to the native search for the last key <= time, including
@@ -106,12 +138,22 @@ public sealed class ThawAnimationTable
         while (low < high)
         {
             var middle = low + (high - low) / 2;
-            if (KeyMilliseconds[middle] <= time) low = middle + 1;
-            else high = middle;
+            if (KeyMilliseconds[middle] <= time)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
         }
 
         var selected = low - 1;
-        if (selected < 0 && PeriodMilliseconds != 0) selected = KeyMilliseconds.Count - 1;
+        if (selected < 0 && PeriodMilliseconds != 0)
+        {
+            selected = KeyMilliseconds.Count - 1;
+        }
+
         var first = Bound(selected);
         var next = Bound(selected + 1);
         var values = Channels[trackIndex].KeyValues[first].ToArray();
@@ -122,7 +164,11 @@ public sealed class ThawAnimationTable
         {
             if (first > next)
             {
-                if (effectiveTime < nextTime) effectiveTime += PeriodMilliseconds;
+                if (effectiveTime < nextTime)
+                {
+                    effectiveTime += PeriodMilliseconds;
+                }
+
                 nextTime += PeriodMilliseconds;
             }
 

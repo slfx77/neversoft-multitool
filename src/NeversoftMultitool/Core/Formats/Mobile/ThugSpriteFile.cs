@@ -43,7 +43,10 @@ public sealed class ThugSpriteFile
         ArgumentNullException.ThrowIfNull(pal);
         ArgumentNullException.ThrowIfNull(sheetPng);
         if (anm.Length < 8 || anm.Length - 8 > short.MaxValue || Read16(anm, 0) != anm.Length - 8)
+        {
             throw new InvalidDataException("THUG ANM body length does not match the file.");
+        }
+
         var spriteStart = Read16(anm, 2);
         var tableStart = Read16(anm, 4);
         var commandStart = Read16(anm, 6);
@@ -51,18 +54,30 @@ public sealed class ThugSpriteFile
         if (spriteStart != 0 || tableStart <= spriteStart || (tableStart - spriteStart) % 7 != 0 ||
             commandStart <= tableStart || (commandStart - tableStart) % 2 != 0 ||
             commandStart >= body.Length || (body.Length - commandStart) % 4 != 0)
+        {
             throw new InvalidDataException("THUG ANM sprite, animation table or command ranges are invalid.");
+        }
+
         var spriteCount = (tableStart - spriteStart) / 7;
         var animationCount = (commandStart - tableStart) / 2;
         if (spriteCount > 128 || animationCount > 128)
+        {
             throw new InvalidDataException("THUG ANM exceeds the signed-byte sprite/animation index range.");
+        }
+
         var indices = ReadPayload(spr, "SPR");
         var colors = ReadPayload(pal, "PAL");
         if (colors.Length != 512)
+        {
             throw new InvalidDataException("THUG PAL must contain 256 ARGB4444 words.");
+        }
+
         var sheet = StandardImageFile.Parse(sheetPng);
         if (!sheet.Success || sheet.Textures.Count != 1 || sheet.Textures[0].Pixels == null)
+        {
             throw new InvalidDataException($"THUG anim1.png could not be decoded: {sheet.ErrorMessage}");
+        }
+
         var image = sheet.Textures[0];
         var sprites = new List<ThugSprite>(spriteCount);
         var packedOffset = 0;
@@ -77,20 +92,29 @@ public sealed class ThugSpriteFile
             var originY = (sbyte)body[offset + 5];
             var source = body[offset + 6];
             if (width < 0 || height < 0 || width == 0 != (height == 0))
+            {
                 throw new InvalidDataException($"THUG sprite {index} has invalid signed dimensions.");
+            }
+
             var pixels = new byte[width * height * 4];
             int? spritePackedOffset = null;
             if (source >= 128)
             {
                 spritePackedOffset = packedOffset;
                 if (width * height > indices.Length - packedOffset)
+                {
                     throw new InvalidDataException($"THUG sprite {index} exceeds the SPR payload.");
+                }
+
                 for (var pixel = 0; pixel < width * height; pixel++)
                 {
                     var paletteIndex = indices[packedOffset + pixel];
                     // Java baload is signed; this loader does not mask it before saload.
                     if (paletteIndex >= 128)
+                    {
                         throw new InvalidDataException($"THUG sprite {index} uses a negative Java palette index.");
+                    }
+
                     Expand4444(Read16(colors, paletteIndex * 2), pixels.AsSpan(pixel * 4, 4));
                 }
 
@@ -99,9 +123,13 @@ public sealed class ThugSpriteFile
             else if (source == 1)
             {
                 if (x + width > image.Width || y + height > image.Height)
+                {
                     throw new InvalidDataException($"THUG sprite {index} exceeds anim1.png.");
+                }
+
                 for (var row = 0; row < height; row++)
-                for (var column = 0; column < width; column++)
+                {
+                    for (var column = 0; column < width; column++)
                 {
                     var pixel = ((y + row) * image.Width + x + column) * 4;
                     // Screen.a(String,short,int,int) reads Nokia RGB444 and
@@ -111,20 +139,34 @@ public sealed class ThugSpriteFile
                     var color = rgb == 0x0F0F ? rgb : rgb | 0xF000;
                     Expand4444(color, pixels.AsSpan((row * width + column) * 4, 4));
                 }
+                }
             }
             else if (source != 0 || width != 0 || height != 0)
+            {
                 throw new NotSupportedException($"THUG sprite {index} uses unsupported image source {source}.");
+            }
 
             sprites.Add(
                 new ThugSprite(index, width, height, originX, originY, source, x, y, spritePackedOffset, pixels));
         }
 
         if (packedOffset != indices.Length)
+        {
             throw new InvalidDataException("THUG SPR has bytes not owned by the packed sprite records.");
+        }
+
         var offsets = new int[animationCount];
-        for (var index = 0; index < offsets.Length; index++) offsets[index] = Read16(body, tableStart + index * 2);
+        for (var index = 0; index < offsets.Length; index++)
+        {
+            offsets[index] = Read16(body, tableStart + index * 2);
+        }
+
         var result = new ThugSpriteFile(body, commandStart, sprites, offsets);
-        foreach (var offset in offsets) result.ValidateCommandOffset(offset);
+        foreach (var offset in offsets)
+        {
+            result.ValidateCommandOffset(offset);
+        }
+
         result.ValidateCommands();
         return result;
     }
@@ -139,10 +181,18 @@ public sealed class ThugSpriteFile
         byte initialFlags = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(animationIndex);
-        if (animationIndex >= AnimationOffsets.Count) throw new ArgumentOutOfRangeException(nameof(animationIndex));
-        if (maximumTicks is < 1 or > 4096) throw new ArgumentOutOfRangeException(nameof(maximumTicks));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(animationIndex, AnimationOffsets.Count);
+
+        if (maximumTicks is < 1 or > 4096)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximumTicks));
+        }
+
         if (initialSprite is < 0 || initialSprite >= Sprites.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(initialSprite));
+        }
+
         var frames = new List<ThugAnimationFrame>();
         var visited = new Dictionary<(int Pc, int Animation, byte Flags, int? Sprite), (int Frame, int X, int Y)>();
         var activeAnimation = animationIndex;
@@ -155,7 +205,10 @@ public sealed class ThugSpriteFile
         {
             var key = (pc, activeAnimation, flags, sprite);
             if (visited.TryGetValue(key, out var cycle))
+            {
                 return new ThugAnimation(animationIndex, frames, "cycle", cycle.Frame, x - cycle.X, y - cycle.Y);
+            }
+
             visited.Add(key, (frames.Count, x, y));
             var cursor = pc;
             ValidateCommandOffset(cursor);
@@ -189,13 +242,19 @@ public sealed class ThugSpriteFile
             }
 
             if (body[cursor] == 0xFD)
+            {
                 return new ThugAnimation(animationIndex, frames, "deleted", null, 0, 0);
+            }
+
             var keep = body[cursor] == 0xFC;
             if (!keep)
             {
                 if (body[cursor] >= Sprites.Count)
+                {
                     throw new NotSupportedException(
                         $"THUG animation {animationIndex} reaches unsupported control ordering at 0x{cursor:X}.");
+                }
+
                 sprite = body[cursor];
                 x += ((flags & 4) == 0 ? 1 : -1) * (sbyte)body[cursor + 1];
                 y += (sbyte)body[cursor + 2];
@@ -215,24 +274,39 @@ public sealed class ThugSpriteFile
         for (var offset = commandStart; offset < body.Length; offset += 4)
         {
             var opcode = body[offset];
-            if (opcode < Sprites.Count || opcode is 0xFB or 0xFC or 0xFD) continue;
-            if (opcode == 0xFF) ValidateCommandOffset(Read16(body, offset + 1));
+            if (opcode < Sprites.Count || opcode is 0xFB or 0xFC or 0xFD)
+            {
+                continue;
+            }
+
+            if (opcode == 0xFF)
+            {
+                ValidateCommandOffset(Read16(body, offset + 1));
+            }
             else if (opcode == 0xFE)
             {
                 var index = (int)(sbyte)body[offset + 1];
                 if (index < 0 || index >= AnimationOffsets.Count)
+                {
                     throw new InvalidDataException($"THUG animation transfer at 0x{offset:X} has an invalid target.");
+                }
+
                 ValidateCommandOffset(AnimationOffsets[index] + body[offset + 2] * 4);
             }
-            else throw new NotSupportedException($"Unknown THUG ANM opcode 0x{opcode:X2} at 0x{offset:X}.");
+            else
+            {
+                throw new NotSupportedException($"Unknown THUG ANM opcode 0x{opcode:X2} at 0x{offset:X}.");
+            }
         }
     }
 
     private void ValidateCommandOffset(int offset)
     {
         if (offset < commandStart || offset > body.Length - 4 || (offset - commandStart) % 4 != 0)
+        {
             throw new InvalidDataException(
                 $"THUG animation command offset 0x{offset:X} is outside the command region.");
+        }
     }
 
     private static byte[] ReadPayload(byte[] data, string name)
@@ -240,7 +314,10 @@ public sealed class ThugSpriteFile
         // Screen.b(InputStream) leaves the high byte signed. Negative Java
         // array lengths must not become accepted unsigned resource extents.
         if (data.Length < 2 || data.Length - 2 > short.MaxValue || Read16(data, 0) != data.Length - 2)
+        {
             throw new InvalidDataException($"THUG {name} payload length does not match the file.");
+        }
+
         return data.AsSpan(2).ToArray();
     }
 

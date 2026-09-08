@@ -26,7 +26,9 @@ internal static class ThawZoneTexTextureCache
                 ? headerChecksum
                 : (tbp << 16) | cbp;
             if (checksum == 0 || !decoded.Add(checksum))
+            {
                 continue;
+            }
 
             requests.Add(new TextureDecodeRequest(
                 tex0,
@@ -56,7 +58,9 @@ internal static class ThawZoneTexTextureCache
         foreach (var entry in headerEntries)
         {
             if (!decoded.Add(entry.Checksum))
+            {
                 continue;
+            }
 
             var tex0 = entry.Tex0;
             var tbp = (uint)(tex0 & 0x3FFF);
@@ -90,7 +94,9 @@ internal static class ThawZoneTexTextureCache
     {
         var textureCache = new Dictionary<uint, Ps2Texture>();
         if (requests.Count == 0)
+        {
             return textureCache;
+        }
 
         var requestsByTbp = new Dictionary<uint, List<int>>();
         var requestsByCbp = new Dictionary<uint, List<int>>();
@@ -101,9 +107,14 @@ internal static class ThawZoneTexTextureCache
             var request = requests[i];
             AddRequestIndex(requestsByTbp, request.Tbp, i);
             if (request.NeedsPalette)
+            {
                 AddRequestIndex(requestsByCbp, request.Cbp, i);
+            }
+
             if (request.TargetUploadIndex.HasValue)
+            {
                 AddRequestIndex(requestsByTargetUpload, (uint)request.TargetUploadIndex.Value, i);
+            }
         }
 
         var seenTbp = new HashSet<uint>();
@@ -119,29 +130,49 @@ internal static class ThawZoneTexTextureCache
             requestsByCbp.TryGetValue(upload.Dbp, out var cbpRequests);
             requestsByTargetUpload.TryGetValue((uint)uploadIndex, out var targetRequests);
             if (tbpRequests == null && cbpRequests == null && targetRequests == null)
+            {
                 continue;
+            }
 
             if (tbpRequests != null)
+            {
                 seenTbp.Add(upload.Dbp);
+            }
 
             if (cbpRequests != null)
+            {
                 seenCbp.Add(upload.Dbp);
+            }
 
             if (tbpRequests != null)
+            {
                 foreach (var requestIndex in tbpRequests)
+                {
                     TryResolveRequest(textureCache, requests[requestIndex], vram, seenTbp, seenCbp, uploadIndex);
+                }
+            }
 
             if (cbpRequests != null)
+            {
                 foreach (var requestIndex in cbpRequests)
+                {
                     TryResolveRequest(textureCache, requests[requestIndex], vram, seenTbp, seenCbp, uploadIndex);
+                }
+            }
 
             if (targetRequests != null)
+            {
                 foreach (var requestIndex in targetRequests)
+                {
                     TryResolveRequest(textureCache, requests[requestIndex], vram, seenTbp, seenCbp, uploadIndex);
+                }
+            }
         }
 
         foreach (var request in requests)
+        {
             TryResolveFallback(textureCache, request, vram);
+        }
 
         return textureCache;
     }
@@ -162,14 +193,20 @@ internal static class ThawZoneTexTextureCache
         IReadOnlySet<uint> seenTbp, IReadOnlySet<uint> seenCbp, int currentUploadIndex)
     {
         if (textureCache.ContainsKey(request.Checksum))
+        {
             return;
+        }
 
         if (!IsReadyForSnapshot(request, seenTbp, seenCbp, currentUploadIndex))
+        {
             return;
+        }
 
         var pixels = DecodeFromTex0(vram, request.Tex0);
         if (pixels == null)
+        {
             return;
+        }
 
         textureCache[request.Checksum] = new Ps2Texture(
             request.Checksum, request.Width, request.Height, request.Psm, request.Cpsm, pixels);
@@ -179,11 +216,15 @@ internal static class ThawZoneTexTextureCache
         Dictionary<uint, Ps2Texture> textureCache, TextureDecodeRequest request, Ps2GsVram vram)
     {
         if (textureCache.ContainsKey(request.Checksum))
+        {
             return;
+        }
 
         var pixels = DecodeFromTex0(vram, request.Tex0);
         if (pixels == null)
+        {
             return;
+        }
 
         textureCache[request.Checksum] = new Ps2Texture(
             request.Checksum, request.Width, request.Height, request.Psm, request.Cpsm, pixels);
@@ -193,16 +234,24 @@ internal static class ThawZoneTexTextureCache
         TextureDecodeRequest request, IReadOnlySet<uint> seenTbp, IReadOnlySet<uint> seenCbp, int currentUploadIndex)
     {
         if (request.TargetUploadIndex.HasValue && currentUploadIndex < request.TargetUploadIndex.Value)
+        {
             return false;
+        }
 
         if (!request.NeedsPalette)
+        {
             return request.TargetUploadIndex.HasValue || seenTbp.Contains(request.Tbp);
+        }
 
         if (request.TargetUploadIndex.HasValue)
+        {
             return !request.HasExactCbpUpload || seenCbp.Contains(request.Cbp);
+        }
 
         if (!request.HasExactCbpUpload || !seenCbp.Contains(request.Cbp))
+        {
             return false;
+        }
 
         return !request.HasExactTbpUpload || seenTbp.Contains(request.Tbp);
     }
@@ -212,7 +261,9 @@ internal static class ThawZoneTexTextureCache
         for (var i = 0; i < uploads.Count; i++)
         {
             if (uploads[i].SourceDataOffset == uploadOffset || uploads[i].RelativeDataOffset == uploadOffset)
+            {
                 return i;
+            }
         }
 
         for (var i = 0; i < uploads.Count; i++)
@@ -220,7 +271,9 @@ internal static class ThawZoneTexTextureCache
             var upload = uploads[i];
             if (UploadContainsOffset(upload.SourceDataOffset, upload.PixelData.Length, uploadOffset) ||
                 UploadContainsOffset(upload.RelativeDataOffset, upload.PixelData.Length, uploadOffset))
+            {
                 return i;
+            }
         }
 
         return null;
@@ -229,7 +282,9 @@ internal static class ThawZoneTexTextureCache
     private static bool UploadContainsOffset(uint uploadStart, int pixelDataLength, uint uploadOffset)
     {
         if (uploadStart == 0 || pixelDataLength <= 0)
+        {
             return false;
+        }
 
         var uploadEnd = uploadStart + (uint)pixelDataLength;
         return uploadOffset > uploadStart && uploadOffset < uploadEnd;

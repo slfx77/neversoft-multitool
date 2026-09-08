@@ -26,7 +26,9 @@ internal static class SkaCustomKeyJsonExporter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         File.WriteAllText(outputPath, Serialize(sourceFile, animation));
     }

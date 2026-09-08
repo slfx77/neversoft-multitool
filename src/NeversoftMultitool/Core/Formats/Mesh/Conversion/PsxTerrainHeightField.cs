@@ -59,7 +59,9 @@ internal sealed class PsxTerrainHeightField
         foreach (var obj in level.Objects)
         {
             if (obj.MeshIndex >= level.Meshes.Count)
+            {
                 continue;
+            }
 
             var offset = PsxMeshSemantics.GetObjectOffset(level, obj);
             var mesh = level.Meshes[obj.MeshIndex];
@@ -67,7 +69,9 @@ internal sealed class PsxTerrainHeightField
             {
                 AddLevelTriangle(floors, mesh, offset, face.Index0, face.Index2, face.Index1);
                 if (face.IsQuad)
+                {
                     AddLevelTriangle(floors, mesh, offset, face.Index1, face.Index2, face.Index3);
+                }
             }
         }
 
@@ -78,7 +82,9 @@ internal sealed class PsxTerrainHeightField
         List<FloorTriangle> floors, PsxMesh mesh, Vector3 offset, uint i0, uint i1, uint i2)
     {
         if (i0 >= mesh.Vertices.Count || i1 >= mesh.Vertices.Count || i2 >= mesh.Vertices.Count)
+        {
             return;
+        }
 
         var a = LocalVertex(mesh, i0) + offset;
         var b = LocalVertex(mesh, i1) + offset;
@@ -86,7 +92,9 @@ internal sealed class PsxTerrainHeightField
         var normal = Vector3.Cross(b - a, c - a);
         var length = normal.Length();
         if (length <= float.Epsilon)
+        {
             return;
+        }
 
         // Native +Y is DOWN, so a floor's up-normal has NEGATIVE Y. Keep ONLY
         // floor-facing surfaces (like the Build overload and the engine's
@@ -94,7 +102,9 @@ internal sealed class PsxTerrainHeightField
         // matters because TryGetRestingFloor picks the HIGHEST covering surface,
         // so an accepted ceiling/overhang above a pickup would be chosen wrongly.
         if (normal.Y / length > FloorNormalYMax)
+        {
             return;
+        }
 
         floors.Add(new FloorTriangle(a, b, c));
     }
@@ -113,11 +123,15 @@ internal sealed class PsxTerrainHeightField
             var normal = Vector3.Cross(b - a, c - a);
             var length = normal.Length();
             if (length <= float.Epsilon)
+            {
                 continue;
+            }
 
             var ny = normal.Y / length;
             if (ny > FloorNormalYMax)
+            {
                 continue; // wall or ceiling (native up-normal is negative)
+            }
 
             floors.Add(new FloorTriangle(a, b, c));
         }
@@ -141,7 +155,9 @@ internal sealed class PsxTerrainHeightField
         foreach (var floor in _floors)
         {
             if (!floor.TryHeightAt(x, z, out var y))
+            {
                 continue;
+            }
 
             var delta = MathF.Abs(y - nearNativeY);
             if (delta < bestDelta)
@@ -175,9 +191,15 @@ internal sealed class PsxTerrainHeightField
         foreach (var floor in _floors)
         {
             if (!floor.TryHeightAt(x, z, out var y))
+            {
                 continue;
+            }
+
             if (y < baseNativeY - overhang || y > baseNativeY + maxDrop)
+            {
                 continue;
+            }
+
             if (y < best)
             {
                 best = y;
@@ -186,7 +208,10 @@ internal sealed class PsxTerrainHeightField
         }
 
         if (found)
+        {
             floorY = best;
+        }
+
         return found;
     }
 
@@ -216,7 +241,9 @@ internal sealed class PsxTerrainHeightField
         {
             y = 0f;
             if (!_valid)
+            {
                 return false;
+            }
 
             var u = ((_b.Z - _c.Z) * (x - _c.X) + (_c.X - _b.X) * (z - _c.Z)) * _invDenominator;
             var v = ((_c.Z - _a.Z) * (x - _c.X) + (_a.X - _c.X) * (z - _c.Z)) * _invDenominator;
@@ -224,7 +251,9 @@ internal sealed class PsxTerrainHeightField
 
             const float edge = -1e-4f;
             if (u < edge || v < edge || w < edge)
+            {
                 return false;
+            }
 
             y = u * _a.Y + v * _b.Y + w * _c.Y;
             return true;

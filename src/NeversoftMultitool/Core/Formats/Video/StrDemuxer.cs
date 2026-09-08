@@ -49,7 +49,9 @@ public static class StrDemuxer
 
         // 2. Standard: already 2336-byte sectors
         if (data.Length >= SectorSize && data.Length % SectorSize == 0)
+        {
             return data;
+        }
 
         return null;
     }
@@ -61,12 +63,16 @@ public static class StrDemuxer
     {
         var normalized = NormalizeToSectors(data);
         if (normalized == null || normalized.Length < SectorSize)
+        {
             return false;
+        }
 
         // Reject AFS archives (DC SPEECH.STR is actually AFS)
         if (normalized.Length >= 4 && normalized[0] == 'A' && normalized[1] == 'F'
             && normalized[2] == 'S' && normalized[3] == 0)
+        {
             return false;
+        }
 
         // Check first few sectors for valid STR video markers
         var sectorCount = Math.Min(normalized.Length / SectorSize, 16);
@@ -80,7 +86,9 @@ public static class StrDemuxer
             {
                 var payloadOffset = offset + SubheaderSize;
                 if (TryReadVideoDimensions(normalized, payloadOffset, out _, out _))
+                {
                     return true;
+                }
             }
         }
 
@@ -110,11 +118,15 @@ public static class StrDemuxer
 
             // Skip audio sectors (submode bit 2)
             if ((submode & 0x04) != 0)
+            {
                 continue;
+            }
 
             var payloadOffset = offset + SubheaderSize;
             if (!TryReadVideoDimensions(data, payloadOffset, out var width, out var height))
+            {
                 continue;
+            }
 
             // Video sector header (32 bytes):
             // u16: status (always 0x0160 for Neversoft STR)
@@ -163,7 +175,9 @@ public static class StrDemuxer
             var dataStart = payloadOffset + VideoHeaderSize;
             var dataLength = sectorUserData - VideoHeaderSize;
             if (dataStart + dataLength > data.Length)
+            {
                 dataLength = data.Length - dataStart;
+            }
 
             var chunkData = new byte[dataLength];
             Buffer.BlockCopy(data, dataStart, chunkData, 0, dataLength);
@@ -185,7 +199,9 @@ public static class StrDemuxer
         // Concatenate chunks in order
         var totalSize = 0;
         foreach (var chunk in chunks.Values)
+        {
             totalSize += chunk.Length;
+        }
 
         var assembled = new byte[totalSize];
         var pos = 0;
@@ -239,11 +255,15 @@ public static class StrDemuxer
         }
 
         if (audioSectors.Count == 0)
+        {
             return [];
+        }
 
         var result = new byte[audioSectors.Count * SectorSize];
         for (var i = 0; i < audioSectors.Count; i++)
+        {
             Buffer.BlockCopy(audioSectors[i], 0, result, i * SectorSize, SectorSize);
+        }
 
         return result;
     }
@@ -266,10 +286,16 @@ public static class StrDemuxer
             var offset = s * SectorSize;
             var submode = data[offset + 2];
 
-            if ((submode & 0x04) != 0) continue; // skip audio
+            if ((submode & 0x04) != 0)
+            {
+                continue; // skip audio
+            }
 
             var payloadOffset = offset + SubheaderSize;
-            if (!TryReadVideoDimensions(data, payloadOffset, out _, out _)) continue;
+            if (!TryReadVideoDimensions(data, payloadOffset, out _, out _))
+            {
+                continue;
+            }
 
             var chunkIndex = BitConverter.ToUInt16(data, payloadOffset + 4);
             var chunkCount = BitConverter.ToUInt16(data, payloadOffset + 6);
@@ -279,7 +305,9 @@ public static class StrDemuxer
                 if (currentFrameNum >= 0
                     && hasConsistentChunkCount
                     && HasCompleteChunkSet(frameChunks, frameChunks.Count, expectedChunks))
+                {
                     frameCount++;
+                }
 
                 currentFrameNum = frameNum;
                 expectedChunks = chunkCount;
@@ -297,7 +325,9 @@ public static class StrDemuxer
         if (currentFrameNum >= 0
             && hasConsistentChunkCount
             && HasCompleteChunkSet(frameChunks, frameChunks.Count, expectedChunks))
+        {
             frameCount++;
+        }
 
         return frameCount;
     }
@@ -308,7 +338,9 @@ public static class StrDemuxer
         int expectedCount)
     {
         if (expectedCount <= 0 || actualCount != expectedCount)
+        {
             return false;
+        }
 
         // With exactly expectedCount distinct keys, requiring every key to be
         // in range proves the set is precisely 0..expectedCount-1. This keeps a
@@ -325,11 +357,19 @@ public static class StrDemuxer
         width = 0;
         height = 0;
         if (payloadOffset < 0 || payloadOffset > data.Length - VideoHeaderSize)
+        {
             return false;
+        }
+
         if (BitConverter.ToUInt16(data, payloadOffset) != 0x0160)
+        {
             return false;
+        }
+
         if (BitConverter.ToUInt16(data, payloadOffset + 2) != 0x8001)
+        {
             return false;
+        }
 
         width = BitConverter.ToUInt16(data, payloadOffset + 16);
         height = BitConverter.ToUInt16(data, payloadOffset + 18);
@@ -347,7 +387,9 @@ public static class StrDemuxer
         {
             var offset = s * SectorSize;
             if ((data[offset + 2] & 0x04) != 0)
+            {
                 return true;
+            }
         }
 
         return false;
@@ -364,7 +406,10 @@ public static class StrDemuxer
 
         data = NormalizeToSectors(data) ?? data;
         var sectorCount = data.Length / SectorSize;
-        if (sectorCount == 0) return 15.0;
+        if (sectorCount == 0)
+        {
+            return 15.0;
+        }
 
         // Find the first video frame's chunk count and count interleaved audio sectors
         var videoChunksPerFrame = 0;
@@ -381,12 +426,18 @@ public static class StrDemuxer
             {
                 // Audio sector — count only those within the first frame's region
                 if (firstFrameNum >= 0 && videoChunksPerFrame > 0)
+                {
                     audioSectorsInFirstFrame++;
+                }
+
                 continue;
             }
 
             var payloadOffset = offset + SubheaderSize;
-            if (!TryReadVideoDimensions(data, payloadOffset, out _, out _)) continue;
+            if (!TryReadVideoDimensions(data, payloadOffset, out _, out _))
+            {
+                continue;
+            }
 
             var frameNum = (int)BitConverter.ToUInt32(data, payloadOffset + 8);
             var chunkCount = BitConverter.ToUInt16(data, payloadOffset + 6);
@@ -403,7 +454,10 @@ public static class StrDemuxer
             }
         }
 
-        if (videoChunksPerFrame == 0) return 15.0;
+        if (videoChunksPerFrame == 0)
+        {
+            return 15.0;
+        }
 
         var totalSectorsPerFrame = videoChunksPerFrame + audioSectorsInFirstFrame;
         return totalSectorsPerFrame > 0 ? discSectorsPerSecond / totalSectorsPerFrame : 15.0;

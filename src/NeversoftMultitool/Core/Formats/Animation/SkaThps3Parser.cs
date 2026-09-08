@@ -20,8 +20,10 @@ internal static class SkaThps3Parser
         var rawNumQKeys = BitConverter.ToUInt32(data[12..]);
         var rawNumTKeys = BitConverter.ToUInt32(data[16..]);
         if (rawNumQKeys > int.MaxValue || rawNumTKeys > int.MaxValue)
+        {
             throw new InvalidDataException(
                 $"THPS3 SKA key counts are too large: Q={rawNumQKeys}, T={rawNumTKeys}.");
+        }
 
         var numQKeys = (int)rawNumQKeys;
         var declaredTKeys = (int)rawNumTKeys;
@@ -34,8 +36,10 @@ internal static class SkaThps3Parser
         var qEnd64 = qStart + (long)qActual * QRecordSize;
         var tStart64 = qEnd64 + QTPadding;
         if (tStart64 > data.Length)
+        {
             throw new InvalidDataException(
                 $"THPS3 SKA Q table needs {tStart64} bytes, but the file has {data.Length}.");
+        }
 
         var tStart = (int)tStart64;
         // Don't crash on short files — cap numTKeys to what actually fits.
@@ -104,7 +108,10 @@ internal static class SkaThps3Parser
     // prevents glTF interpolation from passing through stale intermediate keys.
     private static List<ThpsRawKey> DedupByTimeKeepFirst(ThpsRawKey[] keys)
     {
-        if (keys.Length <= 1) return new List<ThpsRawKey>(keys);
+        if (keys.Length <= 1)
+        {
+            return new List<ThpsRawKey>(keys);
+        }
 
         // Group by rounded timestamp; within each group pick the LOWEST RecIndex
         // (first-inserted = most "canonical" value in the authoring tool's history).
@@ -115,7 +122,9 @@ internal static class SkaThps3Parser
         {
             var bucket = (long)MathF.Round(k.Time * 60f);
             if (!byTime.TryGetValue(bucket, out var existing) || k.RecIndex < existing.RecIndex)
+            {
                 byTime[bucket] = k;
+            }
         }
 
         return byTime.Values.ToList();
@@ -125,18 +134,26 @@ internal static class SkaThps3Parser
         ThpsRawKey[] keys, int trackCount, float duration)
     {
         if (trackCount <= 0)
+        {
             return Array.Empty<ThpsRawKey[]>();
+        }
 
         var result = new List<ThpsRawKey>[trackCount];
         for (var track = 0; track < trackCount; track++)
+        {
             result[track] = new List<ThpsRawKey>();
+        }
 
         var initialCount = Math.Min(trackCount, keys.Length);
         for (var i = 0; i < initialCount; i++)
+        {
             result[i].Add(keys[i]);
+        }
 
         if (keys.Length <= trackCount)
+        {
             return result.Select(static track => track.ToArray()).ToArray();
+        }
 
         // The game omits the root/end marker from the loaded Q blob. For the
         // skater rig this is record 28: identity at animation duration.
@@ -160,7 +177,9 @@ internal static class SkaThps3Parser
 
                 var lastTime = result[track][^1].Time;
                 if (lastTime > key.Time + 0.0001f)
+                {
                     continue;
+                }
 
                 if (bestTrack < 0 || lastTime < bestTime - 0.0001f)
                 {
@@ -170,7 +189,9 @@ internal static class SkaThps3Parser
             }
 
             if (bestTrack < 0)
+            {
                 bestTrack = FindTrackWithLowestLastTime(result);
+            }
 
             result[bestTrack].Add(key);
         }
@@ -255,7 +276,10 @@ internal static class SkaThps3Parser
             // Sentinel = prev doesn't land on an earlier record in this array.
             // Valid prev: non-negative, a multiple of stride, and < (i * stride).
             var isSentinel = prev < 0 || prev >= i * stride || prev % stride != 0;
-            if (isSentinel) sentinels.Add(i);
+            if (isSentinel)
+            {
+                sentinels.Add(i);
+            }
         }
 
         return (keys, sentinels);
@@ -265,7 +289,10 @@ internal static class SkaThps3Parser
         ThpsRawKey[] keys, List<int> sentinelIndices, int stride)
     {
         var numBones = sentinelIndices.Count;
-        if (numBones == 0) return Array.Empty<ThpsRawKey[]>();
+        if (numBones == 0)
+        {
+            return Array.Empty<ThpsRawKey[]>();
+        }
 
         var boneOf = new int[keys.Length];
         var sentinelRank = 0;
@@ -291,15 +318,25 @@ internal static class SkaThps3Parser
         }
 
         var result = new List<ThpsRawKey>[numBones];
-        for (var b = 0; b < numBones; b++) result[b] = new List<ThpsRawKey>();
+        for (var b = 0; b < numBones; b++)
+        {
+            result[b] = new List<ThpsRawKey>();
+        }
+
         for (var i = 0; i < keys.Length; i++)
         {
             if (boneOf[i] >= 0 && boneOf[i] < numBones)
+            {
                 result[boneOf[i]].Add(keys[i]);
+            }
         }
 
         var arr = new ThpsRawKey[numBones][];
-        for (var b = 0; b < numBones; b++) arr[b] = result[b].ToArray();
+        for (var b = 0; b < numBones; b++)
+        {
+            arr[b] = result[b].ToArray();
+        }
+
         return arr;
     }
 

@@ -95,7 +95,9 @@ public static class GbaSkaterModel
         {
             var model = TryCloseComplex(rom, header);
             if (model != null)
+            {
                 return model;
+            }
         }
 
         return null;
@@ -136,25 +138,34 @@ public static class GbaSkaterModel
         }
 
         if (!found)
+        {
             return null;
+        }
 
         // Frame count = highest physical frame the tick remap references, plus one.
         var frameCount = 0;
         for (var i = 0; i < tickCount; i++)
+        {
             frameCount = Math.Max(frameCount,
                 BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(tickTable + i * 2, 2)) + 1);
+        }
 
         // The character table gives the pool's END: character 0's binding table is
         // the first asset after the pool. Reuse the sprite-art content scan (whose
         // base is +0x44 into the true name-first records).
         var (spriteBase, characters) = FindCharacterTableBySpriteScan(rom);
         if (characters == 0)
+        {
             return null;
+        }
+
         var trueCharTable = spriteBase - 0x44;
         var poolEnd = (int)(ReadU32(rom, trueCharTable + 0x40) - RomBase);
         var framePool = poolEnd - frameCount * frameStride;
         if (framePool < 0 || framePool + (long)frameCount * frameStride > rom.Length)
+        {
             return null;
+        }
 
         return new ModelInfo(
             header, frameStride, vertCounts, normCounts, faceCounts, faceBank,
@@ -192,7 +203,10 @@ public static class GbaSkaterModel
             var count = model.VertCounts[sub];
             var verts = new sbyte[count][];
             for (var i = 0; i < count; i++)
+            {
                 verts[i] = [(sbyte)rom[offset + i * 3], (sbyte)rom[offset + i * 3 + 1], (sbyte)rom[offset + i * 3 + 2]];
+            }
+
             result[sub] = verts;
             offset += (count + 3) / 4 * 12; // the engine's 12-byte-aligned block stride
         }
@@ -204,10 +218,13 @@ public static class GbaSkaterModel
     {
         var clips = new List<Clip>(model.ClipCount);
         for (var i = 0; i < model.ClipCount; i++)
+        {
             clips.Add(new Clip(
                 i,
                 BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(model.ClipTableOffset + i * 4, 2)),
                 BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(model.ClipTableOffset + i * 4 + 2, 2))));
+        }
+
         return clips;
     }
 
@@ -227,7 +244,10 @@ public static class GbaSkaterModel
     {
         var frames = new int[clip.TickCount];
         for (var t = 0; t < frames.Length; t++)
+        {
             frames[t] = FrameForTick(rom, model, clip.TickStart + t);
+        }
+
         return frames;
     }
 
@@ -240,15 +260,23 @@ public static class GbaSkaterModel
         ReadOnlySpan<byte> rom, ModelInfo model, int character, int outfit)
     {
         if (character < 0 || character >= model.CharacterCount || outfit is < 0 or > 7)
+        {
             return null;
+        }
+
         var record = model.CharacterTableOffset + character * CharacterRecordSize;
         var bindingPtr = ReadU32(rom, record + 0x40);
         var colourPtr = ReadU32(rom, record + 0x44);
         if (bindingPtr < RomBase || colourPtr < RomBase)
+        {
             return null;
+        }
+
         if (!GbaBiosLz77.TryDecompress(rom, (int)(colourPtr - RomBase), out var colours, out _)
             || colours.Length != 2496)
+        {
             return null;
+        }
 
         var row = (int)(bindingPtr - RomBase) + outfit * 48;
         var block = colours.AsSpan(outfit * 312, 312);
@@ -286,7 +314,10 @@ public static class GbaSkaterModel
     public static uint GetPartMask(ReadOnlySpan<byte> rom, ModelInfo model, int character)
     {
         if (character < 0 || character >= model.CharacterCount)
+        {
             return 0;
+        }
+
         return ReadU32(rom, model.CharacterTableOffset + character * CharacterRecordSize + 4);
     }
 
@@ -296,13 +327,19 @@ public static class GbaSkaterModel
         var record = model.CharacterTableOffset + character * CharacterRecordSize;
         var address = ReadU32(rom, record);
         if (address < RomBase || address >= RomBase + (uint)rom.Length)
+        {
             return null;
+        }
+
         var start = (int)(address - RomBase);
         var end = start;
         while (end < rom.Length && rom[end] != 0 && end - start < 32)
         {
             if (rom[end] < 0x20 || rom[end] > 0x7E)
+            {
                 return null;
+            }
+
             end++;
         }
 
@@ -319,10 +356,15 @@ public static class GbaSkaterModel
         {
             var stride = ReadU32(rom, offset);
             if (stride is < 64 or > 4096)
+            {
                 continue;
+            }
+
             var facePtr = ReadU32(rom, offset + 28);
             if (facePtr < RomBase || facePtr >= RomBase + (uint)rom.Length)
+            {
                 continue;
+            }
 
             var vertBytes = 0;
             var normBytes = 0;
@@ -337,9 +379,14 @@ public static class GbaSkaterModel
             }
 
             if (vertTotal < 32)
+            {
                 continue;
+            }
+
             if (4 + vertBytes + normBytes == (int)stride)
+            {
                 return offset;
+            }
         }
 
         return -1;
@@ -353,14 +400,25 @@ public static class GbaSkaterModel
         for (var offset = 0x44; offset + 8 <= rom.Length; offset += 4)
         {
             if (!IsColourPortraitPair(rom, offset))
+            {
                 continue;
+            }
+
             if (offset >= 0x44 + CharacterRecordSize && IsColourPortraitPair(rom, offset - CharacterRecordSize))
+            {
                 continue;
+            }
+
             var count = 1;
             while (IsColourPortraitPair(rom, offset + count * CharacterRecordSize))
+            {
                 count++;
+            }
+
             if (count >= 8)
+            {
                 return (offset, count);
+            }
         }
 
         return (0, 0);
@@ -369,13 +427,22 @@ public static class GbaSkaterModel
     private static bool IsColourPortraitPair(ReadOnlySpan<byte> rom, int offset)
     {
         if (offset + 8 > rom.Length)
+        {
             return false;
+        }
+
         var colour = ReadU32(rom, offset);
         var portrait = ReadU32(rom, offset + 4);
         if (colour < RomBase || colour >= RomBase + (uint)rom.Length)
+        {
             return false;
+        }
+
         if (portrait < RomBase || portrait >= RomBase + (uint)rom.Length)
+        {
             return false;
+        }
+
         return GbaBiosLz77.TryDecompress(rom, (int)(colour - RomBase), out var c, out _) && c.Length == 2496
             && GbaBiosLz77.TryDecompress(rom, (int)(portrait - RomBase), out var p, out _) && p.Length == 1024;
     }

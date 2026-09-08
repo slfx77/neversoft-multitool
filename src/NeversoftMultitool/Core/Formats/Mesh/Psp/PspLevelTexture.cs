@@ -8,7 +8,10 @@ public sealed class PspLevelTexture
         PspGeMeshTextureMip[] mipLevels)
     {
         if (mipLevels.Length is < 1 or > 4)
+        {
             throw new ArgumentException("A PSP level texture must have one to four authored levels", nameof(mipLevels));
+        }
+
         Checksum = checksum;
         PixelFormat = pixelFormat;
         MipLevels = Array.AsReadOnly((PspGeMeshTextureMip[])mipLevels.Clone());

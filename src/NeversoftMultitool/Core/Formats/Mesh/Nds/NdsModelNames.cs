@@ -40,10 +40,16 @@ public sealed class NdsModelNames(
     public string? StemFor(uint idA, uint idB)
     {
         if (!Sets.TryGetValue(idA, out var set))
+        {
             return null;
+        }
+
         var stem = NdsSetNames.ToStem(set);
         if (idA == idB)
+        {
             return stem;
+        }
+
         return pieces.TryGetValue((idA, idB), out var piece)
             ? $"{stem}__{NdsSetNames.ToStem(piece)}"
             : $"{stem}__{idB:x8}";

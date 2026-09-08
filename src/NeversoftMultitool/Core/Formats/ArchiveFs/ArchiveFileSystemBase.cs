@@ -58,11 +58,15 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
     public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry)
     {
         if (NestingDepth >= ArchiveFileSystem.MaxNestingDepth)
+        {
             return null;
+        }
 
         var ext = ArchiveTypeDetector.GetArchiveExtension(entry.Name);
         if (!ArchiveTypeDetector.CanNest(entry.Name))
+        {
             return null;
+        }
 
         byte[] data;
         try
@@ -115,7 +119,9 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
     public virtual void Dispose()
     {
         if (Interlocked.Exchange(ref _disposeState, 1) != 0)
+        {
             return;
+        }
 
         Dispose(true);
         GC.SuppressFinalize(this);
@@ -142,7 +148,10 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
     {
         var index = new Dictionary<string, ArchiveEntry>(Entries.Count, StringComparer.OrdinalIgnoreCase);
         foreach (var entry in Entries)
+        {
             index.TryAdd(NormalizePath(entry.FullName), entry);
+        }
+
         return index;
     }
 

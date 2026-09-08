@@ -55,20 +55,35 @@ public static class GbcAudioEventsCommand
         try
         {
             if (vblanks < 1 || vblanks > MaximumVBlanks)
+            {
                 throw new ArgumentOutOfRangeException(nameof(vblanks), "Explicit steps must be 1..3600");
+            }
+
             using var source = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (source.Length is not (1048576 or 2097152))
+            {
                 throw new InvalidDataException("Unsupported THPS1/2/3 GBC cartridge extent");
+            }
+
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
             if (Hash(rom) == GbcThps3AudioCatalog.SupportedSha256)
+            {
                 return GbcAudioEventsThps3Export.Execute(input, rom, music, effect, vblanks, outputDirectory, token);
+            }
+
             if ((uint)music >= GbcThps12AudioCatalog.MusicSlotCount)
+            {
                 throw new ArgumentOutOfRangeException(nameof(music), "THPS1/2 music slot must be 0..14");
+            }
+
             var catalog = GbcThps12AudioCatalog.Load(rom, token);
             if (effect.HasValue && (uint)effect.Value >= catalog.EffectSlotCount)
+            {
                 throw new ArgumentOutOfRangeException(nameof(effect),
                     $"Effect slot must be 0..{catalog.EffectSlotCount - 1}");
+            }
+
             var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-audio-events"));
             var sources = SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
             var names = new[]
@@ -81,11 +96,24 @@ public static class GbcAudioEventsCommand
             foreach (var name in names)
             {
                 var path = ArchiveExtractionPath.GetContainedPath(root, name, "GBC audio events");
-                if (!destinations.TryAdd(name, path)) throw new InvalidDataException("Duplicate GBC audio output");
-                if (Directory.Exists(path)) throw new InvalidDataException("GBC audio destination is a directory");
+                if (!destinations.TryAdd(name, path))
+                {
+                    throw new InvalidDataException("Duplicate GBC audio output");
+                }
+
+                if (Directory.Exists(path))
+                {
+                    throw new InvalidDataException("GBC audio destination is a directory");
+                }
+
                 for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+                {
                     if (File.Exists(parent))
+                    {
                         throw new InvalidDataException("GBC audio destination parent is a file");
+                    }
+                }
+
                 sources.RejectAliases(path);
             }
 
@@ -104,7 +132,11 @@ public static class GbcAudioEventsCommand
             {
                 token.ThrowIfCancellationRequested();
                 var remaining = MaximumEvents - eventCount;
-                if (remaining < 1) throw new InvalidDataException("GBC audio export exceeds 65,536 register events");
+                if (remaining < 1)
+                {
+                    throw new InvalidDataException("GBC audio export exceeds 65,536 register events");
+                }
+
                 sequencer.EnqueueVBlank();
                 var drain = sequencer.DrainPendingWork(
                     new GbcThps12AudioSequencer.ExecutionBounds(MaxPhases: 4, MaxRegisterWrites: remaining), token);
@@ -141,8 +173,11 @@ public static class GbcAudioEventsCommand
             }
 
             foreach (var item in materialized)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{eventCount}[/] untimed GBC register events over [green]{vblanks}[/] enqueue/drain steps to [green]{Markup.Escape(root)}[/]");
             return 0;
@@ -151,7 +186,10 @@ public static class GbcAudioEventsCommand
             {
                 token.ThrowIfCancellationRequested();
                 if (bytes.Length > MaximumOutputBytes - total)
+                {
                     throw new InvalidDataException("GBC audio export exceeds 32 MiB");
+                }
+
                 total += bytes.Length;
                 materialized.Add((destinations[name], bytes));
                 artifacts.Add(new Artifact(name, bytes.Length, Hash(bytes)));
@@ -187,7 +225,10 @@ public static class GbcAudioEventsCommand
             token.ThrowIfCancellationRequested();
             total += new FileInfo(path).Length;
             if (++count > 4096 || total > 128 * 1024 * 1024)
+            {
                 throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+            }
+
             yield return path;
         }
     }
@@ -287,7 +328,9 @@ public static class GbcAudioEventsCommand
         private void Require(int count)
         {
             if (Position > maximumBytes - (long)count)
+            {
                 throw new InvalidDataException("GBC audio export exceeds 32 MiB");
+            }
         }
     }
 }

@@ -29,7 +29,9 @@ internal static class AudioProcessRunner
 
         var completionGrace = shutdownTimeout ?? TimeSpan.FromSeconds(30);
         if (completionGrace <= TimeSpan.Zero || completionGrace.TotalMilliseconds > uint.MaxValue - 1d)
+        {
             throw new ArgumentOutOfRangeException(nameof(shutdownTimeout));
+        }
 
         using var ioCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
@@ -46,14 +48,19 @@ internal static class AudioProcessRunner
             cancellationToken.ThrowIfCancellationRequested();
             started = process.Start();
             if (!started)
+            {
                 throw new InvalidOperationException("Audio process could not be started.");
+            }
 
             // Keep parent exit independent of pipe EOF. In .NET 10 the event-based
             // WaitForExitAsync path may additionally join Process's async readers:
             // github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Diagnostics.Process/src/System/Diagnostics/Process.cs
             // An inherited pipe can outlive its parent; it must start, not defer, grace.
             if (process.HasExited)
+            {
                 exit.TrySetResult();
+            }
+
             errorReader = process.StandardError;
             drain = DrainStandardErrorAsync(errorReader, diagnostics, ioCancellation.Token);
             completion = Task.WhenAll(drain, exit.Task);
@@ -92,14 +99,20 @@ internal static class AudioProcessRunner
                     // the parent has exited, descendants may already be orphaned;
                     // do not find or kill unrelated processes by name or reused PID.
                     if (!process.HasExited)
+                    {
                         process.Kill(true);
+                    }
                     else
+                    {
                         exit.TrySetResult();
+                    }
+
                     await exit.Task.WaitAsync(CleanupGrace).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
                                                or TimeoutException or NotSupportedException)
                 {
+                    // The process is already gone or cannot be signalled; the caller reports the real failure.
                 }
             }
 
@@ -111,6 +124,7 @@ internal static class AudioProcessRunner
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException)
             {
+                // The reader is already torn down with the process; disposal is best effort.
             }
 
             if (drain != null)
@@ -126,7 +140,10 @@ internal static class AudioProcessRunner
             }
 
             if (completion != null)
+            {
                 ObserveLaterFault(completion);
+            }
+
             process.Exited -= exited;
         }
     }
@@ -141,7 +158,10 @@ internal static class AudioProcessRunner
         {
             var read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
             if (read == 0)
+            {
                 return;
+            }
+
             diagnostics.Append(buffer.AsSpan(0, read));
         }
     }
@@ -172,7 +192,10 @@ internal static class AudioProcessRunner
                 _head.Append(text[..prefix]);
                 text = text[prefix..];
                 if (text.IsEmpty)
+                {
                     return;
+                }
+
                 _tail ??= new char[HalfCapacity];
                 while (!text.IsEmpty)
                 {
@@ -192,7 +215,10 @@ internal static class AudioProcessRunner
                 var result = new StringBuilder(_head.ToString());
                 var omitted = _totalLength - _head.Length - _tailLength;
                 if (omitted > 0)
+                {
                     result.Append($"\n[stderr truncated; {omitted} characters omitted]\n");
+                }
+
                 if (_tail != null)
                 {
                     var start = _tailLength == HalfCapacity ? _tailPosition : 0;

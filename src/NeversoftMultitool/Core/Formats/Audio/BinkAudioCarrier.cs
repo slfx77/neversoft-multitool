@@ -26,7 +26,9 @@ internal static class BinkAudioCarrier
 
         var declaredPayloadSize = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         if ((long)declaredPayloadSize + 8 != data.Length)
+        {
             return null;
+        }
 
         var frameCount = BinaryPrimitives.ReadUInt32LittleEndian(data[8..]);
         var largestFrameSize = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
@@ -60,7 +62,9 @@ internal static class BinkAudioCarrier
 
         var frameIndexEnd = FrameIndexOffset + ((long)frameCount + 1) * sizeof(uint);
         if (frameIndexEnd >= data.Length || frameIndexEnd > int.MaxValue)
+        {
             return null;
+        }
 
         long previousOffset = -1;
         long maximumFrameSpan = 0;
@@ -72,17 +76,27 @@ internal static class BinkAudioCarrier
             var offset = rawOffset & ~1U;
 
             if (index == 0 && ((rawOffset & 1) == 0 || offset != frameIndexEnd))
+            {
                 return null;
+            }
+
             if (offset < frameIndexEnd || offset > data.Length || offset < previousOffset)
+            {
                 return null;
+            }
 
             if (previousOffset >= 0)
+            {
                 maximumFrameSpan = Math.Max(maximumFrameSpan, offset - previousOffset);
+            }
+
             previousOffset = offset;
         }
 
         if (previousOffset != data.Length || maximumFrameSpan != largestFrameSize)
+        {
             return null;
+        }
 
         return new BinkAudioCarrierInfo(
             sampleRate,

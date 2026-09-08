@@ -26,7 +26,9 @@ public static class CutsceneWeightMapJsonExporter
         var json = Serialize(sourceFile, document);
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         File.WriteAllText(outputPath, json);
     }
@@ -43,7 +45,9 @@ public static class CutsceneWeightMapJsonExporter
         }
 
         if (document.Version == 2 && document.Platform != CutsceneWeightMapPlatform.Ps2)
+        {
             throw new InvalidDataException("WGT version 2 is supported only for the PS2 layout");
+        }
 
         var platform = document.Platform switch
         {

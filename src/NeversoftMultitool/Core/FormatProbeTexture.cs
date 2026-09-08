@@ -38,7 +38,11 @@ internal static class FormatProbeTexture
 
         if (InfospaceImageBank.IsCandidateFileName(name))
         {
-            if (!BinaryProbeReader.TryReadAllBytes(filePath, out var bankData)) return HeaderReadFailure();
+            if (!BinaryProbeReader.TryReadAllBytes(filePath, out var bankData))
+            {
+                return HeaderReadFailure();
+            }
+
             var parsed = InfospaceImageBank.Parse(bankData);
             return parsed.Success
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
@@ -50,7 +54,10 @@ internal static class FormatProbeTexture
         if (StandardImageFile.IsCandidateFileName(name))
         {
             if (!BinaryProbeReader.TryReadAllBytes(filePath, out var imageData))
+            {
                 return HeaderReadFailure();
+            }
+
             var result = StandardImageFile.Parse(imageData);
             return result.Success
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported,
@@ -60,22 +67,34 @@ internal static class FormatProbeTexture
         }
 
         if (Thps4PcDatImageFile.IsCandidateFileName(name))
+        {
             return ProbeThps4PcDatImageFile(filePath);
+        }
 
         if (Thps4PcDatTextureFile.IsCandidateFileName(name))
+        {
             return ProbeThps4PcDatTextureFile(filePath);
+        }
 
         if (OrdinalFileName.HasAnySuffix(name, XboxTexSuffixes))
+        {
             return ProbeXbxTexFile(filePath);
+        }
 
         if (OrdinalFileName.HasAnySuffix(name, XboxImgSuffixes))
+        {
             return ProbeXbxImgFile(filePath);
+        }
 
         if (IsNgcTextureFileName(name))
+        {
             return ProbeNgcTexFile(filePath);
+        }
 
         if (OrdinalFileName.HasAnySuffix(name, N64TexSuffixes))
+        {
             return ProbeN64TexFile(filePath);
+        }
 
         // A DS bank carries no pixels of its own: the records name sibling container
         // entries, so a loose file cannot be decoded and the probe says why rather
@@ -89,16 +108,24 @@ internal static class FormatProbeTexture
         }
 
         if (IsNextGenTextureFileName(name))
+        {
             return ProbeNextGenTexFile(filePath);
+        }
 
         if (OrdinalFileName.HasSuffix(name, ".img.xen"))
+        {
             return ProbeXenImgFile(filePath);
+        }
 
         if (OrdinalFileName.HasSuffix(name, ".img.ps3"))
+        {
             return ProbePs3ImgFile(filePath);
+        }
 
         if (OrdinalFileName.HasAnySuffix(name, Ps2TextureSuffixes))
+        {
             return ProbePs2TexFile(filePath);
+        }
 
         var ext = Path.GetExtension(filePath);
         return ext.ToLowerInvariant() switch
@@ -143,7 +170,9 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeThps4PcDatTextureFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
+        {
             return HeaderReadFailure();
+        }
 
         var parsed = Thps4PcDatTextureFile.Parse(data);
         return parsed.Success
@@ -161,7 +190,9 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeThps4PcDatImageFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
+        {
             return HeaderReadFailure();
+        }
 
         var parsed = Thps4PcDatImageFile.Parse(data);
         if (!parsed.Success)
@@ -186,7 +217,9 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeFntFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
+        {
             return HeaderReadFailure();
+        }
 
         return FntFile.IsFnt(data)
             ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "Neversoft Bitmap Font")
@@ -199,10 +232,14 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbePsxFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadHeader(filePath, 4, out var header, out var bytesRead))
+        {
             return HeaderReadFailure();
+        }
 
         if (bytesRead < 4)
+        {
             return FileTooSmall();
+        }
 
         return PsxLibrary.IsValidMagic(header)
             ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "PSX Texture")
@@ -219,7 +256,9 @@ internal static class FormatProbeTexture
             using var stream = File.OpenRead(filePath);
             Span<byte> magic = stackalloc byte[4];
             if (!TryReadExactly(stream, magic))
+            {
                 return MalformedPvrHeader();
+            }
 
             long pvrtOffset;
             if (magic.SequenceEqual("PVRT"u8))
@@ -230,7 +269,9 @@ internal static class FormatProbeTexture
             {
                 Span<byte> sizeBytes = stackalloc byte[sizeof(uint)];
                 if (!TryReadExactly(stream, sizeBytes))
+                {
                     return MalformedPvrHeader();
+                }
 
                 var gbixDataSize = BinaryPrimitives.ReadUInt32LittleEndian(sizeBytes);
                 pvrtOffset = 8L + gbixDataSize;
@@ -242,17 +283,23 @@ internal static class FormatProbeTexture
 
             const int pvrtHeaderSize = 16;
             if (pvrtOffset < 0 || pvrtOffset > stream.Length - pvrtHeaderSize)
+            {
                 return MalformedPvrHeader();
+            }
 
             stream.Position = pvrtOffset;
             Span<byte> header = stackalloc byte[pvrtHeaderSize];
             if (!TryReadExactly(stream, header) || !header[..4].SequenceEqual("PVRT"u8))
+            {
                 return MalformedPvrHeader();
+            }
 
             var pvrtDataSize = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
             var physicallyAvailable = stream.Length - pvrtOffset - 8;
             if (pvrtDataSize < 8 || pvrtDataSize > physicallyAvailable)
+            {
                 return MalformedPvrHeader();
+            }
 
             var formatType = header[9] << 8;
             if (!PvrTextureDecoder.IsSupportedFormat(formatType))
@@ -264,7 +311,9 @@ internal static class FormatProbeTexture
             var width = BinaryPrimitives.ReadUInt16LittleEndian(header[12..]);
             var height = BinaryPrimitives.ReadUInt16LittleEndian(header[14..]);
             if (width == 0 || height < 2)
+            {
                 return UnsupportedPvr($"Invalid PVR texture dimensions {width}x{height}");
+            }
 
             var pixelCount = (long)width * height;
             if (pixelCount > Array.MaxLength / 4L)
@@ -274,11 +323,15 @@ internal static class FormatProbeTexture
             }
 
             if (!TryGetRequiredPvrPayloadSize(formatType, width, height, out var requiredPayloadSize))
+            {
                 return UnsupportedPvr($"Invalid PVR texture dimensions {width}x{height}");
+            }
 
             var declaredPayloadSize = (long)pvrtDataSize - 8;
             if (declaredPayloadSize < requiredPayloadSize)
+            {
                 return MalformedPvrHeader();
+            }
 
             return new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Supported,
@@ -392,7 +445,10 @@ internal static class FormatProbeTexture
         {
             using var stream = File.OpenRead(filePath);
             if (stream.Length is not (1048576 or 2097152))
+            {
                 return UnsupportedGbcImages();
+            }
+
             var data = new byte[(int)stream.Length];
             stream.ReadExactly(data);
             return GbcTextureCatalog.IsSupported(data)
@@ -420,7 +476,9 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeGbaRom(string filePath)
     {
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
+        {
             return HeaderReadFailure();
+        }
 
         // The Nintendo logo's first word (0x04) gates real GBA ROMs.
         if (data.Length < 0xC0 || data[0x04] != 0x24 || data[0x05] != 0xFF
@@ -446,7 +504,9 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeXenImgFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
+        {
             return HeaderReadFailure();
+        }
 
         if (!XenImgFile.TryInspect(data, out var info, out var error))
         {
@@ -479,7 +539,9 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbePs3ImgFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var descriptor))
+        {
             return HeaderReadFailure();
+        }
 
         if (!Ps3ImgFile.TryInspect(descriptor, out var info, out var error))
         {
@@ -508,7 +570,9 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeNextGenTexFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
+        {
             return HeaderReadFailure();
+        }
 
         if (!NextGenTexFile.TryProbe(data, out var isPs3, out var error))
         {
@@ -556,7 +620,9 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeN64TexFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
+        {
             return HeaderReadFailure();
+        }
 
         return N64TexFile.IsN64Texture(data)
             ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "N64 Texture")
@@ -569,10 +635,14 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbePs2TexFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadHeader(filePath, 32, out var header, out var bytesRead))
+        {
             return HeaderReadFailure();
+        }
 
         if (bytesRead < 4)
+        {
             return FileTooSmall();
+        }
 
         var version = BinaryProbeReader.ReadUInt32(header);
 
@@ -580,7 +650,9 @@ internal static class FormatProbeTexture
         {
             var formatName = version == 4 ? "PSP IMG (Project 8)" : "PSP IMG (Remix)";
             if (!BinaryProbeReader.TryReadAllBytes(filePath, out var pspData))
+            {
                 return HeaderReadFailure();
+            }
 
             var parsed = PspImgFile.Parse(pspData);
             return parsed.Success
@@ -607,17 +679,25 @@ internal static class FormatProbeTexture
         {
             var numTex = BinaryProbeReader.ReadUInt32(header, 4);
             if (numTex > 0 && numTex <= 100)
+            {
                 return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "THAW Scene TEX (v6)");
+            }
         }
 
         if (version is 2)
+        {
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "PS2 IMG (v2)");
+        }
 
         if (version is 3 or 4 or 5)
+        {
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, $"PS2 TEX (v{version})");
+        }
 
         if (version == 0x0016)
+        {
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "RenderWare TXD");
+        }
 
         if (version == 256)
         {
@@ -628,10 +708,14 @@ internal static class FormatProbeTexture
         }
 
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
+        {
             return HeaderReadFailure();
+        }
 
         if (ThawZoneTexFile.IsThawZoneTex(data))
+        {
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "THAW Zone TEX");
+        }
 
         return new FormatProbe.FormatProbeResult(
             FormatProbe.FormatSupport.Unsupported,
@@ -642,17 +726,25 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeXbxTexFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadHeader(filePath, 4, out var header, out var bytesRead))
+        {
             return HeaderReadFailure();
+        }
 
         if (bytesRead < 4)
+        {
             return FileTooSmall();
+        }
 
         var version = BinaryProbeReader.ReadUInt32(header);
         if (version == 1)
+        {
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "Xbox TEX");
+        }
 
         if (version == 0xABADD00D)
+        {
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "THAW PC TEX");
+        }
 
         if (BinaryProbeReader.TryReadAllBytes(filePath, out var data))
         {
@@ -664,7 +756,9 @@ internal static class FormatProbeTexture
 
             // THAW PS2 .stex zone textures share the extension with the PC DXT containers
             if (ThawZoneTexFile.IsThawZoneTex(data))
+            {
                 return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "THAW Zone TEX");
+            }
         }
 
         return new FormatProbe.FormatProbeResult(
@@ -676,17 +770,25 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeXbxImgFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadHeader(filePath, 8, out var header, out var bytesRead))
+        {
             return HeaderReadFailure();
+        }
 
         if (bytesRead < 4)
+        {
             return FileTooSmall();
+        }
 
         var version = BinaryProbeReader.ReadUInt32(header);
         if (version == 2)
+        {
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "Xbox IMG");
+        }
 
         if (version == 0xABADD00D)
+        {
             return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "THAW PC IMG");
+        }
 
         return new FormatProbe.FormatProbeResult(
             FormatProbe.FormatSupport.Unsupported,
@@ -697,7 +799,9 @@ internal static class FormatProbeTexture
     private static FormatProbe.FormatProbeResult ProbeNgcTexFile(string filePath)
     {
         if (!BinaryProbeReader.TryReadAllBytes(filePath, out var data))
+        {
             return HeaderReadFailure();
+        }
 
         var isBareRecord = NgcTexFile.IsBareRecord(data);
         var formatName = isBareRecord ? "NGC IMG" : "NGC TEX";

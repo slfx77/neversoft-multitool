@@ -41,10 +41,17 @@ public static class GbcTextCommand
         token.ThrowIfCancellationRequested();
         try
         {
-            if ((uint)style >= 4) throw new ArgumentOutOfRangeException(nameof(style));
+            if ((uint)style >= 4)
+            {
+                throw new ArgumentOutOfRangeException(nameof(style));
+            }
+
             using var stream = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length != GbcThps3SpriteCatalog.SupportedRomBytes)
+            {
                 throw new InvalidDataException("Unsupported THPS3 font cartridge size");
+            }
+
             var rom = new byte[(int)stream.Length];
             stream.ReadExactly(rom);
             var catalog = GbcThps3TextCatalog.Load(rom, token);
@@ -107,9 +114,16 @@ public static class GbcTextCommand
                 token.ThrowIfCancellationRequested();
                 var raw = item.Content();
                 bytes += raw.Length;
-                if (bytes > MaximumOutputBytes) throw new InvalidDataException("THPS3 font export exceeds32MiB");
+                if (bytes > MaximumOutputBytes)
+                {
+                    throw new InvalidDataException("THPS3 font export exceeds32MiB");
+                }
+
                 if (item.Kind != "manifest")
+                {
                     artifacts.Add(new Artifact(item.Relative, item.Kind, raw.Length, Hash(raw)));
+                }
+
                 prepared.Add((item.Path, raw));
             }
 
@@ -120,8 +134,11 @@ public static class GbcTextCommand
             }
 
             foreach (var item in prepared)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{rasters.Count}[/] THPS3 font/text PNGs and source records to [green]{Markup.Escape(root)}[/]");
             return 0;
@@ -131,12 +148,20 @@ public static class GbcTextCommand
                 token.ThrowIfCancellationRequested();
                 var path = ArchiveExtractionPath.GetContainedPath(root, relative, "THPS3 text");
                 if (!destinations.Add(path) || Directory.Exists(path))
+                {
                     throw new InvalidDataException("Conflicting THPS3 text output");
+                }
+
                 for (var parent = Path.GetDirectoryName(path);
                      parent is not null;
                      parent = Path.GetDirectoryName(parent))
+                {
                     if (File.Exists(parent))
+                    {
                         throw new InvalidDataException("THPS3 text output parent is a file");
+                    }
+                }
+
                 sources.RejectAliases(path);
                 planned.Add((relative, path, kind, content));
             }
@@ -169,7 +194,10 @@ public static class GbcTextCommand
         foreach (var sibling in Directory.EnumerateFiles(Path.GetDirectoryName(path)!))
         {
             token.ThrowIfCancellationRequested();
-            if (!string.Equals(sibling, path, StringComparison.OrdinalIgnoreCase)) yield return sibling;
+            if (!string.Equals(sibling, path, StringComparison.OrdinalIgnoreCase))
+            {
+                yield return sibling;
+            }
         }
     }
 

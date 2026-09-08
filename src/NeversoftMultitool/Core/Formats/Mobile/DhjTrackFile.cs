@@ -25,20 +25,39 @@ public sealed class DhjTrackFile
     public static DhjTrackFile Parse(ReadOnlySpan<byte> data, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (data.Length > MaximumBytes) throw Invalid("Track exceeds four MiB");
+        if (data.Length > MaximumBytes)
+        {
+            throw Invalid("Track exceeds four MiB");
+        }
+
         var r = new Reader(data, token);
         var grid = r.Pair();
         if (grid.X is < 1 or > 2048 || grid.Y is < 1 or > 2048 || (long)grid.X * grid.Y > 1_000_000)
+        {
             throw Invalid("Invalid grid dimensions");
+        }
+
         var startCell = r.Pair();
-        if (startCell.X >= grid.X || startCell.Y >= grid.Y) throw Invalid("Starting cell is outside the grid");
+        if (startCell.X >= grid.X || startCell.Y >= grid.Y)
+        {
+            throw Invalid("Starting cell is outside the grid");
+        }
+
         var start = r.Vector32();
         var rotation = r.Vector16();
         var textures = new string[r.Count8(2)];
-        for (var i = 0; i < textures.Length; i++) textures[i] = r.Name() + ".bmp";
+        for (var i = 0; i < textures.Length; i++)
+        {
+            textures[i] = r.Name() + ".bmp";
+        }
+
         var sky = r.Binding(textures, false);
         var models = new Binding[r.Count8(5)];
-        for (var i = 0; i < models.Length; i++) models[i] = r.Binding(textures, true);
+        for (var i = 0; i < models.Length; i++)
+        {
+            models[i] = r.Binding(textures, true);
+        }
+
         var collision = new Collision[r.Count8(7)];
         for (var i = 0; i < collision.Length; i++)
         {
@@ -54,7 +73,10 @@ public sealed class DhjTrackFile
             for (var j = 0; j < extras.Length; j++)
             {
                 extras[j] = new short[6];
-                for (var k = 0; k < 6; k++) extras[j][k] = r.I16();
+                for (var k = 0; k < 6; k++)
+                {
+                    extras[j][k] = r.I16();
+                }
             }
 
             collision[i] = new Collision(offset, flag, vertices, triangles, extras);
@@ -75,14 +97,22 @@ public sealed class DhjTrackFile
         {
             var offset = r.Position;
             var xy = r.Pair();
-            if (xy.X >= grid.X || xy.Y >= grid.Y || !occupied.Add(xy)) throw Invalid("Duplicate or out-of-grid cell");
+            if (xy.X >= grid.X || xy.Y >= grid.Y || !occupied.Add(xy))
+            {
+                throw Invalid("Duplicate or out-of-grid cell");
+            }
+
             var placed = new Placement[r.Count8(16)];
             for (var j = 0; j < placed.Length; j++)
             {
                 var entry = r.Position;
                 var index = r.U8();
                 var flags = r.U8();
-                if (index >= models.Length) throw Invalid("Placed model index is outside its table");
+                if (index >= models.Length)
+                {
+                    throw Invalid("Placed model index is outside its table");
+                }
+
                 placed[j] = new Placement(entry, index, flags, r.Translation(), r.Vector16(), null);
             }
 
@@ -92,7 +122,10 @@ public sealed class DhjTrackFile
                 var entry = r.Position;
                 var index = r.I8();
                 if (index < 0 || index >= collision.Length)
+                {
                     throw Invalid("Placed collision index is outside its table");
+                }
+
                 solids[j] = new Placement(entry, index, 0, r.Translation(), r.Vector16(), null);
             }
 
@@ -102,7 +135,11 @@ public sealed class DhjTrackFile
                 var entry = r.Position;
                 var index = r.U8();
                 var raw = r.Pair();
-                if (index >= auxiliary.Length) throw Invalid("Placed auxiliary index is outside its table");
+                if (index >= auxiliary.Length)
+                {
+                    throw Invalid("Placed auxiliary index is outside its table");
+                }
+
                 aux[j] = new Placement(entry, index, 0, r.Translation(), r.Vector16(), raw);
             }
 
@@ -117,11 +154,18 @@ public sealed class DhjTrackFile
             for (var j = 0; j < refs.Length; j++)
             {
                 refs[j] = r.Pair();
-                if (!occupied.Contains(refs[j])) throw Invalid("Path refers to an absent cell");
+                if (!occupied.Contains(refs[j]))
+                {
+                    throw Invalid("Path refers to an absent cell");
+                }
             }
 
             var points = new Vector[r.Count16(12)];
-            for (var j = 0; j < points.Length; j++) points[j] = r.Vector32();
+            for (var j = 0; j < points.Length; j++)
+            {
+                points[j] = r.Vector32();
+            }
+
             paths[i] = new PathRecord(offset, refs, points);
         }
 
@@ -135,13 +179,20 @@ public sealed class DhjTrackFile
             for (var j = 0; j < links.Length; j++)
             {
                 links[j] = r.U16();
-                if (links[j] >= nodes.Length) throw Invalid("Navigation link is outside its table");
+                if (links[j] >= nodes.Length)
+                {
+                    throw Invalid("Navigation link is outside its table");
+                }
             }
 
             nodes[i] = new NavigationNode(offset, position, raw, links);
         }
 
-        if (r.Position != data.Length) throw Invalid("Unexpected trailing track bytes");
+        if (r.Position != data.Length)
+        {
+            throw Invalid("Unexpected trailing track bytes");
+        }
+
         return new DhjTrackFile
         {
             GridSize = grid, StartCell = startCell, StartPosition = start, StartRotationRaw = rotation,
@@ -194,7 +245,10 @@ public sealed class DhjTrackFile
         private void Require(int count)
         {
             _token.ThrowIfCancellationRequested();
-            if (count < 0 || count > _data.Length - Position) throw Invalid("Truncated field");
+            if (count < 0 || count > _data.Length - Position)
+            {
+                throw Invalid("Truncated field");
+            }
         }
 
         public byte U8()
@@ -237,7 +291,10 @@ public sealed class DhjTrackFile
         public int Records(int count, int minimumBytes)
         {
             if (count < 0 || count > 100_000 || count > 1_000_000 - _records)
+            {
                 throw Invalid("Record count budget exceeded");
+            }
+
             Require(checked(count * minimumBytes));
             _records += count;
             return count;
@@ -261,7 +318,11 @@ public sealed class DhjTrackFile
         public int Count32(int minimum)
         {
             var count = U32();
-            if (count > 100_000) throw Invalid("Record count budget exceeded");
+            if (count > 100_000)
+            {
+                throw Invalid("Record count budget exceeded");
+            }
+
             return Records((int)count, minimum);
         }
 
@@ -288,7 +349,11 @@ public sealed class DhjTrackFile
         public Vector[] Vectors16(int count)
         {
             var values = new Vector[Records(count, 6)];
-            for (var i = 0; i < values.Length; i++) values[i] = Vector16();
+            for (var i = 0; i < values.Length; i++)
+            {
+                values[i] = Vector16();
+            }
+
             return values;
         }
 
@@ -299,7 +364,10 @@ public sealed class DhjTrackFile
             {
                 var v = new Vector(U16(), U16(), U16());
                 if (v.X >= vertices || v.Y >= vertices || v.Z >= vertices)
+                {
                     throw Invalid("Triangle index is outside its vertex table");
+                }
+
                 values[i] = v;
             }
 
@@ -312,14 +380,23 @@ public sealed class DhjTrackFile
             while (true)
             {
                 var value = U8();
-                if (value == 0) break;
+                if (value == 0)
+                {
+                    break;
+                }
+
                 if (Position - start > 256 || value > 127 || value < 32 || value is (byte)'\\' or (byte)':')
+                {
                     throw Invalid("Invalid resource name");
+                }
             }
 
             var name = Encoding.ASCII.GetString(_data.Slice(start, Position - start - 1));
             if (name.Length == 0 || name.Split('/').Any(part => part is "" or "." or ".."))
+            {
                 throw Invalid("Unsafe resource name");
+            }
+
             return "data/3d/" + name;
         }
 
@@ -328,7 +405,11 @@ public sealed class DhjTrackFile
             var offset = Position;
             var name = Name() + ".mbac";
             var texture = U8();
-            if (texture >= textures.Length) throw Invalid("Texture index is outside its table");
+            if (texture >= textures.Length)
+            {
+                throw Invalid("Texture index is outside its table");
+            }
+
             return new Binding(offset, name, texture, textures[texture], hasRadius ? U16() : null);
         }
     }

@@ -39,7 +39,9 @@ public static class N64BoundsFile
     public static IReadOnlyList<Record> Parse(ReadOnlySpan<byte> data)
     {
         if (!TryReadCount(data, out var count) || !HasOrderedExtents(data, count))
+        {
             return [];
+        }
 
         var records = new Record[count];
         for (var i = 0; i < count; i++)
@@ -66,14 +68,18 @@ public static class N64BoundsFile
     public static float MaxRadius(ReadOnlySpan<byte> data)
     {
         if (!TryReadCount(data, out var count) || !HasOrderedExtents(data, count))
+        {
             return 0f;
+        }
 
         var largest = 0u;
         for (var i = 0; i < count; i++)
         {
             var radius = BinaryPrimitives.ReadUInt32BigEndian(data[(HeaderSize + i * RecordSize + 4)..]);
             if (radius > largest)
+            {
                 largest = radius;
+            }
         }
 
         return largest / FixedPointScale;
@@ -83,11 +89,15 @@ public static class N64BoundsFile
     {
         count = 0;
         if (data.Length < HeaderSize + RecordSize)
+        {
             return false;
+        }
 
         var declared = BinaryPrimitives.ReadUInt32BigEndian(data);
         if (declared == 0 || declared > (data.Length - HeaderSize) / RecordSize)
+        {
             return false;
+        }
 
         count = (int)declared;
         return true;
@@ -105,7 +115,9 @@ public static class N64BoundsFile
             var minZ = BinaryPrimitives.ReadInt16BigEndian(data[(offset + 8)..]);
             var maxZ = BinaryPrimitives.ReadInt16BigEndian(data[(offset + 10)..]);
             if (minX > maxX || minY > maxY || minZ > maxZ)
+            {
                 return false;
+            }
         }
 
         return true;

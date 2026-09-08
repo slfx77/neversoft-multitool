@@ -54,21 +54,30 @@ public static class GbaCollisionSurface
     public static Grid? TryLoad(ReadOnlySpan<byte> rom, int trueRecordOffset)
     {
         if (trueRecordOffset < 0 || trueRecordOffset + RecordTableField + 4 > rom.Length)
+        {
             return null;
+        }
 
         int width = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(trueRecordOffset + DimsField, 2));
         int height = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(trueRecordOffset + DimsField + 2, 2));
         var cellIndexPtr = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(trueRecordOffset + CellIndexField, 4));
         var recordTablePtr = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(trueRecordOffset + RecordTableField, 4));
         if (width is <= 0 or > 256 || height is <= 0 or > 256)
+        {
             return null;
+        }
+
         if (!IsRomPointer(rom, cellIndexPtr) || !IsRomPointer(rom, recordTablePtr))
+        {
             return null;
+        }
 
         var cellIndexOffset = (int)(cellIndexPtr - RomBase);
         var recordTableOffset = (int)(recordTablePtr - RomBase);
         if (cellIndexOffset + width * height * 2 > rom.Length)
+        {
             return null;
+        }
 
         var cells = new int[width * height];
         var maxRecord = 0;
@@ -79,11 +88,15 @@ public static class GbaCollisionSurface
         }
 
         if (recordTableOffset + (maxRecord + 1) * RecordBytes > rom.Length)
+        {
             return null;
+        }
 
         var records = new byte[maxRecord + 1][];
         for (var i = 0; i <= maxRecord; i++)
+        {
             records[i] = rom.Slice(recordTableOffset + i * RecordBytes, RecordBytes).ToArray();
+        }
 
         return new Grid(width, height, cells, records);
     }
@@ -135,7 +148,10 @@ public static class GbaCollisionSurface
     public static uint MaterialSlot(ReadOnlySpan<byte> rom, int material, int slot)
     {
         if (material < 0 || material >= MaterialCount || slot is < 0 or > 4)
+        {
             throw new InvalidDataException($"collision material {material} slot {slot} is out of range");
+        }
+
         var offset = (int)(MaterialVtable - RomBase) + material * MaterialStride + slot * 4;
         return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
     }
@@ -144,7 +160,10 @@ public static class GbaCollisionSurface
     private static uint ReadAccessor(ReadOnlySpan<byte> rom, int material)
     {
         if (material >= MaterialCount)
+        {
             throw new InvalidDataException($"collision material {material} is out of range");
+        }
+
         return MaterialSlot(rom, material, 0) & ~1u;
     }
 
@@ -194,7 +213,9 @@ public static class GbaCollisionSurface
             var recordIndex = _cellRecordIndex[y * Width + x];
             var key = (recordIndex, samples);
             if (_cache.TryGetValue(key, out var cached))
+            {
                 return cached;
+            }
 
             var record = _records[recordIndex];
             var accessor = ReadAccessor(rom, record[2]);
@@ -249,8 +270,13 @@ public static class GbaCollisionSurface
         {
             var s = SampleCell(rom, x, y, 3);
             for (var i = 1; i < s.Length; i++)
+            {
                 if (s[i] != s[0])
+                {
                     return true;
+                }
+            }
+
             return false;
         }
     }

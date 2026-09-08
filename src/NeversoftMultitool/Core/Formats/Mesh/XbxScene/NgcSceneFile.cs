@@ -67,7 +67,9 @@ public static class NgcSceneFile
     public static XbxScene Parse(byte[] data)
     {
         if (!IsNgcScene(data))
+        {
             throw new InvalidDataException("Not a THAW GameCube scene file (missing 0xAAFFEEFF sentinel)");
+        }
 
         var span = data.AsSpan();
 
@@ -141,7 +143,9 @@ public static class NgcSceneFile
             RequireRange(poolEnd, offset, 8, $"NGC scene VC-wibble {i} header");
             var frames = BinaryPrimitives.ReadInt32BigEndian(span[offset..]);
             if (frames < 0)
+            {
                 throw new InvalidDataException($"NGC scene VC-wibble {i} has negative frame count {frames}");
+            }
 
             var wibbleBytes = 8L + (long)frames * 8;
             RequireRange(poolEnd, offset, wibbleBytes, $"NGC scene VC-wibble {i}");
@@ -207,7 +211,9 @@ public static class NgcSceneFile
                 "NGC scene object headers");
             offset = (int)declaredPoolEnd;
             for (var obj = 0; obj < numObjects; obj++)
+            {
                 offset = ReadObject(span, offset, obj, pools, sectors, objectPositionPools);
+            }
         }
         else
         {
@@ -339,9 +345,13 @@ public static class NgcSceneFile
             var checksum = BinaryPrimitives.ReadUInt32BigEndian(span[(offset + 12)..]);
             var meshSphere = ReadVector4(span, offset + 16);
             if (m == 0)
+            {
                 sectorChecksum = checksum;
+            }
             else if (checksum != sectorChecksum)
+            {
                 renderChecksumIsUniform = false;
+            }
 
             var dlStart = offset + DlHeaderSize;
             RequireRange(span.Length, dlStart, dlSizeRaw,
@@ -354,7 +364,9 @@ public static class NgcSceneFile
                     materialChecksum, flags, meshSphere,
                     $"NGC scene object {objectIndex} mesh {m} display list");
                 if (mesh != null)
+                {
                     meshes.Add(mesh);
+                }
             }
 
             offset = dlStart + dlSize;
@@ -363,14 +375,28 @@ public static class NgcSceneFile
         var sectorFlags = 0;
         foreach (var vertices in meshes.Select(static mesh => mesh.Vertices))
         {
-            if (vertices.Length == 0) continue;
-            if (vertices[0].HasNormal) sectorFlags |= 0x04;
-            if (vertices[0].HasColor) sectorFlags |= 0x02;
+            if (vertices.Length == 0)
+            {
+                continue;
+            }
+
+            if (vertices[0].HasNormal)
+            {
+                sectorFlags |= 0x04;
+            }
+
+            if (vertices[0].HasColor)
+            {
+                sectorFlags |= 0x02;
+            }
+
             sectorFlags |= 0x01;
         }
 
         if (skinVerts.Length > 0)
+        {
             sectorFlags |= 0x10;
+        }
 
         sectors.Add(new XbxSector
         {
@@ -514,7 +540,9 @@ public static class NgcSceneFile
         foreach (var value in span)
         {
             if (value != 0)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -537,11 +565,16 @@ public static class NgcSceneFile
     {
         var matrixBytes = 0;
         if ((vcdLo & 1) != 0)
+        {
             matrixBytes++;
+        }
+
         for (var t = 0; t < 8; t++)
         {
             if (((vcdLo >> (1 + t)) & 1) != 0)
+            {
                 matrixBytes++;
+            }
         }
 
         var extraTexModes = new AttrMode[7];
@@ -605,8 +638,15 @@ public static class NgcSceneFile
                     RequireRange(end, offset, 6, $"{context} CP command");
                     var reg = span[offset + 1];
                     var value = BinaryPrimitives.ReadUInt32BigEndian(span[(offset + 2)..]);
-                    if (reg == 0x50) vcdLo = value;
-                    else if (reg == 0x60) vcdHi = value;
+                    if (reg == 0x50)
+                    {
+                        vcdLo = value;
+                    }
+                    else if (reg == 0x60)
+                    {
+                        vcdHi = value;
+                    }
+
                     offset += 6;
                     continue;
                 case 0x10: // XF register load: header packs (count-1) << 16 | address
@@ -625,7 +665,9 @@ public static class NgcSceneFile
 
             var drawOp = op & 0xF8;
             if (drawOp is not (0x80 or 0x90 or 0x98 or 0xA0))
+            {
                 throw new InvalidDataException($"Unknown GX display list opcode 0x{op:X2} at 0x{offset:X}");
+            }
 
             RequireRange(end, offset, 3, $"{context} draw header");
             var descriptor = DecodeVcd(vcdLo, vcdHi, offset);
@@ -690,7 +732,9 @@ public static class NgcSceneFile
         }
 
         if (faces.Count < 3)
+        {
             return null;
+        }
 
         return new XbxMesh
         {
@@ -731,12 +775,17 @@ public static class NgcSceneFile
         if (mode == AttrMode.None)
         {
             if (required)
+            {
                 throw new InvalidDataException($"{context} omits its required {attribute} attribute");
+            }
+
             return;
         }
 
         if (allowUnboundPool && count == 0)
+        {
             return;
+        }
 
         if ((uint)index >= (uint)count)
         {
@@ -817,21 +866,31 @@ public static class NgcSceneFile
         {
             case 0x90: // triangles
                 for (var i = 0; i + 2 < indices.Length; i += 3)
+                {
                     AddTriangle(faces, indices[i], indices[i + 1], indices[i + 2]);
+                }
+
                 break;
             case 0x98: // triangle strip
                 for (var i = 2; i < indices.Length; i++)
                 {
                     if (i % 2 == 0)
+                    {
                         AddTriangle(faces, indices[i - 2], indices[i - 1], indices[i]);
+                    }
                     else
+                    {
                         AddTriangle(faces, indices[i - 1], indices[i - 2], indices[i]);
+                    }
                 }
 
                 break;
             case 0xA0: // triangle fan
                 for (var i = 2; i < indices.Length; i++)
+                {
                     AddTriangle(faces, indices[0], indices[i - 1], indices[i]);
+                }
+
                 break;
             case 0x80: // quads
                 for (var i = 0; i + 3 < indices.Length; i += 4)
@@ -847,7 +906,10 @@ public static class NgcSceneFile
     private static void AddTriangle(List<ushort> faces, ushort a, ushort b, ushort c)
     {
         if (a == b || b == c || a == c)
+        {
             return;
+        }
+
         faces.Add(a);
         faces.Add(b);
         faces.Add(c);
@@ -861,12 +923,16 @@ public static class NgcSceneFile
     private static XbxLink[] ReadHierarchy(ReadOnlySpan<byte> span, int offset)
     {
         if (offset + 4 > span.Length)
+        {
             return [];
+        }
 
         var count = (int)BinaryPrimitives.ReadUInt32BigEndian(span[offset..]);
         offset += 4;
         if (count <= 0 || count > 4096 || offset + count * 80 > span.Length)
+        {
             return [];
+        }
 
         var links = new XbxLink[count];
         for (var i = 0; i < count; i++)

@@ -7,7 +7,9 @@ internal sealed partial class GsGifInterpreter
     private void InvalidateTextureCacheForFramebufferWrite(GsFramebufferTarget target)
     {
         if (textureCache.Count == 0)
+        {
             return;
+        }
         // PCSX2 SW renderer invalidates cached textures whose source pages overlap
         // the just-written framebuffer pages (GSRendererSW.cpp:667). PS2 GS addresses
         // memory in 256-byte blocks (TBP/FBP units); 32 blocks per 8KB page. A texture
@@ -60,7 +62,10 @@ internal sealed partial class GsGifInterpreter
                 var clutByteSize = clutEntries * clutBpp / 8u;
                 var clutBlockCount = (clutByteSize + 255u) / 256u;
                 if (clutBlockCount == 0)
+                {
                     clutBlockCount = 1;
+                }
+
                 if (target.Fbp >= cbp && target.Fbp < cbp + clutBlockCount)
                 {
                     toRemove ??= [];
@@ -72,7 +77,9 @@ internal sealed partial class GsGifInterpreter
         if (toRemove != null)
         {
             foreach (var key in toRemove)
+            {
                 textureCache.Remove(key);
+            }
         }
     }
 
@@ -88,12 +95,16 @@ internal sealed partial class GsGifInterpreter
         uint extraFbmsk = 0)
     {
         if (target.Fbw == 0 || !IsFramebufferPsmSupported(target.Psm))
+        {
             return new GsSample(r, g, b, a);
+        }
 
         // FBA (Frame Buffer Alpha Adjustment) ORs the alpha output with PS2-nominal
         // 0x80 (128) — i.e., forces the high bit set, not forces alpha to 255.
         if ((context.Fba & 1) != 0)
+        {
             a |= 0x80;
+        }
 
         // PS2 GS dithering: when DTHE=1 and the FB is PSMCT16/16S, add DIMX[y%4][x%4]
         // to each colour channel before 5-bit quantization. Eliminates visible banding
@@ -214,22 +225,39 @@ internal sealed partial class GsGifInterpreter
     {
         _ = screenIndex;
         if (TryReadFramebufferPixel(target, x, y, out var framebufferPixel))
+        {
             return framebufferPixel;
+        }
+
         if (renderTargetCache.TryReadScreenSpacePixel(target.Fbp, target.Fbw, target.Psm, x, y, out var rgba))
+        {
             return new GsSample(rgba.R, rgba.G, rgba.B, rgba.A);
+        }
+
         return new GsSample(0, 0, 0, 255);
     }
 
     private bool ShouldProbe(int x, int y, GsFramebufferTarget target)
     {
         if (options.PixelProbe == null)
+        {
             return false;
+        }
+
         if (options.ProbeX.HasValue && options.ProbeX.Value != x)
+        {
             return false;
+        }
+
         if (options.ProbeY.HasValue && options.ProbeY.Value != y)
+        {
             return false;
+        }
+
         if (options.ProbeFbp.HasValue && options.ProbeFbp.Value != target.Fbp)
+        {
             return false;
+        }
         // Require at least one filter to avoid emitting probe events for every pixel.
         return options.ProbeX.HasValue || options.ProbeY.HasValue || options.ProbeFbp.HasValue;
     }
@@ -255,7 +283,10 @@ internal sealed partial class GsGifInterpreter
         GsSample written)
     {
         if (options.PixelProbe == null)
+        {
             return;
+        }
+
         var info = new GsPixelProbeInfo(
             x,
             y,
@@ -453,11 +484,18 @@ internal sealed partial class GsGifInterpreter
         var zbp = (uint)(context.Zbuf & 0x1FFu) << 5;
         uint zi;
         if (z <= 0f)
+        {
             zi = 0;
+        }
         else if (z >= uint.MaxValue)
+        {
             zi = uint.MaxValue;
+        }
         else
+        {
             zi = (uint)z;
+        }
+
         var r = (byte)(zi & 0xFFu);
         var g = (byte)((zi >> 8) & 0xFFu);
         var b = (byte)((zi >> 16) & 0xFFu);
@@ -465,16 +503,22 @@ internal sealed partial class GsGifInterpreter
         vram.WritePixel(zbp, fbw, zpsm, x, y, r, g, b, a);
         renderAudit.DepthVramWrites++;
         if (zpsm == Ps2GsVram.PSMZ16)
+        {
             renderAudit.DepthVramWritesPsm16++;
+        }
         else if (zpsm == Ps2GsVram.PSMZ16S)
+        {
             renderAudit.DepthVramWritesPsm16S++;
+        }
     }
 
     private static bool PassesDepth(float z, int idx, GsContext context, float[] depth)
     {
         var zte = ((context.Test >> 16) & 1) != 0;
         if (!zte)
+        {
             return true;
+        }
 
         var ztst = (int)((context.Test >> 17) & 0x3);
         return ztst switch
@@ -496,7 +540,9 @@ internal sealed partial class GsGifInterpreter
     {
         var ate = (context.Test & 1) != 0;
         if (!ate)
+        {
             return GsAlphaTestResult.Pass;
+        }
 
         var atst = (int)((context.Test >> 1) & 0x7);
         var aref = (int)((context.Test >> 4) & 0xFF);
@@ -514,11 +560,15 @@ internal sealed partial class GsGifInterpreter
         };
 
         if (passes)
+        {
             return GsAlphaTestResult.Pass;
+        }
 
         var alphaFail = (int)((context.Test >> 12) & 0x3);
         if (alphaFail == 3 && ((context.Frame >> 24) & 0xF) != 0)
+        {
             alphaFail = 1;
+        }
 
         return alphaFail switch
         {
@@ -553,7 +603,9 @@ internal sealed partial class GsGifInterpreter
     private (int X0, int Y0, int X1, int Y1) DecodeScissor(GsContext context)
     {
         if (context.Scissor == 0)
+        {
             return (0, 0, options.Width - 1, options.Height - 1);
+        }
 
         var x0 = (int)(context.Scissor & 0x7FF);
         var x1 = (int)((context.Scissor >> 16) & 0x7FF);
@@ -582,11 +634,15 @@ internal sealed partial class GsGifInterpreter
         float w2)
     {
         if (state.Fst)
+        {
             return aValue * w0 + bValue * w1 + cValue * w2;
+        }
 
         var q = aQ * w0 + bQ * w1 + cQ * w2;
         if (MathF.Abs(q) < 0.000001f)
+        {
             return aValue * w0 + bValue * w1 + cValue * w2;
+        }
 
         return (aValue * w0 + bValue * w1 + cValue * w2) / q;
     }
@@ -594,7 +650,9 @@ internal sealed partial class GsGifInterpreter
     private float PointTextureCoordinate(float value, float q)
     {
         if (state.Fst || MathF.Abs(q) < 0.000001f)
+        {
             return value;
+        }
 
         return value / q;
     }
@@ -602,7 +660,9 @@ internal sealed partial class GsGifInterpreter
     private static GsSample Sample(GsContext context, GsTexture? texture, float u, float v)
     {
         if (texture == null)
+        {
             return new GsSample(255, 255, 255, 255);
+        }
 
         var wms = (int)(context.Clamp & 0x3);
         var wmt = (int)((context.Clamp >> 2) & 0x3);
@@ -671,19 +731,26 @@ internal sealed partial class GsGifInterpreter
     private static int WrapInt(int texel, int size, int mode, int regionMinOrMask, int regionMaxOrFix)
     {
         if (mode == 1)
+        {
             return Math.Clamp(texel, 0, size - 1);
+        }
 
         if (mode == 2)
         {
             var min = Math.Clamp(regionMinOrMask, 0, size - 1);
             var max = Math.Clamp(regionMaxOrFix, 0, size - 1);
             if (max < min)
+            {
                 (min, max) = (max, min);
+            }
+
             return Math.Clamp(texel, min, max);
         }
 
         if (mode == 3)
+        {
             return Math.Clamp((texel & regionMinOrMask) | regionMaxOrFix, 0, size - 1);
+        }
 
         var s = size > 0 ? size : 1;
         return (texel % s + s) % s;
@@ -692,7 +759,9 @@ internal sealed partial class GsGifInterpreter
     private static int Wrap(float value, int size, int mode, int regionMinOrMask, int regionMaxOrFix)
     {
         if (mode == 1)
+        {
             return Math.Clamp((int)MathF.Floor(value * size), 0, size - 1);
+        }
 
         if (mode == 2)
         {
@@ -700,7 +769,10 @@ internal sealed partial class GsGifInterpreter
             var min = Math.Clamp(regionMinOrMask, 0, size - 1);
             var max = Math.Clamp(regionMaxOrFix, 0, size - 1);
             if (max < min)
+            {
                 (min, max) = (max, min);
+            }
+
             return Math.Clamp(texel, min, max);
         }
 

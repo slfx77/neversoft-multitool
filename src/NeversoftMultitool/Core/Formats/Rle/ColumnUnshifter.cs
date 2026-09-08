@@ -13,20 +13,27 @@ internal static class ColumnUnshifter
     public static List<List<RgbColor>> Unshift(List<List<RgbColor>> canvas)
     {
         if (canvas.Count == 0 || canvas[0].Count < 2)
+        {
             return canvas;
+        }
 
         // Check for blue marker pixel at the end of the first row
         var firstRow = canvas[0];
         var lastPixel = firstRow[^1];
 
         if (lastPixel != BlueMarker1 && lastPixel != BlueMarker2)
+        {
             return canvas;
+        }
 
         // Move final two columns to start of each row.
         // RLE encodes these columns at the end of the rows.
         foreach (var row in canvas)
         {
-            if (row.Count < 2) continue;
+            if (row.Count < 2)
+            {
+                continue;
+            }
 
             var last = row[^1];
             row.RemoveAt(row.Count - 1);

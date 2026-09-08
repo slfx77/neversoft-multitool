@@ -24,12 +24,23 @@ public static class TrickAnimationNames
         var owners = new Dictionary<int, HashSet<string>>();
         foreach (var trick in tricks.Tricks)
         {
-            if (string.IsNullOrWhiteSpace(trick.Name)) continue;
+            if (string.IsNullOrWhiteSpace(trick.Name))
+            {
+                continue;
+            }
+
             foreach (var slot in trick.AnimationIds)
             {
-                if (slot < 0) continue;
+                if (slot < 0)
+                {
+                    continue;
+                }
+
                 if (!owners.TryGetValue(slot, out var set))
+                {
                     owners[slot] = set = new HashSet<string>(StringComparer.Ordinal);
+                }
+
                 set.Add(trick.Name);
             }
         }
@@ -37,7 +48,11 @@ public static class TrickAnimationNames
         var named = new Dictionary<int, string>();
         foreach (var (slot, set) in owners)
         {
-            if (set.Count != 1) continue;
+            if (set.Count != 1)
+            {
+                continue;
+            }
+
             named[slot] = Clean(set.First());
         }
 
@@ -55,7 +70,11 @@ public static class TrickAnimationNames
         TricksFile tricks, int bankSlotCount)
     {
         var names = Build(tricks);
-        if (names.Count == 0) return names;
+        if (names.Count == 0)
+        {
+            return names;
+        }
+
         return names.Keys.Any(slot => slot >= bankSlotCount)
             ? new Dictionary<int, string>()
             : names;
@@ -95,7 +114,10 @@ public static class TrickAnimationNames
     {
         var trimmed = name.Trim();
         if (trimmed.Length > 2 && trimmed[0] == '{' && trimmed[^1] == '}')
+        {
             trimmed = trimmed[1..^1].Trim();
+        }
+
         return trimmed;
     }
 }

@@ -111,7 +111,7 @@ public sealed class ThawSceneAnimationFileTests
     public void CancellationAndUnknownMember_DoNotBecomeSuccessfulViews()
     {
         Assert.Throws<OperationCanceledException>(() =>
-            ThawSceneAnimationFile.Parse([], [0], new CancellationToken(true)));
+            ThawSceneAnimationFile.Parse([], [0], token: new CancellationToken(true)));
         var file = ThawSceneAnimationFile.Parse(Fixture(), [0]);
         Assert.Throws<OperationCanceledException>(() => file.Sample(0, 0, new CancellationToken(true)));
         Assert.Throws<OperationCanceledException>(() => file.Render(0, 0, new CancellationToken(true)));

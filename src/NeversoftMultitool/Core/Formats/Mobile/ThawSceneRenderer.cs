@@ -6,9 +6,17 @@ public static class ThawSceneRenderer
     public static ThawSceneView Render(ThawGraphBundleFile bundle, int memberIndex, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(bundle);
-        if (memberIndex is not (25 or 27 or 29)) throw new ArgumentOutOfRangeException(nameof(memberIndex));
+        if (memberIndex is not (25 or 27 or 29))
+        {
+            throw new ArgumentOutOfRangeException(nameof(memberIndex));
+        }
+
         var graph = bundle.Graphs[memberIndex];
-        if (graph.Roots.Count == 0 || graph.Roots[0] is not { } root) throw Invalid("Authored level root is absent");
+        if (graph.Roots.Count == 0 || graph.Roots[0] is not { } root)
+        {
+            throw Invalid("Authored level root is absent");
+        }
+
         return Render(bundle.Graphs, new ThawGraphNodeBinding(graph.RootMemberIndices[0] ?? memberIndex, root), null,
             ThawRenderLimits.Default, token);
     }
@@ -17,7 +25,7 @@ public static class ThawSceneRenderer
         ThawSceneRectangle? viewport = null, ThawRenderLimits? limits = null, CancellationToken token = default,
         IReadOnlyDictionary<ThawGraphNodeBinding, int>? frameOverrides = null)
     {
-        return new State(graphs, root, viewport, limits ?? ThawRenderLimits.Default, token, frameOverrides).Render();
+        return new State(graphs, root, viewport, limits ?? ThawRenderLimits.Default, frameOverrides, token).Render();
     }
 
     private static InvalidDataException Invalid(string message)
@@ -48,8 +56,8 @@ public static class ThawSceneRenderer
         private int _tx, _ty, _operations;
 
         public State(IReadOnlyList<ThawGraphFile> graphs, ThawGraphNodeBinding root, ThawSceneRectangle? viewport,
-            ThawRenderLimits limits, CancellationToken token,
-            IReadOnlyDictionary<ThawGraphNodeBinding, int>? frameOverrides)
+            ThawRenderLimits limits,
+            IReadOnlyDictionary<ThawGraphNodeBinding, int>? frameOverrides, CancellationToken token = default)
         {
             limits.Validate();
             token.ThrowIfCancellationRequested();
@@ -58,13 +66,20 @@ public static class ThawSceneRenderer
             _limits = limits;
             _token = token;
             _frameOverrides = frameOverrides;
-            if (_graph.Node(root).Type != 4) throw Invalid("Root must be the authored type-4 container");
+            if (_graph.Node(root).Type != 4)
+            {
+                throw Invalid("Root must be the authored type-4 container");
+            }
+
             _viewport = viewport ?? Rectangle(root);
             if (_viewport.X is < short.MinValue or > short.MaxValue ||
                 _viewport.Y is < short.MinValue or > short.MaxValue ||
                 _viewport.Width is <= 0 or > short.MaxValue || _viewport.Height is <= 0 or > short.MaxValue ||
                 (long)_viewport.Width * _viewport.Height > limits.CanvasPixels)
+            {
                 throw Invalid("Viewport exceeds the bounded native short coordinate space");
+            }
+
             _pixels = new byte[checked(_viewport.Width * _viewport.Height * 4)];
             _tx = Short(-_viewport.X);
             _ty = Short(-_viewport.Y);
@@ -91,14 +106,20 @@ public static class ThawSceneRenderer
         private void Tick()
         {
             _token.ThrowIfCancellationRequested();
-            if (++_operations > _limits.Operations) throw Invalid("Draw/placement operations exceed the budget");
+            if (++_operations > _limits.Operations)
+            {
+                throw Invalid("Draw/placement operations exceed the budget");
+            }
         }
 
         private void Draw(ThawGraphNodeBinding binding, ThawGraphNodeBinding? parent, int? childIndex)
         {
             Tick();
             if (!_active.Add(binding) || _active.Count > 128)
+            {
                 throw Invalid("Container traversal is cyclic or too deep");
+            }
+
             var node = _graph.Node(binding);
             var rectangle = Rectangle(binding);
             var visible = (Value(binding, "m.bHFlags") & 1) != 0;
@@ -115,15 +136,23 @@ public static class ThawSceneRenderer
                         {
                             _graph.Image(source);
                             if (Value(binding, "h.q") != 0 || Value(binding, "h.bJ") != 0)
+                            {
                                 Repeat(binding, source, rectangle);
+                            }
                             else
+                            {
                                 Blit(binding, source, rectangle.X, rectangle.Y, 0, 0, rectangle.Width,
                                     rectangle.Height);
+                            }
                         }
 
                         break;
                     case 14:
-                        if (_graph.Reference(binding, "h.aU") is { } bank) Sprite(binding, bank, rectangle);
+                        if (_graph.Reference(binding, "h.aU") is { } bank)
+                        {
+                            Sprite(binding, bank, rectangle);
+                        }
+
                         break;
                     default:
                         throw new NotSupportedException(
@@ -157,7 +186,11 @@ public static class ThawSceneRenderer
             if (_clip.Width > 0 && _clip.Height > 0)
             {
                 var count = Value(binding, "h.childCount");
-                if (count < 0 || count > _limits.Operations) throw Invalid("Container child count exceeds the budget");
+                if (count < 0 || count > _limits.Operations)
+                {
+                    throw Invalid("Container child count exceeds the budget");
+                }
+
                 for (var index = 0; index < count; index++)
                 {
                     var child = _graph.Reference(binding, $"h.children[{index}]") ??
@@ -166,8 +199,11 @@ public static class ThawSceneRenderer
                     // authored level trees are unique. Reject reuse explicitly
                     // until mutation/attachment simulation is implemented.
                     if (!_attached.Add(child))
+                    {
                         throw new NotSupportedException(
                             "THAW authored preview does not simulate repeated-child reparenting.");
+                    }
+
                     Draw(child, binding, index);
                 }
             }
@@ -180,7 +216,10 @@ public static class ThawSceneRenderer
         private void Sprite(ThawGraphNodeBinding binding, ThawGraphNodeBinding bank, ThawSceneRectangle rectangle)
         {
             if (_graph.Node(bank).Type != 10)
+            {
                 throw new NotSupportedException("THAW authored frame binding requires a verified type-10 sprite bank.");
+            }
+
             var table = _graph.Reference(bank, "s.m") ?? throw Invalid("Sprite frame table is absent");
             var tableNode = _graph.Node(table);
             var values = tableNode.IntegerValues;
@@ -188,11 +227,17 @@ public static class ThawSceneRenderer
                 ? sampledFrame
                 : Value(binding, "h.d");
             if (tableNode.Type != 11 || values == null || values.Length < 8 || values.Length % 8 != 0)
+            {
                 throw Invalid("Authored sprite frame is outside its eight-short table");
+            }
             // The type-14 loader calls i.a(int,h), which applies Java's signed
             // remainder by bank count before the frame getter/draw executes.
             frame %= values.Length / 8;
-            if (frame < 0) throw Invalid("Authored sprite frame has a negative native remainder");
+            if (frame < 0)
+            {
+                throw Invalid("Authored sprite frame has a negative native remainder");
+            }
+
             var offset = frame * 8;
             var source = _graph.Reference(bank, "s.b") ?? throw Invalid("Sprite bank image is absent");
             Blit(binding, source, Short(rectangle.X + values[offset + 4]), Short(rectangle.Y + values[offset + 5]),
@@ -208,7 +253,11 @@ public static class ThawSceneRenderer
             var top = Math.Max(y, _clip.Y);
             var width = Short(Math.Min(x + rectangle.Width, _clip.Right) - left);
             var height = Short(Math.Min(y + rectangle.Height, _clip.Bottom) - top);
-            if (width <= 0 || height <= 0) return;
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
             var fullVertical = y == top && Short(y + rectangle.Height - 1) == Short(top + height - 1);
             var inclusiveRight = Short(left + width - 1);
             var skip = left > x ? (left - x) / image.Width : 0;
@@ -259,7 +308,11 @@ public static class ThawSceneRenderer
                 height = Short(Math.Min(y + height, _clip.Bottom) - top);
             }
 
-            if (width <= 0 || height <= 0) return;
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
             sourceX += left - x;
             sourceY += top - y;
             _draws.Add(new ThawSceneDraw(binding, "image", new ThawSceneRectangle(left, top, width, height), source,
@@ -277,12 +330,18 @@ public static class ThawSceneRenderer
                     var offset = ((sourceY + dy - top) * image.Width + sourceX + dx - left) * 4;
                     var destination = (dy * _viewport.Width + dx) * 4;
                     var alpha = image.Pixels![offset + 3];
-                    if (alpha == 0) continue;
+                    if (alpha == 0)
+                    {
+                        continue;
+                    }
                     // The audited indexed images use binary transparency.
                     // Intermediate handset alpha behavior is not guessed.
                     if (alpha != 255)
+                    {
                         throw new NotSupportedException(
                             "THAW authored preview currently requires binary PNG transparency.");
+                    }
+
                     image.Pixels.AsSpan(offset, 4).CopyTo(_pixels.AsSpan(destination, 4));
                 }
             }
@@ -296,10 +355,17 @@ public static class ThawSceneRenderer
             var top = Math.Max(y, _clip.Y);
             var width = Short(Math.Min(x + rectangle.Width, _clip.Right) - left);
             var height = Short(Math.Min(y + rectangle.Height, _clip.Bottom) - top);
-            if (width <= 0 || height <= 0) return;
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
             var color = new[] { Value(binding, "u.b"), Value(binding, "u.a"), Value(binding, "u.c") };
             if (color.Any(value => value is < 0 or > 255))
+            {
                 throw Invalid("RGB rectangle color is outside the native byte range");
+            }
+
             _draws.Add(new ThawSceneDraw(binding, "fill", new ThawSceneRectangle(left, top, width, height), null, null,
                 color));
             var right = Math.Min(_viewport.Width, left + width);
@@ -323,10 +389,16 @@ public static class ThawSceneRenderer
 
         private void RasterBudget(int width, int height)
         {
-            if (width <= 0 || height <= 0) return;
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
             _rasterPixels += (long)width * height;
             if (_rasterPixels > _limits.RasterPixels)
+            {
                 throw Invalid("Composited pixels exceed the aggregate rendering budget");
+            }
         }
     }
 }

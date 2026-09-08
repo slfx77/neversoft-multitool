@@ -30,10 +30,15 @@ internal static class XbxGeometryWriter
         string? textureNamePrefix = null)
     {
         if (!float.IsFinite(coordinateScale) || coordinateScale <= 0f)
+        {
             throw new ArgumentOutOfRangeException(nameof(coordinateScale), coordinateScale,
                 "Coordinate scale must be a finite positive number.");
+        }
+
         if (materialStartIndex < 0 || materialStartIndex > document.Materials.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(materialStartIndex));
+        }
 
         var prefix = namePrefix ?? string.Empty;
 
@@ -66,14 +71,18 @@ internal static class XbxGeometryWriter
             foreach (var xbxMesh in sector.Meshes)
             {
                 if (xbxMesh.Vertices.Length < 3 || xbxMesh.FaceIndices.Length < 3)
+                {
                     continue;
+                }
 
                 if (!materialMap.TryGetValue(xbxMesh.MaterialChecksum, out var materialIndex))
+                {
                     materialIndex = ModelDocumentGeometryAdapter.AddMaterial(document, new RenderMaterial
                     {
                         Name = ModelDocumentGeometryAdapter.ResolveQbName(xbxMesh.MaterialChecksum,
                             $"mat_{xbxMesh.MaterialChecksum:X8}")
                     });
+                }
 
                 var mesh = new ModelMesh { Name = $"{prefix}sector_{sector.Checksum:X8}" };
                 var vertices = new List<ModelVertex>();
@@ -96,7 +105,10 @@ internal static class XbxGeometryWriter
                 var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
                     mesh, "triangles", materialIndex, vertices, indices, skin);
                 if (primitive != null && primitiveMetadata != null)
+                {
                     primitive.NativeMetadata.Add(primitiveMetadata);
+                }
+
                 Matrix4x4? placement = hierarchyTransforms.TryGetValue(sector.BoneIndex, out var resolvedPlacement)
                     ? resolvedPlacement
                     : null;
@@ -122,7 +134,9 @@ internal static class XbxGeometryWriter
         float coordinateScale = 1f)
     {
         if (!scene.ApplyHierarchyTransforms || scene.Links.Length == 0)
+        {
             return EmptyHierarchyTransforms.Instance;
+        }
 
         var worldByLink = new Matrix4x4[scene.Links.Length];
         var worldByBone = new Dictionary<int, Matrix4x4>(scene.Links.Length);
@@ -231,7 +245,9 @@ internal static class XbxGeometryWriter
         // the test. Do not let an image histogram or Xbox pass defaults turn
         // these authored opaque draws into MASK/BLEND materials.
         if (state.AlphaBlendEnable == 1 && state.Blend == 0x32)
+        {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
+        }
         else if (state.AlphaBlendEnable == 0 && state.AlphaTestEnable == 1
                                              && PspGeMaterialRenderMetadata.IsPortableAlphaTest(state.AlphaTest))
         {
@@ -270,9 +286,13 @@ internal static class XbxGeometryWriter
         // Standalone writer callers need the same metadata as MeshModelParser.
         var metadataIndex = renderMaterial.NativeMetadata.FindIndex(static item => item is PspGeMaterialRenderMetadata);
         if (metadataIndex < 0)
+        {
             renderMaterial.NativeMetadata.Add(metadata);
+        }
         else
+        {
             renderMaterial.NativeMetadata[metadataIndex] = metadata;
+        }
     }
 
     /// <summary>
@@ -289,15 +309,21 @@ internal static class XbxGeometryWriter
         string? textureNamePrefix)
     {
         if (textureProvider == null || material.Passes.Length == 0)
+        {
             return (OpaqueAlphaMode, false);
+        }
 
         var pass = material.Passes[0];
         if (pass.TextureChecksum == 0)
+        {
             return (OpaqueAlphaMode, false);
+        }
 
         var pngBytes = textureProvider(pass.TextureChecksum);
         if (pngBytes == null)
+        {
             return (OpaqueAlphaMode, false);
+        }
 
         var textureAlphaMode = Ps2GeomDestinationAlphaSynthesis.ClassifyTextureAlphaMode(pngBytes);
 
@@ -308,7 +334,9 @@ internal static class XbxGeometryWriter
         var finalPng = pngBytes;
         var composited = 0;
         if (material.Passes.Length > 1 && material.ThawXenV3 == null)
+        {
             (finalPng, composited) = XbxPassCompositor.CompositeOverlays(material, finalPng, textureProvider);
+        }
 
         var bakeApplied = material.ThawXenV3 == null
                           && XbxPassCompositor.IsFramebufferBakeMode(pass.BlendMode);
@@ -351,7 +379,9 @@ internal static class XbxGeometryWriter
         for (var i = 0; i < renderMaterial.NativeMetadata.Count; i++)
         {
             if (renderMaterial.NativeMetadata[i] is XbxMaterialRenderMetadata xbxMeta)
+            {
                 renderMaterial.NativeMetadata[i] = xbxMeta with { BakedRecipe = recipe };
+            }
         }
     }
 
@@ -409,7 +439,9 @@ internal static class XbxGeometryWriter
                 var i1 = mesh.FaceIndices[i + 1];
                 var i2 = mesh.FaceIndices[i + 2];
                 if (i0 < mesh.Vertices.Length && i1 < mesh.Vertices.Length && i2 < mesh.Vertices.Length)
+                {
                     yield return (i0, i1, i2);
+                }
             }
 
             yield break;
@@ -439,7 +471,9 @@ internal static class XbxGeometryWriter
     {
         if (skeleton == null || skeleton.Bones.Length == 0 ||
             BitConverter.SingleToInt32Bits(coordinateScale) != BitConverter.SingleToInt32Bits(1f))
+        {
             return false;
+        }
 
         if (scene.NativeSkinProfile is XbxNativeSkinProfile.LaterXen
             or XbxNativeSkinProfile.LaterPs3
@@ -455,7 +489,9 @@ internal static class XbxGeometryWriter
                          .SelectMany(static mesh => mesh.Vertices))
             {
                 if (!HasValidInfluences(vertex, skeleton.Bones.Length))
+                {
                     return false;
+                }
             }
         }
 
@@ -463,7 +499,9 @@ internal static class XbxGeometryWriter
         foreach (var sector in scene.Sectors)
         {
             if (!sector.IsSkinned)
+            {
                 continue;
+            }
 
             foreach (var mesh in sector.Meshes)
             {
@@ -476,7 +514,9 @@ internal static class XbxGeometryWriter
                     // no emitted corners, so its packed influence records are
                     // outside the output preflight.
                     if (ModelDocumentGeometryAdapter.IsDegenerate(v0.Position, v1.Position, v2.Position))
+                    {
                         continue;
+                    }
 
                     if (!HasValidInfluences(v0, skeleton.Bones.Length) ||
                         !HasValidInfluences(v1, skeleton.Bones.Length) ||
@@ -498,7 +538,9 @@ internal static class XbxGeometryWriter
         // The sector flag says this record is skinned. An all-zero packed Xbox
         // record intentionally leaves HasSkinData false and binds rigidly to root.
         if (!vertex.HasSkinData)
+        {
             return true;
+        }
 
         Span<int> joints = stackalloc int[]
         {
@@ -516,13 +558,18 @@ internal static class XbxGeometryWriter
         {
             var weight = weights[i];
             if (!float.IsFinite(weight) || weight < 0f)
+            {
                 return false;
+            }
+
             totalWeight += weight;
             if (weight > 0f)
             {
                 positiveCount++;
                 if (positiveCount > 4 || joints[i] < 0 || joints[i] >= jointCount)
+                {
                     return false;
+                }
             }
         }
 
@@ -532,7 +579,9 @@ internal static class XbxGeometryWriter
     private static ModelBoneInfluences MakeXbxSkinInfluence(XbxVertex vertex)
     {
         if (!vertex.HasSkinData)
+        {
             return ModelBoneInfluences.Single(0);
+        }
 
         Span<float> sourceWeights = stackalloc float[]
         {
@@ -553,7 +602,10 @@ internal static class XbxGeometryWriter
         for (var i = 0; i < sourceWeights.Length; i++)
         {
             if (sourceWeights[i] <= 0f)
+            {
                 continue;
+            }
+
             if (compactIndex == weights.Length)
             {
                 throw new InvalidDataException(
@@ -567,7 +619,9 @@ internal static class XbxGeometryWriter
         }
 
         for (var i = 0; i < compactIndex; i++)
+        {
             weights[i] = (float)(weights[i] / totalWeight);
+        }
 
         return new ModelBoneInfluences(
             joints[0], joints[1], joints[2], joints[3],

@@ -11,21 +11,34 @@ internal static class N64SoundToolsInputResolver
         if (classification == "N64 ROM")
         {
             if (!string.IsNullOrWhiteSpace(wavePath))
+            {
                 throw new InvalidDataException(
                     "--wave is not accepted for a ROM input; the unique carved PTR/WBK pair is used");
+            }
 
             var rom = File.ReadAllBytes(input);
             if (!N64AssetCarver.TryCarve(rom, out var assets))
+            {
                 throw new InvalidDataException("the ROM has no supported Edge of Reality master asset directory");
+            }
+
             return SelectCarvedPair(assets);
         }
 
         if (classification is not null)
+        {
             throw new InvalidDataException(classification);
+        }
+
         if (string.IsNullOrWhiteSpace(wavePath))
+        {
             throw new InvalidDataException("a standalone PTR input requires an explicit --wave WBK path");
+        }
+
         if (!File.Exists(wavePath))
+        {
             throw new FileNotFoundException("paired WBK file not found", wavePath);
+        }
 
         return new N64SoundToolsInputSources(
             File.ReadAllBytes(input),

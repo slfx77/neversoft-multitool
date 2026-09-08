@@ -127,28 +127,51 @@ internal sealed class ScriptDecompilerDetailPresenter
         _view.DetailIndexText.Text = $"Node #{node.Index}  |  Offset 0x{node.Offset:X}";
 
         var props = new List<(string Label, string Value)>();
-        if (node.Name != null) props.Add(("Name", node.Name));
-        if (node.Checksum.HasValue) props.Add(("Checksum", $"0x{node.Checksum.Value:X8}"));
+        if (node.Name != null)
+        {
+            props.Add(("Name", node.Name));
+        }
+
+        if (node.Checksum.HasValue)
+        {
+            props.Add(("Checksum", $"0x{node.Checksum.Value:X8}"));
+        }
+
         if (node.SubType.HasValue)
+        {
             props.Add(("Sub-Type",
                 node.SubTypeName != null ? $"{node.SubTypeName} ({node.SubType.Value})" : $"#{node.SubType.Value}"));
+        }
+
         if (node.PickupType.HasValue)
+        {
             props.Add(("Pickup",
                 node.PickupTypeName != null
                     ? $"{node.PickupTypeName} ({node.PickupType.Value})"
                     : $"#{node.PickupType.Value}"));
+        }
+
         if (node.CameraMode.HasValue)
+        {
             props.Add(("Camera Mode",
                 node.CameraModeName != null
                     ? $"{node.CameraModeName} ({node.CameraMode.Value})"
                     : $"#{node.CameraMode.Value}"));
+        }
+
         if (node.CameraRadius.HasValue)
+        {
             props.Add(("Camera Radius", node.CameraRadius.Value.ToString()));
+        }
+
         if (node.TerrainType.HasValue)
+        {
             props.Add(("Terrain",
                 node.TerrainTypeName != null
                     ? $"{node.TerrainTypeName} ({node.TerrainType.Value})"
                     : $"#{node.TerrainType.Value}"));
+        }
+
         if (node.LightParams != null)
         {
             var light = node.LightParams;
@@ -340,7 +363,9 @@ internal sealed class ScriptDecompilerDetailPresenter
         for (var i = 0; i < hex.Length; i += 32)
         {
             if (i > 0)
+            {
                 builder.AppendLine();
+            }
 
             builder.Append(hex.AsSpan(i, Math.Min(32, hex.Length - i)));
         }

@@ -79,7 +79,9 @@ public static class AudioDurationProbe
     {
         var seq = SeqFile.Parse(data);
         if (seq == null || seq.Events.Count == 0)
+        {
             return null;
+        }
 
         var secondsPerTick = seq.InitialTempoMicroseconds / 1_000_000.0 / seq.Resolution;
         long lastTick = 0;
@@ -89,7 +91,9 @@ public static class AudioDurationProbe
             seconds += (seqEvent.Tick - lastTick) * secondsPerTick;
             lastTick = seqEvent.Tick;
             if (seqEvent.Type == SeqEventType.Tempo && seqEvent.Value > 0)
+            {
                 secondsPerTick = seqEvent.Value / 1_000_000.0 / seq.Resolution;
+            }
         }
 
         return seconds;
@@ -99,10 +103,14 @@ public static class AudioDurationProbe
     {
         var channels = XaExtractor.EnumerateChannels(data);
         if (channels.Count > 0)
+        {
             return channels.Max(static channel => channel.DurationSeconds);
+        }
 
         if (data.Length < XaSoundGroupSize || data.Length % XaSoundGroupSize != 0)
+        {
             return null;
+        }
 
         var frames = (long)(data.Length / XaSoundGroupSize) * XaRawFramesPerGroup;
         return frames / (double)XaRawSampleRate;

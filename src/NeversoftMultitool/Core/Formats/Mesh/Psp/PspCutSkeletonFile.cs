@@ -18,11 +18,15 @@ internal static class PspCutSkeletonFile
         if (data.Length < 12
             || BinaryPrimitives.ReadInt32LittleEndian(data) != 2
             || BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4)) != 0)
+        {
             return false;
+        }
 
         var count = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(8));
         if (count is <= 0 or > 256 || data.Length != 12 + 44 * count)
+        {
             return false;
+        }
 
         var names = new uint[count];
         var nameIndices = new Dictionary<uint, int>(count);
@@ -30,7 +34,9 @@ internal static class PspCutSkeletonFile
         {
             names[i] = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(12 + 4 * i));
             if (names[i] == 0 || !nameIndices.TryAdd(names[i], i))
+            {
                 return false;
+            }
         }
 
         var bones = new Ps2Bone[count];
@@ -45,7 +51,9 @@ internal static class PspCutSkeletonFile
             if (i == 0
                     ? parentName != 0
                     : !nameIndices.TryGetValue(parentName, out parentIndex) || parentIndex >= i)
+            {
                 return false;
+            }
 
             var pose = data.AsSpan(12 + 12 * count + 32 * i, 32);
             var rotation = Quaternion.Conjugate(new Quaternion(
@@ -57,7 +65,9 @@ internal static class PspCutSkeletonFile
                                             || !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W)
                                             || !float.IsFinite(translation.X) || !float.IsFinite(translation.Y)
                                             || !float.IsFinite(translation.Z))
+            {
                 return false;
+            }
 
             var neutral = Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation);
             if (parentIndex >= 0)
@@ -76,7 +86,9 @@ internal static class PspCutSkeletonFile
             if (!IsFinite(neutral) || !IsFinite(inverseBind)
                                    || !Matrix4x4.Invert(inverseBind, out var checkedInverse) ||
                                    !IsFinite(checkedInverse))
+            {
                 return false;
+            }
 
             bones[i] = new Ps2Bone
             {

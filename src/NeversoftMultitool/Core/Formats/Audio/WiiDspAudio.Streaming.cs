@@ -53,17 +53,27 @@ public static partial class WiiDspAudio
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(input);
         if (ReferenceEquals(destination, input))
+        {
             throw new ArgumentException("DSP input and WAV destination must be different streams.");
+        }
+
         if (!input.CanRead || !destination.CanWrite)
+        {
             throw new ArgumentException("DSP input must be readable and WAV destination must be writable.");
+        }
 
         var sourceLength = input.CanSeek ? input.Length - input.Position : (long?)null;
         Span<byte> rawHeader = stackalloc byte[HeaderSize];
         ReadExactlyCancellable(input, rawHeader, cancellationToken);
         if (!TryReadStreamHeader(rawHeader, sourceLength, out var header))
+        {
             throw new InvalidDataException(InvalidStreamMessage);
+        }
+
         if (header.SampleCount > (uint.MaxValue - 36L) / sizeof(short))
+        {
             throw new InvalidDataException("DSP PCM exceeds the WAV RIFF size limit.");
+        }
 
         WavWriter.WritePcm16Header(destination, header.SampleRate, 1, header.SampleCount);
         cancellationToken.ThrowIfCancellationRequested();
@@ -100,7 +110,9 @@ public static partial class WiiDspAudio
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(source);
         if (source.FileSystemPath is { } path)
+        {
             return ConvertToWav(path, outputStem, outputDirectory, cancellationToken);
+        }
 
         try
         {
@@ -135,7 +147,10 @@ public static partial class WiiDspAudio
             cancellationToken.ThrowIfCancellationRequested();
             var sourceStart = input.Position;
             if (ProbeStream(input, cancellationToken) == null)
+            {
                 return new AudioConvertResult { Skipped = true, ErrorMessage = InvalidStreamMessage };
+            }
+
             input.Position = sourceStart;
 
             if (string.IsNullOrWhiteSpace(outputStem) || outputStem is "." or ".."
@@ -143,14 +158,18 @@ public static partial class WiiDspAudio
                                                           '/', '\\', ':', '"', '<', '>', '|', '*', '?'
                                                       ]) >= 0
                                                       || outputStem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            {
                 return new AudioConvertResult { ErrorMessage = "Output stem must be a plain file-name stem." };
+            }
 
             var outputPath = Path.GetFullPath(Path.Combine(outputDirectory, outputStem + ".wav"));
             RejectInputCopy(outputPath, sourceBytes, cancellationToken);
             TransactionalOutputFile.WriteTransactionally(outputPath, protectedPaths, stagedPath =>
             {
                 using (var output = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
                     WriteWave(output, input, cancellationToken);
+                }
                 // The transaction pins the resolved parent before invoking us. Recheck
                 // that actual publication entry, not a possibly retargeted directory link.
                 var pinnedOutputPath = Path.Combine(Path.GetDirectoryName(stagedPath)!, Path.GetFileName(outputPath));
@@ -176,7 +195,10 @@ public static partial class WiiDspAudio
             Span<byte> rawHeader = stackalloc byte[HeaderSize];
             ReadExactlyCancellable(input, rawHeader, cancellationToken);
             if (!TryReadStreamHeader(rawHeader, sourceLength, out var header))
+            {
                 return null;
+            }
+
             ProcessFrames(input, null, rawHeader, header, cancellationToken);
             return ToProbe(header);
         }
@@ -195,8 +217,11 @@ public static partial class WiiDspAudio
         Span<short> frameSamples = stackalloc short[SamplesPerFrame];
         Span<short> coefficients = stackalloc short[16];
         for (var index = 0; index < coefficients.Length; index++)
+        {
             coefficients[index] =
                 BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(CoefficientOffset + index * 2, 2));
+        }
+
         var history1 = (int)BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(InitialHistory1Offset, 2));
         var history2 = (int)BinaryPrimitives.ReadInt16BigEndian(rawHeader.Slice(InitialHistory2Offset, 2));
         var remainingFrames = (header.SampleCount + 13L) / SamplesPerFrame;
@@ -212,8 +237,11 @@ public static partial class WiiDspAudio
             {
                 var frame = encoded.Slice(index * FrameSize, FrameSize);
                 if (frame[0] >> 4 > 7 || (firstFrame && frame[0] != rawHeader[InitialPredictorScaleOffset + 1]))
+                {
                     throw new InvalidDataException(
                         "DSP frame predictor/scale is invalid or disagrees with the initial header.");
+                }
+
                 firstFrame = false;
                 var count = Math.Min(remainingSamples, SamplesPerFrame);
                 if (destination != null)
@@ -231,7 +259,10 @@ public static partial class WiiDspAudio
 
             cancellationToken.ThrowIfCancellationRequested();
             if (destination != null)
+            {
                 destination.Write(pcm[..pcmBytes]);
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             remainingFrames -= frameCount;
         }
@@ -240,7 +271,9 @@ public static partial class WiiDspAudio
         var trailing = input.Read(encoded[..1]);
         cancellationToken.ThrowIfCancellationRequested();
         if (trailing != 0)
+        {
             throw new InvalidDataException("DSP stream has bytes after its declared payload.");
+        }
     }
 
     private static void DecodeFrame(ReadOnlySpan<byte> frame, ReadOnlySpan<short> coefficients,
@@ -248,7 +281,10 @@ public static partial class WiiDspAudio
     {
         var predictor = frame[0] >> 4;
         if (predictor > 7)
+        {
             throw new InvalidDataException($"DSP frame has invalid predictor {predictor}");
+        }
+
         var scale = 1 << (frame[0] & 0x0F);
         var coefficient1 = coefficients[predictor * 2];
         var coefficient2 = coefficients[predictor * 2 + 1];
@@ -256,7 +292,11 @@ public static partial class WiiDspAudio
         {
             var packed = frame[1 + index / 2];
             var nibble = (index & 1) == 0 ? packed >> 4 : packed & 0x0F;
-            if (nibble >= 8) nibble -= 16;
+            if (nibble >= 8)
+            {
+                nibble -= 16;
+            }
+
             var reconstructed = ((((long)nibble * scale) << 11) + 1024
                                                                 + (long)coefficient1 * history1 +
                                                                 (long)coefficient2 * history2) >> 11;
@@ -274,7 +314,11 @@ public static partial class WiiDspAudio
             cancellationToken.ThrowIfCancellationRequested();
             var count = input.Read(buffer);
             cancellationToken.ThrowIfCancellationRequested();
-            if (count == 0) throw new EndOfStreamException(InvalidStreamMessage);
+            if (count == 0)
+            {
+                throw new EndOfStreamException(InvalidStreamMessage);
+            }
+
             buffer = buffer[count..];
         }
     }
@@ -282,17 +326,29 @@ public static partial class WiiDspAudio
     private static void RejectInputCopy(string outputPath, byte[]? source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (source == null || !File.Exists(outputPath)) return;
+        if (source == null || !File.Exists(outputPath))
+        {
+            return;
+        }
+
         using var existing = new FileStream(outputPath, FileMode.Open, FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
-        if (existing.Length != source.LongLength) return;
+        if (existing.Length != source.LongLength)
+        {
+            return;
+        }
+
         Span<byte> buffer = stackalloc byte[16 * 1024];
         var offset = 0;
         while (offset < source.Length)
         {
             var count = Math.Min(buffer.Length, source.Length - offset);
             ReadExactlyCancellable(existing, buffer[..count], cancellationToken);
-            if (!buffer[..count].SequenceEqual(source.AsSpan(offset, count))) return;
+            if (!buffer[..count].SequenceEqual(source.AsSpan(offset, count)))
+            {
+                return;
+            }
+
             offset += count;
         }
 

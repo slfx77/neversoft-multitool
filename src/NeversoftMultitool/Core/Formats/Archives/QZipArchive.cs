@@ -30,7 +30,11 @@ public static class QZipArchive
     public static bool IsZip(string filePath)
     {
         using var stream = File.OpenRead(filePath);
-        if (stream.Length < LocalHeaderSize) return false;
+        if (stream.Length < LocalHeaderSize)
+        {
+            return false;
+        }
+
         Span<byte> magic = stackalloc byte[4];
         stream.ReadExactly(magic);
         return BitConverter.ToUInt32(magic) == LocalHeaderSig;
@@ -61,7 +65,9 @@ public static class QZipArchive
         {
             var sig = reader.ReadUInt32();
             if (sig != LocalHeaderSig)
+            {
                 break; // central directory (or EOCD) reached
+            }
 
             _ = reader.ReadUInt16(); // version needed
             var flags = reader.ReadUInt16();
@@ -75,10 +81,15 @@ public static class QZipArchive
             var extraLength = reader.ReadUInt16();
 
             if ((flags & FlagDataDescriptor) != 0)
+            {
                 throw new InvalidDataException(
                     "Zip entry uses a data descriptor (sizes unknown at the local header) — unsupported");
+            }
+
             if (method is not MethodStore and not MethodDeflate)
+            {
                 throw new InvalidDataException($"Unsupported zip compression method {method} (only STORE/DEFLATE)");
+            }
 
             var variableHeaderSize = (long)nameLength + extraLength;
             if (variableHeaderSize > stream.Length - stream.Position)
@@ -93,7 +104,9 @@ public static class QZipArchive
 
             var dataOffset = stream.Position;
             if (dataOffset + compressedSize > stream.Length)
+            {
                 throw new InvalidDataException($"Zip entry '{name}' data runs past end of file");
+            }
 
             var directory = "";
             var fileName = name;
@@ -123,7 +136,9 @@ public static class QZipArchive
         }
 
         if (entries.Count == 0)
+        {
             throw new InvalidDataException("No zip local file headers found");
+        }
 
         return entries;
     }
@@ -170,7 +185,9 @@ public static class QZipArchive
             var exportPath = exportPaths[i];
             var exportDir = Path.GetDirectoryName(exportPath);
             if (!string.IsNullOrEmpty(exportDir))
+            {
                 Directory.CreateDirectory(exportDir);
+            }
 
             File.WriteAllBytes(exportPath, outputData);
 

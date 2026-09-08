@@ -28,17 +28,26 @@ public sealed class ZodiacSoundBank
     public static ZodiacSoundBank Parse(ReadOnlySpan<byte> source)
     {
         if (source.Length is < 4 or > 16 * 1024 * 1024)
+        {
             throw new InvalidDataException("Invalid Zodiac sound bank size.");
+        }
+
         var data = source[0] == 0x70 ? ZodiacLvc.Decompress(source) : source.ToArray();
         if (data.Length < SlotCount * 4 || BinaryPrimitives.ReadUInt32LittleEndian(data) != SlotCount * 4)
+        {
             throw new InvalidDataException("Invalid Zodiac sound slot table.");
+        }
+
         var offsets = new int[SlotCount];
         for (var i = 0; i < offsets.Length; i++)
         {
             var value = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(i * 4));
             if (value < SlotCount * 4 || value >= data.Length || value % 4 != 0
                 || (i > 0 && value < offsets[i - 1]))
+            {
                 throw new InvalidDataException("Invalid Zodiac sound offset order or bounds.");
+            }
+
             offsets[i] = (int)value;
         }
 
@@ -49,14 +58,23 @@ public sealed class ZodiacSoundBank
             var offset = offsets[i];
             var end = ends[Array.IndexOf(ends, offset) + 1];
             if (end - offset < 14 || !KvagAudio.HasMagic(data.AsSpan(offset)))
+            {
                 throw new InvalidDataException($"Invalid KVAG header in Zodiac sound slot {i}.");
+            }
+
             var declared = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset + 4));
             if (declared <= 14 || declared > end - offset)
+            {
                 throw new InvalidDataException($"Invalid KVAG range in Zodiac sound slot {i}.");
+            }
+
             var rate = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 8));
             var stereo = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 12));
             if (rate is < 1 or > 384000 || stereo > 1)
+            {
                 throw new InvalidDataException($"Invalid KVAG fields in Zodiac sound slot {i}.");
+            }
+
             entries[i] = new Entry(i, offset, (int)declared, rate, stereo + 1);
         }
 
@@ -92,7 +110,11 @@ public sealed class ZodiacSoundBank
     /// <summary>Reframes the exact runtime window in memory for the shared SSI decoder.</summary>
     public byte[] ReadPlaybackCarrier(int index)
     {
-        if ((uint)index >= Entries.Count) throw new ArgumentOutOfRangeException(nameof(index));
+        if ((uint)index >= Entries.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         var entry = Entries[index];
         var carrier = _data.AsSpan(entry.Offset, entry.DeclaredSize).ToArray();
         BinaryPrimitives.WriteInt32LittleEndian(carrier.AsSpan(4), entry.EncodedBytes);
@@ -111,7 +133,10 @@ public sealed class ZodiacSoundBank
                 var result = KvagAudio.ConvertToWav(bank.ReadPlaybackCarrier(entry.Index), $"{stem}_{entry.Index:D3}",
                     directory);
                 if (!result.Success)
+                {
                     return new AudioConvertResult { SamplesWritten = count, ErrorMessage = result.ErrorMessage };
+                }
+
                 count++;
             }
 

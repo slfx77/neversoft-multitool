@@ -54,7 +54,9 @@ internal static class Ps2WorldzoneQbObjectResolver
 
         var triads = FindObjectResourceTriads(typedEntries);
         if (triads.Count == 0)
+        {
             return new Dictionary<long, ObjectResourceInstances>();
+        }
 
         // A profile must identify one and only one MQB/MDL owner. CRC collisions or
         // duplicate resource declarations are ambiguous and retain the legacy path.
@@ -62,11 +64,15 @@ internal static class Ps2WorldzoneQbObjectResolver
         foreach (var group in triads.GroupBy(static triad => triad.ProfileChecksum))
         {
             if (group.Count() != 1)
+            {
                 continue;
+            }
 
             var triad = group.Single();
             if (!TryReadEntry(pakBytes, triad.OwnerQbEntry, out var ownerBytes))
+            {
                 continue;
+            }
 
             QbFile ownerQb;
             try
@@ -79,19 +85,25 @@ internal static class Ps2WorldzoneQbObjectResolver
             }
 
             if (!HasSingleModelExportNode(ownerQb, triad.OwnerName))
+            {
                 continue;
+            }
 
             owners.Add(triad.ProfileChecksum, triad);
         }
 
         if (owners.Count == 0)
+        {
             return new Dictionary<long, ObjectResourceInstances>();
+        }
 
         var placementQbs = new List<QbFile>();
         foreach (var (typeHash, entry) in typedEntries)
         {
             if (typeHash != NodeQbTypeHash || !TryReadEntry(pakBytes, entry, out var qbBytes))
+            {
                 continue;
+            }
 
             try
             {
@@ -105,7 +117,9 @@ internal static class Ps2WorldzoneQbObjectResolver
         }
 
         if (placementQbs.Count == 0)
+        {
             return new Dictionary<long, ObjectResourceInstances>();
+        }
 
         var result = new Dictionary<long, ObjectResourceInstances>();
         foreach (var ownerGroup in owners.GroupBy(static owner => owner.Value.MdlEntry.Offset))
@@ -113,11 +127,15 @@ internal static class Ps2WorldzoneQbObjectResolver
             // Different profiles claiming the same payload offset are malformed
             // ownership evidence. Leave that MDL on the legacy path.
             if (ownerGroup.Count() != 1)
+            {
                 continue;
+            }
 
             var (profile, triad) = ownerGroup.Single();
             if (!TryResolveProfileInstances(placementQbs, profile, isNetworkArchive, out var instances))
+            {
                 continue;
+            }
 
             result.Add(triad.MdlEntry.Offset, new ObjectResourceInstances(
                 triad.OwnerName,
@@ -148,7 +166,9 @@ internal static class Ps2WorldzoneQbObjectResolver
         foreach (var (typeHash, entry) in typedEntries)
         {
             if (typeHash != NodeQbTypeHash || !TryReadEntry(pakBytes, entry, out var qbBytes))
+            {
                 continue;
+            }
 
             QbFile qb;
             try
@@ -161,20 +181,26 @@ internal static class Ps2WorldzoneQbObjectResolver
             }
 
             if (!TryParseGlobals(qb, out var globals))
+            {
                 continue;
+            }
 
             var resolver = new StructResolver(globals);
             foreach (var (_, value) in globals)
             {
                 if (value is not ArrayValue array)
+                {
                     continue;
+                }
 
                 CollectLevelGeometryGates(array, resolver, gates, ambiguous);
             }
         }
 
         foreach (var checksum in ambiguous)
+        {
             gates.Remove(checksum);
+        }
 
         return gates;
     }
@@ -207,7 +233,9 @@ internal static class Ps2WorldzoneQbObjectResolver
                 tod,
                 resolved.Flags.Contains(AbsentInNetGamesFlag));
             if (!gates.TryAdd(nodeName, gate) && gates[nodeName] != gate)
+            {
                 ambiguous.Add(nodeName);
+            }
         }
     }
 
@@ -229,7 +257,9 @@ internal static class Ps2WorldzoneQbObjectResolver
         foreach (var (typeHash, entry) in typedEntries)
         {
             if (typeHash != NodeQbTypeHash || !TryReadEntry(pakBytes, entry, out var qbBytes))
+            {
                 continue;
+            }
 
             QbFile qb;
             try
@@ -242,13 +272,17 @@ internal static class Ps2WorldzoneQbObjectResolver
             }
 
             if (!TryParseGlobals(qb, out var globals))
+            {
                 continue;
+            }
 
             var resolver = new StructResolver(globals);
             foreach (var (_, value) in globals)
             {
                 if (value is not ArrayValue array)
+                {
                     continue;
+                }
 
                 CollectLevelLights(array, resolver, lights, seen);
             }
@@ -300,7 +334,10 @@ internal static class Ps2WorldzoneQbObjectResolver
     {
         number = 0f;
         if (!value.Fields.TryGetValue(key, out var field))
+        {
             return false;
+        }
+
         switch (field)
         {
             case FloatValue floatValue when float.IsFinite(floatValue.Float):
@@ -379,13 +416,17 @@ internal static class Ps2WorldzoneQbObjectResolver
         foreach (var qb in qbFiles)
         {
             if (!TryParseGlobals(qb, out var globals))
+            {
                 continue;
+            }
 
             var resolver = new StructResolver(globals);
             foreach (var (globalChecksum, value) in globals)
             {
                 if (value is not ArrayValue array)
+                {
                     continue;
+                }
 
                 var outcome = TryMatchNodeArray(
                     qb.FileName,
@@ -397,16 +438,23 @@ internal static class Ps2WorldzoneQbObjectResolver
                     resolver,
                     out var match);
                 if (outcome == NodeArrayOutcome.InvalidTarget)
+                {
                     return false;
+                }
+
                 if (outcome == NodeArrayOutcome.Match)
+                {
                     matches.Add(match);
+                }
             }
         }
 
         // Matching the same profile in multiple NodeArrays is not enough evidence
         // to choose one scene. Fail open to the pre-existing origin/root behavior.
         if (matches.Count != 1)
+        {
             return false;
+        }
 
         instances = matches[0].Instances;
         return true;
@@ -415,7 +463,9 @@ internal static class Ps2WorldzoneQbObjectResolver
     internal static Quaternion CreateNodeArrayRotation(Vector3 angles)
     {
         if (!IsFinite(angles))
+        {
             throw new ArgumentOutOfRangeException(nameof(angles), "QB angles must be finite.");
+        }
 
         // THUG/THAW Mth::Matrix::SetFromAngles: direct radians, Rx * Ry * Rz.
         var matrix = Matrix4x4.CreateRotationX(angles.X) *
@@ -442,7 +492,9 @@ internal static class Ps2WorldzoneQbObjectResolver
         foreach (var value in array.Items)
         {
             if (value is not StructValue node)
+            {
                 continue;
+            }
 
             var targetReferences = new List<uint>();
             foreach (var member in node.Members)
@@ -456,20 +508,28 @@ internal static class Ps2WorldzoneQbObjectResolver
                 }
 
                 if (IsProfileTemplate(inherited, profileChecksum))
+                {
                     targetReferences.Add(bareName);
+                }
             }
 
             if (!resolver.TryResolveInline(node, out var resolved))
             {
                 if (targetReferences.Count > 0)
+                {
                     return NodeArrayOutcome.InvalidTarget;
+                }
+
                 continue;
             }
 
             if (!IsProfileTemplate(resolved, profileChecksum))
             {
                 if (targetReferences.Count > 0)
+                {
                     return NodeArrayOutcome.InvalidTarget;
+                }
+
                 continue;
             }
 
@@ -499,7 +559,9 @@ internal static class Ps2WorldzoneQbObjectResolver
         }
 
         if (!sawTargetReference)
+        {
             return NodeArrayOutcome.NoMatch;
+        }
 
         match = new NodeArrayMatch(qbName, globalChecksum, matchedInstances);
         return NodeArrayOutcome.Match;
@@ -522,7 +584,9 @@ internal static class Ps2WorldzoneQbObjectResolver
     internal static bool HasSingleModelExportNode(QbFile qb, string ownerName)
     {
         if (!TryParseGlobals(qb, out var globals))
+        {
             return false;
+        }
 
         var expectedNodeArray = QbKeyHash.HashLower(ownerName + "_NodeArray");
         if (!globals.TryGetValue(expectedNodeArray, out var nodeArrayValue) ||
@@ -536,19 +600,31 @@ internal static class Ps2WorldzoneQbObjectResolver
         foreach (var item in nodeArray.Items)
         {
             if (item is not StructValue node)
+            {
                 return false;
+            }
 
             if (!resolver.TryResolveInline(node, out var resolved) ||
                 !TryGetName(resolved, ClassKey, out var classValue))
+            {
                 return false;
+            }
+
             if (classValue != ModelExportValue)
+            {
                 continue;
+            }
+
             if (!TryGetName(resolved, NameKey, out _))
+            {
                 return false;
+            }
 
             count++;
             if (count > 1)
+            {
                 return false;
+            }
         }
 
         return count == 1;
@@ -579,7 +655,9 @@ internal static class Ps2WorldzoneQbObjectResolver
 
             var index = start + 2;
             if (!TryReadValue(qb.Tokens, ref index, item.EndTokenIndex, 0, out var value))
+            {
                 continue;
+            }
 
             while (index < item.EndTokenIndex && qb.Tokens[index].Type is
                        QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
@@ -588,14 +666,20 @@ internal static class Ps2WorldzoneQbObjectResolver
             }
 
             if (index != item.EndTokenIndex)
+            {
                 continue;
+            }
 
             if (!parsed.TryAdd(item.NameChecksum, value))
+            {
                 ambiguous.Add(item.NameChecksum);
+            }
         }
 
         foreach (var checksum in ambiguous)
+        {
             parsed.Remove(checksum);
+        }
 
         globals = parsed;
         return parsed.Count > 0;
@@ -610,7 +694,9 @@ internal static class Ps2WorldzoneQbObjectResolver
     {
         value = null!;
         if (depth > MaxValueDepth || index < 0 || index >= end || index >= tokens.Count)
+        {
             return false;
+        }
 
         var token = tokens[index];
         switch (token.Type)
@@ -669,8 +755,11 @@ internal static class Ps2WorldzoneQbObjectResolver
                 }
 
                 if (index >= end || tokens[index].Type != QbTokenType.EndArray)
-                    return false;
-                index++;
+                    {
+                        return false;
+                    }
+
+                    index++;
                 value = new ArrayValue(items);
                 return true;
             }
@@ -682,17 +771,22 @@ internal static class Ps2WorldzoneQbObjectResolver
                 while (index < end && tokens[index].Type != QbTokenType.EndStruct)
                 {
                     if (members.Count >= MaxCollectionItems)
-                        return false;
+                        {
+                            return false;
+                        }
 
-                    if (tokens[index].Type == QbTokenType.Name)
+                        if (tokens[index].Type == QbTokenType.Name)
                     {
                         var key = tokens[index].NameChecksum;
                         if (index + 1 < end && tokens[index + 1].Type == QbTokenType.Equals)
                         {
                             index += 2;
                             if (!TryReadValue(tokens, ref index, end, depth + 1, out var fieldValue))
-                                return false;
-                            members.Add(new StructMember(key, fieldValue, null));
+                                {
+                                    return false;
+                                }
+
+                                members.Add(new StructMember(key, fieldValue, null));
                         }
                         else
                         {
@@ -706,12 +800,17 @@ internal static class Ps2WorldzoneQbObjectResolver
                     // Unkeyed values occur in some structs but have no bearing on
                     // NodeArray inheritance. Parse them to preserve synchronization.
                     if (!TryReadValue(tokens, ref index, end, depth + 1, out _))
-                        return false;
-                }
+                        {
+                            return false;
+                        }
+                    }
 
                 if (index >= end || tokens[index].Type != QbTokenType.EndStruct)
-                    return false;
-                index++;
+                    {
+                        return false;
+                    }
+
+                    index++;
                 value = new StructValue(members);
                 return true;
             }
@@ -725,7 +824,10 @@ internal static class Ps2WorldzoneQbObjectResolver
     {
         checksum = 0;
         if (!value.Fields.TryGetValue(key, out var field) || field is not NameValue name)
+        {
             return false;
+        }
+
         checksum = name.Checksum;
         return true;
     }
@@ -734,7 +836,10 @@ internal static class Ps2WorldzoneQbObjectResolver
     {
         vector = default;
         if (!value.Fields.TryGetValue(key, out var field) || field is not VectorValue item)
+        {
             return false;
+        }
+
         vector = item.Vector;
         return true;
     }
@@ -757,13 +862,18 @@ internal static class Ps2WorldzoneQbObjectResolver
     {
         ownerName = string.Empty;
         if (string.IsNullOrWhiteSpace(entryName))
+        {
             return false;
+        }
 
         var fileName = entryName.Replace('\\', '/').Split('/')[^1];
         foreach (var suffix in new[] { ".mqb.ps2", ".qb.ps2", ".mqb", ".qb" })
         {
             if (!fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             ownerName = fileName[..^suffix.Length];
             return ownerName.Length > 0;
         }
@@ -860,7 +970,10 @@ internal static class Ps2WorldzoneQbObjectResolver
             if (_cache.TryGetValue(checksum, out var cached))
             {
                 if (cached == null)
+                {
                     return false;
+                }
+
                 resolved = cached;
                 return true;
             }
@@ -898,7 +1011,9 @@ internal static class Ps2WorldzoneQbObjectResolver
                 if (member.BareName is not { } bareName ||
                     !globals.TryGetValue(bareName, out var inheritedValue) ||
                     inheritedValue is not StructValue)
+                {
                     continue;
+                }
 
                 if (!TryResolveGlobal(bareName, stack, out var inherited))
                 {
@@ -932,7 +1047,9 @@ internal static class Ps2WorldzoneQbObjectResolver
                 }
 
                 if (member.Key is not { } key || member.Value == null)
+                {
                     continue;
+                }
 
                 if (localFields.TryGetValue(key, out var existing) && existing != member.Value)
                 {
@@ -944,7 +1061,9 @@ internal static class Ps2WorldzoneQbObjectResolver
             }
 
             foreach (var (key, localValue) in localFields)
+            {
                 fields[key] = localValue;
+            }
 
             resolved = new ResolvedStruct(fields, flags);
             return true;

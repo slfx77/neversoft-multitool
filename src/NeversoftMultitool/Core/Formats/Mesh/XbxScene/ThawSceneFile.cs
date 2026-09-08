@@ -29,7 +29,11 @@ public static class ThawSceneFile
     /// </summary>
     public static bool IsThawScene(byte[] data)
     {
-        if (XbxSceneFile.IsXbxScene(data)) return false;
+        if (XbxSceneFile.IsXbxScene(data))
+        {
+            return false;
+        }
+
         return TryFindSceneOffset(data, out _);
     }
 
@@ -41,9 +45,14 @@ public static class ThawSceneFile
     public static XbxScene Parse(byte[] data)
     {
         if (!TryFindSceneOffset(data, out var sceneOffset))
+        {
             throw new InvalidDataException("Data does not contain a THAW scene payload");
+        }
+
         if (sceneOffset > 0)
+        {
             data = data[sceneOffset..];
+        }
 
         using var ms = new MemoryStream(data);
         using var r = new BinaryReader(ms);
@@ -63,7 +72,9 @@ public static class ThawSceneFile
 
         var materials = new XbxMaterial[materialCount];
         for (var i = 0; i < materialCount; i++)
+        {
             materials[i] = ThawSceneMeshSupport.ReadMaterial(r);
+        }
 
         // Seek past all material data (incl. UV wibble/anim data at separate offsets)
         r.BaseStream.Position = offMaterials + matListSize;
@@ -76,7 +87,9 @@ public static class ThawSceneFile
             {
                 var padCount = r.ReadInt32();
                 if (padCount > 0)
+                {
                     r.BaseStream.Position += padCount;
+                }
             }
         }
 
@@ -92,7 +105,9 @@ public static class ThawSceneFile
 
         var numLinks = r.ReadInt32();
         if (numLinks < 0)
+        {
             throw new InvalidDataException($"THAW scene link count {numLinks} is invalid");
+        }
 
         r.BaseStream.Position += 32; // reserved
         var offHierarchy = offScene + r.ReadInt32();
@@ -108,7 +123,9 @@ public static class ThawSceneFile
         r.ReadInt32(); // unk_d
 
         if (sectorCount < 0)
+        {
             throw new InvalidDataException($"THAW scene sector count {sectorCount} is invalid");
+        }
 
         // ── CSectors (48 bytes each) ────────────────────────────────────────
         r.BaseStream.Position = offCSector;
@@ -172,15 +189,21 @@ public static class ThawSceneFile
     {
         offset = 0;
         if (data.Length < 0x30)
+        {
             return false;
+        }
 
         if (LooksLikeSceneAt(data, 0))
+        {
             return true;
+        }
 
         for (var i = 4; i <= data.Length - 0x30; i += 4)
         {
             if (!LooksLikeSceneAt(data, i))
+            {
                 continue;
+            }
 
             offset = i;
             return true;
@@ -192,33 +215,49 @@ public static class ThawSceneFile
     private static bool LooksLikeSceneAt(ReadOnlySpan<byte> data, int offset)
     {
         if (offset < 0 || offset + 0x30 > data.Length)
+        {
             return false;
+        }
 
         if (data[offset + 0x21] != 16)
+        {
             return false;
+        }
 
         var materialCount = BitConverter.ToUInt16(data[(offset + 0x22)..]);
         if (materialCount == 0 || materialCount >= 10000)
+        {
             return false;
+        }
 
         var materialListSize = BitConverter.ToInt32(data[(offset + 0x24)..]);
         if (materialListSize <= 0)
+        {
             return false;
+        }
 
         var afterMaterialList = offset + 0x20L + materialListSize;
         if (afterMaterialList < 0 || afterMaterialList + 16 > data.Length)
+        {
             return false;
+        }
 
         if (BitConverter.ToUInt32(data[(int)afterMaterialList..]) != BabefaceMagic)
+        {
             return false;
+        }
 
         var padCount = BitConverter.ToInt32(data[(int)(afterMaterialList + 4)..]);
         if (padCount < 0 || padCount > 0x100000)
+        {
             return false;
+        }
 
         var sceneOffset = afterMaterialList + 8 + padCount;
         if (sceneOffset + 4 > data.Length)
+        {
             return false;
+        }
 
         var sceneObjectSize = BitConverter.ToUInt16(data[(int)(sceneOffset + 2)..]);
         return sceneObjectSize is > 0 and < 0x1000;

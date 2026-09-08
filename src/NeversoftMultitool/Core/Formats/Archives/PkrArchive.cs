@@ -110,7 +110,9 @@ public static class PkrArchive
                 // Verify CRC
                 var crc = CalculateCrc32(outputData);
                 if (crc != fileEntry.Crc)
+                {
                     throw new InvalidDataException($"CRC mismatch for {fileEntry.Name}");
+                }
 
                 var outputPath = exportPaths[filesProcessed];
                 File.WriteAllBytes(outputPath, outputData);
@@ -131,14 +133,19 @@ public static class PkrArchive
         // Read PKR3 file header
         var magic = Encoding.ASCII.GetString(reader.ReadBytes(4)).TrimEnd('\0');
         if (magic != "PKR3")
+        {
             throw new InvalidDataException("Invalid PKR3 header");
+        }
 
         var dirOffset = reader.ReadUInt32();
 
         // Seek to directory header
         if (dirOffset < FileHeaderSize)
+        {
             throw new InvalidDataException(
                 $"PKR3 directory header offset {dirOffset} overlaps the {FileHeaderSize}-byte file header");
+        }
+
         RequireRange(stream, dirOffset, DirectoryHeaderSize, "PKR3 directory header");
         stream.Seek(dirOffset, SeekOrigin.Begin);
 
@@ -151,7 +158,9 @@ public static class PkrArchive
         var directoryTableSize = (long)numDirs * DirectoryEntrySize;
         RequireRange(stream, directoryTableOffset, directoryTableSize, "PKR3 directory table");
         if (numDirs > int.MaxValue)
+        {
             throw new InvalidDataException($"PKR3 directory count {numDirs} exceeds the supported range");
+        }
 
         // Read directory entries
         var dirs = new List<PkrDir>((int)numDirs);
@@ -185,10 +194,14 @@ public static class PkrArchive
     {
         long entryCount = 0;
         foreach (var dir in dirs)
+        {
             entryCount += dir.NumFiles;
+        }
 
         if (entryCount > int.MaxValue)
+        {
             throw new InvalidDataException($"PKR3 file count {entryCount} exceeds the supported range");
+        }
 
         var stream = reader.BaseStream;
         var remaining = stream.Length - stream.Position;

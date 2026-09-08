@@ -20,8 +20,10 @@ internal static class SkaScalarQKeyDecoder
         List<Vector3>? sourceComponents = null)
     {
         if (off < 0 || end < off || end > data.Length)
+        {
             throw new InvalidDataException(
                 $"{context}: Q track range 0x{off:X}..0x{end:X} is outside the file");
+        }
 
         var keys = new List<SkaRotationKey>();
 
@@ -66,7 +68,9 @@ internal static class SkaScalarQKeyDecoder
             if ((header & 0x4000) != 0)
             {
                 if (!hiResTs)
+                {
                     timestamp = header & 0x07FF;
+                }
 
                 if ((header & 0x3800) == 0)
                 {
@@ -94,7 +98,9 @@ internal static class SkaScalarQKeyDecoder
             {
                 // Direct key: 14 effective timestamp bits (bit14 is clear).
                 if (!hiResTs)
+                {
                     timestamp = header & 0x7FFF;
+                }
 
                 if (compact)
                 {
@@ -119,7 +125,9 @@ internal static class SkaScalarQKeyDecoder
         }
 
         if (off != end)
+        {
             throw new InvalidDataException($"{context}: Q track consumed past its size table entry ({off} != {end})");
+        }
 
         return keys.ToArray();
     }

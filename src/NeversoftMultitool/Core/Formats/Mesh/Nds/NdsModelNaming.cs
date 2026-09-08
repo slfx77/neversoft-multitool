@@ -35,7 +35,9 @@ public static class NdsModelNaming
     {
         var cart = container.Parent;
         if (cart == null)
+        {
             return NdsModelNames.Empty;
+        }
 
         try
         {
@@ -43,10 +45,14 @@ public static class NdsModelNaming
             var manifests = NdsCartManifests.Read(cart, container);
             var pieces = new Dictionary<(uint, uint), string>();
             foreach (var (idA, manifest) in manifests)
-            foreach (var piece in manifest.Pieces)
+            {
+                foreach (var piece in manifest.Pieces)
             {
                 if (piece.Name != null)
-                    pieces[(idA, piece.IdB)] = piece.Name;
+                    {
+                        pieces[(idA, piece.IdB)] = piece.Name;
+                    }
+                }
             }
 
             // The clip binding is read from the code directly rather than from the

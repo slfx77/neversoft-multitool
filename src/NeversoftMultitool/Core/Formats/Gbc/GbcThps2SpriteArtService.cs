@@ -67,7 +67,12 @@ public sealed partial class GbcThps2SpriteArtService
                 if (!record.IsCompressed)
                 {
                     var key = (record.Bank, record.Address);
-                    if (!raw.TryGetValue(key, out var aliases)) raw.Add(key, aliases = []);
+                    if (!raw.TryGetValue(key, out var aliases))
+                    {
+                        aliases = [];
+                        raw.Add(key, aliases);
+                    }
+
                     aliases.Add(binding);
                 }
             }
@@ -115,7 +120,10 @@ public sealed partial class GbcThps2SpriteArtService
     public void ApplyScriptState(ReadOnlySpan<byte> scriptContract)
     {
         if (scriptContract.Length != GbcThps2SpriteSequencer.NativeContractBytes)
+        {
             throw new ArgumentException("THPS2 script contract must contain43 bytes", nameof(scriptContract));
+        }
+
         var replacement = _state.Clone();
         scriptContract[..39].CopyTo(replacement.Control);
         scriptContract.Slice(39, 3).CopyTo(replacement.Control.AsSpan(40));
@@ -126,27 +134,37 @@ public sealed partial class GbcThps2SpriteArtService
     public OperationResult RequestArt(byte frame, byte mode, RequestPolicy policy = RequestPolicy.Strict,
         ExecutionBounds? bounds = null, CancellationToken token = default)
     {
-        return Execute(bounds, token, work =>
+        if (policy is not (RequestPolicy.Strict or RequestPolicy.Relaxed))
         {
-            if (policy is not (RequestPolicy.Strict or RequestPolicy.Relaxed))
-                throw new ArgumentOutOfRangeException(nameof(policy));
+            throw new ArgumentOutOfRangeException(nameof(policy));
+        }
+
+        return Execute(bounds, work =>
+        {
             Resolve(work.State, frame, mode);
             var state = work.State.Control;
             if (state[41] == frame && state[42] == mode)
+            {
                 return ("sameFrameAndMode", (byte?)0, (byte?)0x80);
+            }
+
             var busy = (byte)(state[40] & (policy == RequestPolicy.Strict ? 3 : 1));
-            if (busy != 0) return ("busy", busy, (byte?)0x20);
+            if (busy != 0)
+            {
+                return ("busy", busy, (byte?)0x20);
+            }
+
             state[41] = frame;
             state[42] = mode;
             state[40] = 1;
             state[43] = 0;
             return ("requested", (byte?)0, (byte?)0x80);
-        });
+        }, token);
     }
 
     public OperationResult ServiceArt(ExecutionBounds? bounds = null, CancellationToken token = default)
     {
-        return Execute(bounds, token, work => (Service(work), null, null));
+        return Execute(bounds, work => (Service(work), null, null), token);
     }
 
     /// <summary>
@@ -177,21 +195,25 @@ public sealed partial class GbcThps2SpriteArtService
 
     public OperationResult PrepareTransfer(ExecutionBounds? bounds = null, CancellationToken token = default)
     {
-        return Execute(bounds, token, work => (Prepare(work), null, null));
+        return Execute(bounds, work => (Prepare(work), null, null), token);
     }
 
     public OperationResult SubmitTransfer(ExecutionBounds? bounds = null, CancellationToken token = default)
     {
-        return Execute(bounds, token, work => (Submit(work), null, null));
+        return Execute(bounds, work => (Submit(work), null, null), token);
     }
 
-    private OperationResult Execute(ExecutionBounds? bounds, CancellationToken token,
-        Func<Work, (string Outcome, byte? A, byte? Flags)> operation)
+    private OperationResult Execute(ExecutionBounds? bounds,
+        Func<Work, (string Outcome, byte? A, byte? Flags)> operation, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         bounds ??= new ExecutionBounds();
         if (bounds.MaxSourceBytes is < 1 or > 65536 || bounds.MaxDecodedBytes is < 1 or > 512 ||
-            bounds.MaxRegisterWrites is < 1 or > 1024) throw new ArgumentOutOfRangeException(nameof(bounds));
+            bounds.MaxRegisterWrites is < 1 or > 1024)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bounds));
+        }
+
         var ordinal = checked(_ordinal + 1);
         var work = new Work(_state.Clone(), bounds, token);
         var result = operation(work);
@@ -207,7 +229,10 @@ public sealed partial class GbcThps2SpriteArtService
     {
         var character = state.Control[39];
         if (character >= 13 || mode >= 4 || frame >= _contexts[character * 4 + mode].Length)
+        {
             throw new InvalidDataException("THPS2 art character, mode or frame has no registered source record");
+        }
+
         return _contexts[character * 4 + mode][frame];
     }
 
@@ -215,9 +240,15 @@ public sealed partial class GbcThps2SpriteArtService
         ReadOnlySpan<byte> history, byte cgbMode)
     {
         if (control.Length != NativeControlBytes || output.Length != OutputBytes || history.Length != HistoryBytes)
+        {
             throw new ArgumentException("THPS2 art state requires116 control,512 output and2048 history bytes");
+        }
+
         if (cgbMode != CgbMode || control[113] >= 128 || control[114] is < 1 or > 7 || control[115] > 1)
+        {
             throw new InvalidDataException("THPS2 art service requires CGB mode11 and explicit supported bank inputs");
+        }
+
         return new State { Control = control.ToArray(), Output = output.ToArray(), History = history.ToArray() };
     }
 
@@ -414,29 +445,47 @@ public sealed partial class GbcThps2SpriteArtService
             Check();
             Reads = checked(Reads + count);
             if (Reads > bounds.MaxSourceBytes)
+            {
                 throw new InvalidDataException("THPS2 art call exceeds its source-byte budget");
+            }
         }
 
         internal void DecodeByte()
         {
             Check();
             if (++Decoded > bounds.MaxDecodedBytes)
+            {
                 throw new InvalidDataException("THPS2 art call exceeds its decoded-byte budget");
+            }
         }
 
         internal void Bank(byte bank, bool shadow = true)
         {
             State.Control[113] = bank;
-            if (shadow) State.Control[108] = bank;
+            if (shadow)
+            {
+                State.Control[108] = bank;
+            }
         }
 
         internal void Emit(ushort pc, ushort register, byte value)
         {
             Check();
             if (Writes.Count >= bounds.MaxRegisterWrites)
+            {
                 throw new InvalidDataException("THPS2 art call exceeds its register-write budget");
-            if (register == 0xFF70) State.Control[114] = (byte)((value & 7) == 0 ? 1 : value & 7);
-            if (register == 0xFF4F) State.Control[115] = (byte)(value & 1);
+            }
+
+            if (register == 0xFF70)
+            {
+                State.Control[114] = (byte)((value & 7) == 0 ? 1 : value & 7);
+            }
+
+            if (register == 0xFF4F)
+            {
+                State.Control[115] = (byte)(value & 1);
+            }
+
             Writes.Add(new RegisterWrite(pc, register, value, State.Control[113], State.Control[114],
                 State.Control[115]));
         }

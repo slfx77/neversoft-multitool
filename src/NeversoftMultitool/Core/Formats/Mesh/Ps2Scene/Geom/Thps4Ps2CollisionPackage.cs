@@ -42,22 +42,32 @@ internal static class Thps4Ps2CollisionPackage
         var dataOffset = NameOffset + nameSize;
         var paddedDataSize = (compressedSize + 3L) & ~3L;
         if (dataOffset > package.Length || dataOffset + paddedDataSize != package.Length)
+        {
             throw Invalid("name or padded compressed data does not end at the declared EOF");
+        }
 
         var nameBytes = package.Slice(NameOffset, nameSize);
         var terminator = nameBytes.IndexOf((byte)0);
         if (terminator <= 0 || ((terminator + 4) & ~3) != nameSize)
+        {
             throw Invalid("name must have its exact NUL-terminated, four-byte-padded extent");
+        }
+
         RequireZero(nameBytes[terminator..], "name padding");
         foreach (var value in nameBytes[..terminator])
         {
             if (value > 0x7F)
+            {
                 throw Invalid("entry name must be literal ASCII");
+            }
         }
 
         var actual = NormalizeEntryPath(Encoding.ASCII.GetString(nameBytes[..terminator]));
         if (!actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+        {
             throw Invalid("entry name does not match the manifest-selected collision owner");
+        }
+
         RequireZero(package[(dataOffset + compressedSize)..], "data padding");
 
         // A two-byte match emits at most 18 bytes; flags only lower this bound.
@@ -65,7 +75,10 @@ internal static class Thps4Ps2CollisionPackage
         // Neither a tiny forged header nor a clipped final match can request an
         // unchecked large allocation. No arbitrary corpus-size cap is imposed.
         if (expandedSize > 9L * compressedSize)
+        {
             throw Invalid("declared expansion cannot fit the compressed token budget");
+        }
+
         var compressed = package.Slice(dataOffset, compressedSize);
         WalkLzss(compressed, Span<byte>.Empty, expandedSize, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -77,7 +90,10 @@ internal static class Thps4Ps2CollisionPackage
     private static string NormalizeEntryPath(string path)
     {
         if (string.IsNullOrEmpty(path) || path.Any(static character => character > 0x7F))
+        {
             throw Invalid("missing or non-ASCII expected or stored entry path");
+        }
+
         var normalized = path.Replace('\\', '/');
         var parts = normalized.Split('/');
         if (parts.Length != 3 || !parts[0].Equals("Levels", StringComparison.OrdinalIgnoreCase)
@@ -97,7 +113,9 @@ internal static class Thps4Ps2CollisionPackage
         foreach (var value in bytes)
         {
             if (value != 0)
+            {
                 throw Invalid($"nonzero {context}");
+            }
         }
     }
 
@@ -125,7 +143,10 @@ internal static class Thps4Ps2CollisionPackage
             if (flagsRemaining == 0)
             {
                 if (inputPosition >= input.Length)
+                {
                     throw Invalid("LZSS stream ended before its next flag byte");
+                }
+
                 flags = input[inputPosition++];
                 flagsRemaining = 8;
             }
@@ -136,7 +157,10 @@ internal static class Thps4Ps2CollisionPackage
             if (literal)
             {
                 if (inputPosition >= input.Length)
+                {
                     throw Invalid("LZSS literal is truncated");
+                }
+
                 var value = input[inputPosition++];
                 if (materialize)
                 {
@@ -150,18 +174,27 @@ internal static class Thps4Ps2CollisionPackage
             }
 
             if (input.Length - inputPosition < 2)
+            {
                 throw Invalid("LZSS back-reference is truncated");
+            }
+
             var low = input[inputPosition++];
             var packed = input[inputPosition++];
             var readPosition = low | ((packed & 0xF0) << 4);
             var length = (packed & 0x0F) + 3;
             if (length > expandedSize - outputPosition)
+            {
                 throw Invalid("LZSS final back-reference would overrun the declared output");
+            }
+
             for (var index = 0; index < length; index++)
             {
                 var source = (readPosition + index) & (RingSize - 1);
                 if (source >= InitialWritePosition && outputPosition <= source - InitialWritePosition)
+                {
                     throw Invalid("LZSS back-reference needs unwritten native ring state");
+                }
+
                 if (materialize)
                 {
                     var value = ring[source];
@@ -175,11 +208,16 @@ internal static class Thps4Ps2CollisionPackage
         }
 
         if (inputPosition != input.Length)
+        {
             throw Invalid("LZSS stream has trailing compressed bytes");
+        }
         // The retained encoder zeroes unused bits; every shipped collision PRE
         // has this same terminal profile. A final partial flag group is valid.
         if (flags != 0)
+        {
             throw Invalid("LZSS final flag group has nonzero unused bits");
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
     }
 

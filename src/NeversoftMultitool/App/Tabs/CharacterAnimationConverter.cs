@@ -46,11 +46,15 @@ internal static class CharacterAnimationConverter
             oneShot,
             retainedXbxTargetRig);
         if (document == null)
+        {
             return new Result(null, 0, error);
+        }
 
         var (glbBytes, triangles) = new GltfModelExporter().BuildGlbBytes(document);
         if (triangles == 0 || glbBytes == null)
+        {
             return new Result(null, 0, "Mesh has no triangles after skinning.");
+        }
 
         return new Result(glbBytes, triangles, null)
         {
@@ -76,7 +80,9 @@ internal static class CharacterAnimationConverter
         XbxSkeletonSelection? retainedXbxTargetRig = null)
     {
         if (animations.Count == 0)
+        {
             return new DocumentResult(null, "No animations selected.");
+        }
 
         // Capture the immutable mesh-rig selection once. A GUI clear/replace can
         // happen while this document is built on a worker; provenance and bone
@@ -111,17 +117,24 @@ internal static class CharacterAnimationConverter
         }
 
         if (character.IsRwDff)
+        {
             return BuildRwDff(character, animations, visibilityOverrides);
+        }
 
         if (character.IsPs2Scene)
+        {
             return BuildPs2Scene(
                 character, animations, visibilityOverrides, animationSourceRig);
+        }
 
         if (character.Format.StartsWith("PSP (", StringComparison.Ordinal)
             && xbxSkeletonSelection?.IsAuthoredPspCut == true)
+        {
             return BuildPsp(character, xbxSkeletonSelection, animations, visibilityOverrides);
+        }
 
         if (hasExactXbxTarget)
+        {
             return BuildNextGenScene(
                 character,
                 xbxSkeletonSelection!,
@@ -129,18 +142,27 @@ internal static class CharacterAnimationConverter
                 animations,
                 visibilityOverrides,
                 animationSourceRig);
+        }
 
         if (character.IsN64Model && character.N64HasEmbeddedAnimations)
+        {
             return BuildN64(character, animations, oneShot);
+        }
 
         if (character.IsGbaModel)
+        {
             return BuildGba(character, animations);
+        }
 
         if (character.IsNdsGeometry)
+        {
             return BuildNds(character, animations);
+        }
 
         if (character.IsPsx && character.PsxIsSuperModel)
+        {
             return BuildPsx(character, animations, visibilityOverrides, oneShot);
+        }
 
         return new DocumentResult(null,
             $"Animated preview not supported for {character.FormatDisplay}.");
@@ -185,7 +207,9 @@ internal static class CharacterAnimationConverter
             }
 
             if (character.IsN64Model && character.N64HasEmbeddedAnimations)
+            {
                 return character.ObjectCount;
+            }
 
             if (character.IsGbaModel)
             {
@@ -252,11 +276,15 @@ internal static class CharacterAnimationConverter
             }
 
             if (!indices.Contains(index))
+            {
                 indices.Add(index);
+            }
         }
 
         if (indices.Count == 0)
+        {
             return new DocumentResult(null, "No owned PSP CUT animation segments were selected.");
+        }
 
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
         var document = new MeshModelParser().Parse(new MeshImportRequest
@@ -324,7 +352,9 @@ internal static class CharacterAnimationConverter
         }
 
         if (named.Count == 0)
+        {
             return new DocumentResult(null, "No animations matched the character's skeleton.");
+        }
 
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
         var document = new MeshModelParser().Parse(new MeshImportRequest
@@ -365,7 +395,9 @@ internal static class CharacterAnimationConverter
             .Distinct()
             .ToArray();
         if (indices.Length == 0)
+        {
             return new DocumentResult(null, "No embedded N64 animation slots were selected.");
+        }
 
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
         var document = new MeshModelParser().Parse(new MeshImportRequest
@@ -456,7 +488,9 @@ internal static class CharacterAnimationConverter
     {
         var indices = NdsClipIndices(character, animations);
         if (indices.Count == 0)
+        {
             return new DocumentResult(null, "No DS animation clips were selected.");
+        }
 
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
         var document = new MeshModelParser().Parse(new MeshImportRequest
@@ -482,7 +516,9 @@ internal static class CharacterAnimationConverter
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
         var skeleton = MeshConverterTabFileConverter.TryLoadPs2Skeleton(character, stem);
         if (skeleton == null)
+        {
             return new DocumentResult(null, "No skeleton found for this character.");
+        }
 
         // V1 (THPS4) skeletons have no native bind pose; enrich from a default
         // animation in the same archetype subtree if available.
@@ -490,7 +526,9 @@ internal static class CharacterAnimationConverter
         {
             var defaultAnim = TryFindDefaultPoseAnim(character, animations[0]);
             if (defaultAnim != null && defaultAnim.BoneTracks.Length == skeleton.Bones.Length)
+            {
                 skeleton = Ps2SkeletonDefaultPose.EnrichWithDefaultPose(skeleton, defaultAnim);
+            }
         }
 
         SkaAnimationBindingPlan bindingPlan;
@@ -508,15 +546,25 @@ internal static class CharacterAnimationConverter
         foreach (var probe in animations)
         {
             var anim = TryParseAnimation(probe);
-            if (anim == null) continue;
-            if (!bindingPlan.MatchesTrackCount(anim.BoneTracks.Length)) continue;
+            if (anim == null)
+            {
+                continue;
+            }
+
+            if (!bindingPlan.MatchesTrackCount(anim.BoneTracks.Length))
+            {
+                continue;
+            }
+
             var animationName = AnimationExportName.ForMesh(
                 stem, StripAnimExtension(probe.ResolvedDisplayName), usedNames);
             named.Add((animationName, anim));
         }
 
         if (named.Count == 0)
+        {
             return new DocumentResult(null, "No animations matched the character's skeleton.");
+        }
 
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
         var document = new MeshModelParser().Parse(new MeshImportRequest
@@ -543,7 +591,9 @@ internal static class CharacterAnimationConverter
         var clump = RwDffFile.Parse(character.Source.ReadBytes());
         var skin = clump.Atomics.FirstOrDefault(a => a.SkinData != null)?.SkinData;
         if (skin == null)
+        {
             return new DocumentResult(null, "DFF clump is not skinned.");
+        }
 
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
         var stem = Path.GetFileNameWithoutExtension(fileName);
@@ -552,15 +602,25 @@ internal static class CharacterAnimationConverter
         foreach (var probe in animations)
         {
             var anim = TryParseAnimation(probe);
-            if (anim == null) continue;
-            if (anim.BoneTracks.Length != skin.NumBones) continue;
+            if (anim == null)
+            {
+                continue;
+            }
+
+            if (anim.BoneTracks.Length != skin.NumBones)
+            {
+                continue;
+            }
+
             var animationName = AnimationExportName.ForMesh(
                 stem, StripAnimExtension(probe.ResolvedDisplayName), usedNames);
             named.Add((animationName, anim));
         }
 
         if (named.Count == 0)
+        {
             return new DocumentResult(null, "No animations matched the character's bone count.");
+        }
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
@@ -584,9 +644,14 @@ internal static class CharacterAnimationConverter
         var data = character.Source.ReadBytes();
         var psxFile = PsxMeshFile.Parse(data);
         if (psxFile == null)
+        {
             return new DocumentResult(null, "PSX file has no parseable mesh data.");
+        }
+
         if (!psxFile.IsSuperModel)
+        {
             return new DocumentResult(null, "PSX file is not a character super model.");
+        }
 
         // Translation channels compose through the hierarchy that ships with
         // the anim data, so clips from an external bank (e.g. sk2anim.psx)
@@ -598,11 +663,19 @@ internal static class CharacterAnimationConverter
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var probe in animations)
         {
-            if (probe.Source is not PsxAnimationSource psxSource) continue;
+            if (probe.Source is not PsxAnimationSource psxSource)
+            {
+                continue;
+            }
+
             try
             {
                 var animation = psxSource.Decode(oneShot);
-                if (animation.BoneCount != psxFile.Objects.Count) continue;
+                if (animation.BoneCount != psxFile.Objects.Count)
+                {
+                    continue;
+                }
+
                 if (!parentsByBank.TryGetValue(psxSource.BankSource, out var parents))
                 {
                     parents = PsxAnimationBank.TryBuildSourceParentIndices(
@@ -621,7 +694,9 @@ internal static class CharacterAnimationConverter
         }
 
         if (clips.Count == 0)
+        {
             return new DocumentResult(null, "No animations decoded successfully for this PSX character.");
+        }
 
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
         var document = new MeshModelParser().Parse(new MeshImportRequest
@@ -673,12 +748,18 @@ internal static class CharacterAnimationConverter
         // backed characters fall back to identity bind pose.
         var skinFsPath = character.Source.FileSystemPath;
         var animFsPath = seedAnim.Source.FileSystemPath;
-        if (skinFsPath == null || animFsPath == null) return null;
+        if (skinFsPath == null || animFsPath == null)
+        {
+            return null;
+        }
 
         try
         {
             var defaultPath = SkaCommand.FindDefaultPoseFile(skinFsPath, animFsPath);
-            if (defaultPath == null) return null;
+            if (defaultPath == null)
+            {
+                return null;
+            }
 
             var bytes = File.ReadAllBytes(defaultPath);
             var table = SkaCommand.FindCompressTable(defaultPath);

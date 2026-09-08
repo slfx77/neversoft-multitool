@@ -44,7 +44,9 @@ public static class PspImgFile
     public static bool IsPspImg(ReadOnlySpan<byte> data)
     {
         if (data.Length < 32)
+        {
             return false;
+        }
 
         var version = BinaryPrimitives.ReadUInt32LittleEndian(data);
         var buildWord = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
@@ -69,19 +71,25 @@ public static class PspImgFile
     private static Ps2TexResult ParseCore(byte[] data)
     {
         if (data.Length < 32)
+        {
             return Ps2TexResult.Fail("PSP IMG header is truncated");
+        }
 
         var version = BitConverter.ToUInt32(data, 0);
         var buildWord = BitConverter.ToUInt32(data, 4);
         if (!IsPspImg(data))
+        {
             return Ps2TexResult.Fail($"Not a supported PSP IMG (version {version}, word 0x{buildWord:X8})");
+        }
 
         var isProject8 = version == 4;
 
         var rawTw = BitConverter.ToUInt32(data, 8);
         var rawTh = BitConverter.ToUInt32(data, 12);
         if (rawTw > 12 || rawTh > 12)
+        {
             return Ps2TexResult.Fail($"Implausible PSP IMG storage exponents {rawTw},{rawTh}");
+        }
 
         var tw = (int)rawTw;
         var th = (int)rawTh;
@@ -92,15 +100,24 @@ public static class PspImgFile
         var flags = BitConverter.ToUInt32(data, 24);
         int width = BitConverter.ToUInt16(data, 28);
         int height = BitConverter.ToUInt16(data, 30);
-        if (width == 0) width = storageWidth;
-        if (height == 0) height = storageHeight;
+        if (width == 0)
+        {
+            width = storageWidth;
+        }
+
+        if (height == 0)
+        {
+            height = storageHeight;
+        }
         // Logical art can be wider than the exponent-derived GE surface width
         // (the shipped 3,240-pixel font strips are the important example), so
         // do not compare those fields directly. Bound the authored dimensions
         // independently before doing any row/output-size arithmetic.
         if (width <= 0 || height <= 0 || width > 8_192 || height > 8_192
             || (long)width * height * 4 > Array.MaxLength)
+        {
             return Ps2TexResult.Fail($"Implausible PSP IMG dimensions {width}x{height} (tw={tw}, th={th})");
+        }
 
         var bpp = psm switch
         {
@@ -110,7 +127,9 @@ public static class PspImgFile
             _ => 0
         };
         if (bpp == 0)
+        {
             return Ps2TexResult.Fail($"Unsupported PSP IMG pixel format 0x{psm:X}");
+        }
 
         // Palette: linear entries, full-range alpha (no PS2 0x80-opaque scaling).
         byte[]? palette = null;
@@ -120,7 +139,9 @@ public static class PspImgFile
             var entries = psm == PsmT8 ? 256 : 16;
             var clutBytes = entries * (cpsm == PsmCt32 ? 4 : 2);
             if (data.Length < 32 + clutBytes)
+            {
                 return Ps2TexResult.Fail("PSP IMG palette is truncated");
+            }
 
             palette = new byte[entries * 4];
             if (cpsm == PsmCt32)
@@ -147,7 +168,10 @@ public static class PspImgFile
         }
 
         if (data.Length < pixelOffset)
+        {
             return Ps2TexResult.Fail("PSP IMG pixel region is missing");
+        }
+
         var available = data.Length - pixelOffset;
 
         var tightRow = checked((width * bpp + 7) / 8);
@@ -194,13 +218,19 @@ public static class PspImgFile
                 var paddedStride = (Align(width, 16) * bpp + 7) / 8;
                 var paddedRows = Align(height, 8);
                 if (available == paddedStride * paddedRows)
+                {
                     tightPixels = ExtractRows(data[pixelOffset..], paddedStride, tightRow, height, 0);
+                }
                 else if (available == vramBytes && vramBytes > tightBytes)
+                {
                     tightPixels = data[^tightBytes..];
+                }
                 else
+                {
                     return Ps2TexResult.Fail(
                         $"PSP IMG linear pixel region ({available} bytes) matches neither the tight " +
                         $"({tightBytes}), padded ({paddedStride * paddedRows}) nor VRAM ({vramBytes}) identity");
+                }
             }
             else if (available == vramBytes && vramBytes > tightBytes)
             {
@@ -265,13 +295,15 @@ public static class PspImgFile
         var output = new byte[checked(stride * rows)];
         var source = 0;
         for (var blockY = 0; blockY < rows; blockY += 8)
-        for (var blockX = 0; blockX < stride; blockX += 16)
+        {
+            for (var blockX = 0; blockX < stride; blockX += 16)
         {
             for (var rowInBlock = 0; rowInBlock < 8; rowInBlock++)
             {
                 swizzled.Slice(source, 16).CopyTo(output.AsSpan((blockY + rowInBlock) * stride + blockX, 16));
                 source += 16;
             }
+        }
         }
 
         return output;
@@ -281,7 +313,10 @@ public static class PspImgFile
     {
         var output = new byte[checked(rowBytes * rows)];
         for (var y = 0; y < rows; y++)
+        {
             Array.Copy(buffer, (firstRow + y) * stride, output, y * rowBytes, rowBytes);
+        }
+
         return output;
     }
 }

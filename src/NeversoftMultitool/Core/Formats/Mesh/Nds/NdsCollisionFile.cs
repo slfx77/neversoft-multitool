@@ -128,7 +128,9 @@ public sealed class NdsCollisionFile
             int v1 = BinaryPrimitives.ReadUInt16LittleEndian(data[(at + 2)..]);
             int v2 = BinaryPrimitives.ReadUInt16LittleEndian(data[(at + 4)..]);
             if (v0 >= vertexCount || v1 >= vertexCount || v2 >= vertexCount)
+            {
                 return false;
+            }
 
             var tag = BinaryPrimitives.ReadUInt16LittleEndian(data[(at + 6)..]);
             faces[i] = new NdsCollisionFace(
@@ -145,11 +147,19 @@ public sealed class NdsCollisionFile
             int next = BinaryPrimitives.ReadUInt16LittleEndian(data[(at + 4)..]);
             int previous = BinaryPrimitives.ReadUInt16LittleEndian(data[(at + 6)..]);
             if (v0 >= vertexCount || v1 >= vertexCount)
+            {
                 return false;
+            }
+
             if (next != NdsCollisionEdge.NoNeighbour && next >= edgeCount)
+            {
                 return false;
+            }
+
             if (previous != NdsCollisionEdge.NoNeighbour && previous >= edgeCount)
+            {
                 return false;
+            }
 
             var kind = BinaryPrimitives.ReadUInt16LittleEndian(data[(at + 8)..]);
             edges[i] = new NdsCollisionEdge(

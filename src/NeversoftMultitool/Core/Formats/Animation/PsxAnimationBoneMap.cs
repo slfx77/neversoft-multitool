@@ -15,7 +15,9 @@ internal static class PsxAnimationBoneMap
     {
         diagnostic = null;
         if (boneCount <= 0)
+        {
             return null;
+        }
 
         var sourcePsh = TryReadPsh(sourceBank);
         var targetPsh = TryReadPsh(targetCharacter);
@@ -26,7 +28,9 @@ internal static class PsxAnimationBoneMap
         }
 
         if (!TryBuild(sourcePsh, targetPsh, boneCount, out var map, out diagnostic))
+        {
             return null;
+        }
 
         return new PsxAnimationBoneRemap(map);
     }
@@ -37,7 +41,9 @@ internal static class PsxAnimationBoneMap
         int targetBoneCount)
     {
         if (remap == null || remap.IsIdentity)
+        {
             return animation;
+        }
 
         var channels = new short[targetBoneCount, PsxAnimation.ChannelsPerBone, animation.FrameCount];
         var directRotations = animation.DirectRotations != null
@@ -48,14 +54,21 @@ internal static class PsxAnimationBoneMap
         {
             var targetBone = remap.SourceToTarget[sourceBone];
             if (targetBone < 0 || targetBone >= targetBoneCount)
+            {
                 continue;
+            }
 
             for (var frame = 0; frame < animation.FrameCount; frame++)
             {
                 for (var channel = 0; channel < PsxAnimation.ChannelsPerBone; channel++)
+                {
                     channels[targetBone, channel, frame] = animation.Channels[sourceBone, channel, frame];
+                }
+
                 if (directRotations != null)
+                {
                     directRotations[targetBone, frame] = animation.DirectRotations![sourceBone, frame];
+                }
             }
         }
 
@@ -81,7 +94,9 @@ internal static class PsxAnimationBoneMap
         for (var bone = 0; bone < boneCount; bone++)
         {
             for (var frame = 0; frame < frameCount; frame++)
+            {
                 rotations[bone, frame] = Quaternion.Identity;
+            }
         }
 
         return rotations;
@@ -91,7 +106,9 @@ internal static class PsxAnimationBoneMap
     {
         var stem = Path.GetFileNameWithoutExtension(source.EntryName);
         if (string.IsNullOrWhiteSpace(stem))
+        {
             return null;
+        }
 
         var bytes = source.TryReadCompanion(stem, PshExtensions);
         return bytes == null ? null : PshFile.Parse(bytes);
@@ -166,10 +183,14 @@ internal static class PsxAnimationBoneMap
         // lowest-index duplicate wins. Tiers 2 and 3 are converter leniency for
         // cross-bank pairings the engine would leave unmapped.
         if (targetExact.TryGetValue(sourceName, out targetIndex))
+        {
             return true;
+        }
 
         if (targetIgnoreCase.TryGetValue(sourceName, out targetIndex))
+        {
             return true;
+        }
 
         return targetSemantic.TryGetValue(ToSemanticName(sourceName), out targetIndex);
     }
@@ -181,7 +202,9 @@ internal static class PsxAnimationBoneMap
         foreach (var bone in targetPsh.Bones)
         {
             if (bone.Index < 0)
+            {
                 continue;
+            }
 
             // PSH declaration order need not match numeric bone order. The
             // runtime walks its indexed table, so the lowest index is its
@@ -203,11 +226,15 @@ internal static class PsxAnimationBoneMap
         foreach (var bone in targetPsh.Bones)
         {
             if (bone.Index < 0)
+            {
                 continue;
+            }
 
             var semantic = ToSemanticName(bone.Name);
             if (ambiguous.Contains(semantic))
+            {
                 continue;
+            }
 
             if (index.TryGetValue(semantic, out var existing) && existing != bone.Index)
             {

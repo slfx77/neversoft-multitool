@@ -22,11 +22,15 @@ internal static class NdsEmbeddedAnimationDiscovery
         {
             var data = source.ReadBytes();
             if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
+            {
                 return [];
+            }
 
             var clips = NdsModelCompanions.ReadClips(source);
             if (clips.Count == 0)
+            {
                 return [];
+            }
 
             // Bones are the matrices the display list actually uses, which is what
             // NdsAnimatedModelWriter emits — see its provenance rule.
@@ -36,7 +40,9 @@ internal static class NdsEmbeddedAnimationDiscovery
             foreach (var (index, clip) in clips)
             {
                 if (!NdsPoseScatter.CanApply(geometry, clip))
+                {
                     continue;
+                }
 
                 var clipSource = new NdsAnimationSource(source, index, clip.Frames);
                 probes.Add(new AnimationProbe(

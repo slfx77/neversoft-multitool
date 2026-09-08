@@ -79,7 +79,9 @@ public static class N64SoundToolsEffectControlTimelineResolver
         ArgumentNullException.ThrowIfNull(continuation);
         ArgumentOutOfRangeException.ThrowIfZero(mixerOutputRateHz);
         if (initialEvent.NoteKind != N64SoundToolsFxInitialEventResolver.NoteKind)
+        {
             throw new InvalidDataException("a Sound Tools effect control timeline requires a playable note");
+        }
 
         var envelope = initialEvent.Envelope;
 
@@ -87,7 +89,9 @@ public static class N64SoundToolsEffectControlTimelineResolver
         var rampSamples = RoundToMicroframe(
             TimeToSamplesRoundedDownTo16(FrameMicroseconds, mixerOutputRateHz));
         if (callbackStep <= 0 || rampSamples <= 0)
+        {
             throw new InvalidDataException("Sound Tools mixer rate produces an empty control interval");
+        }
 
         int? activeCallbackCount = initialEvent.LengthMode switch
         {
@@ -275,7 +279,9 @@ public static class N64SoundToolsEffectControlTimelineResolver
     public static int EqualPower(int index)
     {
         if ((uint)index >= 128u)
+        {
             throw new ArgumentOutOfRangeException(nameof(index));
+        }
 
         return EqualPowerGains[index];
     }
@@ -288,7 +294,10 @@ public static class N64SoundToolsEffectControlTimelineResolver
         var volume = unchecked(volumeOperandRaw * (uint)envelopeVolume *
                                DefaultVelocity * effectScale) >> 13;
         if (volume > 32767)
+        {
             volume = 32767;
+        }
+
         return unchecked(volume * DefaultEffectMasterVolume) >> 15;
     }
 
@@ -305,9 +314,14 @@ public static class N64SoundToolsEffectControlTimelineResolver
         int segmentMixerSamples)
     {
         if (elapsedMixerSamples <= 0)
+        {
             return start;
+        }
+
         if (elapsedMixerSamples >= segmentMixerSamples)
+        {
             return target;
+        }
 
         var current = Math.Max(start, 1);
         var rateTarget = Math.Max(target, 1);
@@ -324,7 +338,10 @@ public static class N64SoundToolsEffectControlTimelineResolver
     {
         var converted = (float)microseconds * mixerOutputRateHz / 1_000_000.0f + 0.5f;
         if (converted > int.MaxValue)
+        {
             throw new InvalidDataException("Sound Tools mixer time conversion exceeds signed range");
+        }
+
         return (int)converted;
     }
 

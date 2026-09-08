@@ -80,8 +80,6 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 /// </summary>
 public static class GbaS3dModel
 {
-    private const uint RomBase = 0x08000000;
-
     /// <summary>The 37-word header, whose size the header itself states.</summary>
     public const int HeaderSize = 0x94;
 
@@ -125,7 +123,9 @@ public static class GbaS3dModel
 
             var model = TryClose(rom, offset);
             if (model != null)
+            {
                 models.Add(model);
+            }
         }
 
         return models;
@@ -164,12 +164,15 @@ public static class GbaS3dModel
             : model.PoseOffset + frame * model.FrameStride + info.FrameOffset;
         var result = new sbyte[info.VertexCount][];
         for (var i = 0; i < info.VertexCount; i++)
+        {
             result[i] =
             [
                 (sbyte)model.Rom[at + i * 3],
                 (sbyte)model.Rom[at + i * 3 + 1],
                 (sbyte)model.Rom[at + i * 3 + 2]
             ];
+        }
+
         return result;
     }
 
@@ -181,7 +184,10 @@ public static class GbaS3dModel
     {
         var info = model.Parts[part];
         if (!info.IsStatic)
+        {
             return null;
+        }
+
         var at = model.PoseOffset + frame * model.FrameStride + info.FrameOffset;
         return new RigidPose(
             (sbyte)model.Rom[at], (sbyte)model.Rom[at + 1], (sbyte)model.Rom[at + 2],
@@ -199,10 +205,13 @@ public static class GbaS3dModel
     {
         var clips = new List<Clip>(model.ClipCount);
         for (var i = 0; i < model.ClipCount; i++)
+        {
             clips.Add(new Clip(
                 i,
                 BinaryPrimitives.ReadUInt16LittleEndian(model.Rom.AsSpan(model.ClipTableOffset + i * 4, 2)),
                 BinaryPrimitives.ReadUInt16LittleEndian(model.Rom.AsSpan(model.ClipTableOffset + i * 4 + 2, 2))));
+        }
+
         return clips;
     }
 
@@ -215,13 +224,18 @@ public static class GbaS3dModel
     private static ModelInfo? TryClose(byte[] rom, int offset)
     {
         if (offset + HeaderSize > rom.Length)
+        {
             return null;
+        }
+
         var stride = (int)ReadU32(rom, offset + 4);
         var frameCount = (int)ReadU32(rom, offset + 8);
         var headerSize = (int)ReadU32(rom, offset + 12);
         var staticEnd = (int)ReadU32(rom, offset + 16);
         if (headerSize != HeaderSize || stride <= 0 || frameCount <= 0 || staticEnd <= headerSize)
+        {
             return null;
+        }
 
         // The per-part arrays end at the first zero face count, and every array's
         // slot 8 must be the terminator.
@@ -238,10 +252,16 @@ public static class GbaS3dModel
         {
             var faceCount = (int)ReadU32(rom, offset + (FaceCountWord + i) * 4);
             if (faceCount == 0)
+            {
                 break;
+            }
+
             var vertexCount = (int)ReadU32(rom, offset + (VertexCountWord + i) * 4);
             if (vertexCount is <= 0 or > 255)
+            {
                 return null;
+            }
+
             parts.Add(new Part(
                 i, vertexCount, faceCount,
                 (int)ReadU32(rom, offset + (StaticOffsetWord + i) * 4),
@@ -249,7 +269,9 @@ public static class GbaS3dModel
         }
 
         if (parts.Count == 0 || parts.Count(p => !p.IsStatic) > 1)
+        {
             return null;
+        }
 
         // The face bank sits one header in, and each part's faces must index
         // exactly that part's own vertices. This is the rung that discriminates.
@@ -258,7 +280,9 @@ public static class GbaS3dModel
         foreach (var part in parts)
         {
             if (at + (long)part.FaceCount * FaceRecordSize > rom.Length)
+            {
                 return null;
+            }
             // Every index is inside the part AND the top one is touched. The
             // second half is what makes this the discriminating rung: a random
             // window's indices rarely reach exactly count-1. Note the weaker
@@ -269,17 +293,25 @@ public static class GbaS3dModel
             for (var i = 0; i < part.FaceCount; i++, at += FaceRecordSize)
             {
                 if (rom[at + 11] != 0)
+                {
                     return null;
+                }
+
                 foreach (var corner in (ReadOnlySpan<byte>)[rom[at], rom[at + 1], rom[at + 2]])
                 {
                     if (corner >= part.VertexCount)
+                    {
                         return null;
+                    }
+
                     highest = Math.Max(highest, corner);
                 }
             }
 
             if (highest != part.VertexCount - 1)
+            {
                 return null;
+            }
         }
 
         // Static blocks chain from the bank's end and must land exactly on staticEnd.
@@ -287,14 +319,22 @@ public static class GbaS3dModel
         foreach (var part in parts)
         {
             if (!part.IsStatic)
+            {
                 continue;
+            }
+
             if (part.StaticOffset != cursor)
+            {
                 return null;
+            }
+
             cursor += 3 * Ceil4(part.VertexCount);
         }
 
         if (cursor != staticEnd)
+        {
             return null;
+        }
 
         // A frame is the header then one block per part, and the header's stated
         // frame offsets must be what that layout implies.
@@ -302,16 +342,23 @@ public static class GbaS3dModel
         foreach (var part in parts)
         {
             if (part.FrameOffset != frameCursor)
+            {
                 return null;
+            }
+
             frameCursor += part.IsStatic ? RigidRecordSize : 3 * Ceil4(part.VertexCount);
         }
 
         if (frameCursor != stride)
+        {
             return null;
+        }
 
         var pose = offset + staticEnd;
         if (pose + (long)stride * frameCount > rom.Length)
+        {
             return null;
+        }
 
         // The clip table partitions the pool exactly and so terminates itself.
         var clipTable = pose + stride * frameCount;
@@ -321,11 +368,17 @@ public static class GbaS3dModel
         {
             var entry = clipTable + clipCount * 4;
             if (entry + 4 > rom.Length)
+            {
                 return null;
+            }
+
             int start = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(entry, 2));
             int count = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(entry + 2, 2));
             if (start != position || count <= 0 || position + count > frameCount)
+            {
                 return null;
+            }
+
             position += count;
             clipCount++;
         }

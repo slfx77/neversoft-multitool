@@ -80,8 +80,16 @@ public sealed class GbaLevel2dSource : ILevel2dSource
             foreach (var level in GbaThps3LevelArt.FindLevels(rom))
             {
                 var offset = level.LevelRecordOffset;
-                if (offset < 0 || offset + record.Length > rom.Length) continue;
-                if (!rom.AsSpan(offset, record.Length).SequenceEqual(record)) continue;
+                if (offset < 0 || offset + record.Length > rom.Length)
+                {
+                    continue;
+                }
+
+                if (!rom.AsSpan(offset, record.Length).SequenceEqual(record))
+                {
+                    continue;
+                }
+
                 return new GbaLevel2dSource(rom, offset, $"level{level.Index}", thps3: level);
             }
 
@@ -95,8 +103,16 @@ public sealed class GbaLevel2dSource : ILevel2dSource
             foreach (var level in GbaLaterLevelArt.FindLevels(rom))
             {
                 var offset = level.ArtRecordOffset;
-                if (offset < 0 || offset + record.Length > rom.Length) continue;
-                if (!rom.AsSpan(offset, record.Length).SequenceEqual(record)) continue;
+                if (offset < 0 || offset + record.Length > rom.Length)
+                {
+                    continue;
+                }
+
+                if (!rom.AsSpan(offset, record.Length).SequenceEqual(record))
+                {
+                    continue;
+                }
+
                 return new GbaLevel2dSource(
                     rom, level.LevelRecordOffset, $"level{level.Index}", level);
             }
@@ -105,7 +121,10 @@ public sealed class GbaLevel2dSource : ILevel2dSource
         }
 
         var trueRecord = GbaLevelCarver.FindRecordOffset(rom, record);
-        if (trueRecord < 0) return null;
+        if (trueRecord < 0)
+        {
+            return null;
+        }
 
         // The ROM names its own levels; the carved entry name is the join key,
         // exactly as MeshModelParser.ParseGbaLevel resolves it.
@@ -113,7 +132,10 @@ public sealed class GbaLevel2dSource : ILevel2dSource
         foreach (var carved in GbaLevelCarver.ListLevels(rom))
         {
             if (!carved.EntryName.EndsWith(entryFileName, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             name = carved.Name;
             break;
         }
@@ -161,10 +183,15 @@ public sealed class GbaLevel2dSource : ILevel2dSource
         // empty-scene state), but an overlay would imply a registration we cannot
         // substantiate.
         if (_thps3 != null || _later != null)
+        {
             return null;
+        }
 
         var art = GbaLevelImages.RenderColourSurface(_rom, ScanLevel());
-        if (art == null) return null;
+        if (art == null)
+        {
+            return null;
+        }
 
         return Wrap(GbaCollisionRenderer.RenderArtOverlay(
             _rom, _trueRecordOffset, art.Value.Width, art.Value.Height, art.Value.Rgba));

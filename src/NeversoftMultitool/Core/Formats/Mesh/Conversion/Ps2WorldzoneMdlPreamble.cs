@@ -27,7 +27,9 @@ internal static class Ps2WorldzoneMdlPreamble
     {
         var preambleStart = FindMdlPreambleStart(mdlData);
         if (preambleStart < 0)
+        {
             return mdlData;
+        }
 
         var fullRecordEnd = preambleStart;
         var existingRecords = 0;
@@ -40,11 +42,15 @@ internal static class Ps2WorldzoneMdlPreamble
         }
 
         if (existingRecords < MinLevelMdlPreambleRecords)
+        {
             return mdlData;
+        }
 
         var trailingBytes = mdlData.Length - fullRecordEnd;
         if (trailingBytes <= 0 || trailingBytes >= MdlPreambleRecordSize)
+        {
             return mdlData;
+        }
 
         var logicalBase = checked((int)mdlEntry.Offset);
         var maxLogicalLength = Math.Min(
@@ -62,7 +68,9 @@ internal static class Ps2WorldzoneMdlPreamble
         }
 
         if (addedRecords == 0 || extendedEnd <= mdlData.Length)
+        {
             return mdlData;
+        }
 
         var addedLeafRefsIntoMdl = 0;
         for (var recordOffset = fullRecordEnd;
@@ -71,15 +79,21 @@ internal static class Ps2WorldzoneMdlPreamble
         {
             var flags = ReadUInt32(pakBytes, logicalBase + recordOffset + 0x3C);
             if ((flags & 0x2u) == 0)
+            {
                 continue;
+            }
 
             var field40 = ReadUInt32(pakBytes, logicalBase + recordOffset + 0x40);
             if (field40 < mdlData.Length)
+            {
                 addedLeafRefsIntoMdl++;
+            }
         }
 
         if (addedLeafRefsIntoMdl == 0)
+        {
             return mdlData;
+        }
 
         var extended = new byte[extendedEnd];
         Array.Copy(pakBytes, logicalBase, extended, 0, extended.Length);
@@ -91,7 +105,9 @@ internal static class Ps2WorldzoneMdlPreamble
         for (var i = 0; i + 4 <= data.Length; i += 4)
         {
             if (ReadUInt32(data, i) != MdlPreambleRecordSignature)
+            {
                 continue;
+            }
 
             return i >= MdlPreambleRecordSignatureOffset
                 ? i - MdlPreambleRecordSignatureOffset

@@ -22,7 +22,9 @@ public static class Ps1TextureDecoder
         bool allowMissingFinalAlignment = false)
     {
         if (header.Width <= 0 || header.Height <= 0)
+        {
             return null;
+        }
 
         var padWidth = (header.Width + 0x3) & ~0x3;
         padWidth >>= 1;
@@ -30,12 +32,17 @@ public static class Ps1TextureDecoder
         var realLen = pixelLength + GetPaddingAmount(header, padWidth);
         var palIndices = reader.ReadBytes(realLen);
         if (!HasCompletePayload(reader, palIndices.Length, pixelLength, realLen, allowMissingFinalAlignment))
+        {
             return null;
+        }
 
         // Find matching palette
         foreach (var pal in palette4Bit)
         {
-            if (pal.TexId != header.TexId) continue;
+            if (pal.TexId != header.TexId)
+            {
+                continue;
+            }
 
             var pixels = new byte[header.Width * header.Height * 4];
             var runtimeAlpha = preserveRuntimeSemiTransparency
@@ -56,11 +63,17 @@ public static class Ps1TextureDecoder
                         rgba,
                         runtimeAlpha == null);
                     if (runtimeAlpha != null)
+                    {
                         ApplyRuntimePaletteAlpha(rgba, runtimeAlpha[colorIndex]);
+                    }
 
                     // Note: Python uses pixels[y * width - x] which wraps around
                     var pixelIndex = y * header.Width - x;
-                    if (pixelIndex < 0) pixelIndex += header.Width * header.Height;
+                    if (pixelIndex < 0)
+                    {
+                        pixelIndex += header.Width * header.Height;
+                    }
+
                     var offset = pixelIndex * 4;
 
                     pixels[offset] = rgba[0];
@@ -85,19 +98,26 @@ public static class Ps1TextureDecoder
         bool allowMissingFinalAlignment = false)
     {
         if (header.Width <= 0 || header.Height <= 0)
+        {
             return null;
+        }
 
         var padWidth = (header.Width + 0x1) & ~0x1;
         var pixelLength = padWidth * header.Height;
         var realLen = pixelLength + GetPaddingAmount(header, padWidth);
         var palIndices = reader.ReadBytes(realLen);
         if (!HasCompletePayload(reader, palIndices.Length, pixelLength, realLen, allowMissingFinalAlignment))
+        {
             return null;
+        }
 
         // Find matching palette
         foreach (var pal in palette8Bit)
         {
-            if (pal.TexId != header.TexId) continue;
+            if (pal.TexId != header.TexId)
+            {
+                continue;
+            }
 
             var pixels = new byte[header.Width * header.Height * 4];
             var runtimeAlpha = preserveRuntimeSemiTransparency
@@ -117,11 +137,17 @@ public static class Ps1TextureDecoder
                         rgba,
                         runtimeAlpha == null);
                     if (runtimeAlpha != null)
+                    {
                         ApplyRuntimePaletteAlpha(rgba, runtimeAlpha[colorIndex]);
+                    }
 
                     // Note: Python uses pixels[y * width - x] which wraps around
                     var pixelIndex = y * header.Width - x;
-                    if (pixelIndex < 0) pixelIndex += header.Width * header.Height;
+                    if (pixelIndex < 0)
+                    {
+                        pixelIndex += header.Width * header.Height;
+                    }
+
                     var offset = pixelIndex * 4;
 
                     pixels[offset] = rgba[0];
@@ -194,7 +220,9 @@ public static class Ps1TextureDecoder
         }
 
         if (!foundTransparent)
+        {
             Array.Fill(alpha, RuntimeSemiTransparencyAlpha);
+        }
 
         return alpha;
     }
@@ -203,7 +231,9 @@ public static class Ps1TextureDecoder
     {
         rgba[3] = alpha;
         if (alpha == 0)
+        {
             rgba[..3].Clear();
+        }
     }
 
     private static int GetPaddingAmount(PsxTextureHeader header, int padWidth)

@@ -42,7 +42,11 @@ public sealed class RwMaterial
     {
         get
         {
-            if (GsAlpha == 0) return false;
+            if (GsAlpha == 0)
+            {
+                return false;
+            }
+
             var fieldA = GsAlpha & 0x03;
             var fieldB = (GsAlpha >> 2) & 0x03;
             var fieldD = (GsAlpha >> 6) & 0x03;

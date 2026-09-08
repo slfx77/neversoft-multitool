@@ -26,7 +26,9 @@ internal static class N64CollisionTriggerGeometryWriter
     {
         context = null;
         if (source.RenderBank == null)
+        {
             return false;
+        }
 
         var meshes = N64RenderBankFile.Parse(source.RenderBank);
         var binding = N64AnimatedModelGate.CreateStaticBindingPlan(
@@ -37,21 +39,27 @@ internal static class N64CollisionTriggerGeometryWriter
             meshes);
         var scale = binding.VertexScaleFactor / source.Shell.ScaleDivisor;
         if (!float.IsFinite(scale) || scale <= 0f)
+        {
             return false;
+        }
 
         var byNode = new Dictionary<int, N64RenderBankFile.N64RenderMesh>();
         foreach (var mesh in meshes)
         {
             // Duplicate node ids make object-to-mesh ownership ambiguous.
             if (!byNode.TryAdd(mesh.NodeIndex, mesh))
+            {
                 return false;
+            }
         }
 
         var placements = new List<N64PlacedRenderMesh>();
         for (var objectIndex = 0; objectIndex < source.Shell.Objects.Count; objectIndex++)
         {
             if (byNode.TryGetValue(source.Shell.Objects[objectIndex].MeshIndex, out var mesh))
+            {
                 placements.Add(new N64PlacedRenderMesh(objectIndex, mesh));
+            }
         }
 
         context = new N64ActiveGeometryContext(binding, scale, placements);
@@ -101,14 +109,20 @@ internal static class N64CollisionTriggerGeometryWriter
             foreach (var triangle in placement.Mesh.Triangles)
             {
                 if (!ParticipatesInCollisionTriggerSurface(triangle))
+                {
                     continue;
+                }
 
                 participating++;
                 if (!TryPositions(shell, context, placement, triangle, out var a, out var b, out var c))
+                {
                     return false;
+                }
 
                 if (ModelDocumentGeometryAdapter.IsDegenerate(a, b, c))
+                {
                     continue;
+                }
 
                 renderable++;
                 rawGroups.Add(triangle.Flags);
@@ -132,7 +146,9 @@ internal static class N64CollisionTriggerGeometryWriter
         N64ActiveGeometryContext context)
     {
         if (!TryAnalyze(shell, context, out var analysis))
+        {
             return 0;
+        }
 
         var groups = new SortedDictionary<uint, GeometryGroup>();
         foreach (var placement in context.Placements)
@@ -140,7 +156,9 @@ internal static class N64CollisionTriggerGeometryWriter
             foreach (var triangle in placement.Mesh.Triangles)
             {
                 if (!ParticipatesInCollisionTriggerSurface(triangle))
+                {
                     continue;
+                }
 
                 // TryAnalyze proved all three resolutions and their stability;
                 // retain a defensive all-or-nothing check before mutation.
@@ -180,7 +198,9 @@ internal static class N64CollisionTriggerGeometryWriter
 
         var triangleCount = groups.Values.Sum(static group => group.Indices.Count / 3);
         if (triangleCount != analysis.RenderableTriangles)
+        {
             return 0;
+        }
 
         var materialIndex = document.Materials.Count;
         document.Materials.Add(new RenderMaterial
@@ -196,7 +216,9 @@ internal static class N64CollisionTriggerGeometryWriter
         foreach (var (rawFlags, group) in groups)
         {
             if (group.Indices.Count == 0)
+            {
                 continue;
+            }
 
             var skin = context.Binding.IsSkinned
                 ? new ModelSkinBinding
@@ -220,7 +242,9 @@ internal static class N64CollisionTriggerGeometryWriter
         }
 
         if (collisionMesh.Primitives.Count == 0)
+        {
             return 0;
+        }
 
         ModelDocumentGeometryAdapter.AddMeshNode(
             document, "n64_collision_trigger_overlay", collisionMesh);

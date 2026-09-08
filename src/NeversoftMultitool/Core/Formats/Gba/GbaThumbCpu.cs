@@ -124,7 +124,9 @@ internal sealed class GbaThumbCpu
         _runtimeWords = runtimeWords;
         _runtimeBytes = runtimeBytes;
         for (var i = 0; i < _runtimeObjectBankPointer.Length; i++)
+        {
             _runtimeObjectBankPointer[i] = (byte)(runtimeObjectBank >> (8 * i));
+        }
 
         Array.Clear(_r);
         _r[0] = (uint)a0;
@@ -138,9 +140,15 @@ internal sealed class GbaThumbCpu
         for (var steps = 0;; steps++)
         {
             if (steps > Budget)
+            {
                 throw new InvalidDataException("THUMB accessor exceeded its step budget");
+            }
+
             if (pc is 0xFFFFFFF0 or 0xFFFFFFF1)
+            {
                 return (int)_r[0];
+            }
+
             try
             {
                 pc = Step(rom, pc & ~1u);
@@ -196,7 +204,9 @@ internal sealed class GbaThumbCpu
 
         // Format 4: ALU operations on low registers.
         if ((op & 0xFC00) == 0x4000)
+        {
             return AluOp(op, next);
+        }
 
         // Format 5: high-register operations and branch-exchange.
         if ((op & 0xFC00) == 0x4400)
@@ -209,8 +219,11 @@ internal sealed class GbaThumbCpu
                 {
                     var sum = unchecked(_r[rd] + _r[rs]);
                     if (rd == 15)
-                        return sum;
-                    _r[rd] = sum;
+                        {
+                            return sum;
+                        }
+
+                        _r[rd] = sum;
                     return next;
                 }
                 case 1:
@@ -218,7 +231,10 @@ internal sealed class GbaThumbCpu
                     return next; // cmp
                 case 2: // mov (no flags); writing PC is a branch
                     if (rd == 15)
+                    {
                         return _r[rs];
+                    }
+
                     _r[rd] = _r[rs];
                     return next;
                 default: return _r[rs]; // bx
@@ -241,8 +257,14 @@ internal sealed class GbaThumbCpu
             if ((op & 0x0200) == 0) // format 7: word / byte
             {
                 var size = ((op >> 10) & 1) != 0 ? 1 : 4;
-                if (((op >> 11) & 1) != 0) _r[rd] = Load(rom, addr, size, false);
-                else Store(addr, size, _r[rd]);
+                if (((op >> 11) & 1) != 0)
+                {
+                    _r[rd] = Load(rom, addr, size, false);
+                }
+                else
+                {
+                    Store(addr, size, _r[rd]);
+                }
             }
             else // format 8
             {
@@ -265,8 +287,15 @@ internal sealed class GbaThumbCpu
             var isByte = ((op >> 12) & 1) != 0;
             var size = isByte ? 1 : 4;
             var addr = unchecked(_r[(op >> 3) & 7] + (uint)(((op >> 6) & 0x1F) * (isByte ? 1 : 4)));
-            if (((op >> 11) & 1) != 0) _r[rd] = Load(rom, addr, size, false);
-            else Store(addr, size, _r[rd]);
+            if (((op >> 11) & 1) != 0)
+            {
+                _r[rd] = Load(rom, addr, size, false);
+            }
+            else
+            {
+                Store(addr, size, _r[rd]);
+            }
+
             return next;
         }
 
@@ -275,8 +304,15 @@ internal sealed class GbaThumbCpu
         {
             var rd = op & 7;
             var addr = unchecked(_r[(op >> 3) & 7] + (uint)(((op >> 6) & 0x1F) * 2));
-            if (((op >> 11) & 1) != 0) _r[rd] = Load(rom, addr, 2, false);
-            else Store(addr, 2, _r[rd]);
+            if (((op >> 11) & 1) != 0)
+            {
+                _r[rd] = Load(rom, addr, 2, false);
+            }
+            else
+            {
+                Store(addr, 2, _r[rd]);
+            }
+
             return next;
         }
 
@@ -285,8 +321,15 @@ internal sealed class GbaThumbCpu
         {
             var rd = (op >> 8) & 7;
             var addr = unchecked(_r[13] + (uint)((byte)op * 4));
-            if (((op >> 11) & 1) != 0) _r[rd] = Load(rom, addr, 4, false);
-            else Store(addr, 4, _r[rd]);
+            if (((op >> 11) & 1) != 0)
+            {
+                _r[rd] = Load(rom, addr, 4, false);
+            }
+            else
+            {
+                Store(addr, 4, _r[rd]);
+            }
+
             return next;
         }
 
@@ -309,7 +352,9 @@ internal sealed class GbaThumbCpu
 
         // Format 14: push/pop.
         if ((op & 0xF600) == 0xB400)
+        {
             return PushPop(rom, op, next);
+        }
 
         // Format 16: conditional branch.
         if ((op & 0xF000) == 0xD000)
@@ -332,7 +377,10 @@ internal sealed class GbaThumbCpu
             }
 
             if (cond >= 0xE)
+            {
                 throw new InvalidDataException($"unsupported conditional branch 0x{op:X4} at 0x{pc:X8}");
+            }
+
             var target = unchecked(pc + 4 + (uint)((sbyte)(byte)op * 2));
             return Condition(cond) ? target : next;
         }
@@ -342,7 +390,10 @@ internal sealed class GbaThumbCpu
         {
             var offset = (op & 0x7FF) << 1;
             if ((offset & 0x800) != 0)
+            {
                 offset -= 0x1000;
+            }
+
             return unchecked(pc + 4 + (uint)offset);
         }
 
@@ -351,10 +402,16 @@ internal sealed class GbaThumbCpu
         {
             var low = ReadHalf(rom, pc + 2);
             if ((low & 0xF800) != 0xF800)
+            {
                 throw new InvalidDataException($"malformed BL pair at 0x{pc:X8}");
+            }
+
             var offset = ((op & 0x7FF) << 12) | ((low & 0x7FF) << 1);
             if ((offset & 0x400000) != 0)
+            {
                 offset -= 0x800000;
+            }
+
             var target = unchecked(pc + 4 + (uint)offset);
             return CallOrHook(rom, target, pc + 4);
         }
@@ -404,7 +461,10 @@ internal sealed class GbaThumbCpu
             for (var i = 7; i >= 0; i--)
             {
                 if ((list & (1 << i)) == 0)
+                {
                     continue;
+                }
+
                 _r[13] -= 4;
                 Store(_r[13], 4, _r[i]);
             }
@@ -415,13 +475,19 @@ internal sealed class GbaThumbCpu
         for (var i = 0; i < 8; i++)
         {
             if ((list & (1 << i)) == 0)
+            {
                 continue;
+            }
+
             _r[i] = Load(rom, _r[13], 4, false);
             _r[13] += 4;
         }
 
         if (!extra)
+        {
             return next;
+        }
+
         var pcValue = Load(rom, _r[13], 4, false);
         _r[13] += 4;
         return pcValue;
@@ -469,7 +535,10 @@ internal sealed class GbaThumbCpu
                 return returnTo;
             default:
                 if (target < RomBase || target >= RomBase + (uint)rom.Length)
+                {
                     throw new InvalidDataException($"unhandled BL to 0x{target:X8}");
+                }
+
                 _r[14] = returnTo | 1;
                 return target;
         }
@@ -497,9 +566,15 @@ internal sealed class GbaThumbCpu
         // boundary rounding anyway so this remains the BIOS integer operation.
         var root = (uint)Math.Sqrt(value);
         while ((ulong)(root + 1) * (root + 1) <= value)
+        {
             root++;
+        }
+
         while ((ulong)root * root > value)
+        {
             root--;
+        }
+
         return root;
     }
 
@@ -509,19 +584,31 @@ internal sealed class GbaThumbCpu
         {
             case 0: // LSL
                 if (amount == 0)
+                {
                     return value;
+                }
+
                 if (amount > 32)
+                {
                     return 0;
+                }
+
                 _c = amount <= 32 && ((value >> (32 - amount)) & 1) != 0;
                 return amount < 32 ? value << amount : 0u;
             case 1: // LSR
                 if (amount == 0)
+                {
                     amount = 32;
+                }
+
                 _c = amount <= 32 && ((value >> (amount - 1)) & 1) != 0;
                 return amount < 32 ? value >> amount : 0u;
             default: // ASR
                 if (amount is 0 or > 31)
+                {
                     amount = 31;
+                }
+
                 _c = (((int)value >> (amount - 1)) & 1) != 0;
                 return unchecked((uint)((int)value >> amount));
         }
@@ -576,9 +663,15 @@ internal sealed class GbaThumbCpu
         var source = Resolve(rom, address, size, out var offset);
         uint value = 0;
         for (var i = 0; i < size; i++)
+        {
             value |= (uint)source[offset + i] << (8 * i);
+        }
+
         if (!signed)
+        {
             return value;
+        }
+
         var signBit = 1u << (8 * size - 1);
         return (value & signBit) != 0 ? value | ~(signBit * 2 - 1) : value;
     }
@@ -586,10 +679,15 @@ internal sealed class GbaThumbCpu
     private void Store(uint address, int size, uint value)
     {
         if (address < StackTop - StackBytes || address + (uint)size > StackTop)
+        {
             throw new InvalidDataException($"store outside the modelled stack at 0x{address:X8}");
+        }
+
         var offset = (int)(address - (StackTop - StackBytes));
         for (var i = 0; i < size; i++)
+        {
             _stack[offset + i] = (byte)(value >> (8 * i));
+        }
     }
 
     private ReadOnlySpan<byte> Resolve(ReadOnlySpan<byte> rom, uint address, int size, out int offset)
@@ -627,7 +725,10 @@ internal sealed class GbaThumbCpu
             && _runtimeWords.TryGetValue(address, out var modelledWord))
         {
             for (var i = 0; i < _runtimeWordPointer.Length; i++)
+            {
                 _runtimeWordPointer[i] = (byte)(modelledWord >> (8 * i));
+            }
+
             offset = 0;
             return _runtimeWordPointer;
         }
@@ -664,7 +765,10 @@ internal sealed class GbaThumbCpu
     private static ushort ReadHalf(ReadOnlySpan<byte> rom, uint address)
     {
         if (address < RomBase || address + 2 > RomBase + (uint)rom.Length)
+        {
             throw new InvalidDataException($"instruction fetch outside ROM at 0x{address:X8}");
+        }
+
         var offset = (int)(address - RomBase);
         return (ushort)(rom[offset] | (rom[offset + 1] << 8));
     }

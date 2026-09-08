@@ -27,14 +27,22 @@ internal sealed class ArchiveAnimationCatalog : IDisposable
         List<ArchiveAssetBackend>? backends = null;
         lock (_lifetimeLock)
         {
-            if (_disposeRequested) return;
+            if (_disposeRequested)
+            {
+                return;
+            }
+
             _disposeRequested = true;
             if (_leaseCount == 0)
+            {
                 backends = DetachBackends();
+            }
         }
 
         if (backends != null)
+        {
             DisposeBackends(backends);
+        }
     }
 
     /// <summary>
@@ -88,7 +96,11 @@ internal sealed class ArchiveAnimationCatalog : IDisposable
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var nested = backend.TryOpenNested(entry);
-                    if (nested == null) continue;
+                    if (nested == null)
+                    {
+                        continue;
+                    }
+
                     owned.Add(nested);
                     pending.Enqueue(nested);
                 }
@@ -109,15 +121,21 @@ internal sealed class ArchiveAnimationCatalog : IDisposable
         lock (_lifetimeLock)
         {
             if (_leaseCount <= 0)
+            {
                 throw new InvalidOperationException("Archive animation catalog lease underflow.");
+            }
 
             _leaseCount--;
             if (_disposeRequested && _leaseCount == 0)
+            {
                 backends = DetachBackends();
+            }
         }
 
         if (backends != null)
+        {
             DisposeBackends(backends);
+        }
     }
 
     private List<ArchiveAssetBackend>? DetachBackends()
@@ -132,7 +150,9 @@ internal sealed class ArchiveAnimationCatalog : IDisposable
         // Nested reload closures refer to their parents, so release children
         // before the root handle.
         for (var index = backends.Count - 1; index >= 0; index--)
+        {
             backends[index].FileSystem.Dispose();
+        }
     }
 
     private sealed class CatalogLease(ArchiveAnimationCatalog owner) : IDisposable

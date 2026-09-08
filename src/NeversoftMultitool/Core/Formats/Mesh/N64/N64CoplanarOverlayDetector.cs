@@ -79,22 +79,30 @@ internal static class N64CoplanarOverlayDetector
     {
         var planes = CollectPlanes(sources, scale);
         if (planes.Count == 0)
+        {
             return Empty;
+        }
 
         var planeGroups = new List<Dictionary<N64TriangleInstanceKey, int>>();
         foreach (var candidates in planes.Values)
         {
             if (candidates.Count is < 2 or > MaximumBucketSize)
+            {
                 continue;
+            }
 
             var overlays = new HashSet<N64TriangleInstanceKey>();
             SweepPairs(candidates, scale, overlays);
             if (overlays.Count > 0)
+            {
                 planeGroups.Add(RankOverlays(candidates, overlays));
+            }
         }
 
         if (planeGroups.Count == 0)
+        {
             return Empty;
+        }
 
         var groups = new Dictionary<N64TriangleInstanceKey, N64CoplanarOverlayAssignment>();
         var groupId = 0;
@@ -110,13 +118,18 @@ internal static class N64CoplanarOverlayDetector
             foreach (var (key, rank) in planeGroup)
             {
                 if (groups.ContainsKey(key))
+                {
                     continue;
+                }
+
                 groups[key] = new N64CoplanarOverlayAssignment(groupId, rank);
                 claimed = true;
             }
 
             if (claimed)
+            {
                 groupId++;
+            }
         }
 
         return groups;
@@ -136,7 +149,9 @@ internal static class N64CoplanarOverlayDetector
         foreach (var source in sources)
         {
             if (!TryCreateCandidate(source, planeTolerance, out var plane, out var candidate))
+            {
                 continue;
+            }
 
             Add(plane, candidate);
             Add(plane with { Distance = plane.Distance + 1 }, candidate);
@@ -166,17 +181,23 @@ internal static class N64CoplanarOverlayDetector
         candidate = null!;
         var points = source.Points;
         if (points.Length != 3)
+        {
             return false;
+        }
 
         var cross = Vector3.Cross(points[1] - points[0], points[2] - points[0]);
         var twiceArea = cross.Length();
         if (twiceArea < 1e-5f)
+        {
             return false;
+        }
 
         var normal = cross / twiceArea;
         var normalFlipped = CoplanarOverlayGeometry.FirstSignificantComponent(normal) < 0f;
         if (normalFlipped)
+        {
             normal = -normal;
+        }
 
         var distance = Vector3.Dot(normal, points[0]);
         plane = new PlaneKey(
@@ -214,7 +235,10 @@ internal static class N64CoplanarOverlayDetector
             for (var j = i + 1; j < ordered.Count; j++)
             {
                 if (Component(ordered[j].Min, axis) > reach)
+                {
                     break;
+                }
+
                 ClassifyPair(ordered[i], ordered[j], overlays);
             }
         }
@@ -264,7 +288,9 @@ internal static class N64CoplanarOverlayDetector
     {
         var doubleSided = ((first.FaceFlags | second.FaceFlags) & PsxFaceFlags.DoubleSided) != 0;
         if (first.NormalFlipped != second.NormalFlipped && !doubleSided)
+        {
             return;
+        }
 
         // A pair with ANY semi-transparent member is not a draw-order problem,
         // exactly as on the PS1. Measured 2026-08-07: including them made
@@ -275,14 +301,20 @@ internal static class N64CoplanarOverlayDetector
         // the PS1 path uses; flagging them here as well would separate one face
         // twice.
         if (((first.FaceFlags | second.FaceFlags) & PsxFaceFlags.SemiTransparent) != 0)
+        {
             return;
+        }
 
         var (smaller, larger) = first.Area <= second.Area ? (first, second) : (second, first);
         if (smaller.Area >= larger.Area * DecalAreaRatio)
+        {
             return;
+        }
 
         if (CoplanarOverlayGeometry.HasInteriorOverlap(smaller.Points, larger.Points))
+        {
             overlays.Add(smaller.Key);
+        }
     }
 
     /// <summary>

@@ -50,10 +50,14 @@ public static class NextGenVramTwinLocator
         ArgumentNullException.ThrowIfNull(dictionaryData);
 
         if (source.FileSystemPath is { } path)
+        {
             return TryLoad(path, dictionaryData);
+        }
 
         if (!IsNonEmptyPs3Dictionary(dictionaryData, out _))
+        {
             return null;
+        }
 
         var exactPayloads = new List<byte[]>();
         foreach (var candidateName in NextGenTexFile.GetVramTwinCandidateFileNames(source.EntryName))
@@ -70,7 +74,11 @@ public static class NextGenVramTwinLocator
                 return null;
             }
 
-            if (bytes == null) continue;
+            if (bytes == null)
+            {
+                continue;
+            }
+
             exactPayloads.Add(bytes);
         }
 
@@ -118,7 +126,9 @@ public static class NextGenVramTwinLocator
         ArgumentNullException.ThrowIfNull(dictionaryData);
 
         if (!IsNonEmptyPs3Dictionary(dictionaryData, out _))
+        {
             return NextGenVramPayloadResolution.Missing;
+        }
 
         string fullPath;
         try
@@ -139,7 +149,10 @@ public static class NextGenVramTwinLocator
             {
                 var readBytes = TryReadReference(candidate);
                 if (readBytes == null)
+                {
                     return NextGenVramPayloadResolution.Missing;
+                }
+
                 exactPayloads.Add((candidate, readBytes));
             }
 
@@ -204,7 +217,9 @@ public static class NextGenVramTwinLocator
     {
         required = 0;
         if (!NextGenTexFile.TryProbe(data, out var isPs3, out _) || !isPs3)
+        {
             return false;
+        }
 
         required = NextGenTexFile.GetRequiredPayloadLength(data);
         return required > 0;
@@ -214,7 +229,10 @@ public static class NextGenVramTwinLocator
         string dictionaryPath)
     {
         var directory = Path.GetDirectoryName(dictionaryPath);
-        if (directory == null) return [];
+        if (directory == null)
+        {
+            return [];
+        }
 
         var candidateDirectory = directory;
         var parent = Path.GetDirectoryName(directory);
@@ -223,13 +241,17 @@ public static class NextGenVramTwinLocator
             var vramDirectory = Path.Combine(
                 parent, NextGenTexFile.GetVramTwinDirectoryName(directory));
             if (Directory.Exists(vramDirectory))
+            {
                 candidateDirectory = vramDirectory;
+            }
         }
 
         var names = NextGenTexFile.GetVramTwinCandidateFileNames(dictionaryPath).ToList();
         var hashedName = GetHashNamedTwinFileName(Path.GetFileName(dictionaryPath));
         if (hashedName != null && !names.Contains(hashedName, StringComparer.OrdinalIgnoreCase))
+        {
             names.Add(hashedName);
+        }
 
         var candidates = new List<PayloadReference>();
         foreach (var name in names)
@@ -237,7 +259,11 @@ public static class NextGenVramTwinLocator
             var path = Path.Combine(candidateDirectory, name);
             try
             {
-                if (!File.Exists(path)) continue;
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
                 candidates.Add(PayloadReference.ForFile(path, new FileInfo(path).Length));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
@@ -259,7 +285,9 @@ public static class NextGenVramTwinLocator
                  })
         {
             if (dictionaryName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
                 return dictionaryName[..^suffix.Length] + $".{typeHash:X8}.ps3";
+            }
         }
 
         return null;
@@ -272,7 +300,9 @@ public static class NextGenVramTwinLocator
     {
         reference = default;
         if (!TryFindPs3DataRoot(dictionaryPath, out var dataRoot))
+        {
             return false;
+        }
 
         var catalog = ContentCatalogs.GetOrAdd(
             dataRoot,
@@ -307,7 +337,9 @@ public static class NextGenVramTwinLocator
                 }
 
                 if (!IsNonEmptyPs3Dictionary(metadata, out var required))
+                {
                     continue;
+                }
 
                 var fingerprint = Convert.ToHexString(SHA256.HashData(metadata));
                 if (!buckets.TryGetValue(fingerprint, out var bucket))
@@ -449,7 +481,9 @@ public static class NextGenVramTwinLocator
         mainArchive = candidateMain;
         vramArchive = "";
         if (!candidateMain.EndsWith(PakSuffix, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         vramArchive = candidateMain[..^PakSuffix.Length] + VramPakSuffix;
         return File.Exists(mainArchive) && File.Exists(vramArchive);
@@ -466,7 +500,10 @@ public static class NextGenVramTwinLocator
         reference = default;
         source = NextGenVramPayloadSource.None;
         var cacheKey = BuildArchiveCatalogKey(mainArchive, vramArchive);
-        if (cacheKey == null) return false;
+        if (cacheKey == null)
+        {
+            return false;
+        }
 
         var catalog = ArchiveCatalogs.GetOrAdd(
             cacheKey,
@@ -507,7 +544,9 @@ public static class NextGenVramTwinLocator
             using var mainFileSystem = ArchiveFileSystem.TryOpen(mainArchive);
             using var vramFileSystem = ArchiveFileSystem.TryOpen(vramArchive);
             if (mainFileSystem == null || vramFileSystem == null)
+            {
                 return ArchivePairCatalog.Empty;
+            }
 
             var descriptors = PakArchive.GetTypedEntries(mainArchive);
             var payloads = PakArchive.GetTypedEntries(vramArchive);
@@ -542,18 +581,26 @@ public static class NextGenVramTwinLocator
 
                     var required = NextGenTexFile.GetRequiredPayloadLength(metadata);
                     if (required == 0)
+                    {
                         continue;
+                    }
+
                     typedDescriptors.Add(new DescriptorEntry(entry, metadata, required));
                 }
 
-                if (invalidPopulation) continue;
+                if (invalidPopulation)
+                {
+                    continue;
+                }
 
                 var typedPayloads = payloads
                     .Where(item => item.TypeHash == kinds.PayloadType)
                     .Select(static item => item.Entry)
                     .ToArray();
                 if (typedDescriptors.Count == 0 || typedDescriptors.Count != typedPayloads.Length)
+                {
                     continue;
+                }
 
                 var populationPairs = new List<(DescriptorEntry Descriptor, ArchiveEntry Payload)>();
                 for (var index = 0; index < typedDescriptors.Count; index++)
@@ -574,7 +621,10 @@ public static class NextGenVramTwinLocator
                     populationPairs.Add((descriptor, payload));
                 }
 
-                if (invalidPopulation) continue;
+                if (invalidPopulation)
+                {
+                    continue;
+                }
 
                 foreach (var (descriptor, payload) in populationPairs)
                 {
@@ -642,14 +692,18 @@ public static class NextGenVramTwinLocator
         var offsetToken = unchecked((uint)entry.Offset).ToString("X8");
         var offsetUnderscore = stem.LastIndexOf('_');
         if (offsetUnderscore < 0)
+        {
             return decoratedStem;
+        }
 
         if (!string.Equals(
                 stem[(offsetUnderscore + 1)..], offsetToken,
                 StringComparison.OrdinalIgnoreCase))
         {
             if (!int.TryParse(stem[(offsetUnderscore + 1)..], out _))
+            {
                 return decoratedStem;
+            }
 
             stem = stem[..offsetUnderscore];
             offsetUnderscore = stem.LastIndexOf('_');
@@ -666,7 +720,9 @@ public static class NextGenVramTwinLocator
         var crcStem = QbKey.QbKey.TryResolve(entry.Crc)
                       ?? $"{entry.Crc:X8}";
         if (string.Equals(logicalStem, crcStem, StringComparison.OrdinalIgnoreCase))
+        {
             return logicalStem;
+        }
 
         return decoratedStem;
     }
@@ -694,21 +750,35 @@ public static class NextGenVramTwinLocator
         string payloadEntryName)
     {
         var parent = Path.GetDirectoryName(extractedMainRoot);
-        if (parent == null) return null;
+        if (parent == null)
+        {
+            return null;
+        }
 
         var vramRoot = Path.Combine(parent, Path.GetFileNameWithoutExtension(vramArchive));
         var path = Path.Combine(
             vramRoot, NormalizeEntryPath(payloadEntryName).Replace('/', Path.DirectorySeparatorChar));
-        if (File.Exists(path)) return path;
+        if (File.Exists(path))
+        {
+            return path;
+        }
 
         var name = Path.GetFileName(path);
         string? hashNamed = null;
         if (name.EndsWith(".vstex.ps3", StringComparison.OrdinalIgnoreCase))
+        {
             hashNamed = name[..^".vstex.ps3".Length] + $".{VstexPayloadType:X8}.ps3";
+        }
         else if (name.EndsWith(".vtex.ps3", StringComparison.OrdinalIgnoreCase))
+        {
             hashNamed = name[..^".vtex.ps3".Length] + $".{VtexPayloadType:X8}.ps3";
+        }
 
-        if (hashNamed == null) return null;
+        if (hashNamed == null)
+        {
+            return null;
+        }
+
         var hashPath = Path.Combine(Path.GetDirectoryName(path)!, hashNamed);
         return File.Exists(hashPath) ? hashPath : null;
     }
@@ -717,7 +787,11 @@ public static class NextGenVramTwinLocator
         PayloadReference first,
         PayloadReference second)
     {
-        if (first.Size != second.Size) return false;
+        if (first.Size != second.Size)
+        {
+            return false;
+        }
+
         if (first.Path.Equals(second.Path, StringComparison.OrdinalIgnoreCase)
             && first.Offset == second.Offset)
         {
@@ -747,7 +821,10 @@ public static class NextGenVramTwinLocator
                 firstStream.ReadExactly(firstBuffer.AsSpan(0, count));
                 secondStream.ReadExactly(secondBuffer.AsSpan(0, count));
                 if (!firstBuffer.AsSpan(0, count).SequenceEqual(secondBuffer.AsSpan(0, count)))
+                {
                     return false;
+                }
+
                 remaining -= count;
             }
 
@@ -763,10 +840,14 @@ public static class NextGenVramTwinLocator
     private static byte[]? TryReadReference(PayloadReference reference)
     {
         if (reference.Size < 0 || reference.Size > int.MaxValue)
+        {
             return null;
+        }
 
         if (reference.InlineBytes != null)
+        {
             return reference.InlineBytes.ToArray();
+        }
 
         try
         {
@@ -784,8 +865,10 @@ public static class NextGenVramTwinLocator
     private static byte[] ReadRange(Stream stream, long offset, int size)
     {
         if (!IsRangeInside(stream.Length, offset, size))
+        {
             throw new InvalidDataException(
                 $"Payload range {offset}+{size} is outside {stream.Length} bytes");
+        }
 
         stream.Position = offset;
         var bytes = new byte[size];
@@ -848,11 +931,16 @@ public static class NextGenVramTwinLocator
             byte[] bytes)
         {
             if (size > int.MaxValue)
+            {
                 throw new InvalidDataException(
                     $"PAK entry '{entryName}' is too large ({size} bytes)");
+            }
+
             if (bytes.LongLength != size)
+            {
                 throw new InvalidDataException(
                     $"PAK entry '{entryName}' read {bytes.LongLength} bytes, expected {size}");
+            }
 
             return new PayloadReference(
                 archivePath,
@@ -912,7 +1000,10 @@ public static class NextGenVramTwinLocator
 
             var identity = $"{reference.Path}|{reference.Offset}|{reference.Size}";
             if (_proofIdentities.Add(identity))
+            {
                 Proofs.Add((reference, direct));
+            }
+
             HasDirectProof |= direct;
         }
     }
@@ -932,11 +1023,17 @@ public static class NextGenVramTwinLocator
             reference = default;
             var fingerprint = Convert.ToHexString(SHA256.HashData(metadata));
             if (!entries.TryGetValue(fingerprint, out var matches))
+            {
                 return false;
+            }
 
             foreach (var match in matches)
             {
-                if (!match.Metadata.AsSpan().SequenceEqual(metadata)) continue;
+                if (!match.Metadata.AsSpan().SequenceEqual(metadata))
+                {
+                    continue;
+                }
+
                 reference = match.Reference;
                 return true;
             }

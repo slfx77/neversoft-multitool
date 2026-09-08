@@ -40,15 +40,24 @@ public sealed class DhjAnimationTimeline
         };
         if (sourceFrameCount is < 1 or > 65535 || first < 0 || first > end || end > sourceFrameCount ||
             mode is not (1 or 2))
+        {
             throw Invalid("Select an ordered inclusive range inside the action and native mode1 or2");
-        if (ticks.Count is < 1 or > MaximumUpdates) throw Invalid("Timeline requires 1–4,096 explicit updates");
+        }
+
+        if (ticks.Count is < 1 or > MaximumUpdates)
+        {
+            throw Invalid("Timeline requires 1–4,096 explicit updates");
+        }
         // Complete input validation precedes allocating/evaluating the history.
         long previous = -1;
         foreach (var tick in ticks)
         {
             token.ThrowIfCancellationRequested();
             if (tick < previous || tick is < 0 or > MaximumTick)
+            {
                 throw Invalid("Source ticks must be nondecreasing and within zero to one million");
+            }
+
             previous = tick;
         }
 
@@ -66,13 +75,19 @@ public sealed class DhjAnimationTimeline
         if (sourceFrameCount is < 1 or > 65535 || first < 0 || first > end || end > sourceFrameCount ||
             mode is not (1 or 2)
             || sourceClocks.Count is < 1 or > MaximumUpdates)
+        {
             throw Invalid("Invalid bounded native clock selection");
+        }
+
         long previous = -1;
         foreach (var clock in sourceClocks)
         {
             token.ThrowIfCancellationRequested();
             if (clock < previous || clock is < 0 or > MaximumTick * 80)
+            {
                 throw Invalid("Source clock history must be bounded and nondecreasing");
+            }
+
             previous = clock;
         }
 
@@ -87,7 +102,11 @@ public sealed class DhjAnimationTimeline
             var reset = false;
             if (active)
             {
-                if (origin == -1) origin = clock;
+                if (origin == -1)
+                {
+                    origin = clock;
+                }
+
                 frame = first + (int)((clock - origin) / FrameDivisor);
                 if (frame > end)
                 {

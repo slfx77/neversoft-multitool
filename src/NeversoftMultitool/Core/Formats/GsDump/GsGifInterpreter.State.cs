@@ -27,7 +27,9 @@ internal sealed partial class GsGifInterpreter
     private void SetPrMode(ulong prMode)
     {
         if ((state.PrModeCont & 1) != 0)
+        {
             return;
+        }
 
         var primType = state.Prim & 0x7;
         state.Prim = (prMode & 0x7F8) | primType;
@@ -50,7 +52,9 @@ internal sealed partial class GsGifInterpreter
         state.ColorA = (byte)(value >> 24);
         var qBits = (uint)(value >> 32);
         if (qBits != 0)
+        {
             state.Q = BitConverter.UInt32BitsToSingle(qBits);
+        }
     }
 
     private void SetSt(ReadOnlySpan<byte> qword)
@@ -116,7 +120,9 @@ internal sealed partial class GsGifInterpreter
         var indexed = psm is Ps2TexPixelDecoder.PSMT8 or Ps2TexPixelDecoder.PSMT4
             or 0x1B or 0x24 or 0x2C; // T8H, T4HL, T4HH
         if (!indexed)
+        {
             return;
+        }
 
         var cbp = (uint)((tex0 >> 37) & 0x3FFF);
         var cld = (uint)((tex0 >> 61) & 0x7);
@@ -128,24 +134,36 @@ internal sealed partial class GsGifInterpreter
             _ => false
         };
         if (cld is 2 or 4)
+        {
             state.Cbp0 = cbp;
+        }
+
         if (cld is 3 or 5)
+        {
             state.Cbp1 = cbp;
+        }
+
         if (!load)
+        {
             return;
+        }
 
         // v1: snapshot 256-entry (PSMT8-family) palettes only. PSMT4 loads occupy 16-entry
         // CSA slots of the shared buffer; modeling the slot accumulation is deferred and
         // PSMT4 reads keep the live-VRAM path.
         if (psm is not (Ps2TexPixelDecoder.PSMT8 or 0x1B))
+        {
             return;
+        }
 
         var cpsm = (uint)((tex0 >> 51) & 0xF);
         var csm = (uint)((tex0 >> 55) & 0x1);
         var cooked = ThawZoneTexVramSupport.FetchClut(
             vram, Ps2TexPixelDecoder.PSMT8, cbp, cpsm, csm);
         if (cooked == null)
+        {
             return;
+        }
 
         state.ClutSnapshot = cooked;
         state.ClutSnapshotCpsm = cpsm;

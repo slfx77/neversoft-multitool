@@ -16,7 +16,11 @@ public static class JamdatArchive
 
     public static bool IsArchive(string path)
     {
-        if (!IsFirstChunk(path)) return false;
+        if (!IsFirstChunk(path))
+        {
+            return false;
+        }
+
         try
         {
             _ = ReadData(path);
@@ -56,13 +60,18 @@ public static class JamdatArchive
     public static byte[] ReadData(string path)
     {
         if (!IsFirstChunk(path))
+        {
             throw new InvalidDataException("A JAMDAT bundle must be opened through game.0.");
+        }
 
         var firstPath = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(firstPath)!;
         using var first = File.OpenRead(firstPath);
         if (first.Length < 9)
+        {
             throw new InvalidDataException("JAMDAT first chunk is truncated.");
+        }
+
         Span<byte> header = stackalloc byte[8];
         first.ReadExactly(header);
         var (chunkSize, totalLength) = ReadHeader(header);
@@ -73,15 +82,29 @@ public static class JamdatArchive
         foreach (var candidate in Directory.EnumerateFiles(directory))
         {
             var name = Path.GetFileName(candidate);
-            if (!name.StartsWith("game.", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!name.StartsWith("game.", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             var suffix = name.AsSpan(5);
-            if (suffix.IsEmpty || !ContainsOnlyDigits(suffix)) continue;
+            if (suffix.IsEmpty || !ContainsOnlyDigits(suffix))
+            {
+                continue;
+            }
+
             if (!int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var index) ||
                 index >= chunkCount ||
                 !suffix.SequenceEqual(index.ToString(CultureInfo.InvariantCulture).AsSpan()))
+            {
                 throw new InvalidDataException($"Unexpected JAMDAT companion '{name}'.");
+            }
+
             if (chunkPaths[index] != null)
+            {
                 throw new InvalidDataException($"Duplicate JAMDAT companion index {index}.");
+            }
+
             chunkPaths[index] = candidate;
         }
 
@@ -89,7 +112,9 @@ public static class JamdatArchive
         {
             var expected = Math.Min(chunkSize, totalLength - i * chunkSize);
             if (chunkPaths[i] == null || new FileInfo(chunkPaths[i]!).Length != expected)
+            {
                 throw new InvalidDataException($"Missing or incorrectly sized JAMDAT companion game.{i}.");
+            }
         }
 
         var data = new byte[totalLength];
@@ -98,7 +123,10 @@ public static class JamdatArchive
             using var stream = File.OpenRead(chunkPaths[i]!);
             var destination = data.AsSpan(i * chunkSize, Math.Min(chunkSize, totalLength - i * chunkSize));
             if (stream.Length != destination.Length)
+            {
                 throw new InvalidDataException("JAMDAT companion changed while reading.");
+            }
+
             stream.ReadExactly(destination);
         }
 
@@ -112,7 +140,10 @@ public static class JamdatArchive
         if (!Parse(data).Any(candidate => candidate.Offset == entry.Offset &&
                                           candidate.Size == entry.Size && candidate.FullName == entry.FullName &&
                                           !entry.IsCompressed && entry.CompressedSize == candidate.CompressedSize))
+        {
             throw new InvalidDataException("The entry does not belong to this JAMDAT bundle.");
+        }
+
         return data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray();
     }
 
@@ -130,7 +161,10 @@ public static class JamdatArchive
             token.ThrowIfCancellationRequested();
             Directory.CreateDirectory(root);
             using (var stream = File.Create(destinations[i]))
+            {
                 stream.Write(data.AsSpan((int)entries[i].Offset, (int)entries[i].Size));
+            }
+
             onFileExtracted?.Invoke(i + 1, entries.Count);
         }
     }
@@ -139,11 +173,17 @@ public static class JamdatArchive
     {
         var (_, totalLength) = ReadHeader(data);
         if (totalLength != data.Length)
+        {
             throw new InvalidDataException("JAMDAT total length does not match the joined stream.");
+        }
+
         var cursor = 8;
         var count = ReadCount(data, ref cursor);
         if (count <= 0 || count > (data.Length - cursor) / 4)
+        {
             throw new InvalidDataException("Invalid JAMDAT member count.");
+        }
+
         var tableEnd = cursor + 4 * count;
         var offsets = new int[count + 1];
         offsets[count] = totalLength;
@@ -153,11 +193,14 @@ public static class JamdatArchive
             cursor += 4;
             if (offsets[i] < tableEnd || offsets[i] >= totalLength ||
                 (i == 0 && offsets[i] != tableEnd) || (i > 0 && offsets[i] <= offsets[i - 1]))
+            {
                 throw new InvalidDataException("Invalid JAMDAT member offset table.");
+            }
         }
 
         var entries = new List<ArchiveEntry>(count);
         for (var i = 0; i < count; i++)
+        {
             entries.Add(new ArchiveEntry
             {
                 Name = $"member_{i:D3}.bin",
@@ -165,17 +208,25 @@ public static class JamdatArchive
                 Size = offsets[i + 1] - offsets[i],
                 CompressedSize = offsets[i + 1] - offsets[i]
             });
+        }
+
         return entries;
     }
 
     private static (int ChunkSize, int TotalLength) ReadHeader(ReadOnlySpan<byte> data)
     {
         if (data.Length < 8)
+        {
             throw new InvalidDataException("JAMDAT stream header is truncated.");
+        }
+
         var chunkSize = BinaryPrimitives.ReadInt32BigEndian(data);
         var totalLength = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
         if (chunkSize is not (4096 or 16384) || totalLength < 14 || totalLength > MaximumLength)
+        {
             throw new InvalidDataException("Unsupported JAMDAT chunk size or stream length.");
+        }
+
         return (chunkSize, totalLength);
     }
 
@@ -187,14 +238,28 @@ public static class JamdatArchive
         for (var group = 0; group < 3; group++)
         {
             if (cursor >= data.Length)
+            {
                 throw new InvalidDataException("Truncated JAMDAT member count.");
+            }
+
             var part = data[cursor++];
             value |= (part >> 1) << (7 * group);
-            if ((part & 1) != 0) continue;
-            if ((part & 0x80) != 0) value |= -1 << (7 * (group + 1));
+            if ((part & 1) != 0)
+            {
+                continue;
+            }
+
+            if ((part & 0x80) != 0)
+            {
+                value |= -1 << (7 * (group + 1));
+            }
+
             if (value <= 0 || value > short.MaxValue ||
                 (group > 0 && value < 1 << (7 * group - 1)))
+            {
                 throw new InvalidDataException("Invalid or noncanonical JAMDAT member count.");
+            }
+
             return value;
         }
 
@@ -209,8 +274,13 @@ public static class JamdatArchive
     private static bool ContainsOnlyDigits(ReadOnlySpan<char> text)
     {
         foreach (var character in text)
+        {
             if (character is < '0' or > '9')
+            {
                 return false;
+            }
+        }
+
         return true;
     }
 }

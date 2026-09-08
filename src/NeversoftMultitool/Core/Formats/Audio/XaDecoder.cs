@@ -43,7 +43,9 @@ public static class XaDecoder
         byte[] sectoredData, int? channelFilter)
     {
         if (!IsSectored(sectoredData))
+        {
             return null;
+        }
 
         var sectorCount = sectoredData.Length / SectorSize;
         byte? coding = null;
@@ -55,10 +57,14 @@ public static class XaDecoder
         {
             var sectorOffset = s * SectorSize;
             if (!IsAudioSector(sectoredData, sectorOffset))
+            {
                 continue;
+            }
 
             if (channelFilter.HasValue && sectoredData[sectorOffset + 1] != channelFilter.Value)
+            {
                 continue;
+            }
 
             if (coding == null)
             {
@@ -71,14 +77,19 @@ public static class XaDecoder
             for (var g = 0; g < SoundGroupsPerSector; g++)
             {
                 var groupOffset = audioStart + g * SoundGroupSize;
-                if (groupOffset + SoundGroupSize > sectoredData.Length) break;
+                if (groupOffset + SoundGroupSize > sectoredData.Length)
+                {
+                    break;
+                }
 
                 DecodeSoundGroup(sectoredData, groupOffset, hist!, isStereo, pcmSamples);
             }
         }
 
         if (coding == null)
+        {
             return null;
+        }
 
         var sampleRate = (coding.Value & 0x04) != 0 ? 18900 : 37800;
         return (pcmSamples.ToArray(), sampleRate, isStereo ? 2 : 1);
@@ -102,10 +113,14 @@ public static class XaDecoder
         try
         {
             if (IsSectored(data))
+            {
                 return DecodeSectored(data, stem, outputDir);
+            }
 
             if (data.Length >= SoundGroupSize && data.Length % SoundGroupSize == 0)
+            {
                 return DecodeRaw(data, stem, outputDir);
+            }
 
             return new AudioConvertResult { ErrorMessage = "Unrecognized XA format" };
         }
@@ -118,12 +133,16 @@ public static class XaDecoder
     internal static bool IsSectored(byte[] data)
     {
         if (data.Length < SubheaderSize || data.Length % SectorSize != 0)
+        {
             return false;
+        }
 
         // Preserve the established mixed-stream discriminator: the first
         // sector identifies this as sectored XA audio.
         if (!IsAudioSector(data, 0))
+        {
             return false;
+        }
 
         for (var offset = 0; offset < data.Length; offset += SectorSize)
         {
@@ -157,7 +176,9 @@ public static class XaDecoder
         {
             var offset = s * SectorSize;
             if (!IsAudioSector(data, offset))
+            {
                 continue;
+            }
 
             var channel = data[offset + 1];
             var coding = data[offset + 3];
@@ -198,7 +219,10 @@ public static class XaDecoder
                 for (var g = 0; g < SoundGroupsPerSector; g++)
                 {
                     var groupOffset = audioStart + g * SoundGroupSize;
-                    if (groupOffset + SoundGroupSize > data.Length) break;
+                    if (groupOffset + SoundGroupSize > data.Length)
+                    {
+                        break;
+                    }
 
                     DecodeSoundGroup(data, groupOffset, hist, isStereo, pcmSamples);
                 }
@@ -276,11 +300,19 @@ public static class XaDecoder
                 int nibble;
 
                 if ((n & 1) == 0)
+                {
                     nibble = data[byteOffset] & 0x0F;
+                }
                 else
+                {
                     nibble = (data[byteOffset] >> 4) & 0x0F;
+                }
 
-                if (nibble >= 8) nibble -= 16;
+                if (nibble >= 8)
+                {
+                    nibble -= 16;
+                }
+
                 nibbles[n, s] = nibble;
             }
         }

@@ -54,11 +54,17 @@ public static class P8PoseCommand
             // Structural parsing limits bound this allocation; reject unexpected expansion before any output write.
             var json = JsonSerializer.SerializeToUtf8Bytes(manifest, P8PoseJsonContext.Default.P8PoseManifest);
             if (json.Length > 64 * 1024 * 1024)
+            {
                 throw new InvalidDataException("P8 pose manifest exceeds the output byte budget.");
+            }
+
             token.ThrowIfCancellationRequested();
             foreach (var item in paths)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources,
                     temporary => File.WriteAllBytes(temporary, item.Resource.Bytes), token);
+            }
+
             SourceSafeOutputFile.WriteTransactionally(manifestPath, sources,
                 temporary => File.WriteAllBytes(temporary, json), token);
             AnsiConsole.MarkupLine(
@@ -91,7 +97,9 @@ public static class P8PoseCommand
             originals.Add(path);
             totalBytes = checked(totalBytes + new FileInfo(path).Length);
             if (originals.Count > 4096 || totalBytes > 256L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Adjacent P8 source inventory exceeds 4,096 files or 256 MiB.");
+            }
         }
 
         return SourceSafeOutputFile.PrepareSources(originals, token);

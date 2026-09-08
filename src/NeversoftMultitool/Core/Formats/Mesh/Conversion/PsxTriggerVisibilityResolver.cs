@@ -23,18 +23,24 @@ internal static class PsxTriggerVisibilityResolver
         PsxMeshFile file)
     {
         if (file.IsSuperModel || !TryGetLevelStem(fileName, out var levelStem))
+        {
             return [];
+        }
 
         byte[]? trgBytes = null;
         foreach (var companionName in GetCompanionNames(levelStem))
         {
             trgBytes = source.TryReadCompanion(companionName);
             if (trgBytes != null)
+            {
                 break;
+            }
         }
 
         if (trgBytes == null)
+        {
             return [];
+        }
 
         try
         {
@@ -58,11 +64,15 @@ internal static class PsxTriggerVisibilityResolver
         PsxMeshFile file)
     {
         if (!trg.IsSpiderMan)
+        {
             return [];
+        }
 
         var ranges = FindDistinctRanges(trg);
         if (ranges.Count == 0)
+        {
             return [];
+        }
 
         var objectIndicesByHash = BuildObjectIndicesByHash(file);
         var initialVisibility = BuildInitialVisibility(trg);
@@ -80,14 +90,18 @@ internal static class PsxTriggerVisibilityResolver
             {
                 var hash = HashRangeMember(range.Prefix, suffix);
                 if (!objectIndicesByHash.TryGetValue(hash, out var objectIndices))
+                {
                     continue;
+                }
 
                 var visible = !initialVisibility.TryGetValue(hash, out var initial) || initial;
                 matchedSuffixes.Add(new MatchedSuffix(suffix, visible, objectIndices));
             }
 
             if (matchedSuffixes.Count == 0)
+            {
                 continue;
+            }
 
             // A single-object range occupying at most one percent of the level
             // is normally an alternate prop rather than room streaming.
@@ -110,7 +124,9 @@ internal static class PsxTriggerVisibilityResolver
                     var match = matchedSuffixes[i];
                     var hash = HashRangeMember(range.Prefix, match.Suffix);
                     if (selectedRestartVisibility.TryGetValue(hash, out var selected))
+                    {
                         matchedSuffixes[i] = match with { Visible = selected };
+                    }
                 }
             }
 
@@ -146,7 +162,9 @@ internal static class PsxTriggerVisibilityResolver
     private static int CountObjectTriangles(PsxMeshFile file, int objectIndex)
     {
         if (objectIndex < 0 || objectIndex >= file.Objects.Count)
+        {
             return 0;
+        }
 
         var meshIndex = file.Objects[objectIndex].MeshIndex;
         return meshIndex < file.Meshes.Count
@@ -190,7 +208,9 @@ internal static class PsxTriggerVisibilityResolver
             foreach (var objectIndex in group.VisibleWhenEnabledObjectIndices)
             {
                 if (objectIndex >= 0 && objectIndex < file.Objects.Count)
+                {
                     hiddenMeshes.Add(file.Objects[objectIndex].MeshIndex);
+                }
             }
         }
 
@@ -206,14 +226,18 @@ internal static class PsxTriggerVisibilityResolver
                      .SelectMany(static node => node.Commands!))
         {
             if (!TryGetVisibilityRange(command, out var range))
+            {
                 continue;
+            }
 
             var key = new VisibilityRangeKey(
                 range.Prefix,
                 range.FirstSuffix,
                 range.LastSuffix);
             if (seen.Add(key))
+            {
                 ranges.Add(range);
+            }
         }
 
         return ranges;
@@ -226,7 +250,9 @@ internal static class PsxTriggerVisibilityResolver
         {
             var meshIndex = file.Objects[objectIndex].MeshIndex;
             if (meshIndex >= file.MeshNameHashes.Length)
+            {
                 continue;
+            }
 
             var hash = file.MeshNameHashes[meshIndex];
             if (!result.TryGetValue(hash, out var objectIndices))
@@ -254,7 +280,9 @@ internal static class PsxTriggerVisibilityResolver
             .Where(static node => node.TypeId == TrgNodeMetadata.TypeRestart)
             .ToArray();
         if (restarts.Length == 0)
+        {
             return baseline;
+        }
 
         if (restarts.Length == 1)
         {
@@ -311,7 +339,9 @@ internal static class PsxTriggerVisibilityResolver
         {
             ApplyVisibilityCommands(commands, selected);
             if (commands == null)
+            {
                 continue;
+            }
 
             foreach (var command in commands)
             {
@@ -326,13 +356,17 @@ internal static class PsxTriggerVisibilityResolver
         }
 
         if (restartName == null)
+        {
             return null;
+        }
 
         var restart = trg.Nodes.FirstOrDefault(node =>
             node.TypeId == TrgNodeMetadata.TypeRestart
             && string.Equals(node.Name, restartName, StringComparison.OrdinalIgnoreCase));
         if (restart == null)
+        {
             return null;
+        }
 
         ApplyVisibilityCommands(restart.Commands, selected);
         return selected;
@@ -343,15 +377,21 @@ internal static class PsxTriggerVisibilityResolver
         Dictionary<uint, bool> visibility)
     {
         if (commands == null)
+        {
             return;
+        }
 
         foreach (var command in commands)
         {
             if (!TryGetVisibilityRange(command, out var range))
+            {
                 continue;
+            }
 
             for (var suffix = range.FirstSuffix; suffix <= range.LastSuffix; suffix++)
+            {
                 visibility[HashRangeMember(range.Prefix, suffix)] = range.Visible;
+            }
         }
     }
 
@@ -376,7 +416,9 @@ internal static class PsxTriggerVisibilityResolver
         var id = $"psx.trg.{assetHash:X8}.{idHash:X8}." +
                  $"{range.FirstSuffix:D4}-{range.LastSuffix:D4}";
         if (split)
+        {
             id += $".{firstSuffix:D4}-{lastSuffix:D4}";
+        }
 
         groups.Add(new PsxVisibilityGroupDefinition(
             id,
@@ -394,7 +436,9 @@ internal static class PsxTriggerVisibilityResolver
     {
         var firstName = prefix + firstSuffix.ToString("D2", CultureInfo.InvariantCulture);
         if (firstSuffix == lastSuffix)
+        {
             return firstName;
+        }
 
         var lastName = prefix + lastSuffix.ToString("D2", CultureInfo.InvariantCulture);
         return $"{firstName} – {lastName}";
@@ -404,7 +448,10 @@ internal static class PsxTriggerVisibilityResolver
     {
         var stem = Path.GetFileNameWithoutExtension(trgFileName);
         if (stem.EndsWith("_t", StringComparison.OrdinalIgnoreCase))
+        {
             stem = stem[..^2];
+        }
+
         return stem.ToUpperInvariant();
     }
 

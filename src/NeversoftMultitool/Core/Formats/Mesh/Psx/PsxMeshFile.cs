@@ -107,7 +107,9 @@ public sealed class PsxMeshFile
         // the position the header pass left.
         var header = PsxMeshHeaderReader.Parse(new EndianBinaryReader(reader, false));
         if (header == null)
+        {
             return null;
+        }
 
 #pragma warning disable S125 // Sections of code should not be commented out (false positive: design comment)
         // Build mesh-to-first-object mapping for stitch vertex coordinate transforms.
@@ -164,8 +166,15 @@ public sealed class PsxMeshFile
 
         foreach (var attachment in attachmentVertices)
         {
-            if (attachment.MeshIndex >= meshes.Count) continue;
-            if (attachment.VertexIndex >= meshes[attachment.MeshIndex].Vertices.Count) continue;
+            if (attachment.MeshIndex >= meshes.Count)
+            {
+                continue;
+            }
+
+            if (attachment.VertexIndex >= meshes[attachment.MeshIndex].Vertices.Count)
+            {
+                continue;
+            }
 
             meshes[attachment.MeshIndex].Vertices[attachment.VertexIndex].AttachmentIndex =
                 attachment.AttachmentIndex;
@@ -218,18 +227,27 @@ public sealed class PsxMeshFile
     {
         chunkTag = 0;
         chunkDataOffset = -1;
-        if (data.Length < 8) return false;
+        if (data.Length < 8)
+        {
+            return false;
+        }
 
         var animMetaTop = BitConverter.ToInt32(data, 4);
         if (animMetaTop < 8 || animMetaTop > data.Length - 8)
+        {
             return false;
+        }
 
         var animCursor = animMetaTop;
         var found = false;
         while (animCursor + 8 <= data.Length)
         {
             var tag = BitConverter.ToUInt32(data, animCursor);
-            if (tag == 0xFFFFFFFFu) break;
+            if (tag == 0xFFFFFFFFu)
+            {
+                break;
+            }
+
             var size = BitConverter.ToUInt32(data, animCursor + 4);
             var dataOffset = animCursor + 8;
             if (size > (uint)(data.Length - dataOffset))
@@ -262,23 +280,31 @@ public sealed class PsxMeshFile
         chunkDataOffset = -1;
         chunkSize = 0;
         if (data.Length < 8)
+        {
             return false;
+        }
 
         var metaTop = BitConverter.ToInt32(data, 4);
         if (metaTop < 8 || metaTop > data.Length - 8)
+        {
             return false;
+        }
 
         var cursor = metaTop;
         while (cursor + 8 <= data.Length)
         {
             var currentTag = BitConverter.ToUInt32(data, cursor);
             if (currentTag == 0xFFFFFFFFu)
+            {
                 return false;
+            }
 
             var size = BitConverter.ToUInt32(data, cursor + 4);
             var dataOffset = cursor + 8;
             if (size > (uint)(data.Length - dataOffset))
+            {
                 return false;
+            }
 
             if (currentTag == tag)
             {
@@ -307,7 +333,10 @@ public sealed class PsxMeshFile
         using var stream = new MemoryStream(data, false);
         using var reader = new BinaryReader(stream);
         var header = PsxMeshHeaderReader.Parse(new EndianBinaryReader(reader, false));
-        if (header == null || header.MeshTopPointers.Length == 0) return -1;
+        if (header == null || header.MeshTopPointers.Length == 0)
+        {
+            return -1;
+        }
 
         var attachmentVertices = PsxMeshGeometryReader.CollectAttachableVertices(
             reader,
@@ -323,7 +352,11 @@ public sealed class PsxMeshFile
         var lastEnd = 0L;
         foreach (var pointer in header.MeshTopPointers)
         {
-            if (pointer >= data.Length) continue;
+            if (pointer >= data.Length)
+            {
+                continue;
+            }
+
             reader.BaseStream.Seek(pointer, SeekOrigin.Begin);
             try
             {
@@ -341,7 +374,9 @@ public sealed class PsxMeshFile
             }
 
             if (reader.BaseStream.Position > lastEnd)
+            {
                 lastEnd = reader.BaseStream.Position;
+            }
         }
 
         return lastEnd;
@@ -371,11 +406,17 @@ public sealed class PsxMeshFile
         }
 
         for (var i = 0; i < meshToObjectIndex.Length; i++)
+        {
             meshToObjectIndex[i] = i < header.Objects.Count ? i : -1;
+        }
 
         foreach (var attachment in attachmentVertices)
         {
-            if (attachment.MeshIndex >= header.Objects.Count) continue;
+            if (attachment.MeshIndex >= header.Objects.Count)
+            {
+                continue;
+            }
+
             attachment.ObjectIndex = attachment.MeshIndex;
             attachment.WorldPosition = attachment.LocalPosition +
                                        PsxMeshSemantics.GetObjectOffset(
@@ -393,8 +434,12 @@ public sealed class PsxMeshFile
         if (header.HasHierarchy)
         {
             for (var i = 0; i < header.Objects.Count; i++)
+            {
                 if (i < meshToObjectIndex.Length)
+                {
                     meshToObjectIndex[i] = i;
+                }
+            }
         }
         else
         {
@@ -402,7 +447,9 @@ public sealed class PsxMeshFile
             {
                 var meshIndex = header.Objects[i].MeshIndex;
                 if (meshIndex < meshToObjectIndex.Length && meshToObjectIndex[meshIndex] == -1)
+                {
                     meshToObjectIndex[meshIndex] = i;
+                }
             }
         }
 
@@ -451,7 +498,9 @@ public sealed class PsxMeshFile
         using var reader = new EndianBinaryReader(stream, bigEndian);
         var header = PsxMeshHeaderReader.Parse(reader, hasGeometry);
         if (header == null)
+        {
             return null;
+        }
 
         return new PsxMeshFile
         {

@@ -72,10 +72,15 @@ public static class GbaGapTable
         {
             // Anchor on a category header: it is the shape a run always opens with.
             if (BinaryPrimitives.ReadInt16LittleEndian(rom.Slice(offset + 4, 2)) != CategoryId)
+            {
                 continue;
+            }
+
             var run = TryWalk(rom, offset);
             if (run.Count > best.Length)
+            {
                 best = [.. run];
+            }
         }
 
         return best.Length >= MinimumEntries ? best : [];
@@ -88,7 +93,9 @@ public static class GbaGapTable
         foreach (var gap in table)
         {
             if (!gap.IsCategory)
+            {
                 map.TryAdd(gap.Id, gap);
+            }
         }
 
         return map;
@@ -105,9 +112,13 @@ public static class GbaGapTable
         foreach (var gap in table)
         {
             if (gap.IsCategory)
+            {
                 current = gap.Name;
+            }
             else if (current != null)
+            {
                 map.TryAdd(gap.Id, current);
+            }
         }
 
         return map;
@@ -120,14 +131,21 @@ public static class GbaGapTable
         {
             var id = BinaryPrimitives.ReadInt16LittleEndian(rom.Slice(at + 4, 2));
             if (id == TerminatorId)
+            {
                 break;
+            }
+
             if (id < CategoryId)
+            {
                 return records;
+            }
 
             var pointer = BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(at + 8, 4));
             var name = TryReadName(rom, pointer);
             if (name == null)
+            {
                 return records;
+            }
 
             records.Add(new GbaGap(
                 at,
@@ -143,21 +161,33 @@ public static class GbaGapTable
     private static string? TryReadName(ReadOnlySpan<byte> rom, uint pointer)
     {
         if (pointer < RomBase || pointer - RomBase >= (uint)rom.Length)
+        {
             return null;
+        }
+
         var at = (int)(pointer - RomBase);
         var length = 0;
         while (at + length < rom.Length && length <= MaximumNameLength)
         {
             var b = rom[at + length];
             if (b == 0)
+            {
                 break;
+            }
+
             if (b is < 0x20 or > 0x7E)
+            {
                 return null;
+            }
+
             length++;
         }
 
         if (length == 0 || length > MaximumNameLength || at + length >= rom.Length || rom[at + length] != 0)
+        {
             return null;
+        }
+
         return Encoding.ASCII.GetString(rom.Slice(at, length));
     }
 }

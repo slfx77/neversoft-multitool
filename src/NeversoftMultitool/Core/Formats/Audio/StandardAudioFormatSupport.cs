@@ -59,13 +59,17 @@ internal static class StandardAudioFormatSupport
         var declaredDataLength = BinaryPrimitives.ReadUInt32LittleEndian(
             data.Slice(info.DataOffset - sizeof(uint), sizeof(uint)));
         if (declaredDataLength > data.Length - info.DataOffset)
+        {
             return null;
+        }
 
         var declaredRiffLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4));
         var declaredDataEnd = info.DataOffset + declaredDataLength;
         if ((long)declaredRiffLength + 8 > data.Length
             || (long)declaredRiffLength + 8 < declaredDataEnd)
+        {
             return null;
+        }
 
         var duration = info.AvgBytesPerSec > 0
             ? info.DataLength / (double)info.AvgBytesPerSec
@@ -98,12 +102,16 @@ internal static class StandardAudioFormatSupport
 
         var headerSize64 = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(16, 8));
         if (headerSize64 < headerObjectBytes || headerSize64 > (ulong)data.Length || headerSize64 > int.MaxValue)
+        {
             return null;
+        }
 
         var headerSize = (int)headerSize64;
         var objectCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(24, 4));
         if (objectCount == 0 || objectCount > (headerSize - headerObjectBytes) / objectHeaderBytes)
+        {
             return null;
+        }
 
         ReadOnlySpan<byte> fileId = default;
         ulong declaredPacketCount = 0;
@@ -114,21 +122,29 @@ internal static class StandardAudioFormatSupport
         for (var objectIndex = 0U; objectIndex < objectCount; objectIndex++)
         {
             if (offset > headerSize - objectHeaderBytes)
+            {
                 return null;
+            }
 
             var objectSize64 = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset + 16, 8));
             if (objectSize64 < objectHeaderBytes || objectSize64 > int.MaxValue)
+            {
                 return null;
+            }
 
             var objectSize = (int)objectSize64;
             if (objectSize > headerSize - offset)
+            {
                 return null;
+            }
 
             var objectGuid = data.Slice(offset, 16);
             if (objectGuid.SequenceEqual(AsfFilePropertiesObjectGuid))
             {
                 if (objectSize < filePropertiesBytes)
+                {
                     return null;
+                }
 
                 fileId = data.Slice(offset + objectHeaderBytes, 16);
                 declaredPacketCount = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset + 56, 8));
@@ -136,24 +152,32 @@ internal static class StandardAudioFormatSupport
                 var prerollMilliseconds = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset + 80, 8));
                 var seconds = playDuration / 10_000_000d - prerollMilliseconds / 1_000d;
                 if (seconds > 0 && double.IsFinite(seconds))
+                {
                     durationSeconds = seconds;
+                }
             }
             else if (objectGuid.SequenceEqual(AsfStreamPropertiesObjectGuid))
             {
                 if (objectSize < streamPropertiesFixedBytes)
+                {
                     return null;
+                }
 
                 var typeSpecificLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 64, 4));
                 var errorCorrectionLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 68, 4));
                 var requiredSize = (long)streamPropertiesFixedBytes + typeSpecificLength + errorCorrectionLength;
                 if (requiredSize > objectSize)
+                {
                     return null;
+                }
 
                 var isAudio = data.Slice(offset + objectHeaderBytes, 16).SequenceEqual(AsfAudioMediaGuid);
                 if (isAudio)
                 {
                     if (typeSpecificLength < waveFormatExBytes)
+                    {
                         return null;
+                    }
 
                     var waveFormat = data.Slice(offset + streamPropertiesFixedBytes, waveFormatExBytes);
                     var formatTag = BinaryPrimitives.ReadUInt16LittleEndian(waveFormat);
@@ -162,7 +186,9 @@ internal static class StandardAudioFormatSupport
                     var blockAlign = BinaryPrimitives.ReadUInt16LittleEndian(waveFormat.Slice(12, 2));
                     var streamNumber = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset + 72, 2)) & 0x7F;
                     if (formatTag == 0 || channels == 0 || sampleRate == 0 || blockAlign == 0 || streamNumber == 0)
+                    {
                         return null;
+                    }
 
                     hasAudioStream = true;
                 }
@@ -172,7 +198,9 @@ internal static class StandardAudioFormatSupport
         }
 
         if (offset != headerSize || fileId.IsEmpty || !hasAudioStream)
+        {
             return null;
+        }
 
         if (headerSize > data.Length - dataObjectBytes
             || !data.Slice(headerSize, 16).SequenceEqual(AsfDataObjectGuid))
@@ -217,7 +245,9 @@ internal static class StandardAudioFormatSupport
     private static AudioConvertResult CopyWave(byte[] data, string outputStem, string outputDirectory)
     {
         if (ProbeWave(data) == null)
+        {
             return NotThisFormat("Not a complete, playable RIFF/WAVE file");
+        }
 
         try
         {
@@ -248,7 +278,9 @@ internal static class StandardAudioFormatSupport
         WmaTranscoder transcoder)
     {
         if (ProbeWindowsMediaAudio(data) == null)
+        {
             return NotThisFormat("Not an ASF container with a valid audio stream");
+        }
 
         string? stagedOutputPath = null;
         var stagingDirectory = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Wma");
@@ -369,12 +401,16 @@ internal static class StandardAudioFormatSupport
     private static void TryDelete(string? path)
     {
         if (string.IsNullOrEmpty(path))
+        {
             return;
+        }
 
         try
         {
             if (File.Exists(path))
+            {
                 File.Delete(path);
+            }
         }
         catch (IOException)
         {

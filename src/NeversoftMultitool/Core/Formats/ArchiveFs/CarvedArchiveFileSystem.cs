@@ -28,8 +28,10 @@ public sealed class CarvedArchiveFileSystem : ArchiveFileSystemBase
     public override byte[] ReadEntry(ArchiveEntry entry)
     {
         if (entry.Offset < 0 || entry.Offset >= _assetData.Count)
+        {
             throw new InvalidDataException(
                 $"{DisplayPath}::{entry.FullName}: entry index {entry.Offset} is outside the carved asset list.");
+        }
 
         // Callers may mutate returned buffers (the disk-backed filesystems
         // return fresh arrays per read) — hand out a copy.

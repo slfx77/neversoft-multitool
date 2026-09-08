@@ -51,7 +51,10 @@ public sealed class GbcThps1SpriteCatalog
             var pointer = At(0x81FB + group * 2, 2);
             var (address, count) = partitions[group];
             if (U16(pointer.RomOffset) != address)
+            {
                 throw new InvalidDataException("THPS1 frame group partition differs");
+            }
+
             var table = At(0x4000 + address, count * 2);
             var references = new FrameReference[count];
             for (var selector = 0; selector < count; selector++)
@@ -63,7 +66,10 @@ public sealed class GbcThps1SpriteCatalog
                     var start = Far(2, target, 1);
                     var pieces = rom[start.RomOffset];
                     if (pieces is < 1 or > 40)
+                    {
                         throw new InvalidDataException("THPS1 source piece count exceeds the bounded CGB contract");
+                    }
+
                     var data = Far(2, target, 1 + pieces * 5);
                     var values = new Piece[pieces];
                     for (var i = 0; i < pieces; i++)
@@ -84,7 +90,10 @@ public sealed class GbcThps1SpriteCatalog
         }
 
         if (templates.Count != 156 || templates.Values.Sum(value => value.PieceCount) != 650)
+        {
             throw new InvalidDataException("THPS1 source frame census differs");
+        }
+
         Groups = Array.AsReadOnly(groups);
         Templates = Array.AsReadOnly(templates.Values.ToArray());
         var objectTemplates = new ObjectTemplate[50];
@@ -92,7 +101,11 @@ public sealed class GbcThps1SpriteCatalog
         {
             var pointer = At(0x91EF + index * 2, 2);
             var address = U16(pointer.RomOffset);
-            if (address != 0x5253 + index * 11) throw new InvalidDataException("THPS1 object template extent differs");
+            if (address != 0x5253 + index * 11)
+            {
+                throw new InvalidDataException("THPS1 object template extent differs");
+            }
+
             var data = Far(2, address, 11);
             var at = data.RomOffset;
             objectTemplates[index] = new ObjectTemplate(index, pointer, data,
@@ -140,8 +153,10 @@ public sealed class GbcThps1SpriteCatalog
                 Array.AsReadOnly(evidence),
                 "Canonical slot0 source art/frame binding; appearance0..9 is a raw palette selector, not a character-name mapping. Group aliases4..7 remain inspection metadata; selector reachability is not inferred"));
             for (var clothing = 0; clothing < 10; clothing++)
+            {
                 AddPalette(palettes, mode, clothing,
                     mode < 2 ? At(0x118B1 + clothing * 8, 8) : At(0x1781C + clothing * 8, 8), true);
+            }
         }
 
         (int Map, int TransferCommand, int PaletteCommand, int Transfer, int[] Selectors, byte[] PaletteAdds, bool
@@ -160,7 +175,10 @@ public sealed class GbcThps1SpriteCatalog
             if (rom[command.RomOffset] != 14 || !rom.AsSpan(command.RomOffset + 2, command.Bytes - 2)
                                                  .Contains((byte)menu.Transfer)
                                              || rom[paletteCommand.RomOffset] != 18)
+            {
                 throw new InvalidDataException("THPS1 menu sprite binding command differs");
+            }
+
             var descriptor = At(0x1C01C + menu.Transfer * 6, 6);
             var at = descriptor.RomOffset;
             var data = Far((byte)(rom[at + 1] & 127), U16(at + 2), rom[at] * 16);
@@ -187,7 +205,10 @@ public sealed class GbcThps1SpriteCatalog
         ArtTables = artTables.AsReadOnly();
         Palettes = palettes.AsReadOnly();
         if (Contexts.Sum(context => context.FrameCount) != RenderableFrameCount)
+        {
             throw new InvalidDataException("THPS1 bound frame census differs");
+        }
+
         ScriptClips = Array.AsReadOnly(BuildClips());
         SourceTables = Array.AsReadOnly(new[]
         {
@@ -228,9 +249,17 @@ public sealed class GbcThps1SpriteCatalog
     public static GbcThps1SpriteCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != 1048576) throw new InvalidDataException("Unsupported THPS1 GBC cartridge extent");
+        if (rom.Length != 1048576)
+        {
+            throw new InvalidDataException("Unsupported THPS1 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS1 GBC cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS1 GBC cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         return new GbcThps1SpriteCatalog(snapshot, token);
     }
@@ -271,12 +300,18 @@ public sealed class GbcThps1SpriteCatalog
                 var x0 = (flipX ? -8 - piece.X : piece.X) - layout.MinimumOamOffsetX;
                 var y0 = (flipY ? -16 - piece.Y : piece.Y) - layout.MinimumOamOffsetY;
                 for (var y = 0; y < 16; y++)
-                for (var x = 0; x < 8; x++)
+                {
+                    for (var x = 0; x < 8; x++)
                 {
                     var color = indices[((flags & 64) != 0 ? 15 - y : y) * 8 + ((flags & 32) != 0 ? 7 - x : x)];
-                    if (color == 0) continue;
-                    image[x0 + x, y0 + y] = GbcGraphics.DecodeColor(
+                    if (color == 0)
+                        {
+                            continue;
+                        }
+
+                        image[x0 + x, y0 + y] = GbcGraphics.DecodeColor(
                         BinaryPrimitives.ReadUInt16LittleEndian(palette.AsSpan((flags & 7) * 8 + color * 2, 2)));
+                }
                 }
             }
 
@@ -339,7 +374,10 @@ public sealed class GbcThps1SpriteCatalog
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!_sources.Contains(source))
+        {
             throw new ArgumentException("Source does not belong to this THPS1 sprite catalog", nameof(source));
+        }
+
         return _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
     }
 
@@ -352,7 +390,9 @@ public sealed class GbcThps1SpriteCatalog
             var offset = ((flags & 8) != 0 ? 8192 : 0) + (piece.Tile & 254) * 16 - art.VramBank * 8192 -
                          (art.VramAddress - 0x8000);
             if (offset < 0 || offset > art.StoredSource.Bytes - 32 || (flags & 7) >= paletteCount)
+            {
                 throw new InvalidDataException("THPS1 bound frame piece lacks complete source art/palette ownership");
+            }
         }
 
         var layout = Layout(reference.Template, false, false);
@@ -373,11 +413,13 @@ public sealed class GbcThps1SpriteCatalog
     {
         var bytes = ReadSource(source);
         if (repack)
+        {
             for (var i = 0; i < bytes.Length; i += 2)
             {
                 var word = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(i, 2));
                 BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(i, 2), (ushort)(word | ((word >> 8) & 2)));
             }
+        }
 
         _palettes.Add((context, clothing), bytes);
         palettes.Add(new PaletteVariant(context, clothing, source, Hash(bytes),
@@ -392,7 +434,10 @@ public sealed class GbcThps1SpriteCatalog
         {
             var pointer = At(0x9479 + bound.Index * 2, 2);
             if (U16(pointer.RomOffset) != bound.Address)
+            {
                 throw new InvalidDataException("THPS1 bounded script pointer differs");
+            }
+
             var source = Far(2, bound.Address, bound.Bytes);
             var commands = new List<ScriptCommand>();
             var waits = 0;
@@ -402,9 +447,16 @@ public sealed class GbcThps1SpriteCatalog
                 var size = opcode == 0 ? 1 : 2;
                 if (opcode is not (0 or 2 or 46) || at + size > source.RomEndExclusive ||
                     (opcode == 0 && at + size != source.RomEndExclusive))
+                {
                     throw new InvalidDataException("THPS1 bounded script command differs");
+                }
+
                 byte? value = size == 2 ? _rom[at + 1] : null;
-                if (opcode == 2) waits += value == 0 ? 256 : value!.Value;
+                if (opcode == 2)
+                {
+                    waits += value == 0 ? 256 : value!.Value;
+                }
+
                 commands.Add(new ScriptCommand(opcode, value, At(at, size),
                     opcode == 0 ? "stop" : opcode == 2 ? "waitObjectUpdates" : "requestArtFrame"));
                 at += size;
@@ -416,7 +468,11 @@ public sealed class GbcThps1SpriteCatalog
 
     private Frame GetFrame(int contextIndex, int frameIndex)
     {
-        if ((uint)contextIndex >= Contexts.Count) throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        if ((uint)contextIndex >= Contexts.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        }
+
         var frames = Contexts[contextIndex].Frames;
         return (uint)frameIndex < frames.Count
             ? frames[frameIndex]
@@ -425,9 +481,16 @@ public sealed class GbcThps1SpriteCatalog
 
     private byte[] GetPalette(int contextIndex, int clothingIndex)
     {
-        if ((uint)contextIndex >= Contexts.Count) throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        if ((uint)contextIndex >= Contexts.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(contextIndex));
+        }
+
         if ((uint)clothingIndex >= Contexts[contextIndex].ClothingCount)
+        {
             throw new ArgumentOutOfRangeException(nameof(clothingIndex));
+        }
+
         return _palettes[(contextIndex, clothingIndex)];
     }
 
@@ -441,7 +504,10 @@ public sealed class GbcThps1SpriteCatalog
         var start = bank == 0 ? 0 : 0x4000;
         var end = bank == 0 ? 0x4000 : 0x8000;
         if (bank >= 64 || bytes <= 0 || address < start || address > end - bytes)
+        {
             throw new InvalidDataException("THPS1 sprite source crosses its ROM bank");
+        }
+
         var offset = bank * 16384 + address - start;
         var source = new Source(bank, (ushort)address, offset, bytes, Hash(_rom.AsSpan(offset, bytes)));
         _sources.Add(source);

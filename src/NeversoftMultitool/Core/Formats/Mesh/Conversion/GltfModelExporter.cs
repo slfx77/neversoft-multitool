@@ -42,10 +42,15 @@ public sealed class GltfModelExporter : IModelExporter
     {
         var (model, triangles) = BuildGenericModel(document);
         if (model == null)
+        {
             return (null, 0);
+        }
 
         if (triangles > 0 && !document.PreserveVertexNormals)
+        {
             GltfNormalSmoother.SmoothNormals(model);
+        }
+
         using var ms = new MemoryStream();
         model.WriteGLB(ms);
         return (ms.ToArray(), triangles);
@@ -57,11 +62,16 @@ public sealed class GltfModelExporter : IModelExporter
         var (model, triangles) = BuildGenericModel(document);
         Directory.CreateDirectory(request.OutputDirectory);
         if (model == null)
+        {
             return MeshExportResult.Empty;
+        }
 
         var outputPath = Path.Combine(request.OutputDirectory, (request.OutputStem ?? document.Name) + ".glb");
         if (triangles > 0 && !document.PreserveVertexNormals)
+        {
             GltfNormalSmoother.SmoothNormals(model);
+        }
+
         model.SaveGLB(outputPath);
         return new MeshExportResult
         {
@@ -88,14 +98,18 @@ public sealed class GltfModelExporter : IModelExporter
             : Enumerable.Range(0, document.Nodes.Count).ToArray();
         var visited = new HashSet<int>();
         foreach (var rootIndex in roots)
+        {
             totalTriangles += AddNodeRecursive(scene, document, materials, skeletonJoints, rootIndex,
                 Matrix4x4.Identity, visited);
+        }
 
         if (roots.Length == 0)
         {
             for (var i = 0; i < document.Nodes.Count; i++)
+            {
                 totalTriangles += AddNodeRecursive(scene, document, materials, skeletonJoints, i, Matrix4x4.Identity,
                     visited);
+            }
         }
 
         // Skeleton-only documents (no meshes) need explicit attachment of the joint
@@ -109,7 +123,9 @@ public sealed class GltfModelExporter : IModelExporter
                 // AddCamera already publishes this NodeBuilder armature. Do not
                 // add a second empty scene instance for the same skeleton root.
                 if (!cameraSkeletons.Contains(i))
+                {
                     scene.AddNode(skeletonRoots[i]);
+                }
             }
         }
         else if (totalTriangles == 0 && document.Animations.Count == 0 && cameraSkeletons.Count == 0)
@@ -119,7 +135,10 @@ public sealed class GltfModelExporter : IModelExporter
 
         var model = scene.ToGltf2();
         for (var i = 0; i < cameraNames.Count && i < model.LogicalCameras.Count; i++)
+        {
             model.LogicalCameras[i].Name = cameraNames[i];
+        }
+
         ApplyMorphAnimations(model, document);
         ApplyNativePoseAnimations(model, document);
         ApplySceneExtras(model, document);
@@ -134,12 +153,17 @@ public sealed class GltfModelExporter : IModelExporter
             var index = animation.NativePspSkeletonIndex;
             if ((uint)index >= joints.Length || joints[index].Length != animation.NativePspPose!.BoneCount
                                              || animations.Count(other => other.Name == animation.Name) != 1)
+            {
                 throw new InvalidDataException("Native PSP export requires an exact rig and unique clip name.");
+            }
+
             for (var bone = 0; bone < joints[index].Length; bone++)
+            {
                 joints[index][bone].Node.Extras = new JsonObject
                 {
                     [NativeJointMarker] = new JsonArray(index, bone)
                 };
+            }
         }
     }
 
@@ -150,16 +174,30 @@ public sealed class GltfModelExporter : IModelExporter
         var slots = new Dictionary<(int Skeleton, int Bone), int>();
         foreach (var node in model.LogicalNodes)
         {
-            if (node.Extras is not JsonObject extras || extras[NativeJointMarker] is not JsonArray marker) continue;
+            if (node.Extras is not JsonObject extras || extras[NativeJointMarker] is not JsonArray marker)
+            {
+                continue;
+            }
+
             if (!slots.TryAdd((marker[0]!.GetValue<int>(), marker[1]!.GetValue<int>()), node.LogicalIndex))
+            {
                 throw new InvalidDataException("Native PSP export duplicated a joint slot.");
+            }
+
             extras.Remove(NativeJointMarker);
-            if (extras.Count == 0) node.Extras = null;
+            if (extras.Count == 0)
+            {
+                node.Extras = null;
+            }
         }
 
         foreach (var animation in document.Animations)
         {
-            if (animation.NativePspPose is not { } pose) continue;
+            if (animation.NativePspPose is not { } pose)
+            {
+                continue;
+            }
+
             var nodes = Enumerable.Range(0, pose.BoneCount).Select(bone =>
                 slots.TryGetValue((animation.NativePspSkeletonIndex, bone), out var index)
                     ? index
@@ -183,21 +221,28 @@ public sealed class GltfModelExporter : IModelExporter
     {
         var morphing = document.Animations.Where(static a => a.MorphChannel != null).ToList();
         if (morphing.Count == 0)
+        {
             return;
+        }
 
         foreach (var animation in morphing)
         {
             var channel = animation.MorphChannel!;
             if ((uint)channel.MeshIndex >= (uint)document.Meshes.Count)
+            {
                 continue;
+            }
 
             // SceneBuilder names the emitted node after the source mesh.
             var meshName = document.Meshes[channel.MeshIndex].Name;
             var node = model.LogicalNodes.FirstOrDefault(n =>
                 n.Mesh != null && string.Equals(n.Mesh.Name, meshName, StringComparison.Ordinal));
-            var emitted = node?.Mesh?.Primitives.FirstOrDefault()?.MorphTargetsCount ?? 0;
+            var primitives = node?.Mesh?.Primitives;
+            var emitted = primitives is { Count: > 0 } ? primitives[0].MorphTargetsCount : 0;
             if (node?.Mesh == null || emitted != channel.TargetCount)
+            {
                 continue;
+            }
 
             var keyframes = new Dictionary<float, SparseWeight8>(channel.KeyCount);
             for (var key = 0; key < channel.KeyCount; key++)
@@ -226,7 +271,10 @@ public sealed class GltfModelExporter : IModelExporter
         {
             if (!ModelPerspectiveCameraValidation.IsValid(document, camera) ||
                 (uint)camera.SkeletonIndex >= (uint)skeletonJoints.Length)
+            {
                 continue;
+            }
+
             var joints = skeletonJoints[camera.SkeletonIndex];
             if ((uint)camera.BoneIndex >= (uint)joints.Length)
             {
@@ -265,12 +313,16 @@ public sealed class GltfModelExporter : IModelExporter
     private static void ApplySceneExtras(ModelRoot model, ModelDocument document)
     {
         if (model.DefaultScene == null)
+        {
             return;
+        }
 
         var extras = new JsonObject();
         var backdrop = document.NativeMetadata.OfType<PsxSkyBackdropMetadata>().FirstOrDefault();
         if (backdrop != null)
+        {
             extras["neversoftSkyBackdrop"] = backdrop.SkyColor;
+        }
 
         var thps4Collision = document.NativeMetadata.OfType<Thps4Ps2CollisionOverlayMetadata>()
             .Select(static metadata => BlendPackageManifest.ToDictionary(metadata)).ToArray();
@@ -284,7 +336,9 @@ public sealed class GltfModelExporter : IModelExporter
         ApplyLevelLights(extras, document);
         PspGeMipChainExport.WriteSceneExtras(extras, model, document);
         if (extras.Count > 0)
+        {
             model.DefaultScene.Extras = extras;
+        }
     }
 
     /// <summary>
@@ -300,7 +354,9 @@ public sealed class GltfModelExporter : IModelExporter
         var metadata = document.NativeMetadata
             .OfType<Ps2WorldzoneLevelLightsMetadata>().FirstOrDefault();
         if (metadata == null || metadata.Lights.Count == 0)
+        {
             return;
+        }
 
         var lights = new JsonArray();
         foreach (var light in metadata.Lights)
@@ -317,15 +373,27 @@ public sealed class GltfModelExporter : IModelExporter
                 ["outerRadius"] = light.OuterRadius
             };
             if (light.ExcludeLevel)
+            {
                 entry["excludeLevel"] = true;
+            }
+
             if (light.ExcludeSkater)
+            {
                 entry["excludeSkater"] = true;
+            }
+
             if (light.CreatedFromTod != 0)
+            {
                 entry["todGroup"] = QbKey.QbKey.TryResolve(light.CreatedFromTod)
                                     ?? $"0x{light.CreatedFromTod:X8}";
+            }
+
             if (light.CreatedFromVariable != 0)
+            {
                 entry["storyState"] = QbKey.QbKey.TryResolve(light.CreatedFromVariable)
                                       ?? $"0x{light.CreatedFromVariable:X8}";
+            }
+
             lights.Add(entry);
         }
 
@@ -337,7 +405,9 @@ public sealed class GltfModelExporter : IModelExporter
     {
         var table = document.NativeMetadata.OfType<PsxColourPulseTableMetadata>().FirstOrDefault();
         if (table == null || table.Channels.Count == 0)
+        {
             return;
+        }
 
         var channels = new JsonArray();
         foreach (var channel in table.Channels)
@@ -387,10 +457,16 @@ public sealed class GltfModelExporter : IModelExporter
             foreach (var channel in animation.Channels)
             {
                 if ((uint)channel.SkeletonIndex >= (uint)skeletonJoints.Length)
+                {
                     continue;
+                }
+
                 var joints = skeletonJoints[channel.SkeletonIndex];
                 if ((uint)channel.BoneIndex >= (uint)joints.Length)
+                {
                     continue;
+                }
+
                 var node = joints[channel.BoneIndex].Node;
                 ApplyAnimationChannel(node, animation.Name, channel);
             }
@@ -401,7 +477,10 @@ public sealed class GltfModelExporter : IModelExporter
     {
         var keyCount = channel.KeyCount;
         if (keyCount == 0)
+        {
             return;
+        }
+
         var isLinear = channel.Interpolation != ModelAnimationInterpolation.Step;
 
         switch (channel.Property)
@@ -543,7 +622,11 @@ public sealed class GltfModelExporter : IModelExporter
         while (queue.Count > 0)
         {
             var i = queue.Dequeue();
-            if (emitted[i]) continue;
+            if (emitted[i])
+            {
+                continue;
+            }
+
             emitted[i] = true;
             order.Add(i);
             EnqueueChildren(bones, emitted, queue, i);
@@ -552,8 +635,12 @@ public sealed class GltfModelExporter : IModelExporter
         // Cycle survivors: any bone whose ancestor chain doesn't terminate at
         // a root falls through here and is treated as an orphan.
         for (var i = 0; i < count; i++)
+        {
             if (!emitted[i])
+            {
                 order.Add(i);
+            }
+        }
 
         return order;
     }
@@ -565,7 +652,9 @@ public sealed class GltfModelExporter : IModelExporter
         {
             var p = bones[i].ParentIndex;
             if (p < 0 || p >= count || p == i)
+            {
                 yield return i;
+            }
         }
     }
 
@@ -575,7 +664,9 @@ public sealed class GltfModelExporter : IModelExporter
         for (var c = 0; c < bones.Count; c++)
         {
             if (!emitted[c] && bones[c].ParentIndex == parent && c != parent)
+            {
                 queue.Enqueue(c);
+            }
         }
     }
 
@@ -589,7 +680,9 @@ public sealed class GltfModelExporter : IModelExporter
         HashSet<int> visited)
     {
         if ((uint)nodeIndex >= (uint)document.Nodes.Count || !visited.Add(nodeIndex))
+        {
             return 0;
+        }
 
         var node = document.Nodes[nodeIndex];
         var worldTransform = node.Transform * parentTransform;
@@ -609,8 +702,10 @@ public sealed class GltfModelExporter : IModelExporter
         }
 
         foreach (var childIndex in node.ChildNodeIndices)
+        {
             totalTriangles += AddNodeRecursive(scene, document, materials, skeletonJoints, childIndex, worldTransform,
                 visited);
+        }
 
         return totalTriangles;
     }
@@ -662,10 +757,14 @@ public sealed class GltfModelExporter : IModelExporter
         Matrix4x4 worldTransform)
     {
         if (HasTextureWibble(modelMesh))
+        {
             return AddPsxAnimatedRigidMesh(scene, modelMesh, materials, worldTransform);
+        }
 
         if (HasPsxPacketColor(modelMesh) || HasOutOfRangeVertexColor(modelMesh) || HasColourPulse(modelMesh))
+        {
             return AddPsxOverbrightRigidMesh(scene, modelMesh, materials, worldTransform);
+        }
 
         var mesh =
             new MeshBuilder<VertexPositionNormal, HighPrecisionVertexColor1Texture1, VertexEmpty>(modelMesh.Name);
@@ -725,7 +824,9 @@ public sealed class GltfModelExporter : IModelExporter
         var collisionGroups = BuildCollisionGroups(modelMesh);
         if (drawOrder == null && sky == null && billboard == null && colourPulse == null &&
             semiLift == null && collisionGroups == null && !psxVertexCarriers)
+        {
             return;
+        }
 
         var extras = new JsonObject();
         if (drawOrder != null)
@@ -750,7 +851,9 @@ public sealed class GltfModelExporter : IModelExporter
             extras["neversoftSky"] = true;
             extras["neversoftSkyLayer"] = sky.LayerIndex;
             if (sky.SkyColor is { } skyColor)
+            {
                 extras["neversoftSkyColor"] = skyColor;
+            }
         }
 
         if (billboard != null)
@@ -763,13 +866,19 @@ public sealed class GltfModelExporter : IModelExporter
         }
 
         if (colourPulse != null)
+        {
             extras["neversoftColourPulse"] = true;
+        }
 
         if (collisionGroups != null)
+        {
             extras["neversoftCollisionGroups"] = collisionGroups;
+        }
 
         if (psxVertexCarriers)
+        {
             extras["neversoftPsxVertexCarriers"] = 1;
+        }
 
         mesh.Extras = extras;
     }
@@ -822,7 +931,9 @@ public sealed class GltfModelExporter : IModelExporter
                 }
 
                 if (psx != null)
+                {
                     group["loaderInvisible"] = psx.LoaderInvisible;
+                }
 
                 groups ??= [];
                 groups.Add(group);
@@ -841,10 +952,14 @@ public sealed class GltfModelExporter : IModelExporter
         IReadOnlyList<(NodeBuilder Node, Matrix4x4 InverseBindMatrix)[]> skeletonJoints)
     {
         if (HasTextureWibble(modelMesh))
+        {
             return AddPsxAnimatedSkinnedMesh(scene, modelMesh, materials, skeletonJoints);
+        }
 
         if (HasPsxPacketColor(modelMesh) || HasOutOfRangeVertexColor(modelMesh) || HasColourPulse(modelMesh))
+        {
             return AddPsxOverbrightSkinnedMesh(scene, modelMesh, materials, skeletonJoints);
+        }
 
         var mesh = new GltfSkinnedMeshBuilder<HighPrecisionVertexColor1Texture1>(modelMesh.Name);
         var totalTriangles = 0;
@@ -861,7 +976,9 @@ public sealed class GltfModelExporter : IModelExporter
         }
 
         if (totalTriangles > 0 && skeletonIndex >= 0)
+        {
             scene.AddSkinnedMesh(mesh, skeletonJoints[skeletonIndex]);
+        }
 
         return totalTriangles;
     }
@@ -914,7 +1031,9 @@ public sealed class GltfModelExporter : IModelExporter
 
         ApplyMeshExtras(mesh, modelMesh, true);
         if (totalTriangles > 0 && skeletonIndex >= 0)
+        {
             scene.AddSkinnedMesh(mesh, skeletonJoints[skeletonIndex]);
+        }
 
         return totalTriangles;
     }
@@ -965,7 +1084,9 @@ public sealed class GltfModelExporter : IModelExporter
 
         ApplyMeshExtras(mesh, modelMesh, true);
         if (totalTriangles > 0 && skeletonIndex >= 0)
+        {
             scene.AddSkinnedMesh(mesh, skeletonJoints[skeletonIndex]);
+        }
 
         return totalTriangles;
     }
@@ -1015,7 +1136,10 @@ public sealed class GltfModelExporter : IModelExporter
     {
         if (material.TextureIndex is { } nativeIndex && (uint)nativeIndex < textures.Count
                                                      && textures[nativeIndex].NativePspMipLevels != null)
+        {
             PspGeMipChainExport.Validate(textures[nativeIndex]);
+        }
+
         var builder = new MaterialBuilder(material.Name)
             .WithBaseColor(material.BaseColor)
             .WithDoubleSide(material.DoubleSided);
@@ -1039,8 +1163,11 @@ public sealed class GltfModelExporter : IModelExporter
             var gltfPngBytes = ProcessTextureForPortableGltf(material, pngBytes);
             if (textures[textureIndex].NativePspMipLevels != null
                 && !gltfPngBytes.AsSpan().SequenceEqual(pngBytes))
+            {
                 throw new InvalidDataException(
                     "Native PSP authored mips cannot replace a transformed portable base image.");
+            }
+
             builder.WithChannelImage(KnownChannel.BaseColor, new MemoryImage(gltfPngBytes));
             if (textures[textureIndex].NativePspMipLevels != null)
             {
@@ -1102,7 +1229,9 @@ public sealed class GltfModelExporter : IModelExporter
             foreach (var metadata in material.NativeMetadata)
             {
                 if (metadata is not Ps2GsRenderMetadata { Alpha: { } alphaReg })
+                {
                     continue;
+                }
 
                 var bakeClass = Ps2GeomRenderSemantics.ClassifyPortableBakeClass((byte)(alphaReg & 0xFF));
                 if (bakeClass != "none")
@@ -1134,7 +1263,9 @@ public sealed class GltfModelExporter : IModelExporter
             }
 
             if (metadata is not ThawXenV3MaterialRenderMetadata thawXen)
+            {
                 continue;
+            }
 
             var value = JsonSerializer.SerializeToNode(
                 BlendPackageManifest.ToDictionary(thawXen),
@@ -1173,7 +1304,9 @@ public sealed class GltfModelExporter : IModelExporter
         foreach (var metadata in material.NativeMetadata)
         {
             if (metadata is not Ps2GsRenderMetadata { Alpha: { } alpha })
+            {
                 continue;
+            }
 
             var alphaBlend = (byte)(alpha & 0xFF);
             var aField = alphaBlend & 0x03;
@@ -1257,9 +1390,14 @@ public sealed class GltfModelExporter : IModelExporter
             ? modelMesh.Primitives[0].MorphTargets?.Count ?? 0
             : 0;
         if (targetCount == 0)
+        {
             return;
+        }
+
         if (modelMesh.Primitives.Any(p => (p.MorphTargets?.Count ?? 0) != targetCount))
+        {
             return;
+        }
 
         for (var target = 0; target < targetCount; target++)
         {
@@ -1274,7 +1412,10 @@ public sealed class GltfModelExporter : IModelExporter
                     if (assigned.TryGetValue(key, out var existing))
                     {
                         if (Vector3.DistanceSquared(existing, deltas[v]) > 1e-6f)
+                        {
                             return;
+                        }
+
                         continue;
                     }
 

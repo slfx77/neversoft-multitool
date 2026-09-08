@@ -64,7 +64,9 @@ public static class N64AssetCarver
     {
         assets = [];
         if (!N64RomArchive.TryReadMasterDirectory(rom, out _, out var groups, out var bootTable))
+        {
             return false;
+        }
 
         assets.Add(new CarvedAsset(BootAssetPath, N64RomArchive.ExtractTable(rom, bootTable)));
 
@@ -87,7 +89,10 @@ public static class N64AssetCarver
             {
                 var (offset, length) = group.Leaves[slot];
                 if (length == 0)
+                {
                     continue;
+                }
+
                 var data = rom[offset..(offset + length)];
                 var extension = N64SoundToolsBank.HasWaveMagic(data)
                     ? ".wbk.n64"
@@ -125,7 +130,9 @@ public static class N64AssetCarver
         var start = N64OverlayManifest.FindDirectoryEnd(bootTable, groups);
         var end = N64OverlayManifest.FindRegionEnd(rom, start);
         if (end <= start)
+        {
             return; // THPS1 ships no overlay region.
+        }
 
         var boot = assets.Count > 0 && assets[0].Path == BootAssetPath
             ? N64BootImage.TryOpen(assets[0].Data)
@@ -147,7 +154,9 @@ public static class N64AssetCarver
             var path = $"{OverlayRole}/{stem}{payload.Extension}";
             // Two overlays sharing a name would otherwise overwrite each other.
             if (!used.Add(path))
+            {
                 path = $"{OverlayRole}/{stem}_{payload.Offset:X6}{payload.Extension}";
+            }
 
             assets.Add(new CarvedAsset(
                 path, rom[payload.Offset..(payload.Offset + payload.Length)]));
@@ -157,7 +166,9 @@ public static class N64AssetCarver
         // has one. Emit it rather than let the split quietly drop stored bytes.
         var claimed = payloads.Max(static payload => payload.Offset + payload.Length);
         if (claimed < end)
+        {
             assets.Add(new CarvedAsset($"{OverlayRole}/trailer.bin", rom[claimed..end]));
+        }
     }
 
     /// <summary>
@@ -173,7 +184,9 @@ public static class N64AssetCarver
         var pointerAssets = assets.Where(static asset =>
             N64SoundToolsBank.HasPointerMagic(asset.Data)).ToArray();
         if (pointerAssets.Length != 1)
+        {
             return;
+        }
 
         N64SoundToolsPointerBank pointerBank;
         try
@@ -189,19 +202,28 @@ public static class N64AssetCarver
         for (var i = 0; i < assets.Count; i++)
         {
             if (!N64SoundToolsFxBank.TryParse(assets[i].Data, pointerBank, out _))
+            {
                 continue;
+            }
 
             if (candidateIndex >= 0)
+            {
                 return;
+            }
+
             candidateIndex = i;
         }
 
         if (candidateIndex < 0)
+        {
             return;
+        }
 
         var candidate = assets[candidateIndex];
         if (!candidate.Path.EndsWith(".bin", StringComparison.Ordinal))
+        {
             return;
+        }
 
         var targetPath = candidate.Path[..^".bin".Length] + ".bfx.n64";
         if (assets.Where((_, index) => index != candidateIndex)
@@ -260,14 +282,18 @@ public static class N64AssetCarver
         }
 
         if (bundles.Count == 0)
+        {
             return;
+        }
 
         var names = N64BundleNameResolver.Resolve(
             bundles, triggers, boot == null ? null : N64BootImage.TryOpen(boot));
         for (var b = 0; b < bundles.Count; b++)
         {
             if (!names.TryGetValue(bundles[b].Slot, out var name))
+            {
                 continue;
+            }
 
             var index = indices[b];
             var path = assets[index].Path;
@@ -286,7 +312,10 @@ public static class N64AssetCarver
         foreach (var (offset, length) in group.Leaves)
         {
             if (length == 0)
+            {
                 continue;
+            }
+
             var block = rom[offset..(offset + length)];
             output.Write(ErzDecoder.IsErz(block) ? ErzDecoder.Decode(block) : block);
         }
@@ -304,7 +333,10 @@ public static class N64AssetCarver
         if (offsets == null)
         {
             if (stream.Length > 0)
+            {
                 assets.Add(new CarvedAsset($"group{groupIndex}.bin", stream));
+            }
+
             return;
         }
 
@@ -313,7 +345,10 @@ public static class N64AssetCarver
         {
             var length = offsets[slot + 1] - offsets[slot];
             if (length == 0)
+            {
                 continue;
+            }
+
             var data = stream[offsets[slot]..offsets[slot + 1]];
             entries.Add((slot, data, Classify(data)));
         }
@@ -374,7 +409,9 @@ public static class N64AssetCarver
         // Prefixing keeps the index recoverable while preserving the embedded
         // name — including the psxtxt_<id> cross-platform join key.
         if (role == TextureRole && cls.Kind == Kind.Texture)
+        {
             baseName = SlotPrefixed(slotName, sanitized);
+        }
 
         if (!usedNames.Add(baseName + cls.Extension))
         {
@@ -398,20 +435,33 @@ public static class N64AssetCarver
         if (data.Length >= 8)
         {
             if (StartsWithAscii(data, "GRT_"))
+            {
                 return new Classification(Kind.Trg, TrgExtension, null, null);
+            }
 
             // u32-byteswapped PSX container: BE word 0x0002000v = LE u16
             // version v in {3,4,6} + u16 magic 0x0002.
             if (IsPsxHead(data, 0))
+            {
                 return new Classification(Kind.Psx, PsxExtension, null, null);
+            }
         }
 
         if (StartsWithAscii(data, "#ifndef"))
+        {
             return new Classification(Kind.Psh, ".psh", PshGuardStem(data), null);
+        }
+
         if (StartsWithAscii(data, "N64 PtrTable"))
+        {
             return new Classification(Kind.PtrTable, ".ptr.n64", null, null);
+        }
+
         if (data.Length == 24_064)
+        {
             return new Classification(Kind.Rec, ".rec", null, null);
+        }
+
         return null;
     }
 
@@ -419,10 +469,14 @@ public static class N64AssetCarver
     {
         var table = TryReadPayloadTable(data, 0, data.Length);
         if (table == null)
+        {
             return null;
+        }
 
         if (table.Length - 1 == 4 && table[3] - table[2] >= 8 && IsPsxHead(data, table[2]))
+        {
             return new Classification(Kind.Bundle, "", null, table);
+        }
 
         if (table.Length - 1 == 3
             && table[1] - table[0] == 28
@@ -437,9 +491,15 @@ public static class N64AssetCarver
     private static Classification? ClassifyByRecordShape(byte[] data)
     {
         if (TryReadTextureName(data) is { } textureName)
+        {
             return new Classification(Kind.Texture, ".tex.n64", textureName, null);
+        }
+
         if (IsSfxCueBank(data))
+        {
             return new Classification(Kind.Sfx, ".sfx.n64", null, null);
+        }
+
         return null;
     }
 
@@ -456,20 +516,31 @@ public static class N64AssetCarver
     private static string? TryReadTextureName(byte[] data)
     {
         if (data.Length < 0x40)
+        {
             return null;
+        }
+
         var nul = Array.IndexOf(data, (byte)0, 0, 32);
         if (nul < 2)
+        {
             return null;
+        }
+
         for (var i = 0; i < nul; i++)
         {
             if (data[i] < 0x20 || data[i] > 0x7E)
+            {
                 return null;
+            }
         }
 
         var w = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(0x20));
         var h = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(0x22));
         if (w is < 1 or > 1024 || h is < 1 or > 1024)
+        {
             return null;
+        }
+
         return Encoding.ASCII.GetString(data, 0, nul);
     }
 
@@ -494,22 +565,42 @@ public static class N64AssetCarver
         }
 
         if (CountOf(Kind.Bundle) > 0)
+        {
             return ModelRole;
+        }
+
         if (CountOf(Kind.Trg) > 0)
+        {
             return TriggerRole;
+        }
+
         if (CountOf(Kind.Texture) >= Math.Max(1, entries.Count / 2))
+        {
             return TextureRole;
+        }
+
         if (CountOf(Kind.Image) > 0)
+        {
             return "images";
+        }
+
         if (CountOf(Kind.Sfx) > 0)
+        {
             return "sfx";
+        }
         // Rec is a size-only test, so alone it needs corroboration — a single
         // chance 24,064-byte render blob must not rename a whole group
         // (Spider-Man's render bank ships exactly one).
         if (CountOf(Kind.Psh) > 0 || CountOf(Kind.Rec) >= 2)
+        {
             return "misc";
+        }
+
         if (CountOf(Kind.PtrTable) > 0)
+        {
             return "audiobanks";
+        }
+
         return null;
     }
 
@@ -522,41 +613,64 @@ public static class N64AssetCarver
     private static int[]? TryReadPayloadTable(byte[] data, int position, int length)
     {
         if (length < 8)
+        {
             return null;
+        }
         // Payload tables run bigger than ROM directories — THPS3's texture
         // dictionary declares 4,445 slots.
         var count = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(position));
         if (count is < 0 or > 65_535)
+        {
             return null;
+        }
+
         var headerSize = 4 + 4 * (count + 1);
         if (headerSize > length)
+        {
             return null;
+        }
 
         var offsets = new int[count + 1];
         for (var k = 0; k <= count; k++)
         {
             offsets[k] = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(position + 4 + 4 * k));
             if (offsets[k] < 0 || offsets[k] > length)
+            {
                 return null;
+            }
+
             if (k > 0 && offsets[k] < offsets[k - 1])
+            {
                 return null;
+            }
         }
 
         if (offsets[0] != headerSize && offsets[0] != headerSize + 4)
+        {
             return null;
+        }
+
         if (length - offsets[count] > 8)
+        {
             return null;
+        }
+
         return offsets;
     }
 
     private static bool StartsWithAscii(byte[] data, string prefix)
     {
         if (data.Length < prefix.Length)
+        {
             return false;
+        }
+
         for (var i = 0; i < prefix.Length; i++)
         {
             if (data[i] != (byte)prefix[i])
+            {
                 return false;
+            }
         }
 
         return true;
@@ -567,11 +681,17 @@ public static class N64AssetCarver
         // "#ifndef _ANIMS_FE_PSH" -> "anims_fe"
         var lineEnd = Array.IndexOf(data, (byte)'\n', 0, Math.Min(data.Length, 128));
         if (lineEnd < 0)
+        {
             lineEnd = Math.Min(data.Length, 128);
+        }
+
         var line = Encoding.ASCII.GetString(data, 0, lineEnd).Trim();
         var guard = line["#ifndef".Length..].Trim().Trim('_');
         if (guard.EndsWith("_PSH", StringComparison.OrdinalIgnoreCase))
+        {
             guard = guard[..^4];
+        }
+
         return guard.Length > 0 ? guard.ToLowerInvariant() : null;
     }
 
@@ -579,7 +699,10 @@ public static class N64AssetCarver
     {
         var builder = new StringBuilder(name.Length);
         foreach (var c in name)
+        {
             builder.Append(char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.' ? c : '_');
+        }
+
         return builder.ToString().Trim('.');
     }
 
@@ -593,11 +716,16 @@ public static class N64AssetCarver
     private static string SanitizeStem(string? name)
     {
         if (name is not { Length: > 0 })
+        {
             return "";
+        }
 
         var builder = new StringBuilder(name.Length);
         foreach (var c in name)
+        {
             builder.Append(char.IsAsciiLetterOrDigit(c) || c is '_' or '-' ? c : '_');
+        }
+
         return builder.ToString();
     }
 

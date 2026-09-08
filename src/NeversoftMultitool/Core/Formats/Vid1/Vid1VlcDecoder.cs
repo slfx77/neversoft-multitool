@@ -136,7 +136,10 @@ internal static class Vid1VlcDecoder
         var peek = reader.PeekBits(6);
         var entry = SelectorTable[peek];
         if (entry == 0xFFFFFFFF)
+        {
             throw new InvalidDataException($"selector VLC sentinel at peek=0x{peek:X2}");
+        }
+
         var (bits, value) = Unpack(entry);
         reader.SkipBits(bits);
         return invert ? value : 0xF - value;
@@ -150,12 +153,17 @@ internal static class Vid1VlcDecoder
     {
         int peek;
         while ((peek = reader.PeekBits(9)) == 1)
+        {
             reader.SkipBits(9);
+        }
 
         var index = (peek >> 1) & 0x7FFFFFFC;
         var entry = RawCodeTableA[index / 4];
         if (entry == 0xFFFFFFFF)
+        {
             throw new InvalidDataException($"raw-code A VLC sentinel at peek=0x{peek:X3}");
+        }
+
         var (bits, value) = Unpack(entry);
         reader.SkipBits(bits);
         return value;
@@ -174,13 +182,20 @@ internal static class Vid1VlcDecoder
             tableIndex = peek1 < 0x101
                 ? reader.PeekBits(9)
                 : 0x100;
-            if (tableIndex != 1) break;
+            if (tableIndex != 1)
+            {
+                break;
+            }
+
             reader.SkipBits(9);
         }
 
         var entry = RawCodeTableB[tableIndex];
         if (entry == 0xFFFFFFFF)
+        {
             throw new InvalidDataException($"raw-code B VLC sentinel at tableIndex=0x{tableIndex:X3}");
+        }
+
         var (bits, value) = Unpack(entry);
         reader.SkipBits(bits);
         return value;
@@ -194,7 +209,9 @@ internal static class Vid1VlcDecoder
     public static int DecodeMvMagnitude(Vid1BitReader reader)
     {
         if (reader.ReadBits(1) != 0)
+        {
             return 0;
+        }
 
         var peek = reader.PeekBits(12);
         uint entry;
@@ -202,26 +219,38 @@ internal static class Vid1VlcDecoder
         {
             var index = peek - 4;
             if ((uint)index >= (uint)MvTableSmall.Length)
+            {
                 throw new InvalidDataException($"MV magnitude VLC sentinel at peek=0x{peek:X3}");
+            }
+
             entry = MvTableSmall[index];
         }
         else if (peek < 0x200)
         {
             var index = (peek >> 2) - 0x20;
             if ((uint)index >= (uint)MvTableMedium.Length)
+            {
                 throw new InvalidDataException($"MV magnitude VLC sentinel at peek=0x{peek:X3}");
+            }
+
             entry = MvTableMedium[index];
         }
         else
         {
             var index = (peek >> 8) - 2;
             if ((uint)index >= (uint)MvTableLarge.Length)
+            {
                 throw new InvalidDataException($"MV magnitude VLC sentinel at peek=0x{peek:X3}");
+            }
+
             entry = MvTableLarge[index];
         }
 
         if (entry == 0xFFFFFFFF)
+        {
             throw new InvalidDataException($"MV magnitude VLC sentinel at peek=0x{peek:X3}");
+        }
+
         var (bits, value) = Unpack(entry);
         reader.SkipBits(bits);
         return SignExtend17(value);
@@ -237,7 +266,9 @@ internal static class Vid1VlcDecoder
         var magnitude = DecodeMvMagnitude(reader);
 
         if (halfRange == 1 || magnitude == 0)
+        {
             return magnitude;
+        }
 
         var isNegative = magnitude < 0;
         var absMag = isNegative ? -magnitude : magnitude;
@@ -255,7 +286,10 @@ internal static class Vid1VlcDecoder
     {
         var value = reader.ReadBits(bitCount);
         if (value >> (bitCount - 1) == 0)
+        {
             value = -(value ^ ((1 << bitCount) - 1));
+        }
+
         return value;
     }
 }

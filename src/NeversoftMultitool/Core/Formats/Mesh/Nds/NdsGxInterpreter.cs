@@ -59,7 +59,10 @@ public sealed class NdsGxInterpreter
     public NdsGxInterpreter()
     {
         for (var i = 0; i < _matrices.Length; i++)
+        {
             _matrices[i] = Matrix4x4.Identity;
+        }
+
         for (var i = 0; i < MatrixSlots; i++)
         {
             _slots[i] = Matrix4x4.Identity;
@@ -91,8 +94,12 @@ public sealed class NdsGxInterpreter
     {
         var interpreter = new NdsGxInterpreter();
         foreach (var subObject in file.SubObjects)
-        foreach (var site in subObject.PatchSites)
-            interpreter._siteTextures[site] = subObject.TextureIndex;
+        {
+            foreach (var site in subObject.PatchSites)
+            {
+                interpreter._siteTextures[site] = subObject.TextureIndex;
+            }
+        }
 
         NdsDisplayList.Walk(data, file.DisplayListStart, file.DisplayListEnd, interpreter.Execute);
         return interpreter;
@@ -242,7 +249,9 @@ public sealed class NdsGxInterpreter
     private void Mutated(int parameterOffset)
     {
         if (Slot == 1)
+        {
             _provenance = parameterOffset;
+        }
     }
 
     private void PopMatrix(int count)
@@ -279,7 +288,10 @@ public sealed class NdsGxInterpreter
     private NdsGeometryGroup Group()
     {
         if (_group != null)
+        {
             return _group;
+        }
+
         if (!_byMaterial.TryGetValue(_material, out var group))
         {
             group = new NdsGeometryGroup { Material = _material };
@@ -294,7 +306,9 @@ public sealed class NdsGxInterpreter
     private void Emit()
     {
         if (_primitive < 0)
+        {
             return;
+        }
 
         var group = Group();
         if (!ReferenceEquals(group, _stripGroup))
@@ -333,9 +347,14 @@ public sealed class NdsGxInterpreter
             case 2 when n >= 3:
                 // Triangle strip: alternate winding so every face keeps one orientation.
                 if (n % 2 == 1)
+                {
                     Triangle(group, _strip[n - 3], _strip[n - 2], _strip[n - 1]);
+                }
                 else
+                {
                     Triangle(group, _strip[n - 2], _strip[n - 3], _strip[n - 1]);
+                }
+
                 break;
             case 3 when n >= 4 && n % 2 == 0:
                 Triangle(group, _strip[n - 4], _strip[n - 3], _strip[n - 1]);

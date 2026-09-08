@@ -35,7 +35,10 @@ internal static class Ps2ImgV2File
     /// <summary>Parses a version-2 IMG file and returns its single texture.</summary>
     internal static Ps2TexResult Parse(byte[] data)
     {
-        if (data.Length < 32) return Ps2TexResult.Fail("IMG file too small");
+        if (data.Length < 32)
+        {
+            return Ps2TexResult.Fail("IMG file too small");
+        }
 
         var checksum = BitConverter.ToUInt32(data, 4);
         var tw = BitConverter.ToUInt32(data, 8);
@@ -43,19 +46,28 @@ internal static class Ps2ImgV2File
         var psm = BitConverter.ToUInt32(data, 16);
         var cpsm = BitConverter.ToUInt32(data, 20);
         // THUG Gfx/NGPS/NX/sprite.cpp explicitly Dbg_Assert(mxl == 0) for this
-        // version-2 single-image grammar, so a real mip count is still refused;
-        // only the THUG2 swizzle bits are accepted on top of it.
+        // version-2 single-image grammar, so a real mip count is still refused.
+        // Only the THUG2 swizzle bits are accepted on top of it.
         var mxlWord = BitConverter.ToUInt32(data, 24);
         var gsSwizzled = (mxlWord & SwizzleFlags) != 0;
         if ((mxlWord & ~SwizzleFlags) != 0)
+        {
             return Ps2TexResult.Fail($"IMG MXL must be zero (found 0x{mxlWord:X8})");
+        }
 
         // Actual image dimensions (may differ from 1<<TW / 1<<TH for non-POT sprites)
         var origWidth = (int)BitConverter.ToUInt16(data, 28);
         var origHeight = (int)BitConverter.ToUInt16(data, 30);
 
-        if (tw > 11 || th > 11) return Ps2TexResult.Fail($"Invalid dimensions TW={tw} TH={th}");
-        if (!Ps2TexPixelDecoder.IsValidPsm(psm)) return Ps2TexResult.Fail($"Invalid PSM 0x{psm:X2}");
+        if (tw > 11 || th > 11)
+        {
+            return Ps2TexResult.Fail($"Invalid dimensions TW={tw} TH={th}");
+        }
+
+        if (!Ps2TexPixelDecoder.IsValidPsm(psm))
+        {
+            return Ps2TexResult.Fail($"Invalid PSM 0x{psm:X2}");
+        }
 
         var vramWidth = 1 << (int)tw;
         var vramHeight = 1 << (int)th;
@@ -63,8 +75,10 @@ internal static class Ps2ImgV2File
         var height = origHeight > 0 ? origHeight : vramHeight;
         var pixelCount = (long)width * height;
         if (pixelCount > Array.MaxLength / 4L)
+        {
             return Ps2TexResult.Fail(
                 $"IMG dimensions {width}x{height} exceed the supported RGBA pixel buffer");
+        }
 
         var offset = 32; // fixed header size, already 16-byte aligned
 
@@ -75,7 +89,9 @@ internal static class Ps2ImgV2File
         {
             var clutBytes = paletteSize * Ps2TexPixelDecoder.GetBitsPerPixel(cpsm) / 8;
             if (clutBytes <= 0 || offset + clutBytes > data.Length)
+            {
                 return Ps2TexResult.Fail("CLUT data truncated");
+            }
 
             clut = new byte[clutBytes];
             Array.Copy(data, offset, clut, 0, clutBytes);
@@ -106,12 +122,18 @@ internal static class Ps2ImgV2File
         {
             // Tight orig-stride storage (fonts, loadscreens)
             if (availableBytes < origBytes)
+            {
                 return Ps2TexResult.Fail("Failed to decode pixel data");
+            }
+
             texData = Unswizzle(data.AsSpan(offset, origBytes), width, height, psm, gsSwizzled);
         }
 
         var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);
-        if (pixels == null) return Ps2TexResult.Fail("Failed to decode pixel data");
+        if (pixels == null)
+        {
+            return Ps2TexResult.Fail("Failed to decode pixel data");
+        }
 
         return new Ps2TexResult([new Ps2Texture(checksum, width, height, psm, cpsm, pixels)]);
     }
@@ -126,12 +148,19 @@ internal static class Ps2ImgV2File
         ReadOnlySpan<byte> stored, int bufferWidth, int bufferHeight, uint psm, bool gsSwizzled)
     {
         if (!gsSwizzled)
+        {
             return stored;
+        }
 
         if (psm == Ps2TexPixelDecoder.PSMT8)
+        {
             return Ps2TexSwizzle.UnswizzlePsmt8(stored, bufferWidth, bufferHeight);
+        }
+
         if (psm == Ps2TexPixelDecoder.PSMT4)
+        {
             return Ps2TexSwizzle.UnswizzlePsmt4(stored, bufferWidth, bufferHeight);
+        }
 
         return stored;
     }
@@ -147,13 +176,18 @@ internal static class Ps2ImgV2File
     {
         var startRow = srcH - origH;
         if (bpp == 4)
+        {
             return DestrideNibbles(src, srcW, startRow, origW, origH);
+        }
 
         var srcStride = srcW * bpp / 8;
         var dstStride = origW * bpp / 8;
         var dst = new byte[dstStride * origH];
         for (var y = 0; y < origH; y++)
+        {
             src.Slice((startRow + y) * srcStride, dstStride).CopyTo(dst.AsSpan(y * dstStride, dstStride));
+        }
+
         return dst;
     }
 

@@ -34,11 +34,15 @@ public static class Thps4PcDatTextureFile
     public static Ps2TexResult Parse(ReadOnlySpan<byte> data)
     {
         if (!TryValidateExactContainer(data, out var error))
+        {
             return Ps2TexResult.Fail(error);
+        }
 
         var parsed = XbxTexFile.Parse(data);
         if (!parsed.Success)
+        {
             return parsed;
+        }
 
         for (var i = 0; i < parsed.Textures.Count; i++)
         {

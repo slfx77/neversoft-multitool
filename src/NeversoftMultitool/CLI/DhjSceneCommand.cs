@@ -53,10 +53,16 @@ public static class DhjSceneCommand
             input = Path.GetFullPath(input);
             output = Path.GetFullPath(output);
             if (!Directory.Exists(input))
+            {
                 throw new DirectoryNotFoundException("Expected an extracted DHJ Contents directory");
+            }
+
             var inventory = Directory.EnumerateFiles(input, "*", SearchOption.AllDirectories).Take(16_385).ToArray();
             if (inventory.Length > 16_384 || inventory.Sum(path => new FileInfo(path).Length) > 256L * 1024 * 1024)
+            {
                 throw new InvalidDataException("DHJ source inventory exceeds 16,384 files or 256 MiB");
+            }
+
             var sourceClasses = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var profile in SourceProfile)
             {
@@ -64,7 +70,10 @@ public static class DhjSceneCommand
                             throw new FileNotFoundException("Missing source-profile class", profile.Key);
                 var hash = Hash(bytes);
                 if (hash != profile.Value)
+                {
                     throw new InvalidDataException($"Unsupported DHJ source revision: {profile.Key}");
+                }
+
                 sourceClasses.Add(profile.Key, hash);
             }
 
@@ -73,7 +82,11 @@ public static class DhjSceneCommand
                     .Select(path => Path.GetRelativePath(input, path).Replace('\\', '/')).Order(StringComparer.Ordinal)
                     .ToArray()
                 : [selectedTrack.Replace('\\', '/')];
-            if (tracks.Length is 0 or > 64) throw new InvalidDataException("Expected 1–64 bounded DHJ track members");
+            if (tracks.Length is 0 or > 64)
+            {
+                throw new InvalidDataException("Expected 1–64 bounded DHJ track members");
+            }
+
             var protectedSources = SourceSafeOutputFile.PrepareSources(inventory, token);
             var outputs = new List<(string Path, byte[] Data)>();
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -114,8 +127,11 @@ public static class DhjSceneCommand
             }
 
             foreach (var item in outputs)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, protectedSources,
                     temporary => File.WriteAllBytes(temporary, item.Data), token);
+            }
+
             AnsiConsole.MarkupLine(
                 $"Exported [green]{tracks.Length}[/] DHJ tracks: {placements:N0} authored placements, {triangles:N0} saved world triangles, and separate skies.");
             AnsiConsole.MarkupLine(
@@ -126,18 +142,33 @@ public static class DhjSceneCommand
             {
                 token.ThrowIfCancellationRequested();
                 var path = ArchiveExtractionPath.GetContainedPath(input, member, "DHJ scene source");
-                if (!File.Exists(path)) return null;
+                if (!File.Exists(path))
+                {
+                    return null;
+                }
+
                 if (new FileInfo(path).Length > 4 * 1024 * 1024)
+                {
                     throw new InvalidDataException("DHJ scene member exceeds four MiB");
+                }
+
                 return File.ReadAllBytes(path);
             }
 
             void Add(string relative, byte[] bytes)
             {
                 var path = ArchiveExtractionPath.GetContainedPath(output, relative, "DHJ scene output");
-                if (!names.Add(path)) throw new InvalidDataException("DHJ scene outputs collide");
+                if (!names.Add(path))
+                {
+                    throw new InvalidDataException("DHJ scene outputs collide");
+                }
+
                 totalBytes += bytes.Length;
-                if (totalBytes > 512L * 1024 * 1024) throw new InvalidDataException("DHJ output plan exceeds 512 MiB");
+                if (totalBytes > 512L * 1024 * 1024)
+                {
+                    throw new InvalidDataException("DHJ output plan exceeds 512 MiB");
+                }
+
                 outputs.Add((path, bytes));
             }
         }
@@ -156,11 +187,19 @@ public static class DhjSceneCommand
     private static (byte[] Bytes, DhjSceneOutputManifest Info) Glb(ModelDocument document, string name, int omitted)
     {
         var (bytes, submitted) = ModelExportService.BuildGlbBytes(document);
-        if (bytes == null) throw new InvalidDataException("DHJ source binding has no exportable scene document");
+        if (bytes == null)
+        {
+            throw new InvalidDataException("DHJ source binding has no exportable scene document");
+        }
+
         using var stream = new MemoryStream(bytes);
         var saved = ModelRoot.ReadGLB(stream).LogicalMeshes.SelectMany(mesh => mesh.Primitives)
             .Sum(primitive => primitive.GetTriangleIndices().Count());
-        if (saved + omitted != submitted) throw new InvalidDataException("Unexplained DHJ GLB triangle loss");
+        if (saved + omitted != submitted)
+        {
+            throw new InvalidDataException("Unexplained DHJ GLB triangle loss");
+        }
+
         return (bytes, new DhjSceneOutputManifest(name, Hash(bytes), bytes.Length, submitted, saved));
     }
 

@@ -17,10 +17,14 @@ internal static class SfxPathResolver
         }
 
         if (!TryParseEntries(inputPath, out var cues, out error))
+        {
             return false;
+        }
 
         if (!TryResolveBankSource(inputPath, cues, out var bankSource, out error))
+        {
             return false;
+        }
 
         var mappings = SfxCueResolver.CreateCueMappings(cues, bankSource);
         if (mappings.Count == 0)

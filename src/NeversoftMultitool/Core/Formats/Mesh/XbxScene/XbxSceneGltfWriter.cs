@@ -20,7 +20,9 @@ public static class XbxSceneGltfWriter
     {
         var dir = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(dir))
+        {
             Directory.CreateDirectory(dir);
+        }
 
         var (model, triangles) = Build(scene, textureProvider);
         GltfNormalSmoother.SmoothNormals(model);
@@ -40,7 +42,9 @@ public static class XbxSceneGltfWriter
             foreach (var mesh in sector.Meshes)
             {
                 if (mesh.Vertices.Length < 3 || mesh.FaceIndices.Length < 3)
+                {
                     continue;
+                }
 
                 var mat = GetOrCreateMaterial(
                     materialCache, scene.Materials, mesh.MaterialChecksum, textureProvider);
@@ -53,7 +57,9 @@ public static class XbxSceneGltfWriter
                     : AddTriangleStrip(prim, mesh);
 
                 if (totalTriangles > 0 || meshBuilder.Primitives.Count > 0)
+                {
                     sceneBuilder.AddRigidMesh(meshBuilder, Matrix4x4.Identity);
+                }
             }
         }
 
@@ -79,7 +85,9 @@ public static class XbxSceneGltfWriter
             var i2 = indices[i + 2];
 
             if (i0 >= verts.Length || i1 >= verts.Length || i2 >= verts.Length)
+            {
                 continue;
+            }
 
             prim.AddTriangle(
                 MakeVertex(verts[i0]),
@@ -111,11 +119,15 @@ public static class XbxSceneGltfWriter
 
             // Degenerate triangle = strip restart
             if (i0 == i1 || i1 == i2 || i0 == i2)
+            {
                 continue;
+            }
 
             // Bounds check
             if (i0 >= verts.Length || i1 >= verts.Length || i2 >= verts.Length)
+            {
                 continue;
+            }
 
             // Alternate winding for proper face orientation
             if (i % 2 == 0)
@@ -143,7 +155,10 @@ public static class XbxSceneGltfWriter
     {
         var pos = v.Position;
         var normal = v.HasNormal ? Vector3.Normalize(v.Normal) : Vector3.UnitY;
-        if (float.IsNaN(normal.X)) normal = Vector3.UnitY;
+        if (float.IsNaN(normal.X))
+        {
+            normal = Vector3.UnitY;
+        }
 
         var color = v.HasColor
             ? new Vector4(
@@ -166,7 +181,9 @@ public static class XbxSceneGltfWriter
         MeshChecksumTextureResolver? textureProvider)
     {
         if (cache.TryGetValue(materialChecksum, out var existing))
+        {
             return existing;
+        }
 
         var matName = $"mat_{materialChecksum:X8}";
         var builder = new MaterialBuilder(matName)
@@ -204,9 +221,13 @@ public static class XbxSceneGltfWriter
         if (mat != null)
         {
             if (mat.AlphaCutoff >= 1)
+            {
                 builder.WithAlpha(AlphaMode.MASK, mat.AlphaCutoff / 255f);
+            }
             else if (mat.Sorted)
+            {
                 builder.WithAlpha(AlphaMode.BLEND);
+            }
         }
 
         cache[materialChecksum] = builder;

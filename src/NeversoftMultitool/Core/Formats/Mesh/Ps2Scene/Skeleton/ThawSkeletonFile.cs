@@ -97,19 +97,31 @@ public static class ThawSkeletonFile
     private static bool IsValid(EndianSpanReader r)
     {
         if (r.Length < HeaderSize + 16 + 64 + 4 * 6)
+        {
             return false;
+        }
+
         if (r.U16(0) != 1 || r.U16(2) != HeaderSize)
+        {
             return false;
+        }
 
         var numBones = r.U32(4);
         if (numBones == 0 || numBones > MaxBones)
+        {
             return false;
+        }
+
         if (r.U32(8) != 0 || r.U32(12) != 0)
+        {
             return false;
+        }
 
         // matrixOffset directly follows the vec4 block; vecOffset is the header end.
         if (r.U32(0x28) != HeaderSize + numBones * 16 || r.U32(0x2C) != HeaderSize)
+        {
             return false;
+        }
 
         // Six ascending in-bounds arrays; the first starts right after the matrices.
         var prev = 0u;
@@ -117,19 +129,26 @@ public static class ThawSkeletonFile
         {
             var off = r.U32(0x10 + i * 4);
             if (off <= prev || off >= r.Length)
+            {
                 return false;
+            }
+
             prev = off;
         }
 
         // offsets[0..4] are u32-per-bone arrays; offsets[5] is a fixed 128-byte
         // block (0x7F7FC99E fill, constant across the corpus) ending the file.
         if (r.U32(0x10) != HeaderSize + numBones * 16 + numBones * 64)
+        {
             return false;
+        }
 
         for (var i = 0; i < 5; i++)
         {
             if ((long)r.U32(0x10 + i * 4) + numBones * 4 > r.U32(0x14 + i * 4))
+            {
                 return false;
+            }
         }
 
         return (long)r.U32(0x24) + 128 == r.Length;
@@ -166,7 +185,9 @@ public static class ThawSkeletonFile
         {
             var name = reader.U32(namesOffset + index * 4);
             if (name == 0 || !nameToIndex.TryAdd(name, index))
+            {
                 return false;
+            }
 
             var vectorOffset = HeaderSize + index * 16;
             var serializedRotationW = reader.F32(vectorOffset + 12);
@@ -214,7 +235,9 @@ public static class ThawSkeletonFile
             if (flipName == 0)
             {
                 if (flipIndex != uint.MaxValue)
+                {
                     return false;
+                }
             }
             else if (!nameToIndex.TryGetValue(flipName, out var resolvedFlipIndex)
                      || flipIndex != resolvedFlipIndex)
@@ -223,7 +246,9 @@ public static class ThawSkeletonFile
             }
 
             if (reader.U32(flagsOffset + index * 4) != 0)
+            {
                 return false;
+            }
         }
 
         // Parent entries need not be serialized before their children, but the
@@ -232,11 +257,23 @@ public static class ThawSkeletonFile
 
         bool Visit(int index)
         {
-            if (visitState[index] == 2) return true;
-            if (visitState[index] == 1) return false;
+            if (visitState[index] == 2)
+            {
+                return true;
+            }
+
+            if (visitState[index] == 1)
+            {
+                return false;
+            }
+
             visitState[index] = 1;
             var parent = parents[index];
-            if (parent >= 0 && !Visit(parent)) return false;
+            if (parent >= 0 && !Visit(parent))
+            {
+                return false;
+            }
+
             visitState[index] = 2;
             return true;
         }
@@ -244,7 +281,9 @@ public static class ThawSkeletonFile
         for (var index = 0; index < numBones; index++)
         {
             if (!Visit(index))
+            {
                 return false;
+            }
 
             Matrix4x4.Invert(inverseBinds[index], out var world);
             var local = parents[index] >= 0
@@ -265,7 +304,9 @@ public static class ThawSkeletonFile
         for (var offset = trailerOffset; offset < reader.Length; offset += 4)
         {
             if (reader.U32(offset) != TailFill)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -306,7 +347,9 @@ public static class ThawSkeletonFile
     public static Ps2Skeleton Parse(byte[] data)
     {
         if (!TryDetectEndian(data, out var bigEndian))
+        {
             throw new InvalidDataException("Not a THAW skeleton (header gate failed)");
+        }
 
         var r = new EndianSpanReader(data, bigEndian);
         var numBones = (int)r.U32(4);

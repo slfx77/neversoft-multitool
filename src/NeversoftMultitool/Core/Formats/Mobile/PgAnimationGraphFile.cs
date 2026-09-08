@@ -14,7 +14,11 @@ public static class PgAnimationGraphFile
         ArgumentNullException.ThrowIfNull(raw);
         ArgumentNullException.ThrowIfNull(body);
         token.ThrowIfCancellationRequested();
-        if (raw.Length is < 14 or > MaximumBytes) throw Invalid("Graph byte length exceeds its budget.");
+        if (raw.Length is < 14 or > MaximumBytes)
+        {
+            throw Invalid("Graph byte length exceeds its budget.");
+        }
+
         var cursor = new Cursor(raw);
         var elements = 0;
         var clipIds = new int[Count(ref cursor, 1, ref elements)];
@@ -22,7 +26,10 @@ public static class PgAnimationGraphFile
         {
             token.ThrowIfCancellationRequested();
             clipIds[i] = cursor.Byte();
-            if (clipIds[i] >= body.ClipOffsets.Count) throw Invalid("Graph clip ID has no rider binding.");
+            if (clipIds[i] >= body.ClipOffsets.Count)
+            {
+                throw Invalid("Graph clip ID has no rider binding.");
+            }
         }
 
         var motion = new PgAnimationMotionKey[Count(ref cursor, 3, ref elements)];
@@ -50,7 +57,11 @@ public static class PgAnimationGraphFile
             int[]? targetWords = null;
             b[0] = kind;
             b[1] = unchecked((sbyte)flags);
-            if (kind is 4 or 5) s[1] = cursor.Short();
+            if (kind is 4 or 5)
+            {
+                s[1] = cursor.Short();
+            }
+
             if (kind is 0 or 1 or 4 or 5 or 6)
             {
                 b[2] = cursor.SignedByte();
@@ -137,35 +148,67 @@ public static class PgAnimationGraphFile
             {
                 if (b[2] < 0 || b[3] < 0 || b[2] > clipIds.Length - b[3] || s[0] > motion.Length - b[4] ||
                     ((action.Flags & 32) != 0 && (b[4] & 1) != 0))
+                {
                     throw Invalid("Action clip or motion range is invalid.");
+                }
             }
 
             if (action.Kind == 3 && ((uint)b[5] >= (uint)routes.Length || b[6] < 0 ||
                                      routes[b[5]].AreaStart > areas.Length - 1 - b[6]))
+            {
                 throw Invalid("Route action target is invalid.");
+            }
         }
 
         foreach (var node in nodes)
+        {
             if (node.Action >= actions.Length)
+            {
                 throw Invalid("Node action reference is missing.");
+            }
+        }
+
         foreach (var route in routes)
+        {
             if ((uint)route.AreaStart >= (uint)areas.Length)
+            {
                 throw Invalid("Route area reference is missing.");
+            }
+        }
+
         foreach (var area in areas)
         {
             token.ThrowIfCancellationRequested();
             if (area.NodeCount <= 0 || area.NodeStart > nodes.Length - area.NodeCount)
+            {
                 throw Invalid("Graph area node range is invalid.");
+            }
+
             for (var i = area.NodeStart; i < area.NodeStart + area.NodeCount; i++)
             {
                 var node = nodes[i];
                 if (node.LinkCount == 1 && node.LinkStart >= area.NodeCount)
+                {
                     throw Invalid("Direct node link is outside its area.");
-                if (node.LinkCount <= 1) continue;
-                if (node.LinkStart > edges.Length - node.LinkCount) throw Invalid("Node link list is truncated.");
+                }
+
+                if (node.LinkCount <= 1)
+                {
+                    continue;
+                }
+
+                if (node.LinkStart > edges.Length - node.LinkCount)
+                {
+                    throw Invalid("Node link list is truncated.");
+                }
+
                 for (var j = 0; j < node.LinkCount; j++)
+                {
                     if (edges[node.LinkStart + j] >= area.NodeCount)
+                    {
                         throw Invalid("Indexed node link is outside its area.");
+                    }
+                }
             }
         }
 
@@ -176,7 +219,10 @@ public static class PgAnimationGraphFile
     {
         var count = cursor.Word();
         if (count > MaximumRecords || count > (MaximumElements - elements) / slots)
+        {
             throw Invalid("Graph table count exceeds its aggregate element budget.");
+        }
+
         elements += count * slots;
         return count;
     }
@@ -200,7 +246,11 @@ public static class PgAnimationGraphFile
 
         public ReadOnlySpan<byte> Take(int count)
         {
-            if ((uint)count > (uint)(raw.Length - Offset)) throw Invalid("Truncated graph field.");
+            if ((uint)count > (uint)(raw.Length - Offset))
+            {
+                throw Invalid("Truncated graph field.");
+            }
+
             var value = raw.Slice(Offset, count);
             Offset += count;
             return value;
@@ -238,7 +288,10 @@ public static class PgAnimationGraphFile
 
         public void End()
         {
-            if (Offset != raw.Length) throw Invalid("Graph has trailing bytes.");
+            if (Offset != raw.Length)
+            {
+                throw Invalid("Graph has trailing bytes.");
+            }
         }
     }
 }

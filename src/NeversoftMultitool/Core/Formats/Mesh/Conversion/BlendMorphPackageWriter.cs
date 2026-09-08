@@ -25,21 +25,30 @@ internal static class BlendMorphPackageWriter
     public static int TargetCount(ModelMesh mesh)
     {
         if (mesh.Primitives.Count == 0)
+        {
             return 0;
+        }
 
         var count = mesh.Primitives[0].MorphTargets?.Count ?? 0;
         if (count == 0)
+        {
             return 0;
+        }
 
         foreach (var primitive in mesh.Primitives)
         {
             var targets = primitive.MorphTargets;
             if (targets == null || targets.Count != count)
+            {
                 return 0;
+            }
+
             foreach (var target in targets)
             {
                 if (target.PositionDeltas.Length != primitive.Vertices.Length)
+                {
                     return 0;
+                }
             }
         }
 
@@ -54,7 +63,9 @@ internal static class BlendMorphPackageWriter
         int targetCount)
     {
         if (targetCount == 0)
+        {
             return null;
+        }
 
         var primitive = mesh.Primitives[primitiveIndex];
         var targets = primitive.MorphTargets!;

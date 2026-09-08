@@ -137,7 +137,10 @@ internal static class GbaDhjModelGeometryWriter
                 // A degenerate triangle the adapter dropped emits no corners, so
                 // it must contribute no source indices either.
                 if (sources == null || primitiveVertices.Count == before)
+                {
                     continue;
+                }
+
                 sources.Add(face.V0);
                 sources.Add(face.V1);
                 sources.Add(face.V2);
@@ -164,10 +167,16 @@ internal static class GbaDhjModelGeometryWriter
     internal static (int Kind, int Value) MaterialKeyOf(GbaDhjModel.Face face, bool hasSkin)
     {
         if (!hasSkin)
+        {
             return (0, face.Group);
+        }
+
         var shade = face.ShadeCode;
         if ((shade & 0x80) != 0)
+        {
             return (2, (shade & 0x1F) + ((shade & 0x40) != 0 ? 32 : 0));
+        }
+
         return (1, (shade & 0x20) != 0 ? 1 : 0);
     }
 
@@ -307,7 +316,10 @@ internal static class GbaDhjModelGeometryWriter
             var normal = Vector3.Cross(
                 ToGlb(posedVertices[face.V1]) - a, ToGlb(posedVertices[face.V2]) - a);
             if (normal.LengthSquared() < 1e-12f)
+            {
                 continue;
+            }
+
             normal = Vector3.Normalize(normal);
             normals[face.V0] += normal;
             normals[face.V1] += normal;
@@ -315,9 +327,12 @@ internal static class GbaDhjModelGeometryWriter
         }
 
         for (var i = 0; i < normals.Length; i++)
+        {
             normals[i] = normals[i].LengthSquared() < 1e-12f
                 ? Vector3.UnitY
                 : Vector3.Normalize(normals[i]);
+        }
+
         return normals;
     }
 

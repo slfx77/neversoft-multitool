@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -53,7 +53,11 @@ internal static class MeshConverterTabFileScanner
 
         void Report()
         {
-            if (progress == null) return;
+            if (progress == null)
+            {
+                return;
+            }
+
             var count = Interlocked.Increment(ref processed);
             progress.Report(count);
         }
@@ -95,7 +99,10 @@ internal static class MeshConverterTabFileScanner
         Parallel.ForEach(buckets.GbcFiles, parallelOptions, file =>
         {
             foreach (var entry in GbcLevelTabOperations.Scan(new FileSystemAssetSource(file), file, inputDir, ct))
+            {
                 results.Add(entry);
+            }
+
             Report();
         });
 
@@ -199,7 +206,9 @@ internal static class MeshConverterTabFileScanner
             for (var index = 0; index < groupEntries.Count; index++)
             {
                 if (!keep.Contains(index))
+                {
                     removed.Add(groupEntries[index]);
+                }
             }
         }
 
@@ -215,7 +224,9 @@ internal static class MeshConverterTabFileScanner
             var stem = Path.GetFileNameWithoutExtension(entry.Source.EntryName);
             var textureBytes = entry.Source.TryReadCompanion(stem + ".tex");
             if (textureBytes == null)
+            {
                 return null;
+            }
 
             return ArchiveRwDffCopyDeduplicator.Fingerprint(entry.Source.ReadBytes(), textureBytes);
         }
@@ -245,7 +256,9 @@ internal static class MeshConverterTabFileScanner
         CancellationToken ct = default)
     {
         if (EndsWith(archivePath, ".gbc"))
+        {
             return GbcLevelTabOperations.Scan(new FileSystemAssetSource(archivePath), archivePath, "", ct);
+        }
 
         // Worldzone PAKs stay on their dedicated single-entry path. Extension-gated:
         // the content check alone also matches archives that merely CONTAIN worldzone
@@ -268,7 +281,10 @@ internal static class MeshConverterTabFileScanner
             ? ArchiveAssetBackend.TryOpenIncludingCut(archivePath)
             : ArchiveAssetBackend.TryOpen(archivePath);
         if (backend == null)
+        {
             return [];
+        }
+
         if (isPhysicalPspCut && backend.Type != ArchiveAssetType.Cut)
         {
             backend.FileSystem.Dispose();
@@ -280,10 +296,15 @@ internal static class MeshConverterTabFileScanner
         // incomplete ownership simply leaves every affected skin rigid.
         PspCutSkinRigResolver.Map? pspCutRigMap = null;
         if (isPhysicalPspCut)
+        {
             _ = PspCutSkinRigResolver.TryRead(backend, out pspCutRigMap);
+        }
+
         PspPakSkinRigResolver.Map? pspPakRigMap = null;
         if (Path.GetFileName(archivePath).EndsWith(".pak.psp", StringComparison.OrdinalIgnoreCase))
+        {
             _ = PspPakSkinRigResolver.TryRead(backend, out pspPakRigMap);
+        }
 
         var (workItems, iskinStems) = CollectArchiveWorkItems(backend, ct);
 
@@ -302,8 +323,15 @@ internal static class MeshConverterTabFileScanner
             if (EndsWith(item.Entry.Name, ".gbc"))
             {
                 foreach (var level in GbcLevelTabOperations.Scan(source, virtualPath, "", ct))
+                {
                     results.Add(level);
-                if (progress != null) progress.Report(Interlocked.Increment(ref processed));
+                }
+
+                if (progress != null)
+                {
+                    progress.Report(Interlocked.Increment(ref processed));
+                }
+
                 return;
             }
 
@@ -319,7 +347,9 @@ internal static class MeshConverterTabFileScanner
             AddIfNotNull(results, entry);
 
             if (progress != null)
+            {
                 progress.Report(Interlocked.Increment(ref processed));
+            }
         });
 
         var list = RemoveNestedRwDffCopiesThatMatchRoot(results.ToList(), ct);
@@ -347,14 +377,23 @@ internal static class MeshConverterTabFileScanner
         foreach (var entry in scanned)
         {
             if (!entry.IsNdsGeometry || entry.Source is not ArchiveAssetSource archive)
+            {
                 continue;
+            }
+
             if (!NdsModelCompanions.TryReadSetIds(entry.Source, out var idA, out _))
+            {
                 continue;
+            }
+
             var container = archive.Backend.FileSystem;
             containers[container.DisplayPath] = container;
             var key = (container.DisplayPath, idA);
             if (!bySet.TryGetValue(key, out var list))
+            {
                 bySet[key] = list = [];
+            }
+
             list.Add(entry);
         }
 
@@ -362,10 +401,15 @@ internal static class MeshConverterTabFileScanner
         {
             ct.ThrowIfCancellationRequested();
             if (pieces.Count < 2)
+            {
                 continue;
+            }
+
             var naming = NdsModelNaming.For(containers[containerPath]);
             if (!naming.Sets.TryGetValue(idA, out var setName) || !NdsSetNames.IsLevel(setName))
+            {
                 continue;
+            }
 
             // The row's source is one piece of the set; the parser reads the set id
             // back off it and composites the rest from the container.
@@ -416,12 +460,17 @@ internal static class MeshConverterTabFileScanner
                 if (EndsWith(name, ".gbc"))
                 {
                     if (archiveEntry.Size is 1048576 or 2097152)
+                    {
                         workItems.Add(new ArchiveScanItem(backend, archiveEntry, IsWorldzoneProbe: false));
+                    }
+
                     continue;
                 }
 
                 if (EndsWith(name, ".iskin.ps2"))
+                {
                     iskinStems.Add(StripCompoundExtension(name));
+                }
 
                 if (IsScanCandidate(name))
                 {
@@ -452,7 +501,9 @@ internal static class MeshConverterTabFileScanner
 
                 var nested = backend.TryOpenNested(archiveEntry);
                 if (nested != null)
+                {
                     pending.Enqueue(nested);
+                }
             }
         }
 
@@ -511,14 +562,18 @@ internal static class MeshConverterTabFileScanner
     {
         var name = source.EntryName;
         if (MeshTypeDetector.IsObjectDdm(name))
+        {
             return null;
+        }
 
         var route = MeshTypeDetector.DetectByName(name);
 
         // Bare .skin/.mdl carry no kind in their name — resolve from content so a
         // THAW PC scene reaches the scene reader instead of the PS2 skin reader.
         if (route.Kind == MeshFileKind.None && route.RequiresContentProbe)
+        {
             route = MeshTypeDetector.DetectNested(name, source.ReadBytes());
+        }
 
         return route.Kind switch
         {
@@ -534,7 +589,7 @@ internal static class MeshConverterTabFileScanner
             MeshFileKind.GbaLevel => ScanGbaLevelFile(source, displayPath, rootDir),
             MeshFileKind.GbaModel => ScanGbaModelFile(source, displayPath, rootDir),
             MeshFileKind.NdsGeometry => ScanNdsGeometryFile(source, displayPath, rootDir),
-            MeshFileKind.NdsCollision => ScanNdsCollisionFile(source, displayPath, rootDir),
+            MeshFileKind.NdsCollision => ScanNdsCollisionFile(source, displayPath),
             MeshFileKind.Psx => ScanPsxFile(source, displayPath, rootDir),
             _ => null
         };
@@ -562,7 +617,9 @@ internal static class MeshConverterTabFileScanner
             }
 
             if (MeshTypeDetector.IsObjectDdm(fileName))
+            {
                 continue;
+            }
 
             var route = MeshTypeDetector.DetectByName(fileName);
             switch (route.Kind)
@@ -603,12 +660,18 @@ internal static class MeshConverterTabFileScanner
                 case MeshFileKind.Ps2Scene:
                     buckets.Ps2SceneFiles.Add(file);
                     if (string.Equals(route.Suffix, ".iskin.ps2", StringComparison.Ordinal))
+                    {
                         buckets.IskinStems.Add(StripCompoundExtension(fileName));
+                    }
+
                     break;
                 default:
                     // Bare .skin/.mdl — the platform is decided from content when scanned.
                     if (route.RequiresContentProbe)
+                    {
                         buckets.PakSceneFiles.Add(file);
+                    }
+
                     break;
             }
         }
@@ -619,7 +682,9 @@ internal static class MeshConverterTabFileScanner
     private static void AddIfNotNull(ConcurrentBag<MeshFileEntry> bag, MeshFileEntry? entry)
     {
         if (entry != null)
+        {
             bag.Add(entry);
+        }
     }
 
     /// <summary>
@@ -641,15 +706,13 @@ internal static class MeshConverterTabFileScanner
         };
     }
 
-    private static bool IsColFilePath(string file)
-    {
-        return MeshTypeDetector.DetectByName(Path.GetFileName(file)).Kind == MeshFileKind.Collision;
-    }
-
     private static string MakeRelativePath(string displayPath, string rootDir)
     {
         if (string.IsNullOrEmpty(rootDir))
+        {
             return Path.GetFileName(displayPath);
+        }
+
         try
         {
             return Path.GetRelativePath(rootDir, displayPath);
@@ -740,7 +803,9 @@ internal static class MeshConverterTabFileScanner
         {
             if (source.ReadBytes().Length != recordSize
                 || !source.CompanionExists(GbaLevelCarver.RomEntryName))
+            {
                 return null;
+            }
 
             return new MeshFileEntry
             {
@@ -771,12 +836,16 @@ internal static class MeshConverterTabFileScanner
         {
             var data = source.ReadBytes();
             if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
+            {
                 return null;
+            }
 
             var groups = NdsGxInterpreter.Run(data, geometry);
             var triangles = groups.Sum(g => g.Indices.Count / 3);
             if (triangles == 0)
+            {
                 return null;
+            }
 
             return new MeshFileEntry
             {
@@ -805,12 +874,14 @@ internal static class MeshConverterTabFileScanner
     ///     than the surface it is drawn as.
     /// </summary>
     private static MeshFileEntry? ScanNdsCollisionFile(
-        AssetSource source, string displayPath, string rootDir)
+        AssetSource source, string displayPath)
     {
         try
         {
             if (!NdsCollisionFile.TryParse(source.ReadBytes(), out var world))
+            {
                 return null;
+            }
 
             return new MeshFileEntry
             {
@@ -838,7 +909,10 @@ internal static class MeshConverterTabFileScanner
     private static string? NdsRowName(AssetSource source)
     {
         if (source is not ArchiveAssetSource archive)
+        {
             return null;
+        }
+
         return NdsModelCompanions.TryReadSetIds(source, out var idA, out var idB)
             ? NdsModelNaming.For(archive.Backend.FileSystem).StemFor(idA, idB)
             : null;
@@ -851,7 +925,9 @@ internal static class MeshConverterTabFileScanner
             var shellData = source.ReadBytes();
             var shell = PsxN64ShellFile.Parse(shellData);
             if (shell == null)
+            {
                 return null;
+            }
 
             var bank = N64ModelCompanions.TryReadRenderBank(source);
             var meshes = bank != null ? N64RenderBankFile.Parse(bank) : [];
@@ -886,7 +962,9 @@ internal static class MeshConverterTabFileScanner
         {
             var psxFile = PsxMeshFile.Parse(source.ReadBytes());
             if (psxFile == null)
+            {
                 return null;
+            }
 
             return new MeshFileEntry
             {
@@ -917,7 +995,9 @@ internal static class MeshConverterTabFileScanner
         {
             var data = source.ReadBytes();
             if (!RwDffFile.IsDffFile(data))
+            {
                 return null;
+            }
 
             var clump = RwDffFile.Parse(data);
             return new MeshFileEntry
@@ -943,7 +1023,9 @@ internal static class MeshConverterTabFileScanner
         {
             var data = source.ReadBytes();
             if (!RwBspFile.IsBspFile(data))
+            {
                 return null;
+            }
 
             var world = RwBspFile.Parse(data);
             return new MeshFileEntry
@@ -970,7 +1052,9 @@ internal static class MeshConverterTabFileScanner
             var data = source.ReadBytes();
             var route = MeshTypeDetector.DetectFromBytes(source.EntryName, data, data.Length);
             if (!route.IsSupported || route.Kind != MeshFileKind.Collision)
+            {
                 return null;
+            }
 
             if (NgcCollisionBindingResolver.IsCollisionName(source.EntryName))
             {
@@ -1282,7 +1366,9 @@ internal static class MeshConverterTabFileScanner
             // as on-disk PAK files.
             var data = source.ReadBytes();
             if (!Ps2WorldzoneDetection.IsWorldzonePak(data))
+            {
                 return null;
+            }
 
             var typed = PakArchive.GetTypedEntries(data);
             var mdlCount = typed.Count(e =>

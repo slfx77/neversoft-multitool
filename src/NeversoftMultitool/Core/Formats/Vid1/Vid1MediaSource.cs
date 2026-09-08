@@ -82,7 +82,9 @@ public sealed class Vid1MediaSource : IDisposable
         lock (_sync)
         {
             if (_disposed)
+            {
                 return;
+            }
 
             _disposed = true;
             worker = _worker;
@@ -116,11 +118,15 @@ public sealed class Vid1MediaSource : IDisposable
     public static MediaSource? Create(string filePath)
     {
         if (!Vid1VideoFile.TryParse(filePath, out var file, out _))
+        {
             return null;
+        }
 
         Vid1AudioExtractor.Vid1PcmAudio? audio = null;
         if (Vid1AudioExtractor.TryDecodeToPcm16(filePath, out var decodedAudio, out _))
+        {
             audio = decodedAudio;
+        }
 
         var source = new Vid1MediaSource(file!, audio);
         var videoProps = VideoEncodingProperties.CreateUncompressed(
@@ -205,7 +211,9 @@ public sealed class Vid1MediaSource : IDisposable
                 startHandledBefore: _startHandled);
             _startHandled = true;
             if (!redundantStart)
+            {
                 _pendingSeekIndex = presentationIndex;
+            }
 
             BeginStartingPrerollLocked(args.Request);
             Monitor.PulseAll(_sync);
@@ -224,11 +232,15 @@ public sealed class Vid1MediaSource : IDisposable
         CompleteStartingDeferralLocked();
 
         if (_disposed)
+        {
             return;
+        }
 
         var repositioning = _pendingSeekIndex >= 0;
         if (!repositioning && (_endOfStream || _videoQueue.Count >= PrerollFrameCount))
+        {
             return;
+        }
 
         _startingDeferral = request.GetDeferral();
         var generation = ++_startingDeferralGeneration;
@@ -246,7 +258,9 @@ public sealed class Vid1MediaSource : IDisposable
             // A disposed Timer can still have a queued callback; the generation
             // check keeps it from completing a newer handshake early.
             if (generation != _startingDeferralGeneration)
+            {
                 return;
+            }
 
             CompleteStartingDeferralLocked();
         }
@@ -256,15 +270,21 @@ public sealed class Vid1MediaSource : IDisposable
     private void TryCompleteStartingPrerollLocked()
     {
         if (_startingDeferral == null)
+        {
             return;
+        }
 
         // An unconsumed seek means the queue is about to be recycled — keep
         // holding until frames for the new position land.
         if (_pendingSeekIndex >= 0)
+        {
             return;
+        }
 
         if (!_endOfStream && !_disposed && _videoQueue.Count < PrerollFrameCount)
+        {
             return;
+        }
 
         CompleteStartingDeferralLocked();
     }
@@ -281,9 +301,13 @@ public sealed class Vid1MediaSource : IDisposable
     private void OnSampleRequested(MediaStreamSource sender, MediaStreamSourceSampleRequestedEventArgs args)
     {
         if (args.Request.StreamDescriptor is VideoStreamDescriptor)
+        {
             ProvideVideoSample(args.Request);
+        }
         else if (args.Request.StreamDescriptor is AudioStreamDescriptor)
+        {
             ProvideAudioSample(args.Request);
+        }
     }
 
     private void ProvideVideoSample(MediaStreamSourceSampleRequest request)
@@ -326,14 +350,22 @@ public sealed class Vid1MediaSource : IDisposable
     private void CompletePendingVideoRequestLocked(bool deliver)
     {
         if (_pendingVideoDeferral == null)
+        {
             return;
+        }
 
         if (deliver && _videoQueue.Count > 0)
+        {
             DeliverVideoSampleLocked(_pendingVideoRequest!);
+        }
         else if (!deliver || _endOfStream)
+        {
             _pendingVideoRequest!.Sample = null;
+        }
         else
+        {
             return;
+        }
 
         _pendingVideoDeferral.Complete();
         _pendingVideoRequest = null;
@@ -351,7 +383,9 @@ public sealed class Vid1MediaSource : IDisposable
         var bytesPerVideoFrame = Math.Max(1, (int)(_audio.BytesPerSecond / _frameRate));
         bytesPerVideoFrame -= bytesPerVideoFrame % (_audio.Channels * 2);
         if (bytesPerVideoFrame <= 0)
+        {
             bytesPerVideoFrame = _audio.Channels * 2;
+        }
 
         var chunkSize = Math.Min(bytesPerVideoFrame, _audio.Pcm16.Length - _audioByteOffset);
         chunkSize -= chunkSize % (_audio.Channels * 2);
@@ -389,7 +423,9 @@ public sealed class Vid1MediaSource : IDisposable
                 while (true)
                 {
                     if (_disposed)
+                    {
                         return;
+                    }
 
                     seekTarget = _pendingSeekIndex;
                     if (seekTarget >= 0)
@@ -552,7 +588,9 @@ public sealed class Vid1MediaSource : IDisposable
     private int ComputeAudioOffset(TimeSpan position)
     {
         if (_audio == null)
+        {
             return 0;
+        }
 
         var offset = Math.Clamp(
             (int)(position.TotalSeconds * _audio.BytesPerSecond),
@@ -612,7 +650,9 @@ public sealed class Vid1MediaSource : IDisposable
         public void ReleaseToPool()
         {
             if (State == VideoBufferSlotState.Released)
+            {
                 return;
+            }
 
             ArrayPool<byte>.Shared.Return(Bgra8);
             ReleaseWhenAvailable = false;

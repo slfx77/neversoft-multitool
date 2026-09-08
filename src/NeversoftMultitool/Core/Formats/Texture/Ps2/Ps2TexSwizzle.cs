@@ -26,7 +26,9 @@ internal static class Ps2TexSwizzle
         {
             var linearPos = mapping[filePos];
             if (linearPos >= 0 && linearPos < output.Length)
+            {
                 output[linearPos] = swizzled[filePos];
+            }
         }
 
         return output;
@@ -36,19 +38,25 @@ internal static class Ps2TexSwizzle
     {
         int[] mapping;
         if (CanConv4to32(width, height))
+        {
             mapping = GetOrBuildMapping(
                 Conv4to32Cache,
                 width,
                 height,
                 Ps2TexSwizzlePageMappingBuilder.BuildConv4to32Mapping);
+        }
         else if (CanConv4to16(width, height))
+        {
             mapping = GetOrBuildMapping(
                 Conv4to16Cache,
                 width,
                 height,
                 Ps2TexSwizzleVramMappingBuilder.BuildConv4to16Mapping);
+        }
         else
+        {
             return swizzled.ToArray();
+        }
 
         return ApplyNibbleMapping(swizzled, mapping, width * height);
     }
@@ -58,25 +66,33 @@ internal static class Ps2TexSwizzle
     {
         int[] mapping;
         if (uploadDpsm == Ps2TexPixelDecoder.PSMCT16 && CanConv4to16(width, height))
+        {
             mapping = GetOrBuildMapping(
                 Conv4to16Cache,
                 width,
                 height,
                 Ps2TexSwizzleVramMappingBuilder.BuildConv4to16Mapping);
+        }
         else if (CanConv4to32(width, height))
+        {
             mapping = GetOrBuildMapping(
                 Conv4to32Cache,
                 width,
                 height,
                 Ps2TexSwizzlePageMappingBuilder.BuildConv4to32Mapping);
+        }
         else if (CanConv4to16(width, height))
+        {
             mapping = GetOrBuildMapping(
                 Conv4to16Cache,
                 width,
                 height,
                 Ps2TexSwizzleVramMappingBuilder.BuildConv4to16Mapping);
+        }
         else
+        {
             return swizzled.ToArray();
+        }
 
         return ApplyNibbleMapping(swizzled, mapping, width * height);
     }
@@ -104,12 +120,17 @@ internal static class Ps2TexSwizzle
         {
             var linearNibble = mapping[outNibble];
             if (linearNibble < 0 || linearNibble >= totalNibbles)
+            {
                 continue;
+            }
 
             var swizzledByte = outNibble / 2;
             var swizzledShift = (outNibble & 1) * 4;
             if (swizzledByte >= swizzled.Length)
+            {
                 continue;
+            }
+
             var value = (swizzled[swizzledByte] >> swizzledShift) & 0x0F;
 
             var outputByte = linearNibble / 2;
@@ -130,7 +151,9 @@ internal static class Ps2TexSwizzle
         lock (CacheLock)
         {
             if (cache.TryGetValue(key, out var cached))
+            {
                 return cached;
+            }
         }
 
         var mapping = buildMapping(width, height);

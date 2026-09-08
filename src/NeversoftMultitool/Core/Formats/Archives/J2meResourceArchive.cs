@@ -16,7 +16,11 @@ public static class J2meResourceArchive
 
     public static bool IsArchive(string filePath)
     {
-        if (!IsResourceFileName(filePath)) return false;
+        if (!IsResourceFileName(filePath))
+        {
+            return false;
+        }
+
         using var stream = File.OpenRead(filePath);
         return TryReadIndex(stream, out _);
     }
@@ -25,9 +29,17 @@ public static class J2meResourceArchive
     public static bool IsResourceFileName(string path)
     {
         var name = Path.GetFileName(path);
-        if (name.Equals("res.raw", StringComparison.OrdinalIgnoreCase)) return true;
+        if (name.Equals("res.raw", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         if (!name.StartsWith("res", StringComparison.OrdinalIgnoreCase) ||
-            !name.EndsWith(".raw", StringComparison.OrdinalIgnoreCase)) return false;
+            !name.EndsWith(".raw", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         var number = name.AsSpan(3, name.Length - 7);
         return number.Length > 0 && number[0] != '0' &&
                int.TryParse(number, NumberStyles.None,
@@ -92,7 +104,9 @@ public static class J2meResourceArchive
     private static List<ArchiveEntry> ReadFileList(Stream stream)
     {
         if (!TryReadIndex(stream, out var index))
+        {
             throw new InvalidDataException("Invalid J2ME resource bundle directory or payload bounds");
+        }
 
         var entries = new List<ArchiveEntry>(index[4]);
         Span<byte> prefix = stackalloc byte[33];
@@ -123,7 +137,8 @@ public static class J2meResourceArchive
 
             entries.Add(new ArchiveEntry
             {
-                Name = FormattableString.Invariant($"resource_{record[0]:D3}_type_{record[1]:X2}{extension}"),
+                Name = string.Create(CultureInfo.InvariantCulture,
+                    $"resource_{record[0]:D3}_type_{record[1]:X2}{extension}"),
                 Offset = offset,
                 Size = length,
                 CompressedSize = length,
@@ -138,14 +153,18 @@ public static class J2meResourceArchive
     {
         index = [];
         if (stream.Length < HeaderSize)
+        {
             return false;
+        }
 
         Span<byte> header = stackalloc byte[HeaderSize];
         stream.Position = 0;
         stream.ReadExactly(header);
         var indexLength = HeaderSize + header[4] * RecordSize;
         if (indexLength > stream.Length)
+        {
             return false;
+        }
 
         index = new byte[indexLength];
         header.CopyTo(index);
@@ -158,11 +177,15 @@ public static class J2meResourceArchive
         indexLength = 0;
         if (index.Length < HeaderSize || index[4] == 0 ||
             BinaryPrimitives.ReadUInt32BigEndian(index) != fileLength - 4)
+        {
             return false;
+        }
 
         indexLength = HeaderSize + index[4] * RecordSize;
         if (index.Length < indexLength)
+        {
             return false;
+        }
 
         Span<bool> seenIds = stackalloc bool[256];
         seenIds.Clear();
@@ -172,13 +195,17 @@ public static class J2meResourceArchive
         {
             var record = index.Slice(HeaderSize + i * RecordSize, RecordSize);
             if (seenIds[record[0]] || record[1] is not (0 or 2 or 3 or 6))
+            {
                 return false;
+            }
 
             seenIds[record[0]] = true;
             var offset = BinaryPrimitives.ReadUInt32BigEndian(record[2..]);
             var length = BinaryPrimitives.ReadUInt32BigEndian(record[6..]);
             if (offset != previousEnd || length > payloadLength - offset)
+            {
                 return false;
+            }
 
             previousEnd = (long)offset + length;
         }
@@ -193,15 +220,21 @@ public static class J2meResourceArchive
         if (prefix.Length >= 33 && prefix[0] == 0x89 && prefix.Slice(1, 7).SequenceEqual("PNG\r\n\x1a\n"u8) &&
             BinaryPrimitives.ReadUInt32BigEndian(prefix[8..]) == 13 &&
             prefix.Slice(12, 4).SequenceEqual("IHDR"u8))
+        {
             return ".png";
+        }
 
         if (prefix.Length >= 14 && prefix[..4].SequenceEqual("MThd"u8) &&
             BinaryPrimitives.ReadUInt32BigEndian(prefix[4..]) == 6)
+        {
             return ".mid";
+        }
 
         if (prefix.Length >= 8 && prefix[..4].SequenceEqual("MMMD"u8) &&
             BinaryPrimitives.ReadUInt32BigEndian(prefix[4..]) == length - 8)
+        {
             return ".mmf";
+        }
 
         return ".bin";
     }

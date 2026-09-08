@@ -25,7 +25,9 @@ internal static class BlendPackageWriter
         }
 
         foreach (var primitive in document.Meshes.SelectMany(static mesh => mesh.Primitives))
+        {
             ValidateCompleteTriangleIndices(primitive);
+        }
 
         // New joint-local bindings fail before opening the ZIP or writing any
         // package bytes. Ordinary skeletons retain their existing interpretation.
@@ -273,7 +275,9 @@ internal static class BlendPackageWriter
         var codeMap = new Dictionary<int, byte>();
         var table = document.NativeMetadata.OfType<PsxColourPulseTableMetadata>().FirstOrDefault();
         if (table == null)
+        {
             return (result, codeMap);
+        }
 
         var referencedCodes = document.Meshes
             .SelectMany(static mesh => mesh.Primitives)
@@ -285,11 +289,15 @@ internal static class BlendPackageWriter
         for (var sourceIndex = 0; sourceIndex < table.Channels.Count && result.Count < byte.MaxValue; sourceIndex++)
         {
             if (!referencedCodes.Contains(sourceIndex + 1))
+            {
                 continue;
+            }
 
             var channel = table.Channels[sourceIndex];
             if (!TryCreateColourPulseManifest(channel, out var manifest))
+            {
                 continue;
+            }
 
             result.Add(manifest);
             codeMap[sourceIndex + 1] = checked((byte)result.Count);
@@ -387,7 +395,9 @@ internal static class BlendPackageWriter
         using var stream = entry.Open();
         using var writer = new BinaryWriter(stream);
         foreach (var index in indices)
+        {
             writer.Write(index);
+        }
     }
 
     private static List<BlendAnimationManifest> WriteAnimations(ModelDocument document, ZipArchive archive)
@@ -437,7 +447,9 @@ internal static class BlendPackageWriter
         using var stream = entry.Open();
         using var writer = new BinaryWriter(stream);
         foreach (var value in values)
+        {
             writer.Write(value);
+        }
     }
 
     private static void WriteSkinBuffer(ZipArchive archive, string path, IReadOnlyList<ModelBoneInfluences> influences)
@@ -488,7 +500,10 @@ internal static class BlendPackageWriter
             else
             {
                 for (var i = 0; i < 8; i++)
+                {
                     writer.Write(0f);
+                }
+
                 writer.Write(1f);
                 writer.Write(1f);
             }
@@ -512,7 +527,9 @@ internal static class BlendPackageWriter
         var chars = name.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray();
         var sanitized = new string(chars).Trim();
         if (string.IsNullOrWhiteSpace(sanitized))
+        {
             return "texture";
+        }
 
         return sanitized.Length <= 80
             ? sanitized

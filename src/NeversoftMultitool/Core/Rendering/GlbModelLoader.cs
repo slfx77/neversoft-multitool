@@ -27,7 +27,10 @@ internal static class GlbModelLoader
 
         foreach (var node in model.LogicalNodes)
         {
-            if (node.Mesh == null) continue;
+            if (node.Mesh == null)
+            {
+                continue;
+            }
 
             // Compute world transform for this node
             var worldMatrix = GetWorldTransform(node, animation, time, nativeLocals);
@@ -87,7 +90,10 @@ internal static class GlbModelLoader
         string? nodeName)
     {
         var posAccessor = prim.GetVertexAccessor("POSITION");
-        if (posAccessor == null) return null;
+        if (posAccessor == null)
+        {
+            return null;
+        }
 
         IReadOnlyList<Vector3> rawPositions = posAccessor.AsVector3Array();
         var vertexCount = rawPositions.Count;
@@ -95,8 +101,10 @@ internal static class GlbModelLoader
         // Morph deltas are in the mesh's own space, so they land before skinning
         // and before the node transform.
         if (morphWeights != null)
+        {
             rawPositions = GlbMorphTargets.Apply(prim, "POSITION", rawPositions, morphWeights)
                            ?? rawPositions;
+        }
 
         // Read optional attributes
         var normalAccessor = prim.GetVertexAccessor("NORMAL");
@@ -112,14 +120,18 @@ internal static class GlbModelLoader
             var indices = indexAccessor.AsIndicesArray();
             triangles = new int[indices.Count];
             for (var i = 0; i < indices.Count; i++)
+            {
                 triangles[i] = (int)indices[i];
+            }
         }
         else
         {
             // Non-indexed: sequential 0,1,2,3,4,5,...
             triangles = new int[vertexCount];
             for (var i = 0; i < vertexCount; i++)
+            {
                 triangles[i] = i;
+            }
         }
 
         // Transform positions to world space
@@ -171,8 +183,10 @@ internal static class GlbModelLoader
         {
             IReadOnlyList<Vector3> rawNormals = normalAccessor.AsVector3Array();
             if (morphWeights != null)
+            {
                 rawNormals = GlbMorphTargets.Apply(prim, "NORMAL", rawNormals, morphWeights)
                              ?? rawNormals;
+            }
 
             normals = new float[vertexCount * 3];
 
@@ -200,7 +214,11 @@ internal static class GlbModelLoader
                         jointNormalTransforms);
 
                     var len = skinned.Length();
-                    if (len > 0.001f) skinned /= len;
+                    if (len > 0.001f)
+                    {
+                        skinned /= len;
+                    }
+
                     normals[i * 3] = skinned.X;
                     normals[i * 3 + 1] = skinned.Y;
                     normals[i * 3 + 2] = skinned.Z;
@@ -213,7 +231,11 @@ internal static class GlbModelLoader
                 {
                     var n = Vector3.TransformNormal(rawNormals[i], normalMatrix);
                     var len = n.Length();
-                    if (len > 0.001f) n /= len;
+                    if (len > 0.001f)
+                    {
+                        n /= len;
+                    }
+
                     normals[i * 3] = n.X;
                     normals[i * 3 + 1] = n.Y;
                     normals[i * 3 + 2] = n.Z;
@@ -332,19 +354,25 @@ internal static class GlbModelLoader
         var custom = primitive.GetVertexAccessor(
             PsxOverbrightVertexColor1Texture1.AttributeName);
         if (custom == null)
+        {
             return portable;
+        }
 
         var flags = primitive.GetVertexAccessor(
             PsxOverbrightVertexColor1Texture1.FlagsAttributeName);
         if (flags?.AsVector4Array().Any(static value => value.Z >= 0.5f) == true)
+        {
             return portable ?? custom;
+        }
 
         // Read compatibility for GLBs written before the Blender-safe carrier
         // rewrite. New files use normalized COLOR_1 and never emit this custom
         // semantic.
         var legacyFlags = primitive.GetVertexAccessor("_PSX_FLAGS_0");
         if (legacyFlags?.AsVector3Array().Any(static value => value.Z >= 0.5f) == true)
+        {
             return portable ?? custom;
+        }
 
         var customColors = custom.AsVector4Array();
         return customColors.Any(static color =>
@@ -360,7 +388,9 @@ internal static class GlbModelLoader
         int jointIndex, float weight, Matrix4x4[] jointNormalTransforms)
     {
         if (weight <= 0 || jointIndex < 0 || jointIndex >= jointNormalTransforms.Length)
+        {
             return;
+        }
 
         result += Vector3.TransformNormal(normal, jointNormalTransforms[jointIndex]) * weight;
     }
@@ -377,7 +407,9 @@ internal static class GlbModelLoader
         Matrix4x4[] jointWorldTransforms, Matrix4x4[] inverseBindMatrices)
     {
         if (weight <= 0 || jointIndex < 0 || jointIndex >= jointWorldTransforms.Length)
+        {
             return;
+        }
 
         // skinned_pos = sum(weight_i * jointWorld_i * IBM_i * vertex)
         var skinMatrix = inverseBindMatrices[jointIndex] * jointWorldTransforms[jointIndex];
@@ -387,7 +419,11 @@ internal static class GlbModelLoader
     private static Dictionary<int, Matrix4x4>? EvaluateNativePose(ModelRoot model, Animation? animation, float time)
     {
         if (animation?.Extras is not JsonObject extras
-            || !extras.TryGetPropertyValue(PspNativePoseAnimation.MetadataKey, out var json)) return null;
+            || !extras.TryGetPropertyValue(PspNativePoseAnimation.MetadataKey, out var json))
+        {
+            return null;
+        }
+
         var pose = PspNativePoseAnimation.FromJson(json, model.LogicalNodes.Count, out var nodes);
         for (var i = 0; i < nodes.Length; i++)
         {
@@ -395,7 +431,9 @@ internal static class GlbModelLoader
             if (pose.Parents[i] < 0
                     ? parent != null && nodes.Contains(parent.LogicalIndex)
                     : parent?.LogicalIndex != nodes[pose.Parents[i]])
+            {
                 throw new InvalidDataException("PSP native pose does not match the emitted node hierarchy.");
+            }
         }
 
         var matrices = pose.Evaluate(time);
@@ -421,9 +459,15 @@ internal static class GlbModelLoader
     private static Matrix4x4 GetLocalTransform(
         Node node, Animation? animation, float time, IReadOnlyDictionary<int, Matrix4x4>? nativeLocals)
     {
-        if (nativeLocals != null && nativeLocals.TryGetValue(node.LogicalIndex, out var native)) return native;
+        if (nativeLocals != null && nativeLocals.TryGetValue(node.LogicalIndex, out var native))
+        {
+            return native;
+        }
+
         if (animation == null)
+        {
             return node.LocalMatrix;
+        }
 
         var curves = node.GetCurveSamplers(animation);
         return curves.HasTransformCurves
@@ -511,19 +555,34 @@ internal static class GlbModelLoader
         public Quaternion? SampleRotation(int nodeIdx, float time)
         {
             if (!_rotations.TryGetValue(nodeIdx, out var track) || track.Keys.Length == 0)
+            {
                 return null;
-            var keys = track.Keys;
-            if (keys.Length == 1) return keys[0].Value;
+            }
 
-            if (time <= keys[0].Time) return keys[0].Value;
-            if (time >= keys[^1].Time) return keys[^1].Value;
+            var keys = track.Keys;
+            if (keys.Length == 1)
+            {
+                return keys[0].Value;
+            }
+
+            if (time <= keys[0].Time)
+            {
+                return keys[0].Value;
+            }
+
+            if (time >= keys[^1].Time)
+            {
+                return keys[^1].Value;
+            }
 
             for (var i = 0; i < keys.Length - 1; i++)
             {
                 if (time < keys[i + 1].Time)
                 {
                     if (track.Step)
+                    {
                         return keys[i].Value;
+                    }
 
                     var t = (time - keys[i].Time) / (keys[i + 1].Time - keys[i].Time);
                     return Quaternion.Slerp(keys[i].Value, keys[i + 1].Value, t);
@@ -536,30 +595,49 @@ internal static class GlbModelLoader
         public Vector3? SampleTranslation(int nodeIdx, float time)
         {
             if (!_translations.TryGetValue(nodeIdx, out var track) || track.Keys.Length == 0)
+            {
                 return null;
+            }
+
             return SampleVector3(track, time);
         }
 
         public Vector3? SampleScale(int nodeIdx, float time)
         {
             if (!_scales.TryGetValue(nodeIdx, out var track) || track.Keys.Length == 0)
+            {
                 return null;
+            }
+
             return SampleVector3(track, time);
         }
 
         private static Vector3 SampleVector3(VectorTrack track, float time)
         {
             var keys = track.Keys;
-            if (keys.Length == 1) return keys[0].Value;
-            if (time <= keys[0].Time) return keys[0].Value;
-            if (time >= keys[^1].Time) return keys[^1].Value;
+            if (keys.Length == 1)
+            {
+                return keys[0].Value;
+            }
+
+            if (time <= keys[0].Time)
+            {
+                return keys[0].Value;
+            }
+
+            if (time >= keys[^1].Time)
+            {
+                return keys[^1].Value;
+            }
 
             for (var i = 0; i < keys.Length - 1; i++)
             {
                 if (time < keys[i + 1].Time)
                 {
                     if (track.Step)
+                    {
                         return keys[i].Value;
+                    }
 
                     var t = (time - keys[i].Time) / (keys[i + 1].Time - keys[i].Time);
                     return Vector3.Lerp(keys[i].Value, keys[i + 1].Value, t);

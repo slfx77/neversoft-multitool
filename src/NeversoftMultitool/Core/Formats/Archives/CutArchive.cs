@@ -124,7 +124,9 @@ public static partial class CutArchive
             // The container suffix is provenance, not a claim that a consumer supports the payload.
             // Bare authoring CUTs naturally keep bare member names because their suffix is empty.
             if (PlatformTypedKeys.Contains(e.ExtKey))
+            {
                 fileName += platformSuffix;
+            }
 
             entries.Add(new ArchiveEntry
             {
@@ -291,7 +293,10 @@ public static partial class CutArchive
             }
 
             if (!used.Add(name + e.ExtKey))
+            {
                 name = $"{name}_{e.Offset:x8}";
+            }
+
             names[e] = name;
         }
 
@@ -313,7 +318,9 @@ public static partial class CutArchive
                     foreach (var (checksum, name) in qb.LocalNames)
                     {
                         if (wanted.Contains(checksum))
+                        {
                             harvested.TryAdd(checksum, name);
+                        }
                     }
                 }
                 catch
@@ -328,10 +335,15 @@ public static partial class CutArchive
                 {
                     var lower = QbKey.QbKey.HashLower(candidate);
                     if (wanted.Contains(lower))
+                    {
                         harvested.TryAdd(lower, candidate);
+                    }
+
                     var exact = QbKey.QbKey.Hash(candidate);
                     if (wanted.Contains(exact))
+                    {
                         harvested.TryAdd(exact, candidate);
+                    }
                 }
             }
         }
@@ -368,9 +380,13 @@ public static partial class CutArchive
             if (e.NameKey != 0)
             {
                 if (e.ExtKey is ExtSka or ExtOba)
+                {
                     animFileByKey.TryAdd(e.NameKey, entries[i].Name);
+                }
                 else if (e.ExtKey is ExtSkin or ExtMdl or ExtGeom)
+                {
                     modelFileByKey.TryAdd(e.NameKey, entries[i].Name);
+                }
             }
 
             manifestEntries.Add(new CutManifestEntry
@@ -417,7 +433,9 @@ public static partial class CutArchive
     {
         var count = BitConverter.ToInt32(cif[4..8]);
         if (count < 0 || cif.Length != 8L + count * 20L)
+        {
             return null;
+        }
 
         var objects = new List<CutManifestObject>(count);
         for (var i = 0; i < count; i++)
@@ -494,11 +512,26 @@ public static partial class CutArchive
         string? externalModelFile = null;
         foreach (var f in fields)
         {
-            if (f.NameChecksum == FieldObjectName && f.Value is uint obj) objectName = obj;
-            else if (f.NameChecksum == FieldType && f.Value is uint type) typeName = type;
-            else if (f.NameChecksum == FieldSkeletonName && f.Value is uint skel) skeletonName = skel;
-            else if (f.NameChecksum == FieldRefObjectName && f.Value is uint refObj) refObjectName = refObj;
-            else if (f.NameChecksum == FieldExternalModelFile && f.Value is string ext) externalModelFile = ext;
+            if (f.NameChecksum == FieldObjectName && f.Value is uint obj)
+            {
+                objectName = obj;
+            }
+            else if (f.NameChecksum == FieldType && f.Value is uint type)
+            {
+                typeName = type;
+            }
+            else if (f.NameChecksum == FieldSkeletonName && f.Value is uint skel)
+            {
+                skeletonName = skel;
+            }
+            else if (f.NameChecksum == FieldRefObjectName && f.Value is uint refObj)
+            {
+                refObjectName = refObj;
+            }
+            else if (f.NameChecksum == FieldExternalModelFile && f.Value is string ext)
+            {
+                externalModelFile = ext;
+            }
         }
 
         return new CutManifestObject

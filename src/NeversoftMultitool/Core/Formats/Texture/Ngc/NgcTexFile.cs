@@ -33,7 +33,10 @@ public static class NgcTexFile
         if (IsBareRecord(data))
         {
             if (!TryReadEntryAt(data, 0, 0, out var bareEntry, out var bareError))
+            {
                 return Ps2TexResult.Fail(bareError);
+            }
+
             return DecodeEntries(data, [bareEntry], true);
         }
 
@@ -60,7 +63,10 @@ public static class NgcTexFile
     public static bool IsBareRecord(ReadOnlySpan<byte> data)
     {
         if (data.Length < EntrySize || data[0] != RecordVersion || data[1] != RecordDepth)
+        {
             return false;
+        }
+
         var dataOffset = BinaryPrimitives.ReadUInt32BigEndian(data[20..]);
         return dataOffset >= EntrySize && dataOffset <= (uint)data.Length;
     }
@@ -123,7 +129,9 @@ public static class NgcTexFile
                             decodeHeight);
                         var pixelCount = checked(decodeWidth * decodeHeight);
                         for (var i = 0; i < pixelCount; i++)
+                        {
                             pixels[i * 4 + 3] = alpha[i * 4 + 1];
+                        }
                     }
                 }
                 else if (layout == PixelLayout.C8)
@@ -149,7 +157,9 @@ public static class NgcTexFile
 
             FlipRows(pixels, decodeWidth, decodeHeight);
             if (layout == PixelLayout.CmprPadded)
+            {
                 pixels = CropTopLeft(pixels, decodeWidth, width, height);
+            }
 
             textures.Add(new Ps2Texture(
                 entry.Checksum,
@@ -207,7 +217,9 @@ public static class NgcTexFile
                     var rgbaStride = 4L * width;
                     var rgbaRows = entry.DataSize / rgbaStride;
                     if (rgbaRows > 0 && rgbaRows < height)
+                    {
                         height = decodeHeight = (int)rgbaRows;
+                    }
                 }
             }
 
@@ -225,12 +237,16 @@ public static class NgcTexFile
                 for (long factor = 1; factor <= blockArea / factor; factor++)
                 {
                     if (blockArea % factor != 0)
+                    {
                         continue;
+                    }
 
                     var other = blockArea / factor;
                     AddCmprMatches(entry, factor, other, matches);
                     if (factor != other)
+                    {
                         AddCmprMatches(entry, other, factor, matches);
+                    }
                 }
             }
         }
@@ -242,7 +258,9 @@ public static class NgcTexFile
                 entry.DataSize - (long)NgcTexC8Decoder.PaletteBytes,
                 matches);
             if (entry.DataSize % 4 == 0)
+            {
                 AddLinearMatches(entry, PixelLayout.Rgba8, entry.DataSize / 4L, matches);
+            }
         }
 
         if (matches.Count == 1)
@@ -288,17 +306,23 @@ public static class NgcTexFile
         List<(PixelLayout Layout, int Width, int Height)> matches)
     {
         if (pixelArea <= 0)
+        {
             return;
+        }
 
         for (long factor = 1; factor <= pixelArea / factor; factor++)
         {
             if (pixelArea % factor != 0)
+            {
                 continue;
+            }
 
             var other = pixelArea / factor;
             AddMatchIfCandidate(entry, layout, factor, other, matches);
             if (factor != other)
+            {
                 AddMatchIfCandidate(entry, layout, other, factor, matches);
+            }
         }
     }
 
@@ -317,8 +341,12 @@ public static class NgcTexFile
         // to cross-producting every modulo-256 padding candidate, but its work
         // is bounded by the payload's factor count instead of the POT exponent.
         for (var width = minimumWidth; width <= maximumWidth; width++)
-        for (var height = minimumHeight; height <= maximumHeight; height++)
-            AddMatchIfCandidate(entry, PixelLayout.Cmpr, width, height, matches);
+        {
+            for (var height = minimumHeight; height <= maximumHeight; height++)
+            {
+                AddMatchIfCandidate(entry, PixelLayout.Cmpr, width, height, matches);
+            }
+        }
     }
 
     private static void AddMatchIfCandidate(
@@ -336,13 +364,17 @@ public static class NgcTexFile
 
         var match = (layout, (int)width, (int)height);
         if (!matches.Contains(match))
+        {
             matches.Add(match);
+        }
     }
 
     private static bool IsDimensionCandidate(int paddedDimension, byte paddingLowByte, long dimension)
     {
         if (dimension <= 0 || dimension > paddedDimension)
+        {
             return false;
+        }
 
         var padding = paddedDimension - dimension;
         return (padding & 0xFF) == paddingLowByte;
@@ -361,13 +393,18 @@ public static class NgcTexFile
     {
         var croppedByteCount = checked((long)targetWidth * targetHeight * 4);
         if (croppedByteCount > Array.MaxLength)
+        {
             throw new InvalidDataException("NGC texture crop exceeds the runtime array limit");
+        }
 
         var cropped = new byte[(int)croppedByteCount];
         var sourceStride = checked(sourceWidth * 4);
         var targetStride = checked(targetWidth * 4);
         for (var y = 0; y < targetHeight; y++)
+        {
             pixels.AsSpan(y * sourceStride, targetStride).CopyTo(cropped.AsSpan(y * targetStride));
+        }
+
         return cropped;
     }
 

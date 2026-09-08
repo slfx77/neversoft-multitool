@@ -23,7 +23,10 @@ internal static class GlbMorphTargets
         Node node, Animation? animation, float time)
     {
         var mesh = node.Mesh;
-        if (mesh == null || !HasMorphTargets(mesh)) return null;
+        if (mesh == null || !HasMorphTargets(mesh))
+        {
+            return null;
+        }
 
         // An animated weights channel supersedes the static defaults entirely;
         // glTF does not blend the two.
@@ -48,19 +51,29 @@ internal static class GlbMorphTargets
         for (var target = 0; target < targetCount; target++)
         {
             var weight = weights[target];
-            if (!Contributes(weight)) continue;
+            if (!Contributes(weight))
+            {
+                continue;
+            }
 
             if (!primitive.GetMorphTargetAccessors(target)
                     .TryGetValue(attribute, out var accessor))
+            {
                 continue;
+            }
 
             var deltas = accessor.AsVector3Array();
             var count = Math.Min(deltas.Count, baseValues.Count);
-            if (count == 0) continue;
+            if (count == 0)
+            {
+                continue;
+            }
 
             morphed ??= [.. baseValues];
             for (var i = 0; i < count; i++)
+            {
                 morphed[i] += deltas[i] * weight;
+            }
         }
 
         return morphed;
@@ -84,7 +97,10 @@ internal static class GlbMorphTargets
         Node node, Animation? animation, float time)
     {
         var channel = animation?.FindMorphChannel(node);
-        if (channel == null) return null;
+        if (channel == null)
+        {
+            return null;
+        }
 
         // The curve sampler honours the channel's own interpolation mode —
         // LINEAR, STEP and CUBICSPLINE alike — and clamps outside the key range,

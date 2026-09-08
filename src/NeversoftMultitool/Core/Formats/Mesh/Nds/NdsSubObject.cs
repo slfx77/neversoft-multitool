@@ -35,7 +35,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Nds;
 ///     reproduce it. Among rigid, self-contained models it matches to within 2% for
 ///     731/808 Sk8land, 793/808 Downhill Jam and 944/973 Proving Ground files; see
 ///     NdsGeometryTests for which classes are excluded and why. Words 10..12 are the
-///     box CENTRE — see <see cref="DeclaredCentre" />, which corrects an earlier
+///     box CENTRE — see <see cref="NdsGeometryFile.DeclaredCentre" />, which corrects an earlier
 ///     "minimum corner" reading that was invisible because only the extents were
 ///     ever checked — so the oracle constrains WHERE the model sits as well as how
 ///     big it is, and a missing or misapplied outer transform fails it.

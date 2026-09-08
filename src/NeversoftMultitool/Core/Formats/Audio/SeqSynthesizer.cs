@@ -39,19 +39,26 @@ public static class SeqSynthesizer
     {
         var plan = CreatePlan(seq, vab, cancellationToken);
         if (plan == null)
+        {
             return null;
+        }
 
         var sampleCount = (long)plan.TotalFrames * 2;
         if (sampleCount > Array.MaxLength)
+        {
             throw new InvalidDataException("SEQ PCM exceeds the runtime array limit; use streaming WAV conversion.");
-        var scale = MeasureScale(plan, cancellationToken, 8192);
+        }
+
+        var scale = MeasureScale(plan, 8192, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var output = new short[(int)sampleCount];
-        RenderBlocks(plan, cancellationToken, 8192, (mix, startFrame, frames) =>
+        RenderBlocks(plan, 8192, (mix, startFrame, frames) =>
         {
             for (var i = 0; i < frames * 2; i++)
+            {
                 output[startFrame * 2 + i] = ToPcm(mix[i], scale);
-        });
+            }
+        }, cancellationToken);
         return output;
     }
 
@@ -60,28 +67,33 @@ public static class SeqSynthesizer
     ///     duration-sized mix/PCM allocation. The caller owns staging and publication.
     /// </summary>
     internal static int? WriteWave(
-        Stream destination, SeqFile seq, VabProgramSet vab,
-        CancellationToken cancellationToken = default, int blockFrames = 8192)
+        Stream destination, SeqFile seq, VabProgramSet vab, int blockFrames = 8192,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentOutOfRangeException.ThrowIfLessThan(blockFrames, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(blockFrames, 65536);
         var plan = CreatePlan(seq, vab, cancellationToken);
         if (plan == null)
+        {
             return null;
+        }
 
-        var scale = MeasureScale(plan, cancellationToken, blockFrames);
+        var scale = MeasureScale(plan, blockFrames, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         WavWriter.WritePcm16Header(destination, OutputSampleRate, 2, plan.TotalFrames);
         var bytes = new byte[blockFrames * 4];
-        RenderBlocks(plan, cancellationToken, blockFrames, (mix, _, frames) =>
+        RenderBlocks(plan, blockFrames, (mix, _, frames) =>
         {
             for (var i = 0; i < frames * 2; i++)
+            {
                 BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(i * 2), ToPcm(mix[i], scale));
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             destination.Write(bytes.AsSpan(0, frames * 4));
             cancellationToken.ThrowIfCancellationRequested();
-        });
+        }, cancellationToken);
         return plan.TotalFrames;
     }
 
@@ -91,9 +103,14 @@ public static class SeqSynthesizer
         ArgumentNullException.ThrowIfNull(seq);
         ArgumentNullException.ThrowIfNull(vab);
         if (seq.Resolution <= 0 || seq.InitialTempoMicroseconds <= 0)
+        {
             throw new InvalidDataException("SEQ resolution and tempo must be positive.");
+        }
+
         if (seq.Events.Count == 0)
+        {
             return null;
+        }
         // Tick → seconds through the tempo map (tempo events are absolute).
         var eventTimes = BuildEventTimes(seq, cancellationToken);
         var totalSeconds = eventTimes[^1] + ReleaseTailSeconds;
@@ -102,12 +119,17 @@ public static class SeqSynthesizer
         // This is a format limit, not a song-duration cutoff (city.seq is 17½ minutes).
         const long maximumFrames = (uint.MaxValue - 36L) / 4;
         if (!double.IsFinite(frameValue) || frameValue < 0 || frameValue >= maximumFrames)
+        {
             throw new InvalidDataException("SEQ duration exceeds the PCM16 WAV RIFF size limit.");
+        }
+
         var totalFrames = checked((int)frameValue + 1);
 
         var channels = new ChannelState[16];
         for (var i = 0; i < channels.Length; i++)
+        {
             channels[i] = ChannelState.Default;
+        }
 
         var voices = new List<Voice>();
         for (var i = 0; i < seq.Events.Count; i++)
@@ -116,7 +138,10 @@ public static class SeqSynthesizer
             var seqEvent = seq.Events[i];
             var frame = (int)(eventTimes[i] * OutputSampleRate);
             if (seqEvent.Channel >= channels.Length)
+            {
                 throw new InvalidDataException("SEQ channel is outside the 16-channel range.");
+            }
+
             ref var channel = ref channels[seqEvent.Channel];
 
             switch (seqEvent.Type)
@@ -165,7 +190,9 @@ public static class SeqSynthesizer
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         if (voice.ReleaseFrame < 0)
+                        {
                             voice.ReleaseFrame = frame;
+                        }
                     }
 
                     break;
@@ -186,17 +213,24 @@ public static class SeqSynthesizer
         CancellationToken cancellationToken)
     {
         if (channel.Program >= vab.Programs.Count)
+        {
             return;
+        }
 
         var program = vab.Programs[channel.Program];
         foreach (var tone in program.Tones)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (note < tone.MinNote || note > tone.MaxNote)
+            {
                 continue;
+            }
+
             var pcm = vab.GetPcm(tone.VagIndex, cancellationToken);
             if (pcm == null)
+            {
                 continue;
+            }
 
             // SsPitchFromNote, as pinned by SfxCueResolver.EstimateCueSampleRate.
             var semitones = note - tone.Centre - tone.Shift / 128f + channel.BendSemitones;
@@ -239,14 +273,20 @@ public static class SeqSynthesizer
             cancellationToken.ThrowIfCancellationRequested();
             var seqEvent = seq.Events[i];
             if (seqEvent.Tick < lastTick)
+            {
                 throw new InvalidDataException("SEQ event ticks must be nonnegative and ordered.");
+            }
+
             lastTime += (seqEvent.Tick - lastTick) * secondsPerTick;
             lastTick = seqEvent.Tick;
             times[i] = lastTime;
             if (seqEvent.Type == SeqEventType.Tempo)
             {
                 if (seqEvent.Value <= 0)
+                {
                     throw new InvalidDataException("SEQ tempo must be positive.");
+                }
+
                 secondsPerTick = seqEvent.Value / 1_000_000.0 / seq.Resolution;
             }
         }
@@ -254,16 +294,18 @@ public static class SeqSynthesizer
         return times;
     }
 
-    private static float MeasureScale(RenderPlan plan, CancellationToken cancellationToken, int blockFrames)
+    private static float MeasureScale(RenderPlan plan, int blockFrames, CancellationToken cancellationToken = default)
     {
         // Headroom scaling: only rescale when the mix clips, so quiet songs
         // keep their authored dynamics.
         var peak = 0f;
-        RenderBlocks(plan, cancellationToken, blockFrames, (mix, _, frames) =>
+        RenderBlocks(plan, blockFrames, (mix, _, frames) =>
         {
             for (var i = 0; i < frames * 2; i++)
+            {
                 peak = MathF.Max(peak, MathF.Abs(mix[i]));
-        });
+            }
+        }, cancellationToken);
         return peak > MaxLevel - 1 ? (MaxLevel - 1) / peak : 1f;
     }
 
@@ -273,8 +315,8 @@ public static class SeqSynthesizer
     }
 
     private static void RenderBlocks(
-        RenderPlan plan, CancellationToken cancellationToken, int blockFrames,
-        Action<float[], int, int> consume)
+        RenderPlan plan, int blockFrames,
+        Action<float[], int, int> consume, CancellationToken cancellationToken = default)
     {
         foreach (var voice in plan.Voices)
         {
@@ -329,7 +371,10 @@ public static class SeqSynthesizer
         public void RenderInto(float[] mix, int startFrame, int frames, CancellationToken cancellationToken)
         {
             if (_finished || StartFrame >= startFrame + frames)
+            {
                 return;
+            }
+
             var samples = Pcm.Samples;
             var loops = Pcm.Loops && Pcm.LoopStart >= 0
                                   && Pcm.LoopEnd > Pcm.LoopStart && Pcm.LoopEnd <= samples.Length;
@@ -337,9 +382,14 @@ public static class SeqSynthesizer
             for (var frame = Math.Max(StartFrame, startFrame); frame < startFrame + frames; frame++)
             {
                 if ((frame & 1023) == 0)
+                {
                     cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 if (ReleaseFrame >= 0 && frame == ReleaseFrame)
+                {
                     _envelope.Release();
+                }
 
                 var level = _envelope.Advance();
                 if (level <= 0f && _envelope.Finished)

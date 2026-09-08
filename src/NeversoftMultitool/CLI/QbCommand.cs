@@ -84,13 +84,18 @@ public static class QbCommand
             {
                 var qb = QbFile.Parse(file);
                 if (qb.Tokens.Count == 0)
+                {
                     throw new InvalidDataException("QB contains no recognized tokens.");
+                }
 
                 var source = QbDecompiler.Decompile(qb);
                 var outputPath = outputPaths[fileIndex];
                 var outputDir = Path.GetDirectoryName(outputPath);
                 if (!string.IsNullOrEmpty(outputDir))
+                {
                     Directory.CreateDirectory(outputDir);
+                }
+
                 File.WriteAllText(outputPath, source);
 
                 totalParsed++;
@@ -137,7 +142,10 @@ public static class QbCommand
         }
 
         if (errors > 0)
+        {
             summary += $" ([red]{errors} errors[/])";
+        }
+
         AnsiConsole.MarkupLine(summary);
 
         return errors > 0 ? 1 : 0;

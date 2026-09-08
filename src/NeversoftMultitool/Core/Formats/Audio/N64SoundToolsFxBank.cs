@@ -186,7 +186,9 @@ public sealed record N64SoundToolsFxBank(
     private static void Require(bool condition, string message)
     {
         if (!condition)
+        {
             throw new InvalidDataException(message);
+        }
     }
 
     private readonly record struct ValidatedLayout(

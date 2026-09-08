@@ -31,12 +31,16 @@ internal static class Thps4PcLevelManifest
     {
         resolved = null;
         if (string.IsNullOrWhiteSpace(scenePath) || !File.Exists(scenePath))
+        {
             return false;
+        }
 
         var fullScenePath = Path.GetFullPath(scenePath);
         var sceneName = Path.GetFileName(fullScenePath);
         if (!TryStripDelimiterFreeSuffix(sceneName, out var sceneStem))
+        {
             return false;
+        }
 
         var ownerDirectory = Path.GetDirectoryName(fullScenePath);
         var levelsDirectory = ownerDirectory == null ? null : Path.GetDirectoryName(ownerDirectory);
@@ -50,7 +54,9 @@ internal static class Thps4PcLevelManifest
         var manifestPath = FindUniqueChildFile(
             Path.Combine(dataDirectory, "scripts"), "Levels.qb");
         if (manifestPath == null)
+        {
             return false;
+        }
 
         QbFile manifest;
         try
@@ -80,13 +86,17 @@ internal static class Thps4PcLevelManifest
             ? null
             : FindUniqueScene(levelsDirectory, entry.SkyName);
         if (entry.SkyName != null && skyPath == null)
+        {
             return false;
+        }
 
         var shellPath = entry.OuterShellName == null
             ? null
             : FindUniqueScene(levelsDirectory, entry.OuterShellName);
         if (entry.OuterShellName != null && shellPath == null)
+        {
             return false;
+        }
 
         resolved = new Resolved(
             entry,
@@ -126,7 +136,10 @@ internal static class Thps4PcLevelManifest
             }
 
             if (inScript)
+            {
                 continue;
+            }
+
             if (tokens[index].Type is QbTokenType.StartStruct or QbTokenType.StartArray)
             {
                 containerDepth++;
@@ -220,9 +233,14 @@ internal static class Thps4PcLevelManifest
             {
                 depth--;
                 if (depth < 0)
+                {
                     return false;
+                }
+
                 if (depth == 0)
+                {
                     break;
+                }
 
                 continue;
             }
@@ -243,10 +261,15 @@ internal static class Thps4PcLevelManifest
                 _ => 0
             };
             if (target == 0)
+            {
                 continue;
+            }
 
             if (!TryReadAssetName(qb, tokens[index + 2], out var value))
+            {
                 return false;
+            }
+
             switch (target)
             {
                 case 1 when level == null:
@@ -264,11 +287,15 @@ internal static class Thps4PcLevelManifest
         }
 
         if (depth != 1 || level == null)
+        {
             return false;
+        }
 
         var structureName = qb.ResolveName(structureChecksum);
         if (!IsAssetName(structureName))
+        {
             return false;
+        }
 
         entry = new Entry(structureName, level, sky, shell);
         return true;
@@ -297,7 +324,9 @@ internal static class Thps4PcLevelManifest
                 }
 
                 if (depth < 0)
+                {
                     return false;
+                }
             }
             else if (tokens[index].Type == QbTokenType.EndOfFile)
             {
@@ -322,11 +351,16 @@ internal static class Thps4PcLevelManifest
     private static bool IsAssetName(string value)
     {
         if (string.IsNullOrEmpty(value) || value.Length > 128)
+        {
             return false;
+        }
+
         foreach (var c in value)
         {
             if (!char.IsAsciiLetterOrDigit(c) && c != '_')
+            {
                 return false;
+            }
         }
 
         return true;
@@ -370,7 +404,9 @@ internal static class Thps4PcLevelManifest
     private static string? FindUniqueChildFile(string directory, string fileName)
     {
         if (!Directory.Exists(directory))
+        {
             return null;
+        }
 
         try
         {

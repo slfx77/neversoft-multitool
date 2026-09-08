@@ -72,7 +72,9 @@ public static class FntCharacterMap
     public static string? Character(Mode mode, int index)
     {
         if (index < 0)
+        {
             return null;
+        }
 
         return mode switch
         {
@@ -102,7 +104,9 @@ public static class FntCharacterMap
 
         var characters = new string?[glyphCount];
         for (var i = 0; i < glyphCount; i++)
+        {
             characters[i] = Character(mode, i);
+        }
 
         return characters;
     }

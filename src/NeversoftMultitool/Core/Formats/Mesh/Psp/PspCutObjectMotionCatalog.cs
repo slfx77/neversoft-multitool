@@ -36,17 +36,31 @@ internal static class PspCutObjectMotionCatalog
         try
         {
             if (!PspCutAnimationCatalog.TryRead(backend, out var catalog) || catalog == null)
+            {
                 return false;
+            }
+
             var entries = backend.Entries.Where(static entry =>
                     entry.Name.EndsWith(".oba", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(static entry => entry.Crc).ToArray();
             if (entries.Length != catalog.Segments.Count)
+            {
                 return false;
+            }
+
             for (var index = 0; index < entries.Length; index++)
+            {
                 if (entries[index].Crc != (uint)index)
+                {
                     return false;
+                }
+            }
+
             if (!TryReadOwners(backend, catalog, out var owners))
+            {
                 return false;
+            }
+
             map = new Map(catalog, entries, owners);
             return true;
         }
@@ -85,7 +99,10 @@ internal static class PspCutObjectMotionCatalog
             || map.AnimationCatalog.Segments[segment.Index] != segment
             || !map.Owners.TryGetValue(objectKey, out var owner) || owner.Kind != ObjectKind.Body
             || !map.TryReadSegment(segment.Index, out var objectSegment) || objectSegment == null)
+        {
             return false;
+        }
+
         return objectSegment.Tracks.TryGetValue(objectKey, out track);
     }
 
@@ -96,17 +113,24 @@ internal static class PspCutObjectMotionCatalog
         {
             var data = ReadExact(backend, entry);
             if (!HasExactObjectLayout(data))
+            {
                 return null;
+            }
+
             var animation = SkaFile.ParseLegacyExact(data);
             if (animation.CustomKeys.Length != 0)
+            {
                 return null;
+            }
 
             var tracks = new Dictionary<uint, SkaBoneTrack>();
             foreach (var candidate in animation.BoneTracks)
             {
                 if (candidate.BoneNameChecksum is not { } name || name == 0 || !tracks.TryAdd(name, candidate)
                     || !HasValidKeys(candidate, window, animation.Duration))
+                {
                     return null;
+                }
             }
 
             return new Segment(window, tracks.ToFrozenDictionary());
@@ -124,24 +148,35 @@ internal static class PspCutObjectMotionCatalog
         var entries = backend.Entries.Where(static entry =>
             entry.Name.EndsWith(".cif2", StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
         if (entries.Length != 1)
+        {
             return false;
+        }
+
         var fields = QbStructBuffer.Parse(ReadExact(backend, entries[0]));
         if (!TryField(fields, FieldObjects, out var objectField)
             || objectField.Value is not QbStructBuffer.Array objects)
+        {
             return false;
+        }
+
         var types = new Dictionary<uint, uint>();
         foreach (var element in objects.Elements)
         {
             if (element is not List<QbStructBuffer.Component> declaration
                 || !TryField(declaration, FieldObjectName, out var name)
                 || !name.IsNameValue || name.Value is not uint key || key == 0)
+            {
                 return false;
+            }
+
             var kind = TryField(declaration, FieldType, out var type)
                        && type.IsNameValue && type.Value is uint value
                 ? value
                 : 0;
             if (!types.TryAdd(key, kind))
+            {
                 return false;
+            }
         }
 
         var result = new Dictionary<uint, ObjectOwner>();
@@ -154,10 +189,15 @@ internal static class PspCutObjectMotionCatalog
             // or allow an unsupported head -> body -> ancestor chain.
             if (type == TypeInternalSkinnedModel
                 && types.ContainsKey(unchecked(binding.SkinNameChecksum - 1)))
+            {
                 continue;
+            }
+
             if (type == TypeInternalSkinnedModel || type == TypeInternalSkinnedHead)
+            {
                 result.Add(binding.SkinNameChecksum, new ObjectOwner(binding.SkinNameChecksum,
                     type == TypeInternalSkinnedHead ? ObjectKind.Head : ObjectKind.Body, null, binding));
+            }
         }
 
         foreach (var owner in result.Values.ToArray())
@@ -167,7 +207,9 @@ internal static class PspCutObjectMotionCatalog
             // head, an external model, or a same-count compatible skeleton.
             var parentKey = unchecked(owner.ObjectKey - 1);
             if (owner.IsHead && result.TryGetValue(parentKey, out var parent) && !parent.IsHead)
+            {
                 result[owner.ObjectKey] = owner with { ParentBodyObjectKey = parentKey };
+            }
         }
 
         owners = result.ToFrozenDictionary();
@@ -177,19 +219,27 @@ internal static class PspCutObjectMotionCatalog
     private static bool HasExactObjectLayout(ReadOnlySpan<byte> data)
     {
         if (data.Length < 28 || BinaryPrimitives.ReadUInt32LittleEndian(data) != 1)
+        {
             return false;
+        }
+
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         // The 689 shipped Remix OBAs use these four profiles. Bit 22 widens
         // per-object key counts; bit 8 does not change the 16-byte float keys.
         if (flags is not (0x17111000u or 0x17111100u or 0x17511000u or 0x17511100u))
+        {
             return false;
+        }
+
         var duration = BinaryPrimitives.ReadSingleLittleEndian(data[8..]);
         var count = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
         var qCount = BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
         var tCount = BinaryPrimitives.ReadUInt32LittleEndian(data[20..]);
         if (!float.IsFinite(duration) || duration < 0 || count == 0
             || BinaryPrimitives.ReadUInt32LittleEndian(data[24..]) != 0)
+        {
             return false;
+        }
 
         // Bound the parser's arrays before allocation and accept only the
         // canonical aligned layout. The broader legacy parser also supports a
@@ -198,10 +248,18 @@ internal static class PspCutObjectMotionCatalog
         var streamStart = (countTableEnd + 3) & ~3L;
         var expectedEnd = streamStart + ((long)qCount + tCount) * 16;
         if (expectedEnd != data.Length || streamStart > data.Length)
+        {
             return false;
+        }
+
         for (var offset = (int)countTableEnd; offset < streamStart; offset++)
+        {
             if (data[offset] != 0)
+            {
                 return false;
+            }
+        }
+
         return true;
     }
 
@@ -209,7 +267,7 @@ internal static class PspCutObjectMotionCatalog
     {
         // Every paired shipped OBA track starts at its camera window's start.
         // BOOT 0x90DFC..0x90F80 advances CAM and OBA together using only CAM's
-        // duration. OBA sampling at 0x90824..0x90848 passes the shared clock;
+        // duration. OBA sampling at 0x90824..0x90848 passes the shared clock.
         // 0x15F88 brackets actual timestamps and holds each final key. Thus OBA
         // duration need not equal or cover CAM's window. Validate keys against
         // their own header, preserving early holds AND later keys needed to
@@ -217,13 +275,19 @@ internal static class PspCutObjectMotionCatalog
         if (track.RotationKeys.Length == 0 || track.TranslationKeys.Length == 0
                                            || !SameEndpoint(track.RotationKeys[0].Time, segment.StartTime)
                                            || !SameEndpoint(track.TranslationKeys[0].Time, segment.StartTime))
+        {
             return false;
+        }
+
         var previous = -1f;
         foreach (var key in track.RotationKeys)
         {
             var length = key.Rotation.LengthSquared();
             if (!ValidTime(key.Time, previous, duration) || !float.IsFinite(length) || length <= 0)
+            {
                 return false;
+            }
+
             previous = key.Time;
         }
 
@@ -233,7 +297,10 @@ internal static class PspCutObjectMotionCatalog
             if (!ValidTime(key.Time, previous, duration)
                 || !float.IsFinite(key.Translation.X) || !float.IsFinite(key.Translation.Y)
                 || !float.IsFinite(key.Translation.Z))
+            {
                 return false;
+            }
+
             previous = key.Time;
         }
 
@@ -257,7 +324,10 @@ internal static class PspCutObjectMotionCatalog
     {
         var data = backend.ReadEntryBytes(entry);
         if (data.LongLength != entry.Size)
+        {
             throw new InvalidDataException("Truncated PSP CUT object-motion member.");
+        }
+
         return data;
     }
 
@@ -325,7 +395,10 @@ internal static class PspCutObjectMotionCatalog
         {
             segment = null;
             if ((uint)index >= (uint)_entries.Length)
+            {
                 return false;
+            }
+
             lock (_sync)
             {
                 if (!_segments.TryGetValue(index, out segment))

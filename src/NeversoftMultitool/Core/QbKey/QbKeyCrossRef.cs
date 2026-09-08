@@ -39,7 +39,9 @@ public static class QbKeyCrossRef
         {
             var baseName = Path.GetFileNameWithoutExtension(ddmFile);
             if (!psxByName.TryGetValue(baseName, out var psxFile))
+            {
                 continue;
+            }
 
             var result = CrossReferenceFilePair(ddmFile, psxFile);
             fileResults.Add(result);
@@ -53,7 +55,9 @@ public static class QbKeyCrossRef
             totalTextureMatches += result.TextureMatches;
 
             foreach (var match in result.Matches)
+            {
                 allMappings.TryAdd(match.Name.ToLowerInvariant(), match.Hash);
+            }
         }
 
         var newDiscoveries = allMappings.Count(kv => QbKey.TryResolve(kv.Value) == null);
@@ -168,7 +172,10 @@ public static class QbKeyCrossRef
             {
                 var entries = getFileList(file);
                 foreach (var entry in entries)
+                {
                     AddCandidateNames(candidates, entry.Name);
+                }
+
                 archivesScanned++;
             }
             catch
@@ -197,7 +204,10 @@ public static class QbKeyCrossRef
             try
             {
                 var hashes = PsxHashEnumerator.EnumerateAllHashes(psxFile);
-                if (hashes == null) continue;
+                if (hashes == null)
+                {
+                    continue;
+                }
 
                 textureHashes.UnionWith(hashes.TextureNameHashes);
                 meshHashes.UnionWith(hashes.MeshNameHashes);
@@ -214,12 +224,16 @@ public static class QbKeyCrossRef
     private static void AddCandidateNames(HashSet<string> candidates, string filename)
     {
         if (string.IsNullOrWhiteSpace(filename))
+        {
             return;
+        }
 
         // Get just the filename part (some archives include path separators)
         var name = Path.GetFileName(filename);
         if (string.IsNullOrEmpty(name))
+        {
             return;
+        }
 
         // Add the full filename (e.g. "barearm1.bmp")
         candidates.Add(name);
@@ -227,7 +241,9 @@ public static class QbKeyCrossRef
         // Add the stem without extension (e.g. "barearm1")
         var stem = Path.GetFileNameWithoutExtension(name);
         if (!string.IsNullOrEmpty(stem) && stem != name)
+        {
             candidates.Add(stem);
+        }
     }
 
     private static CrossRefFileResult CrossReferenceFilePair(string ddmPath, string psxPath)
@@ -241,14 +257,21 @@ public static class QbKeyCrossRef
         foreach (var obj in ddm.Objects)
         {
             if (!string.IsNullOrEmpty(obj.Name))
+            {
                 nameToSource.TryAdd(obj.Name, QbKeyMappingSource.ObjectName);
+            }
 
             foreach (var mat in obj.Materials)
             {
                 if (!string.IsNullOrEmpty(mat.TextureName))
+                {
                     nameToSource.TryAdd(mat.TextureName, QbKeyMappingSource.TextureName);
+                }
+
                 if (!string.IsNullOrEmpty(mat.Name))
+                {
                     nameToSource.TryAdd(mat.Name, QbKeyMappingSource.MaterialName);
+                }
             }
         }
 
@@ -258,9 +281,14 @@ public static class QbKeyCrossRef
         if (psxHashes != null)
         {
             foreach (var h in psxHashes.MeshNameHashes)
+            {
                 meshHashes.Add(h);
+            }
+
             foreach (var h in psxHashes.TextureNameHashes)
+            {
                 textureHashes.Add(h);
+            }
         }
 
         var allPsxHashes = new HashSet<uint>(meshHashes);
@@ -270,13 +298,17 @@ public static class QbKeyCrossRef
         if (psxHashes?.DetailTextureNames != null)
         {
             foreach (var name in psxHashes.DetailTextureNames.Where(static name => !string.IsNullOrEmpty(name)))
+            {
                 nameToSource.TryAdd(name, QbKeyMappingSource.DetailTextureName);
+            }
         }
 
         if (psxHashes?.CubemapNames != null)
         {
             foreach (var name in psxHashes.CubemapNames.Where(static name => !string.IsNullOrEmpty(name)))
+            {
                 nameToSource.TryAdd(name, QbKeyMappingSource.CubemapName);
+            }
         }
 
         // Cross-reference: hash each name, check if hash exists in PSX
@@ -301,8 +333,15 @@ public static class QbKeyCrossRef
                 });
                 matchedPsxHashes.Add(hash);
 
-                if (meshHashes.Contains(hash)) matchedMeshCount++;
-                if (textureHashes.Contains(hash)) matchedTextureCount++;
+                if (meshHashes.Contains(hash))
+                {
+                    matchedMeshCount++;
+                }
+
+                if (textureHashes.Contains(hash))
+                {
+                    matchedTextureCount++;
+                }
             }
             else
             {

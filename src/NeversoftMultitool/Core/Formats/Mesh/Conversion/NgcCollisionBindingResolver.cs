@@ -39,7 +39,10 @@ internal static class NgcCollisionBindingResolver
         {
             var sceneBytes = source.ReadBytes();
             if (!NgcSceneFile.TryParse(sceneBytes, out var scene) || scene == null)
+            {
                 return false;
+            }
+
             return TryResolveForScene(source, sceneFileName, scene, out _, out _, out _);
         }
         catch (Exception ex) when (IsExpectedFailure(ex))
@@ -129,9 +132,14 @@ internal static class NgcCollisionBindingResolver
         binding = null;
         var pools = scene.NgcPositionPools;
         if (collision.TotalFaces == 0 || collision.TotalVerts == 0 || pools == null)
+        {
             return false;
+        }
+
         if (collision.Objects.Length != pools.Objects.Length)
+        {
             return false;
+        }
 
         for (var i = 0; i < collision.Objects.Length; i++)
         {
@@ -151,7 +159,9 @@ internal static class NgcCollisionBindingResolver
         // More than one count/bounds-valid pool is an ownership ambiguity, not
         // a reason to select one by file kind or proximity.
         if (staticValid == skinValid)
+        {
             return false;
+        }
 
         binding = staticValid
             ? new NgcCollisionPositionBinding(
@@ -168,7 +178,10 @@ internal static class NgcCollisionBindingResolver
     {
         renderableTriangles = 0;
         if (positions.Length != collision.TotalVerts)
+        {
             return false;
+        }
+
         if (positions.Any(static position =>
                 !float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z)))
         {
@@ -200,7 +213,9 @@ internal static class NgcCollisionBindingResolver
                 }
 
                 if (!ModelDocumentGeometryAdapter.IsDegenerate(a, b, c))
+                {
                     renderableTriangles++;
+                }
             }
         }
 
@@ -225,7 +240,9 @@ internal static class NgcCollisionBindingResolver
         name = string.Empty;
         bytes = [];
         if (!IsCollisionName(collisionFileName))
+        {
             return false;
+        }
 
         if (source is ArchiveAssetSource archive)
         {
@@ -234,18 +251,26 @@ internal static class NgcCollisionBindingResolver
         }
 
         if (source is not FileSystemAssetSource)
+        {
             return false;
+        }
 
         var fileName = Path.GetFileName(collisionFileName);
         var stem = fileName[..^CollisionSuffix.Length];
         if (stem.Length == 0)
+        {
             return false;
+        }
+
         var matches = SceneSuffixes
             .Select(suffix => stem + suffix)
             .Where(source.CompanionExists)
             .ToArray();
         if (matches.Length != 1 || source.TryReadCompanion(matches[0]) is not { } payload)
+        {
             return false;
+        }
+
         name = matches[0];
         bytes = payload;
         return true;
@@ -260,7 +285,9 @@ internal static class NgcCollisionBindingResolver
         name = string.Empty;
         bytes = [];
         if (!IsSceneName(sceneFileName))
+        {
             return false;
+        }
 
         if (source is ArchiveAssetSource archive)
         {
@@ -269,7 +296,9 @@ internal static class NgcCollisionBindingResolver
         }
 
         if (source is not FileSystemAssetSource)
+        {
             return false;
+        }
 
         var fileName = Path.GetFileName(sceneFileName);
         var suffix = SceneSuffixes.Single(candidate =>
@@ -295,13 +324,17 @@ internal static class NgcCollisionBindingResolver
         name = string.Empty;
         bytes = [];
         if (source.Backend.Type != ArchiveAssetType.Pak)
+        {
             return false;
+        }
 
         var selectedIsExpected = requireSelectedCollision
             ? IsCollisionName(source.Entry.Name)
             : IsSceneName(source.Entry.Name);
         if (!selectedIsExpected)
+        {
             return false;
+        }
 
         var directory = ArchiveDirectory(source.Entry);
         var collisions = source.Backend.Entries.Where(entry =>
@@ -311,7 +344,10 @@ internal static class NgcCollisionBindingResolver
             string.Equals(ArchiveDirectory(entry), directory, StringComparison.OrdinalIgnoreCase)
             && IsSceneName(entry.Name)).ToArray();
         if (collisions.Length != 1 || scenes.Length != 1)
+        {
             return false;
+        }
+
         if ((requireSelectedCollision && !ReferenceEquals(collisions[0], source.Entry))
             || (!requireSelectedCollision && !ReferenceEquals(scenes[0], source.Entry)))
         {
@@ -327,7 +363,10 @@ internal static class NgcCollisionBindingResolver
     private static string ArchiveDirectory(ArchiveEntry entry)
     {
         if (!string.IsNullOrEmpty(entry.Directory))
+        {
             return entry.Directory.Replace('\\', '/').Trim('/');
+        }
+
         var normalized = entry.Name.Replace('\\', '/');
         var separator = normalized.LastIndexOf('/');
         return separator < 0 ? string.Empty : normalized[..separator].Trim('/');

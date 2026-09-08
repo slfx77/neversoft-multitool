@@ -100,22 +100,37 @@ public sealed record N64LightRig(Vector3 Ambient, Vector3 Colour, Vector3 Direct
         for (var offset = 0; offset + 24 <= boot.Length; offset += 4)
         {
             if (BinaryPrimitives.ReadUInt32BigEndian(boot[offset..]) != NumLightsCommand)
+            {
                 continue;
+            }
+
             if (BinaryPrimitives.ReadUInt32BigEndian(boot[(offset + 4)..]) != NumLightsOneArgument)
+            {
                 continue;
+            }
+
             if (BinaryPrimitives.ReadUInt32BigEndian(boot[(offset + 8)..]) != LightSlotCommand)
+            {
                 continue;
+            }
+
             if (BinaryPrimitives.ReadUInt32BigEndian(boot[(offset + 16)..]) != AmbientSlotCommand)
+            {
                 continue;
+            }
 
             var lightPointer = BinaryPrimitives.ReadUInt32BigEndian(boot[(offset + 12)..]);
             var candidateAmbient = BinaryPrimitives.ReadUInt32BigEndian(boot[(offset + 20)..]);
             if (lightPointer != (ulong)candidateAmbient + 8)
+            {
                 continue;
+            }
 
             var body = TryLocateBodyOffset(boot, offset);
             if (body < 0)
+            {
                 return -1;
+            }
 
             ambientPointer = candidateAmbient;
             return body;
@@ -146,9 +161,15 @@ public sealed record N64LightRig(Vector3 Ambient, Vector3 Colour, Vector3 Direct
         for (var offset = from; offset + 24 <= displayListOffset; offset += 4)
         {
             if (TryDecodeBody(boot[offset..]) == null)
+            {
                 continue;
+            }
+
             if (found >= 0)
+            {
                 return -1;
+            }
+
             found = offset;
         }
 
@@ -164,20 +185,32 @@ public sealed record N64LightRig(Vector3 Ambient, Vector3 Colour, Vector3 Direct
     private static N64LightRig? TryDecodeBody(ReadOnlySpan<byte> body)
     {
         if (body[3] != 0 || body[7] != 0 || body[11] != 0 || body[15] != 0 || body[19] != 0)
+        {
             return null;
+        }
+
         if (body[0] != body[4] || body[1] != body[5] || body[2] != body[6])
+        {
             return null;
+        }
+
         if (body[8] != body[12] || body[9] != body[13] || body[10] != body[14])
+        {
             return null;
+        }
 
         var colour = new Vector3(body[8], body[9], body[10]);
         if (colour.LengthSquared() < 1e-6f)
+        {
             return null;
+        }
 
         var direction = new Vector3((sbyte)body[16], (sbyte)body[17], (sbyte)body[18]);
         var length = direction.Length();
         if (length is < 120f or > 134f)
+        {
             return null;
+        }
 
         return new N64LightRig(
             new Vector3(body[0], body[1], body[2]) / 255f,

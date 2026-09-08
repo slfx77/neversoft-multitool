@@ -11,7 +11,9 @@ internal static class ThawReplayKickExtractor
     {
         var extracted = new List<ExtractedKick>();
         if (entries.Count == 0 || batches.Count == 0)
+        {
             return extracted;
+        }
 
         var setupSlotBufferBySetup = new Dictionary<int, Dictionary<int, ReplayOutputSlot>>();
         var kickBufferBySetupAndAddress =
@@ -21,7 +23,9 @@ internal static class ThawReplayKickExtractor
         {
             var batch = batches[batchIndex];
             if (batch.EmittedVertices.Length == 0)
+            {
                 continue;
+            }
 
             if (!IsValidKick(batch.OutputKickPacket))
             {
@@ -34,8 +38,10 @@ internal static class ThawReplayKickExtractor
                 }
 
                 foreach (var emitted in batch.EmittedVertices)
+                {
                     preambleBuffer[emitted.FullOutputAddress] =
                         new ReplayOutputSlot(emitted.Source, emitted.IsNoKick);
+                }
 
                 continue;
             }
@@ -47,7 +53,9 @@ internal static class ThawReplayKickExtractor
             var fullOutputWindow = BuildOutputWindow(batch.OutputKickPacket);
             var resolvedBatchSlots = BuildCurrentSlotMap(batch.EmittedVertices, fullOutputWindow);
             if (resolvedBatchSlots.Count == 0)
+            {
                 continue;
+            }
 
             ApplyPostBatchCopies(resolvedBatchSlots, fullOutputWindow, batch.PostBatchElements, setupSlotBuffer);
 
@@ -62,7 +70,9 @@ internal static class ThawReplayKickExtractor
                 : new Dictionary<int, ReplayOutputSlot>(previousKickBuffer);
 
             foreach (var (addr, source) in resolvedBatchSlots)
+            {
                 kickBuffer[addr] = source;
+            }
 
             if (!batch.OutputKickPacket.Eop)
             {
@@ -121,7 +131,9 @@ internal static class ThawReplayKickExtractor
         // Deep-copy the first-pass setup buffers as the starting state.
         var setupSlotBufferBySetup = new Dictionary<int, Dictionary<int, ReplayOutputSlot>>();
         foreach (var (setupIdx, buffer) in seedSetupBuffers)
+        {
             setupSlotBufferBySetup[setupIdx] = new Dictionary<int, ReplayOutputSlot>(buffer);
+        }
 
         // Kick buffers start fresh — no carry-forward seeding.
         var kickBufferBySetupAndAddress =
@@ -131,7 +143,9 @@ internal static class ThawReplayKickExtractor
         {
             var batch = batches[batchIndex];
             if (batch.EmittedVertices.Length == 0)
+            {
                 continue;
+            }
 
             if (!IsValidKick(batch.OutputKickPacket))
             {
@@ -142,8 +156,10 @@ internal static class ThawReplayKickExtractor
                 }
 
                 foreach (var emitted in batch.EmittedVertices)
+                {
                     preambleBuffer[emitted.FullOutputAddress] =
                         new ReplayOutputSlot(emitted.Source, emitted.IsNoKick);
+                }
 
                 continue;
             }
@@ -155,7 +171,9 @@ internal static class ThawReplayKickExtractor
             var fullOutputWindow = BuildOutputWindow(batch.OutputKickPacket);
             var resolvedBatchSlots = BuildCurrentSlotMap(batch.EmittedVertices, fullOutputWindow);
             if (resolvedBatchSlots.Count == 0)
+            {
                 continue;
+            }
 
             ApplyPostBatchCopies(resolvedBatchSlots, fullOutputWindow, batch.PostBatchElements, setupSlotBuffer);
 
@@ -168,7 +186,9 @@ internal static class ThawReplayKickExtractor
                 : new Dictionary<int, ReplayOutputSlot>(previousKickBuffer);
 
             foreach (var (addr, source) in resolvedBatchSlots)
+            {
                 kickBuffer[addr] = source;
+            }
 
             if (!batch.OutputKickPacket.Eop)
             {
@@ -206,13 +226,17 @@ internal static class ThawReplayKickExtractor
     private static int ResolveEntryIndex(int setupIndex, IReadOnlyList<int> setupEntryIndices, int entryCount)
     {
         if (entryCount == 0)
+        {
             return -1;
+        }
 
         if ((uint)setupIndex < (uint)setupEntryIndices.Count)
         {
             var entryIndex = setupEntryIndices[setupIndex];
             if ((uint)entryIndex < (uint)entryCount)
+            {
                 return entryIndex;
+            }
         }
 
         return Math.Min(Math.Max(setupIndex, 0), entryCount - 1);
@@ -226,7 +250,9 @@ internal static class ThawReplayKickExtractor
         foreach (var addr in outputWindow)
         {
             if (kickBuffer.TryGetValue(addr, out var source))
+            {
                 captured[addr] = source;
+            }
         }
 
         return captured;
@@ -247,7 +273,9 @@ internal static class ThawReplayKickExtractor
         var outputWindow = new int[kickPacket.Nloop];
         var start = kickPacket.Address + 1;
         for (var i = 0; i < kickPacket.Nloop; i++)
+        {
             outputWindow[i] = WrapVu1Address(start + 3 * i);
+        }
 
         return outputWindow;
     }
@@ -259,7 +287,9 @@ internal static class ThawReplayKickExtractor
         var outputWindowSet = outputWindow.ToHashSet();
         var fullAddressByLowByte = new Dictionary<byte, int>(outputWindow.Length);
         foreach (var fullAddress in outputWindow)
+        {
             fullAddressByLowByte[(byte)fullAddress] = fullAddress;
+        }
 
         var slotMap = new Dictionary<int, ReplayOutputSlot>();
         foreach (var emitted in emittedVertices)
@@ -303,7 +333,9 @@ internal static class ThawReplayKickExtractor
         IReadOnlyDictionary<int, ReplayOutputSlot>? setupSlotBuffer)
     {
         if (postBatchElements.Length == 0)
+        {
             return;
+        }
 
         var outputWindowSet = outputWindow.ToHashSet();
         var firstHasTagInC0 = (postBatchElements[0].C0 & 0x8000) != 0;
@@ -343,7 +375,9 @@ internal static class ThawReplayKickExtractor
         var sourceAddr = DecodeFullAddress(sourceWord);
         var destinationAddr = DecodeFullAddress(destinationWord);
         if (!outputWindowSet.Contains(destinationAddr) || slotMap.ContainsKey(destinationAddr))
+        {
             return;
+        }
 
         if (!slotMap.TryGetValue(sourceAddr, out var source) &&
             (setupSlotBuffer is null || !setupSlotBuffer.TryGetValue(sourceAddr, out source)))
@@ -363,10 +397,14 @@ internal static class ThawReplayKickExtractor
         Dictionary<int, ReplayOutputSlot> resolvedBatchSlots)
     {
         if (existingBuffer is null || existingBuffer.Count == 0)
+        {
             return new Dictionary<int, ReplayOutputSlot>(resolvedBatchSlots);
+        }
 
         foreach (var (addr, source) in resolvedBatchSlots)
+        {
             existingBuffer[addr] = source;
+        }
 
         return existingBuffer;
     }

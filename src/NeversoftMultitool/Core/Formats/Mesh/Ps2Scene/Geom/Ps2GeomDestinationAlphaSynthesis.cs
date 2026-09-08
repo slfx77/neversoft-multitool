@@ -35,11 +35,15 @@ internal static class Ps2GeomDestinationAlphaSynthesis
 
             var textureChecksum = ResolveTextureChecksum(leaf, tex0Resolver);
             if (textureChecksum == 0)
+            {
                 continue;
+            }
 
             var pngBytes = textureProvider(textureChecksum, leaf.DmaTexa);
             if (pngBytes == null || !HasUsefulDestinationAlpha(pngBytes))
+            {
                 continue;
+            }
 
             candidates.Add(new Ps2DestinationAlphaMaskCandidate(
                 CreateLeafGeometryKey(leaf),
@@ -81,28 +85,43 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         }
 
         if (maskCandidate.TextureChecksum == 0)
+        {
             return false;
+        }
+
         if (!Ps2GeomRenderSemantics.WritesFramebufferAlpha(maskCandidate.Leaf))
+        {
             return false;
+        }
 
         var sourcePng = textureProvider(sourceChecksum, sourceLeaf.DmaTexa);
         var maskPng = textureProvider(maskCandidate.TextureChecksum, maskCandidate.Leaf.DmaTexa);
         if (sourcePng == null || maskPng == null)
+        {
             return false;
+        }
 
         var maskAlphaBlend = (byte)(maskCandidate.Leaf.DmaAlpha1 & 0xFF);
         var sourceAlphaBlend = (byte)(sourceLeaf.DmaAlpha1 & 0xFF);
         if (!Ps2GeomRenderSemantics.TryGetDestinationAlphaSourceMaskMode(sourceAlphaBlend, out var invertMask))
+        {
             return false;
+        }
 
         var maskIsOpaqueWriter = maskAlphaBlend is 0x0A or 0x1A or 0x00;
         byte[] effectiveMaskPng;
         if (maskIsOpaqueWriter)
+        {
             effectiveMaskPng = CreateUniformOpaqueMask();
+        }
         else if (MaskShouldFlattenToAverage(maskPng, maskCandidate.Leaf))
+        {
             effectiveMaskPng = FlattenMaskAlphaToAverage(maskPng);
+        }
         else
+        {
             effectiveMaskPng = maskPng;
+        }
 
         var hasUvTransform = TryComputeDestinationAlphaUvTransform(
             sourceLeaf,
@@ -165,13 +184,20 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         {
             var candidate = candidates[i];
             if (candidate.TextureChecksum == 0 || candidate.TextureChecksum == sourceChecksum)
+            {
                 continue;
+            }
+
             if (!geometryKey.Equals(candidate.Geometry))
+            {
                 continue;
+            }
 
             var candidateOrder = Ps2GeomRenderSemantics.GetWorldzoneRenderOrderKey(candidate.Leaf);
             if (candidateOrder >= sourceRenderOrder)
+            {
                 continue;
+            }
 
             var candidateAlphaBlend = (byte)(candidate.Leaf.DmaAlpha1 & 0xFF);
             var isOpaqueWriter = candidateAlphaBlend is 0x0A or 0x1A or 0x00;
@@ -209,7 +235,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
     private static uint ResolveTextureChecksum(Ps2GeomLeaf leaf, Ps2Tex0ChecksumResolver? tex0Resolver)
     {
         if (leaf.TextureChecksum != 0)
+        {
             return leaf.TextureChecksum;
+        }
 
         return leaf.DmaTex0 != 0 && tex0Resolver != null
             ? tex0Resolver(leaf.DmaTex0, leaf.GroupChecksum)
@@ -224,10 +252,14 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         transform = default;
         var pairs = BuildPositionMatchedUvPairs(sourceLeaf, maskLeaf);
         if (pairs.Count < 3)
+        {
             return false;
+        }
 
         if (!TrySolveUvAffine(pairs, out transform))
+        {
             return false;
+        }
 
         var maxResidual = 0.0;
         foreach (var pair in pairs)
@@ -251,7 +283,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
             .ToArray();
 
         if (sourceVertices.Length < 3 || maskVertices.Length < 3)
+        {
             return [];
+        }
 
         var tolerance = ComputePositionMatchTolerance(sourceLeaf, maskLeaf);
         var toleranceSq = tolerance * tolerance;
@@ -275,7 +309,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
             }
 
             if (orderedMatch)
+            {
                 return orderedPairs;
+            }
         }
 
         var pairs = new List<UvPair>(Math.Min(sourceVertices.Length, maskVertices.Length));
@@ -287,18 +323,24 @@ internal static class Ps2GeomDestinationAlphaSynthesis
             for (var i = 0; i < maskVertices.Length; i++)
             {
                 if (usedMaskVertices[i])
+                {
                     continue;
+                }
 
                 var distanceSq = Vector3.DistanceSquared(source.Position, maskVertices[i].Position);
                 if (distanceSq > bestDistanceSq)
+                {
                     continue;
+                }
 
                 bestDistanceSq = distanceSq;
                 bestIndex = i;
             }
 
             if (bestIndex < 0)
+            {
                 continue;
+            }
 
             usedMaskVertices[bestIndex] = true;
             var mask = maskVertices[bestIndex];
@@ -356,7 +398,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         Span<double> u = stackalloc double[3];
         Span<double> v = stackalloc double[3];
         if (!TrySolve3x3(normal, rhsU, u) || !TrySolve3x3(normal, rhsV, v))
+        {
             return false;
+        }
 
         transform = new UvAffineTransform(
             (float)u[0],
@@ -385,7 +429,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
             - a01 * (a10 * a22 - a12 * a20)
             + a02 * (a10 * a21 - a11 * a20);
         if (Math.Abs(det) < 1e-8)
+        {
             return false;
+        }
 
         var b0 = rhs[0];
         var b1 = rhs[1];
@@ -426,7 +472,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
             {
                 var row = accessor.GetRowSpan(y);
                 for (var x = 0; x < row.Length; x++)
+                {
                     maskAlpha[y * mask.Width + x] = row[x].A;
+                }
             }
         });
 
@@ -454,7 +502,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
                     }
 
                     if (invertMask)
+                    {
                         maskA = (byte)(255 - maskA);
+                    }
 
                     var sourceCoverage = ComputeSourceAlphaTestCoverage(p.A, sourceTest1);
                     var alpha = sourceCoverage * maskA / 255;
@@ -472,15 +522,21 @@ internal static class Ps2GeomDestinationAlphaSynthesis
     {
         var ateEnabled = (test & 0x1UL) != 0;
         if (!ateEnabled)
+        {
             return 255;
+        }
 
         var atst = (int)((test >> 1) & 0x7);
         if (atst == 1) // ATST_ALWAYS
+        {
             return 255;
+        }
 
         var afail = (int)((test >> 12) & 0x3);
         if (afail is not (0 or 2))
+        {
             return 255;
+        }
 
         var aref = (byte)((test >> 4) & 0xFF);
         return AlphaTestPasses(sourceAlpha, aref, atst) ? (byte)255 : (byte)0;
@@ -519,7 +575,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
     private static int TextureCoordinateToPixel(float coordinate, int length, bool clamp)
     {
         if (length <= 1)
+        {
             return 0;
+        }
 
         double normalized;
         if (clamp)
@@ -531,7 +589,10 @@ internal static class Ps2GeomDestinationAlphaSynthesis
 
         normalized = coordinate - Math.Floor(coordinate);
         if (normalized < 0)
+        {
             normalized += 1.0;
+        }
+
         var repeated = (int)Math.Floor(normalized * length);
         return Math.Min(length - 1, Math.Max(0, repeated));
     }
@@ -546,7 +607,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         using var image = Image.Load<Rgba32>(pngBytes);
         var total = image.Width * image.Height;
         if (total == 0)
+        {
             return AlphaProfile.AllOpaque;
+        }
 
         var counts = new int[3];
         image.ProcessPixelRows(accessor =>
@@ -557,9 +620,18 @@ internal static class Ps2GeomDestinationAlphaSynthesis
                 for (var x = 0; x < row.Length; x++)
                 {
                     var a = row[x].A;
-                    if (a <= 8) counts[0]++;
-                    else if (a >= 248) counts[1]++;
-                    else counts[2]++;
+                    if (a <= 8)
+                    {
+                        counts[0]++;
+                    }
+                    else if (a >= 248)
+                    {
+                        counts[1]++;
+                    }
+                    else
+                    {
+                        counts[2]++;
+                    }
                 }
             }
         });
@@ -568,11 +640,20 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         var high = counts[1];
         var mid = counts[2];
         if (low == 0 && mid == 0)
+        {
             return AlphaProfile.AllOpaque;
+        }
+
         if (high == 0 && mid > 0)
+        {
             return AlphaProfile.Graduated;
+        }
+
         if ((low + high) * 5 >= total * 4)
+        {
             return AlphaProfile.Bimodal;
+        }
+
         return AlphaProfile.Graduated;
     }
 
@@ -584,7 +665,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         var texW = image.Width;
         var texH = image.Height;
         if (texW <= 0 || texH <= 0)
+        {
             return false;
+        }
 
         var hasTransparentPixels = false;
         image.ProcessPixelRows(accessor =>
@@ -603,7 +686,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
             }
         });
         if (!hasTransparentPixels)
+        {
             return false;
+        }
 
         var (min, max) = ComputeBbox(maskLeaf.Vertices);
         var size = max - min;
@@ -614,11 +699,16 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         var minAxis = MathF.Min(sx, MathF.Min(sy, sz));
         var midAxis = sx + sy + sz - maxAxis - minAxis;
         if (maxAxis <= 0f || midAxis <= 0f)
+        {
             return false;
+        }
 
         var tilingMajor = maxAxis / texW;
         var tilingMinor = midAxis / texH;
-        if (tilingMajor < tilingMinor) (tilingMajor, tilingMinor) = (tilingMinor, tilingMajor);
+        if (tilingMajor < tilingMinor)
+        {
+            (tilingMajor, tilingMinor) = (tilingMinor, tilingMajor);
+        }
 
         return tilingMajor > maxTilingFactor;
     }
@@ -659,7 +749,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
     private static (Vector3 Min, Vector3 Max) ComputeBbox(Ps2Vertex[] vertices)
     {
         if (vertices.Length == 0)
+        {
             return (Vector3.Zero, Vector3.Zero);
+        }
 
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);

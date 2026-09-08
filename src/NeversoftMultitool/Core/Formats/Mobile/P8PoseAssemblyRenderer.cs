@@ -25,23 +25,39 @@ public static class P8PoseAssemblyRenderer
             pose.PositionsQ8.Count != 25 ||
             profile.ViewportWidth is < 1 or > 2048 || profile.ViewportHeight is < 1 or > 2048 ||
             profile.ProjectionNumerator is not (64 or 128 or 176 or 240 or 352))
+        {
             throw Invalid("Source inventories or projection exceed the supported profile");
+        }
+
         if (new[] { request.PlayerX, request.PlayerY, request.CameraX, request.CameraY }.Any(value =>
                 Math.Abs((long)value) > 1_000_000))
+        {
             throw Invalid("Player/camera state exceeds one million source world units");
+        }
+
         for (var index = 0; index < pose.PositionsQ8.Count; index++)
+        {
             if (pose.PositionsQ8[index].Joint != index || Math.Abs((long)pose.PositionsQ8[index].X) > 16_777_216 ||
                 Math.Abs((long)pose.PositionsQ8[index].Y) > 16_777_216)
+            {
                 throw Invalid("Evaluated joint coordinates are invalid");
+            }
+        }
+
         if (body.Groups.Any(group => group.Plane == 1 && group.VariantCount != 0))
+        {
             throw Invalid("This source profile has no verified alternate-plane body groups");
+        }
+
         var atlases = new Dictionary<(int Part, int Variant), P8BodyAtlas>();
         foreach (var atlas in body.Atlases)
         {
             token.ThrowIfCancellationRequested();
             if (atlas.Plane != 0 || atlas.Part is < 0 or >= 15 || atlas.Variant is < 0 or >= 64 ||
                 !atlases.TryAdd((atlas.Part, atlas.Variant), atlas))
+            {
                 throw Invalid("Body atlas identity is invalid or duplicated");
+            }
         }
 
         var components = new List<P8PoseComponentSelection>();
@@ -51,7 +67,10 @@ public static class P8PoseAssemblyRenderer
             token.ThrowIfCancellationRequested();
             var component = body.Components[index];
             if (component.Index != index || component.Part is < 0 or >= 15)
+            {
                 throw Invalid("Component identity is invalid");
+            }
+
             var direction = Vector(component.Direction);
             var length = Length(direction);
             var bend = 0;
@@ -60,10 +79,17 @@ public static class P8PoseAssemblyRenderer
             {
                 var vector = Vector(bendPair);
                 bend = Length(vector);
-                if (vector.X * direction.Y - vector.Y * direction.X > 0) bend = -bend;
+                if (vector.X * direction.Y - vector.Y * direction.X > 0)
+                {
+                    bend = -bend;
+                }
             }
 
-            if (component.Extent is { } extentPair) extent = Length(Vector(extentPair));
+            if (component.Extent is { } extentPair)
+            {
+                extent = Length(Vector(extentPair));
+            }
+
             var first = pose.PositionsQ8[component.Direction.First];
             var second = pose.PositionsQ8[component.Direction.Second];
             var worldX = (((first.X + second.X) * 5) >> 8) + request.PlayerX - request.CameraX;
@@ -95,29 +121,50 @@ public static class P8PoseAssemblyRenderer
             {
                 if (selected.CellCount is < 1 or > 32 || selected.RotationCount != selected.CellCount * 4 ||
                     selected.Cells.Count != selected.CellCount || selected.EncodedLength == 0)
+                {
                     throw Invalid("Selected body atlas is absent or has invalid rotations");
+                }
+
                 var orientation = (angle * selected.RotationCount + 2880) / 5760;
-                if (orientation == selected.RotationCount) orientation = 0;
+                if (orientation == selected.RotationCount)
+                {
+                    orientation = 0;
+                }
+
                 var cellIndex = orientation % selected.CellCount;
                 var cell = selected.Cells[cellIndex];
                 var rotations = cell.Orientations.Where(item => item.Index == orientation).ToArray();
                 if (cell.Index != cellIndex || rotations.Length != 1)
+                {
                     throw Invalid("Selected cell orientation is invalid");
+                }
+
                 var rotation = rotations[0];
                 var turn = orientation / selected.CellCount;
                 if (cell.Width is < 1 or > 2048 || cell.Height is < 1 or > 2048 ||
                     cell.Pixels.Length != (long)cell.Width * cell.Height * 4 || turn is < 0 or > 3 ||
                     rotation.Width != (turn % 2 == 0 ? cell.Width : cell.Height) ||
                     rotation.Height != (turn % 2 == 0 ? cell.Height : cell.Width))
+                {
                     throw Invalid("Selected body crop exceeds its pixel bounds");
+                }
+
                 var height = rotation.Height;
                 if (profile.CacheMode == "cached-sheet")
+                {
                     height = Math.Min(selected.Cells.Max(item => Math.Max(item.Width, item.Height)),
                         rotation.LogicalHeight);
+                }
                 else if (profile.CacheMode is not ("runtime-rotations" or "cached-rotations"))
+                {
                     throw Invalid("Unknown native body cache strategy");
+                }
+
                 if (height < rotation.Height || height > 2048)
+                {
                     throw Invalid("Cached body sheet has invalid logical clipping");
+                }
+
                 var x = checked(centerX + rotation.OffsetX);
                 var y = checked(centerY + rotation.OffsetY);
                 selection = selection with
@@ -141,7 +188,10 @@ public static class P8PoseAssemblyRenderer
             ? new P8PoseRenderView(0, 0, profile.ViewportWidth, profile.ViewportHeight)
             : bounds;
         if (view.Width is < 1 or > 2048 || view.Height is < 1 or > 2048 || (long)view.Width * view.Height > 4_194_304)
+        {
             throw Invalid("Pose image exceeds the 2,048-axis/four-megapixel budget");
+        }
+
         long work = 0;
         foreach (var draw in draws)
         {
@@ -149,7 +199,10 @@ public static class P8PoseAssemblyRenderer
             var width = Math.Max(0, Math.Min(draw.X + draw.Width, view.X + view.Width) - Math.Max(draw.X, view.X));
             var height = Math.Max(0, Math.Min(draw.Y + draw.Height, view.Y + view.Height) - Math.Max(draw.Y, view.Y));
             work += (long)width * height;
-            if (work > 67_108_864) throw Invalid("Pose exceeds the raster work budget");
+            if (work > 67_108_864)
+            {
+                throw Invalid("Pose exceeds the raster work budget");
+            }
         }
 
         return new P8PoseRenderPlan(pose, request, bounds, view, components, draws);
@@ -157,13 +210,19 @@ public static class P8PoseAssemblyRenderer
         (int X, int Y) Vector(P8BodyJointPair pair)
         {
             if ((uint)pair.First >= 25 || (uint)pair.Second >= 25)
+            {
                 throw Invalid("Component references a missing joint");
+            }
+
             var a = pose.PositionsQ8[pair.First];
             var b = pose.PositionsQ8[pair.Second];
             var x = (b.X - a.X) >> 8;
             var y = (b.Y - a.Y) >> 8;
             if (Math.Abs((long)x) > 4096 || Math.Abs((long)y) > 4096)
+            {
                 throw Invalid("Body metric exceeds its native arithmetic budget");
+            }
+
             return (x, y);
         }
 
@@ -196,7 +255,11 @@ public static class P8PoseAssemblyRenderer
                     var destination = ((y - view.Y) * view.Width + x - view.X) * 4;
                     if (ty >= (draw.Turn % 2 == 0 ? cell.Height : cell.Width))
                     {
-                        if (draw.ZeroTransparent) continue;
+                        if (draw.ZeroTransparent)
+                        {
+                            continue;
+                        }
+
                         pixels[destination] = (byte)(draw.ZeroColor >> 16);
                         pixels[destination + 1] = (byte)(draw.ZeroColor >> 8);
                         pixels[destination + 2] = (byte)draw.ZeroColor;
@@ -211,8 +274,15 @@ public static class P8PoseAssemblyRenderer
                     };
                     var source = (sy * cell.Width + sx) * 4;
                     var alpha = cell.Pixels[source + 3];
-                    if (alpha is not (0 or 255)) throw Invalid("Body pixels have unverified partial transparency");
-                    if (alpha != 0) cell.Pixels.AsSpan(source, 4).CopyTo(pixels.AsSpan(destination, 4));
+                    if (alpha is not (0 or 255))
+                    {
+                        throw Invalid("Body pixels have unverified partial transparency");
+                    }
+
+                    if (alpha != 0)
+                    {
+                        cell.Pixels.AsSpan(source, 4).CopyTo(pixels.AsSpan(destination, 4));
+                    }
                 }
             }
         }

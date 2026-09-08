@@ -52,9 +52,17 @@ public sealed class GbcThps1LevelCatalog
     public static GbcThps1LevelCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != 1048576) throw new InvalidDataException("Unsupported THPS1 GBC cartridge extent");
+        if (rom.Length != 1048576)
+        {
+            throw new InvalidDataException("Unsupported THPS1 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS1 GBC cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS1 GBC cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         Require(snapshot, 0x200a, "fa46c4fe0428123cea46c4");
         Require(snapshot, 0x10770, "cb37cb27b1");
@@ -67,12 +75,18 @@ public sealed class GbcThps1LevelCatalog
             token.ThrowIfCancellationRequested();
             var mapIndex = snapshot[0x220c + index];
             if (mapIndex != index + 1)
+            {
                 throw new InvalidDataException("THPS1 level selector no longer identifies its scrolling map");
+            }
+
             var descriptor = Range(snapshot, 7, 0x4522 + mapIndex * 8, 8);
             var raw = snapshot.AsSpan(descriptor.RomOffset, 8);
             int height = raw[0], width = raw[1];
             if (width is < 1 or > 32 || height is < 1 or > 64 || width * height * 1024 > 262144)
+            {
                 throw new InvalidDataException("THPS1 scrolling grid exceeds its authored rendering bound");
+            }
+
             var gridSource = Range(snapshot, raw[4], U16(raw, 2), width * height);
             var grid = snapshot.AsSpan(gridSource.RomOffset, gridSource.Bytes);
             var chunkIds = grid.ToArray().Distinct().Order().ToArray();
@@ -89,7 +103,10 @@ public sealed class GbcThps1LevelCatalog
                 var data = Range(snapshot, pointerBytes[2], U16(pointerBytes, 0), 512);
                 var bytes = snapshot.AsSpan(data.RomOffset, 512).ToArray();
                 for (var cell = 0; cell < 256; cell++)
+                {
                     maximumMetatile = Math.Max(maximumMetatile, bytes[cell] | (bytes[cell + 256] << 8));
+                }
+
                 chunkData.Add(chunkId, bytes);
                 chunks.Add(new Chunk(chunkId, pointer, Convert.ToHexStringLower(pointerBytes), data));
             }
@@ -125,8 +142,11 @@ public sealed class GbcThps1LevelCatalog
             var transfers = transferIds.Select(value => ReadTransfer(snapshot, value)).ToArray();
             var owners = Enumerable.Repeat(-1, 16384).ToArray();
             foreach (var transfer in transfers)
+            {
                 owners.AsSpan(transfer.VramBank * 8192 + transfer.VramAddress - 0x8000, transfer.Data.Bytes)
                     .Fill(transfer.Index);
+            }
+
             var referenced = new SortedSet<int>();
             for (var cell = 0; cell < tiles[index].Length; cell++)
             {
@@ -134,14 +154,20 @@ public sealed class GbcThps1LevelCatalog
                               unchecked((sbyte)tiles[index][cell]) * 16;
                 var owner = owners[address];
                 if (owner < 0 || owners.AsSpan(address, 16).ContainsAnyExcept(owner))
+                {
                     throw new InvalidDataException("THPS1 level tile has no complete source-selected upload owner");
+                }
+
                 referenced.Add(owner);
             }
 
             var paletteId = snapshot[0x2211 + index * 2];
             var paletteFlag = snapshot[0x2212 + index * 2];
             if (paletteId >= GbcThps1ScreenCatalog.PaletteCount || (paletteFlag & 0x80) != 0)
+            {
                 throw new InvalidDataException("THPS1 level requires an unverified palette path");
+            }
+
             var palettePointer = Range(snapshot, 4, 0x47b5 + paletteId * 2, 2);
             var rawPalette = Range(snapshot, 4, U16(snapshot, palettePointer.RomOffset), 64);
             palettes[index] = new byte[64];
@@ -156,7 +182,10 @@ public sealed class GbcThps1LevelCatalog
             var scriptPointer = Range(snapshot, 0, 0x2234 + index * 2, 2);
             var script = Range(snapshot, 0, U16(snapshot, scriptPointer.RomOffset), 28);
             if (script.Address != 0x223e + index * 28)
+            {
                 throw new InvalidDataException("THPS1 setup script extent differs");
+            }
+
             Require(snapshot, script.RomOffset, "24be2124d721");
             Require(snapshot, script.RomEndExclusive - 4, "24ca2200");
             var evidence = new[]
@@ -189,8 +218,11 @@ public sealed class GbcThps1LevelCatalog
         var level = GetLevel(index);
         var vram = new byte[16384];
         foreach (var transfer in level.Transfers)
+        {
             _rom.AsSpan(transfer.Data.RomOffset, transfer.Data.Bytes)
                 .CopyTo(vram.AsSpan(transfer.VramBank * 8192 + transfer.VramAddress - 0x8000));
+        }
+
         return GbcGraphics.RenderTilemap(vram, _tiles[index], _attributes[index], _palettes[index],
             level.WidthTiles, level.HeightTiles, false);
     }
@@ -265,13 +297,19 @@ public sealed class GbcThps1LevelCatalog
     private static Transfer ReadTransfer(byte[] rom, int index)
     {
         if ((uint)index >= GbcThps1ScreenCatalog.TransferCount)
+        {
             throw new InvalidDataException("THPS1 transfer index exceeds its source table");
+        }
+
         var descriptor = Range(rom, 7, 0x401c + index * 6, 6);
         var bytes = rom.AsSpan(descriptor.RomOffset, 6);
         var size = bytes[0] * 16;
         var destination = U16(bytes, 4);
         if (size == 0 || destination < 0x8000 || destination > 0x9800 - size || destination % 16 != 0)
+        {
             throw new InvalidDataException("THPS1 upload crosses the native tile-data range");
+        }
+
         return new Transfer(index, descriptor, Convert.ToHexStringLower(bytes),
             Range(rom, (byte)(bytes[1] & 127), U16(bytes, 2), size), bytes[1] >> 7, destination);
     }
@@ -281,7 +319,10 @@ public sealed class GbcThps1LevelCatalog
         var start = bank == 0 ? 0 : 0x4000;
         var end = bank == 0 ? 0x4000 : 0x8000;
         if (bank >= 64 || bytes <= 0 || address < start || address > end - bytes)
+        {
             throw new InvalidDataException("THPS1 source range crosses its cartridge bank");
+        }
+
         var offset = bank * 16384 + address - start;
         return new Source(bank, (ushort)address, offset, bytes, Hash(rom.AsSpan(offset, bytes)));
     }
@@ -296,7 +337,9 @@ public sealed class GbcThps1LevelCatalog
     {
         var expected = Convert.FromHexString(hex);
         if (!rom.AsSpan(offset, expected.Length).SequenceEqual(expected))
+        {
             throw new InvalidDataException("THPS1 source selector evidence differs");
+        }
     }
 
     private static ushort U16(ReadOnlySpan<byte> data, int offset)

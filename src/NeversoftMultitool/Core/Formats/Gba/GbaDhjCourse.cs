@@ -49,7 +49,9 @@ public static class GbaDhjCourse
     public static IReadOnlyList<CourseInfo> FindCourses(ReadOnlySpan<byte> rom)
     {
         if (!IsDownhillJam(rom))
+        {
             return [];
+        }
 
         var result = new List<CourseInfo>();
         for (var header = 0; header <= rom.Length - HeaderSize; header += 4)
@@ -68,7 +70,9 @@ public static class GbaDhjCourse
             try
             {
                 if (TryReadCourse(rom, header, result.Count) is { } course)
+                {
                     result.Add(course);
+                }
             }
             catch (Exception ex) when (ex is ArgumentException
                                            or ArithmeticException
@@ -261,7 +265,9 @@ public static class GbaDhjCourse
         int pageIndex)
     {
         if (pageIndex < 0 || pageIndex >= course.TexturePageCount)
+        {
             throw new ArgumentOutOfRangeException(nameof(pageIndex));
+        }
 
         var source = ValidateRangeAndGetOffset(
             rom,
@@ -272,12 +278,17 @@ public static class GbaDhjCourse
         var step = pageIndex == 0 ? 2 : 1;
         var rgba = new byte[dimension * dimension * 4];
         for (var y = 0; y < dimension; y++)
-        for (var x = 0; x < dimension; x++)
+        {
+            for (var x = 0; x < dimension; x++)
         {
             var paletteIndex = rom[source + y * step * TexturePageDimension + x * step];
             if (paletteIndex >= PaletteColourCount)
-                throw new InvalidDataException("Downhill Jam texture references an absent palette colour");
-            palette.AsSpan(paletteIndex * 4, 4).CopyTo(rgba.AsSpan((y * dimension + x) * 4, 4));
+                {
+                    throw new InvalidDataException("Downhill Jam texture references an absent palette colour");
+                }
+
+                palette.AsSpan(paletteIndex * 4, 4).CopyTo(rgba.AsSpan((y * dimension + x) * 4, 4));
+        }
         }
 
         return new TexturePage(pageIndex, dimension, dimension, rgba);
@@ -319,13 +330,21 @@ public static class GbaDhjCourse
 
         var chunkRecordCount = (int)((vertexRelative - HeaderSize) / ChunkRecordSize);
         if (chunkRecordCount is < 33 or > 4096)
+        {
             return null;
+        }
 
         if (centre > rom.Length - 4)
+        {
             return null;
+        }
+
         var centreCountValue = ReadU32(rom, centre);
         if (centreCountValue > int.MaxValue || chunkRecordCount != (int)centreCountValue + 1)
+        {
             return null;
+        }
+
         var chunkCount = (int)centreCountValue;
 
         var vertexBytes = faceRelative - vertexRelative;
@@ -333,24 +352,35 @@ public static class GbaDhjCourse
         var vertexPadding = vertexBytes % VertexRecordSize;
         var facePadding = faceBytes % FaceRecordSize;
         if (vertexPadding > 2 || facePadding > 2)
+        {
             return null;
+        }
+
         var vertexCount = (int)(vertexBytes / VertexRecordSize);
         var faceCount = (int)(faceBytes / FaceRecordSize);
         if (vertexCount is < 3 or > ushort.MaxValue || faceCount is < 1 or > 200_000)
+        {
             return null;
+        }
 
         var centrePointCount = chunkCount + 1;
         var centreEnd = centre + 4L + centrePointCount * 12L;
         if (centreEnd > collision)
+        {
             return null;
+        }
 
         var objectCount = (int)objectCountValue;
         if ((long)objects + objectCount * ObjectRecordSize != left)
+        {
             return null;
+        }
 
         var leftCount = ReadU16(rom, left);
         if (leftCount < 2 || left + 2L + leftCount * 6L != right)
+        {
             return null;
+        }
 
         var rightCountValue = ReadU16(rom, right);
         int rightCount;
@@ -382,14 +412,18 @@ public static class GbaDhjCourse
         }
 
         if (!TryFindTexture(rom, header, highestTexturePage, out var texture, out var pages))
+        {
             return null;
+        }
 
         var provisional = new CourseInfo(
             index, header, end, texture, pages, chunkCount,
             vertex, vertexCount, face, faceCount, centre, centrePointCount,
             collision, objects, objectCount, left, leftCount, right, rightCount);
         if (!ValidateCollisionPool(rom, provisional))
+        {
             return null;
+        }
 
         return provisional;
     }
@@ -414,12 +448,20 @@ public static class GbaDhjCourse
             // 0x7FFF/0 is the empty look-ahead record used on several courses.
             var emptyVertices = vertexStart == 0x7FFF && vertexEnd == 0;
             if (!emptyVertices && (vertexStart > vertexEnd || vertexEnd >= vertexCount))
+            {
                 return false;
+            }
+
             if (faceStart > faceEnd || faceEnd > faceCount)
+            {
                 return false;
+            }
 
             if (!emptyVertices)
+            {
                 highestVertex = Math.Max(highestVertex, vertexEnd);
+            }
+
             highestFace = Math.Max(highestFace, faceEnd);
         }
 
@@ -443,14 +485,19 @@ public static class GbaDhjCourse
             {
                 var vertex = ReadU16(rom, at + corner * 2);
                 if (vertex >= vertexCount)
+                {
                     return false;
+                }
+
                 highestVertex = Math.Max(highestVertex, vertex);
             }
 
             var material = ReadU16(rom, at + 12);
             var page = material & 0x3F;
             if (page != 0x3F)
+            {
                 highestTexturePage = Math.Max(highestTexturePage, page);
+            }
         }
 
         return true;
@@ -486,17 +533,24 @@ public static class GbaDhjCourse
             var pixelEnd = courseHeader;
             var valid = true;
             for (var at = pixelStart; at < pixelEnd; at++)
+            {
                 if (rom[at] >= PaletteColourCount)
                 {
                     valid = false;
                     break;
                 }
+            }
 
             if (!valid)
+            {
                 continue;
+            }
 
             if (pages != 0)
+            {
                 return false; // a valid course must have one unambiguous companion
+            }
+
             texture = candidate;
             pages = candidatePages;
         }
@@ -517,21 +571,32 @@ public static class GbaDhjCourse
         }
 
         if (references.Length == 0 || references[0] != 0)
+        {
             return false;
+        }
 
         var expected = course.CollisionPoolOffset;
         foreach (var relative in references)
         {
             var atLong = course.CollisionPoolOffset + relative * 2L;
             if (atLong != expected || atLong < course.CollisionPoolOffset || atLong > course.ObjectDataOffset - 2)
+            {
                 return false;
+            }
+
             var at = (int)atLong;
             var count = ReadU16(rom, at);
             if (count < 2)
+            {
                 return false;
+            }
+
             var end = at + 2L + count * CollisionPointRecordSize;
             if (end > course.ObjectDataOffset)
+            {
                 return false;
+            }
+
             expected = (int)end;
         }
 
@@ -556,7 +621,10 @@ public static class GbaDhjCourse
             {
                 var packed = ReadU32(rom, record + field);
                 if (packed == MissingCollisionReference)
+                {
                     continue;
+                }
+
                 references.Add((int)(packed & 0x00FF_FFFF));
             }
         }
@@ -567,7 +635,10 @@ public static class GbaDhjCourse
     private static EdgePoint[] ReadEdge(ReadOnlySpan<byte> rom, int offset, int count)
     {
         if (count == 0)
+        {
             return [];
+        }
+
         var start = ValidateRangeAndGetOffset(rom, (long)offset + 2, (long)count * 6);
         var result = new EdgePoint[count];
         for (var i = 0; i < count; i++)
@@ -597,7 +668,10 @@ public static class GbaDhjCourse
     private static int ValidateRangeAndGetOffset(ReadOnlySpan<byte> rom, long offset, long length)
     {
         if (offset < 0 || length < 0 || offset > rom.Length || length > rom.Length - offset)
+        {
             throw new InvalidDataException("Downhill Jam course points outside the ROM");
+        }
+
         return (int)offset;
     }
 

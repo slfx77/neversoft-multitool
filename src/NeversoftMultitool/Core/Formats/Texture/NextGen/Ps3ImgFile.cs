@@ -38,11 +38,15 @@ public static class Ps3ImgFile
         {
             var descriptor = File.ReadAllBytes(descriptorPath);
             if (!TryInspect(descriptor, out var info, out var error))
+            {
                 return Ps2TexResult.Fail(error);
+            }
 
             var resolution = Ps3ImgPayloadLocator.Resolve(descriptorPath, info.PayloadSize);
             if (!resolution.Found)
+            {
                 return Ps2TexResult.Fail(resolution.Message);
+            }
 
             return Decode(info, resolution.Bytes!);
         }
@@ -64,7 +68,9 @@ public static class Ps3ImgFile
         ArgumentNullException.ThrowIfNull(descriptor);
 
         if (!TryInspect(descriptor, out var info, out var error))
+        {
             return Ps2TexResult.Fail(error);
+        }
 
         var resolution = Ps3ImgPayloadLocator.Resolve(source, info.PayloadSize);
         return resolution.Found
@@ -78,9 +84,14 @@ public static class Ps3ImgFile
         ArgumentNullException.ThrowIfNull(descriptor);
 
         if (!TryInspect(descriptor, out var info, out var error))
+        {
             return Ps2TexResult.Fail(error);
+        }
+
         if (payload == null)
+        {
             return Ps2TexResult.Fail("PS3 IMG pixel payload (.imv.ps3) was not found");
+        }
 
         return Decode(info, payload);
     }
@@ -261,7 +272,9 @@ public static class Ps3ImgFile
         foreach (var value in data)
         {
             if (value != 0)
+            {
                 return false;
+            }
         }
 
         return true;

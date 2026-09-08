@@ -23,16 +23,22 @@ public static class Ps2GeomFile
     public static Ps2GeomScene Parse(byte[] data)
     {
         if (data.Length < 20)
+        {
             throw new InvalidDataException($"File too small: {data.Length} bytes");
+        }
 
         var dataSectionOffset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(0));
         if (dataSectionOffset < 0 || dataSectionOffset > data.Length - sizeof(int))
+        {
             throw new InvalidDataException($"Invalid data section offset: 0x{dataSectionOffset:X}");
+        }
 
         var baseOffset = dataSectionOffset;
         var rootNodeOffset = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(baseOffset));
         if (rootNodeOffset < 0 || (long)baseOffset + rootNodeOffset + 80 > data.Length)
+        {
             throw new InvalidDataException($"Invalid root node offset: 0x{rootNodeOffset:X}");
+        }
 
         var leaves = new List<Ps2GeomLeaf>();
         Ps2ObjectMdlParser.WalkNodeTree(data, baseOffset, rootNodeOffset, leaves);
@@ -42,14 +48,24 @@ public static class Ps2GeomFile
     public static bool IsPakMdl(byte[] data)
     {
         if (data.Length < 256)
+        {
             return false;
+        }
 
         if (ThawPs2SkinFile.IsThawPs2Skin(data, data.Length))
+        {
             return false;
+        }
+
         if (Ps2SceneFile.IsPs2Scene(data))
+        {
             return false;
+        }
+
         if (ThawPs2SkinFile.IsPakSkin(data))
+        {
             return false;
+        }
 
         return Ps2GeomMdlBatchScanner.FindMdlVifStart(data) >= 0;
     }
@@ -61,7 +77,9 @@ public static class Ps2GeomFile
     {
         var vifStart = Ps2GeomMdlBatchScanner.FindMdlVifStart(data);
         if (vifStart < 0)
+        {
             return new Ps2GeomScene { Leaves = [] };
+        }
 
         var preamble = Ps2MdlPreamble.TryParse(data, vifStart);
         var bones = preamble is { Bones: { Count: > 0 } } ? preamble.Bones : null;
@@ -70,7 +88,9 @@ public static class Ps2GeomFile
         // leaves among them drive the authoritative sub-chunk list (see ParseLevelMdlFromLeaves
         // for the field-by-field derivation). Object MDLs take the scanner path below.
         if (Ps2LevelMdlParser.IsLevelMdl(preamble))
+        {
             return Ps2LevelMdlParser.ParseLevelMdlFromLeaves(data, preamble!, diagnosticsName, rejectionLogger);
+        }
 
         return Ps2ObjectMdlParser.ParseObjectMdl(data, preamble, bones, vifStart, diagnosticsName, rejectionLogger);
     }
@@ -113,7 +133,9 @@ public static class Ps2GeomFile
     private static (Vector3 Min, Vector3 Max) ComputeBbox(IReadOnlyList<Ps2Vertex> vertices)
     {
         if (vertices.Count == 0)
+        {
             return (Vector3.Zero, Vector3.Zero);
+        }
 
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
@@ -138,7 +160,10 @@ public static class Ps2GeomFile
     private static bool IsLocalSpaceBatch(int vertexCount, Vector3 min, Vector3 max)
     {
         if (vertexCount < 3)
+        {
             return false;
+        }
+
         var size = max - min;
         var center = (min + max) * 0.5f;
         var maxDim = Math.Max(size.X, Math.Max(size.Y, size.Z));
@@ -159,12 +184,18 @@ public static class Ps2GeomFile
     private static bool IsLodPlaneBatch(int vertexCount, Vector3 min, Vector3 max)
     {
         if (vertexCount < 3 || vertexCount > 16)
+        {
             return false;
+        }
+
         var size = max - min;
         var minDim = Math.Min(size.X, Math.Min(size.Y, size.Z));
         var maxDim = Math.Max(size.X, Math.Max(size.Y, size.Z));
         if (maxDim < 20f)
+        {
             return false;
+        }
+
         var ratio = minDim / maxDim;
         const float LodAspectThreshold = 0.2f;
         return ratio < LodAspectThreshold;
@@ -183,11 +214,16 @@ public static class Ps2GeomFile
     internal static bool IsBatchCoherent(Ps2Vertex[] vertices, LeafPlacement placement)
     {
         if (vertices.Length == 0)
+        {
             return true;
+        }
 
         var sum = Vector3.Zero;
         foreach (var vertex in vertices)
+        {
             sum += vertex.Position;
+        }
+
         var centroid = sum / vertices.Length;
 
         // Matched leaves use the leaf's own Size; inherited (fill-forward) placements
@@ -202,10 +238,14 @@ public static class Ps2GeomFile
     internal static bool ShouldSkipWorldZoneBatch(Ps2Vertex[] vertices)
     {
         if (vertices.Length > 8)
+        {
             return false;
+        }
 
         if (vertices.Any(vertex => vertex.HasNormal))
+        {
             return false;
+        }
 
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
@@ -218,7 +258,9 @@ public static class Ps2GeomFile
         var size = max - min;
         var maxDimension = Math.Max(size.X, Math.Max(size.Y, size.Z));
         if (maxDimension <= 20_000f)
+        {
             return false;
+        }
 
         var center = (min + max) * 0.5f;
         return Math.Abs(center.X) <= 10f

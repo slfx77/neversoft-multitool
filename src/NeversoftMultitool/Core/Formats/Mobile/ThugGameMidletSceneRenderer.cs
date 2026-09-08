@@ -16,7 +16,10 @@ public static class ThugGameMidletSceneRenderer
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(sprites);
         if (levelIndex is < 0 or > 6 || canvasWidth is < 16 or > 1024 || canvasHeight is <= 80 or > 1024)
+        {
             throw new InvalidDataException("GameMIDlet preview requires level 0–6, width 16–1024 and height 81–1024.");
+        }
+
         return new ViewState(scene, sprites, levelIndex, canvasWidth, canvasHeight).Render();
     }
 
@@ -48,8 +51,11 @@ public static class ThugGameMidletSceneRenderer
             var frame = sprites.TraceAnimation(_animation).Steps[0].SpriteIndex;
             _sprite = sprites.Sprites[frame];
             if (_sprite.ImageIndex != Definition(_player).ImageIndex + (frame >> 4))
+            {
                 throw new InvalidDataException(
                     "GameMIDlet player image bank disagrees with the authored sprite binding.");
+            }
+
             _cameraX = Math.Max(0, (int)Short(_player.X - width / 2));
             _verticalShift = Math.Max(0, _player.Elevation + _player.Depth - (height - 80) / 2);
             _bucket = SelectInitialBucket();
@@ -71,12 +77,24 @@ public static class ThugGameMidletSceneRenderer
             foreach (var index in order)
             {
                 var instance = _scene.Instances[index];
-                if ((instance.StateBits & 1024) != 0) continue; // Generated shadow template.
-                if (!_playerDrawn && InsertPlayerBefore(instance)) DrawObject(_player, "player");
+                if ((instance.StateBits & 1024) != 0)
+                {
+                    continue; // Generated shadow template.
+                }
+
+                if (!_playerDrawn && InsertPlayerBefore(instance))
+                {
+                    DrawObject(_player, "player");
+                }
+
                 DrawObject(instance, "object");
             }
 
-            if (!_playerDrawn) DrawObject(_player, "player");
+            if (!_playerDrawn)
+            {
+                DrawObject(_player, "player");
+            }
+
             AdvanceLayers(_scene.Layers.Count - 1);
             return new ThugGameMidletSceneView(_level, _width, _height, _cameraX, _verticalShift,
                 _player.Index, _bucket, _animation, _sprite.Index, order, _hidden, _draws, _pixels);
@@ -90,19 +108,36 @@ public static class ThugGameMidletSceneRenderer
         private int SelectInitialBucket()
         {
             if (_scene.Instances.Count == 0 || _scene.Layers.Count == 0)
+            {
                 throw new InvalidDataException("GameMIDlet preview requires placed objects and background layers.");
+            }
             // h.p() 4880–5051, starting from loader b6=0. The native initial
             // forward traversal skips spawn/shadow/special-car definitions.
             var selected = 0;
             var first = _scene.Instances[0];
-            if (first.X + first.Depth - _player.Depth >= _cameraX) return selected;
+            if (first.X + first.Depth - _player.Depth >= _cameraX)
+            {
+                return selected;
+            }
+
             for (var index = 1; index < _scene.Instances.Count; index++)
             {
                 var item = _scene.Instances[index];
-                if ((Definition(item).Flags & (0x402000 | 1)) != 0) continue;
+                if ((Definition(item).Flags & (0x402000 | 1)) != 0)
+                {
+                    continue;
+                }
+
                 var projected = item.X + item.Depth - _player.Depth;
-                if (projected < _cameraX + _width) selected = index;
-                if (projected >= _cameraX) break;
+                if (projected < _cameraX + _width)
+                {
+                    selected = index;
+                }
+
+                if (projected >= _cameraX)
+                {
+                    break;
+                }
             }
 
             return selected;
@@ -110,7 +145,10 @@ public static class ThugGameMidletSceneRenderer
 
         private void AdvanceLayers(int layer)
         {
-            while (_currentLayer < layer) DrawBackground(++_currentLayer);
+            while (_currentLayer < layer)
+            {
+                DrawBackground(++_currentLayer);
+            }
         }
 
         private void DrawBackground(int layer)
@@ -125,32 +163,53 @@ public static class ThugGameMidletSceneRenderer
             while (segments[selected].NativeEndX + segments[selected].Depth < camera)
             {
                 if (++selected >= segments.Count)
+                {
                     throw new InvalidDataException("GameMIDlet background does not cover the authored preview camera.");
+                }
             }
 
             while (selected > 0 && segments[selected - 1].Layer == layer &&
-                   segments[selected - 1].NativeEndX + segments[selected - 1].Depth >= camera) selected--;
+                   segments[selected - 1].NativeEndX + segments[selected - 1].Depth >= camera)
+            {
+                selected--;
+            }
+
             var first = true;
             var x = 0;
             for (var index = selected; index < segments.Count; index++)
             {
                 var segment = segments[index];
-                if (segment.Layer != layer) break;
+                if (segment.Layer != layer)
+                {
+                    break;
+                }
+
                 var definition = segment.IsGap ? null : _scene.BackgroundDefinitions[segment.DefinitionIndex];
                 var stride = definition?.TileWidth ?? 1;
                 if (stride <= 0)
+                {
                     throw new InvalidDataException(
                         "GameMIDlet background repeat stride must be positive for rendering.");
+                }
+
                 var count = (int)segment.RepeatOrGapLength;
                 if (first)
                 {
                     var remaining = checked(segment.NativeEndX + segment.Depth - camera);
-                    if (definition != null) count = remaining / stride + 1;
+                    if (definition != null)
+                    {
+                        count = remaining / stride + 1;
+                    }
+
                     x = checked(remaining - count * stride);
                     first = false;
                 }
 
-                if (x >= _width) break;
+                if (x >= _width)
+                {
+                    break;
+                }
+
                 if (definition != null)
                 {
                     var y = (definition.Flags & 1) != 0
@@ -179,10 +238,17 @@ public static class ThugGameMidletSceneRenderer
             // h.g() draws the two flagged subway cars separately from b8.
             foreach (var item in _scene.Instances)
             {
-                if ((Definition(item).Flags & 0x400000) == 0 || item.Layer != layer) continue;
+                if ((Definition(item).Flags & 0x400000) == 0 || item.Layer != layer)
+                {
+                    continue;
+                }
+
                 if (!_playerDrawn && _player.Depth >= item.Depth + item.ExtentDepth &&
                     _player.Elevation <= item.Elevation + item.ExtentY)
+                {
                     DrawIsolated(_player, _player.Layer, "player");
+                }
+
                 DrawIsolated(item, layer, "car");
             }
         }
@@ -201,14 +267,20 @@ public static class ThugGameMidletSceneRenderer
         {
             Tick();
             if (++_recursion > 32)
+            {
                 throw new InvalidDataException("GameMIDlet generated-object recursion exceeds the preview bound.");
+            }
+
             try
             {
                 var definition = Definition(item);
                 var flags = definition.Flags;
                 if ((flags & 1) != 0)
                 {
-                    if (item.Index != _player.Index || _playerDrawn) return;
+                    if (item.Index != _player.Index || _playerDrawn)
+                    {
+                        return;
+                    }
                 }
                 else if ((flags & 0x7c000) != 0)
                 {
@@ -230,7 +302,11 @@ public static class ThugGameMidletSceneRenderer
                 {
                     // Initial goal-state bytes are zero, so the state&256
                     // alternate is hidden; state&128 remains visible.
-                    if (!_hidden.Contains(item.Index)) _hidden.Add(item.Index);
+                    if (!_hidden.Contains(item.Index))
+                    {
+                        _hidden.Add(item.Index);
+                    }
+
                     return;
                 }
 
@@ -262,7 +338,10 @@ public static class ThugGameMidletSceneRenderer
                     sourceY = definition.SourceY;
                     image = definition.ImageIndex;
                     if ((flags & 0x200000) != 0)
+                    {
                         sourceX = item.X + item.Depth < _player.X + _player.Depth ? definition.ClipWidth : 0;
+                    }
+
                     if (item.ExtentX > definition.ExtentX)
                     {
                         dx = Positive(definition.ExtentX);
@@ -288,8 +367,11 @@ public static class ThugGameMidletSceneRenderer
                     var top = Math.Max(y, 40);
                     var clipHeight = Math.Min(_bottom, y + height) - top;
                     if (clipHeight > 0)
+                    {
                         Blit(image, Short(x - sourceX), Short(y - sourceY), x, top, width, clipHeight, kind,
                             item.Index);
+                    }
+
                     x = Short(x + dx);
                     y = Short(y - dy);
                 }
@@ -303,7 +385,11 @@ public static class ThugGameMidletSceneRenderer
         private bool InsertPlayerBefore(ThugGameMidletObjectInstance item)
         {
             var definition = Definition(item);
-            if ((definition.Flags & 2048) != 0) return false;
+            if ((definition.Flags & 2048) != 0)
+            {
+                return false;
+            }
+
             var half = _sprite.Width / 2;
             var left = _player.X - half;
             var right = _player.X + half;
@@ -318,7 +404,10 @@ public static class ThugGameMidletSceneRenderer
                 top + depth + _sprite.Height < item.Elevation + item.Depth ||
                 top + depth > item.Elevation + item.Depth + Math.Max(item.ExtentY, definition.ClipHeight) +
                 item.ExtentDepth)
+            {
                 return false;
+            }
+
             var mask = (left <= objectRight && right >= item.X ? 1 : 0) |
                        (top <= objectEnd && end >= item.Elevation ? 2 : 0) |
                        (depth <= objectDepthEnd && depth >= item.Depth ? 4 : 0);
@@ -340,35 +429,59 @@ public static class ThugGameMidletSceneRenderer
         {
             var image = _scene.ResourceFile.Resources[imageIndex];
             if (image.Pixels == null)
+            {
                 throw new InvalidDataException("GameMIDlet preview references a descriptor without an image payload.");
-            if (clipWidth == 0) clipWidth = _width; // Native b.b(IIII) sentinel.
-            if (clipHeight == 0) clipHeight = _height;
+            }
+
+            if (clipWidth == 0)
+            {
+                clipWidth = _width; // Native b.b(IIII) sentinel.
+            }
+
+            if (clipHeight == 0)
+            {
+                clipHeight = _height;
+            }
+
             var left = Math.Max(Math.Max(clipX, 0), imageX);
             var top = Math.Max(Math.Max(clipY, 40), imageY);
             var right = Math.Min(Math.Min(clipX + clipWidth, _width), imageX + image.Width);
             var end = Math.Min(Math.Min(clipY + clipHeight, _bottom), imageY + image.Height);
-            if (right <= left || end <= top) return;
+            if (right <= left || end <= top)
+            {
+                return;
+            }
+
             _compositedPixels += (long)(right - left) * (end - top);
             if (_compositedPixels > 16 * 1024 * 1024)
+            {
                 throw new InvalidDataException("GameMIDlet preview exceeds sixteen megapixels of compositing work.");
+            }
+
             _draws.Add(new ThugGameMidletViewDraw(_draws.Count, kind, sourceIndex, imageIndex,
                 imageX, imageY, clipX, clipY, clipWidth, clipHeight));
             for (var y = top; y < end; y++)
-            for (var x = left; x < right; x++)
+            {
+                for (var x = left; x < right; x++)
             {
                 var source = ((y - imageY) * image.Width + x - imageX) * 4;
                 var target = ((y - 40) * _width + x) * 4;
                 var alpha = image.Pixels[source + 3];
                 for (var channel = 0; channel < 3; channel++)
-                    _pixels[target + channel] = (byte)((image.Pixels[source + channel] * alpha +
+                    {
+                        _pixels[target + channel] = (byte)((image.Pixels[source + channel] * alpha +
                                                         _pixels[target + channel] * (255 - alpha) + 127) / 255);
+                    }
+                }
             }
         }
 
         private void Tick()
         {
             if (++_operations > 100_000)
+            {
                 throw new InvalidDataException("GameMIDlet preview exceeds 100,000 drawing operations.");
+            }
         }
 
         private static short Short(int value)

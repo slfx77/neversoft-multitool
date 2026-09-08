@@ -33,7 +33,10 @@ public static class SdatArchive
         {
             using var stream = File.OpenRead(path);
             if (stream.Length is < MinSize or > int.MaxValue)
+            {
                 return false;
+            }
+
             var header = new byte[HeaderSize];
             stream.ReadExactly(header);
             return IsSdatHeader(header, stream.Length);
@@ -56,11 +59,20 @@ public static class SdatArchive
     private static bool IsSdatHeader(ReadOnlySpan<byte> header, long fileLength)
     {
         if (!header[..4].SequenceEqual("SDAT"u8))
+        {
             return false;
+        }
+
         if (BinaryPrimitives.ReadUInt16LittleEndian(header[4..]) != 0xFEFF)
+        {
             return false;
+        }
+
         if (BinaryPrimitives.ReadUInt32LittleEndian(header[8..]) != fileLength)
+        {
             return false;
+        }
+
         var headerSize = BinaryPrimitives.ReadUInt16LittleEndian(header[12..]);
         var blocks = BinaryPrimitives.ReadUInt16LittleEndian(header[14..]);
         return headerSize >= HeaderSize && blocks is > 0 and <= 8
@@ -81,17 +93,22 @@ public static class SdatArchive
     public static List<ArchiveEntry> BuildFileList(byte[] data)
     {
         if (!IsSdat(data))
+        {
             throw new InvalidDataException("Not a Nitro SDAT sound archive.");
+        }
 
         var blocks = ReadBlocks(data);
         if (!blocks.TryGetValue("FAT ", out var fat))
+        {
             throw new InvalidDataException("SDAT has no FAT block.");
+        }
 
         var count = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(fat + 8));
         if (count > (data.Length - fat) / 16)
+        {
             throw new InvalidDataException($"SDAT FAT declares {count} members, which cannot fit.");
+        }
 
-        var names = ReadNames(data, blocks);
         var owners = ReadOwners(data, blocks, (int)count);
 
         var entries = new List<ArchiveEntry>((int)count);
@@ -101,7 +118,9 @@ public static class SdatArchive
             var offset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(record));
             var size = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(record + 4));
             if (offset > (uint)data.Length || size > data.Length - offset)
+            {
                 throw new InvalidDataException($"SDAT member {i} runs outside the archive.");
+            }
 
             var found = owners.TryGetValue(i, out var owned);
             var kind = found ? owned.Kind : "file";
@@ -121,14 +140,41 @@ public static class SdatArchive
     private static string ExtensionFor(byte[] data, uint offset, uint size)
     {
         if (size < 4)
+        {
             return ".bin";
+        }
+
         var magic = data.AsSpan((int)offset, 4);
-        if (magic.SequenceEqual("STRM"u8)) return ".strm";
-        if (magic.SequenceEqual("SWAV"u8)) return ".swav";
-        if (magic.SequenceEqual("SWAR"u8)) return ".swar";
-        if (magic.SequenceEqual("SBNK"u8)) return ".sbnk";
-        if (magic.SequenceEqual("SSEQ"u8)) return ".sseq";
-        if (magic.SequenceEqual("SSAR"u8)) return ".ssar";
+        if (magic.SequenceEqual("STRM"u8))
+        {
+            return ".strm";
+        }
+
+        if (magic.SequenceEqual("SWAV"u8))
+        {
+            return ".swav";
+        }
+
+        if (magic.SequenceEqual("SWAR"u8))
+        {
+            return ".swar";
+        }
+
+        if (magic.SequenceEqual("SBNK"u8))
+        {
+            return ".sbnk";
+        }
+
+        if (magic.SequenceEqual("SSEQ"u8))
+        {
+            return ".sseq";
+        }
+
+        if (magic.SequenceEqual("SSAR"u8))
+        {
+            return ".ssar";
+        }
+
         return ".bin";
     }
 
@@ -141,7 +187,10 @@ public static class SdatArchive
         {
             var offset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(HeaderSize + i * 8));
             if (offset + 8 > (uint)data.Length)
+            {
                 continue;
+            }
+
             blocks[Encoding.ASCII.GetString(data, (int)offset, 4)] = (int)offset;
         }
 
@@ -154,17 +203,24 @@ public static class SdatArchive
     {
         var result = new Dictionary<string, List<string?>>(StringComparer.Ordinal);
         if (!blocks.TryGetValue("SYMB", out var symb))
+        {
             return result;
+        }
 
         for (var k = 0; k < RecordKinds.Length; k++)
         {
             var tableOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(symb + 8 + k * 4));
             if (tableOffset == 0 || symb + tableOffset + 4 > data.Length)
+            {
                 continue;
+            }
+
             var at = symb + (int)tableOffset;
             var count = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at));
             if (count > (data.Length - at) / 4)
+            {
                 continue;
+            }
 
             var list = new List<string?>((int)count);
             for (var i = 0; i < count; i++)
@@ -189,7 +245,9 @@ public static class SdatArchive
     {
         var owners = new Dictionary<int, (string, string?)>();
         if (!blocks.TryGetValue("INFO", out var info))
+        {
             return owners;
+        }
 
         var names = ReadNames(data, blocks);
         for (var k = 0; k < RecordKinds.Length; k++)
@@ -197,21 +255,32 @@ public static class SdatArchive
             var kind = RecordKinds[k];
             var tableOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(info + 8 + k * 4));
             if (tableOffset == 0 || info + tableOffset + 4 > data.Length)
+            {
                 continue;
+            }
+
             var at = info + (int)tableOffset;
             var count = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at));
             if (count > (data.Length - at) / 4)
+            {
                 continue;
+            }
 
             names.TryGetValue(kind, out var kindNames);
             for (var i = 0; i < count; i++)
             {
                 var recordOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at + 4 + i * 4));
                 if (recordOffset == 0 || info + recordOffset + 2 > data.Length)
+                {
                     continue;
+                }
+
                 var fileId = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(info + (int)recordOffset));
                 if (fileId >= fatCount || owners.ContainsKey(fileId))
+                {
                     continue;
+                }
+
                 var name = kindNames != null && i < kindNames.Count ? kindNames[i] : null;
                 owners[fileId] = (kind, name);
             }
@@ -223,10 +292,16 @@ public static class SdatArchive
     private static string ReadCString(byte[] data, int at)
     {
         if (at < 0 || at >= data.Length)
+        {
             return "";
+        }
+
         var end = Array.IndexOf(data, (byte)0, at);
         if (end < 0)
+        {
             end = data.Length;
+        }
+
         return Encoding.ASCII.GetString(data, at, end - at);
     }
 

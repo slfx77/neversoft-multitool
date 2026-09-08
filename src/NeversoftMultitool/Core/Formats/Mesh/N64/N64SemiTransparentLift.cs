@@ -67,14 +67,18 @@ internal sealed class N64SemiTransparentLift
         foreach (var candidate in candidates)
         {
             if ((candidate.FaceFlags & PsxFaceFlags.SemiTransparent) == 0)
+            {
                 continue;
+            }
 
             var points = candidate.Points;
             // Same winding the writer emits, so the normal points outward.
             var normal = Vector3.Cross(points[1] - points[0], points[2] - points[0]);
             var lengthSquared = normal.LengthSquared();
             if (lengthSquared <= 1e-12f)
+            {
                 continue;
+            }
 
             normal /= MathF.Sqrt(lengthSquared);
             sums ??= [];
@@ -86,14 +90,18 @@ internal sealed class N64SemiTransparentLift
         }
 
         if (sums == null)
+        {
             return null;
+        }
 
         var directions = new Dictionary<(int X, int Y, int Z), Vector3>(sums.Count);
         foreach (var (key, sum) in sums)
         {
             var lengthSquared = sum.LengthSquared();
             if (lengthSquared > 1e-12f)
+            {
                 directions[key] = sum / MathF.Sqrt(lengthSquared);
+            }
         }
 
         return new N64SemiTransparentLift(directions, magnitude);

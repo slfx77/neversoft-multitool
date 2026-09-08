@@ -37,7 +37,9 @@ public static class XdvdfsFileSystem
         foreach (var candidate in CandidateBaseSectors)
         {
             if (candidate + 32 >= source.SectorCount)
+            {
                 continue;
+            }
 
             try
             {
@@ -64,7 +66,9 @@ public static class XdvdfsFileSystem
         var sector = new byte[SectorSize];
         source.ReadSector(baseSector + 32, sector);
         if (!sector.AsSpan(0, Magic.Length).SequenceEqual(Magic))
+        {
             throw new InvalidDataException("XDVDFS volume descriptor not found.");
+        }
 
         var rootSector = BinaryPrimitives.ReadUInt32LittleEndian(sector.AsSpan(20));
         var rootSize = BinaryPrimitives.ReadUInt32LittleEndian(sector.AsSpan(24));
@@ -84,12 +88,16 @@ public static class XdvdfsFileSystem
         int depth)
     {
         if (depth > 32 || tableSize == 0)
+        {
             return;
+        }
 
         var sectors = (tableSize + SectorSize - 1) / SectorSize;
         var data = new byte[sectors * SectorSize];
         for (long i = 0; i < sectors; i++)
+        {
             source.ReadSector(baseSector + tableSector + i, data.AsSpan((int)(i * SectorSize), SectorSize));
+        }
 
         var pending = new Stack<int>();
         pending.Push(0);
@@ -100,9 +108,14 @@ public static class XdvdfsFileSystem
             var entryOffset = pending.Pop();
             var byteOffset = entryOffset * 4;
             if (entryOffset == 0xFFFF || !visited.Add(entryOffset))
+            {
                 continue;
+            }
+
             if ((long)byteOffset + 14 > tableSize || byteOffset + 14 > data.Length)
+            {
                 continue;
+            }
 
             var left = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(byteOffset));
             var right = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(byteOffset + 2));
@@ -113,7 +126,10 @@ public static class XdvdfsFileSystem
 
             // 0xFFFF-filled padding marks the end of a sector's entries.
             if (left == 0xFFFF && right == 0xFFFF && startSector == 0xFFFFFFFF)
+            {
                 continue;
+            }
+
             if ((long)byteOffset + 14 + nameLength > tableSize ||
                 byteOffset + 14 + nameLength > data.Length)
             {
@@ -121,9 +137,14 @@ public static class XdvdfsFileSystem
             }
 
             if (left != 0 && left != 0xFFFF)
+            {
                 pending.Push(left);
+            }
+
             if (right != 0 && right != 0xFFFF)
+            {
                 pending.Push(right);
+            }
 
             var name = Encoding.Latin1.GetString(data.AsSpan(byteOffset + 14, nameLength));
             var isDirectory = (attributes & 0x10) != 0;
@@ -132,7 +153,9 @@ public static class XdvdfsFileSystem
             {
                 var fileSectors = ((long)fileSize + SectorSize - 1) / SectorSize;
                 if (baseSector < 0 || baseSector > source.SectorCount)
+                {
                     continue;
+                }
 
                 var availableSectors = source.SectorCount - baseSector;
                 if (fileSectors > availableSectors ||
@@ -145,9 +168,13 @@ public static class XdvdfsFileSystem
             var entry = new DiscFileEntry(directory, name, baseSector + startSector, fileSize, isDirectory);
 
             if (isDirectory)
+            {
                 WalkDirectory(source, baseSector, startSector, fileSize, entry.FullPath, entries, depth + 1);
+            }
             else
+            {
                 entries.Add(entry);
+            }
         }
     }
 }

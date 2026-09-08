@@ -46,13 +46,17 @@ public sealed class DdmFile
         // File header: version (4) + dataSize (4) + objectCount (4)
         var version = reader.ReadUInt32();
         if (version != 1)
+        {
             throw new InvalidDataException($"Unsupported DDM version: {version}");
+        }
 
         reader.ReadUInt32(); // dataSize — not needed
         var objectCount = reader.ReadUInt32();
 
         if (objectCount > int.MaxValue)
+        {
             throw new InvalidDataException($"DDM object count is too large: {objectCount}");
+        }
 
         var objectTableSize = (long)objectCount * ObjectTableEntrySize;
         EnsureRange(stream, FileHeaderSize, objectTableSize, "DDM object table");

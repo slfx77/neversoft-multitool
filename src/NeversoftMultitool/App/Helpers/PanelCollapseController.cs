@@ -40,7 +40,11 @@ public sealed class PanelCollapseController
 
     public void SetCollapsed(bool collapsed)
     {
-        if (_collapsed == collapsed) return;
+        if (_collapsed == collapsed)
+        {
+            return;
+        }
+
         _collapsed = collapsed;
 
         if (collapsed)

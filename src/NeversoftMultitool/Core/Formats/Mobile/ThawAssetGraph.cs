@@ -8,10 +8,16 @@ internal sealed class ThawAssetGraph(IReadOnlyList<ThawGraphFile> graphs)
     {
         if ((uint)binding.MemberIndex >= graphs.Count || !graphs[binding.MemberIndex].Complete ||
             (uint)binding.NodeIndex >= graphs[binding.MemberIndex].Nodes.Count)
+        {
             throw new InvalidDataException("THAW asset binding is outside a complete graph.");
+        }
+
         var node = graphs[binding.MemberIndex].Nodes[binding.NodeIndex];
         if (node.Index != binding.NodeIndex || !node.Parsed)
+        {
             throw new InvalidDataException("THAW asset binding names an incomplete allocation slot.");
+        }
+
         return node;
     }
 
@@ -20,7 +26,10 @@ internal sealed class ThawAssetGraph(IReadOnlyList<ThawGraphFile> graphs)
         var node = Node(binding);
         if (node.Type is not (2 or 7) || node.Width <= 0 || node.Height <= 0 || node.Pixels == null ||
             (long)node.Width * node.Height * 4 != node.Pixels.Length)
+        {
             throw new InvalidDataException("THAW asset binding requires a decoded PNG image.");
+        }
+
         return node;
     }
 
@@ -47,7 +56,10 @@ internal sealed class ThawAssetGraph(IReadOnlyList<ThawGraphFile> graphs)
     {
         var field = Field(binding, name);
         if (field.Storage != "object reference")
+        {
             throw new InvalidDataException($"THAW asset field {name} is not an object reference.");
+        }
+
         return field.NodeIndex is { } index
             ? new ThawGraphNodeBinding(field.MemberIndex ?? binding.MemberIndex, index)
             : null;

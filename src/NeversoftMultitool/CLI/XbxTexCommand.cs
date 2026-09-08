@@ -137,9 +137,14 @@ public static class XbxTexCommand
                 {
                     result = XbxImgFile.Parse(file);
                     if (!result.Success)
+                    {
                         result = ThawImgFile.Parse(file);
+                    }
+
                     if (!result.Success)
+                    {
                         result = NgcTexFile.Parse(file); // THAW GameCube .img.ngc
+                    }
                 }
 
                 if (!result.Success)
@@ -188,11 +193,20 @@ public static class XbxTexCommand
                         ? ParseNextGenTex(file)
                         : XbxTexFile.Parse(file);
                 if (!isThps4PcDat && !isNextGenDat && !result.Success)
+                {
                     result = ThawTexFile.Parse(file); // Try THAW 0xABADD00D format
+                }
+
                 if (!isThps4PcDat && !isNextGenDat && !result.Success)
+                {
                     result = NgcTexFile.Parse(file); // THAW GameCube .tex.ngc
+                }
+
                 if (!isThps4PcDat && !isNextGenDat && !result.Success)
+                {
                     result = ParseNextGenTex(file); // FACECAA7 (Xbox 360 / PS3)
+                }
+
                 if (!result.Success)
                 {
                     failed++;
@@ -245,9 +259,14 @@ public static class XbxTexCommand
         // Preserve the established compound-extension rule for every supported suffix.
         var name = Path.GetFileName(file);
         if (Thps4PcDatImageFile.IsCandidateFileName(name))
+        {
             return name[..^Thps4PcDatImageFile.Suffix.Length];
+        }
+
         if (Thps4PcDatTextureFile.IsCandidateFileName(name))
+        {
             return name[..^Thps4PcDatTextureFile.Suffix.Length];
+        }
 
         var stem = Path.GetFileNameWithoutExtension(name);
         if (stem.EndsWith(".tex", StringComparison.OrdinalIgnoreCase) ||

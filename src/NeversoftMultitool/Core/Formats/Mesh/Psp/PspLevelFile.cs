@@ -124,7 +124,9 @@ public sealed class PspLevelFile
     {
         ArgumentNullException.ThrowIfNull(data);
         if (data.Length < HeaderSize)
+        {
             throw new InvalidDataException("PSP level header is truncated");
+        }
 
         var h = ReadHeader(data);
         var layout = ComputeLayout(h, data.Length);
@@ -133,7 +135,9 @@ public sealed class PspLevelFile
         var meshes = buildScene ? new List<XbxMesh>() : null;
         var materialDescriptors = textureResult.Materials;
         if (materialDescriptors.Count == 0)
+        {
             materialDescriptors.Add(MaterialDescriptor.Default);
+        }
 
         var streamResult = ParsePrimitiveStreams(
             data,
@@ -172,7 +176,9 @@ public sealed class PspLevelFile
             streamResult.FloatVertexBytes);
 
         if (!buildScene)
+        {
             return new ParsedLevel(null, summary, null);
+        }
 
         var materials = materialDescriptors
             .Select(CreateMaterial)
@@ -218,10 +224,15 @@ public sealed class PspLevelFile
     {
         var words = new uint[16];
         for (var i = 0; i < words.Length; i++)
+        {
             words[i] = BinaryPrimitives.ReadUInt32LittleEndian(data[(i * 4)..]);
+        }
 
         if (words[0] != Version)
+        {
             throw new InvalidDataException($"Unsupported PSP level version {words[0]} (expected {Version})");
+        }
+
         if (words[15] != HeaderSentinel)
         {
             throw new InvalidDataException(
@@ -229,9 +240,15 @@ public sealed class PspLevelFile
         }
 
         if (words[13] > words[9])
+        {
             throw new InvalidDataException("PSP level first primitive-stream boundary exceeds the stream");
+        }
+
         if (words[14] > words[4])
+        {
             throw new InvalidDataException("PSP level first vertex-stream boundary exceeds the vertex buffer");
+        }
+
         if (words[2] == 0 != (words[5] == 0))
         {
             throw new InvalidDataException(
@@ -347,9 +364,11 @@ public sealed class PspLevelFile
                 case 0x0B: // RET
                 {
                     if (argument != 0)
-                        throw new InvalidDataException("PSP level GE RET has a nonzero argument");
+                        {
+                            throw new InvalidDataException("PSP level GE RET has a nonzero argument");
+                        }
 
-                    var hasNewTexture = sawPaletteAddress || sawBaseAddress;
+                        var hasNewTexture = sawPaletteAddress || sawBaseAddress;
                     if (sawPaletteAddress != sawBaseAddress)
                     {
                         throw new InvalidDataException(
@@ -426,8 +445,11 @@ public sealed class PspLevelFile
                     state.TexturePointers[level] = argument;
                     pointersSeen[level] = true;
                     if (level == 0)
-                        sawBaseAddress = true;
-                    break;
+                        {
+                            sawBaseAddress = true;
+                        }
+
+                        break;
                 }
                 case >= 0xA8 and <= 0xAB: // TEXBUFWIDTH0..3 (+ address high byte)
                 {
@@ -446,8 +468,11 @@ public sealed class PspLevelFile
                     state.WidthExponents[level] = (int)(argument & 0xFF);
                     state.HeightExponents[level] = (int)((argument >> 8) & 0xFF);
                     if ((argument & 0xFF0000) != 0)
-                        throw new InvalidDataException("PSP level GE texture size has nonzero reserved bits");
-                    sizesSeen[level] = true;
+                        {
+                            throw new InvalidDataException("PSP level GE texture size has nonzero reserved bits");
+                        }
+
+                        sizesSeen[level] = true;
                     break;
                 }
                 case 0xC2: // TEXMODE: swizzle + max mip level
@@ -470,7 +495,10 @@ public sealed class PspLevelFile
                     break;
                 case 0xC4: // LOADCLUT, in 32-byte blocks
                     if (argument == 0)
+                    {
                         throw new InvalidDataException("PSP level GE palette load is empty");
+                    }
+
                     state.PaletteBytes = checked((int)argument * 32);
                     break;
                 case 0xC6: // TEXFILTER
@@ -493,7 +521,9 @@ public sealed class PspLevelFile
         }
 
         if (ReadU32(data, checked(layout.TextureCommands + (commandCount - 1) * 4)) >> 24 != 0x0B)
+        {
             throw new InvalidDataException("PSP level GE texture command section does not end in RET");
+        }
 
         return new TextureParseResult(materials, listStarts, startToMaterial, textures);
     }
@@ -621,7 +651,8 @@ public sealed class PspLevelFile
             // Inspection validates the same sampled indices without creating
             // decoded image arrays. Do not generate lower levels from mip zero.
             for (var y = 0; y < level.Height; y++)
-            for (var x = 0; x < level.Width; x++)
+            {
+                for (var x = 0; x < level.Width; x++)
             {
                 var xByte = key.PixelFormat == 5 ? x : x / 2;
                 var value = packed[PspGeTextureDecoder.SwizzledByteOffset(xByte, y, level.RowBytes)];
@@ -634,7 +665,10 @@ public sealed class PspLevelFile
                 }
 
                 if (rgba != null)
-                    palette.Slice(index * 4, 4).CopyTo(rgba.AsSpan((y * level.Width + x) * 4, 4));
+                    {
+                        palette.Slice(index * 4, 4).CopyTo(rgba.AsSpan((y * level.Width + x) * 4, 4));
+                    }
+                }
             }
 
             mipLevels[mip] = new PspGeMeshTextureMip(level.Width, level.Height, rgba);
@@ -688,7 +722,10 @@ public sealed class PspLevelFile
             if (firstShort == endShort)
             {
                 if (firstVertex != endVertex)
+                {
                     throw new InvalidDataException("Empty PSP level primitive stream owns vertex bytes");
+                }
+
                 return;
             }
 
@@ -705,7 +742,10 @@ public sealed class PspLevelFile
                     var count = token >> 11;
                     var boxReference = token & 0x7FF;
                     if (count == 0)
+                    {
                         throw new InvalidDataException("PSP level primitive token has a zero vertex count");
+                    }
+
                     if (boxReference < 2 || (ulong)boxReference > checked(h.BoxCount + 1UL))
                     {
                         throw new InvalidDataException(
@@ -715,7 +755,9 @@ public sealed class PspLevelFile
 
                     var bytes = checked(count * stride);
                     if (bytes > endVertex - vertexOffset)
+                    {
                         throw new InvalidDataException("PSP level primitive overruns its vertex stream");
+                    }
 
                     if (buildScene)
                     {
@@ -744,15 +786,23 @@ public sealed class PspLevelFile
                     vertexCount = checked(vertexCount + count);
                     triangleCount = checked(triangleCount + Math.Max(0, count - 2));
                     if (stride == FixedStride)
+                    {
                         fixedBytes = checked(fixedBytes + bytes);
+                    }
                     else
+                    {
                         floatBytes = checked(floatBytes + bytes);
+                    }
+
                     vertexOffset = checked(vertexOffset + bytes);
                     continue;
                 }
 
                 if (shortIndex >= endShort)
+                {
                     throw new InvalidDataException("PSP level primitive escape is truncated");
+                }
+
                 var special = ReadI16(data, checked(layout.PrimitiveStream + shortIndex * 2));
                 shortIndex++;
                 if (special > 0)
@@ -772,7 +822,10 @@ public sealed class PspLevelFile
                 else if (special == 0)
                 {
                     if (shortIndex != endShort)
+                    {
                         throw new InvalidDataException("PSP level primitive stream has data after its terminator");
+                    }
+
                     terminated = true;
                 }
                 else
@@ -783,7 +836,10 @@ public sealed class PspLevelFile
             }
 
             if (!terminated)
+            {
                 throw new InvalidDataException("Nonempty PSP level primitive stream has no terminator");
+            }
+
             if (vertexOffset != endVertex)
             {
                 throw new InvalidDataException(
@@ -839,7 +895,9 @@ public sealed class PspLevelFile
             rawU / 32768f * material.UScale + material.UOffset,
             rawV / 32768f * material.VScale + material.VOffset);
         if (!float.IsFinite(texCoord.X) || !float.IsFinite(texCoord.Y))
+        {
             throw new InvalidDataException("PSP level vertex has a non-finite transformed UV");
+        }
 
         Vector4 color;
         Vector3 sourcePosition;
@@ -863,7 +921,10 @@ public sealed class PspLevelFile
             var rawY = BinaryPrimitives.ReadSingleLittleEndian(record[12..]);
             var rawZ = BinaryPrimitives.ReadSingleLittleEndian(record[16..]);
             if (!float.IsFinite(rawX) || !float.IsFinite(rawY) || !float.IsFinite(rawZ))
+            {
                 throw new InvalidDataException("PSP level float vertex has a non-finite position");
+            }
+
             sourcePosition = new Vector3(
                 (float)((rawX * 32768d + header.OriginX) / 4d),
                 (float)((rawY * 32768d + header.OriginY) / 4d),
@@ -932,7 +993,10 @@ public sealed class PspLevelFile
     {
         var value = BitConverter.Int32BitsToSingle(unchecked((int)(argument << 8)));
         if (!float.IsFinite(value))
+        {
             throw new InvalidDataException($"PSP level GE {field} at command {commandIndex} is non-finite");
+        }
+
         return value;
     }
 
@@ -973,14 +1037,20 @@ public sealed class PspLevelFile
     private static int CheckedInt(uint value, string field)
     {
         if (value > int.MaxValue)
+        {
             throw new InvalidDataException($"PSP level {field} exceeds the supported in-memory range");
+        }
+
         return (int)value;
     }
 
     private static int CheckedInt(ulong value, string field)
     {
         if (value > int.MaxValue)
+        {
             throw new InvalidDataException($"PSP level {field} exceeds the supported in-memory range");
+        }
+
         return (int)value;
     }
 
@@ -1077,7 +1147,10 @@ public sealed class PspLevelFile
         public void Finish()
         {
             if (!_hasMaterial)
+            {
                 return;
+            }
+
             if (_indices.Count > 0)
             {
                 var min = new Vector3(
@@ -1188,7 +1261,10 @@ public sealed class PspLevelFile
             hash.Add(PalettePointer);
             hash.Add(PaletteBytes);
             foreach (var level in Levels)
+            {
                 hash.Add(level);
+            }
+
             return hash.ToHashCode();
         }
     }

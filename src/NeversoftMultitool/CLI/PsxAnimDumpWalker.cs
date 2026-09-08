@@ -65,15 +65,21 @@ internal static class PsxAnimDumpWalker
         var span = data.AsSpan(offset, 8);
         var length = span.IndexOf((byte)0);
         if (length < 0)
+        {
             length = 8;
+        }
 
         var printable = length > 0;
         for (var i = 0; i < length && printable; i++)
+        {
             printable = span[i] is >= 0x20 and < 0x7F;
+        }
 
         // Anything after the terminator must be padding for this to be a name at all.
         for (var i = length; i < 8 && printable; i++)
+        {
             printable = span[i] == 0;
+        }
 
         return printable
             ? Encoding.ASCII.GetString(span[..length])
@@ -89,7 +95,10 @@ internal static class PsxAnimDumpWalker
     internal static long TryWalkAnimPacket(byte[] data, long offset, int meshCount, bool verbose)
     {
         var pos = (int)offset;
-        if (pos + 4 > data.Length) return offset;
+        if (pos + 4 > data.Length)
+        {
+            return offset;
+        }
 
         var groupCount = BitConverter.ToUInt32(data, pos);
         pos += 4;
@@ -132,25 +141,40 @@ internal static class PsxAnimDumpWalker
             }
 
             if (verbose || g < 4)
+            {
                 AnsiConsole.MarkupLine(
                     $"  group {g}: name={Markup.Escape(groupName)} animCount={animCount}");
+            }
 
             for (var a = 0; a < animCount; a++)
             {
-                if (pos + 8 > data.Length) return offset;
+                if (pos + 8 > data.Length)
+                {
+                    return offset;
+                }
+
                 var meshIdx = BitConverter.ToUInt32(data, pos);
                 var aux = BitConverter.ToUInt32(data, pos + 4);
                 pos += 8;
 
                 // meshCount 0 means the caller has no mesh table to validate against (the
                 // mesh-less 0x45 sprite table), so the range check is not evidence there.
-                if (meshCount > 0 && meshIdx >= (uint)meshCount) meshIdxOutOfRange++;
+                if (meshCount > 0 && meshIdx >= (uint)meshCount)
+                {
+                    meshIdxOutOfRange++;
+                }
+
                 if (verbose && a < 4)
+                {
                     AnsiConsole.MarkupLine($"    anim {a}: meshIdx={meshIdx} aux=0x{aux:X8}");
+                }
             }
 
             totalAnims += (int)animCount;
-            if ((int)animCount > maxAnimsPerGroup) maxAnimsPerGroup = (int)animCount;
+            if ((int)animCount > maxAnimsPerGroup)
+            {
+                maxAnimsPerGroup = (int)animCount;
+            }
         }
 
         AnsiConsole.MarkupLine(
@@ -190,7 +214,10 @@ internal static class PsxAnimDumpWalker
     /// </summary>
     internal static PsxAnimHierLocation? TryWalkHierarchy(byte[] data, long startOffset, PshFile? psh, bool verbose)
     {
-        if (startOffset + 4 > data.Length) return null;
+        if (startOffset + 4 > data.Length)
+        {
+            return null;
+        }
 
         var pos = (int)startOffset;
         var numEntries = BitConverter.ToUInt32(data, pos);

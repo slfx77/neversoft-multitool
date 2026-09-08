@@ -18,7 +18,9 @@ public static class GcmFileSystem
     public static bool IsGcm(Stream stream)
     {
         if (stream.Length < 0x440)
+        {
             return false;
+        }
 
         Span<byte> magic = stackalloc byte[4];
         stream.Position = 0x1C;
@@ -46,7 +48,9 @@ public static class GcmFileSystem
             fstSize < FstEntrySize ||
             fstSize > int.MaxValue ||
             fstOffset + fstSize > stream.Length)
+        {
             throw new InvalidDataException("GCM FST offset/size invalid.");
+        }
 
         var fst = new byte[(int)fstSize];
         stream.Position = fstOffset;
@@ -54,9 +58,15 @@ public static class GcmFileSystem
 
         var rootEntryCount = BinaryPrimitives.ReadUInt32BigEndian(fst.AsSpan(8));
         if (rootEntryCount == 0)
+        {
             throw new InvalidDataException("GCM FST root entry count is zero.");
+        }
+
         if (rootEntryCount > (uint)(fst.Length / FstEntrySize))
+        {
             throw new InvalidDataException("GCM FST is truncated.");
+        }
+
         var stringTableOffset = (int)rootEntryCount * FstEntrySize;
 
         var entries = new List<DiscFileEntry>();
@@ -69,7 +79,9 @@ public static class GcmFileSystem
         for (long i = 1; i < rootEntryCount; i++)
         {
             while (pathStack.Count > 1 && i >= pathStack.Peek().EndIndex)
+            {
                 pathStack.Pop();
+            }
 
             var entry = fst.AsSpan(checked((int)(i * FstEntrySize)), FstEntrySize);
             var flagsAndName = BinaryPrimitives.ReadUInt32BigEndian(entry);
@@ -100,11 +112,15 @@ public static class GcmFileSystem
     private static string ReadName(byte[] fst, int offset)
     {
         if (offset < 0 || offset >= fst.Length)
+        {
             return "";
+        }
 
         var end = offset;
         while (end < fst.Length && fst[end] != 0)
+        {
             end++;
+        }
 
         return Encoding.Latin1.GetString(fst.AsSpan(offset, end - offset));
     }

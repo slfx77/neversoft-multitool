@@ -83,12 +83,16 @@ public static class GbaDhjSkin
         var modelIndex = ModelResourceBase + 2 * model.Index;
         var skinIndex = modelIndex + 1;
         if (skinIndex >= resources.Count)
+        {
             return null;
+        }
 
         var modelResource = resources[modelIndex];
         if (modelResource.Kind != GbaDhjResources.RawKind ||
             modelResource.DataOffset != model.HeaderOffset - ModelHeaderInJbog)
+        {
             return null;
+        }
 
         var skinResource = resources[skinIndex];
         if (!skinResource.IsCompressed || skinResource.Size <= 4
@@ -99,7 +103,9 @@ public static class GbaDhjSkin
 
         var payload = rom.Slice(skinResource.DataOffset + 4, skinResource.Size - 4);
         if (!TryDecodePayload(payload, out var palette, out var page, out var consumed))
+        {
             return null;
+        }
 
         return new Skin(model.Index, skinIndex, palette, page, payload.Length, consumed);
     }
@@ -117,14 +123,21 @@ public static class GbaDhjSkin
         page = [];
         var bytes = LzssDecoder.Decode(payload, SkinBytes, out consumed);
         if (bytes.Length != SkinBytes || consumed < payload.Length - MaxPadBytes)
+        {
             return false;
+        }
 
         var colours = new ushort[PaletteEntries];
         for (var i = 0; i < PaletteEntries; i++)
+        {
             colours[i] = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(i * 2, 2));
+        }
+
         var texels = bytes.AsSpan(PaletteEntries * 2, PageSize * PageSize).ToArray();
         if (texels.Any(v => v >= ColoursUsed))
+        {
             return false;
+        }
 
         palette = colours;
         page = texels;
@@ -174,7 +187,10 @@ public static class GbaDhjSkin
             {
                 var index = Page[i];
                 if (index == 0)
+                {
                     continue;
+                }
+
                 var (r, g, b) = ToRgb(Palette[index]);
                 rgba[i * 4] = r;
                 rgba[i * 4 + 1] = g;

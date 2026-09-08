@@ -136,7 +136,9 @@ public static class N64ModelWriter
         for (var objectIndex = 0; objectIndex < shell.Objects.Count; objectIndex++)
         {
             if (byNode.TryGetValue(shell.Objects[objectIndex].MeshIndex, out var mesh))
+            {
                 placements.Add((objectIndex, mesh));
+            }
         }
 
         // Optional debug geometry is appended only after this writer returns.
@@ -160,7 +162,9 @@ public static class N64ModelWriter
         foreach (var (objectIndex, mesh) in placements)
         {
             if (EmitMesh(document, mesh, objectIndex, context))
+            {
                 emitted++;
+            }
         }
 
         ModelDocumentGeometryAdapter.FinalizeTriangleCount(document);
@@ -190,12 +194,14 @@ public static class N64ModelWriter
         foreach (var index in indices)
         {
             if (!seen.Add(index) || (uint)index >= (uint)bank.Entries.Count)
+            {
                 continue;
+            }
 
             try
             {
-                // The cart's own tricks.bin names the slots it uniquely owns;
-                // everything else keeps the synthetic label. Two slots CAN
+                // The cart's own tricks.bin names the slots it uniquely owns.
+                // Everything else keeps the synthetic label. Two slots CAN
                 // carry the same trick name (the prototype's "Backflip" is
                 // slots 141 and 146), so the name is disambiguated the same
                 // way the PSX path does it — and only after a successful
@@ -292,7 +298,9 @@ public static class N64ModelWriter
             {
                 var triangle = mesh.Triangles[i];
                 if (PsxFaceFlags.IsInvisible(triangle.FaceFlags))
+                {
                     continue;
+                }
 
                 sources.Add(new N64OverlayCandidateSource(
                     new N64TriangleInstanceKey(objectIndex, i),
@@ -319,7 +327,9 @@ public static class N64ModelWriter
         EmitContext context)
     {
         if (mesh.Triangles.Count == 0)
+        {
             return false;
+        }
 
         // Split by part (G_MTX), then by coplanar-overlay layer, then by
         // material, so each primitive binds one texture with one blend state
@@ -386,7 +396,9 @@ public static class N64ModelWriter
             // debug overlay; interpreting that half as render state was the
             // source of the former, incorrect corpus-percentage claim.
             if (PsxFaceFlags.IsInvisible(triangle.FaceFlags))
+            {
                 continue;
+            }
 
             // Vertex alpha is a real translucency source: light shafts and
             // glows are untextured, vertex-coloured and fade via alpha, and
@@ -427,7 +439,10 @@ public static class N64ModelWriter
         foreach (var (materialIndex, batch) in batches.OrderBy(static b => b.Key))
         {
             if (batch.Indices.Count == 0)
+            {
                 continue;
+            }
+
             var skin = context.Binding.IsSkinned
                 ? new ModelSkinBinding
                 {
@@ -439,11 +454,15 @@ public static class N64ModelWriter
                 modelMesh, $"{modelMesh.Name}_m{materialIndex:D3}",
                 materialIndex, batch.Vertices, batch.Indices, skin);
             if (primitive != null && drawOrder != null)
+            {
                 primitive.NativeMetadata.Add(drawOrder);
+            }
         }
 
         if (modelMesh.Primitives.Count == 0)
+        {
             return false;
+        }
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, modelMesh.Name, modelMesh);
         return true;
@@ -477,7 +496,9 @@ public static class N64ModelWriter
             var normal = Vector3.Cross(p1 - p0, p2 - p0);
             var length = normal.Length();
             if (length > 1e-5f)
+            {
                 return normal / length * (DecalLiftInRawUnits * context.Scale);
+            }
         }
 
         return Vector3.Zero;
@@ -504,13 +525,17 @@ public static class N64ModelWriter
         EmitContext context)
     {
         if (context.Lift == null || (triangle.FaceFlags & PsxFaceFlags.SemiTransparent) == 0)
+        {
             return default;
+        }
 
         var (p0, p1, p2) = CornerPositions(mesh, triangle, objectIndex, context);
         var normal = Vector3.Cross(p1 - p0, p2 - p0);
         var length = normal.Length();
         if (length <= 1e-5f)
+        {
             return default;
+        }
 
         var direction = normal / length;
         return (context.Lift.OffsetFor(p0, direction),
@@ -599,7 +624,9 @@ public static class N64ModelWriter
         bool hasNormals)
     {
         if (!hasNormals)
+        {
             return Vector3.UnitY;
+        }
 
         var raw = SignedNormal(vertex);
         return raw.LengthSquared() > 1e-6f

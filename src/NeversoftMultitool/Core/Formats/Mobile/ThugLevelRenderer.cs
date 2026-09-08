@@ -16,12 +16,14 @@ public static class ThugLevelRenderer
         {
             var tiles = level.TileSet.Modules[level.ModuleIds[module]];
             for (var tile = 0; tile < 8; tile++)
-            for (var row = 0; row < 8; row++)
+            {
+                for (var row = 0; row < 8; row++)
             {
                 var source = ((tiles[tile] / columns * 8 + row) * sheet.Width + tiles[tile] % columns * 8) * 4;
                 var x = module % level.ModuleWidth * 32 + tile % 4 * 8;
                 var y = module / level.ModuleWidth * 16 + tile / 4 * 8 + row;
                 sheet.Pixels.AsSpan(source, 32).CopyTo(output.AsSpan((y * level.PixelWidth + x) * 4, 32));
+            }
             }
         }
 
@@ -31,11 +33,16 @@ public static class ThugLevelRenderer
     public static byte[] RenderBackdrop(ThugLevel level, ThugSceneView view)
     {
         var output = Allocate(view.Width, view.Height);
-        if (level.Backdrop is not { } image) return output;
+        if (level.Backdrop is not { } image)
+        {
+            return output;
+        }
+
         var cameraX = view.CameraX >> 2;
         var cameraY = checked(view.CameraY - 120) >> 2;
         for (var y = 0; y < view.Height; y++)
-        for (var x = 0; x < view.Width; x++)
+        {
+            for (var x = 0; x < view.Width; x++)
         {
             var sourceY = checked(y + cameraY);
             var destination = (y * view.Width + x) * 4;
@@ -45,8 +52,11 @@ public static class ThugLevelRenderer
                 // Screen.a(short) fills using nibble*16+15, whereas Nokia
                 // RGB444 image pixels expand as nibble*17.
                 for (var channel = 0; channel < 3; channel++)
-                    output[destination + channel] = (byte)(image.Pixels[edge + channel] / 17 * 16 + 15);
-                output[destination + 3] = 255;
+                    {
+                        output[destination + channel] = (byte)(image.Pixels[edge + channel] / 17 * 16 + 15);
+                    }
+
+                    output[destination + 3] = 255;
             }
             else
             {
@@ -54,13 +64,18 @@ public static class ThugLevelRenderer
                 image.Pixels.AsSpan((sourceY * image.Width + sourceX) * 4, 4).CopyTo(output.AsSpan(destination, 4));
             }
         }
+        }
 
         return output;
     }
 
     public static IReadOnlyList<ThugObjectPose> ResolveObjects(ThugLevelFile file, ThugLevel level, int tick = 0)
     {
-        if (tick is < 0 or > 4095) throw new ArgumentOutOfRangeException(nameof(tick));
+        if (tick is < 0 or > 4095)
+        {
+            throw new ArgumentOutOfRangeException(nameof(tick));
+        }
+
         var programs = new Dictionary<(int Animation, int Sprite, byte Flags), ThugAnimation>();
         var poses = new List<ThugObjectPose>(level.Objects.Count);
         foreach (var item in level.Objects)
@@ -102,7 +117,11 @@ public static class ThugLevelRenderer
         var player = poses.LastOrDefault(pose => level.Objects[pose.ObjectIndex].Type == 0);
         var sorted = poses.Where(pose => pose != player && !pose.Deleted)
             .OrderBy(pose => pose.Depth).ThenBy(pose => pose.X).ToList();
-        if (player == null || player.Deleted) return sorted;
+        if (player == null || player.Deleted)
+        {
+            return sorted;
+        }
+
         var insert = sorted.Count;
         while (insert > 0)
         {
@@ -118,8 +137,16 @@ public static class ThugLevelRenderer
                 7 or 8 or 9 => false,
                 _ => player.X > other.X
             };
-            if (subtract) threshold -= fields[7];
-            if (player.Depth >= threshold) break;
+            if (subtract)
+            {
+                threshold -= fields[7];
+            }
+
+            if (player.Depth >= threshold)
+            {
+                break;
+            }
+
             insert--;
         }
 
@@ -132,17 +159,23 @@ public static class ThugLevelRenderer
         var output = Allocate(view.Width, view.Height);
         foreach (var pose in drawOrder)
         {
-            if (!pose.Visible || pose.SpriteIndex is not { } index) continue;
+            if (!pose.Visible || pose.SpriteIndex is not { } index)
+            {
+                continue;
+            }
+
             var sprite = file.Sprites.Sprites[index];
             var flip = (pose.Flags & 4) != 0;
             var left = checked(pose.ScreenX - view.CameraX + (flip ? sprite.OriginX - sprite.Width : -sprite.OriginX));
             var top = checked(pose.ScreenY - view.CameraY - sprite.OriginY);
             for (var y = Math.Max(0, -top); y < Math.Min(sprite.Height, view.Height - top); y++)
-            for (var x = Math.Max(0, -left); x < Math.Min(sprite.Width, view.Width - left); x++)
+            {
+                for (var x = Math.Max(0, -left); x < Math.Min(sprite.Width, view.Width - left); x++)
             {
                 var sourceX = flip ? sprite.Width - x - 1 : x;
                 Blend(sprite.Pixels.AsSpan((y * sprite.Width + sourceX) * 4, 4),
                     output.AsSpan(((top + y) * view.Width + left + x) * 4, 4));
+            }
             }
         }
 
@@ -156,10 +189,18 @@ public static class ThugLevelRenderer
         for (var y = 0; y < view.Height; y++)
         {
             var sourceY = (long)y + view.CameraY;
-            if (sourceY < 0 || sourceY >= level.PixelHeight) continue;
+            if (sourceY < 0 || sourceY >= level.PixelHeight)
+            {
+                continue;
+            }
+
             var left = (int)Math.Max(0L, -(long)view.CameraX);
             var right = (int)Math.Min(view.Width, (long)level.PixelWidth - view.CameraX);
-            if (right <= left) continue;
+            if (right <= left)
+            {
+                continue;
+            }
+
             fullTiles.AsSpan(((int)sourceY * level.PixelWidth + view.CameraX + left) * 4, (right - left) * 4)
                 .CopyTo(tiles.AsSpan((y * view.Width + left) * 4, (right - left) * 4));
         }
@@ -182,14 +223,21 @@ public static class ThugLevelRenderer
     private static byte[] Allocate(int width, int height)
     {
         if (width <= 0 || height <= 0 || (long)width * height > 16 * 1024 * 1024)
+        {
             throw new InvalidDataException("THUG scene view exceeds sixteen megapixels or has invalid dimensions.");
+        }
+
         return new byte[checked(width * height * 4)];
     }
 
     private static void Blend(ReadOnlySpan<byte> source, Span<byte> destination)
     {
         var alpha = source[3];
-        if (alpha == 0) return;
+        if (alpha == 0)
+        {
+            return;
+        }
+
         if (alpha == 255 || destination[3] == 0)
         {
             source.CopyTo(destination);
@@ -198,9 +246,12 @@ public static class ThugLevelRenderer
 
         var combined = alpha * 255 + destination[3] * (255 - alpha);
         for (var channel = 0; channel < 3; channel++)
+        {
             destination[channel] = (byte)((source[channel] * alpha * 255 +
                                            destination[channel] * destination[3] * (255 - alpha) + combined / 2) /
                                           combined);
+        }
+
         destination[3] = (byte)((combined + 127) / 255);
     }
 }

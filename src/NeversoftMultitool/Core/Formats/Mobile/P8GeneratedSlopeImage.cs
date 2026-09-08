@@ -28,18 +28,28 @@ public sealed record P8GeneratedSlopeImage(
     {
         if (cell is < 1 or > 64 || definition.Missing || (definition.Flags & 3) != 3 ||
             definition.Angle is < -640 or > 635)
+        {
             throw new InvalidDataException("Unsupported P8 procedural slope definition.");
+        }
+
         var cosine = Math.Abs(P8SceneRenderer.Cos(definition.Angle));
         var sine = Math.Abs(P8SceneRenderer.Sin(definition.Angle));
         if (cosine == 0 || sine == 0)
+        {
             throw new InvalidDataException("P8 procedural slope has a zero divisor or empty dimension.");
+        }
+
         var width = cosine > sine ? cell : cell * cosine / sine;
         var height = cosine > sine ? cell * sine / cosine : cell;
         if (width == 0 || height == 0 || (long)width * height > pixelBudget)
+        {
             throw new InvalidDataException("P8 procedural slope exceeds decoded-pixel bounds.");
+        }
+
         var pixels = new byte[width * height * 4];
         for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
+        {
+            for (var x = 0; x < width; x++)
         {
             var orientedX = definition.Angle > 0 ? x : width - 1 - x;
             var orientedY = definition.Angle is > -90 and < 90 ? y : height - 1 - y;
@@ -50,6 +60,7 @@ public sealed record P8GeneratedSlopeImage(
             pixels[offset + 1] = (byte)(rgb >> 8);
             pixels[offset + 2] = (byte)rgb;
             pixels[offset + 3] = opaque ? (byte)255 : (byte)0;
+        }
         }
 
         return new P8GeneratedSlopeImage(definition.Layer, definition.Id, definitionResourceId, definition.Offset,

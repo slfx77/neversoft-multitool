@@ -36,7 +36,10 @@ internal sealed class MeshConverterTabAnimationExporter(
         var outputPath = await FilePickerHelper.PickSaveFileAsync(
             characterStem,
             ("glTF model", [".glb"]));
-        if (outputPath == null) return;
+        if (outputPath == null)
+        {
+            return;
+        }
 
         var operation = operationCoordinator.Begin("Exporting animated GLB", indeterminate: true);
         try
@@ -109,10 +112,17 @@ internal sealed class MeshConverterTabAnimationExporter(
         var outputPath = await FilePickerHelper.PickSaveFileAsync(
             characterStem,
             ("Blender model", [".blend"]));
-        if (outputPath == null) return;
+        if (outputPath == null)
+        {
+            return;
+        }
 
         var outputDir = Path.GetDirectoryName(outputPath);
-        if (string.IsNullOrEmpty(outputDir)) return;
+        if (string.IsNullOrEmpty(outputDir))
+        {
+            return;
+        }
+
         var outputStem = Path.GetFileNameWithoutExtension(outputPath);
 
         var operation = operationCoordinator.Begin("Exporting .blend", indeterminate: true);
@@ -144,7 +154,9 @@ internal sealed class MeshConverterTabAnimationExporter(
                     oneShot,
                     retainedXbxTargetRig);
                 if (document == null)
+                {
                     throw new InvalidOperationException(error ?? "Convert failed.");
+                }
 
                 return ModelExportService.Export(document, new MeshExportRequest
                 {
@@ -193,7 +205,10 @@ internal sealed class MeshConverterTabAnimationExporter(
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (string.IsNullOrEmpty(directory))
+        {
             return 0;
+        }
+
         var stem = Path.GetFileNameWithoutExtension(outputPath);
 
         var written = 0;
@@ -202,7 +217,9 @@ internal sealed class MeshConverterTabAnimationExporter(
             token.ThrowIfCancellationRequested();
             var (document, _) = CharacterAnimationConverter.BuildGbaClip(character, clip);
             if (document == null)
+            {
                 continue;
+            }
 
             var name = SanitizeClipName(document.Animations[0].Name);
             if (format == MeshOutputFormat.Glb)
@@ -211,7 +228,10 @@ internal sealed class MeshConverterTabAnimationExporter(
                 // picked path with the clip suffix, exactly as before.
                 var (glb, triangles) = ModelExportService.BuildGlbBytes(document);
                 if (glb == null || triangles == 0)
+                {
                     continue;
+                }
+
                 File.WriteAllBytes(Path.Combine(directory, $"{stem}__{name}.glb"), glb);
                 written++;
                 continue;
@@ -225,7 +245,9 @@ internal sealed class MeshConverterTabAnimationExporter(
                 CancellationToken = token
             });
             if (result.OutputPaths.Count > 0)
+            {
                 written++;
+            }
         }
 
         return written;

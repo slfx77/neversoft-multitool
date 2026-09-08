@@ -38,9 +38,16 @@ public sealed class PanelWidthClamp
 
     private void Apply()
     {
-        if (_updating) return;
+        if (_updating)
+        {
+            return;
+        }
+
         var root = _grid.XamlRoot;
-        if (root == null || root.Size.Width <= 0) return;
+        if (root == null || root.Size.Width <= 0)
+        {
+            return;
+        }
 
         // The grid's own ActualWidth is useless as a bound: when the column
         // minimums exceed the layout slot, XAML arranges the grid (and every
@@ -52,7 +59,10 @@ public sealed class PanelWidthClamp
             .TransformPoint(new Windows.Foundation.Point(0, 0));
         var rightInset = (_grid.Parent as Grid)?.Padding.Right ?? 0;
         var available = root.Size.Width - origin.X - rightInset;
-        if (available <= 0) return;
+        if (available <= 0)
+        {
+            return;
+        }
 
         var fixedGaps = _grid.ColumnDefinitions
             .Where(column => column != _left && column != _middle && column != _right)
@@ -61,19 +71,28 @@ public sealed class PanelWidthClamp
         var leftWidth = _left.Width.IsAbsolute ? _left.Width.Value : _left.ActualWidth;
         var rightWidth = _right.Width.IsAbsolute ? _right.Width.Value : _right.ActualWidth;
         var overflow = leftWidth + rightWidth + fixedGaps + _middle.MinWidth - available;
-        if (overflow <= 0) return;
+        if (overflow <= 0)
+        {
+            return;
+        }
 
         _updating = true;
         try
         {
             var leftGive = Math.Min(overflow, Math.Max(0, leftWidth - _left.MinWidth));
-            if (leftGive > 0) _left.Width = new GridLength(leftWidth - leftGive);
+            if (leftGive > 0)
+            {
+                _left.Width = new GridLength(leftWidth - leftGive);
+            }
 
             overflow -= leftGive;
             if (overflow > 0)
             {
                 var rightGive = Math.Min(overflow, Math.Max(0, rightWidth - _right.MinWidth));
-                if (rightGive > 0) _right.Width = new GridLength(rightWidth - rightGive);
+                if (rightGive > 0)
+                {
+                    _right.Width = new GridLength(rightWidth - rightGive);
+                }
             }
         }
         finally

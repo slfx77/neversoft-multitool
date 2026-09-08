@@ -66,7 +66,9 @@ public static class XenImgFile
         try
         {
             if (!TryPrepare(data, out var body, out var info, out var error))
+            {
                 return Ps2TexResult.Fail(error);
+            }
 
             var blockBytes = info.DescriptorFormat switch
             {
@@ -103,7 +105,9 @@ public static class XenImgFile
                 : (int)info.DeclaredDataSize;
             var payloadBytes = Math.Min(availableBytes, declaredBytes);
             if (payloadBytes <= 0)
+            {
                 return Ps2TexResult.Fail("Xenon IMG level-zero payload is missing");
+            }
 
             var source = body.AsSpan(LevelZeroOffset, payloadBytes);
             byte[] blocks;
@@ -140,7 +144,9 @@ public static class XenImgFile
 
             // THAW loose IMG rows are bottom-up; P8/PG changed the convention to top-down.
             if (info.Magic == ThawMagic)
+            {
                 rgba = FlipRows(rgba, info.Width, info.Height);
+            }
 
             return new Ps2TexResult(
             [
@@ -170,7 +176,9 @@ public static class XenImgFile
     {
         info = default;
         if (!TryUnwrap(data, out body, out var wasDeflated, out error))
+        {
             return false;
+        }
 
         var magic = BinaryPrimitives.ReadUInt32BigEndian(body);
         var fetchOffset = magic == ThawMagic ? ThawFetchOffset : Project8FetchOffset;
@@ -264,7 +272,9 @@ public static class XenImgFile
         error = "";
 
         if (HasMagic(data))
+        {
             return true;
+        }
 
         try
         {
@@ -276,7 +286,10 @@ public static class XenImgFile
             {
                 var count = deflate.Read(buffer);
                 if (count == 0)
+                {
                     break;
+                }
+
                 if (output.Length + count > MaximumInflatedBytes)
                 {
                     error = $"Raw-DEFLATE Xenon IMG exceeds {MaximumInflatedBytes} bytes";
@@ -307,7 +320,10 @@ public static class XenImgFile
     private static bool HasMagic(ReadOnlySpan<byte> data)
     {
         if (data.Length < 4)
+        {
             return false;
+        }
+
         var magic = BinaryPrimitives.ReadUInt32BigEndian(data);
         return magic is ThawMagic or Project8Magic;
     }
@@ -327,7 +343,9 @@ public static class XenImgFile
     private static void Swap16InPlace(Span<byte> data)
     {
         for (var offset = 0; offset + 1 < data.Length; offset += 2)
+        {
             (data[offset], data[offset + 1]) = (data[offset + 1], data[offset]);
+        }
     }
 
     private static bool TryUntileBlocks(

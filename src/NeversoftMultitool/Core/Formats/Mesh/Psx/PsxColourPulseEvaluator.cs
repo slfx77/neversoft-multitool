@@ -38,7 +38,9 @@ public static class PsxColourPulseEvaluator
         int frameOffset = 0)
     {
         if (keys.Length == 0)
+        {
             return Vector3.Zero;
+        }
 
         var keyIndex = initialKeyIndex < keys.Length ? initialKeyIndex : 0;
         var time = initialTimeAccumulator + frameOffset;
@@ -48,13 +50,18 @@ public static class PsxColourPulseEvaluator
         // guard would stop the walk early, leaving time >= interval so the blend
         // clamped to 1 and the pulse froze on that key for the rest of playback.
         if (!WrapIntoCycle(keys, ref time))
+        {
             return KeyColor(keys[keyIndex]);
+        }
 
         for (var guard = 0; guard < WalkGuard; guard++)
         {
             var interval = keys[keyIndex].Interval;
             if (interval == 0 || time < interval)
+            {
                 break;
+            }
+
             time -= interval;
             keyIndex = (keyIndex + 1) % keys.Length;
         }
@@ -78,7 +85,9 @@ public static class PsxColourPulseEvaluator
     {
         var cycle = CycleFrames(keys);
         if (cycle <= 0)
+        {
             return false;
+        }
 
         time = (time % cycle + cycle) % cycle;
         return true;
@@ -92,7 +101,10 @@ public static class PsxColourPulseEvaluator
     {
         var total = 0;
         foreach (var key in keys)
+        {
             total += key.Interval;
+        }
+
         return total;
     }
 

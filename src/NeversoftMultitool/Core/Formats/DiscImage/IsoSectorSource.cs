@@ -13,7 +13,9 @@ public sealed class IsoSectorSource(Stream stream) : IDiscSectorSource
     {
         var sectorCount = SectorCount;
         if (lba < 0 || lba >= sectorCount)
+        {
             throw new InvalidDataException($"LBA {lba} is outside the ISO sector range [0, {sectorCount}).");
+        }
 
         stream.Position = lba * UserDataSize;
         stream.ReadExactly(buffer[..UserDataSize]);

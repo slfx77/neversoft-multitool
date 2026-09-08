@@ -47,7 +47,10 @@ internal static class Vid1BFrameDecoder
                     {
                         unsupportedBranches++;
                         if ((control.Flags & 0x0C) != 0)
+                        {
                             fieldOrGmcBranches++;
+                        }
+
                         CopyRemainingFromReference(ctx, mbX, mbY, ref decoded, ref fallback);
                         return new DecodeStats(decoded, fallback, unsupportedBranches, fieldOrGmcBranches);
                     }
@@ -181,14 +184,21 @@ internal static class Vid1BFrameDecoder
         var flags = mode;
 
         if ((mode & 3) != 0 && hasCbp)
+        {
             quantizer = ClampQuantizer(quantizer + ReadBFrameQuantDelta(flagReader));
+        }
 
         if (ctx.GmcEnabled)
         {
             if (cbp != 0 && flagReader.ReadBits(1) != 0)
+            {
                 flags |= 0x04;
+            }
+
             if ((mode & 3) != 0 && flagReader.ReadBits(1) != 0)
+            {
                 flags |= 0x08 | (flagReader.ReadBits(2) << 4);
+            }
         }
 
         var lowerMode = mode & 3;
@@ -211,14 +221,19 @@ internal static class Vid1BFrameDecoder
     {
         var mode = 0;
         while (mode < 4 && reader.ReadBits(1) == 0)
+        {
             mode++;
+        }
+
         return mode;
     }
 
     private static int ReadBFrameQuantDelta(Vid1BitReader reader)
     {
         if (reader.ReadBits(1) == 0)
+        {
             return 0;
+        }
 
         return reader.ReadBits(1) == 0 ? -2 : 2;
     }
@@ -245,7 +260,9 @@ internal static class Vid1BFrameDecoder
         var directDeltaX = 0;
         var directDeltaY = 0;
         if (directDeltaCoded)
+        {
             (directDeltaX, directDeltaY) = DecodeMotionVectorPair(vlcReader, 1, 0, 0);
+        }
 
         var refMbBase = GetMbStateOffset(ctx, mbX, mbY);
         Span<int> forwardX = stackalloc int[4];
@@ -293,7 +310,9 @@ internal static class Vid1BFrameDecoder
         bDelta = 0;
         referenceDelta = 0;
         if (!frame.AlternateFrameStateWord.HasValue)
+        {
             return false;
+        }
 
         var previous = unchecked((int)ctx.PreviousReferenceStateWord);
         var current = unchecked((int)frame.AlternateFrameStateWord.Value);
@@ -345,7 +364,9 @@ internal static class Vid1BFrameDecoder
         }
 
         for (var block = 0; block < 4; block++)
+        {
             WriteMotionVector(ctx.MbState, mbBase + MotionVectorOffsetBase + block * MotionVectorStride, mvX, mvY);
+        }
 
         Span<short> residual = stackalloc short[64];
         for (var block = 0; block < 6; block++)
@@ -404,8 +425,10 @@ internal static class Vid1BFrameDecoder
         vectorState.BackwardY = backwardY;
 
         for (var block = 0; block < 4; block++)
+        {
             WriteMotionVector(ctx.MbState, mbBase + MotionVectorOffsetBase + block * MotionVectorStride, forwardX,
                 forwardY);
+        }
 
         Span<short> residual = stackalloc short[64];
         for (var block = 0; block < 6; block++)
@@ -484,12 +507,18 @@ internal static class Vid1BFrameDecoder
         residual.Clear();
 
         if ((cbp & (1 << (5 - block))) != 0)
+        {
             Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, ZigzagScan, quant);
+        }
 
         if (ctx.UseIntraDequant)
+        {
             Vid1Dequant.DequantInterResidual(residual, quant, ctx.CurrentQuantizer, ctx.InterMatrix);
+        }
         else
+        {
             Vid1Dequant.DequantInterResidual(residual, quant, ctx.CurrentQuantizer);
+        }
 
         Vid1Idct.Transform(residual);
     }
@@ -542,7 +571,9 @@ internal static class Vid1BFrameDecoder
             roundingBias);
 
         for (var i = 0; i < 64; i++)
+        {
             output[i] = (short)(((forward[i] + backward[i] + 1) >> 1) + residual[i]);
+        }
     }
 
     private static int InitializeBMacroblockState(Vid1FrameContext ctx, int mbX, int mbY, int flags)
@@ -637,7 +668,9 @@ internal static class Vid1BFrameDecoder
     private static (int X, int Y) GetBlockDestination(int mbX, int mbY, int block)
     {
         if (block < 4)
+        {
             return (mbX * 16 + (block & 1) * 8, mbY * 16 + (block >> 1) * 8);
+        }
 
         return (mbX * 8, mbY * 8);
     }
@@ -652,15 +685,23 @@ internal static class Vid1BFrameDecoder
 
         var mvX = predictorX + Vid1VlcDecoder.DecodeMvDelta(reader, fCode);
         if (mvX < min)
+        {
             mvX += wrap;
+        }
         else if (mvX > max)
+        {
             mvX -= wrap;
+        }
 
         var mvY = predictorY + Vid1VlcDecoder.DecodeMvDelta(reader, fCode);
         if (mvY < min)
+        {
             mvY += wrap;
+        }
         else if (mvY > max)
+        {
             mvY -= wrap;
+        }
 
         return (mvX, mvY);
     }
@@ -689,8 +730,16 @@ internal static class Vid1BFrameDecoder
 
     private static int ClampQuantizer(int value)
     {
-        if (value < 1) return 1;
-        if (value > 0x1F) return 0x1F;
+        if (value < 1)
+        {
+            return 1;
+        }
+
+        if (value > 0x1F)
+        {
+            return 0x1F;
+        }
+
         return value;
     }
 

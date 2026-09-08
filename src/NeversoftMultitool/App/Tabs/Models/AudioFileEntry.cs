@@ -56,7 +56,10 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
         set
         {
             var duration = value is > 0 && double.IsFinite(value.Value) ? value : null;
-            if (_durationSeconds == duration) return;
+            if (Nullable.Equals(_durationSeconds, duration))
+            {
+                return;
+            }
 
             _durationSeconds = duration;
             OnPropertyChanged();

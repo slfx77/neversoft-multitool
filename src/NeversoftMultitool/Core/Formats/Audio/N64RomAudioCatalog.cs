@@ -67,26 +67,38 @@ internal sealed class N64RomAudioCatalog
         cancellationToken.ThrowIfCancellationRequested();
         var magic = rom.Length >= 4 ? BinaryPrimitives.ReadUInt32BigEndian(rom) : 0;
         if (magic != 0x80371240)
+        {
             throw new InvalidDataException(magic switch
             {
                 0x37804012 => "N64 ROM (byteswapped .v64 — re-dump as .z64)",
                 0x40123780 => "N64 ROM (little-endian .n64 — re-dump as .z64)",
                 _ => "N64 audio requires a supported big-endian .z64 ROM, not a standalone audio file"
             });
+        }
+
         if (!N64RomArchive.TryReadMasterDirectory(rom, out _, out _, out var bootTable))
+        {
             throw new InvalidDataException("the ROM has no supported Edge of Reality master asset directory");
+        }
+
         var boot = N64RomArchive.ExtractTable(rom, bootTable);
         var runtime = N64SoundToolsRuntimeProfileResolver.Resolve(rom, boot);
         cancellationToken.ThrowIfCancellationRequested();
         // The current carver has no cancellation parameter. Observe cancellation at its
         // boundaries and throughout the following selectors, never publish a partial catalog.
         if (!N64AssetCarver.TryCarve(rom, out var assets))
+        {
             throw new InvalidDataException("the ROM has no supported Edge of Reality master asset directory");
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         var wave = N64RomAudioSelectors.SelectWavePair(assets, cancellationToken);
         var fx = N64RomAudioSelectors.SelectFxSources(assets, cancellationToken);
         if (!wave.PointerData.AsSpan().SequenceEqual(fx.PointerData))
+        {
             throw new InvalidDataException("ROM wave and BFX selectors did not resolve the same PTR bank");
+        }
+
         var cues = N64RomAudioSelectors.SelectCueBanks(assets, cancellationToken);
         N64CompiledSfxAliasMap? map = null;
         string? cueMapError = null;
@@ -152,13 +164,25 @@ internal sealed class N64RomAudioCatalog
         lock (_gate)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (_catalog != null) return _catalog;
+            if (_catalog != null)
+            {
+                return _catalog;
+            }
+
             var rows = new List<N64RomAudioEntry>();
             for (var index = 0; index < EffectCount; index++)
+            {
                 rows.Add(GetEffect(index, cancellationToken));
+            }
+
             foreach (var bank in _cueBanks)
+            {
                 for (var index = 0; index < bank.Bank.Records.Count; index++)
+                {
                     rows.Add(GetCue(bank.Source, index, cancellationToken));
+                }
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             return _catalog = Array.AsReadOnly(rows.ToArray());
         }
@@ -168,12 +192,19 @@ internal sealed class N64RomAudioCatalog
     {
         cancellationToken.ThrowIfCancellationRequested();
         if ((uint)index >= (uint)EffectCount)
+        {
             throw new InvalidDataException($"Sound Tools effect index {index} is outside 0..{EffectCount - 1}");
+        }
+
         lock (_gate)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var id = new N64RomAudioEntryId(Identity.RomSha256, N64RomAudioEntryKind.Effect, index);
-            if (_entries.TryGetValue(id, out var entry)) return entry;
+            if (_entries.TryGetValue(id, out var entry))
+            {
+                return entry;
+            }
+
             var plan = Prepare(index, N64SoundToolsEffectControlTimelineResolver.DefaultEffectScale, cancellationToken);
             entry = MakeEntry(id, $"BFX effect {index}", plan, index, null,
                 $"effects/effect_{index:D4}.wav");
@@ -188,30 +219,41 @@ internal sealed class N64RomAudioCatalog
         var bankOrdinal = FindCueBank(exactSource);
         var bank = _cueBanks[bankOrdinal].Bank;
         if ((uint)index >= (uint)bank.Records.Count)
+        {
             throw new InvalidDataException(
                 $"cue record index {index} is outside 0..{bank.Records.Count - 1} for {exactSource}");
+        }
+
         lock (_gate)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var id = new N64RomAudioEntryId(Identity.RomSha256, N64RomAudioEntryKind.Cue, index, exactSource);
-            if (_entries.TryGetValue(id, out var entry)) return entry;
+            if (_entries.TryGetValue(id, out var entry))
+            {
+                return entry;
+            }
+
             N64SfxCueReferencePlayback? cue = null;
             PreparedPlayback plan;
             if (_compiledAliasMap == null)
+            {
                 plan = new PreparedPlayback(null, null, CueMapUnavailableReason == null
                         ? N64RomAudioEntryStatus.NoPinnedCueMap
                         : N64RomAudioEntryStatus.Invalid,
                     CueMapUnavailableReason ??
                     "cue playback requires a ROM with an exact executable-pinned cue alias map");
+            }
             else
             {
                 try
                 {
                     cue = N64SfxCueReferencePlaybackResolver.Resolve(exactSource, bank, index, _compiledAliasMap);
                     if (cue.IsRenderable)
+                    {
                         plan = Prepare(cue.RequireEffectIndex(), cue.EffectScaleOverride ??
                                                                  N64SoundToolsEffectControlTimelineResolver
                                                                      .DefaultEffectScale, cancellationToken);
+                    }
                     else
                     {
                         var status = cue.AliasResolution.Status switch
@@ -259,7 +301,10 @@ internal sealed class N64RomAudioCatalog
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!string.Equals(id.RomSha256, Identity.RomSha256, StringComparison.Ordinal))
+        {
             throw new InvalidDataException("N64 audio selection belongs to a different ROM snapshot");
+        }
+
         var entry = id.Kind switch
         {
             N64RomAudioEntryKind.Effect when id.CueSource == null => GetEffect(id.Index, cancellationToken),
@@ -267,7 +312,9 @@ internal sealed class N64RomAudioCatalog
             _ => throw new InvalidDataException("invalid typed N64 audio selection")
         };
         if (!entry.IsPlayable)
+        {
             throw new InvalidDataException(entry.UnavailableReason ?? "N64 audio selection is not playable");
+        }
 
         // Results expose the existing rich metadata records. Use fresh parsed metadata so
         // mutating a returned predictor book or cue byte array cannot change this snapshot.
@@ -300,12 +347,20 @@ internal sealed class N64RomAudioCatalog
         var matchingIndex = -1;
         for (var index = 0; index < _cueBanks.Count; index++)
         {
-            if (!string.Equals(_cueBanks[index].Source, exactSource, StringComparison.Ordinal)) continue;
+            if (!string.Equals(_cueBanks[index].Source, exactSource, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             matches++;
             matchingIndex = index;
         }
 
-        if (matches == 1) return matchingIndex;
+        if (matches == 1)
+        {
+            return matchingIndex;
+        }
+
         throw new InvalidDataException(
             $"--cue-bank must exactly match one carved cue source reported by n64-sfx-inspect; found {matches} matches for {exactSource}");
     }
@@ -314,36 +369,57 @@ internal sealed class N64RomAudioCatalog
     {
         cancellationToken.ThrowIfCancellationRequested();
         var key = (effectIndex, scale);
-        if (_plans.TryGetValue(key, out var cached)) return cached;
+        if (_plans.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
         N64SoundToolsEffectPlayback? playback = null;
         PreparedPlayback result;
         try
         {
             if ((uint)effectIndex >= (uint)EffectCount)
+            {
                 throw new InvalidDataException(
                     $"Sound Tools effect index {effectIndex} is outside 0..{EffectCount - 1}");
+            }
+
             var component = _fxBank.Components[effectIndex];
             if (N64SoundToolsFxInitialWaveResolver.Resolve(_fxBank, _bank.PointerBank, component) == null)
+            {
                 result = Unsupported($"Sound Tools effect {effectIndex} has no proven initial-wave binding");
+            }
             else if (N64SoundToolsFxInitialEventResolver.Resolve(_fxBank, _bank.PointerBank, component) is not { } note)
+            {
                 result = Unsupported($"Sound Tools effect {effectIndex} has no proven initial note event");
+            }
             else if (N64SoundToolsFxContinuationResolver.Resolve(_fxBank, _bank.PointerBank, component) == null)
+            {
                 result = Unsupported($"Sound Tools effect {effectIndex} has an unresolved continuation");
+            }
             else if (note.NoteKind != N64SoundToolsFxInitialEventResolver.NoteKind)
+            {
                 result = Unsupported($"Sound Tools effect {effectIndex} begins with a rest, not a playable note");
+            }
             else
             {
                 playback = N64SoundToolsEffectPlaybackResolver.Resolve(_fxBank, _bank.PointerBank, effectIndex,
                     Identity.RuntimeProfile.MixerProfile.AiFrequencyReturnHz, scale);
                 if (playback.VelocitySilencedByPitchLimit)
+                {
                     result = new PreparedPlayback(playback, null, N64RomAudioEntryStatus.PitchLimitSilenced,
                         $"Sound Tools effect {effectIndex} exceeds the runtime 2.0 pitch-ratio limit and is silenced");
+                }
                 else if (playback.NearestWavRateHz is < MinimumSampleRate or > MaximumSampleRate)
+                {
                     result = new PreparedPlayback(playback, null, N64RomAudioEntryStatus.OutputLimit,
                         $"resolved WAV playback rate {playback.NearestWavRateHz} Hz is outside the CLI policy range {MinimumSampleRate}..{MaximumSampleRate}");
+                }
                 else if (playback.PointerWave.Loop is { CountRaw: not uint.MaxValue } storedLoop)
+                {
                     result = new PreparedPlayback(playback, null, N64RomAudioEntryStatus.UnsupportedPlayback,
                         $"PTR wave {playback.PointerWave.Index} has finite ALADPCM loop count 0x{storedLoop.CountRaw:X8}; source-exact offline materialization is not proven");
+                }
                 else
                 {
                     var decodedFrames = checked((int)(playback.PointerWave.WaveLength /
@@ -403,7 +479,9 @@ internal sealed class N64RomAudioCatalog
         _ = checked((long)sampleRate * blockAlign);
         if (interleavedSamples > Array.MaxLength || dataSize > Array.MaxLength ||
             dataSize > int.MaxValue || riffSize > int.MaxValue)
+        {
             throw new InvalidDataException("rendered PCM16 effect exceeds the supported RIFF/array size");
+        }
     }
 
     private static N64SfxCueBank CopyCueBank(N64SfxCueBank bank)
@@ -413,18 +491,32 @@ internal sealed class N64RomAudioCatalog
         {
             var raw = bank.Records[index].RecordRaw;
             if (raw.Count != N64SfxCueBank.RecordSize)
+            {
                 throw new InvalidDataException("N64 cue snapshot has an incomplete raw record");
+            }
+
             for (var byteIndex = 0; byteIndex < raw.Count; byteIndex++)
+            {
                 data[index * N64SfxCueBank.RecordSize + byteIndex] = raw[byteIndex];
+            }
         }
 
         if (bank.TerminatorRaw.Count != N64SfxCueBank.TerminatorSize)
+        {
             throw new InvalidDataException("N64 cue snapshot has an incomplete terminator");
+        }
+
         for (var index = 0; index < N64SfxCueBank.TerminatorSize; index++)
+        {
             data[data.Length - N64SfxCueBank.TerminatorSize + index] = bank.TerminatorRaw[index];
+        }
+
         var copy = N64SfxCueBank.Parse(data);
         if (copy.SerializedSize != bank.SerializedSize || copy.SerializedSha256 != bank.SerializedSha256)
+        {
             throw new InvalidDataException("N64 cue snapshot does not match its serialized identity");
+        }
+
         return copy;
     }
 

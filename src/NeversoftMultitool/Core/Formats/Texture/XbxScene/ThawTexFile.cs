@@ -30,23 +30,33 @@ public static class ThawTexFile
         offset = 0;
 
         if (IsThawTex(data))
+        {
             return true;
+        }
 
         if (data.Length < 12)
+        {
             return false;
+        }
 
         for (var i = 0; i <= data.Length - 12; i += 4)
         {
             if (BitConverter.ToUInt32(data[i..]) != Magic)
+            {
                 continue;
+            }
 
             var textureCount = BitConverter.ToUInt16(data[(i + 6)..]);
             if (textureCount == 0 || textureCount > MaxPlausibleTextureCount)
+            {
                 continue;
+            }
 
             // A valid THAW dictionary begins immediately with a per-texture header.
             if (BitConverter.ToUInt32(data[(i + 8)..]) != Magic)
+            {
                 continue;
+            }
 
             offset = i;
             return true;
@@ -74,7 +84,9 @@ public static class ThawTexFile
         try
         {
             if (data.Length < 8)
+            {
                 return Ps2TexResult.Fail("File too small");
+            }
 
             var offset = 0;
             var allowPartial = false;
@@ -107,7 +119,9 @@ public static class ThawTexFile
         Ps2TexResult FailOrPartial(string message)
         {
             if (allowPartial && textures.Count > 0)
+            {
                 return new Ps2TexResult(textures);
+            }
 
             return Ps2TexResult.Fail(message);
         }
@@ -117,7 +131,9 @@ public static class ThawTexFile
             for (var i = 0; i < textureCount; i++)
             {
                 if (offset + 24 > data.Length)
+                {
                     return FailOrPartial($"Truncated texture header at index {i}");
+                }
 
                 // Per-texture header: magic(u32) + unknown(u32) = 8 bytes skip
                 offset += 8;
@@ -136,26 +152,42 @@ public static class ThawTexFile
                 var paletteDepth = data[offset++];
 
                 if (width <= 0 || height <= 0 || width > 4096 || height > 4096)
+                {
                     return FailOrPartial($"Texture {i} has invalid dimensions {width}x{height}");
+                }
+
                 if (mipCount == 0)
+                {
                     return FailOrPartial($"Texture {i} has no mip levels");
+                }
 
                 // Normalize compression: 2→1 (DXT1), 3→5 (DXT5)
-                if (compression == 2) compression = 1;
-                if (compression == 3) compression = 5;
+                if (compression == 2)
+                {
+                    compression = 1;
+                }
+
+                if (compression == 3)
+                {
+                    compression = 5;
+                }
 
                 // Read optional palette (only when uncompressed + has palette)
                 byte[]? palette = null;
                 if (compression == 0 && paletteDepth > 0)
                 {
                     if (offset + 4 > data.Length)
+                    {
                         return FailOrPartial($"Truncated palette header at texture {i}");
+                    }
 
                     var paletteColorCount = BitConverter.ToUInt32(data[offset..]);
                     offset += 4;
 
                     if (paletteColorCount > (uint)((data.Length - offset) / 4))
+                    {
                         return FailOrPartial($"Truncated palette data at texture {i}");
+                    }
 
                     var paletteBytes = (int)paletteColorCount * 4; // RGBA
                     palette = data.Slice(offset, paletteBytes).ToArray();
@@ -174,24 +206,36 @@ public static class ThawTexFile
                     {
                         // DXT compressed: dataSize as u32
                         if (offset + 4 > data.Length)
+                        {
                             return FailOrPartial($"Truncated mip header at texture {i}, mip {m}");
+                        }
+
                         var rawDataSize = BitConverter.ToUInt32(data[offset..]);
                         offset += 4;
                         if (rawDataSize > (uint)(data.Length - offset))
+                        {
                             return FailOrPartial($"Truncated mip data at texture {i}, mip {m}");
+                        }
+
                         dataSize = (int)rawDataSize;
                     }
                     else
                     {
                         // Uncompressed/paletted: bytesPerLine(u16) + numLines(u16)
                         if (offset + 4 > data.Length)
+                        {
                             return FailOrPartial($"Truncated mip header at texture {i}, mip {m}");
+                        }
+
                         var bytesPerLine = (int)BitConverter.ToUInt16(data[offset..]);
                         var numLines = (int)BitConverter.ToUInt16(data[(offset + 2)..]);
                         var rawDataSize = (long)bytesPerLine * numLines;
                         offset += 4;
                         if (rawDataSize > data.Length - offset)
+                        {
                             return FailOrPartial($"Truncated mip data at texture {i}, mip {m}");
+                        }
+
                         dataSize = (int)rawDataSize;
                     }
 
@@ -211,7 +255,9 @@ public static class ThawTexFile
                         // THAW PC textures are stored bottom-up (PS2 heritage).
                         // Flip so standalone PNGs look right-side-up.
                         if (pixels != null)
+                        {
                             FlipVertical(pixels, mipW, mipH);
+                        }
                     }
 
                     offset += dataSize;
@@ -291,7 +337,11 @@ public static class ThawTexFile
             for (var i = 0; i < width * height; i++)
             {
                 var byteIdx = i / 2;
-                if (byteIdx >= data.Length) break;
+                if (byteIdx >= data.Length)
+                {
+                    break;
+                }
+
                 var idx = (i & 1) == 0 ? data[byteIdx] & 0x0F : data[byteIdx] >> 4;
                 if (idx < paletteEntries)
                 {

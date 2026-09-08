@@ -66,7 +66,9 @@ internal static class ThawReplayKickMeshBuilder
             }
 
             if (currentStrip.Count == 0)
+            {
                 stripStartIndex = i;
+            }
 
             currentStrip.Add(ToPs2Vertex(source, hasColors, evt.IsNoKick));
         }
@@ -98,10 +100,14 @@ internal static class ThawReplayKickMeshBuilder
         for (var i = 0; i < verts.Length; i++)
         {
             if (verts[i].IsStripRestart)
+            {
                 continue;
+            }
 
             if (i - stripStart < 2)
+            {
                 continue;
+            }
 
             Ps2Vertex a;
             Ps2Vertex b;
@@ -120,7 +126,9 @@ internal static class ThawReplayKickMeshBuilder
             }
 
             if (IsDegenerate(a, b, c))
+            {
                 continue;
+            }
 
             count++;
         }
@@ -134,7 +142,9 @@ internal static class ThawReplayKickMeshBuilder
         int stripStartIndex)
     {
         if (currentStrip.Count < 3 || stripStartIndex < 0)
+        {
             return;
+        }
 
         subStrips.Add(([.. currentStrip], (stripStartIndex & 1) != 0));
     }

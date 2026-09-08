@@ -85,7 +85,10 @@ public static class SkaCommand
             var texPath = parseResult.GetValue(texOption);
             var sknPath = parseResult.GetValue(sknOption);
             if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
+            {
                 return Task.FromResult(1);
+            }
+
             var blenderHelperPath = parseResult.GetValue(blenderHelperOption);
 
             return Task.FromResult(Execute(
@@ -272,9 +275,11 @@ public static class SkaCommand
         {
             var textureCache = Ps2TextureLoader.BuildTextureCache([], texPath, verbose);
             if (textureCache.Count > 0)
+            {
                 AnsiConsole.MarkupLine(
                     $"Loaded [green]{textureCache.Count}[/] textures from " +
                     Markup.Escape(Path.GetFileName(texPath)));
+            }
         }
 
         List<string> files;
@@ -419,9 +424,11 @@ public static class SkaCommand
                         output, file, inputDirectoryRoot, stem);
                     SkaCustomKeyJsonExporter.Write(customKeyPath, file, anim);
                     if (verbose)
+                    {
                         AnsiConsole.MarkupLine(
                             $"    → [blue]{Markup.Escape(customKeyPath)}[/] " +
                             $"({customCount} custom events)");
+                    }
                 }
 
                 if (anim.IsIntermediateFormat)
@@ -433,9 +440,12 @@ public static class SkaCommand
                         output, file, inputDirectoryRoot, stem);
                     SkaIntermediateJsonExporter.Write(inspectionPath, file, anim);
                     if (verbose)
+                    {
                         AnsiConsole.MarkupLine(
                             $"    → [blue]{Markup.Escape(inspectionPath)}[/] " +
                             "(intermediate authoring keys; no 3D export)");
+                    }
+
                     continue;
                 }
 
@@ -455,11 +465,15 @@ public static class SkaCommand
                     if (verbose)
                     {
                         if (result.Triangles > 0)
+                        {
                             AnsiConsole.MarkupLine(
                                 $"    → [blue]{FormatOutputPaths(result)}[/] " +
                                 $"(RW skinned, {result.Triangles} triangles)");
+                        }
                         else
+                        {
                             AnsiConsole.MarkupLine("    [yellow]skipped (bone count or clump not skinned)[/]");
+                        }
                     }
                 }
                 else if (skeleton != null &&
@@ -476,9 +490,11 @@ public static class SkaCommand
                         format, blenderHelperPath,
                         cancellationToken);
                     if (verbose)
+                    {
                         AnsiConsole.MarkupLine(
                             $"    → [blue]{FormatOutputPaths(meshResult)}[/] " +
                             $"(skinned, {meshResult.Triangles} triangles)");
+                    }
                 }
                 else if (skeleton != null &&
                          (qbKeyBoneMap != null || boneCount == skeleton.Bones.Length))
@@ -622,8 +638,10 @@ public static class SkaCommand
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
         if (!outputPath.StartsWith(outputRootPrefix, pathComparison))
+        {
             throw new InvalidDataException(
                 $"SKA sidecar path '{outputPath}' escapes output directory '{outputDirectory}'");
+        }
 
         return outputPath;
     }
@@ -647,7 +665,10 @@ public static class SkaCommand
     internal static string? FindDefaultPoseFile(string skeletonPath, string anySkaFilePath)
     {
         var archetype = DeriveArchetypeName(skeletonPath);
-        if (archetype == null) return null;
+        if (archetype == null)
+        {
+            return null;
+        }
 
         var fullSkeletonPath = Path.GetFullPath(skeletonPath);
         var fullAnimationPath = Path.GetFullPath(anySkaFilePath);
@@ -669,19 +690,26 @@ public static class SkaCommand
 
         foreach (var root in searchRoots)
         {
-            if (!Directory.Exists(root)) continue;
+            if (!Directory.Exists(root))
+            {
+                continue;
+            }
 
             try
             {
                 var directCandidate = FindDefaultPoseAtKnownLocation(root, archetype);
                 if (directCandidate != null)
+                {
                     return directCandidate;
+                }
 
                 foreach (var candidate in EnumerateDefaultPoseCandidates(root))
                 {
                     var parentName = Path.GetFileName(Path.GetDirectoryName(candidate) ?? "");
                     if (string.Equals(parentName, archetype, StringComparison.OrdinalIgnoreCase))
+                    {
                         return candidate;
+                    }
                 }
             }
             catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
@@ -709,7 +737,9 @@ public static class SkaCommand
             {
                 var candidate = Path.Combine(root, animationDirectory, archetype, fileName);
                 if (File.Exists(candidate))
+                {
                     return candidate;
+                }
             }
         }
 
@@ -740,13 +770,18 @@ public static class SkaCommand
     private static string? DeriveArchetypeName(string skeletonPath)
     {
         var stem = Path.GetFileNameWithoutExtension(skeletonPath);
-        if (string.IsNullOrEmpty(stem)) return null;
+        if (string.IsNullOrEmpty(stem))
+        {
+            return null;
+        }
 
         // The 50-bone human skeleton is shipped under several names (human, Ped_F, Ped_M, etc.)
         // all pointing to byte-identical .ske data. Its default anim lives under "skater_basics".
         if (stem.Equals("human", StringComparison.OrdinalIgnoreCase) ||
             stem.StartsWith("ped_", StringComparison.OrdinalIgnoreCase))
+        {
             return "skater_basics";
+        }
 
         return stem;
     }
@@ -767,7 +802,9 @@ public static class SkaCommand
              directory = Path.GetDirectoryName(directory))
         {
             if (secondAncestors.Contains(directory))
+            {
                 return directory;
+            }
         }
 
         return null;

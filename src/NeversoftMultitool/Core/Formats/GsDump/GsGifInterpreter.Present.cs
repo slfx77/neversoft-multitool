@@ -40,7 +40,9 @@ internal sealed partial class GsGifInterpreter
         renderAudit.PmodeAlp = alpConst;
         renderAudit.BgColor = (uint)(bgcolor & 0xFFFFFF);
         if (amod)
+        {
             NoteApproximation("pcrtc_amod_ignored");
+        }
 
         var circuit1 = TryReadCircuit(regs, 0, 112, 128, en1);
         var circuit2 = TryReadCircuit(regs, 1, 144, 160, en2);
@@ -89,7 +91,9 @@ internal sealed partial class GsGifInterpreter
 
         Array.Clear(pixels);
         for (var i = 3; i < pixels.Length; i += 4)
+        {
             pixels[i] = 255;
+        }
 
         var bgR = (byte)(bgcolor & 0xFF);
         var bgG = (byte)((bgcolor >> 8) & 0xFF);
@@ -189,7 +193,9 @@ internal sealed partial class GsGifInterpreter
         };
 
         if (!enabled)
+        {
             return new CircuitLayer(null, audit);
+        }
 
         // Prefer the per-(FBP, FBW, PSM) screen-space buffer over a VRAM swizzle read.
         // The buffer holds the post-blend RGBA the rasterizer wrote with full per-FBP
@@ -200,7 +206,10 @@ internal sealed partial class GsGifInterpreter
         var rgba = TryReadCircuitFromFbpBuffer(fbp, fbw, psm, dbx, dby, sourceWidth, sourceHeight)
                    ?? ReadFramebufferRgba(fbp, fbw, psm, sourceWidth, sourceHeight);
         if (rgba != null)
+        {
             audit.NonBlackPixels = CountNonBlackPixels(rgba);
+        }
+
         return new CircuitLayer(rgba, audit);
     }
 
@@ -217,7 +226,10 @@ internal sealed partial class GsGifInterpreter
     {
         if (!renderTargetCache.TryGetSurface(fbp, fbw, psm, out var surface, out var surfaceWidth,
                 out var surfaceHeight))
+        {
             return null;
+        }
+
         var output = new byte[sourceWidth * sourceHeight * 4];
         // PCRTC composition treats the source alpha as the per-pixel "circuit weight"
         // when PMODE.MMOD=1, so display layers must arrive opaque. The legacy VRAM
@@ -231,12 +243,18 @@ internal sealed partial class GsGifInterpreter
         {
             var srcY = dby + y;
             if (srcY < 0 || srcY >= surfaceHeight)
+            {
                 continue;
+            }
+
             for (var x = 0; x < sourceWidth; x++)
             {
                 var srcX = dbx + x;
                 if (srcX < 0 || srcX >= surfaceWidth)
+                {
                     continue;
+                }
+
                 var srcOff = (srcY * surfaceWidth + srcX) * 4;
                 var dstOff = (y * sourceWidth + x) * 4;
                 output[dstOff] = surface[srcOff];
@@ -252,9 +270,15 @@ internal sealed partial class GsGifInterpreter
     private static (byte R, byte G, byte B, byte A) SampleCircuit(CircuitLayer layer, int x, int y, bool enabled)
     {
         if (!enabled || layer.Rgba == null)
+        {
             return (0, 0, 0, 0);
+        }
+
         if (x >= layer.Audit.Width || y >= layer.Audit.Height)
+        {
             return (0, 0, 0, 0);
+        }
+
         var src = (y * layer.Audit.Width + x) * 4;
         var rgba = layer.Rgba;
         return (rgba[src], rgba[src + 1], rgba[src + 2], rgba[src + 3]);
@@ -266,7 +290,9 @@ internal sealed partial class GsGifInterpreter
         for (var i = 0; i + 2 < rgba.Length; i += 4)
         {
             if (rgba[i] != 0 || rgba[i + 1] != 0 || rgba[i + 2] != 0)
+            {
                 count++;
+            }
         }
 
         return count;
@@ -275,14 +301,26 @@ internal sealed partial class GsGifInterpreter
     private void MaybeSaveDrawRt(GsFramebufferTarget target)
     {
         if (options.SaveRtSink == null)
+        {
             return;
+        }
+
         var drawIndex = renderAudit.DrawsSeen;
         if (drawIndex < options.SaveRtStart)
+        {
             return;
+        }
+
         if (options.SaveRtCount.HasValue && drawIndex >= options.SaveRtStart + options.SaveRtCount.Value)
+        {
             return;
+        }
+
         if (options.SaveRtFbp.HasValue && options.SaveRtFbp.Value != target.Fbp)
+        {
             return;
+        }
+
         if (options.SaveRtOnStateTransition)
         {
             // Capture only at framebuffer-state transitions: write nothing while a run of
@@ -291,7 +329,10 @@ internal sealed partial class GsGifInterpreter
             // counter forcing 30x more snapshots than PCSX2 produces.
             var key = ((ulong)target.Fbp << 32) | ((ulong)target.Fbw << 16) | target.Psm;
             if (key == _lastSaveRtTransitionKey)
+            {
                 return;
+            }
+
             _lastSaveRtTransitionKey = key;
         }
 
@@ -308,7 +349,10 @@ internal sealed partial class GsGifInterpreter
         // to 255 for end-of-frame display — not what we want here.
         var rgba = ReadFramebufferRgbaRaw(target.Fbp, target.Fbw, target.Psm, width, height);
         if (rgba == null)
+        {
             return;
+        }
+
         options.SaveRtSink(new GsDrawRtSnapshot(
             drawIndex,
             target.Fbp,

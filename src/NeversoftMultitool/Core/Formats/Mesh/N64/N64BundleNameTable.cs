@@ -63,7 +63,9 @@ internal static class N64BundleNameTable
     {
         var entries = ReadEntries(boot);
         if (entries.Count == 0)
+        {
             return new Dictionary<int, string>();
+        }
 
         var bySlot = new Dictionary<int, string?>();
         foreach (var entry in entries)
@@ -78,14 +80,18 @@ internal static class N64BundleNameTable
             // Null marks a slot already known to be ambiguous, so a third
             // spelling cannot resurrect it.
             if (existing != null && !string.Equals(existing, stem, StringComparison.OrdinalIgnoreCase))
+            {
                 bySlot[entry.Slot] = null;
+            }
         }
 
         var resolved = new Dictionary<int, string>(bySlot.Count);
         foreach (var (slot, name) in bySlot)
         {
             if (name != null)
+            {
                 resolved[slot] = name;
+            }
         }
 
         return resolved;
@@ -98,7 +104,9 @@ internal static class N64BundleNameTable
     internal static IReadOnlyList<Entry> ReadEntries(N64BootImage? boot)
     {
         if (boot == null)
+        {
             return [];
+        }
 
         IReadOnlyList<Entry>? found = null;
         var offset = 0;
@@ -114,7 +122,9 @@ internal static class N64BundleNameTable
             // A second qualifying run would mean this reader cannot tell which
             // table the engine indexes. Decline both.
             if (found != null)
+            {
                 return [];
+            }
 
             found = run;
             offset += run.Count * EntryStride;
@@ -132,11 +142,15 @@ internal static class N64BundleNameTable
             var pointer = boot.ReadUInt32(offset);
             var slot = boot.ReadUInt32(offset + 4);
             if (slot > MaximumSlotIndex)
+            {
                 break;
+            }
 
             var name = boot.TryReadCString(pointer);
             if (name == null || !name.EndsWith(NameSuffix, StringComparison.OrdinalIgnoreCase))
+            {
                 break;
+            }
 
             entries.Add(new Entry(name, (int)slot));
         }

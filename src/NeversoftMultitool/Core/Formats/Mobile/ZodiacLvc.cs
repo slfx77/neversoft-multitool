@@ -21,10 +21,15 @@ public static class ZodiacLvc
     {
         token.ThrowIfCancellationRequested();
         if (data.Length < HeaderSize || data[0] != Type)
+        {
             throw Invalid("missing type-0x70 header", 0);
+        }
+
         var size = (int)(BinaryPrimitives.ReadUInt32LittleEndian(data) >> 8);
         if (size == 0)
+        {
             throw Invalid("empty decoded payload", 0);
+        }
 
         var output = new byte[size];
         var inputPosition = HeaderSize;
@@ -54,7 +59,10 @@ public static class ZodiacLvc
                 RequireOutput(size, outputPosition, length, opcodeOffset);
                 var pattern = data.Slice(inputPosition, width);
                 for (var i = 0; i < count; i++)
+                {
                     pattern.CopyTo(output.AsSpan(outputPosition + i * width, width));
+                }
+
                 inputPosition += width;
                 outputPosition += length;
             }
@@ -73,10 +81,15 @@ public static class ZodiacLvc
                 for (var i = 0; i < count; i++)
                 {
                     if (width == 2)
+                    {
                         BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(outputPosition),
                             unchecked((ushort)value));
+                    }
                     else
+                    {
                         BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(outputPosition), value);
+                    }
+
                     outputPosition += width;
                     value = unchecked(value + (uint)step);
                 }
@@ -88,7 +101,10 @@ public static class ZodiacLvc
                 inputPosition += 2;
                 var length = opcode & 0x7F;
                 if (distance == 0 || distance > outputPosition)
+                {
                     throw Invalid("backward copy points outside decoded data", opcodeOffset);
+                }
+
                 RequireOutput(size, outputPosition, length, opcodeOffset);
                 // A forward byte copy intentionally allows source/destination overlap.
                 for (var i = 0; i < length; i++)
@@ -100,7 +116,10 @@ public static class ZodiacLvc
         }
 
         if (inputPosition != data.Length)
+        {
             throw Invalid("bytes remain after the declared output is complete", inputPosition);
+        }
+
         return output;
     }
 
@@ -122,13 +141,17 @@ public static class ZodiacLvc
     private static void RequireInput(ReadOnlySpan<byte> data, int position, int length)
     {
         if (length > data.Length - position)
+        {
             throw Invalid("truncated opcode data", position);
+        }
     }
 
     private static void RequireOutput(int size, int position, int length, int opcodeOffset)
     {
         if (length > size - position)
+        {
             throw Invalid("opcode exceeds the declared output length", opcodeOffset);
+        }
     }
 
     private static InvalidDataException Invalid(string reason, int position)

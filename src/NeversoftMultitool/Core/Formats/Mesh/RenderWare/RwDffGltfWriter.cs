@@ -31,10 +31,16 @@ public static class RwDffGltfWriter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         var (model, triangles) = Build(clump, textureProvider);
-        if (triangles == 0) return 0;
+        if (triangles == 0)
+        {
+            return 0;
+        }
+
         GltfNormalSmoother.SmoothNormals(model);
         model.SaveGLB(outputPath);
         return triangles;
@@ -60,11 +66,15 @@ public static class RwDffGltfWriter
             foreach (var atomic in clump.Atomics)
             {
                 if (atomic.GeometryIndex < 0 || atomic.GeometryIndex >= clump.Geometries.Length)
+                {
                     continue;
+                }
 
                 var geometry = clump.Geometries[atomic.GeometryIndex];
                 if (geometry.Vertices.Length == 0 || geometry.Triangles.Length == 0)
+                {
                     continue;
+                }
 
                 var frameNode = atomic.FrameIndex >= 0 && atomic.FrameIndex < frameNodes.Length
                     ? frameNodes[atomic.FrameIndex]
@@ -100,7 +110,9 @@ public static class RwDffGltfWriter
         var boneNodes = prebuiltBoneNodes ?? BuildBoneHierarchy(skinRef);
         var joints = new (NodeBuilder Joint, Matrix4x4 InverseBindMatrix)[skinRef.NumBones];
         for (var i = 0; i < skinRef.NumBones; i++)
+        {
             joints[i] = (boneNodes[i], skinRef.Bones[i].InverseBindMatrix);
+        }
 
         var gltfMesh = new MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexJoints4>("skinned_mesh");
         var totalTriangles = 0;
@@ -108,11 +120,15 @@ public static class RwDffGltfWriter
         foreach (var atomic in clump.Atomics)
         {
             if (atomic.GeometryIndex < 0 || atomic.GeometryIndex >= clump.Geometries.Length)
+            {
                 continue;
+            }
 
             var geometry = clump.Geometries[atomic.GeometryIndex];
             if (geometry.Vertices.Length == 0 || geometry.Triangles.Length == 0)
+            {
                 continue;
+            }
 
             // Use this Atomic's own SkinData if available, otherwise fall back to reference
             var skin = atomic.SkinData ?? skinRef;
@@ -151,7 +167,9 @@ public static class RwDffGltfWriter
         }
 
         if (totalTriangles > 0)
+        {
             scene.AddSkinnedMesh(gltfMesh, joints);
+        }
 
         return totalTriangles;
     }
@@ -201,12 +219,16 @@ public static class RwDffGltfWriter
 
             var flags = skin.Bones[i].Flags & 0x03; // mask to push/pop bits
             if ((flags & 0x02) != 0) // PUSH: save current parent before descending
+            {
                 parentStack.Push(currentParent);
+            }
 
             currentParent = i; // this bone becomes the new parent
 
             if ((flags & 0x01) != 0) // POP: restore parent (end of branch)
+            {
                 currentParent = parentStack.Count > 0 ? parentStack.Pop() : -1;
+            }
         }
 
         // Step 2: Compute global bind-pose transforms from IBMs
@@ -214,7 +236,10 @@ public static class RwDffGltfWriter
         for (var i = 0; i < skin.NumBones; i++)
         {
             if (!Matrix4x4.Invert(skin.Bones[i].InverseBindMatrix, out var bindPose))
+            {
                 bindPose = Matrix4x4.Identity;
+            }
+
             globalTransform[i] = bindPose;
         }
 
@@ -242,9 +267,13 @@ public static class RwDffGltfWriter
                 // Row-vector convention: global = local * parentGlobal
                 // So: local = global * inverse(parentGlobal)
                 if (Matrix4x4.Invert(globalTransform[parent], out var invParent))
+                {
                     nodes[i].LocalMatrix = SanitizeAffine(globalTransform[i] * invParent);
+                }
                 else
+                {
                     nodes[i].LocalMatrix = SanitizeAffine(globalTransform[i]);
+                }
             }
             else
             {
@@ -339,7 +368,9 @@ public static class RwDffGltfWriter
         // (2026-07-16); RwDffFileTests pins the exact UV-to-vertex pairing.
         var uv = Vector2.Zero;
         if (geometry.UVs != null && index < geometry.UVs.Length)
+        {
             uv = geometry.UVs[index];
+        }
 
         return new VERTEX(
             new VertexPositionNormal(pos, normal),
@@ -370,7 +401,9 @@ public static class RwDffGltfWriter
 
         var uv = Vector2.Zero;
         if (geometry.UVs != null && index < geometry.UVs.Length)
+        {
             uv = geometry.UVs[index];
+        }
 
         // Joint/weight data from Skin PLG (4 influences per vertex)
         var baseIdx = index * 4;
@@ -396,7 +429,9 @@ public static class RwDffGltfWriter
         var key = material.TextureName ?? $"mat_{material.R}_{material.G}_{material.B}_{material.A}";
 
         if (cache.TryGetValue(key, out var existing))
+        {
             return existing;
+        }
 
         var builder = new MaterialBuilder(key)
             .WithUnlitShader()
@@ -426,9 +461,13 @@ public static class RwDffGltfWriter
         // Alpha handling: flat material alpha OR embedded texture alpha
         // (cutouts must be MASK — BLEND disables depth-write in the web viewer).
         if (material.A < 255 || textureAlphaMode == "BLEND")
+        {
             builder.WithAlpha(AlphaMode.BLEND);
+        }
         else if (textureAlphaMode == "MASK")
+        {
             builder.WithAlpha(AlphaMode.MASK);
+        }
 
         cache[key] = builder;
         return builder;
@@ -438,7 +477,9 @@ public static class RwDffGltfWriter
     {
         const string key = "__default__";
         if (cache.TryGetValue(key, out var existing))
+        {
             return existing;
+        }
 
         var builder = new MaterialBuilder(key)
             .WithUnlitShader()
@@ -460,7 +501,9 @@ public static class RwDffGltfWriter
         foreach (var tex in txdResult.Textures)
         {
             if (tex.Pixels != null && tex.Name != null)
+            {
                 lookup.TryAdd(tex.Name, tex);
+            }
         }
 
         return textureName =>
@@ -470,7 +513,9 @@ public static class RwDffGltfWriter
             {
                 var extIdx = textureName.LastIndexOf('.');
                 if (extIdx <= 0 || !lookup.TryGetValue(textureName[..extIdx], out tex))
+                {
                     return null;
+                }
             }
 
             return ImageWriter.WritePngToMemory(tex.Width, tex.Height, tex.Pixels!);

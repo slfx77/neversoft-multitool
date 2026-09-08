@@ -48,7 +48,9 @@ public static class GbaDhjResources
     {
         var table = TableAddress - (int)RomBase;
         if (table < 0 || table >= rom.Length)
+        {
             return [];
+        }
 
         var resources = new List<Resource>();
         while (resources.Count < MaxEntries
@@ -59,11 +61,15 @@ public static class GbaDhjResources
             var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(at + 4, 4));
             var relative = (int)BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(at + 8, 4));
             if (kind != RawKind && kind != CompressedKind)
+            {
                 break;
+            }
 
             var data = table + relative - 4;
             if (size <= 0 || data < 0 || data + size > rom.Length)
+            {
                 break;
+            }
 
             resources.Add(new Resource(resources.Count, kind, size, data));
         }
@@ -79,11 +85,15 @@ public static class GbaDhjResources
     public static byte[]? TryExpand(ReadOnlySpan<byte> rom, Resource resource)
     {
         if (resource.DataOffset < 0 || resource.DataOffset + resource.Size > rom.Length)
+        {
             return null;
+        }
 
         var stored = rom.Slice(resource.DataOffset, resource.Size);
         if (!resource.IsCompressed)
+        {
             return stored.ToArray();
+        }
 
         if (stored.Length <= 4
             || BinaryPrimitives.ReadUInt32LittleEndian(stored[..4]) != CompressedMagic)

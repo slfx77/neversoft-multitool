@@ -23,7 +23,9 @@ public static class TrgCommandList
         {
             var opcode = reader.ReadUInt16();
             if (opcode == 0xFFFF)
+            {
                 break;
+            }
 
             var name = CommandNames.GetValueOrDefault(opcode, $"Unknown_0x{opcode:X4}");
             var args = new List<object>();
@@ -32,7 +34,9 @@ public static class TrgCommandList
             {
                 args.Add(ReadString(reader, endPos));
                 for (var i = 0; i < 3 && reader.BaseStream.Position + 2 <= endPos; i++)
+                {
                     args.Add(reader.ReadUInt16());
+                }
             }
             else if (StringCommands.Contains(opcode))
             {
@@ -45,33 +49,46 @@ public static class TrgCommandList
             else if (OneArgCommands.Contains(opcode))
             {
                 if (reader.BaseStream.Position + 2 <= endPos)
+                {
                     args.Add(reader.ReadUInt16());
+                }
             }
             else if (TwoArgCommands.Contains(opcode))
             {
                 for (var i = 0; i < 2 && reader.BaseStream.Position + 2 <= endPos; i++)
+                {
                     args.Add(reader.ReadUInt16());
+                }
             }
             else if (ThreeArgCommands.Contains(opcode))
             {
                 for (var i = 0; i < 3 && reader.BaseStream.Position + 2 <= endPos; i++)
+                {
                     args.Add(reader.ReadUInt16());
+                }
             }
             else if (opcode == 0x85) // KillEverythingInBox — 6 int32 values (bounding box)
             {
                 for (var i = 0; i < 6 && reader.BaseStream.Position + 4 <= endPos; i++)
+                {
                     args.Add(reader.ReadInt32() / 4096.0);
+                }
             }
             else if (opcode is 0x8D or 0xC0 or 0xC1 or 0xD1) // SetVisibilityInBox variants
             {
                 if (reader.BaseStream.Position + 2 <= endPos)
+                {
                     args.Add(reader.ReadUInt16()); // type
+                }
                 // Read bounding boxes until 0xFF sentinel
                 while (reader.BaseStream.Position + 2 <= endPos)
                 {
                     var val = reader.ReadUInt16();
                     if (val == 0x00FF)
+                    {
                         break;
+                    }
+
                     args.Add(val);
                 }
             }
@@ -79,40 +96,60 @@ public static class TrgCommandList
             {
                 Align4(reader);
                 if (reader.BaseStream.Position + 4 <= endPos)
+                {
                     args.Add($"0x{reader.ReadUInt32():X8}");
+                }
+
                 for (var i = 0; i < 3 && reader.BaseStream.Position + 2 <= endPos; i++)
+                {
                     args.Add(reader.ReadUInt16());
+                }
             }
             else if (opcode == 0xC2) // SendPushback — align4, checksum
             {
                 Align4(reader);
                 if (reader.BaseStream.Position + 4 <= endPos)
+                {
                     args.Add($"0x{reader.ReadUInt32():X8}");
+                }
             }
             else if (opcode == 0xC4) // BuzzSpideySense — 2 uint16
             {
                 for (var i = 0; i < 2 && reader.BaseStream.Position + 2 <= endPos; i++)
+                {
                     args.Add(reader.ReadUInt16());
+                }
             }
             else if (opcode == 0xC9) // GapPolyHit — align4, checksum, int16
             {
                 Align4(reader);
                 if (reader.BaseStream.Position + 4 <= endPos)
+                {
                     args.Add($"0x{reader.ReadUInt32():X8}");
+                }
+
                 if (reader.BaseStream.Position + 2 <= endPos)
+                {
                     args.Add(reader.ReadInt16());
+                }
             }
             else if (opcode == 0xB4) // SetSpideyCamValue — 10 bytes
             {
                 for (var i = 0; i < 5 && reader.BaseStream.Position + 2 <= endPos; i++)
+                {
                     args.Add(reader.ReadUInt16());
+                }
             }
             else if (opcode == 2) // SetCheatRestarts — strings until empty
             {
                 while (reader.BaseStream.Position + 1 <= endPos)
                 {
                     var str = ReadString(reader, endPos);
-                    if (str.Length == 0) break;
+                    if (str.Length == 0)
+                    {
+                        break;
+                    }
+
                     args.Add(str);
                 }
             }
@@ -181,7 +218,10 @@ public static class TrgCommandList
                 case 0x2135: // V_CHECKSUM_2 — align4 + uint32
                     Align4(reader);
                     if (reader.BaseStream.Position + 4 <= endPos)
+                    {
                         op.Value = $"0x{reader.ReadUInt32():X8}";
+                    }
+
                     break;
 
                 case 0x2100: // V_HEALTH
@@ -216,14 +256,20 @@ public static class TrgCommandList
                 case 0x4309: // C_IS_BOUNCY
                 case 0x4503: // C_MAKE_RAIN
                     if (reader.BaseStream.Position + 2 <= endPos)
+                    {
                         op.Value = reader.ReadUInt16();
+                    }
+
                     break;
 
                 case 0x4290: // C_PLAY_SFX — int16
                 case 0x4291: // C_PLAY_POSITIONAL_SFX
                 case 0x4507: // C_PLAY_LOOPING_SFX
                     if (reader.BaseStream.Position + 2 <= endPos)
+                    {
                         op.Value = reader.ReadInt16();
+                    }
+
                     break;
 
                 case 0x4508: // C_PLAY_LOOPING_POSITIONAL_SFX — int16, uint16
@@ -238,7 +284,10 @@ public static class TrgCommandList
 
                 case 0x2125: // V_ATTRIBUTE — uint16, uint16
                     if (reader.BaseStream.Position + 4 <= endPos)
+                    {
                         op.Value = new object[] { reader.ReadUInt16(), reader.ReadUInt16() };
+                    }
+
                     break;
 
                 case 0x2127: // V_ANGULAR_VELOCITY — 3x int16
@@ -246,7 +295,10 @@ public static class TrgCommandList
                 case 0x2134: // V_VELOCITY
                 case 0x2137: // V_ANGLES
                     if (reader.BaseStream.Position + 6 <= endPos)
+                    {
                         op.Value = new object[] { reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16() };
+                    }
+
                     break;
 
                 case 0x429B: // C_SMOKEJET_ON — 6 uint16
@@ -254,7 +306,10 @@ public static class TrgCommandList
                     {
                         var vals = new object[6];
                         for (var i = 0; i < 6; i++)
+                        {
                             vals[i] = reader.ReadUInt16();
+                        }
+
                         op.Value = vals;
                     }
 
@@ -265,7 +320,10 @@ public static class TrgCommandList
                     {
                         var vals = new object[5];
                         for (var i = 0; i < 5; i++)
+                        {
                             vals[i] = reader.ReadUInt16();
+                        }
+
                         op.Value = vals;
                     }
 
@@ -275,7 +333,10 @@ public static class TrgCommandList
                 case 0x4307: // C_SCALE_Y
                 case 0x4308: // C_SCALE_Z
                     if (reader.BaseStream.Position + 4 <= endPos)
+                    {
                         op.Value = new object[] { reader.ReadInt16(), reader.ReadUInt16() };
+                    }
+
                     break;
 
                 case 0x42B0: // C_TEXT_MESSAGE — null-terminated string, align 2
@@ -285,24 +346,33 @@ public static class TrgCommandList
                 case 0x4201: // C_CYCLE_ANIM — anim, speed
                 case 0x4304: // C_SCALE_ALL — percent, frames
                     if (reader.BaseStream.Position + 4 <= endPos)
+                    {
                         op.Value = new object[] { reader.ReadUInt16(), reader.ReadUInt16() };
+                    }
+
                     break;
 
                 case 0x4302: // C_SET_ROTATION — 3x int16 (XYZ angular speed)
                     if (reader.BaseStream.Position + 6 <= endPos)
+                    {
                         op.Value = new object[] { reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16() };
+                    }
+
                     break;
 
                 case 0x4220: // C_MOVE_TO_ABSOLUTE — align4 + 3x int32
                 case 0x4222: // C_MOVE_RELATIVE — align4 + 3x int32
                     Align4(reader);
                     if (reader.BaseStream.Position + 12 <= endPos)
+                    {
                         op.Value = new object[]
                         {
                             reader.ReadInt32() / 4096.0,
                             reader.ReadInt32() / 4096.0,
                             reader.ReadInt32() / 4096.0
                         };
+                    }
+
                     break;
 
                 case 0x4200: // C_LOAD_MODEL — null-terminated string
@@ -346,7 +416,10 @@ public static class TrgCommandList
 
                 case 0x4118: // C_IF_SPATIAL — two int16 operands
                     if (reader.BaseStream.Position + 4 <= endPos)
+                    {
                         op.Value = new object[] { reader.ReadInt16(), reader.ReadInt16() };
+                    }
+
                     break;
 
                 // Opcodes that take a script value (recursive-ish in the reference impl)
@@ -362,7 +435,10 @@ public static class TrgCommandList
                 case 0x42B3: // C_SEND_SIGNAL_TO_NODE
                 case 0x42B4: // C_SEND_PULSE_TO_NODE
                     if (reader.BaseStream.Position + 2 <= endPos)
+                    {
                         op.Value = reader.ReadUInt16();
+                    }
+
                     break;
             }
 
@@ -384,9 +460,11 @@ public static class TrgCommandList
             {
                 var alignedPos = (reader.BaseStream.Position + 1) & ~1L;
                 if (alignedPos > endPos || alignedPos > streamLength)
+                {
                     throw new InvalidDataException(
                         $"TRG string at position {startPos} cannot align to position {alignedPos} " +
                         $"within boundary {endPos} and stream length {streamLength}.");
+                }
 
                 reader.BaseStream.Position = alignedPos;
                 return sb.ToString();
@@ -403,6 +481,8 @@ public static class TrgCommandList
     {
         var pos = reader.BaseStream.Position;
         if (pos % 4 != 0)
+        {
             reader.BaseStream.Position = pos + (4 - pos % 4);
+        }
     }
 }

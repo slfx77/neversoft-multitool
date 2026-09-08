@@ -129,10 +129,15 @@ public static class N64SfxInspectCommand
         {
             var rom = File.ReadAllBytes(input);
             if (!N64AssetCarver.TryCarve(rom, out var assets))
+            {
                 throw new InvalidDataException("the ROM has no supported Edge of Reality master asset directory");
+            }
 
             if (!N64RomArchive.TryReadMasterDirectory(rom, out _, out _, out var bootTable))
+            {
                 throw new InvalidDataException("the ROM master directory no longer resolves its boot table");
+            }
+
             var bootData = N64RomArchive.ExtractTable(rom, bootTable);
             var bootHash = Convert.ToHexString(SHA256.HashData(bootData));
             N64CompiledSfxAliasMap? compiledAliasMap = null;
@@ -166,7 +171,9 @@ public static class N64SfxInspectCommand
         }
 
         if (classification is not null)
+        {
             throw new InvalidDataException(classification);
+        }
 
         var bank = N64SfxCueBank.Parse(File.ReadAllBytes(input));
         var source = Path.GetFileName(input);

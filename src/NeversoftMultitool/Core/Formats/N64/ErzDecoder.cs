@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 
 namespace NeversoftMultitool.Core.Formats.N64;
 
@@ -27,6 +28,19 @@ namespace NeversoftMultitool.Core.Formats.N64;
 ///     block. Transcribed from the core at RAM 0x80001408 and validated the
 ///     same way as v2.
 /// </summary>
+[SuppressMessage("Major Code Smell", "S907",
+    Justification =
+        "The gotos ARE the transcription: each label is named for the address it has in the " +
+        "cartridge's own MIPS decompressor, so the control flow can be diffed against the ROM. " +
+        "Restructuring it into loops would discard the only thing that makes this decoder " +
+        "reviewable, and it is validated against emulator goldens rather than by inspection.")]
+[SuppressMessage("Major Code Smell", "S1854",
+    Justification =
+        "The decoders are instruction-for-instruction transcriptions of the cartridges' own " +
+        "MIPS decompressors, with labels named after the original addresses. The register " +
+        "variables are written where the original writes them, including where the next " +
+        "instruction overwrites the value; keeping them is what makes the transcription " +
+        "reviewable against the ROM.")]
 public static class ErzDecoder
 {
     public const int HeaderSize = 18;
@@ -56,7 +70,10 @@ public static class ErzDecoder
     public static byte[] Decode(byte[] block)
     {
         if (!IsErz(block))
+        {
             throw new InvalidDataException("Not an ERZ block");
+        }
+
         return block[3] == 2 ? DecodeV2(block) : DecodeV1(block);
     }
 
@@ -69,7 +86,9 @@ public static class ErzDecoder
     {
         var decompressedSize = GetDecompressedSize(block);
         if (decompressedSize < 0 || decompressedSize > 1 << 24)
+        {
             throw new InvalidDataException($"Implausible ERZ output size {decompressedSize}");
+        }
 
         var compressedSize = GetCompressedSize(block);
         if (compressedSize <= 0 || compressedSize > block.Length - HeaderSize)
@@ -89,7 +108,9 @@ public static class ErzDecoder
         // pairs + 0x40 bytes of per-entry metadata each.
         var tables = new byte[3][];
         for (var t = 0; t < 3; t++)
+        {
             tables[t] = new byte[0x80];
+        }
 
         byte SrcByte(int index)
         {
@@ -128,7 +149,10 @@ public static class ErzDecoder
             var value = t6 & mask;
             t7 -= count;
             if (t7 < 0)
+            {
                 count = Refill(count);
+            }
+
             t6 >>= count;
             return value;
         }
@@ -138,11 +162,15 @@ public static class ErzDecoder
         {
             var count = (int)ReadBits(0x1F, 5) - 1; // 0x1728
             if (count < 0)
+            {
                 return;
+            }
 
             var lengths = new byte[16]; // 0x175C
             for (var index = 0; index <= count; index++)
+            {
                 lengths[index] = (byte)ReadBits(0xF, 4);
+            }
 
             var t0 = 0x80000000u; // 0x1794
             var t2 = 0u;
@@ -153,7 +181,9 @@ public static class ErzDecoder
                 {
                     var symbolLength = lengths[count - t4];
                     if (symbolLength != t1) // 0x17C0
+                    {
                         continue;
+                    }
 
                     var maskValue = (1 << t1) - 1; // 0x17C8
                     table[p + 1] = (byte)maskValue;
@@ -170,9 +200,14 @@ public static class ErzDecoder
                         t5 <<= 1;
                         reversed >>= 1;
                         if (top != 0)
+                        {
                             reversed |= 0x8000;
+                        }
+
                         if (bit == 0)
+                        {
                             break;
+                        }
                     }
 
                     reversed >>= 16 - t1; // 0x1828
@@ -201,24 +236,34 @@ public static class ErzDecoder
             while (true) // 0x15BC
             {
                 if (p + 4 > 0x40)
+                {
                     throw new InvalidDataException("ERZ v1 code lookup ran off its table");
+                }
+
                 var mask = (table[p] << 8) | table[p + 1];
                 var code = (table[p + 2] << 8) | table[p + 3];
                 p += 4;
                 if ((int)(t6 & (uint)mask) - code == 0)
+                {
                     break;
+                }
             }
 
             var lengthBits = table[p + 0x3C]; // 0x15F4
             t7 -= lengthBits;
             int consume = lengthBits;
             if (t7 < 0)
+            {
                 consume = Refill(consume); // 0x1610
+            }
+
             t6 >>= consume; // 0x1620
 
             int symbol = table[p + 0x3D]; // 0x1624
             if (symbol - 2 < 0) // 0x162C
+            {
                 return symbol;
+            }
 
             var extraBits = symbol - 1; // 0x1638
             var extraMask = (table[p + 0x3E] << 8) | table[p + 0x3F]; // 0x1644
@@ -226,7 +271,10 @@ public static class ErzDecoder
             t7 -= extraBits; // 0x1658
             consume = extraBits;
             if (t7 < 0)
+            {
                 consume = Refill(consume); // 0x1664
+            }
+
             t6 >>= consume; // 0x167C
             return (1 << extraBits) | value; // 0x1680
         }
@@ -251,14 +299,23 @@ public static class ErzDecoder
                     while (true)
                     {
                         if (s3 >= compressedEnd)
+                        {
                             throw new InvalidDataException(
                                 "ERZ v1 literal exceeds its declared compressed payload");
+                        }
+
                         if (s4 >= output.Length)
+                        {
                             throw new InvalidDataException("ERZ v1 output overrun");
+                        }
+
                         output[s4++] = SrcByte(s3);
                         s3 += 1;
                         if (t0 == 0)
+                        {
                             break;
+                        }
+
                         t0 -= 1;
                     }
 
@@ -276,19 +333,31 @@ public static class ErzDecoder
                     var distance = DecodeSymbol(tables[1]);
                     var s1 = s4 - distance - 1; // 0x14EC
                     if (s1 < 0)
+                    {
                         throw new InvalidDataException("ERZ v1 match before start of output");
+                    }
+
                     var length = DecodeSymbol(tables[2]); // 0x14F8
 
                     if (s4 >= output.Length)
+                    {
                         throw new InvalidDataException("ERZ v1 output overrun");
+                    }
+
                     output[s4++] = output[s1++]; // 0x150C
                     while (true) // 0x151C
                     {
                         if (s4 >= output.Length)
+                        {
                             throw new InvalidDataException("ERZ v1 output overrun");
+                        }
+
                         output[s4++] = output[s1++];
                         if (length == 0)
+                        {
                             break;
+                        }
+
                         length -= 1;
                     }
 
@@ -320,7 +389,9 @@ public static class ErzDecoder
     {
         var decompressedSize = GetDecompressedSize(block);
         if (decompressedSize < 0 || decompressedSize > 1 << 24)
+        {
             throw new InvalidDataException($"Implausible ERZ output size {decompressedSize}");
+        }
 
         var compressedSize = GetCompressedSize(block);
         if (compressedSize <= 0 || compressedSize > block.Length - HeaderSize)
@@ -340,14 +411,20 @@ public static class ErzDecoder
         byte NextByte()
         {
             if (i >= compressedEnd)
+            {
                 throw new InvalidDataException("ERZ stream overrun");
+            }
+
             return block[i++];
         }
 
         void Put(byte value)
         {
             if (o >= output.Length)
+            {
                 throw new InvalidDataException("ERZ output overrun");
+            }
+
             output[o++] = value;
         }
 
@@ -361,7 +438,10 @@ public static class ErzDecoder
         t2 += t2;
         t7 = (t2 >> 8) & 1;
         if (t7 != 0)
+        {
             goto L1148;
+        }
+
         Put(NextByte()); // 0x1124 literal
         t2 += t2;
         t7 = (t2 >> 8) & 1;
@@ -400,7 +480,9 @@ public static class ErzDecoder
         } // 0x1230
 
         if (t7 == 0) // 0x1174
+        {
             goto LF28;
+        }
 
         t2 += t2;
         t7 = (t2 >> 8) & 1;
@@ -412,7 +494,9 @@ public static class ErzDecoder
         } // 0x124C
 
         if (t7 == 0) // 0x1194
+        {
             goto L1044;
+        }
 
         t0 += 1; // 0x119C
         t2 += t2;
@@ -425,12 +509,17 @@ public static class ErzDecoder
         } // 0x1268
 
         if (t7 == 0) // 0x11B8
+        {
             goto LFA0;
+        }
 
         // 0x11C0: explicit length byte; 0 is the end-of-stream escape
         t0 = NextByte();
         if (t0 == 0)
+        {
             goto L12BC;
+        }
+
         t0 += 8;
         goto LFA0;
 
@@ -455,7 +544,10 @@ public static class ErzDecoder
         } // 0xE0C
 
         if (t7 == 0) // 0xF60
+        {
             goto LFA0;
+        }
+
         t0 -= 1; // 0xF68
         t2 += t2;
         t7 = (t2 >> 8) & 1;
@@ -469,9 +561,11 @@ public static class ErzDecoder
         t0 = t0 + t0 + t7; // 0xF84
         t7 = (t0 >> 16) & 1;
         if (t0 == 9)
+        {
             goto LEB4;
+        }
 
-        LFA0: // distance decode
+    LFA0: // distance decode
         t2 += t2;
         t7 = (t2 >> 8) & 1;
         t2 &= 0xFF;
@@ -482,7 +576,10 @@ public static class ErzDecoder
         } // 0xE44
 
         if (t7 == 0) // 0xFB8
+        {
             goto L1044;
+        }
+
         t2 += t2;
         t7 = (t2 >> 8) & 1;
         t2 &= 0xFF; // 0xFC0
@@ -503,9 +600,15 @@ public static class ErzDecoder
         } // 0xE7C
 
         if (t7 != 0) // 0xFF8
+        {
             goto L11DC;
+        }
+
         if (t1 != 0) // 0x1000
+        {
             goto L1034;
+        }
+
         t1 += 1; // 0x1008
 
         L100C:
@@ -530,7 +633,10 @@ public static class ErzDecoder
         t1 = NextByte() | s3;
         t6 = o - t1 - 1;
         if (t6 < 0)
+        {
             throw new InvalidDataException("ERZ match before start of output");
+        }
+
         t7 = t0 & 1; // 0x1060
         t0 = (int)((uint)t0 >> 1);
         if (t7 != 0)
@@ -541,7 +647,9 @@ public static class ErzDecoder
 
         t0 -= 1; // 0x1080
         if (t1 != 0)
+        {
             goto L10B8;
+        }
 
         // 0x108C: distance 0 — RLE fill with the byte at the match source
         var fill = output[t6];
@@ -590,7 +698,10 @@ public static class ErzDecoder
         } // 0x12A0
 
         if (t7 != 0) // 0x1220
+        {
             goto L1034;
+        }
+
         goto L100C;
 
         L12BC: // end-of-stream escape: one bit decides continue vs exit
@@ -604,7 +715,9 @@ public static class ErzDecoder
         } // 0x12D4
 
         if (t7 != 0)
+        {
             goto L1110;
+        }
         // 0x12F4: the scratch drain reads the u16 the init zeroed — a no-op —
         // then the core returns success.
         if (o != output.Length)

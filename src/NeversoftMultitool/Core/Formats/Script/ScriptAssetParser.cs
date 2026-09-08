@@ -41,7 +41,9 @@ internal static class ScriptAssetParser
         ArgumentNullException.ThrowIfNull(name);
 
         if (HasScriptSuffix(name, ".qb") || HasScriptSuffix(name, ".sqb"))
+        {
             return ScriptAssetKind.Qb;
+        }
 
         return HasScriptSuffix(name, ".trg") ? ScriptAssetKind.Trg : null;
     }
@@ -64,7 +66,9 @@ internal static class ScriptAssetParser
     private static bool HasScriptSuffix(string name, string scriptSuffix)
     {
         if (name.EndsWith(scriptSuffix, StringComparison.OrdinalIgnoreCase))
+        {
             return true;
+        }
 
         return PlatformSuffixes.Any(platformSuffix =>
             name.EndsWith(scriptSuffix + platformSuffix, StringComparison.OrdinalIgnoreCase));

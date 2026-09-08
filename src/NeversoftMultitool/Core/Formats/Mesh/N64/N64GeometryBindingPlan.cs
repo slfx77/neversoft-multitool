@@ -15,10 +15,12 @@ internal readonly record struct N64GeometryBindingPlan
         N64GeometryBindingMode mode,
         float vertexScaleFactor)
     {
-        if (objectCount < 0)
-            throw new ArgumentOutOfRangeException(nameof(objectCount));
+        ArgumentOutOfRangeException.ThrowIfNegative(objectCount);
+
         if (!float.IsFinite(vertexScaleFactor) || vertexScaleFactor <= 0f)
+        {
             throw new ArgumentOutOfRangeException(nameof(vertexScaleFactor));
+        }
 
         ObjectCount = objectCount;
         Mode = mode;
@@ -88,9 +90,15 @@ internal readonly record struct N64GeometryBindingPlan
     public int ResolveSkinJoint(int placingObjectIndex, int matrixIndex)
     {
         if (!IsSkinned)
+        {
             throw new InvalidOperationException("N64 corner is not covered by an animated binding plan.");
+        }
+
         if (!TryResolveOffsetObjectIndex(placingObjectIndex, matrixIndex, out var jointIndex))
+        {
             throw new InvalidOperationException("N64 corner is outside the animated binding plan.");
+        }
+
         return jointIndex;
     }
 }

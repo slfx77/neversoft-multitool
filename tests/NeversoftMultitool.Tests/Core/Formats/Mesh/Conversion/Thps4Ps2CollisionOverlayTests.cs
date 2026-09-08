@@ -43,7 +43,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             var readable = CollisionOverlayResolver.TryReadThps4Ps2Collision(
                 source, source.EntryName, Token, out var resolved, out var components);
             Assert.Equal(readable, CollisionOverlayResolver.HasSupportedCompanion(
-                source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
+                source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
             if (!readable)
             {
                 Assert.Null(resolved);
@@ -223,11 +223,11 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         var source = new FileSystemAssetSource(path!);
         var state = DocumentState.Capture(document);
         Assert.False(CollisionOverlayResolver.TryPopulate(document, source, "other.geom.ps2",
-            ModelSourceKind.Ps2Geom, Token));
+            ModelSourceKind.Ps2Geom, cancellationToken: Token));
         state.AssertUnchanged(document);
 
         Assert.True(CollisionOverlayResolver.TryPopulate(document, source, source.EntryName,
-            ModelSourceKind.Ps2Geom, Token));
+            ModelSourceKind.Ps2Geom, cancellationToken: Token));
         Assert.Single(document.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         AssertRejectedWithoutMutation(document, path!);
 
@@ -267,7 +267,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         using var fixture = CopyFixture("motox");
         var source = new FileSystemAssetSource(fixture.MainPath);
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
-            source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
+            source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
         var document = Parse(new MeshModelParser(), fixture.MainPath);
         var package = File.ReadAllBytes(fixture.MainPackagePath);
         var entryName = "Levels/motox/motox.col.ps2";
@@ -337,7 +337,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         Assert.Null(composition);
         Assert.Null(components);
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-            source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
+            source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
         AssertRejectedWithoutMutation(document, fixture.MainPath);
     }
 
@@ -377,7 +377,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         }
 
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
-            source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
+            source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
 
         void AssertWholeOverlayRejected()
         {
@@ -386,7 +386,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             Assert.Null(composition);
             Assert.Null(components);
             Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-                source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
+                source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
             AssertRejectedWithoutMutation(document, fixture.MainPath);
         }
     }
@@ -427,7 +427,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         WriteFile(canonical[..^SceneSuffix.Length] + ".col.ps2", collision);
         var source = new FileSystemAssetSource(canonical);
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-            source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
+            source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
         Assert.False(CollisionOverlayResolver.TryReadThps4Ps2Collision(
             source, source.EntryName, Token, out _, out _));
 
@@ -436,10 +436,10 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         WriteFile(custom[..^SceneSuffix.Length] + ".col.ps2", collision);
         var customSource = new FileSystemAssetSource(custom);
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
-            customSource, customSource.EntryName, ModelSourceKind.Ps2Geom, Token));
+            customSource, customSource.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
         var customDocument = new ModelDocument { Name = owner, SourceKind = ModelSourceKind.Ps2Geom };
         Assert.True(CollisionOverlayResolver.TryPopulate(customDocument, customSource,
-            customSource.EntryName, ModelSourceKind.Ps2Geom, Token));
+            customSource.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
         Assert.Single(customDocument.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         Assert.Empty(customDocument.NativeMetadata.OfType<Thps4Ps2CollisionOverlayMetadata>());
     }
@@ -464,11 +464,11 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 Assert.NotNull(entry);
                 var source = new ArchiveAssetSource(backend, entry!);
                 Assert.Equal(accepted, CollisionOverlayResolver.HasSupportedCompanion(
-                    source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
+                    source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
                 var document = new ModelDocument { Name = "a", SourceKind = ModelSourceKind.Ps2Geom };
                 var state = DocumentState.Capture(document);
                 Assert.Equal(accepted, CollisionOverlayResolver.TryPopulate(
-                    document, source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
+                    document, source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
                 if (accepted)
                 {
                     Assert.Equal(1, document.TriangleCount);
@@ -496,11 +496,11 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         var document = new ModelDocument { Name = "cancelled", SourceKind = ModelSourceKind.Ps2Geom };
         var state = DocumentState.Capture(document);
         Assert.Throws<OperationCanceledException>(() => CollisionOverlayResolver.HasSupportedCompanion(
-            source, source.EntryName, ModelSourceKind.Ps2Geom, cancellation.Token));
+            source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => CollisionOverlayResolver.TryReadThps4Ps2Collision(
             source, source.EntryName, cancellation.Token, out _, out _));
         Assert.Throws<OperationCanceledException>(() => CollisionOverlayResolver.TryPopulate(
-            document, source, source.EntryName, ModelSourceKind.Ps2Geom, cancellation.Token));
+            document, source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = source, FileName = source.EntryName, OutputStem = "motox",
@@ -578,7 +578,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         var source = new FileSystemAssetSource(path);
         var state = DocumentState.Capture(document);
         Assert.False(CollisionOverlayResolver.TryPopulate(
-            document, source, source.EntryName, ModelSourceKind.Ps2Geom, Token));
+            document, source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
         state.AssertUnchanged(document);
     }
 

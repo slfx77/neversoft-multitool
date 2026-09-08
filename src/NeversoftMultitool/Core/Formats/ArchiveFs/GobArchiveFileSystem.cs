@@ -74,8 +74,10 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
     public override byte[] ReadEntry(ArchiveEntry entry)
     {
         if (entry.Offset < 0 || entry.Offset >= _index.Files.Count)
+        {
             throw new InvalidDataException(
                 $"{DisplayPath}::{entry.FullName}: entry index {entry.Offset} is outside the GOB file table.");
+        }
 
         return GobArchive.ReadFile(_index, (int)entry.Offset, _read);
     }
@@ -83,7 +85,10 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
     protected override void Dispose(bool disposing)
     {
         if (disposing)
+        {
             _handle?.Dispose();
+        }
+
         base.Dispose(disposing);
     }
 }

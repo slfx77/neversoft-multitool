@@ -23,23 +23,31 @@ public sealed class PsxLayoutFile
     {
         using var stream = File.OpenRead(filePath);
         if (stream.Length - stream.Position < FileHeaderSize)
+        {
             return null;
+        }
 
         using var reader = new BinaryReader(stream);
 
         var version = reader.ReadUInt16();
         if (version is not (0x03 or 0x04 or 0x06))
+        {
             return null;
+        }
 
         var magic = reader.ReadUInt16();
         if (magic != 0x0002)
+        {
             return null;
+        }
 
         var metaTop = reader.ReadUInt32();
         var objectCount = reader.ReadUInt32();
 
         if (objectCount == 0)
+        {
             return null;
+        }
 
         // Read objects (36 bytes each)
         var objects = new List<PsxLayoutObject>((int)objectCount);
@@ -69,7 +77,9 @@ public sealed class PsxLayoutFile
 
         var meshCount = reader.ReadUInt32();
         if (meshCount == 0)
+        {
             return null;
+        }
 
         // Skip mesh top pointers (we don't need geometry offsets)
         reader.BaseStream.Seek(meshCount * 4, SeekOrigin.Current);

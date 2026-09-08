@@ -77,9 +77,15 @@ public static class N64TexFile
     public static N64Texture Decode(byte[] data)
     {
         if (IsImageRecord(data))
+        {
             return DecodeImageRecord(data);
+        }
+
         if (IsDictionaryRecord(data))
+        {
             return DecodeDictionaryRecord(data);
+        }
+
         throw new InvalidDataException("Not an N64 texture record");
     }
 
@@ -98,24 +104,36 @@ public static class N64TexFile
     public static bool IsDictionaryRecord(ReadOnlySpan<byte> data)
     {
         if (data.Length < DictPayloadOffset + 1)
+        {
             return false;
+        }
+
         var nul = data[..32].IndexOf((byte)0);
         if (nul < 2)
+        {
             return false;
+        }
+
         for (var i = 0; i < nul; i++)
         {
             if (data[i] < 0x20 || data[i] > 0x7E)
+            {
                 return false;
+            }
         }
 
         var width = BinaryPrimitives.ReadUInt16BigEndian(data[0x20..]);
         var height = BinaryPrimitives.ReadUInt16BigEndian(data[0x22..]);
         if (width is < 1 or > 1024 || height is < 1 or > 1024)
+        {
             return false;
+        }
 
         var dataSize = BinaryPrimitives.ReadUInt16BigEndian(data[0x2A..]);
         if (!TryGetPixelLayout(data, width, height, out var format, out _))
+        {
             return false;
+        }
 
         // CI4 records require a 16-entry, big-endian RGBA5551 palette after
         // the declared pixel payload. Include it in the recognition boundary
@@ -231,14 +249,21 @@ public static class N64TexFile
             var stride = ((levelWidth * bitsPerTexel + 7) / 8 + 7) & ~7;
             var size = stride * levelHeight;
             if (offset + size > dataSize)
+            {
                 break;
+            }
 
             canonical.Add(new StoredLevelLayout(level, levelWidth, levelHeight, stride, offset));
             offset += size;
             if (offset == dataSize)
+            {
                 return new StoredLevelPlan(canonical, 0);
+            }
+
             if (levelWidth == 1 && levelHeight == 1)
+            {
                 break;
+            }
 
             levelWidth = Math.Max(1, levelWidth / 2);
             levelHeight = Math.Max(1, levelHeight / 2);
@@ -385,7 +410,10 @@ public static class N64TexFile
     private static byte[] ReadPalette(ReadOnlySpan<byte> data, int offset)
     {
         if (offset + 32 > data.Length)
+        {
             throw new InvalidDataException("N64 CI4 record is missing its palette");
+        }
+
         return data.Slice(offset, 32).ToArray();
     }
 
@@ -449,28 +477,43 @@ public static class N64TexFile
     {
         width = height = colors = stride = paletteOffset = pixelOffset = 0;
         if (data.Length < 4 + 4 * 4 + 28)
+        {
             return false;
+        }
+
         if (BinaryPrimitives.ReadUInt32BigEndian(data) != 3)
+        {
             return false;
+        }
 
         Span<int> offsets = stackalloc int[4];
         for (var k = 0; k < 4; k++)
         {
             offsets[k] = BinaryPrimitives.ReadInt32BigEndian(data[(4 + 4 * k)..]);
             if (offsets[k] < 0 || offsets[k] > data.Length || (k > 0 && offsets[k] < offsets[k - 1]))
+            {
                 return false;
+            }
         }
 
         // Match the payload-table shape used by the carver. Three records have
         // a 20-byte offset table, with one observed/aligned variant allowing an
         // extra four bytes before the first payload and at most eight tail bytes.
         if (offsets[0] is not (20 or 24) || data.Length - offsets[3] > 8)
+        {
             return false;
+        }
+
         if (offsets[1] - offsets[0] != 28)
+        {
             return false;
+        }
+
         var header = data[offsets[0]..];
         if (BinaryPrimitives.ReadUInt32BigEndian(header) != ImageMagic)
+        {
             return false;
+        }
 
         width = BinaryPrimitives.ReadInt32BigEndian(header[8..]);
         height = BinaryPrimitives.ReadInt32BigEndian(header[12..]);

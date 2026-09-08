@@ -36,7 +36,9 @@ internal static class PshScanner
         {
             var entries = ParsePshFile(pshFile);
             foreach (var entry in entries)
+            {
                 AddPshCandidates(candidates, entry);
+            }
         }
 
         // Parent-case replacement and the original define can occasionally converge on
@@ -84,11 +86,17 @@ internal static class PshScanner
             var line = lines[i].TrimStart();
 
             if (!line.StartsWith("#define ", StringComparison.Ordinal))
+            {
                 continue;
+            }
 
             // Extract part name after PART_ prefix
             var partIdx = line.IndexOf("PART_", StringComparison.Ordinal);
-            if (partIdx < 0) continue;
+            if (partIdx < 0)
+            {
+                continue;
+            }
+
             var afterPart = line[(partIdx + 5)..];
             var endIdx = afterPart.IndexOfAny([' ', '\t']);
             var defineName = endIdx > 0 ? afterPart[..endIdx] : afterPart;
@@ -108,7 +116,9 @@ internal static class PshScanner
         const string prefix = "//   parent: ";
         var trimmed = line.TrimStart();
         if (!trimmed.StartsWith(prefix, StringComparison.Ordinal))
+        {
             return null;
+        }
 
         var candidate = trimmed[prefix.Length..].Trim();
         return candidate.Equals("Scene Root", StringComparison.OrdinalIgnoreCase)
@@ -141,7 +151,9 @@ internal static class PshScanner
         // Also try the uppercase form as a separate candidate
         // (in case some PSX files hash uppercase names)
         if (!candidates.ContainsKey(entry.DefineName))
+        {
             candidates.TryAdd(entry.DefineName, entry.DefineName);
+        }
     }
 
     private sealed record PshEntry(string DefineName, string? ParentName);

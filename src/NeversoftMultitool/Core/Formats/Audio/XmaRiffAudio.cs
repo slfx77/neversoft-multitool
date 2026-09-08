@@ -24,18 +24,31 @@ internal static class XmaRiffAudio
         int decodedSampleCount)
     {
         if (header.Length < WaveHeaderSize)
+        {
             throw new ArgumentException("XMA header buffer is too small", nameof(header));
+        }
+
         if (channels is < 1 or > 2)
+        {
             throw new ArgumentOutOfRangeException(nameof(channels));
+        }
+
         if (sampleRate is < 4000 or > 192000)
+        {
             throw new ArgumentOutOfRangeException(nameof(sampleRate));
+        }
+
         if (dataSize <= 0 || decodedSampleCount <= 0)
+        {
             throw new ArgumentOutOfRangeException(
                 dataSize <= 0 ? nameof(dataSize) : nameof(decodedSampleCount));
+        }
 
         var blockCount = checked((dataSize + BlockSize - 1) / BlockSize);
         if (blockCount > ushort.MaxValue)
+        {
             throw new InvalidDataException("XMA stream has too many 32 KiB blocks");
+        }
 
         header[..WaveHeaderSize].Clear();
         "RIFF"u8.CopyTo(header);
@@ -75,17 +88,25 @@ internal static class XmaRiffAudio
         // RIFF lengths, truncated data and damaged trailing chunks in that corpus;
         // using it here could replace a good destination with a partial decode.
         if (sampleRate <= 0 || channels <= 0 || channels > ushort.MaxValue / sizeof(short))
+        {
             return false;
+        }
+
         var blockAlign = channels * sizeof(short);
         var byteRate = (long)sampleRate * blockAlign;
         if (byteRate > uint.MaxValue)
+        {
             return false;
+        }
 
         try
         {
             using var stream = File.OpenRead(path);
             if (stream.Length < 12)
+            {
                 return false;
+            }
+
             Span<byte> header = stackalloc byte[12];
             stream.ReadExactly(header);
             if (!header[..4].SequenceEqual("RIFF"u8)
@@ -103,18 +124,27 @@ internal static class XmaRiffAudio
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (stream.Length - stream.Position < chunk.Length)
+                {
                     return false;
+                }
+
                 stream.ReadExactly(chunk);
                 var size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
                 var paddedSize = (long)size + (size & 1u);
                 if (paddedSize > stream.Length - stream.Position)
+                {
                     return false;
+                }
+
                 var next = stream.Position + paddedSize;
 
                 if (chunk[..4].SequenceEqual("fmt "u8))
                 {
                     if (haveFormat || size < 16 || size == 17)
+                    {
                         return false;
+                    }
+
                     stream.ReadExactly(format[..(size == 16 ? 16 : 18)]);
                     if (BinaryPrimitives.ReadUInt16LittleEndian(format) != 1
                         || BinaryPrimitives.ReadUInt16LittleEndian(format[2..]) != channels
@@ -132,7 +162,10 @@ internal static class XmaRiffAudio
                 else if (chunk[..4].SequenceEqual("data"u8))
                 {
                     if (!haveFormat || haveData || size == 0 || size % blockAlign != 0)
+                    {
                         return false;
+                    }
+
                     haveData = true;
                 }
 

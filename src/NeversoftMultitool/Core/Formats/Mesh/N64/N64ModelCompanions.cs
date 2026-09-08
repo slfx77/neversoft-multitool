@@ -94,7 +94,9 @@ public static class N64ModelCompanions
         return slot =>
         {
             if (cache.TryGetValue(slot, out var cached))
+            {
                 return cached;
+            }
 
             N64ResolvedTexture? resolved = null;
             var record = TryReadTextureSlot(source, slot);
@@ -165,13 +167,19 @@ public static class N64ModelCompanions
         {
             var a = rgba[i];
             if (a == 0)
+            {
                 cutout = true;
+            }
             else if (a < 255)
+            {
                 graduated = true;
+            }
         }
 
         if (format is not ("I4" or "I8"))
+        {
             return (cutout, graduated, false);
+        }
 
         return renderClass switch
         {
@@ -200,7 +208,9 @@ public static class N64ModelCompanions
     public static byte[]? TryReadTextureSlot(AssetSource source, int slot)
     {
         if (slot <= 0)
+        {
             return null;
+        }
 
         string[] prefixes =
         [
@@ -232,9 +242,14 @@ public static class N64ModelCompanions
             foreach (var entry in archive.Backend.Entries)
             {
                 if (!entry.Directory.Equals(directory, StringComparison.OrdinalIgnoreCase))
+                {
                     continue;
+                }
+
                 if (prefixes.Any(p => entry.Name.StartsWith(p, StringComparison.Ordinal)))
+                {
                     return archive.Backend.ReadEntryBytes(entry);
+                }
             }
 
             return null;
@@ -242,17 +257,23 @@ public static class N64ModelCompanions
 
         var root = TryFindCarveRoot(source);
         if (root == null)
+        {
             return null;
+        }
 
         var dir = Path.Combine(root, directory);
         if (!Directory.Exists(dir))
+        {
             return null;
+        }
 
         foreach (var prefix in prefixes)
         {
             var match = Directory.EnumerateFiles(dir, prefix + "*").FirstOrDefault();
             if (match != null)
+            {
                 return File.ReadAllBytes(match);
+            }
         }
 
         return null;
@@ -274,7 +295,9 @@ public static class N64ModelCompanions
             {
                 var entry = archive.Backend.FindByPath($"{directory}/{name}");
                 if (entry != null)
+                {
                     return archive.Backend.ReadEntryBytes(entry);
+                }
             }
         }
 
@@ -285,7 +308,9 @@ public static class N64ModelCompanions
             {
                 var path = Path.Combine(root, directory, name);
                 if (File.Exists(path))
+                {
                     return File.ReadAllBytes(path);
+                }
             }
         }
 
@@ -293,7 +318,9 @@ public static class N64ModelCompanions
         {
             var flat = source.TryReadCompanion(name);
             if (flat != null)
+            {
                 return flat;
+            }
         }
 
         return null;
@@ -308,13 +335,18 @@ public static class N64ModelCompanions
     {
         var path = source.FileSystemPath;
         if (string.IsNullOrEmpty(path))
+        {
             return null;
+        }
 
         var dir = Path.GetDirectoryName(path);
         for (var level = 0; level < 4 && !string.IsNullOrEmpty(dir); level++)
         {
             if (BundleAnchors.Any(anchor => Directory.Exists(Path.Combine(dir, anchor))))
+            {
                 return dir;
+            }
+
             dir = Path.GetDirectoryName(dir);
         }
 

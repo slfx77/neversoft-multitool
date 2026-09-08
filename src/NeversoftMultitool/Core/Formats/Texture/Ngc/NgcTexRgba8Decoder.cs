@@ -22,7 +22,9 @@ internal static class NgcTexRgba8Decoder
         var tileRows = ((long)height + 3) / 4;
         var tileCount = tileColumns * tileRows;
         if (tileCount > data.Length / 64L)
+        {
             throw new InvalidDataException("RGBA8 data truncated");
+        }
 
         var pixels = new byte[(int)(pixelCount * 4)];
         var offset = 0;
@@ -31,7 +33,9 @@ internal static class NgcTexRgba8Decoder
             for (var tileX = 0; tileX < width; tileX += 4)
             {
                 if (offset + 64 > data.Length)
+                {
                     throw new InvalidDataException("RGBA8 data truncated");
+                }
 
                 for (var row = 0; row < 4; row++)
                 {
@@ -40,7 +44,10 @@ internal static class NgcTexRgba8Decoder
                         var y = tileY + row;
                         var x = tileX + column;
                         if (y >= height || x >= width)
+                        {
                             continue;
+                        }
+
                         var i = (row * 4 + column) * 2;
                         var dst = (y * width + x) * 4;
                         pixels[dst] = data[offset + i + 1];

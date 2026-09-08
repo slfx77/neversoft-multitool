@@ -87,7 +87,10 @@ public sealed class ThugGameMidletSceneFile
         count = reader.Count8(2);
         var layers = new ThugGameMidletBackgroundLayer[count];
         for (var index = 0; index < count; index++)
+        {
             layers[index] = new ThugGameMidletBackgroundLayer(index, reader.Position, reader.SByte(), reader.SByte());
+        }
+
         file.Layers = layers;
 
         file.SegmentTableOffset = reader.Position;
@@ -104,7 +107,11 @@ public sealed class ThugGameMidletSceneFile
             var elevation = reader.Short();
             var depth = reader.Short();
             RequireReference(layer, layers.Length, "segment layer");
-            if (definition >= 0) RequireReference(definition, backgrounds.Length, "segment background");
+            if (definition >= 0)
+            {
+                RequireReference(definition, backgrounds.Length, "segment background");
+            }
+
             if (layer != lastLayer)
             {
                 cursor = 0;
@@ -124,7 +131,9 @@ public sealed class ThugGameMidletSceneFile
 
         file.Segments = segments;
         foreach (var layer in layers)
+        {
             RequireReference(layer.InitialSegmentIndex, segments.Length, "initial layer segment");
+        }
 
         file.InstanceTableOffset = reader.Position;
         count = reader.Count16(20);
@@ -152,23 +161,34 @@ public sealed class ThugGameMidletSceneFile
         file.AdjacencyBytes = reader.Bytes(length);
         file.MetadataEnd = reader.Position;
         if (reader.Position != resourceFile.MetadataLength)
+        {
             throw new InvalidDataException("THUG GameMIDlet scene contains bytes after the adjacency block.");
+        }
+
         var tableLength = checked((instances.Length + 1) * 2);
         if (length < tableLength)
+        {
             throw new InvalidDataException("THUG GameMIDlet adjacency offset table is truncated.");
+        }
+
         var offsets = new ushort[instances.Length + 1];
         for (var index = 0; index < offsets.Length; index++)
         {
             offsets[index] = BinaryPrimitives.ReadUInt16LittleEndian(file.AdjacencyBytes.AsSpan(index * 2));
             if (offsets[index] < tableLength || offsets[index] > length ||
                 (index > 0 && offsets[index] < offsets[index - 1]))
+            {
                 throw new InvalidDataException(
                     "THUG GameMIDlet adjacency offsets are outside the block or not monotone.");
+            }
         }
 
         if (offsets[0] != tableLength || offsets[^1] != length)
+        {
             throw new InvalidDataException(
                 "THUG GameMIDlet adjacency offsets do not close the table and block exactly.");
+        }
+
         var adjacency = new ThugGameMidletAdjacencyList[instances.Length];
         for (var index = 0; index < adjacency.Length; index++)
         {
@@ -190,7 +210,9 @@ public sealed class ThugGameMidletSceneFile
     private static void RequireReference(int value, int count, string description)
     {
         if (value < 0 || value >= count)
+        {
             throw new InvalidDataException($"THUG GameMIDlet {description} reference {value} is outside its table.");
+        }
     }
 
     private sealed class SceneReader(byte[] bytes, int start)
@@ -249,15 +271,20 @@ public sealed class ThugGameMidletSceneFile
         private void RequireCount(int count, int stride)
         {
             if (count < 0)
+            {
                 throw new InvalidDataException(
                     "THUG GameMIDlet scene count is negative in the native signed representation.");
+            }
+
             Require(checked(count * stride));
         }
 
         private void Require(int count)
         {
             if (Position < 0 || count < 0 || Position > bytes.Length - count)
+            {
                 throw new InvalidDataException("THUG GameMIDlet scene table is truncated.");
+            }
         }
     }
 }

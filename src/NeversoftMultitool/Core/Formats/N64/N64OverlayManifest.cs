@@ -53,7 +53,9 @@ internal static class N64OverlayManifest
     internal static IReadOnlyList<Entry> ReadEntries(N64BootImage? boot)
     {
         if (boot == null)
+        {
             return [];
+        }
 
         IReadOnlyList<Entry>? found = null;
         var offset = 0;
@@ -67,7 +69,9 @@ internal static class N64OverlayManifest
             }
 
             if (found != null)
+            {
                 return [];
+            }
 
             found = run;
             offset += run.Count * EntryStride;
@@ -84,20 +88,29 @@ internal static class N64OverlayManifest
             // The trailing two words are zero in every shipped record, which is
             // most of what keeps an ordinary pointer pair from matching.
             if (boot.ReadUInt32(offset + 0x14) != 0 || boot.ReadUInt32(offset + 0x18) != 0)
+            {
                 break;
+            }
 
             var codeAddress = boot.ReadUInt32(offset + 4);
             var codeSize = boot.ReadUInt32(offset + 8);
             var relocAddress = boot.ReadUInt32(offset + 0x0C);
             var relocSize = boot.ReadUInt32(offset + 0x10);
             if (codeAddress >> 28 != CartDomainNibble || relocAddress >> 28 != CartDomainNibble)
+            {
                 break;
+            }
+
             if (!IsPlausibleSize(codeSize) || !IsPlausibleSize(relocSize))
+            {
                 break;
+            }
 
             var name = boot.TryReadCString(boot.ReadUInt32(offset));
             if (name == null)
+            {
                 break;
+            }
 
             entries.Add(new Entry(
                 name, codeAddress, (int)codeSize, relocAddress, (int)relocSize));
@@ -129,7 +142,9 @@ internal static class N64OverlayManifest
         IReadOnlyList<Entry> entries, int regionStart, int regionEnd, int romLength)
     {
         if (entries.Count == 0 || regionEnd <= regionStart)
+        {
             return [];
+        }
 
         var payloads = new List<(string Name, string Extension, uint Address, int Length)>(
             entries.Count * 2);
@@ -150,11 +165,15 @@ internal static class N64OverlayManifest
             // the region says nothing; one that accounts for every byte of it
             // in order cannot be a coincidence.
             if (address != cursor)
+            {
                 return [];
+            }
 
             var offset = address - fixup;
             if (offset < 0 || offset + length > romLength)
+            {
                 return [];
+            }
 
             sliced.Add(new Payload(name, extension, (int)offset, length));
             cursor = address + length;
@@ -167,7 +186,9 @@ internal static class N64OverlayManifest
         // allowed and the caller emits that remainder rather than dropping it.
         var end = cursor - fixup;
         if (end > romLength || end > regionEnd || regionEnd - end > MaxTrailerBytes)
+        {
             return [];
+        }
 
         return sliced;
     }
@@ -182,7 +203,9 @@ internal static class N64OverlayManifest
         for (var i = rom.Length - 1; i >= regionStart; i--)
         {
             if (rom[i] != 0x00 && rom[i] != 0xFF)
+            {
                 return i + 1;
+            }
         }
 
         return regionStart;
@@ -198,11 +221,16 @@ internal static class N64OverlayManifest
     {
         var end = 0;
         foreach (var (offset, length) in bootTable.Blocks)
+        {
             end = Math.Max(end, offset + length);
+        }
+
         foreach (var group in groups)
         {
             foreach (var (offset, length) in group.Leaves)
+            {
                 end = Math.Max(end, offset + length);
+            }
         }
 
         return end;

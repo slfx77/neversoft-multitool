@@ -150,7 +150,9 @@ internal static class Ps2TexSwizzleVramMappingBuilder
                 var vramNibbleIndex = gsIndex * 8 + (cb >> 1) * 2 + (cb & 1);
 
                 if (vramNibbleIndex < vramNibbles.Length)
+                {
                     vramNibbles[vramNibbleIndex] = linearPosition;
+                }
 
                 linearPosition++;
             }
@@ -191,7 +193,10 @@ internal static class Ps2TexSwizzleVramMappingBuilder
                 {
                     var nibbleAddress = baseNibble + nib;
                     if (nibbleAddress < vramNibbles.Length)
+                    {
                         mapping[outputNibblePosition] = vramNibbles[nibbleAddress];
+                    }
+
                     outputNibblePosition++;
                 }
             }
@@ -230,17 +235,25 @@ internal static class Ps2TexSwizzleVramMappingBuilder
                 var cb = ColumnByte4[tableIndex];
                 var stageByteIndex = (page * 0x800 + block * 0x40 + column * 0x10 + cw) * 4 + (cb >> 1);
                 if ((uint)stageByteIndex >= (uint)stage.Length)
+                {
                     continue;
+                }
 
                 var sourceByteIndex = sourceNibbleIndex >> 1;
                 if ((uint)sourceByteIndex >= (uint)source.Length)
+                {
                     break;
+                }
 
                 var sourceNibble = (source[sourceByteIndex] >> ((sourceNibbleIndex & 1) * 4)) & 0x0F;
                 if ((cb & 1) == 0)
+                {
                     stage[stageByteIndex] = (byte)((stage[stageByteIndex] & 0xF0) | sourceNibble);
+                }
                 else
+                {
                     stage[stageByteIndex] = (byte)((stage[stageByteIndex] & 0x0F) | (sourceNibble << 4));
+                }
 
                 sourceNibbleIndex++;
             }
@@ -276,7 +289,9 @@ internal static class Ps2TexSwizzleVramMappingBuilder
                 var ch = ColumnHalf16[tableIndex];
                 var stageByteIndex = (page * 0x800 + block * 0x40 + column * 0x10 + cw) * 4 + ch * 2;
                 if ((uint)(stageByteIndex + 1) >= (uint)stage.Length)
+                {
                     continue;
+                }
 
                 output[outputIndex++] = stage[stageByteIndex];
                 output[outputIndex++] = stage[stageByteIndex + 1];

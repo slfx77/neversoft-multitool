@@ -9,9 +9,14 @@ internal static class PgSceneSourceProfiles
     internal static PgSceneSourceProfile Find(IReadOnlyDictionary<string, string> classes)
     {
         foreach (var profile in Profiles)
+        {
             if (classes.Count == profile.Classes.Count && profile.Classes.All(source =>
                     classes.TryGetValue(source.Entry, out var hash) && hash == source.Sha256))
+            {
                 return profile;
+            }
+        }
+
         throw new InvalidDataException("PG scene: Unknown or incomplete original class profile.");
     }
 }

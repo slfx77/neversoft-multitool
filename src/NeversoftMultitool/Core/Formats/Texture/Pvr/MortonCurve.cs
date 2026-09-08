@@ -49,7 +49,11 @@ public static class MortonCurve
 
     private static int MostSignificantBit(int n)
     {
-        if (n <= 0) return 0;
+        if (n <= 0)
+        {
+            return 0;
+        }
+
         var bits = 0;
         while (n > 1)
         {

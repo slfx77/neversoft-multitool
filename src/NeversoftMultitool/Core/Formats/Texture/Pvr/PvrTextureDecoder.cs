@@ -33,7 +33,9 @@ public static class PvrTextureDecoder
         List<string>? outputStrings)
     {
         if (header.Height >> 1 == 0)
+        {
             return null;
+        }
 
         var paletteType = (int)(header.PixelFormat & 0xFF00);
 
@@ -132,13 +134,24 @@ public static class PvrTextureDecoder
 
                 var baseIndex = row * widthTimesTwo + col * 2;
                 if (baseIndex < textureBuffer.Length)
+                {
                     textureBuffer[baseIndex] = colorBlock[0];
+                }
+
                 if (baseIndex + 1 < textureBuffer.Length)
+                {
                     textureBuffer[baseIndex + 1] = colorBlock[2];
+                }
+
                 if (baseIndex + header.Width < textureBuffer.Length)
+                {
                     textureBuffer[baseIndex + header.Width] = colorBlock[1];
+                }
+
                 if (baseIndex + header.Width + 1 < textureBuffer.Length)
+                {
                     textureBuffer[baseIndex + header.Width + 1] = colorBlock[3];
+                }
             }
         }
 
@@ -151,20 +164,28 @@ public static class PvrTextureDecoder
     private static ushort[]? DecodeRectangle(BinaryReader reader, PsxTextureHeader header)
     {
         if (header.Width <= 0 || header.Height <= 0)
+        {
             return null;
+        }
 
         var goal64 = (long)header.Width * header.Height;
         if (goal64 > Array.MaxLength)
+        {
             return null;
+        }
 
         var requiredBytes = goal64 * sizeof(ushort);
         if (requiredBytes > header.Size)
+        {
             return null;
+        }
 
         var position = reader.BaseStream.Position;
         var length = reader.BaseStream.Length;
         if (position < 0 || position > length || requiredBytes > length - position)
+        {
             return null;
+        }
 
         var goal = (int)goal64;
         var textureBuffer = new ushort[goal];
@@ -361,7 +382,9 @@ public static class PvrTextureDecoder
         {
             codebook[i] = new ushort[4];
             for (var j = 0; j < 4; j++)
+            {
                 codebook[i][j] = reader.ReadUInt16();
+            }
         }
 
         return codebook;
@@ -390,13 +413,24 @@ public static class PvrTextureDecoder
 
                 var baseIndex = row * pixelDim * 2 + col * 2;
                 if (baseIndex < textureBuffer.Length)
+                {
                     textureBuffer[baseIndex] = colorBlock[0];
+                }
+
                 if (baseIndex + 1 < textureBuffer.Length)
+                {
                     textureBuffer[baseIndex + 1] = colorBlock[2];
+                }
+
                 if (baseIndex + pixelDim < textureBuffer.Length)
+                {
                     textureBuffer[baseIndex + pixelDim] = colorBlock[1];
+                }
+
                 if (baseIndex + pixelDim + 1 < textureBuffer.Length)
+                {
                     textureBuffer[baseIndex + pixelDim + 1] = colorBlock[3];
+                }
             }
         }
 

@@ -21,14 +21,23 @@ public sealed record ThugGameMidletEmbeddedAudio(
     public static ThugGameMidletEmbeddedAudio Parse(ReadOnlySpan<byte> classBytes)
     {
         if (classBytes.Length > MaximumClassBytes)
+        {
             throw new InvalidDataException("GameMIDlet embedded-audio class exceeds one MiB.");
+        }
+
         var hash = Convert.ToHexStringLower(SHA256.HashData(classBytes));
         if (hash == MidiClassSha256)
+        {
             return new ThugGameMidletEmbeddedAudio(hash,
                 "GameMIDlet 1.53: loose MIDI resources; no embedded Nokia tones", []);
+        }
+
         if (hash != NokiaClassSha256)
+        {
             throw new NotSupportedException(
                 "Embedded GameMIDlet audio requires an audited 1.53 or 1.68.0 h.class SHA-256.");
+        }
+
         var entries = new (string Field, int Start, int End, int Reference, int[] Cues)[]
         {
             ("db", 335, 427, 696, [2, 6]),
@@ -52,17 +61,32 @@ public sealed record ThugGameMidletEmbeddedAudio(
         var reader = new ConstantReader(initializer);
         var length = reader.Integer();
         if (length is <= 0 or > 128 || reader.Byte() != 188 || reader.Byte() != 8)
+        {
             throw Invalid(); // newarray T_BYTE
+        }
+
         var bytes = new byte[length];
         for (var index = 0; index < length; index++)
         {
-            if (reader.Byte() != 89 || reader.Integer() != index) throw Invalid(); // dup; array index
+            if (reader.Byte() != 89 || reader.Integer() != index)
+            {
+                throw Invalid(); // dup; array index
+            }
+
             var value = reader.Integer();
-            if (value is < -128 or > 127 || reader.Byte() != 84) throw Invalid(); // bastore
+            if (value is < -128 or > 127 || reader.Byte() != 84)
+            {
+                throw Invalid(); // bastore
+            }
+
             bytes[index] = unchecked((byte)value);
         }
 
-        if (reader.Byte() != 179 || reader.U16() != fieldReference || !reader.IsEnd) throw Invalid();
+        if (reader.Byte() != 179 || reader.U16() != fieldReference || !reader.IsEnd)
+        {
+            throw Invalid();
+        }
+
         return bytes;
     }
 
@@ -85,7 +109,11 @@ public sealed record ThugGameMidletEmbeddedAudio(
 
         public ushort U16()
         {
-            if (_bytes.Length - _position < 2) throw Invalid();
+            if (_bytes.Length - _position < 2)
+            {
+                throw Invalid();
+            }
+
             var value = BinaryPrimitives.ReadUInt16BigEndian(_bytes[_position..]);
             _position += 2;
             return value;

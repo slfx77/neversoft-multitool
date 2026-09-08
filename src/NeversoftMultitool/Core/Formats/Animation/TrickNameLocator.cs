@@ -33,7 +33,10 @@ public static class TrickNameLocator
     /// </summary>
     public static IReadOnlyDictionary<int, string> ForBank(AssetSource bankSource, int slotCount)
     {
-        if (slotCount <= 0) return EmptyNames;
+        if (slotCount <= 0)
+        {
+            return EmptyNames;
+        }
 
         var tricks = Locate(bankSource);
         return tricks == null
@@ -79,13 +82,19 @@ public static class TrickNameLocator
                         return null;
                     }
                 });
-                if (found != null) return found;
+                if (found != null)
+                {
+                    return found;
+                }
             }
 
             return null;
         }
 
-        if (bankSource is not ArchiveAssetSource archiveSource) return null;
+        if (bankSource is not ArchiveAssetSource archiveSource)
+        {
+            return null;
+        }
 
         var key = $"{archiveSource.Backend.GetHashCode()}::{TricksFileName}";
         return Cache.GetOrAdd(key, _ =>

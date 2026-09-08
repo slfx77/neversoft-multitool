@@ -48,9 +48,14 @@ public sealed class PsxColourPulseChannels
     internal void Truncate(int count)
     {
         if (count < 0 || count > _channels.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(count));
+        }
+
         if (count == _channels.Count)
+        {
             return;
+        }
 
         _channels.RemoveRange(count, _channels.Count - count);
         foreach (var key in _index
@@ -81,11 +86,15 @@ public sealed class PsxColourPulseChannels
         Vector4 exportedColor)
     {
         if (file == null || file.ColourPulses.Count == 0 || !face.IsGouraud)
+        {
             return 0;
+        }
 
         var pulses = GetPulseMap(file);
         if (!pulses.TryGetValue(paletteIndex, out var pulse) || pulse.Keys.Length == 0)
+        {
             return 0;
+        }
 
         var key = new ChannelKey(
             file,
@@ -103,7 +112,9 @@ public sealed class PsxColourPulseChannels
 
         var channel = BuildChannel(pulse, key);
         if (!ReproducesExportedColor(channel, exportedColor))
+        {
             return 0;
+        }
 
         _channels.Add(channel);
         var oneBased = _channels.Count;
@@ -135,7 +146,10 @@ public sealed class PsxColourPulseChannels
         {
             var interval = channel.Intervals[keyIndex];
             if (interval == 0 || time < interval)
+            {
                 break;
+            }
+
             time -= interval;
             keyIndex = (byte)((keyIndex + 1) % channel.PacketKeys.Count);
         }
@@ -151,11 +165,15 @@ public sealed class PsxColourPulseChannels
     private Dictionary<byte, PsxColourPulse> GetPulseMap(PsxMeshFile file)
     {
         if (_pulsesByFile.TryGetValue(file, out var existing))
+        {
             return existing;
+        }
 
         var map = new Dictionary<byte, PsxColourPulse>();
         foreach (var pulse in file.ColourPulses)
+        {
             map[pulse.ColourIndex] = pulse;
+        }
 
         _pulsesByFile[file] = map;
         return map;

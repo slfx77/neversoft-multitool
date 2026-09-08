@@ -58,8 +58,15 @@ public static class BlenderLocator
     {
         try
         {
-            if (File.Exists(path)) return path;
-            if (!Directory.Exists(path)) return null;
+            if (File.Exists(path))
+            {
+                return path;
+            }
+
+            if (!Directory.Exists(path))
+            {
+                return null;
+            }
 
             string[] candidates =
             [
@@ -91,7 +98,10 @@ public static class BlenderLocator
     private static string? FindOnPath()
     {
         var pathValue = Environment.GetEnvironmentVariable("PATH");
-        if (string.IsNullOrEmpty(pathValue)) return null;
+        if (string.IsNullOrEmpty(pathValue))
+        {
+            return null;
+        }
 
         var exeName = OperatingSystem.IsWindows() ? "blender.exe" : "blender";
         foreach (var dir in pathValue.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
@@ -99,7 +109,10 @@ public static class BlenderLocator
             try
             {
                 var candidate = Path.Combine(dir.Trim('"'), exeName);
-                if (File.Exists(candidate)) return candidate;
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
             }
             catch (ArgumentException)
             {
@@ -128,7 +141,11 @@ public static class BlenderLocator
             ];
             foreach (var root in roots)
             {
-                if (string.IsNullOrEmpty(root)) continue;
+                if (string.IsNullOrEmpty(root))
+                {
+                    continue;
+                }
+
                 foreach (var versionDir in EnumerateVersionedInstallDirs(
                              Path.Combine(root, "Blender Foundation")))
                 {
@@ -164,7 +181,11 @@ public static class BlenderLocator
         string[] dirs;
         try
         {
-            if (!Directory.Exists(foundationDir)) return [];
+            if (!Directory.Exists(foundationDir))
+            {
+                return [];
+            }
+
             dirs = Directory.GetDirectories(foundationDir, "Blender*");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

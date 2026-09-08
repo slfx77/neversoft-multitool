@@ -31,7 +31,9 @@ internal static partial class Thps4Ps2LevelManifest
     {
         resolved = null;
         if (string.IsNullOrWhiteSpace(scenePath) || !File.Exists(scenePath))
+        {
             return false;
+        }
 
         try
         {
@@ -39,7 +41,9 @@ internal static partial class Thps4Ps2LevelManifest
             var fullScenePath = Path.GetFullPath(scenePath);
             var sceneName = Path.GetFileName(fullScenePath);
             if (!TryStripSceneSuffix(sceneName, out var sceneStem))
+            {
                 return false;
+            }
 
             var ownerDirectory = Path.GetDirectoryName(fullScenePath);
             var levelsDirectory = ownerDirectory == null ? null : Path.GetDirectoryName(ownerDirectory);
@@ -58,7 +62,9 @@ internal static partial class Thps4Ps2LevelManifest
                 ? null
                 : FindUniqueChildFile(scriptsDirectory, "Levels.qb", cancellationToken);
             if (manifestPath == null)
+            {
                 return false;
+            }
 
             var manifest = QbFile.Parse(manifestPath);
             if (!TryParse(manifest, out var entries)
@@ -70,19 +76,25 @@ internal static partial class Thps4Ps2LevelManifest
             var authoredLevelPath = FindUniqueScene(
                 levelsDirectory, entry.LevelName, cancellationToken);
             if (authoredLevelPath == null || !PathsEqual(authoredLevelPath, fullScenePath))
+            {
                 return false;
+            }
 
             var skyPath = entry.SkyName == null
                 ? null
                 : FindUniqueScene(levelsDirectory, entry.SkyName, cancellationToken);
             if (entry.SkyName != null && skyPath == null)
+            {
                 return false;
+            }
 
             var shellPath = entry.OuterShellName == null
                 ? null
                 : FindUniqueScene(levelsDirectory, entry.OuterShellName, cancellationToken);
             if (entry.OuterShellName != null && shellPath == null)
+            {
                 return false;
+            }
 
             resolved = new Resolved(
                 entry,
@@ -112,7 +124,9 @@ internal static partial class Thps4Ps2LevelManifest
     {
         entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         if (!Thps4PcLevelManifest.TryParse(qb, out var sharedEntries))
+        {
             return false;
+        }
 
         var parsed = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         var structures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -179,9 +193,14 @@ internal static partial class Thps4Ps2LevelManifest
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (Path.GetFileName(path).Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
                 matches.Add(path);
+            }
+
             if (matches.Count == 2)
+            {
                 break;
+            }
         }
 
         return matches.Count == 1 ? matches[0] : null;

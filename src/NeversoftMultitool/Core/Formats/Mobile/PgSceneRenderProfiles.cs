@@ -28,7 +28,10 @@ internal static class PgSceneRenderProfiles
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!source.IsKnownOriginalPackage)
+        {
             throw new InvalidDataException("PG scene: Native views require an audited original package.");
+        }
+
         var profile = source.Profile;
         return new PgSceneRenderProfile(profile.ViewportWidth, profile.ViewportHeight, profile.Projection,
             profile.CachePointChains ? "cached-indexed-triangles" : "direct-triangles",

@@ -45,9 +45,17 @@ public sealed class GbcThps3HighColorCatalog
     public static GbcThps3HighColorCatalog Load(ReadOnlySpan<byte> rom, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        if (rom.Length != 1048576) throw new InvalidDataException("Unsupported THPS3 high-color cartridge extent");
+        if (rom.Length != 1048576)
+        {
+            throw new InvalidDataException("Unsupported THPS3 high-color cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS3 high-color cartridge identity");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS3 high-color cartridge identity");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         var decoded = new byte[3][][];
         var vram = new byte[3][];
@@ -56,7 +64,11 @@ public sealed class GbcThps3HighColorCatalog
         {
             token.ThrowIfCancellationRequested();
             var offset = 0x2110 + index * 16;
-            if (snapshot[offset + 15] != 0) throw new InvalidDataException("Unexpected high-color descriptor tail");
+            if (snapshot[offset + 15] != 0)
+            {
+                throw new InvalidDataException("Unexpected high-color descriptor tail");
+            }
+
             var streams = new CompressedResource[5];
             decoded[index] = new byte[5][];
             for (var slot = 0; slot < 5; slot++)
@@ -74,7 +86,9 @@ public sealed class GbcThps3HighColorCatalog
             {
                 var address = TileOffset(decoded[index][2][cell], decoded[index][3][cell]);
                 if (!(address is >= 0x800 and < 0x1800 || address is >= 0x2800 and < 0x2E80))
+                {
                     throw new InvalidDataException("High-color tile lacks an upload owner");
+                }
             }
 
             // Native pre-write PPU states prove that chunks0/1 begin on physical
@@ -116,8 +130,11 @@ public sealed class GbcThps3HighColorCatalog
         var streams = _decoded[index];
         var tiles = new byte[360 * 64];
         for (var cell = 0; cell < 360; cell++)
+        {
             GbcGraphics.DecodeTile(_vram[index].AsSpan(TileOffset(streams[2][cell], streams[3][cell]), 16),
                 tiles.AsSpan(cell * 64, 64));
+        }
+
         var image = new Image<Rgba32>(Width, Height);
         try
         {
@@ -204,10 +221,17 @@ public sealed class GbcThps3HighColorCatalog
         int size, CancellationToken token)
     {
         if (bank is 0 or >= 64 || address is < 0x4000 or >= 0x8000)
+        {
             throw new InvalidDataException("High-color pointer is outside its source bank");
+        }
+
         var offset = bank * 16384 + address - 0x4000;
         var result = GbcThps3Compression.Decompress(rom.AsSpan(offset, 0x8000 - address), size, token);
-        if (result.Data.Length != size) throw new InvalidDataException("Unexpected high-color decoded extent");
+        if (result.Data.Length != size)
+        {
+            throw new InvalidDataException("Unexpected high-color decoded extent");
+        }
+
         return (new CompressedResource(bank, address, offset, result.ConsumedBytes, size,
             Hash(rom.AsSpan(offset, result.ConsumedBytes)), Hash(result.Data)), result.Data);
     }

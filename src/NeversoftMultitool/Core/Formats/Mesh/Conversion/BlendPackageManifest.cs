@@ -204,7 +204,10 @@ internal sealed class BlendPackageManifest
                 result["pass0FixedAlpha"] = xbx.Pass0FixedAlpha;
                 result["passCount"] = xbx.PassCount;
                 if (xbx.BakedRecipe != null)
+                {
                     result["bakedRecipe"] = xbx.BakedRecipe;
+                }
+
                 break;
             case CollisionRenderMetadata collision:
                 result["objectCount"] = collision.ObjectCount;

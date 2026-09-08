@@ -248,7 +248,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
                             source,
                             NdsSetNames.DisplayName(levelName),
                             ModelSourceKind.NdsLevel,
-                            cancellationToken),
+                            cancellationToken: cancellationToken),
                         levelName);
 
                     var collisionEntry = container.FindByPath(expectedCompanion!);
@@ -283,7 +283,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
                             source,
                             NdsSetNames.DisplayName(levelName),
                             ModelSourceKind.NdsLevel,
-                            cancellationToken),
+                            cancellationToken: cancellationToken),
                         levelName);
                     var metadata = Assert.Single(
                         document.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());

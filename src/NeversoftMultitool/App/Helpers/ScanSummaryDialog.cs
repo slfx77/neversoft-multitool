@@ -22,7 +22,9 @@ public static class ScanSummaryDialog
         IReadOnlyList<UnsupportedFile> unsupportedFiles)
     {
         if (unsupportedFiles.Count == 0)
+        {
             return true;
+        }
 
         var listItems = new StackPanel { Spacing = 4 };
         foreach (var file in unsupportedFiles)

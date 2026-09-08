@@ -31,16 +31,22 @@ internal static class PsxMeshHeaderReader
         var header = reader.ReadUInt32();
         var version = (ushort)(header & 0xFFFF);
         if (version is not (0x03 or 0x04 or 0x06))
+        {
             return null;
+        }
 
         var magic = (ushort)(header >> 16);
         if (magic != 0x0002)
+        {
             return null;
+        }
 
         var metaTop = reader.ReadUInt32();
         var objectCount = reader.ReadUInt32();
         if (objectCount == 0)
+        {
             return null;
+        }
 
         const int serializedObjectSize = 36;
         var remainingObjectBytes = reader.BaseStream.Length - reader.BaseStream.Position;
@@ -52,15 +58,21 @@ internal static class PsxMeshHeaderReader
 
         var objects = new List<PsxMeshObject>((int)objectCount);
         for (uint i = 0; i < objectCount; i++)
+        {
             objects.Add(ReadObject(reader));
+        }
 
         var meshCount = reader.ReadUInt32();
         if (meshCount == 0)
+        {
             return null;
+        }
 
         var meshTopPointers = new uint[meshCount];
         for (uint i = 0; i < meshCount; i++)
+        {
             meshTopPointers[i] = reader.ReadUInt32();
+        }
 
         reader.BaseStream.Seek(metaTop, SeekOrigin.Begin);
 
@@ -73,12 +85,16 @@ internal static class PsxMeshHeaderReader
 
         var meshNameHashes = new uint[meshCount];
         for (uint i = 0; i < meshCount; i++)
+        {
             meshNameHashes[i] = reader.ReadUInt32();
+        }
 
         var textureHashCount = reader.ReadUInt32();
         var textureHashes = new uint[textureHashCount];
         for (uint i = 0; i < textureHashCount; i++)
+        {
             textureHashes[i] = reader.ReadUInt32();
+        }
 
         const float baseScale = 2.25f;
         var (isApocalypse, isSuperModel, scaleDivisor) = ClassifyModelScale(
@@ -89,7 +105,9 @@ internal static class PsxMeshHeaderReader
         if (hierarchyParents != null)
         {
             for (var i = 0; i < Math.Min(hierarchyParents.Length, objects.Count); i++)
+            {
                 objects[i].ParentIndex = hierarchyParents[i] != i ? hierarchyParents[i] : -1;
+            }
         }
 
         return new PsxMeshHeader
@@ -160,7 +178,9 @@ internal static class PsxMeshHeaderReader
         {
             samples++;
             if (ProbeMeshHasLod(reader, meshTopPointers[i]))
+            {
                 votes++;
+            }
         }
 
         return samples > 0 && votes * 2 >= samples;
@@ -248,7 +268,9 @@ internal static class PsxMeshHeaderReader
                 var count = Math.Min(length / 2, objectCount);
                 hierarchyParents = new ushort[count];
                 for (uint i = 0; i < count; i++)
+                {
                     hierarchyParents[i] = reader.ReadUInt16();
+                }
             }
             else if (tag is PsxMeshFile.HierChunkV1Tag or PsxMeshFile.HierChunkV2Tag)
             {
@@ -276,7 +298,9 @@ internal static class PsxMeshHeaderReader
             tag = reader.ReadUInt32();
 
             if (++chunkCount > 16)
+            {
                 break;
+            }
         }
 
         return hierarchyParents;

@@ -20,7 +20,9 @@ internal static class BuildTreeCompanionLocator
         AssetSource source, string stem, IReadOnlyList<string> extensions)
     {
         if (string.IsNullOrEmpty(stem))
+        {
             return null;
+        }
 
         return source switch
         {
@@ -70,7 +72,9 @@ internal static class BuildTreeCompanionLocator
         }
 
         if (preDirs.Length == 0)
+        {
             return BuildTreeProbeResult.Missing;
+        }
 
         // Enumerate every case-insensitive match before choosing. On a
         // case-sensitive filesystem both "pre" and "PRE" (or two differently
@@ -81,7 +85,9 @@ internal static class BuildTreeCompanionLocator
             .Where(path => Path.GetFileName(path).Equals(stem + "Scn", StringComparison.OrdinalIgnoreCase))
             .ToArray();
         if (sceneDirs.Length == 0)
+        {
             return BuildTreeProbeResult.Missing;
+        }
 
         // The canonical location wins globally across all matching scene
         // directories. Preserve the caller's extension order within the tier.
@@ -92,7 +98,9 @@ internal static class BuildTreeCompanionLocator
                 .Where(File.Exists)
                 .ToArray();
             if (candidates.Length > 0)
+            {
                 return ReadEquivalentCandidates(candidates);
+            }
         }
 
         // Only when no canonical file exists may a dictionary elsewhere in the
@@ -107,7 +115,9 @@ internal static class BuildTreeCompanionLocator
                     SearchOption.AllDirectories))
                 .ToArray();
             if (candidates.Length > 0)
+            {
                 return ReadEquivalentCandidates(candidates);
+            }
         }
 
         return BuildTreeProbeResult.Missing;
@@ -122,7 +132,9 @@ internal static class BuildTreeCompanionLocator
         {
             var candidate = File.ReadAllBytes(candidates[index]);
             if (!selected.AsSpan().SequenceEqual(candidate))
+            {
                 return BuildTreeProbeResult.Conflict;
+            }
         }
 
         return BuildTreeProbeResult.Found(selected);
@@ -145,24 +157,32 @@ internal static class BuildTreeCompanionLocator
                     e.Directory.Contains($"Levels/{stem}", StringComparison.OrdinalIgnoreCase) ||
                     e.Directory.Contains(stem + "Scn", StringComparison.OrdinalIgnoreCase));
             if (preferred != null)
+            {
                 return TryRead(fs, preferred);
+            }
         }
 
         for (var level = fs; level != null; level = level.Parent)
         {
             var sceneArchive = FindSceneArchiveEntry(level, stem);
             if (sceneArchive == null)
+            {
                 continue;
+            }
 
             using var nested = level.TryOpenNested(sceneArchive);
             if (nested == null)
+            {
                 continue;
+            }
 
             foreach (var ext in extensions)
             {
                 var entry = nested.FindByName(stem + ext);
                 if (entry != null)
+                {
                     return TryRead(nested, entry);
+                }
             }
         }
 
@@ -175,7 +195,9 @@ internal static class BuildTreeCompanionLocator
         {
             var entry = fs.FindByName($"{stem}Scn{suffix}");
             if (entry != null)
+            {
                 return entry;
+            }
         }
 
         return null;

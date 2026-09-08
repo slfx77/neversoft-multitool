@@ -69,7 +69,9 @@ internal sealed class GaxSynth
 
         var banner = rom.AsSpan().IndexOf("GAX Sound Engine "u8);
         if (banner < 0)
+        {
             throw new InvalidDataException("No GAX engine banner in this ROM");
+        }
 
         _pitchTable = new uint[PitchTableLength];
         _sineTable = new sbyte[64];
@@ -87,18 +89,24 @@ internal sealed class GaxSynth
                 selectedRate = rate;
                 selectedPeriod = period;
                 if (rate >= requestedRateHz)
+                {
                     break;
+                }
             }
 
             _mixRate = selectedRate;
             _timerPeriod = selectedPeriod;
             var pitchTableOffset = config + 0x60;
             for (var i = 0; i < PitchTableLength; i++)
+            {
                 _pitchTable[i] = ReadU32(pitchTableOffset + i * 4);
+            }
 
             var sineOffset = pitchTableOffset + PitchTableLength * 4;
             for (var i = 0; i < 64; i++)
+            {
                 _sineTable[i] = (sbyte)_rom[sineOffset + i];
+            }
         }
         else
         {
@@ -118,7 +126,9 @@ internal sealed class GaxSynth
             }
 
             for (var i = 0; i < 64; i++)
+            {
                 _sineTable[i] = (sbyte)Math.Round(Math.Sin(i * Math.Tau / 64.0) * 127.0);
+            }
         }
 
         _samplesPerFrame = (int)((long)_mixRate * 1000 / 59727);
@@ -126,7 +136,9 @@ internal sealed class GaxSynth
 
         _channels = new Channel[header.ChannelCount];
         for (var i = 0; i < _channels.Length; i++)
+        {
             _channels[i] = new Channel(i);
+        }
 
         // Output stage master (0x08036FC4). A music-only render uses the song's own
         // channel count (in-game the SFX system registers 2 more).
@@ -156,7 +168,9 @@ internal sealed class GaxSynth
             SequencerTick();
             Array.Clear(mixBuffer);
             foreach (var ch in _channels)
+            {
                 ChannelFrame(ch, mixBuffer);
+            }
 
             foreach (var sample in mixBuffer)
             {
@@ -165,9 +179,14 @@ internal sealed class GaxSynth
             }
 
             if (tailEnd == null && _seq.Ended != 0)
+            {
                 tailEnd = frame + 60; // ~1 s ring-out after the order wraps
+            }
+
             if (tailEnd != null && frame >= tailEnd)
+            {
                 break;
+            }
         }
 
         return [.. output];
@@ -178,7 +197,10 @@ internal sealed class GaxSynth
     {
         var s = _seq;
         if (s.Playing == 0 || s.Speed == 0)
+        {
             return;
+        }
+
         if (s.Tick == 0)
         {
             if (s.SpeedModHigh != 0 && s.SpeedModLow != 0)
@@ -238,11 +260,15 @@ internal sealed class GaxSynth
             {
                 ch.Delay--;
                 if (ch.Delay == 0)
+                {
                     ProcessRow(ch, true);
+                }
             }
 
             if (_seq.Speed != 0 && _seq.NewRow != 0)
+            {
                 ProcessRow(ch, false);
+            }
         }
 
         if (ch.Instrument != null && ch.PerfWait == 0)
@@ -283,7 +309,10 @@ internal sealed class GaxSynth
             }
 
             if (ch.Silent != 0)
+            {
                 return;
+            }
+
             if (ch.Rest != 0)
             {
                 ch.Rest--;
@@ -344,7 +373,10 @@ internal sealed class GaxSynth
         }
 
         if (effect != 3)
+        {
             NoteOn(ch, note);
+        }
+
         SetInstrument(ch, instrument);
 
         switch (effect)
@@ -401,7 +433,7 @@ internal sealed class GaxSynth
     }
 
     // ---- note-on (0x080364CC) ----
-    private void NoteOn(Channel ch, int note)
+    private static void NoteOn(Channel ch, int note)
     {
         if (note == 1)
         {
@@ -425,14 +457,20 @@ internal sealed class GaxSynth
     private void SetInstrument(Channel ch, int index)
     {
         if (index == 0)
+        {
             return;
+        }
+
         var instr = GetInstrument(index);
         ch.Instrument = instr;
         ch.EnvPos = 0;
         ch.Released = 0;
         ch.VibPhase = 0;
         if (instr == null)
+        {
             return;
+        }
+
         ch.VibDelayCount = instr.VibratoDelay;
         ch.PerfPos = 0;
         ch.PerfWait = 0;
@@ -480,7 +518,9 @@ internal sealed class GaxSynth
                     ch.WindowCount = (byte)rec.SlidePeriod;
                     ch.WindowDirection = 1;
                     if (ch.WindowStart + rec.Length > rec.LoopEnd)
+                    {
                         ch.WindowDirection = -1;
+                    }
                 }
             }
         }
@@ -504,14 +544,19 @@ internal sealed class GaxSynth
                     {
                         ch.PerfLoop--;
                         if (ch.PerfLoop == 0)
+                        {
                             continue;
+                        }
                     }
 
                     ch.PerfPos = p;
                     break;
                 case 6: // set loop count
                     if (ch.PerfLoop == 0)
+                    {
                         ch.PerfLoop = (byte)(p != 0 ? p + 1 : 0);
+                    }
+
                     break;
                 case 0xA:
                     ch.PerfVolSlide = (byte)p;
@@ -557,7 +602,9 @@ internal sealed class GaxSynth
         var pos = ch.EnvPos;
         ch.EnvPos = pos + 1;
         if (sustain != 0xFF && ch.Released == 0 && pos == PointTime(sustain))
+        {
             ch.EnvPos = pos; // hold
+        }
 
         var last = count - 1;
         if (pos >= PointTime(last))
@@ -572,13 +619,21 @@ internal sealed class GaxSynth
         }
 
         if (ch.Released == 0 && loopStart != 0xFF && loopEnd != 0xFF && pos == PointTime(loopEnd))
+        {
             ch.EnvPos = PointTime(loopStart);
+        }
 
         var i = 0;
         while (PointTime(i) < pos)
+        {
             i++;
+        }
+
         if (PointTime(i) == pos)
+        {
             return PointValue(i);
+        }
+
         var prevTime = PointTime(i - 1);
         return (PointValue(i - 1) + (((pos - prevTime) * PointSlope(i)) >> 8)) & 0xFF;
     }
@@ -594,20 +649,31 @@ internal sealed class GaxSynth
         }
 
         if (ch.VibDelayCount == 0)
+        {
             ch.VibPhase = (byte)((ch.VibPhase + instr.VibratoSpeed) & 0x3F);
+        }
         else
+        {
             ch.VibDelayCount--;
+        }
+
         ch.VibValue = (short)((_sineTable[ch.VibPhase] * instr.VibratoDepth) >> 8);
     }
 
     // ---- window slide (0x08036B84) ----
-    private void WindowSlide(Channel ch)
+    private static void WindowSlide(Channel ch)
     {
         if (ch.WindowMode == 0)
+        {
             return;
+        }
+
         ch.WindowCount--;
         if (ch.WindowCount != 0)
+        {
             return;
+        }
+
         var old = ch.WindowStart;
         var rec = ch.Instrument!.Wave(ch.WaveIndex);
         ch.WindowCount = (byte)rec.SlidePeriod;
@@ -666,18 +732,27 @@ internal sealed class GaxSynth
     {
         var instr = ch.Instrument;
         if (instr == null || (short)ch.PerfPitch == -1 || ch.WaveIndex > 3)
+        {
             return;
+        }
+
         var sampleNumber = instr.SampleIndex(ch.WaveIndex);
         var tableEntry = _waveBaseOffset + sampleNumber * 8;
         if (sampleNumber == 0 || tableEntry < 0 || tableEntry + 8 > _rom.Length)
+        {
             return;
+        }
+
         var waveAddress = ReadU32(tableEntry);
         var rawWaveSize = ReadU32(tableEntry + 4);
         if (waveAddress < RomBase
             || rawWaveSize == 0
             || rawWaveSize > (uint)_rom.Length
             || (ulong)waveAddress + rawWaveSize > (ulong)RomBase + (uint)_rom.Length)
+        {
             return;
+        }
+
         var waveSize = (int)rawWaveSize;
         var rec = instr.Wave(ch.WaveIndex);
 
@@ -691,20 +766,37 @@ internal sealed class GaxSynth
 
         pitch += rec.Finetune;
         if ((uint)pitch > 0xEF3) // unsigned clamp: negatives also land on 0xEF3
+        {
             pitch = 0xEF3;
+        }
+
         var step = (long)((_pitchTable[pitch] * _stepFactor) >> 32);
 
         var volume = 0x100;
         if (ch.EnvValue != 0xFF)
+        {
             volume = ch.EnvValue;
+        }
+
         if (ch.PerfVolume != 0xFF)
+        {
             volume = (volume * ch.PerfVolume) >> 8;
+        }
+
         if (ch.Volume != 0xFF)
+        {
             volume = (volume * ch.Volume) >> 8;
+        }
+
         if (ch.ApiVolume != 0xFF)
+        {
             volume = (volume * ch.ApiVolume) >> 8;
+        }
+
         if (_seq.SongVolume != 0xFF)
+        {
             volume = (volume * _seq.SongVolume) >> 8;
+        }
 
         var hasForwardLoop = rec.Slide == 0 && rec.LoopStart < rec.LoopEnd;
         var waveOffset = (int)(waveAddress - RomBase);
@@ -734,7 +826,10 @@ internal sealed class GaxSynth
                 }
 
                 if (written >= _samplesPerFrame)
+                {
                     break;
+                }
+
                 if (hasForwardLoop)
                 {
                     if (rec.PingPong != 0)
@@ -774,7 +869,10 @@ internal sealed class GaxSynth
                 }
 
                 if (written >= _samplesPerFrame)
+                {
                     break;
+                }
+
                 ch.Direction = 1; // flip back to forward
                 pos += 2 * step;
             }
@@ -806,9 +904,14 @@ internal sealed class GaxSynth
         foreach (var entry in SupportedMixRates)
         {
             if (!includeGax3Rate && entry.Rate == 9079)
+            {
                 continue;
+            }
+
             if (entry.Rate >= requestedRateHz)
+            {
                 return entry;
+            }
         }
 
         return SupportedMixRates[^1];
@@ -822,13 +925,19 @@ internal sealed class GaxSynth
     private InstrumentRef? GetInstrument(int index)
     {
         if (_instrumentCache.TryGetValue(index, out var cached))
+        {
             return cached;
+        }
+
         var pointer = ReadU32((int)(_header.InstrumentAddress - RomBase) + index * 4);
         InstrumentRef? instr = null;
         if (pointer >= RomBase
             && pointer < (ulong)RomBase + (uint)_rom.Length
             && _rom[(int)(pointer - RomBase)] == 0)
+        {
             instr = new InstrumentRef(_rom, (int)(pointer - RomBase), _header.Layout);
+        }
+
         _instrumentCache[index] = instr;
         return instr;
     }

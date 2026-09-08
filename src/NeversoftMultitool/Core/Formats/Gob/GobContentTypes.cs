@@ -41,14 +41,25 @@ public static class GobContentTypes
     public static string? Detect(ReadOnlySpan<byte> data)
     {
         if (data.Length < 4)
+        {
             return null;
+        }
 
         if (Magics.TryGetValue(Pack(data), out var extension))
+        {
             return extension;
+        }
+
         if (data[..3].SequenceEqual("LWC"u8))
+        {
             return ".lwc";
+        }
+
         if (data[0] == (byte)'<' && LooksLikeXml(data))
+        {
             return ".xml";
+        }
+
         return null;
     }
 
@@ -71,9 +82,14 @@ public static class GobContentTypes
         foreach (var b in window)
         {
             if (b == (byte)'>')
+            {
                 return true;
+            }
+
             if (b != (byte)'\t' && b != (byte)'\n' && b != (byte)'\r' && b is < 0x20 or > 0x7E)
+            {
                 return false;
+            }
         }
 
         return false;

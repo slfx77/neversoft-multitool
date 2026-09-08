@@ -61,7 +61,9 @@ internal static class PsxTranslationChannelWriter
         for (var bone = 0; bone < boneCount; bone++)
         {
             if (animation.IsTranslationAnimated(bone))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -123,7 +125,9 @@ internal static class PsxTranslationChannelWriter
         for (var bone = 0; bone < ctx.BoneCount; bone++)
         {
             if (filter is { Count: > 0 } && !filter.Contains(bone))
+            {
                 continue;
+            }
 
             modelAnim.Channels.Add(BuildSolvedWorldTranslationChannel(
                 in ctx, bone, targetWorldTranslations, gltfWorldRotations));
@@ -138,7 +142,9 @@ internal static class PsxTranslationChannelWriter
         var world = new Vector3[boneCount];
         var computed = new bool[boneCount];
         for (var bone = 0; bone < boneCount; bone++)
+        {
             MaterialiseBindWorldTranslation(skeleton, parentIndices, boneCount, world, computed, bone);
+        }
 
         return world;
     }
@@ -152,7 +158,9 @@ internal static class PsxTranslationChannelWriter
         int bone)
     {
         if (computed[bone])
+        {
             return world[bone];
+        }
 
         var local = skeleton.Bones[bone].LocalTransform.Translation;
         var parent = parentIndices[bone];
@@ -190,7 +198,9 @@ internal static class PsxTranslationChannelWriter
         int frame)
     {
         if (computed[bone])
+        {
             return world[bone, frame];
+        }
 
         // Root bones (and every part of a flat super, whose engine parent
         // table is forced flat): the pose T IS the absolute world-unit part

@@ -36,7 +36,10 @@ public static class NdsLevelComposer
             }
 
             if (!sets.TryGetValue(idA, out var list))
+            {
                 sets[idA] = list = [];
+            }
+
             list.Add((idB, entry));
         }
 
@@ -67,7 +70,9 @@ public static class NdsLevelComposer
 
         var sets = GroupSets(container, cancellationToken);
         if (!sets.TryGetValue(idA, out var members))
+        {
             return null;
+        }
 
         var parsed = new List<(uint IdB, ArchiveEntry Entry, byte[] Data, NdsGeometryFile File)>();
         foreach (var (idB, entry) in members.OrderBy(m => m.IdB))
@@ -84,7 +89,9 @@ public static class NdsLevelComposer
             }
 
             if (NdsGeometryFile.TryParseValidated(data, out var geometry))
+            {
                 parsed.Add((idB, entry, data, geometry));
+            }
         }
 
         ModelDocument NewDocument()
@@ -125,7 +132,9 @@ public static class NdsLevelComposer
                         resourceNamePrefix: "sky__",
                         primitiveMetadata: new PsxSkyRenderMetadata(LayerIndex: 0));
                     if (document.Meshes.Count == before)
+                    {
                         throw new InvalidDataException("DS sky piece contains no renderable geometry");
+                    }
                 }
 
                 skyPieces = sky.Count;
@@ -148,19 +157,29 @@ public static class NdsLevelComposer
             var groups = NdsGxInterpreter.Run(data, geometry);
             var piece = naming.PieceName(idA, idB);
             if (piece != null)
+            {
                 named++;
+            }
+
             NdsGeometryWriter.PopulateNdsGeometry(
                 document, geometry, groups, textures.For(entry, groups),
                 namePrefix: $"level__{piece ?? $"{idB:x8}"}_",
                 resourceNamePrefix: "level__");
             for (var m = before; m < document.Meshes.Count; m++)
+            {
                 foreach (var primitive in document.Meshes[m].Primitives)
+                {
                     pieceOf[primitive] = added;
+                }
+            }
+
             added++;
         }
 
         if (added < 2 || document.TriangleCount == mainTriangleStart)
+        {
             return null;
+        }
 
         var lifted = NdsLevelOverlayResolver.Apply(
             document, pieceOf, cancellationToken);
@@ -182,10 +201,15 @@ public static class NdsLevelComposer
     {
         if (!setNames.TryGetValue(levelSetId, out var levelName)
             || NdsSetNames.Hash(levelName) != levelSetId)
+        {
             return null;
+        }
+
         var skyName = NdsSetNames.SkyNameFor(levelName);
         if (skyName == null)
+        {
             return null;
+        }
 
         var skyId = NdsSetNames.Hash(skyName);
         if (!availableSetIds.Contains(skyId)
@@ -208,7 +232,9 @@ public static class NdsLevelComposer
     {
         parsed = [];
         if (members.Count == 0 || members.Select(static member => member.IdB).Distinct().Count() != members.Count)
+        {
             return false;
+        }
 
         var complete = new List<ParsedSkyPiece>(members.Count);
         try
@@ -218,10 +244,16 @@ public static class NdsLevelComposer
                 cancellationToken.ThrowIfCancellationRequested();
                 var data = container.ReadEntry(entry);
                 if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
+                {
                     return false;
+                }
+
                 var groups = NdsGxInterpreter.Run(data, geometry);
                 if (!groups.Any(static group => group.Indices.Count >= 3))
+                {
                     return false;
+                }
+
                 complete.Add(new ParsedSkyPiece(idB, entry, geometry, groups));
             }
         }

@@ -32,12 +32,17 @@ public static class NdsDisplayList
             {
                 var count = NdsGxCommand.ParameterCount((byte)(word >> (8 * i)));
                 if (count < 0)
+                {
                     return at;
+                }
+
                 need += count;
             }
 
             if (at + 4 + need * 4 > end)
+            {
                 return at;
+            }
 
             var cursor = at + 4;
             for (var i = 0; i < 4; i++)
@@ -45,7 +50,10 @@ public static class NdsDisplayList
                 var opcode = (byte)(word >> (8 * i));
                 var count = NdsGxCommand.ParameterCount(opcode);
                 for (var p = 0; p < count; p++)
+                {
                     parameters[p] = BinaryPrimitives.ReadUInt32LittleEndian(data[(cursor + p * 4)..]);
+                }
+
                 handler?.Invoke(opcode, parameters[..count], cursor);
                 cursor += count * 4;
             }

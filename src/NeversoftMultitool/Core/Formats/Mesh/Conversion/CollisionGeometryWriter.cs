@@ -16,7 +16,9 @@ internal static class CollisionGeometryWriter
         CancellationToken cancellationToken = default)
     {
         if (!float.IsFinite(positionScale) || positionScale <= 0f)
+        {
             throw new ArgumentOutOfRangeException(nameof(positionScale));
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
         var materialIndex = document.Materials.Count;
@@ -32,7 +34,9 @@ internal static class CollisionGeometryWriter
             foreach (var face in obj.Faces)
             {
                 if ((faceOrdinal++ & 0xFFF) == 0)
+                {
                     cancellationToken.ThrowIfCancellationRequested();
+                }
 
                 if (face.V0 >= obj.Vertices.Length ||
                     face.V1 >= obj.Vertices.Length ||

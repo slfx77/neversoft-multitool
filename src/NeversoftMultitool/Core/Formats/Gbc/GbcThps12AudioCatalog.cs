@@ -78,7 +78,10 @@ public sealed class GbcThps12AudioCatalog
     {
         token.ThrowIfCancellationRequested();
         if (rom.Length is not (1048576 or 2097152))
+        {
             throw new InvalidDataException("Unsupported THPS1/2 GBC cartridge extent");
+        }
+
         var snapshot = rom.ToArray();
         var profile = FindProfile(snapshot.Length, Hash(snapshot))
                       ?? throw new InvalidDataException("Unverified THPS1/2 GBC cartridge identity");
@@ -91,7 +94,10 @@ public sealed class GbcThps12AudioCatalog
             var music = ReadDescriptors(snapshot, bank, profile.MusicTable, MusicSlotCount, token);
             var effects = ReadDescriptors(snapshot, bank, profile.EffectTable, profile.EffectCount, token);
             if (effects[1].Source.Address != profile.EffectTable + profile.EffectCount * 2)
+            {
                 throw new InvalidDataException("Unexpected source effect-table extent");
+            }
+
             banks[index] = new AudioBank(bank, Source(snapshot, bank, 0x4000, AudioBankBytes),
                 Source(snapshot, bank, 0x4000, profile.MusicTable - 9 - 0x4000),
                 Source(snapshot, bank, profile.MusicTable, MusicSlotCount * 2),
@@ -102,7 +108,9 @@ public sealed class GbcThps12AudioCatalog
 
         if (banks[0].DriverAndLookupPrefix.Sha256 != banks[1].DriverAndLookupPrefix.Sha256
             || banks[0].SharedEffectRegion.Sha256 != banks[1].SharedEffectRegion.Sha256)
+        {
             throw new InvalidDataException("Expected shared audio bank data differs");
+        }
 
         var selections = new MusicSelection[MusicSlotCount];
         for (var index = 0; index < selections.Length; index++)
@@ -110,12 +118,18 @@ public sealed class GbcThps12AudioCatalog
             token.ThrowIfCancellationRequested();
             var configuredBank = snapshot[profile.BankSelector + index];
             if (configuredBank != 1 && configuredBank != profile.AlternateBank)
+            {
                 throw new InvalidDataException("Music selector references an unavailable audio bank");
+            }
+
             var descriptor = banks[configuredBank == 1 ? 0 : 1].Music[index];
             if (index == 0
                     ? descriptor.Channels.Any(channel => channel.Operation != ChannelOperation.Stop)
                     : !descriptor.Channels.Any(channel => channel.Operation == ChannelOperation.StartSequence))
+            {
                 throw new InvalidDataException("Unexpected music stop/sequence selection");
+            }
+
             selections[index] = new MusicSelection(index, Source(snapshot, 0, profile.BankSelector + index, 1),
                 configuredBank, index == 0 && profile.StopKeepsBank, index == 0 ? "stop" : "select-music");
         }
@@ -129,9 +143,17 @@ public sealed class GbcThps12AudioCatalog
     /// </summary>
     public Descriptor ResolveMusic(int index, int? currentBank = null)
     {
-        if ((uint)index >= MusicSlotCount) throw new ArgumentOutOfRangeException(nameof(index));
+        if ((uint)index >= MusicSlotCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         var selection = MusicSelections[index];
-        if (currentBank.HasValue) GetBank(currentBank.Value);
+        if (currentBank.HasValue)
+        {
+            GetBank(currentBank.Value);
+        }
+
         var bank = selection.PreserveCurrentBank
             ? currentBank ?? throw new InvalidDataException("THPS2 stop selection requires the current audio bank")
             : selection.ConfiguredBank;
@@ -264,7 +286,10 @@ public sealed class GbcThps12AudioCatalog
         var end = bank == 0 ? 0x4000 : 0x8000;
         if (bank < 0 || bank >= romBytes / AudioBankBytes || address < start || address >= end
             || bytes < 0 || bytes > end - address)
+        {
             throw new InvalidDataException("Audio source range leaves its explicitly selected ROM bank");
+        }
+
         return bank * AudioBankBytes + address - start;
     }
 

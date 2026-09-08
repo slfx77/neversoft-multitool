@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 /// <param name="Flags">The record's leading word. Read, not decoded.</param>
 /// <param name="Id">
 ///     The gap id the level's entity records carry, or
-///     <see cref="CategoryId" /> for a category header.
+///     <see cref="GbaGapTable.CategoryId" /> for a category header.
 /// </param>
 /// <param name="Score">The gap's score. Meaningless on a category header.</param>
 /// <param name="Name">The gap's name exactly as the ROM spells it.</param>

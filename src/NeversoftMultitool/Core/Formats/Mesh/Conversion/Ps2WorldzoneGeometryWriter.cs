@@ -29,8 +29,10 @@ internal static class Ps2WorldzoneGeometryWriter
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null)
     {
         if (!float.IsFinite(coordinateScale) || coordinateScale <= 0f)
+        {
             throw new ArgumentOutOfRangeException(nameof(coordinateScale), coordinateScale,
                 "Worldzone coordinate scale must be a finite positive value.");
+        }
 
         // THAW worldzone MDLs normally do not expose a trusted normal stream.
         // Leave vertex colours as parsed unless a caller explicitly opts into
@@ -79,9 +81,14 @@ internal static class Ps2WorldzoneGeometryWriter
                 if (gate != null)
                 {
                     if (isNetworkArchive && gate.AbsentInNetGames)
+                    {
                         return "absent_in_net_games";
+                    }
+
                     if (gate.CreatedFromVariable != 0 && !enabledVariants.Contains(gate.CreatedFromVariable))
+                    {
                         return "variant_state_disabled";
+                    }
                 }
 
                 return ShouldIncludeWorldzoneLeaf(leaf, timeOfDay, gate)
@@ -229,14 +236,17 @@ internal static class Ps2WorldzoneGeometryWriter
                 }
                 else if (debugCollector != null)
                 {
-                    // Local-space leaves need a bone placement to stand anywhere;
-                    // without one they cannot be emitted — but they must never
+                    // Local-space leaves need a bone placement to stand anywhere.
+                    // Without one they cannot be emitted — but they must never
                     // vanish silently (the z_ch_net "missing computers" report).
                     for (var leafIndex = 0; leafIndex < geomScene.Leaves.Count; leafIndex++)
                     {
                         var leaf = geomScene.Leaves[leafIndex];
                         if (!leaf.IsLocalSpace)
+                        {
                             continue;
+                        }
+
                         var (dropMin, dropMax) = ComputeBbox(leaf.Vertices);
                         debugCollector.AddRejection(new Ps2GeomLeafRejection(
                             mdlName, "writer", "local_space_no_bone_placements", leafIndex,
@@ -293,7 +303,9 @@ internal static class Ps2WorldzoneGeometryWriter
         IReadOnlyList<(Vector3 A, Vector3 B, Vector3 C)> floorTriangles)
     {
         if (floorTriangles.Count == 0 || placements.Count == 0)
+        {
             return placements;
+        }
 
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
@@ -305,7 +317,9 @@ internal static class Ps2WorldzoneGeometryWriter
         }
 
         if (min.X > max.X)
+        {
             return placements;
+        }
 
         Span<Vector3> corners =
         [
@@ -354,12 +368,20 @@ internal static class Ps2WorldzoneGeometryWriter
                 foreach (var sample in samples)
                 {
                     if (!TryGetTrianglePlaneY(a, b, c, sample.X, sample.Z, out var y))
+                    {
                         continue;
+                    }
+
                     if (y > centerY + 1f || y < baseY - 1f)
+                    {
                         continue;
+                    }
+
                     var candidate = y - baseY;
                     if (bestLift == null || candidate < bestLift.Value)
+                    {
                         bestLift = candidate;
+                    }
                 }
             }
 
@@ -378,10 +400,16 @@ internal static class Ps2WorldzoneGeometryWriter
         foreach (var node in document.Nodes)
         {
             if (node.MeshIndex is not { } meshIndex)
+            {
                 continue;
+            }
+
             var mesh = document.Meshes[meshIndex];
             if (!mesh.Name.Contains("_world_leaf_", StringComparison.Ordinal))
+            {
                 continue;
+            }
+
             foreach (var primitive in mesh.Primitives)
             {
                 for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
@@ -413,13 +441,17 @@ internal static class Ps2WorldzoneGeometryWriter
 
         var denom = dot00 * dot11 - dot01 * dot01;
         if (Math.Abs(denom) < 1e-6f)
+        {
             return false;
+        }
 
         var inv = 1f / denom;
         var u = (dot11 * dot02 - dot01 * dot12) * inv;
         var v = (dot00 * dot12 - dot01 * dot02) * inv;
         if (u < -1e-4f || v < -1e-4f || u + v > 1f + 1e-4f)
+        {
             return false;
+        }
 
         y = a.Y + u * (c.Y - a.Y) + v * (b.Y - a.Y);
         return true;
@@ -598,7 +630,9 @@ internal static class Ps2WorldzoneGeometryWriter
                     false);
 
                 if (primitive == null)
+                {
                     continue;
+                }
 
                 emittedLeaf = true;
                 primitive.NativeMetadata.Add(
@@ -691,7 +725,9 @@ internal static class Ps2WorldzoneGeometryWriter
         Ps2WorldzoneNodeGates? gates)
     {
         if (timeOfDay is WorldzoneTimeOfDay.All)
+        {
             return true;
+        }
 
         var layer = Ps2GeomRenderSemantics.ClassifyWorldzoneRenderLayer(leaf, gates);
         return timeOfDay is WorldzoneTimeOfDay.Night
@@ -739,7 +775,9 @@ internal static class Ps2WorldzoneGeometryWriter
                     $"createdfromvariable {resolved ?? $"0x{variant.Key:X8}"} ({variant.Count()} nodes)"
             });
             if (isEnabled)
+            {
                 enabled.Add(variant.Key);
+            }
         }
 
         return enabled;
@@ -752,23 +790,33 @@ internal static class Ps2WorldzoneGeometryWriter
         // Ps2BillboardDescriptor and the Blender importer attaches a Track-To
         // constraint per billboard, so they're allowed through.
         if (leaf.IsBillboard)
+        {
             return false;
+        }
 
         if (leaf.Vertices.Length < 4)
+        {
             return false;
+        }
 
         if (leaf.Vertices.Any(static vertex => vertex.HasNormal))
+        {
             return false;
+        }
 
         var (min, max) = ComputeBbox(leaf.Vertices);
         var size = max - min;
         var maxDimension = Math.Max(size.X, Math.Max(size.Y, size.Z));
         if (maxDimension < 1000f)
+        {
             return false;
+        }
 
         var center = (min + max) * 0.5f;
         if (Math.Abs(center.X) > 10f || Math.Abs(center.Y) > 10f || Math.Abs(center.Z) > 10f)
+        {
             return false;
+        }
 
         var restartCount = leaf.Vertices.Count(static vertex => vertex.IsStripRestart);
         return restartCount >= Math.Max(2, leaf.Vertices.Length / 5);
@@ -777,7 +825,9 @@ internal static class Ps2WorldzoneGeometryWriter
     private static Ps2Vertex[] LocalizePs2Vertices(Ps2Vertex[] vertices, Vector3 origin, float scale)
     {
         if (vertices.Length == 0)
+        {
             return vertices;
+        }
 
         var result = new Ps2Vertex[vertices.Length];
         for (var i = 0; i < vertices.Length; i++)
@@ -835,16 +885,22 @@ internal static class Ps2WorldzoneGeometryWriter
         foreach (var vertex in vertices)
         {
             if (!vertex.HasNormal || vertex.Normal.LengthSquared() <= 1e-8f)
+            {
                 continue;
+            }
 
             normal += Vector3.Normalize(vertex.Normal);
         }
 
         if (normal.LengthSquared() <= 1e-8f)
+        {
             normal = ComputeStripNormal(vertices);
+        }
 
         if (normal.LengthSquared() <= 1e-8f)
+        {
             return Vector3.UnitY;
+        }
 
         normal = Vector3.Normalize(normal);
         return Math.Abs(normal.Y) > 0.5f && normal.Y < 0 ? -normal : normal;
@@ -861,7 +917,10 @@ internal static class Ps2WorldzoneGeometryWriter
             if (vertices[i].IsStripRestart)
             {
                 if (!lastWasRestart)
+                {
                     stripStart = i;
+                }
+
                 lastWasRestart = true;
                 continue;
             }
@@ -869,14 +928,18 @@ internal static class Ps2WorldzoneGeometryWriter
             lastWasRestart = false;
             var localIndex = i - stripStart;
             if (localIndex < 2)
+            {
                 continue;
+            }
 
             var a = (localIndex & 1) == 0 ? vertices[i - 2].Position : vertices[i - 1].Position;
             var b = (localIndex & 1) == 0 ? vertices[i - 1].Position : vertices[i - 2].Position;
             var c = vertices[i].Position;
             var cross = Vector3.Cross(b - a, c - a);
             if (cross.LengthSquared() > 1e-8f)
+            {
                 normal += Vector3.Normalize(cross);
+            }
         }
 
         return normal;

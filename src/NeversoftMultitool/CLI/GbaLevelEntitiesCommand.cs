@@ -89,7 +89,11 @@ public static class GbaLevelEntitiesCommand
         for (var i = 0; i < records.Count; i++)
         {
             var entities = GbaLevelEntityTable.TryRead(rom, records[i]);
-            if (entities == null) continue;
+            if (entities == null)
+            {
+                continue;
+            }
+
             total += entities.Count;
 
             // Variants past the art scanner's deduplicated list have no name of
@@ -114,8 +118,7 @@ public static class GbaLevelEntitiesCommand
 
                         gapEntities++;
                         var known = gapsById.TryGetValue(e.GapId, out var gap);
-                        if (!known) unresolvedGaps++;
-                        return new GbaLevelEntitySnapshot(
+                        if (!known) { unresolvedGaps++; } return new GbaLevelEntitySnapshot(
                             e.WorldX, e.WorldY, e.CellX, e.CellY,
                             e.Field2, e.Field3, e.Field4, e.Field5, e.Field6, e.Field7,
                             e.Type, true, e.GapId,
@@ -165,7 +168,11 @@ public static class GbaLevelEntitiesCommand
         var target = outputPath ?? Path.Combine(
             "TestOutput", Path.GetFileNameWithoutExtension(input) + "-entities.json");
         var dir = Path.GetDirectoryName(target);
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
         File.WriteAllText(target, json);
 
         AnsiConsole.MarkupLine(

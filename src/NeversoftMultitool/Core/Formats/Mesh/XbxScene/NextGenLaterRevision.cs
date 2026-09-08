@@ -69,7 +69,9 @@ internal static class NextGenLaterRevision
     {
         var descriptors = FindDescriptors(data);
         if (!NextGenMeshTable.TryFindExact(data, scene, out var table, out var meshCount))
+        {
             throw new InvalidDataException("Later native skin has no exact stated sMesh table");
+        }
 
         var materials = new Dictionary<uint, XbxMaterial>();
         var meshes = new XbxMesh[meshCount];
@@ -78,7 +80,9 @@ internal static class NextGenLaterRevision
             var record = checked(table + SMeshRecordSize * i);
             meshes[i] = ReadExactSkinMesh(data, scene, descriptors, record, vram);
             if (!materials.ContainsKey(meshes[i].MaterialChecksum))
+            {
                 materials[meshes[i].MaterialChecksum] = BuildMaterial(meshes[i].MaterialChecksum);
+            }
         }
 
         return new XbxScene
@@ -103,7 +107,9 @@ internal static class NextGenLaterRevision
     {
         var descriptors = FindDescriptors(data);
         if (!NextGenMeshTable.TryFind(data, scene, descriptors, out var table, out var meshCount))
+        {
             throw new InvalidDataException("Next-gen later-revision scene has no resolvable sMesh table");
+        }
 
         RequireUsableTopology(data, scene, table, meshCount, vram);
 
@@ -114,17 +120,24 @@ internal static class NextGenLaterRevision
         {
             var mesh = TryReadMesh(data, scene, descriptors, table + SMeshRecordSize * i, vram);
             if (mesh is null)
+            {
                 continue;
+            }
 
             if (!materials.ContainsKey(mesh.MaterialChecksum))
+            {
                 materials[mesh.MaterialChecksum] = BuildMaterial(mesh.MaterialChecksum);
+            }
+
             meshes.Add(mesh);
         }
 
         if (meshes.Count == 0)
+        {
             throw new InvalidDataException(
                 $"Next-gen later-revision scene decoded none of its {meshCount} meshes: no " +
                 "vertex stream and index block resolved");
+        }
 
         return new XbxScene
         {
@@ -160,20 +173,28 @@ internal static class NextGenLaterRevision
         byte[] data, int scene, int table, int meshCount, byte[]? vram)
     {
         if (vram is null)
+        {
             return;
+        }
 
         for (var i = 0; i < meshCount; i++)
         {
             var pointer = ReadUInt32(data, table + SMeshRecordSize * i + 0x60);
             if (pointer == uint.MaxValue)
+            {
                 continue;
+            }
 
             var descriptor = scene + pointer;
             if (descriptor + LongBufferDescriptorSize > data.Length)
+            {
                 continue;
+            }
 
             if (DescriptorShape(data, (int)descriptor).DataOffset != LongBufferDescriptorSize)
+            {
                 continue;
+            }
 
             throw new InvalidDataException(
                 "Proving Ground's PlayStation 3 scenes decode their positions but not " +
@@ -193,24 +214,32 @@ internal static class NextGenLaterRevision
         byte[] data, int scene, HashSet<int> descriptors, int record, byte[]? vram)
     {
         if (record < 0 || record + SMeshRecordSize > data.Length)
+        {
             return null;
+        }
 
         var vertexCount = ReadUInt16(data, record + 0x26);
         var vertices = NextGenVertexDecoder.Read(data, scene, descriptors, record, vertexCount);
         if (vertices.Length == 0)
+        {
             return null;
+        }
 
         var indices = ReadIndices(data, scene, record, ReadUInt16(data, record + 0x24), vertices.Length, vram);
 
         // Vertices with no topology draw nothing, so a mesh whose index block does
         // not resolve is dropped rather than exported as a bare point cloud.
         if (indices.Length == 0)
+        {
             return null;
+        }
 
         var centre = ReadVec3(data, record);
         var radius = ReadSingle(data, record + 0x0C);
         if (!IsBoundingSphereCredible(vertices, centre, radius))
+        {
             return null;
+        }
 
         NextGenVertexDecoder.ApplyAttributes(data, scene, record, vertices, vram);
         NextGenVertexDecoder.ComputeNormals(vertices, indices);
@@ -234,19 +263,27 @@ internal static class NextGenLaterRevision
         byte[]? vram)
     {
         if (record < 0 || record > data.Length - SMeshRecordSize)
+        {
             throw new InvalidDataException("Later native skin mesh record lies outside the file");
+        }
 
         var vertexCount = ReadUInt16(data, record + 0x26);
         if (vertexCount == 0)
+        {
             throw new InvalidDataException("Later native skin mesh has no vertices");
+        }
 
         var pointer = ReadUInt32(data, record + 0x60);
         if (pointer is 0 or uint.MaxValue)
+        {
             throw new InvalidDataException("Later native skin mesh has no native vertex descriptor");
+        }
 
         var descriptorOffset = scene + pointer;
         if (descriptorOffset > int.MaxValue || !descriptors.Contains((int)descriptorOffset))
+        {
             throw new InvalidDataException("Later native skin vertex descriptor does not resolve exactly");
+        }
 
         var vertices = NextGenVertexDecoder.ReadExactLaterSkin(
             data,
@@ -260,7 +297,9 @@ internal static class NextGenLaterRevision
         // zero is separately proven and remains valid, but no P8 PS3 index stream
         // uses it.
         if (ReadUInt32(data, record + 0x5C) == 0)
+        {
             throw new InvalidDataException("Later native skin mesh has no native index block");
+        }
 
         var indices = ReadIndices(
             data,
@@ -270,17 +309,25 @@ internal static class NextGenLaterRevision
             vertices.Length,
             vram);
         if (indices.Length == 0)
+        {
             throw new InvalidDataException("Later native skin mesh has no valid emitted topology");
+        }
 
         var centre = ReadVec3(data, record);
         var radius = ReadSingle(data, record + 0x0C);
         if (!IsBoundingSphereCredible(vertices, centre, radius))
+        {
             throw new InvalidDataException("Later native skin mesh fails its authored bounding sphere");
+        }
 
         if (vram is null)
+        {
             NextGenVertexDecoder.ApplyExactXenSkinAttributes(data, scene, record, vertices);
+        }
         else
+        {
             NextGenVertexDecoder.ApplyExactPs3SkinAttributes(data, record, vertices, vram);
+        }
 
         return new XbxMesh
         {
@@ -331,7 +378,9 @@ internal static class NextGenLaterRevision
         foreach (var position in vertices.Select(static vertex => vertex.Position))
         {
             if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
+            {
                 return false;
+            }
 
             furthest = MathF.Max(furthest, (position - centre).Length());
         }
@@ -353,19 +402,25 @@ internal static class NextGenLaterRevision
         var pointer = ReadUInt32(data, record + 0x5C);
         if (indexCount <= 0 || vertexCount <= 0 || pointer == uint.MaxValue
             || (vram is not null && pointer == 0))
+        {
             return [];
+        }
 
         var (buffer, start) = ResolveBlock(data, scene, pointer, vram);
         var bytes = (long)indexCount * 2;
         if (start < 0 || bytes > buffer.Length - start)
+        {
             return [];
+        }
 
         var strip = new ushort[indexCount];
         for (var i = 0; i < indexCount; i++)
         {
             var value = ReadUInt16(buffer, (int)start + 2 * i);
             if (value != StripRestart && value >= vertexCount)
+            {
                 return [];
+            }
 
             strip[i] = value;
         }
@@ -381,7 +436,9 @@ internal static class NextGenLaterRevision
         for (var i = 0; i <= strip.Length; i++)
         {
             if (i != strip.Length && strip[i] != StripRestart)
+            {
                 continue;
+            }
 
             EmitStrip(strip, start, i, triangles);
             start = i + 1;
@@ -400,7 +457,9 @@ internal static class NextGenLaterRevision
             var i1 = even ? strip[f - 1] : strip[f];
             var i2 = even ? strip[f] : strip[f - 1];
             if (i0 == i1 || i1 == i2 || i0 == i2)
+            {
                 continue;
+            }
 
             triangles.Add(i0);
             triangles.Add(i1);

@@ -44,11 +44,17 @@ internal static class RwChunkReader
     {
         type = 0;
         size = 0;
-        if (!CanReadHeader(data, offset, endOffset)) return false;
+        if (!CanReadHeader(data, offset, endOffset))
+        {
+            return false;
+        }
 
         type = BitConverter.ToUInt32(data, offset);
         size = BitConverter.ToUInt32(data, offset + 4);
-        if (type != RW_STRUCT) return false;
+        if (type != RW_STRUCT)
+        {
+            return false;
+        }
 
         offset += 12;
         return true;
@@ -58,11 +64,17 @@ internal static class RwChunkReader
         uint expectedType, out uint size)
     {
         size = 0;
-        if (!CanReadHeader(data, offset, endOffset)) return false;
+        if (!CanReadHeader(data, offset, endOffset))
+        {
+            return false;
+        }
 
         var type = BitConverter.ToUInt32(data, offset);
         size = BitConverter.ToUInt32(data, offset + 4);
-        if (type != expectedType) return false;
+        if (type != expectedType)
+        {
+            return false;
+        }
 
         offset += 12;
         return true;
@@ -77,7 +89,10 @@ internal static class RwChunkReader
     {
         type = 0;
         size = 0;
-        if (!CanReadHeader(data, offset, endOffset)) return false;
+        if (!CanReadHeader(data, offset, endOffset))
+        {
+            return false;
+        }
 
         type = BitConverter.ToUInt32(data, offset);
         size = BitConverter.ToUInt32(data, offset + 4);
@@ -104,7 +119,9 @@ internal static class RwChunkReader
 
         var len = 0;
         while (offset + len < end && data[offset + len] != 0)
+        {
             len++;
+        }
 
         return Encoding.ASCII.GetString(data, offset, len);
     }

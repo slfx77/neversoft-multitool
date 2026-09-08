@@ -135,7 +135,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         InputPathText.Text = path;
         await RunRecursiveScan(path);
@@ -148,7 +151,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             ".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".nds", ".gob", ".dz",
             ".jar"
         ]);
-        if (path == null) return;
+        if (path == null)
+        {
+            return;
+        }
 
         InputPathText.Text = path;
         await CancelInFlightScan();
@@ -182,7 +188,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
         finally
         {
-            if (ReferenceEquals(_scanCts, cts)) _scanCts = null;
+            if (ReferenceEquals(_scanCts, cts))
+            {
+                _scanCts = null;
+            }
+
             cts.Dispose();
             UpdateUiState();
         }
@@ -235,7 +245,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
         finally
         {
-            if (ReferenceEquals(_scanCts, cts)) _scanCts = null;
+            if (ReferenceEquals(_scanCts, cts))
+            {
+                _scanCts = null;
+            }
+
             cts.Dispose();
             UpdateUiState();
         }
@@ -263,7 +277,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private async Task CancelInFlightScan()
     {
         var existing = _scanCts;
-        if (existing == null) return;
+        if (existing == null)
+        {
+            return;
+        }
+
         _scanCts = null;
         await existing.CancelAsync();
     }
@@ -278,7 +296,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
         _scan.FillSlice(Slice, _items);
         if (InputPathText != null && _scan.SourcePath.Length > 0)
+        {
             InputPathText.Text = _scan.SourcePath;
+        }
+
         UpdateUiState();
     }
 
@@ -295,7 +316,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private void UpdateUiState()
     {
         var hasFiles = _items.Count > 0;
-        var checkedCount = _items.Count(i => i.IsChecked);
 
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
@@ -369,7 +389,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// </summary>
     private void UpdateWorldzoneExportSettingsVisibility()
     {
-        if (WorldzoneExportSettingsSection == null) return;
+        if (WorldzoneExportSettingsSection == null)
+        {
+            return;
+        }
 
         WorldzoneExportSettingsSection.Visibility = _items.Any(static entry =>
             entry.IsChecked && entry.IsPakWorldzone)
@@ -379,7 +402,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private void UpdateLevelObjectExportSettingsVisibility()
     {
-        if (ExportIncludeLevelObjectsCheckbox == null) return;
+        if (ExportIncludeLevelObjectsCheckbox == null)
+        {
+            return;
+        }
 
         ExportIncludeLevelObjectsCheckbox.Visibility = _items.Any(static entry =>
             entry.IsChecked && entry.HasSupportedLevelObjectCompanion)
@@ -389,7 +415,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private void UpdateCollisionOverlayExportSettingsVisibility()
     {
-        if (ExportIncludeCollisionOverlayCheckbox == null) return;
+        if (ExportIncludeCollisionOverlayCheckbox == null)
+        {
+            return;
+        }
 
         ExportIncludeCollisionOverlayCheckbox.Visibility = _items.Any(static entry =>
             entry.IsChecked && entry.HasSupportedCollisionOverlayCompanion)
@@ -492,7 +521,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private async void WorldzoneTimeCombo_SelectionChanged(
         object sender, SelectionChangedEventArgs e)
     {
-        if (WorldzoneTimeCombo == null || ModelViewer == null) return;
+        if (WorldzoneTimeCombo == null || ModelViewer == null)
+        {
+            return;
+        }
 
         var selectedTime = GetSelectedPreviewWorldzoneTimeOfDay();
         if (FilesListView?.SelectedItem is not MeshFileEntry { IsPakWorldzone: true } entry)
@@ -509,7 +541,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         // viewer round-tripped; that request owns the preview, not this one.
         if (!ReferenceEquals(FilesListView.SelectedItem, entry) ||
             GetSelectedPreviewWorldzoneTimeOfDay() != selectedTime)
+        {
             return;
+        }
 
         await ReloadPreviewAsync(entry, preserveCamera: false);
     }
@@ -517,7 +551,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private void ViewModeSelector_SelectionChanged(
         SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (_applyingViewMode || ImageViewer == null || ModelViewer == null) return;
+        if (_applyingViewMode || ImageViewer == null || ModelViewer == null)
+        {
+            return;
+        }
+
         _userChoseTwoDimensional = ShowingTwoDimensional;
         ApplyViewMode();
     }
@@ -595,8 +633,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private static ILevel2dSource? TryCreateLevel2dSource(MeshFileEntry? entry)
     {
-        if (entry?.GbcLevelSource is { } gbc) return gbc;
-        if (entry == null || !Level2dViewPolicy.Supports(entry.FileName)) return null;
+        if (entry?.GbcLevelSource is { } gbc)
+        {
+            return gbc;
+        }
+
+        if (entry == null || !Level2dViewPolicy.Supports(entry.FileName))
+        {
+            return null;
+        }
 
         try
         {
@@ -617,7 +662,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private void LayerCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_applyingViewMode || _level2d == null) return;
+        if (_applyingViewMode || _level2d == null)
+        {
+            return;
+        }
+
         _level2dLayer = SelectedLayer();
         RenderTwoDimensional();
         UpdateRenderButtons();
@@ -677,7 +726,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         _refillingDirections = true;
         DirectionCombo.Items.Clear();
         foreach (var view in LevelExportProjections.Directions(SelectedProjection))
+        {
             DirectionCombo.Items.Add(new ComboBoxItem { Content = view.Label, Tag = view });
+        }
+
         DirectionCombo.SelectedIndex = 0;
         _refillingDirections = false;
         UpdateOutputSizeText();
@@ -685,19 +737,31 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private void ProjectionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_refillingDirections || DirectionCombo == null) return;
+        if (_refillingDirections || DirectionCombo == null)
+        {
+            return;
+        }
+
         RefillDirections();
     }
 
     private void DirectionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_refillingDirections) return;
+        if (_refillingDirections)
+        {
+            return;
+        }
+
         UpdateOutputSizeText();
     }
 
     private void RenderSizeBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (OutputSizeText == null) return;
+        if (OutputSizeText == null)
+        {
+            return;
+        }
+
         UpdateOutputSizeText();
     }
 
@@ -707,7 +771,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// </summary>
     private void UpdateOutputSizeText()
     {
-        if (OutputSizeText == null) return;
+        if (OutputSizeText == null)
+        {
+            return;
+        }
 
         if (FilesListView?.SelectedItem is not MeshFileEntry)
         {
@@ -724,7 +791,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private void ExportFormatCheckbox_Changed(object sender, RoutedEventArgs e)
     {
-        if (ConvertButton == null) return;
+        if (ConvertButton == null)
+        {
+            return;
+        }
+
         UpdateUiState();
     }
 
@@ -733,22 +804,36 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private void FilesSelectAll_Click(object sender, RoutedEventArgs e)
     {
         foreach (var item in _items)
+        {
             if (MatchesCurrentFilter(item))
+            {
                 item.IsChecked = true;
+            }
+        }
+
         UpdateUiState();
     }
 
     private void FilesSelectNone_Click(object sender, RoutedEventArgs e)
     {
         foreach (var item in _items)
+        {
             if (MatchesCurrentFilter(item))
+            {
                 item.IsChecked = false;
+            }
+        }
+
         UpdateUiState();
     }
 
     private void FilesFilterBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (FilesFilterBox == null) return;
+        if (FilesFilterBox == null)
+        {
+            return;
+        }
+
         _filesFilterDebounce?.Invoke();
     }
 
@@ -769,7 +854,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private void PanelSelector_SelectionChanged(
         SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (DisplayPane == null || ExportPane == null) return;
+        if (DisplayPane == null || ExportPane == null)
+        {
+            return;
+        }
+
         var display = ReferenceEquals(PanelSelector.SelectedItem, DisplayPanelItem);
         DisplayPane.Visibility = display ? Visibility.Visible : Visibility.Collapsed;
         ExportPane.Visibility = display ? Visibility.Collapsed : Visibility.Visible;
@@ -801,7 +890,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         if (entry.IsGbcLevel)
         {
             PopulateVisibilityGroups(null);
-            if (_preview != null) await _preview.ClearAsync();
+            if (_preview != null)
+            {
+                await _preview.ClearAsync();
+            }
+
             UpdateUiState();
             return;
         }
@@ -818,7 +911,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// </summary>
     private async Task ReloadPreviewAsync(MeshFileEntry entry, bool preserveCamera)
     {
-        if (entry.IsGbcLevel || !ReferenceEquals(FilesListView.SelectedItem, entry)) return;
+        if (entry.IsGbcLevel || !ReferenceEquals(FilesListView.SelectedItem, entry))
+        {
+            return;
+        }
+
         var groups = await Preview.LoadPreviewAsync(
             entry,
             PreviewTimeFor(entry),
@@ -826,7 +923,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             preserveCamera,
             ShouldIncludeLevelObjectsInPreview(),
             includeCollisionOverlay: ShouldIncludeCollisionOverlayInPreview());
-        if (groups != null && ReferenceEquals(FilesListView.SelectedItem, entry)) PopulateVisibilityGroups(groups);
+        if (groups != null && ReferenceEquals(FilesListView.SelectedItem, entry))
+        {
+            PopulateVisibilityGroups(groups);
+        }
+
         UpdateRenderButtons();
     }
 
@@ -835,7 +936,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         VisibilityGroupsList.ItemsSource = null;
         var hasGroups = groups is { Count: > 0 };
         DisplayEmptyText.Visibility = hasGroups ? Visibility.Collapsed : Visibility.Visible;
-        if (!hasGroups) return;
+        if (!hasGroups)
+        {
+            return;
+        }
 
         var checkboxes = new List<CheckBox>();
         foreach (var group in groups!)
@@ -857,7 +961,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private async void VisibilityGroupCheckbox_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not CheckBox { Tag: string key } box || _visibilityEntry == null) return;
+        if (sender is not CheckBox { Tag: string key } box || _visibilityEntry == null)
+        {
+            return;
+        }
+
         _visibilityOverrides[key] = box.IsChecked == true;
 
         await ReloadPreviewAsync(_visibilityEntry, preserveCamera: true);
@@ -868,10 +976,16 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private async void Convert_Click(object sender, RoutedEventArgs e)
     {
         var entries = _items.Where(i => i.IsChecked && !i.IsGbcLevel).ToList();
-        if (entries.Count == 0) return;
+        if (entries.Count == 0)
+        {
+            return;
+        }
 
         var format = SelectedOutputFormat();
-        if (format == null) return;
+        if (format == null)
+        {
+            return;
+        }
 
         if (!TryGetWorldzoneScale(entries, out var worldzoneScale))
         {
@@ -880,7 +994,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
 
         var outputDir = await FolderPickerHelper.PickFolderAsync();
-        if (outputDir == null) return;
+        if (outputDir == null)
+        {
+            return;
+        }
 
         await _batchRunner.ConvertAsync(
             entries, outputDir, GetSelectedExportWorldzoneTimeOfDay(), worldzoneScale, format.Value,
@@ -914,7 +1031,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         var includeCollisionOverlay = ShouldIncludeCollisionOverlayInExport();
 
         IEnumerable<MeshFileEntry> scope = checkedEntries;
-        if (checkedEntries.Count <= 1 && selected != null) scope = [selected];
+        if (checkedEntries.Count <= 1 && selected != null)
+        {
+            scope = [selected];
+        }
+
         if (!TryGetWorldzoneScale(scope, out var worldzoneScale))
         {
             MainWindow.Instance?.SetStatus("Worldzone scale must be a positive number.");
@@ -924,7 +1045,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         if (checkedEntries.Count > 1)
         {
             var outputDir = await FolderPickerHelper.PickFolderAsync();
-            if (outputDir == null) return;
+            if (outputDir == null)
+            {
+                return;
+            }
 
             await _batchRunner.RenderPngBatchAsync(
                 checkedEntries, outputDir, size, azimuth, elevation, false,
@@ -935,12 +1059,18 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
 
         var entry = selected ?? checkedEntries.FirstOrDefault();
-        if (entry == null) return;
+        if (entry == null)
+        {
+            return;
+        }
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName)
                    + SelectedDirection.StemSuffix;
         var target = await FilePickerHelper.PickSaveFileAsync(stem, ("PNG image", [".png"]));
-        if (target == null) return;
+        if (target == null)
+        {
+            return;
+        }
 
         var dir = Path.GetDirectoryName(target) ?? ".";
         var saveStem = Path.GetFileNameWithoutExtension(target);
@@ -974,7 +1104,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// </remarks>
     private async Task ExportTwoDimensionalAsync()
     {
-        if (_level2d == null) return;
+        if (_level2d == null)
+        {
+            return;
+        }
 
         if (FilesListView.SelectedItem is MeshFileEntry { GbcLevelSource: { } gbc } gbcEntry)
         {
@@ -982,7 +1115,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             var gbcStem = gbc.EntryName[..^GbcLevel2dSource.EntrySuffix.Length]
                           + Level2dViewPolicy.LayerStemSuffix(layer);
             var gbcTarget = await FilePickerHelper.PickSaveFileAsync(gbcStem, ("PNG image", [".png"]));
-            if (gbcTarget == null) return;
+            if (gbcTarget == null)
+            {
+                return;
+            }
+
             try
             {
                 await Task.Run(() => GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget));
@@ -1010,7 +1147,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                    + Level2dViewPolicy.LayerStemSuffix(_level2dLayer);
 
         var target = await FilePickerHelper.PickSaveFileAsync(stem, ("PNG image", [".png"]));
-        if (target == null) return;
+        if (target == null)
+        {
+            return;
+        }
 
         try
         {

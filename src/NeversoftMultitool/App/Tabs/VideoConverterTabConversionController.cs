@@ -24,7 +24,9 @@ internal sealed class VideoConverterTabConversionController : IDisposable
         ProgressBar conversionProgress)
     {
         if (entries.Count == 0 || string.IsNullOrEmpty(outputDir))
+        {
             return;
+        }
 
         // Only checked rows participate; unchecked ones are skipped entirely.
         var items = entries.Where(entry => entry.IsChecked).ToList();
@@ -46,7 +48,9 @@ internal sealed class VideoConverterTabConversionController : IDisposable
         _cts = cts;
 
         foreach (var entry in items)
+        {
             entry.Status = ExtractionStatus.Pending;
+        }
 
         convertButton.Visibility = Visibility.Collapsed;
         cancelButton.Visibility = Visibility.Visible;
@@ -72,7 +76,9 @@ internal sealed class VideoConverterTabConversionController : IDisposable
                 foreach (var entry in items)
                 {
                     if (token.IsCancellationRequested)
+                    {
                         break;
+                    }
 
                     dispatcher.TryEnqueue(() => entry.Status = ExtractionStatus.Processing);
 
@@ -92,7 +98,10 @@ internal sealed class VideoConverterTabConversionController : IDisposable
 
                     var processed = Interlocked.Increment(ref filesProcessed);
                     if (result.Success)
+                    {
                         Interlocked.Increment(ref totalConverted);
+                    }
+
                     scope.Report(processed, totalFiles);
 
                     dispatcher.TryEnqueue(() =>

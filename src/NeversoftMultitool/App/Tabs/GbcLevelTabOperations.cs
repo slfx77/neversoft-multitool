@@ -17,7 +17,10 @@ internal static class GbcLevelTabOperations
             : new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (entry.Source.FileSystemPath != null && heldSource != null &&
             Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(heldSource)) != level.RomSha256)
+        {
             throw new InvalidDataException("GBC cartridge changed after the level was scanned");
+        }
+
         var sources = new List<string?> { sourcePath };
         if (sourcePath != null)
         {
@@ -27,7 +30,10 @@ internal static class GbcLevelTabOperations
                 token.ThrowIfCancellationRequested();
                 bytes += new FileInfo(adjacent).Length;
                 if (sources.Count >= 4096 || bytes > 128 * 1024 * 1024)
+                {
                     throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
+                }
+
                 sources.Add(adjacent);
             }
         }
@@ -42,11 +48,21 @@ internal static class GbcLevelTabOperations
         try
         {
             if (source.FileSystemPath is { } path && new FileInfo(path).Length is not (1048576 or 2097152))
+            {
                 return [];
+            }
+
             if (source is ArchiveAssetSource archive && archive.Entry.Size is not (1048576 or 2097152))
+            {
                 return [];
+            }
+
             var rom = source.ReadBytes();
-            if (!GbcLevel2dSource.IsSupported(rom)) return [];
+            if (!GbcLevel2dSource.IsSupported(rom))
+            {
+                return [];
+            }
+
             var levels = GbcLevel2dSource.LoadLevels(rom, token);
             var parent = string.IsNullOrEmpty(rootDir) ? displayPath : Path.GetRelativePath(rootDir, displayPath);
             return levels.Select(level => new MeshFileEntry

@@ -60,19 +60,27 @@ public static class GbaDhjImages
         foreach (var resource in GbaDhjResources.Read(rom))
         {
             if (!resource.IsCompressed)
+            {
                 continue;
+            }
 
             var expanded = GbaDhjResources.TryExpand(rom, resource);
             if (expanded == null)
+            {
                 continue;
+            }
 
             var trailing = expanded.Length - Pixels - PaletteBytes;
             if (trailing < 0 || trailing > MaxTrailingBytes)
+            {
                 continue;
+            }
 
             var palette = new ushort[PaletteBytes / 2];
             for (var i = 0; i < palette.Length; i++)
+            {
                 palette[i] = BinaryPrimitives.ReadUInt16LittleEndian(expanded.AsSpan(i * 2, 2));
+            }
 
             screens.Add(new Screen(
                 resource.Index, trailing, palette, expanded.AsSpan(PaletteBytes, Pixels).ToArray()));
@@ -95,7 +103,10 @@ public static class GbaDhjImages
             {
                 var index = Indices[i];
                 if (index == 0)
+                {
                     continue;
+                }
+
                 var colour = Palette[index];
                 var r = (colour & 0x1F) << 3;
                 var g = ((colour >> 5) & 0x1F) << 3;

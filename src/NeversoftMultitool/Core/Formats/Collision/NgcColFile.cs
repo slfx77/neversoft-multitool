@@ -44,8 +44,16 @@ public static class NgcColFile
     /// <summary>Returns true when the data starts like a big-endian v10 collision file.</summary>
     public static bool IsNgcColFile(ReadOnlySpan<byte> data)
     {
-        if (data.Length < MinimumFileSize) return false;
-        if (BinaryPrimitives.ReadUInt32BigEndian(data) != 10) return false;
+        if (data.Length < MinimumFileSize)
+        {
+            return false;
+        }
+
+        if (BinaryPrimitives.ReadUInt32BigEndian(data) != 10)
+        {
+            return false;
+        }
+
         var numObjects = BinaryPrimitives.ReadUInt32BigEndian(data[4..]);
         return numObjects <= MaxObjects;
     }
@@ -58,11 +66,15 @@ public static class NgcColFile
     public static NgcColScene Parse(ReadOnlySpan<byte> data)
     {
         if (data.Length < SizeofHeader + SizeofBounds)
+        {
             throw new InvalidDataException("File too small for NGC COL header");
+        }
 
         var version = ReadInt32Count(data, 0, "version");
         if (version != 10)
+        {
             throw new InvalidDataException($"Unsupported NGC COL version: {version}");
+        }
 
         var numObjects = ReadInt32Count(data, 4, "object count");
         var totalVerts = ReadInt32Count(data, 8, "vertex count");
@@ -70,7 +82,9 @@ public static class NgcColFile
         var ssRows = ReadInt32Count(data, 16, "supersector row count");
         var ssCols = ReadInt32Count(data, 20, "supersector column count");
         if (numObjects > MaxObjects)
+        {
             throw new InvalidDataException($"Unreasonable object count: {numObjects}");
+        }
 
         var boundsMin = ReadVector4(data, SizeofHeader);
         var boundsMax = ReadVector4(data, SizeofHeader + 16);
@@ -79,7 +93,9 @@ public static class NgcColFile
         var objectsEnd = CheckedSectionEnd(
             SizeofHeader + SizeofBounds, numObjects, SizeofObject, "object records");
         if (data.Length < objectsEnd)
+        {
             throw new InvalidDataException("File truncated inside object records");
+        }
 
         // ── Object records ──
         var records = new ObjectRecord[numObjects];
@@ -106,21 +122,32 @@ public static class NgcColFile
             };
 
             if (record.UsesSmallFaces)
+            {
                 throw new InvalidDataException($"Object {i}: small-face encoding is not valid in THAW GC v10");
+            }
+
             if (record.UsesFixedVertices)
+            {
                 throw new InvalidDataException($"Object {i}: fixed-vertex encoding is not valid in THAW GC v10");
+            }
+
             RequireSerializedOffset(
                 BinaryPrimitives.ReadUInt32BigEndian(data[(o + 12)..]),
                 (long)faceCursor * SizeofFace,
                 $"Object {i}: face byte offset breaks cumulative layout");
             if (BinaryPrimitives.ReadUInt32BigEndian(data[(o + 48)..]) != 0)
+            {
                 throw new InvalidDataException($"Object {i}: vertex pool pointer slot is not zero");
+            }
+
             RequireSerializedOffset(
                 BinaryPrimitives.ReadUInt32BigEndian(data[(o + 56)..]),
                 (long)faceCursor * 3,
                 $"Object {i}: corner intensity offset breaks cumulative layout");
             if (BinaryPrimitives.ReadUInt32BigEndian(data[(o + 60)..]) != 0)
+            {
                 throw new InvalidDataException($"Object {i}: non-zero trailing pad");
+            }
 
             ValidateBounds(
                 record.BBoxMin, record.BBoxMax, $"Object {i}",
@@ -132,9 +159,14 @@ public static class NgcColFile
         }
 
         if (vertCursor != totalVerts)
+        {
             throw new InvalidDataException($"Object vertex counts sum to {vertCursor}, header says {totalVerts}");
+        }
+
         if (faceCursor != totalFaces)
+        {
             throw new InvalidDataException($"Object face counts sum to {faceCursor}, header says {totalFaces}");
+        }
 
         // ── Region offsets (NxScene.cpp read_collision, NGC path) ──
         var cornerStart = objectsEnd;
@@ -145,7 +177,10 @@ public static class NgcColFile
             faceEnd, (totalFaces & 1) != 0 ? 2 : 0, "face alignment");
         var nodeBase = CheckedAdd(nodeSizeOffset, 4, "BSP node-size field");
         if (nodeBase > data.Length)
+        {
             throw new InvalidDataException("File truncated before BSP node array size");
+        }
+
         RequireZeroBytes(data[cornerEnd..faceStart], "corner-intensity alignment padding");
         RequireZeroBytes(data[faceEnd..nodeSizeOffset], "face alignment padding");
 
@@ -155,12 +190,21 @@ public static class NgcColFile
         var nodeSize = ReadInt32Count(data, nodeSizeOffset, "BSP node-array byte count");
         var poolBase = CheckedAdd(nodeBase, nodeSize, "BSP node array");
         if (nodeSize % SizeofNode != 0)
+        {
             throw new InvalidDataException($"BSP node array size {nodeSize} is not a multiple of 8");
+        }
+
         if (poolBase > data.Length)
+        {
             throw new InvalidDataException("BSP node array extends past end of file");
+        }
+
         var poolBytes = data.Length - poolBase;
         if ((poolBytes & 1) != 0)
+        {
             throw new InvalidDataException("Face-index pool has an odd byte count");
+        }
+
         var poolElements = poolBytes / 2;
 
         // ── Faces ──
@@ -181,8 +225,11 @@ public static class NgcColFile
                 var v1 = BinaryPrimitives.ReadUInt16BigEndian(data[(faceOffset + 6)..]);
                 var v2 = BinaryPrimitives.ReadUInt16BigEndian(data[(faceOffset + 8)..]);
                 if (v0 >= totalVerts || v1 >= totalVerts || v2 >= totalVerts)
+                {
                     throw new InvalidDataException(
                         $"Object {i} face {f}: vertex index outside the file's vertex numbering");
+                }
+
                 var declaredVertexEnd = (long)record.CumulativeDeclaredVertexBase + record.NumVerts;
                 if (v0 < record.CumulativeDeclaredVertexBase || v0 >= declaredVertexEnd ||
                     v1 < record.CumulativeDeclaredVertexBase || v1 >= declaredVertexEnd ||
@@ -221,13 +268,17 @@ public static class NgcColFile
         for (var slot = 0; slot < coveredNodes.Length; slot++)
         {
             if (!coveredNodes[slot])
+            {
                 throw new InvalidDataException($"BSP node slot {slot} belongs to no object's tree");
+            }
         }
 
         for (var element = 0; element < coveredPoolElements.Length; element++)
         {
             if (!coveredPoolElements[element])
+            {
                 throw new InvalidDataException($"BSP face-index pool element {element} belongs to no leaf");
+            }
         }
 
         return new NgcColScene
@@ -259,14 +310,26 @@ public static class NgcColFile
         int depth, int objectIndex)
     {
         if (depth > MaxTreeDepth)
+        {
             throw new InvalidDataException($"Object {objectIndex}: BSP tree exceeds depth {MaxTreeDepth}");
+        }
+
         if (nodeOffset % SizeofNode != 0)
+        {
             throw new InvalidDataException($"Object {objectIndex}: misaligned BSP node offset {nodeOffset}");
+        }
+
         if (nodeOffset < 0 || (long)nodeOffset + SizeofNode > nodeSize)
+        {
             throw new InvalidDataException($"Object {objectIndex}: BSP node offset {nodeOffset} outside node array");
+        }
+
         var slot = nodeOffset / SizeofNode;
         if (coveredNodes[slot])
+        {
             throw new InvalidDataException($"Object {objectIndex}: BSP node {slot} referenced twice");
+        }
+
         coveredNodes[slot] = true;
 
         var record = data.Slice(nodeBase + nodeOffset, SizeofNode);
@@ -274,30 +337,47 @@ public static class NgcColFile
         if (axis == 3)
         {
             if (record[3] != 3)
+            {
                 throw new InvalidDataException($"Object {objectIndex}: BSP leaf axis byte has high bits set");
+            }
+
             var numFaces = BinaryPrimitives.ReadUInt16BigEndian(record);
             if (record[2] != 0)
+            {
                 throw new InvalidDataException($"Object {objectIndex}: non-zero BSP leaf pad");
+            }
+
             var poolOffsetRaw = BinaryPrimitives.ReadUInt32BigEndian(record[4..]);
             if (poolOffsetRaw > int.MaxValue)
+            {
                 throw new InvalidDataException($"Object {objectIndex}: BSP leaf pool offset is too large");
+            }
+
             var poolOffset = (int)poolOffsetRaw;
             if ((long)poolOffset + numFaces > poolElements)
+            {
                 throw new InvalidDataException($"Object {objectIndex}: BSP leaf list outside face-index pool");
+            }
 
             var indices = new ushort[numFaces];
             for (var k = 0; k < numFaces; k++)
             {
                 var poolElement = poolOffset + k;
                 if (coveredPoolElements[poolElement])
+                {
                     throw new InvalidDataException(
                         $"Object {objectIndex}: BSP face-index pool element {poolElement} referenced twice");
+                }
+
                 coveredPoolElements[poolElement] = true;
                 var value = BinaryPrimitives.ReadUInt16BigEndian(
                     data[(poolBase + poolElement * 2)..]);
                 if (value >= objectFaceCount)
+                {
                     throw new InvalidDataException(
                         $"Object {objectIndex}: BSP leaf face index {value} outside object face count {objectFaceCount}");
+                }
+
                 indices[k] = value;
             }
 
@@ -313,10 +393,16 @@ public static class NgcColFile
         var splitWord = BinaryPrimitives.ReadInt32BigEndian(record);
         var childrenWord = BinaryPrimitives.ReadUInt32BigEndian(record[4..]);
         if ((childrenWord & 0x2) != 0)
+        {
             throw new InvalidDataException($"Object {objectIndex}: unexpected BSP child flag bit");
+        }
+
         var childOffsetRaw = childrenWord & ~0x3u;
         if (childOffsetRaw > int.MaxValue)
+        {
             throw new InvalidDataException($"Object {objectIndex}: BSP child offset is too large");
+        }
+
         var childOffset = (int)childOffsetRaw;
         var leftIsGreater = (childrenWord & 0x1) != 0;
 
@@ -353,7 +439,10 @@ public static class NgcColFile
     {
         var raw = BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
         if (raw > int.MaxValue)
+        {
             throw new InvalidDataException($"{field} exceeds the supported in-memory range");
+        }
+
         return (int)raw;
     }
 
@@ -361,7 +450,10 @@ public static class NgcColFile
     {
         var raw = BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
         if (raw > int.MaxValue)
+        {
             throw new InvalidDataException($"{field} offset exceeds the supported in-memory range");
+        }
+
         return (int)raw;
     }
 
@@ -369,7 +461,10 @@ public static class NgcColFile
     {
         var end = start + (long)count * stride;
         if (start < 0 || count < 0 || stride < 0 || end > int.MaxValue)
+        {
             throw new InvalidDataException($"{field} size overflows the supported in-memory range");
+        }
+
         return (int)end;
     }
 
@@ -377,7 +472,10 @@ public static class NgcColFile
     {
         var sum = (long)left + right;
         if (left < 0 || right < 0 || sum > int.MaxValue)
+        {
             throw new InvalidDataException($"{field} overflows the supported in-memory range");
+        }
+
         return (int)sum;
     }
 
@@ -385,14 +483,19 @@ public static class NgcColFile
     {
         var aligned = ((long)value + 3) & ~3L;
         if (value < 0 || aligned > int.MaxValue)
+        {
             throw new InvalidDataException($"{field} overflows the supported in-memory range");
+        }
+
         return (int)aligned;
     }
 
     private static void RequireSerializedOffset(uint actual, long expected, string message)
     {
         if (expected is < 0 or > uint.MaxValue || actual != (uint)expected)
+        {
             throw new InvalidDataException(message);
+        }
     }
 
     private static void RequireZeroBytes(ReadOnlySpan<byte> bytes, string field)
@@ -400,7 +503,9 @@ public static class NgcColFile
         foreach (var value in bytes)
         {
             if (value != 0)
+            {
                 throw new InvalidDataException($"Non-zero {field}");
+            }
         }
     }
 
@@ -420,7 +525,9 @@ public static class NgcColFile
         }
 
         if (!IsExactOne(min.W) || !IsExactOne(max.W))
+        {
             throw new InvalidDataException($"{owner}: bounds W components must both be 1");
+        }
     }
 
     private static bool IsEmptyBoundsSentinel(Vector4 min, Vector4 max)

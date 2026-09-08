@@ -24,9 +24,14 @@ public static class GbcThps2Compression
     {
         token.ThrowIfCancellationRequested();
         if (requestedBytes is <= 0 or > MaximumRequestedBytes)
+        {
             throw new ArgumentOutOfRangeException(nameof(requestedBytes));
+        }
+
         if (source.Length is < 2 or > MaximumSourceBytes)
+        {
             throw new InvalidDataException("THPS2 GBC source requires its two-byte header and one bounded ROM bank");
+        }
 
         var header = BinaryPrimitives.ReadUInt16LittleEndian(source);
         var history = new byte[2048];
@@ -84,7 +89,10 @@ public static class GbcThps2Compression
     private static byte ReadByte(ReadOnlySpan<byte> source, ref int at)
     {
         if ((uint)at >= (uint)source.Length)
+        {
             throw new InvalidDataException("Truncated THPS2 GBC compressed token stream");
+        }
+
         return source[at++];
     }
 

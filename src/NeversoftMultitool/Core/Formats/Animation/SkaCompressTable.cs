@@ -18,7 +18,9 @@ internal sealed class SkaCompressTable
     internal static SkaCompressTable? TryLoad(string q48Path, string t48Path)
     {
         if (!File.Exists(q48Path) || !File.Exists(t48Path))
+        {
             return null;
+        }
 
         return TryLoad(File.ReadAllBytes(q48Path), File.ReadAllBytes(t48Path));
     }
@@ -28,7 +30,9 @@ internal sealed class SkaCompressTable
         ReadOnlySpan<byte> t48Data)
     {
         if (q48Data.Length != 2048 || t48Data.Length != 2048)
+        {
             return null;
+        }
 
         return new SkaCompressTable
         {

@@ -75,7 +75,10 @@ public static class NdsTextureCommand
         {
             var name = entry.Name;
             if (!name.EndsWith(".texture.bin", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             if (uint.TryParse(name.AsSpan(0, Math.Min(8, name.Length)),
                     NumberStyles.HexNumber, null, out var id))
             {
@@ -107,7 +110,9 @@ public static class NdsTextureCommand
             }
 
             if (!NdsTextureBank.TryParseValidated(data, PixelLength, out var textures))
+            {
                 continue;
+            }
 
             banks++;
             var stem = Path.GetFileNameWithoutExtension(entry.Name);
@@ -137,7 +142,9 @@ public static class NdsTextureCommand
                 {
                     skipped++;
                     if (verbose)
+                    {
                         AnsiConsole.MarkupLine($"  [yellow]skip[/] {texture.PixelId:x8}: {Markup.Escape(ex.Message)}");
+                    }
                 }
             }
         }

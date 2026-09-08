@@ -14,7 +14,9 @@ internal static class ArchiveExtractionPath
                 .Replace('\\', Path.DirectorySeparatorChar)
                 .Replace('/', Path.DirectorySeparatorChar);
             if (Path.IsPathRooted(normalizedPath))
+            {
                 throw OutsideRoot(pathKind, relativePath);
+            }
 
             var canonicalRoot = Path.GetFullPath(root);
             var candidate = Path.GetFullPath(Path.Combine(canonicalRoot, normalizedPath));
@@ -26,10 +28,14 @@ internal static class ArchiveExtractionPath
                               relativeCandidate.StartsWith($"..{Path.AltDirectorySeparatorChar}",
                                   StringComparison.Ordinal);
             if (escapesRoot)
+            {
                 throw OutsideRoot(pathKind, relativePath);
+            }
 
             if (OperatingSystem.IsWindows())
+            {
                 ValidateWindowsComponents(normalizedPath, pathKind, relativePath);
+            }
 
             return candidate;
         }
@@ -55,7 +61,9 @@ internal static class ArchiveExtractionPath
             // benign dot segments valid while checking the original spelling,
             // which Windows path canonicalization can otherwise normalize away.
             if (component is "." or "..")
+            {
                 continue;
+            }
 
             if (component.IndexOfAny(invalidFileNameChars) >= 0 ||
                 component.EndsWith(' ') ||

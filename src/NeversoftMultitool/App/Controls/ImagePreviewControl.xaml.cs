@@ -61,7 +61,10 @@ public sealed partial class ImagePreviewControl : UserControl
 
         var bitmap = new WriteableBitmap(width, height);
         using (var stream = bitmap.PixelBuffer.AsStream())
+        {
             stream.Write(pixels, 0, pixels.Length);
+        }
+
         bitmap.Invalidate();
         return bitmap;
     }
@@ -96,7 +99,9 @@ public sealed partial class ImagePreviewControl : UserControl
         LoadingRing.IsActive = loading;
         LoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
         if (loading)
+        {
             PlaceholderText.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void ZoomModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -114,7 +119,9 @@ public sealed partial class ImagePreviewControl : UserControl
         // Integer-fit scale depends on the viewport; recompute after resizes,
         // coalescing bursts of layout passes into one low-priority pass.
         if (_bitmap == null || IsActualSize || IsFilteringEnabled || _rescalePending)
+        {
             return;
+        }
 
         _rescalePending = true;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
@@ -127,12 +134,17 @@ public sealed partial class ImagePreviewControl : UserControl
     private void TransparencyBackground_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (TransparencyBackground.Visibility == Visibility.Visible)
+        {
             QueueCheckerboardUpdate();
+        }
     }
 
     private void QueueCheckerboardUpdate()
     {
-        if (_checkerboardPending) return;
+        if (_checkerboardPending)
+        {
+            return;
+        }
 
         _checkerboardPending = true;
         if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
@@ -182,7 +194,10 @@ public sealed partial class ImagePreviewControl : UserControl
     {
         // ZoomModeCombo's SelectedIndex="0" raises SelectionChanged during
         // InitializeComponent, before these later-declared elements exist.
-        if (Scroller is null || PreviewImage is null) return;
+        if (Scroller is null || PreviewImage is null)
+        {
+            return;
+        }
 
         if (_bitmap == null)
         {
@@ -229,11 +244,17 @@ public sealed partial class ImagePreviewControl : UserControl
 
     private int ComputeIntegerFitScale()
     {
-        if (_bitmap == null) return 1;
+        if (_bitmap == null)
+        {
+            return 1;
+        }
 
         var viewportW = Scroller.ActualWidth;
         var viewportH = Scroller.ActualHeight;
-        if (viewportW < 1 || viewportH < 1) return 1;
+        if (viewportW < 1 || viewportH < 1)
+        {
+            return 1;
+        }
 
         var scale = (int)Math.Min(viewportW / _bitmap.PixelWidth, viewportH / _bitmap.PixelHeight);
         return Math.Max(1, scale);
@@ -241,10 +262,20 @@ public sealed partial class ImagePreviewControl : UserControl
 
     private WriteableBitmap GetScaledBitmap(int scale)
     {
-        if (_bitmap == null) throw new InvalidOperationException();
-        if (scale <= 1) return _bitmap;
+        if (_bitmap == null)
+        {
+            throw new InvalidOperationException();
+        }
+
+        if (scale <= 1)
+        {
+            return _bitmap;
+        }
+
         if (_scaledBitmap != null && ReferenceEquals(_scaledSourceOf, _bitmap) && _scaledScale == scale)
+        {
             return _scaledBitmap;
+        }
 
         var srcW = _bitmap.PixelWidth;
         var srcH = _bitmap.PixelHeight;
@@ -272,7 +303,9 @@ public sealed partial class ImagePreviewControl : UserControl
             }
 
             for (var r = 1; r < scale; r++)
+            {
                 Buffer.BlockCopy(dst, rowStart, dst, rowStart + r * dstRowBytes, dstRowBytes);
+            }
         }
 
         var scaled = new WriteableBitmap(dstW, dstH);
@@ -292,7 +325,10 @@ public sealed partial class ImagePreviewControl : UserControl
 
     private void PreviewImage_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (_bitmap == null || (!IsActualSize && IsFilteringEnabled)) return;
+        if (_bitmap == null || (!IsActualSize && IsFilteringEnabled))
+        {
+            return;
+        }
 
         _dragging = true;
         _dragStart = e.GetCurrentPoint(Scroller).Position;
@@ -304,7 +340,10 @@ public sealed partial class ImagePreviewControl : UserControl
 
     private void PreviewImage_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!_dragging) return;
+        if (!_dragging)
+        {
+            return;
+        }
 
         var pos = e.GetCurrentPoint(Scroller).Position;
         Scroller.ChangeView(
@@ -317,7 +356,11 @@ public sealed partial class ImagePreviewControl : UserControl
 
     private void PreviewImage_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (!_dragging) return;
+        if (!_dragging)
+        {
+            return;
+        }
+
         _dragging = false;
         PreviewImage.ReleasePointerCaptures();
     }

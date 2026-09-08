@@ -66,9 +66,14 @@ public static class N64BundleClassifier
     public static N64BundleClass Classify(float maxBoundsRadius, int objectCount)
     {
         if (objectCount <= 0)
+        {
             return N64BundleClass.Empty;
+        }
+
         if (!IsWorldScale(maxBoundsRadius))
+        {
             return N64BundleClass.CharacterProp;
+        }
 
         return objectCount >= LevelMinObjectCount
             ? N64BundleClass.Level

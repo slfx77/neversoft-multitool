@@ -38,14 +38,12 @@ public sealed class VabProgramSet
 
     private readonly byte[] _data;
     private readonly Dictionary<int, VabPcmSample?> _pcmCache = [];
-    private readonly int _vagDataOffset;
     private readonly int[] _vagOffsets;
     private readonly int[] _vagSizes;
 
-    private VabProgramSet(byte[] data, int vagDataOffset, int[] vagOffsets, int[] vagSizes)
+    private VabProgramSet(byte[] data, int[] vagOffsets, int[] vagSizes)
     {
         _data = data;
-        _vagDataOffset = vagDataOffset;
         _vagOffsets = vagOffsets;
         _vagSizes = vagSizes;
     }
@@ -65,11 +63,15 @@ public sealed class VabProgramSet
         var programCount = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(0x12));
         var vagCount = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(0x16));
         if (programCount == 0 || programCount > 128 || vagCount == 0)
+        {
             return null;
+        }
 
         var sizeTableOffset = ToneRegionOffset + programCount * ToneSetSize;
         if (sizeTableOffset + VagSizeTableEntries * 2 > data.Length)
+        {
             return null;
+        }
 
         var vagSizes = new int[VagSizeTableEntries];
         for (var i = 0; i < VagSizeTableEntries; i++)
@@ -105,11 +107,15 @@ public sealed class VabProgramSet
                 {
                     var tone = toneSet + t * ToneEntrySize;
                     if (tone + ToneEntrySize > data.Length)
+                    {
                         break;
+                    }
 
                     var vagIndex = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(tone + 22));
                     if (vagIndex <= 0 || vagIndex > vagCount)
+                    {
                         continue;
+                    }
 
                     tones.Add(new VabTone(
                         data[tone + 2],
@@ -127,7 +133,7 @@ public sealed class VabProgramSet
             programs[slot] = new VabProgram(masterVolume, tones);
         }
 
-        return new VabProgramSet(data, vagDataOffset, vagOffsets, vagSizes)
+        return new VabProgramSet(data, vagOffsets, vagSizes)
         {
             ProgramCount = programCount,
             VagCount = vagCount,
@@ -143,7 +149,9 @@ public sealed class VabProgramSet
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (_pcmCache.TryGetValue(vagIndex, out var cached))
+        {
             return cached;
+        }
 
         VabPcmSample? sample = null;
         if (vagIndex >= 1 && vagIndex < VagSizeTableEntries && _vagSizes[vagIndex] > 0)
@@ -151,7 +159,9 @@ public sealed class VabProgramSet
             var offset = _vagOffsets[vagIndex];
             var size = _vagSizes[vagIndex];
             if (offset >= 0 && offset + size <= _data.Length)
+            {
                 sample = DecodeWithLoop(_data.AsSpan(offset, size), cancellationToken);
+            }
         }
 
         _pcmCache[vagIndex] = sample;
@@ -177,10 +187,15 @@ public sealed class VabProgramSet
         for (var offset = 0; offset + 16 <= data.Length; offset += 16)
         {
             if ((offset & 4095) == 0)
+            {
                 cancellationToken.ThrowIfCancellationRequested();
+            }
+
             var flags = data[offset + 1];
             if ((flags & SpuAdpcm.FlagLoopStart) != 0 && loopStart < 0)
+            {
                 loopStart = output.Count;
+            }
 
             SpuAdpcm.DecodeBlock(data.Slice(offset, 16), ref prev1, ref prev2, output);
 
@@ -192,7 +207,9 @@ public sealed class VabProgramSet
         }
 
         if (output.Count == 0)
+        {
             return null;
+        }
 
         return new VabPcmSample(
             [.. output],

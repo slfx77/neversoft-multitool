@@ -56,11 +56,17 @@ internal static class PsxAnimationBank
         try
         {
             var psxFile = PsxMeshFile.ParseHeaderOnly(data);
-            if (psxFile == null) return null;
+            if (psxFile == null)
+            {
+                return null;
+            }
 
             var sourceBoneCount = psxFile.Objects.Count;
             var animFile = PsxAnimFile.Parse(data, targetBoneCount ?? sourceBoneCount);
-            if (animFile == null || animFile.Entries.Count == 0) return null;
+            if (animFile == null || animFile.Entries.Count == 0)
+            {
+                return null;
+            }
 
             var matches = !targetBoneCount.HasValue || sourceBoneCount == targetBoneCount.Value;
             return new PsxAnimationBankInfo(source, animFile, sourceBoneCount, matches);
@@ -85,7 +91,10 @@ internal static class PsxAnimationBank
         PsxAnimationBoneRemap? boneRemap = null)
     {
         var bank = TryProbe(source, targetBoneCount);
-        if (bank == null) return [];
+        if (bank == null)
+        {
+            return [];
+        }
 
         var decodeBoneCount = targetBoneCount ?? bank.BoneCount;
         var results = new List<AnimationProbe>(bank.AnimFile.Entries.Count);
@@ -135,7 +144,9 @@ internal static class PsxAnimationBank
         }
 
         if (animIndex < -1 || animIndex >= animFile.Entries.Count)
+        {
             return [];
+        }
 
         return [new PsxAnimationBankSelection(animIndex, BuildName(animIndex))];
 
@@ -146,7 +157,9 @@ internal static class PsxAnimationBank
                 : $"anim_{index}";
 
             if (usePrefix)
+            {
                 return $"{namePrefix}_{label}";
+            }
 
             return string.IsNullOrWhiteSpace(animName)
                 ? label
@@ -180,7 +193,9 @@ internal static class PsxAnimationBank
         }
 
         foreach (var selection in selected)
+        {
             DecodeOne(bank, targetBoneCount, selection, boneRemap, decoded, diagnostics, oneShot);
+        }
 
         return new PsxAnimationBankDecodeResult(bank, decoded, diagnostics);
     }
@@ -210,7 +225,9 @@ internal static class PsxAnimationBank
         }
 
         if (sourceHeader == null || sourceHeader.Objects.Count == 0)
+        {
             return null;
+        }
 
         var sourceLimit = Math.Min(targetBoneCount, sourceHeader.Objects.Count);
         var sourceToTarget = new int[sourceLimit];
@@ -227,15 +244,21 @@ internal static class PsxAnimationBank
         {
             var target = sourceToTarget[source];
             if (target < 0 || target >= targetBoneCount)
+            {
                 continue;
+            }
 
             var sourceParent = sourceHeader.Objects[source].ParentIndex;
             var targetParent = -1;
             if (sourceParent >= 0 && sourceParent < sourceToTarget.Length)
+            {
                 targetParent = sourceToTarget[sourceParent];
+            }
 
             if (targetParent < 0 || targetParent >= targetBoneCount || targetParent == target)
+            {
                 targetParent = -1;
+            }
 
             targetParents[target] = targetParent;
         }
@@ -280,7 +303,9 @@ internal static class PsxAnimationBank
             boneRemap,
             oneShot);
         if (result.Animations.Count == 1)
+        {
             return result.Animations[0].Animation;
+        }
 
         var error = result.Diagnostics.Count > 0
             ? result.Diagnostics[0].Error

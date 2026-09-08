@@ -42,10 +42,16 @@ public static class PgSceneCommand
         {
             var source = PgSceneSource.Read(input, token);
             if (area < -1 || area >= source.Data.Areas.Count || (dataOnly && (cameraX != 0 || cameraY != 0)))
+            {
                 throw new InvalidDataException("Choose a valid area; camera coordinates apply to rendered views.");
+            }
+
             if (!dataOnly && !source.IsKnownOriginalPackage)
+            {
                 throw new InvalidDataException(
                     "Native scene rendering requires an audited original package. Use --data-only to inspect repacked data with recognized source classes.");
+            }
+
             var data = source.Data;
             var profile = source.Profile;
             var pointChains = PgScenePointChainCache.Generate(source, token);
@@ -59,25 +65,42 @@ public static class PgSceneCommand
             if (plans.Sum(plan => (long)plan.Calls.Count) > 500_000 ||
                 plans.Sum(plan => plan.RasterWork) > 268_435_456 ||
                 plans.Sum(plan => (long)plan.Profile.Width * plan.Profile.Height * 32) > 134_217_728)
+            {
                 throw new InvalidDataException("Selected scene views exceed the batch raster or metadata budget.");
+            }
+
             var images = new List<(PgSceneImage Image, PgSceneExportImage Manifest)>();
             foreach (var bank in data.ImageBanks)
-            foreach (var image in bank.Images.Where(image => !image.Missing))
-                images.Add((image,
+            {
+                foreach (var image in bank.Images.Where(image => !image.Missing))
+                {
+                    images.Add((image,
                     new PgSceneExportImage("bank", bank.Slot, image.Index,
                         $"images/slot_{bank.Slot:D2}/image_{image.Index:D3}.png", image)));
+                }
+            }
+
             foreach (var item in data.Collectibles)
+            {
                 images.Add((item.Image,
                     new PgSceneExportImage("collectible", 3, item.Slot, $"images/collectibles/image_{item.Slot:D2}.png",
                         item.Image)));
+            }
+
             foreach (var item in data.Backdrops.Where(item => item.Image is { Missing: false }))
+            {
                 images.Add((item.Image!,
                     new PgSceneExportImage("backdrop", -1, item.Index, $"images/backdrops/image_{item.Index:D2}.png",
                         item.Image!)));
+            }
+
             var originals = Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(input))!).Take(16385)
                 .ToArray();
             if (originals.Length > 16384 || originals.Sum(path => new FileInfo(path).Length) > 512L * 1024 * 1024)
+            {
                 throw new InvalidDataException("Adjacent original inventory exceeds the source-protection budget.");
+            }
+
             var protectedSources = SourceSafeOutputFile.PrepareSources(originals.Append(input), token);
             var binaries = data.Resources
                 .Select(resource => (Path: $"resources/resource_{resource.ResourceId:D3}.bin", resource.Bytes))
@@ -97,10 +120,16 @@ public static class PgSceneCommand
             binaries.Add(("scene-data.json",
                 JsonSerializer.SerializeToUtf8Bytes(manifest, PgSceneJsonContext.Default.PgSceneExportManifest)));
             foreach (var plan in plans)
+            {
                 binaries.Add(($"area_{plan.Area:D2}/scene.json",
                     JsonSerializer.SerializeToUtf8Bytes(plan, PgSceneJsonContext.Default.PgSceneRenderPlan)));
+            }
+
             if (binaries.Sum(item => (long)item.Bytes.Length) > 134_217_728)
+            {
                 throw new InvalidDataException("Retained resources and scene manifests exceed the export byte budget.");
+            }
+
             var destinations = images.Select(item => item.Manifest.File).Concat(binaries.Select(item => item.Path))
                 .ToList();
             destinations.AddRange(generated.Select(image => image.File!));
@@ -120,18 +149,31 @@ public static class PgSceneCommand
             }
 
             foreach (var item in images)
+            {
                 Png(item.Manifest.File, item.Image.Width, item.Image.Height, item.Image.Pixels);
-            foreach (var image in generated) Png(image.File!, image.Width, image.Height, image.Pixels);
+            }
+
+            foreach (var image in generated)
+            {
+                Png(image.File!, image.Width, image.Height, image.Pixels);
+            }
+
             foreach (var item in binaries)
+            {
                 SourceSafeOutputFile.WriteTransactionally(Path.Combine(output, item.Path), protectedSources,
                     temporary => File.WriteAllBytes(temporary, item.Bytes), token);
+            }
+
             foreach (var plan in plans)
             {
                 var rendered = PgSceneRenderer.Render(plan, token);
                 Png($"area_{plan.Area:D2}/backdrop.png", plan.Profile.Width, plan.Profile.Height, rendered.Backdrop);
                 for (var layer = 0; layer < rendered.Layers.Count; layer++)
+                {
                     Png($"area_{plan.Area:D2}/layer_{layer:D2}.png", plan.Profile.Width, plan.Profile.Height,
                         rendered.Layers[layer]);
+                }
+
                 Png($"area_{plan.Area:D2}/scene.png", plan.Profile.Width, plan.Profile.Height, rendered.Composite);
             }
 

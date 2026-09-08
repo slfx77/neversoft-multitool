@@ -74,7 +74,11 @@ internal static class Vid1IntraDc
     /// </summary>
     public static int DecodeValue(Vid1BitReader reader, int size)
     {
-        if (size == 0) return 0;
+        if (size == 0)
+        {
+            return 0;
+        }
+
         var value = reader.ReadBits(size);
         if (value >> (size - 1) == 0)
         {

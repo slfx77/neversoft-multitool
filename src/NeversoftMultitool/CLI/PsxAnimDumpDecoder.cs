@@ -111,7 +111,9 @@ internal static class PsxAnimDumpDecoder
 
         var failures = rows.Count(static r => r.Error != null);
         if (failures > 0)
+        {
             AnsiConsole.MarkupLine($"[yellow]{failures} slot(s) failed to decode.[/]");
+        }
 
         return failures == rows.Count ? 1 : 0;
     }
@@ -126,8 +128,15 @@ internal static class PsxAnimDumpDecoder
         for (var f = 0; f < animation.FrameCount; f++)
         {
             var value = animation.Channels[boneIndex, channelIndex, f];
-            if (value < min) min = value;
-            if (value > max) max = value;
+            if (value < min)
+            {
+                min = value;
+            }
+
+            if (value > max)
+            {
+                max = value;
+            }
         }
 
         return (min, max, max - min);
@@ -197,7 +206,10 @@ internal static class PsxAnimDumpDecoder
         // Preview first 32 bytes for manual structure inspection.
         var preview = new StringBuilder("  first 32 bytes:");
         for (var i = 0; i < Math.Min(32, data.Length - streamStart); i++)
+        {
             preview.Append($" {data[streamStart + i]:X2}");
+        }
+
         AnsiConsole.MarkupLine($"[grey]{preview}[/]");
 
         // Decompress all bones × 6 channels. Each channel uses its own flat
@@ -208,7 +220,9 @@ internal static class PsxAnimDumpDecoder
         for (var b = 0; b < numBones; b++)
         {
             for (var c = 0; c < channelsPerBone; c++)
+            {
                 allBoneChannels[b, c] = new short[bufSize];
+            }
         }
 
         var src = data.AsSpan(streamStart);
@@ -340,8 +354,10 @@ internal static class PsxAnimDumpDecoder
         }
 
         if (!verbose && frameCount > framesToShow)
+        {
             AnsiConsole.MarkupLine(
                 $"  [grey](… {frameCount - framesToShow} more frames suppressed; pass -v for full dump)[/]");
+        }
     }
 
     private static double AngleUnitsToDegrees(short rawAngle)
@@ -355,8 +371,15 @@ internal static class PsxAnimDumpDecoder
         var max = short.MinValue;
         for (var f = 0; f < frameCount; f++)
         {
-            if (buf[f] < min) min = buf[f];
-            if (buf[f] > max) max = buf[f];
+            if (buf[f] < min)
+            {
+                min = buf[f];
+            }
+
+            if (buf[f] > max)
+            {
+                max = buf[f];
+            }
         }
 
         return (min, max);

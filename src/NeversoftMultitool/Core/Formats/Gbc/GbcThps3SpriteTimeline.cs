@@ -42,7 +42,10 @@ public sealed class GbcThps3SpriteTimeline
     {
         ArgumentNullException.ThrowIfNull(catalog);
         if (nativeState.Length != NativeObjectBytes)
+        {
             throw new ArgumentException("Expected all27 native object bytes", nameof(nativeState));
+        }
+
         return new GbcThps3SpriteTimeline(catalog, nativeState.ToArray(), slopeRootShadow, commandOrdinal);
     }
 
@@ -51,7 +54,10 @@ public sealed class GbcThps3SpriteTimeline
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes?.Count != NativeObjectBytes)
+        {
             throw new InvalidDataException("Incompatible THPS3 sprite timeline snapshot");
+        }
+
         return Restore(catalog, snapshot.NativeBytes.ToArray(), snapshot.SlopeRootShadow, snapshot.CommandOrdinal);
     }
 
@@ -65,11 +71,11 @@ public sealed class GbcThps3SpriteTimeline
         CancellationToken token = default)
     {
         _catalog.GetClip(clipAddress);
-        return Execute(1, bounds, token, () =>
+        return Execute(1, bounds, () =>
         {
             Initialize(clipAddress, rate);
             return Selection(OperationKind.InitializeClip, 0x37A9, clipAddress, AccumulatorDisposition.Reset);
-        });
+        }, token);
     }
 
     /// <summary>Original388E: D7A7 is masked to two bits; membership of the previous clip controls reset.</summary>
@@ -77,14 +83,14 @@ public sealed class GbcThps3SpriteTimeline
         ExecutionBounds? bounds = null, CancellationToken token = default)
     {
         RequireTable(tableAddress, GbcThps3SpriteClipCatalog.SelectorKind.Orientation);
-        return Execute(1, bounds, token, () =>
+        return Execute(1, bounds, () =>
         {
             var retained = ContainsPreviousClip(tableAddress);
             var clip = ReadWord(tableAddress + (orientationSelector & 3) * 2);
             Select(clip, rate, retained);
             return Selection(OperationKind.SelectOrientation, 0x388E, clip,
                 retained ? AccumulatorDisposition.Retained : AccumulatorDisposition.Reset);
-        });
+        }, token);
     }
 
     /// <summary>Original384B, with explicit raw D7C2/D7A7 inputs and external D7AB/D7AC root shadow.</summary>
@@ -92,7 +98,7 @@ public sealed class GbcThps3SpriteTimeline
         ExecutionBounds? bounds = null, CancellationToken token = default)
     {
         _catalog.GetRoot(rootAddress);
-        return Execute(1, bounds, token, () =>
+        return Execute(1, bounds, () =>
         {
             var unchanged = _rootShadow == rootAddress;
             _rootShadow = rootAddress;
@@ -103,7 +109,7 @@ public sealed class GbcThps3SpriteTimeline
             Select(clip, rate, retained);
             return Selection(OperationKind.SelectSlope, 0x384B, clip,
                 retained ? AccumulatorDisposition.Retained : AccumulatorDisposition.Reset);
-        });
+        }, token);
     }
 
     /// <summary>Original38E3 for a registered speed-row pointer. Caller supplies an already selected0..4 bucket.</summary>
@@ -111,13 +117,17 @@ public sealed class GbcThps3SpriteTimeline
         CancellationToken token = default)
     {
         RequireTable(tableAddress, GbcThps3SpriteClipCatalog.SelectorKind.SpeedBucket);
-        if ((uint)bucket >= 5) throw new ArgumentOutOfRangeException(nameof(bucket));
-        return Execute(1, bounds, token, () =>
+        if ((uint)bucket >= 5)
+        {
+            throw new ArgumentOutOfRangeException(nameof(bucket));
+        }
+
+        return Execute(1, bounds, () =>
         {
             var clip = ReadWord(tableAddress + bucket * 2);
             Initialize(clip, 0);
             return Selection(OperationKind.SelectSpeedFrame, 0x38E3, clip, AccumulatorDisposition.Reset);
-        });
+        }, token);
     }
 
     public AdvanceResult AdvanceFrame(ExecutionBounds? bounds = null, CancellationToken token = default)
@@ -128,8 +138,12 @@ public sealed class GbcThps3SpriteTimeline
     /// <summary>Atomic bounded original37BE calls. Each call selects the old frame before advancing the counter.</summary>
     public AdvanceResult AdvanceFrames(int commands, ExecutionBounds? bounds = null, CancellationToken token = default)
     {
-        if (commands is < 1 or > MaximumBatchCommands) throw new ArgumentOutOfRangeException(nameof(commands));
-        return Execute(commands, bounds, token, () =>
+        if (commands is < 1 or > MaximumBatchCommands)
+        {
+            throw new ArgumentOutOfRangeException(nameof(commands));
+        }
+
+        return Execute(commands, bounds, () =>
         {
             var steps = new List<FrameStep>(commands);
             for (var index = 0; index < commands; index++)
@@ -140,7 +154,10 @@ public sealed class GbcThps3SpriteTimeline
                 var previous = Word(21);
                 var previousIndex = previous >> 8;
                 if (previousIndex >= clip.FrameCount)
+                {
                     throw new InvalidDataException("Restored THPS3 cursor lies outside its registered clip");
+                }
+
                 var selected = ReadWord(address + 1 + previousIndex * 2);
                 var orientation = (byte)((selected >> 8) & 0x60);
                 _state[0] = (byte)((_state[0] & 0x9F) | orientation);
@@ -168,16 +185,23 @@ public sealed class GbcThps3SpriteTimeline
             }
 
             return new AdvanceResult(CaptureState(), steps.AsReadOnly(), _reads);
-        });
+        }, token);
     }
 
-    private T Execute<T>(int commands, ExecutionBounds? bounds, CancellationToken token, Func<T> operation)
+    private T Execute<T>(int commands, ExecutionBounds? bounds, Func<T> operation, CancellationToken token = default)
     {
         bounds ??= new ExecutionBounds();
         if (bounds.MaxCommands is < 1 or > MaximumBatchCommands || bounds.MaxSourceReads is < 1 or > 1000000)
+        {
             throw new ArgumentOutOfRangeException(nameof(bounds));
+        }
+
         token.ThrowIfCancellationRequested();
-        if (commands > bounds.MaxCommands) throw new InvalidDataException("THPS3 sprite command bound exceeded");
+        if (commands > bounds.MaxCommands)
+        {
+            throw new InvalidDataException("THPS3 sprite command bound exceeded");
+        }
+
         var checkpoint = (byte[])_state.Clone();
         var root = _rootShadow;
         var ordinal = _ordinal;
@@ -217,7 +241,11 @@ public sealed class GbcThps3SpriteTimeline
     {
         _catalog.GetClip(clip);
         PutWord(19, rate);
-        if (!retained) PutWord(21, 0);
+        if (!retained)
+        {
+            PutWord(21, 0);
+        }
+
         PutWord(17, clip);
     }
 
@@ -227,7 +255,10 @@ public sealed class GbcThps3SpriteTimeline
         for (var index = 0; index < 4; index++)
         {
             var at = table + index * 2;
-            if (Read(at) == _state[17] && Read(at + 1) == _state[18]) return true;
+            if (Read(at) == _state[17] && Read(at + 1) == _state[18])
+            {
+                return true;
+            }
         }
 
         return false;
@@ -236,13 +267,19 @@ public sealed class GbcThps3SpriteTimeline
     private void RequireTable(ushort address, GbcThps3SpriteClipCatalog.SelectorKind kind)
     {
         if (_catalog.GetSelectorTable(address).Kind != kind)
+        {
             throw new ArgumentException("Incorrect THPS3 sprite selector table kind", nameof(address));
+        }
     }
 
     private byte Read(int address)
     {
         _token.ThrowIfCancellationRequested();
-        if (_reads >= _bounds.MaxSourceReads) throw new InvalidDataException("THPS3 sprite source-read bound exceeded");
+        if (_reads >= _bounds.MaxSourceReads)
+        {
+            throw new InvalidDataException("THPS3 sprite source-read bound exceeded");
+        }
+
         _reads++;
         return _catalog.ReadBank5Byte(address);
     }

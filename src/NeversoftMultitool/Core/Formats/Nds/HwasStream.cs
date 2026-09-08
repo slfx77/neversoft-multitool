@@ -103,7 +103,9 @@ public sealed class HwasStream
     {
         ArgumentNullException.ThrowIfNull(data);
         if (!IsHwas(data))
+        {
             throw new InvalidDataException("Not a Vicarious Visions .hwas stream.");
+        }
 
         var blockSize = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4));
         var sampleRate = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(8));
@@ -112,15 +114,29 @@ public sealed class HwasStream
         var dataBytes = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(24)) & 0xFFFFFFFF;
 
         if (blockSize <= 0 || (blockSize & (blockSize - 1)) != 0)
+        {
             throw new InvalidDataException($"hwas block size {blockSize} is not a power of two.");
+        }
+
         if (sampleRate is <= 0 or > 96000)
+        {
             throw new InvalidDataException($"hwas sample rate {sampleRate} is out of range.");
+        }
+
         if (channels is not (1 or 2))
+        {
             throw new InvalidDataException($"hwas channel count {channels} is not 1 or 2.");
+        }
+
         if (HeaderBytes + storedBytes != data.Length)
+        {
             throw new InvalidDataException("hwas stored size does not match the file length.");
+        }
+
         if (dataBytes < 0 || dataBytes > storedBytes)
+        {
             throw new InvalidDataException("hwas payload size exceeds the stored size.");
+        }
 
         return new HwasStream(data, blockSize, sampleRate, channels, (int)dataBytes);
     }
@@ -161,11 +177,19 @@ public sealed class HwasStream
         // The common one-liner ((code & 7) * 2 + 1) * step / 8 is NOT equivalent.
         var diff = step >> 3;
         if ((code & 4) != 0)
+        {
             diff += step;
+        }
+
         if ((code & 2) != 0)
+        {
             diff += step >> 1;
+        }
+
         if ((code & 1) != 0)
+        {
             diff += step >> 2;
+        }
 
         predictor += (code & 8) != 0 ? -diff : diff;
         predictor = Math.Clamp(predictor, short.MinValue, short.MaxValue);

@@ -21,12 +21,17 @@ public static class ZoneTextureProviderBuilder
         if (File.Exists(path))
         {
             if (path.EndsWith(".pak.ps2", StringComparison.OrdinalIgnoreCase))
+            {
                 return GetSiblingPakFiles(path);
+            }
+
             return [path];
         }
 
         if (!Directory.Exists(path))
+        {
             return [];
+        }
 
         return Directory.GetFiles(path, "*.*", SearchOption.AllDirectories)
             .Where(f =>
@@ -56,7 +61,9 @@ public static class ZoneTextureProviderBuilder
         tex0Resolver = null;
 
         if (!ZoneTextureCatalog.TryBuild(texPath, out var catalog, log) || catalog == null)
+        {
             return false;
+        }
 
         textureProvider = catalog.CreateTextureResolver();
         tex0Resolver = catalog.CreateTex0ChecksumResolver(texPath);
@@ -118,16 +125,26 @@ public static class ZoneTextureProviderBuilder
 
         var stem = GetZoneStem(mainEntry.Name);
         if (stem == null)
+        {
             return sources;
+        }
 
         foreach (var candidate in backend.Entries)
         {
             if (ReferenceEquals(candidate, mainEntry))
+            {
                 continue;
+            }
+
             if (!string.Equals(candidate.Directory, mainEntry.Directory, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             if (IsSiblingPakFileName(candidate.Name, stem))
+            {
                 Add(candidate, false);
+            }
         }
 
         // Mission worldzone paks (missions/worldzones/m_z<code>*) stream on top
@@ -135,7 +152,9 @@ public static class ZoneTextureProviderBuilder
         // m_zbhgaps4_success's own level .tex is a 0-record stub. Pool the base
         // zone's paks LAST so mission-local dictionaries keep first-wins priority.
         foreach (var zonePak in FindMissionBaseZoneEntries(backend, mainEntry))
+        {
             Add(zonePak, false);
+        }
 
         return sources;
     }
@@ -145,7 +164,9 @@ public static class ZoneTextureProviderBuilder
         ArchiveEntry mainEntry)
     {
         if (!IsMissionPakFileName(mainEntry.Name))
+        {
             return [];
+        }
 
         const string ZonesRoot = "worlds/worldzones/";
         var zones = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -153,7 +174,10 @@ public static class ZoneTextureProviderBuilder
         {
             var dir = entry.Directory.Replace('\\', '/');
             if (!dir.StartsWith(ZonesRoot, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             var rest = dir[ZonesRoot.Length..];
             var slash = rest.IndexOf('/');
             zones.Add(slash >= 0 ? rest[..slash] : rest);
@@ -161,7 +185,9 @@ public static class ZoneTextureProviderBuilder
 
         var zone = SelectMissionBaseZone(mainEntry.Name, zones);
         if (zone == null)
+        {
             return [];
+        }
 
         var zoneDir = ZonesRoot + zone;
         return backend.Entries
@@ -176,11 +202,15 @@ public static class ZoneTextureProviderBuilder
     {
         var dir = Path.GetDirectoryName(pakPath);
         if (dir == null || !Directory.Exists(dir))
+        {
             return [pakPath];
+        }
 
         var stem = GetZoneStem(Path.GetFileName(pakPath));
         if (stem == null)
+        {
             return [pakPath];
+        }
 
         // Dedupe by canonical full path since the user-provided pakPath and the paths returned
         // by EnumerateFiles may differ in slash direction and casing.
@@ -191,7 +221,9 @@ public static class ZoneTextureProviderBuilder
         {
             var canonical = Path.GetFullPath(p);
             if (seen.Add(canonical))
+            {
                 result.Add(p);
+            }
         }
 
         Add(pakPath);
@@ -201,13 +233,17 @@ public static class ZoneTextureProviderBuilder
                      SearchOption.TopDirectoryOnly))
         {
             if (IsSiblingPakFileName(Path.GetFileName(candidate), stem))
+            {
                 Add(candidate);
+            }
         }
 
         // Mission paks pool their base zone's dictionaries last (see the
         // archive-nested gather for the rationale).
         foreach (var zonePak in GetMissionBaseZonePaksOnDisk(pakPath))
+        {
             Add(zonePak);
+        }
 
         return result;
     }
@@ -216,20 +252,26 @@ public static class ZoneTextureProviderBuilder
     {
         var fileName = Path.GetFileName(pakPath);
         if (!IsMissionPakFileName(fileName))
+        {
             return [];
+        }
 
         var dir = Path.GetDirectoryName(Path.GetFullPath(pakPath));
         for (var depth = 0; dir != null && depth < 6; depth++, dir = Path.GetDirectoryName(dir))
         {
             var zonesRoot = Path.Combine(dir, "worlds", "worldzones");
             if (!Directory.Exists(zonesRoot))
+            {
                 continue;
+            }
 
             var zone = SelectMissionBaseZone(
                 fileName,
                 Directory.EnumerateDirectories(zonesRoot).Select(static d => Path.GetFileName(d)!));
             if (zone == null)
+            {
                 return [];
+            }
 
             return Directory.EnumerateFiles(Path.Combine(zonesRoot, zone), "*", SearchOption.TopDirectoryOnly)
                 .Where(f => IsSiblingPakFileName(Path.GetFileName(f), zone))
@@ -257,7 +299,9 @@ public static class ZoneTextureProviderBuilder
         var dot = pakFileName.IndexOf('.');
         var stem = dot > 0 ? pakFileName[..dot] : pakFileName;
         if (!stem.StartsWith("m_z", StringComparison.OrdinalIgnoreCase))
+        {
             return null;
+        }
 
         var key = stem[2..];
         string? best = null;
@@ -265,7 +309,10 @@ public static class ZoneTextureProviderBuilder
         foreach (var zone in zoneDirNames)
         {
             if (zone == null || !zone.StartsWith("z_", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             var stripped = zone.Replace("_", "");
             if (stripped.Length > bestLength &&
                 key.StartsWith(stripped, StringComparison.OrdinalIgnoreCase))
@@ -282,7 +329,9 @@ public static class ZoneTextureProviderBuilder
     {
         const string PakPs2Suffix = ".pak.ps2";
         if (!fileName.EndsWith(PakPs2Suffix, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var candidateStem = fileName[..^PakPs2Suffix.Length];
         return string.Equals(candidateStem, zoneStem, StringComparison.OrdinalIgnoreCase)
@@ -294,13 +343,19 @@ public static class ZoneTextureProviderBuilder
         // Match THAW worldzone naming: stem is the leading "z_<code>" token before the first '.'.
         // For "z_bh_net.pak.ps2" the stem is "z_bh" so sibling scans group all z_bh* PAKs together.
         var dot = fileName.IndexOf('.');
-        if (dot <= 0) return null;
+        if (dot <= 0)
+        {
+            return null;
+        }
+
         var stem = fileName[..dot];
         if (stem.StartsWith("z_", StringComparison.OrdinalIgnoreCase))
         {
             var underscore = stem.IndexOf('_', 2);
             if (underscore > 0)
+            {
                 stem = stem[..underscore];
+            }
         }
 
         return stem.Length > 0 ? stem : null;

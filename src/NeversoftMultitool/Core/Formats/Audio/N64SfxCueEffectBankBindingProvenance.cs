@@ -22,9 +22,14 @@ internal sealed record N64SfxCueEffectBankBindingProvenance(
         ArgumentException.ThrowIfNullOrWhiteSpace(bfxSource);
         ArgumentException.ThrowIfNullOrWhiteSpace(pointerSource);
         if (bfxData.IsEmpty)
+        {
             throw new ArgumentException("N64 cue BFX provenance data is empty", nameof(bfxData));
+        }
+
         if (pointerData.IsEmpty)
+        {
             throw new ArgumentException("N64 cue PTR provenance data is empty", nameof(pointerData));
+        }
 
         return new N64SfxCueEffectBankBindingProvenance(
             bindingBasis,

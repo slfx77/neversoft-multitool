@@ -74,22 +74,30 @@ public static class GlbRenderer
         string glbPath, int? animationIndex, float? animationTime)
     {
         if (!animationIndex.HasValue && !animationTime.HasValue)
+        {
             return GlbModelLoader.Load(glbPath);
+        }
 
         var model = ModelRoot.Load(glbPath);
         if (model.LogicalAnimations.Count == 0)
+        {
             throw new InvalidOperationException("GLB contains no animations.");
+        }
 
         var index = animationIndex ?? 0;
         if ((uint)index >= (uint)model.LogicalAnimations.Count)
+        {
             throw new ArgumentOutOfRangeException(
                 nameof(animationIndex),
                 $"Animation index {index} is out of range; GLB has {model.LogicalAnimations.Count} animation(s).");
+        }
 
         var animation = model.LogicalAnimations[index];
         var time = animationTime ?? 0f;
         if (animation.Duration > 0f)
+        {
             time = Math.Clamp(time, 0f, animation.Duration);
+        }
 
         return GlbModelLoader.Load(model, animation, time);
     }
@@ -104,25 +112,33 @@ public static class GlbRenderer
         var backgroundWidth = pose?.Width ?? (fixedWidth > 0 ? fixedWidth : longEdge);
         var backgroundHeight = pose?.Height ?? (fixedHeight > 0 ? fixedHeight : longEdge);
         if (!scene.HasGeometry)
+        {
             return CreateBackground(backgroundWidth, backgroundHeight);
+        }
 
         SmoothNormals(scene);
 
         // Collect all triangles from the scene
         var triangles = CollectTriangles(scene);
         if (triangles.Count == 0)
+        {
             return CreateBackground(backgroundWidth, backgroundHeight);
+        }
 
         // An explicit camera replaces both the view rotation and the automatic framing.
         if (pose is { } camera)
+        {
             return RenderThroughPose(scene, triangles, camera);
+        }
 
         // Apply view rotation (azimuth/elevation camera)
         var (projMinX, projMinY, projWidth, projHeight) =
             ApplyViewRotation(triangles, azimuthDeg, elevationDeg);
 
         if (projWidth < 0.001f && projHeight < 0.001f)
+        {
             return CreateBackground(backgroundWidth, backgroundHeight);
+        }
 
         // Compute output dimensions from model aspect ratio (or use fixed size)
         int width, height;
@@ -181,7 +197,9 @@ public static class GlbRenderer
         // Rasterize all triangles
         var submeshes = scene.Submeshes;
         foreach (var tri in triangles)
+        {
             SoftwareRasterizer.RasterizeTriangle(ssPixels, depthBuffer, ssWidth, ssHeight, tri, submeshes);
+        }
 
         // Downsample SSAA → final resolution
         var pixels = SoftwareRasterizer.Downsample(ssPixels, ssWidth, ssHeight, SsaaFactor);
@@ -206,7 +224,9 @@ public static class GlbRenderer
         // Everything can legitimately fall behind the eye — the pose may look away
         // from the model. That is a black frame, not an error.
         if (projected.Count == 0)
+        {
             return CreateBackground(pose.Width, pose.Height);
+        }
 
         var ssPixels = new byte[ssWidth * ssHeight * 4];
         var depthBuffer = new float[ssWidth * ssHeight];
@@ -214,7 +234,9 @@ public static class GlbRenderer
 
         var submeshes = scene.Submeshes;
         foreach (var tri in projected)
+        {
             SoftwareRasterizer.RasterizeTriangle(ssPixels, depthBuffer, ssWidth, ssHeight, tri, submeshes);
+        }
 
         var pixels = SoftwareRasterizer.Downsample(ssPixels, ssWidth, ssHeight, SsaaFactor);
         return PixelsToImage(pixels, pose.Width, pose.Height);
@@ -224,7 +246,9 @@ public static class GlbRenderer
     internal static float NearPlaneFor(RenderScene scene)
     {
         if (!scene.HasGeometry)
+        {
             return MinNearPlane;
+        }
 
         var radius = 0.5f * MathF.Sqrt(
             scene.Width * scene.Width +
@@ -232,7 +256,9 @@ public static class GlbRenderer
             scene.Depth * scene.Depth);
 
         if (!float.IsFinite(radius) || radius <= 0f)
+        {
             return MinNearPlane;
+        }
 
         return MathF.Max(radius * NearPlaneModelFraction, MinNearPlane);
     }
@@ -241,7 +267,9 @@ public static class GlbRenderer
         RenderScene scene, float azimuthDeg, float elevationDeg)
     {
         if (!scene.HasGeometry)
+        {
             return (0, 0, 0, 0);
+        }
 
         SmoothNormals(scene);
         var triangles = CollectTriangles(scene);
@@ -260,7 +288,10 @@ public static class GlbRenderer
         for (var si = 0; si < scene.Submeshes.Count; si++)
         {
             var sub = scene.Submeshes[si];
-            if (sub.Normals == null) continue;
+            if (sub.Normals == null)
+            {
+                continue;
+            }
 
             var pos = sub.Positions;
             for (var vi = 0; vi < sub.VertexCount; vi++)
@@ -285,7 +316,10 @@ public static class GlbRenderer
         // Average normals at shared positions
         foreach (var group in posMap.Values)
         {
-            if (group.Count <= 1) continue;
+            if (group.Count <= 1)
+            {
+                continue;
+            }
 
             // Sum all normals at this position
             float nx = 0, ny = 0, nz = 0;
@@ -340,7 +374,9 @@ public static class GlbRenderer
                 var p2 = i2 * 3;
 
                 if (p0 + 2 >= pos.Length || p1 + 2 >= pos.Length || p2 + 2 >= pos.Length)
+                {
                     continue;
+                }
 
                 var tri = new RenderTriangle
                 {
@@ -526,10 +562,25 @@ public static class GlbRenderer
         static void UpdateBounds(float x, float y,
             ref float minX, ref float minY, ref float maxX, ref float maxY)
         {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
+            if (x < minX)
+            {
+                minX = x;
+            }
+
+            if (x > maxX)
+            {
+                maxX = x;
+            }
+
+            if (y < minY)
+            {
+                minY = y;
+            }
+
+            if (y > maxY)
+            {
+                maxY = y;
+            }
         }
     }
 

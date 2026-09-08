@@ -36,7 +36,10 @@ internal static class PsxItemsBankSubstitution
         {
             var itemsBytes = source.TryReadCompanion(ItemsFileName);
             if (itemsBytes == null)
+            {
                 return null;
+            }
+
             var itemsFile = PsxMeshFile.Parse(itemsBytes);
             if (itemsFile == null
                 || itemsFile.Meshes.Count == 0
@@ -81,12 +84,17 @@ internal static class PsxItemsBankSubstitution
         {
             var meshIndex = itemsFile.Objects[objectIndex].MeshIndex;
             if (meshIndex >= itemsFile.MeshNameHashes.Length)
+            {
                 continue;
+            }
+
             itemsObjectByHash.TryAdd(itemsFile.MeshNameHashes[meshIndex], objectIndex);
         }
 
         if (itemsObjectByHash.Count == 0)
+        {
             return null;
+        }
 
         Dictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>? items = null;
         var remaining = new Dictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>();
@@ -117,7 +125,10 @@ internal static class PsxItemsBankSubstitution
     private static uint GetBankMeshHash(PsxMeshFile objectBank, int objectIndex)
     {
         if (objectIndex >= objectBank.Objects.Count)
+        {
             return 0;
+        }
+
         var meshIndex = objectBank.Objects[objectIndex].MeshIndex;
         return meshIndex < objectBank.MeshNameHashes.Length
             ? objectBank.MeshNameHashes[meshIndex]

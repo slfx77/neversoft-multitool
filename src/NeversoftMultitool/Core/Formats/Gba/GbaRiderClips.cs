@@ -64,7 +64,10 @@ public static class GbaRiderClips
         {
             var entries = new List<Entry>(s3d.ClipCount);
             foreach (var clip in GbaS3dModel.ReadClips(s3d))
+            {
                 entries.Add(new Entry(clip.Index, clip.FrameCount, clip.FrameCount, null));
+            }
+
             return entries;
         }
 
@@ -95,13 +98,18 @@ public static class GbaRiderClips
         // FindModels needs the array; the span here is always over one.
         var models = GbaS3dModel.FindModels(rom.ToArray());
         if (models.Count == 0)
+        {
             return null;
+        }
+
         if (record.Length == GbaS3dModel.HeaderSize)
         {
             foreach (var model in models)
             {
                 if (rom.Slice(model.Offset, GbaS3dModel.HeaderSize).SequenceEqual(record))
+                {
                     return model;
+                }
             }
         }
 
@@ -114,15 +122,22 @@ public static class GbaRiderClips
     {
         var complex = GbaThps4RiderModel.TryLocate(rom);
         if (complex == null)
+        {
             return null;
+        }
+
         if (record.Length != GbaThps4RiderModel.DirectoryRecordSize)
+        {
             return complex.Rider;
+        }
 
         foreach (var model in complex.Models)
         {
             var at = complex.DirectoryOffset + model.Index * GbaThps4RiderModel.DirectoryRecordSize;
             if (rom.Slice(at, GbaThps4RiderModel.DirectoryRecordSize).SequenceEqual(record))
+            {
                 return model;
+            }
         }
 
         return complex.Rider;
@@ -137,10 +152,16 @@ public static class GbaRiderClips
     {
         var thps2 = GbaSkaterModel.TryLocate(rom);
         if (thps2 != null)
+        {
             return thps2.VertCounts.Sum(static count => count);
+        }
+
         var thps3 = GbaThps3RiderModel.TryLocate(rom);
         if (thps3 != null)
+        {
             return thps3.Rider.VertexCount;
+        }
+
         return TryFindS3dModel(rom, record)?.VertexCount
                ?? TryFindThps4Model(rom, record)?.VertexCount;
     }

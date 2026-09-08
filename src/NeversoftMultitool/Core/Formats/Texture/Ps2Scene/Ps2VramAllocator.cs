@@ -41,19 +41,30 @@ public static class Ps2VramAllocator
     public static Dictionary<(uint Group, uint Tbp, uint Cbp), uint> BuildMapping(byte[] data)
     {
         var mapping = new Dictionary<(uint, uint, uint), uint>();
-        if (data.Length < 12) return mapping;
+        if (data.Length < 12)
+        {
+            return mapping;
+        }
 
         var offset = 0;
         var version = ReadU32(data, ref offset);
 
         // Only handle TEX dictionary format (versions 3-5)
-        if (version < 3 || version > 5) return mapping;
+        if (version < 3 || version > 5)
+        {
+            return mapping;
+        }
 
         var numGroups = ReadU32(data, ref offset);
-        if (numGroups > 1000) return mapping;
+        if (numGroups > 1000)
+        {
+            return mapping;
+        }
 
         if (version >= 3)
+        {
             ReadU32(data, ref offset); // totalTextures
+        }
 
         var vramBufferBase = VramBufferBaseInit;
 
@@ -67,16 +78,27 @@ public static class Ps2VramAllocator
         for (var g = 0; g < numGroups; g++)
         {
             var groupHeaderSize = version >= 4 ? 16 : 12;
-            if (offset > data.Length - groupHeaderSize) break;
+            if (offset > data.Length - groupHeaderSize)
+            {
+                break;
+            }
 
             var groupChecksum = ReadU32(data, ref offset);
             if (version >= 2)
+            {
                 ReadU32(data, ref offset); // groupFlags
+            }
+
             if (version >= 4)
+            {
                 offset += 4; // groupPriority
+            }
 
             var numTextures = ReadU32(data, ref offset);
-            if (numTextures > 10000) break;
+            if (numTextures > 10000)
+            {
+                break;
+            }
 
             // Per-group VRAM region (texture.cpp lines 377-385)
             var vramStart = vramBufferBase;
@@ -90,19 +112,29 @@ public static class Ps2VramAllocator
             for (var t = 0; t < numTextures; t++)
             {
                 var textureHeaderSize = version >= 5 ? 28 : 24;
-                if (offset > data.Length - textureHeaderSize) break;
+                if (offset > data.Length - textureHeaderSize)
+                {
+                    break;
+                }
 
                 if (version >= 5)
+                {
                     ReadU32(data, ref offset); // per-texture flags
+                }
 
                 var checksum = ReadU32(data, ref offset);
                 var tw = ReadU32(data, ref offset);
 
-                if (tw == 0xFFFFFFFF) continue; // skip entry
+                if (tw == 0xFFFFFFFF)
+                {
+                    continue; // skip entry
+                }
 
                 var th = ReadU32(data, ref offset);
                 if (tw > 11 || th > 11)
+                {
                     return mapping;
+                }
 
                 var psm = ReadU32(data, ref offset);
                 var cpsm = ReadU32(data, ref offset);
@@ -112,7 +144,9 @@ public static class Ps2VramAllocator
                 var isDuplicate = mxlRaw < 0;
                 var mxl = isDuplicate ? 0 : mxlRaw & 0xFF;
                 if (mxl >= MaxMipLevels)
+                {
                     return mapping;
+                }
 
                 // Skip past texture data in file
                 if (!isDuplicate)
@@ -122,7 +156,10 @@ public static class Ps2VramAllocator
                         psm, cpsm, mxl);
                 }
 
-                if (isDuplicate) continue;
+                if (isDuplicate)
+                {
+                    continue;
+                }
 
                 var bpp = GetBitsPerPixel(psm);
 
@@ -138,14 +175,28 @@ public static class Ps2VramAllocator
                     var w = Math.Max((1u << (int)tw) >> j, 1u);
                     var h = Math.Max((1u << (int)th) >> j, 1u);
                     var tbw = (w + 63) >> 6;
-                    if (bpp < 16 && tbw < 2) tbw = 2;
+                    if (bpp < 16 && tbw < 2)
+                    {
+                        tbw = 2;
+                    }
 
                     // Adjusted dimensions (texture.cpp lines 559-579)
                     var aw = w;
                     var ah = h;
-                    if (aw < pageW && ah > pageH) aw = pageW;
-                    if (aw > pageW && ah < pageH) ah = pageH;
-                    if (tbw << 6 > aw) aw = tbw << 6;
+                    if (aw < pageW && ah > pageH)
+                    {
+                        aw = pageW;
+                    }
+
+                    if (aw > pageW && ah < pageH)
+                    {
+                        ah = pageH;
+                    }
+
+                    if (tbw << 6 > aw)
+                    {
+                        aw = tbw << 6;
+                    }
 
                     numVramBytes[j] = (aw * ah * adjBpp) >> 3;
                 }
@@ -153,23 +204,33 @@ public static class Ps2VramAllocator
                 // Calculate TBP (texture.cpp lines 591-594)
                 tbp[0] = nextTbp;
                 for (var j = 1; j <= mxl; j++)
+                {
                     tbp[j] = (((tbp[j - 1] << 8) + numVramBytes[j - 1] + 0x1FFF) & 0xFFFFE000) >> 8;
+                }
 
                 // Calculate CBP (texture.cpp lines 596-602)
                 uint cbp;
                 if (bpp >= 16)
+                {
                     cbp = lastCbp;
+                }
                 else if (bpp == 4)
+                {
                     cbp = lastCbp - 1;
+                }
                 else // 8-bit
+                {
                     cbp = lastCbp - (cpsm == PSMCT32 ? 4u : 2u);
+                }
 
                 // Calculate next TBP (texture.cpp line 605)
                 nextTbp = (((tbp[mxl] << 8) + numVramBytes[mxl] + 0x1FFF) & 0xFFFFE000) >> 8;
 
                 // Bail if VRAM overpacked (texture.cpp lines 607-608)
                 if (nextTbp > cbp)
+                {
                     break;
+                }
 
                 lastCbp = cbp;
 

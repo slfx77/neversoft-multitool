@@ -94,15 +94,26 @@ internal static class XenosTiling
         bool wrapAtEnd)
     {
         if (unitsX <= 0 || unitsY <= 0 || unitBytes <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(unitsX), "Tiled dimensions and unit size must be positive");
+        }
+
         if (swapWidth < 0 || (swapWidth > 1 && unitBytes % swapWidth != 0))
+        {
             throw new ArgumentOutOfRangeException(nameof(swapWidth), "Endian swap width must divide a storage unit");
+        }
+
         if (sourceBaseOffset < 0 || sourceBaseOffset >= tiled.Length
                                  || sourceBaseOffset % unitBytes != 0)
+        {
             throw new InvalidDataException("Tiled texture base offset is outside its payload allocation");
+        }
+
         if (tiled.Length % unitBytes != 0)
+        {
             throw new InvalidDataException(
                 "Tiled texture payload is truncated or is not a whole number of storage units");
+        }
 
         var blocksX = unitsX;
         var blocksY = unitsY;
@@ -127,7 +138,10 @@ internal static class XenosTiling
                     GetTiledBlockIndex(bx, by, blocksX, log2BlockBytes) * blockBytes);
                 var source = checked(sourceBaseOffset + unbiasedSource);
                 if (wrapAtEnd && source >= tiled.Length)
+                {
                     source %= tiled.Length;
+                }
+
                 var destination = checked((by * blocksX + bx) * blockBytes);
                 if (source < 0 || source + blockBytes > tiled.Length)
                 {
@@ -151,8 +165,12 @@ internal static class XenosTiling
                 if (swapWidth > 1)
                 {
                     for (var i = 0; i < blockBytes; i += swapWidth)
-                    for (var j = 0; j < swapWidth; j++)
-                        linear[destination + i + j] = block[i + swapWidth - 1 - j];
+                    {
+                        for (var j = 0; j < swapWidth; j++)
+                        {
+                            linear[destination + i + j] = block[i + swapWidth - 1 - j];
+                        }
+                    }
                 }
                 else
                 {
@@ -179,7 +197,10 @@ internal static class XenosTiling
         bool wrapAtEnd)
     {
         if (unitsX <= 0 || unitsY <= 0 || unitBytes <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(unitsX), "Tiled dimensions and unit size must be positive");
+        }
+
         if (tiledByteLength <= 0 || tiledByteLength % unitBytes != 0)
         {
             throw new InvalidDataException(
@@ -209,7 +230,10 @@ internal static class XenosTiling
                 var source = checked(sourceBaseOffset
                                      + GetTiledBlockIndex(x, y, unitsX, log2UnitBytes) * unitBytes);
                 if (wrapAtEnd && source >= tiledByteLength)
+                {
                     source %= tiledByteLength;
+                }
+
                 if (source < 0 || source + unitBytes > tiledByteLength)
                 {
                     throw new InvalidDataException(

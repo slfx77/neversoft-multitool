@@ -17,7 +17,9 @@ public static class AudioOutputStemPlanner
     {
         ArgumentNullException.ThrowIfNull(inputs);
         if (inputs.Count == 0)
+        {
             return [];
+        }
 
         var items = inputs.Select((input, index) =>
         {
@@ -38,7 +40,9 @@ public static class AudioOutputStemPlanner
         foreach (var group in groups.Where(static group => group.Count() > 1))
         {
             foreach (var item in group)
+            {
                 needsSuffix[item.Index] = true;
+            }
         }
 
         // VID1 writes extra dubbed tracks beside its primary WAV as
@@ -50,7 +54,9 @@ public static class AudioOutputStemPlanner
             foreach (var other in items)
             {
                 if (other.Index == vid.Index || !IsVidTrackStem(other.BaseStem, vid.BaseStem))
+                {
                     continue;
+                }
 
                 needsSuffix[vid.Index] = true;
                 needsSuffix[other.Index] = true;
@@ -67,7 +73,9 @@ public static class AudioOutputStemPlanner
             output[item.Index] = item.BaseStem;
             used.Add(item.BaseStem);
             if (item.IsVid)
+            {
                 usedVidStems.Add(item.BaseStem);
+            }
         }
 
         foreach (var item in items
@@ -100,11 +108,16 @@ public static class AudioOutputStemPlanner
             if (used.Contains(proposed)
                 || (isVid && used.Any(stem => IsVidTrackStem(stem, proposed)))
                 || usedVidStems.Any(vidStem => IsVidTrackStem(proposed, vidStem)))
+            {
                 continue;
+            }
 
             used.Add(proposed);
             if (isVid)
+            {
                 usedVidStems.Add(proposed);
+            }
+
             return proposed;
         }
 
@@ -124,12 +137,17 @@ public static class AudioOutputStemPlanner
         foreach (var segment in path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             if (segment == ".")
+            {
                 continue;
+            }
 
             if (segment == "..")
             {
                 if (segments.Count > 0)
+                {
                     segments.RemoveAt(segments.Count - 1);
+                }
+
                 continue;
             }
 
@@ -155,10 +173,14 @@ public static class AudioOutputStemPlanner
             .Normalize(NormalizationForm.FormC);
 
         if (string.IsNullOrWhiteSpace(cleaned) || cleaned is "." or "..")
+        {
             cleaned = "audio";
+        }
 
         if (IsReservedDeviceName(cleaned))
+        {
             cleaned = "_" + cleaned;
+        }
 
         if (cleaned.Length > MaxBaseStemCharacters)
         {
@@ -166,7 +188,10 @@ public static class AudioOutputStemPlanner
             var prefixLength = MaxBaseStemCharacters - ShortHashCharacters - 1;
             if (char.IsHighSurrogate(cleaned[prefixLength - 1])
                 && char.IsLowSurrogate(cleaned[prefixLength]))
+            {
                 prefixLength--;
+            }
+
             cleaned = $"{cleaned[..prefixLength]}_{hash}";
         }
 
@@ -183,7 +208,9 @@ public static class AudioOutputStemPlanner
             || device.Equals("CLOCK$", StringComparison.OrdinalIgnoreCase)
             || device.Equals("CONIN$", StringComparison.OrdinalIgnoreCase)
             || device.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase))
+        {
             return true;
+        }
 
         return device.Length == 4
                && (device.StartsWith("COM", StringComparison.OrdinalIgnoreCase)
@@ -195,7 +222,9 @@ public static class AudioOutputStemPlanner
     {
         var prefix = vidStem + "_track";
         if (!candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var index = candidate.AsSpan(prefix.Length);
         return index.Length > 0

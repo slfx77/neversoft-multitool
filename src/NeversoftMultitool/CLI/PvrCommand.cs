@@ -50,12 +50,18 @@ public static class PvrCommand
 
         string[] pvrFiles;
         if (File.Exists(input))
+        {
             pvrFiles = [input];
+        }
         else if (Directory.Exists(input))
+        {
             pvrFiles = SelectCandidatePaths(
                 Directory.GetFiles(input, "*", SearchOption.TopDirectoryOnly));
+        }
         else
+        {
             pvrFiles = [];
+        }
 
         if (pvrFiles.Length == 0)
         {
@@ -103,14 +109,18 @@ public static class PvrCommand
             {
                 converted++;
                 if (verbose)
+                {
                     AnsiConsole.MarkupLine($"  [green]OK[/] {Markup.Escape(filename)}");
+                }
             }
             else
             {
                 failed++;
                 if (verbose)
+                {
                     AnsiConsole.MarkupLine(
                         $"  [red]FAIL[/] {Markup.Escape(filename)}: unsupported format");
+                }
             }
         }
 
@@ -119,7 +129,9 @@ public static class PvrCommand
             $"Converted [green]{converted}[/]/{pvrFiles.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
 
         if (failed > 0)
+        {
             AnsiConsole.MarkupLine($"[yellow]{failed} file(s) had unsupported formats[/]");
+        }
 
         return failed > 0 ? 1 : 0;
     }

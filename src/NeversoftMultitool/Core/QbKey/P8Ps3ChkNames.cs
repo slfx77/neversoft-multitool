@@ -39,7 +39,9 @@ public static class P8Ps3ChkNames
     {
         resolved = "";
         if (!fileName.EndsWith(".CHK", StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var stem = Path.GetFileNameWithoutExtension(fileName);
         if (stem.Length != 8 ||
@@ -62,10 +64,16 @@ public static class P8Ps3ChkNames
         while (reader.ReadLine() is { } line)
         {
             var eq = line.LastIndexOf("=0x", StringComparison.Ordinal);
-            if (eq <= 0) continue;
+            if (eq <= 0)
+            {
+                continue;
+            }
+
             var name = line[..eq];
             if (uint.TryParse(line[(eq + 3)..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var hash))
+            {
                 map[hash] = name;
+            }
         }
 
         return map.ToFrozenDictionary();

@@ -40,8 +40,8 @@ internal static class PspCutAnimationPlacement
         PspCutAnimationCatalog.Segment segment,
         Ps2Skeleton? parentSkeleton = null,
         SkaAnimation? parentAnimation = null,
-        CancellationToken cancellationToken = default,
-        bool retainNativePose = false)
+        bool retainNativePose = false,
+        CancellationToken cancellationToken = default)
     {
         ValidateRig(animation, skeleton);
         var local = PspCutAnimationCatalog.Rebase(animation, segment);
@@ -57,16 +57,25 @@ internal static class PspCutAnimationPlacement
         if (parentSkeleton != null || parentAnimation != null)
         {
             if (parentSkeleton == null || parentAnimation == null)
+            {
                 throw new InvalidDataException("A PSP head requires its complete parent rig and clip.");
+            }
+
             ValidateRig(parentAnimation, parentSkeleton);
             _ = PspCutAnimationCatalog.Rebase(parentAnimation, segment);
             var neck = Array.FindIndex(parentSkeleton.Bones, bone => bone.NameChecksum == NeckName);
             if (neck < 0)
+            {
                 throw new InvalidDataException("The authored PSP head parent has no bone_neck.");
+            }
+
             neckIndex = neck;
             var chain = new List<int>();
             for (var bone = neck; bone >= 0; bone = parentSkeleton.Bones[bone].ParentIndex)
+            {
                 chain.Add(bone);
+            }
+
             neckChain = chain.ToArray();
             dummy = Array.FindIndex(parentSkeleton.Bones, bone => bone.NameChecksum == DummyScaleName);
         }
@@ -78,7 +87,9 @@ internal static class PspCutAnimationPlacement
             {
                 var neck = Matrix4x4.Identity;
                 foreach (var bone in neckChain)
+                {
                     neck *= LocalMatrix(parentAnimation.BoneTracks[bone], time);
+                }
                 // InvertUniform transposes the basis; it is not a general
                 // matrix inverse. Do not algebraically cancel these factors:
                 // authored non-unit neutral quaternions can make IBM non-rigid.
@@ -100,9 +111,12 @@ internal static class PspCutAnimationPlacement
 
         var rootInputs = new List<SkaBoneTrack> { animation.BoneTracks[0], bodyWorldTrack };
         if (parentAnimation != null)
+        {
             rootInputs.AddRange(neckChain.Select(bone => parentAnimation.BoneTracks[bone]));
+        }
+
         var rootKnots = Knots(rootInputs.SelectMany(KeyTimes), segment);
-        var root = Bake(rootKnots, time => Pose.FromMatrix(RootAt(time)), cancellationToken, "root");
+        var root = Bake(rootKnots, time => Pose.FromMatrix(RootAt(time)), "root", cancellationToken);
         var tracks = local.BoneTracks.ToArray();
         tracks[0] = Track(animation.BoneTracks[0], root, segment.StartTime);
 
@@ -113,7 +127,7 @@ internal static class PspCutAnimationPlacement
             var knots = Knots(source.RotationKeys.Select(key => key.Time), segment);
             var rotation = Bake(knots, time => new Pose(
                     PspCutAnimationCatalog.SampleRotation(source.RotationKeys, time), Vector3.Zero),
-                cancellationToken, $"bone {bone}");
+                $"bone {bone}", cancellationToken);
             tracks[bone] = new SkaBoneTrack
             {
                 BoneIndex = source.BoneIndex, BoneNameChecksum = source.BoneNameChecksum,
@@ -167,7 +181,10 @@ internal static class PspCutAnimationPlacement
         if (animation.CustomKeys.Length != 0 || animation.IsAdditiveTranslation
                                              || animation.BoneTracks.Length == 0 ||
                                              animation.BoneTracks.Length != skeleton.Bones.Length)
+        {
             throw new InvalidDataException("PSP placement requires complete absolute skeletal tracks.");
+        }
+
         var names = new HashSet<uint>();
         for (var index = 0; index < skeleton.Bones.Length; index++)
         {
@@ -177,26 +194,34 @@ internal static class PspCutAnimationPlacement
                                               || (index == 0
                                                   ? bone.ParentIndex != -1
                                                   : bone.ParentIndex < 0 || bone.ParentIndex >= index))
+            {
                 throw new InvalidDataException("PSP placement requires one ordered root-zero hierarchy.");
+            }
+
             var inverse = bone.InverseBindMatrix;
             if (!Matrix4x4.Invert(inverse, out var neutral)
                 || !IsFinite(inverse) || !IsFinite(neutral)
                 || Math.Abs(inverse.M14) > 1e-6f || Math.Abs(inverse.M24) > 1e-6f
                 || Math.Abs(inverse.M34) > 1e-6f || Math.Abs(inverse.M44 - 1) > 1e-6f)
+            {
                 throw new InvalidDataException($"PSP bone {index} requires a finite invertible affine inverse bind "
                                                + $"(last column {inverse.M14}, {inverse.M24}, {inverse.M34}, {inverse.M44}).");
+            }
             // A valid inverse bind need not be rigid: authored non-unit neutral
             // quaternions can encode a non-rigid bind. Keep it unchanged; only
             // the animated actor transform being baked into Q/T must be rigid.
         }
     }
 
-    private static List<Key> Bake(float[] knots, Func<float, Pose> sample,
-        CancellationToken cancellationToken, string label)
+    private static List<Key> Bake(float[] knots, Func<float, Pose> sample, string label,
+        CancellationToken cancellationToken = default)
     {
         var result = new List<Key> { new(knots[0], sample(knots[0])) };
         for (var index = 1; index < knots.Length; index++)
+        {
             Subdivide(result[^1], new Key(knots[index], sample(knots[index])), 0);
+        }
+
         return result;
 
         void Subdivide(Key left, Key right, int depth)
@@ -211,7 +236,7 @@ internal static class PspCutAnimationPlacement
             {
                 var fraction = probe * 0.25f;
                 var time = left.Time + (right.Time - left.Time) * fraction;
-                var actual = fraction == 0.5f ? middle.Value : sample(time);
+                var actual = fraction.Equals(0.5f) ? middle.Value : sample(time);
                 // At large global times a float quarter-step can round onto an
                 // endpoint. Compare the actual representable time, not the
                 // ideal fraction that was lost during that rounding.
@@ -221,22 +246,31 @@ internal static class PspCutAnimationPlacement
                 maxRotationError = Math.Max(maxRotationError, QuaternionError(actual.Rotation, expected.Rotation));
                 maxTranslationError = Math.Max(maxTranslationError,
                     Vector3.Distance(actual.Translation, expected.Translation));
-                if (!WithinTolerance(actual, expected)) subdivide = true;
+                if (!WithinTolerance(actual, expected))
+                {
+                    subdivide = true;
+                }
             }
 
             if (subdivide)
             {
                 if (depth >= MaximumSubdivisionDepth || middle.Time <= left.Time || middle.Time >= right.Time)
+                {
                     throw new InvalidDataException($"PSP {label} cannot meet portable interpolation tolerance "
                                                    + $"at {left.Time:R}..{right.Time:R}, depth {depth}: "
                                                    + $"Q chord {maxRotationError:R}, T {maxTranslationError:R}.");
+                }
+
                 Subdivide(left, middle, depth + 1);
                 Subdivide(middle, right, depth + 1);
             }
             else
             {
                 if (result.Count >= MaximumKeysPerTrack)
+                {
                     throw new InvalidDataException("PSP motion exceeds the bounded portable key allocation.");
+                }
+
                 result.Add(right);
             }
         }
@@ -271,7 +305,10 @@ internal static class PspCutAnimationPlacement
             if (!Matrix4x4.Decompose(matrix, out var scale, out var rotation, out var translation)
                 || !float.IsFinite(rotation.LengthSquared()) || !float.IsFinite(translation.LengthSquared())
                 || Vector3.DistanceSquared(scale, Vector3.One) > 0.000001f)
+            {
                 throw new InvalidDataException("PSP actor placement must remain a finite rigid transform.");
+            }
+
             return new Pose(Quaternion.Normalize(rotation), translation);
         }
     }

@@ -29,9 +29,14 @@ public static class SeqExtractor
         // .vab sibling — probing for one first reported the missing bank as the fault instead
         // of the real answer, which is that the file is not a PSY-Q song at all.
         if (!SeqFile.IsSeq(seqData))
+        {
             return NotThisFormat();
+        }
+
         if (SeqFile.Parse(seqData, cancellationToken) == null)
+        {
             return MalformedSequence();
+        }
 
         var vabPath = Path.ChangeExtension(inputPath, ".vab");
         if (!File.Exists(vabPath))
@@ -39,11 +44,15 @@ public static class SeqExtractor
             // Preserve the source spelling (VAB vs vab) when probing.
             var upper = Path.ChangeExtension(inputPath, ".VAB");
             if (File.Exists(upper))
+            {
                 vabPath = upper;
+            }
         }
 
         if (!File.Exists(vabPath))
+        {
             return Failure("No same-stem .vab bank beside the SEQ (required for rendering)");
+        }
 
         byte[] vabData;
         try
@@ -84,9 +93,14 @@ public static class SeqExtractor
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(seqData);
         if (!SeqFile.IsSeq(seqData))
+        {
             return NotThisFormat();
+        }
+
         if (SeqFile.Parse(seqData, cancellationToken) == null)
+        {
             return MalformedSequence();
+        }
 
         var stem = Path.GetFileNameWithoutExtension(source.EntryName);
         try
@@ -99,7 +113,9 @@ public static class SeqExtractor
                 : source.TryReadCompanion(stem + ".vab");
             cancellationToken.ThrowIfCancellationRequested();
             if (vabData == null)
+            {
                 return Failure("No same-stem .vab bank beside the SEQ");
+            }
 
             var carrierPath = (source as ArchiveAssetSource)?.Backend.ArchivePath;
             return ConvertCore(seqData, vabData, outputStem, outputDirectory,
@@ -120,20 +136,30 @@ public static class SeqExtractor
         ArgumentNullException.ThrowIfNull(seqData);
         ArgumentNullException.ThrowIfNull(vabData);
         if (!SeqFile.IsSeq(seqData))
+        {
             return NotThisFormat();
+        }
+
         var seq = SeqFile.Parse(seqData, cancellationToken);
         if (seq == null)
+        {
             return MalformedSequence();
+        }
+
         var vab = VabProgramSet.Parse(vabData);
         if (vab == null)
+        {
             return Failure("Companion bank is not a readable VAB (pBAV) file");
+        }
 
         if (string.IsNullOrWhiteSpace(outputStem) || outputStem is "." or ".."
                                                   || outputStem.IndexOfAny([
                                                       '/', '\\', ':', '"', '<', '>', '|', '*', '?'
                                                   ]) >= 0
                                                   || outputStem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
             return Failure("SEQ output stem must be a safe filename without a directory.");
+        }
 
         try
         {
@@ -143,8 +169,10 @@ public static class SeqExtractor
             {
                 using (var stream = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
-                    if (SeqSynthesizer.WriteWave(stream, seq, vab, cancellationToken) == null)
+                    if (SeqSynthesizer.WriteWave(stream, seq, vab, cancellationToken: cancellationToken) == null)
+                    {
                         throw new InvalidDataException("SEQ produced no audio");
+                    }
                 }
 
                 RejectInputCopies(wavPath, seqData, vabData, cancellationToken);
@@ -168,12 +196,22 @@ public static class SeqExtractor
         string outputPath, byte[] seqData, byte[] vabData, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!File.Exists(outputPath)) return;
+        if (!File.Exists(outputPath))
+        {
+            return;
+        }
+
         var length = new FileInfo(outputPath).Length;
-        if (length != seqData.LongLength && length != vabData.LongLength) return;
+        if (length != seqData.LongLength && length != vabData.LongLength)
+        {
+            return;
+        }
+
         var existing = ReadFile(outputPath, cancellationToken);
         if (existing.AsSpan().SequenceEqual(seqData) || existing.AsSpan().SequenceEqual(vabData))
+        {
             throw new IOException("SEQ output aliases an input song or companion bank byte copy.");
+        }
     }
 
     private static AudioConvertResult MalformedSequence()

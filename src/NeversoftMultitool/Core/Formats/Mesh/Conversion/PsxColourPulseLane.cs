@@ -13,7 +13,10 @@ public static class PsxColourPulseLane
     public static float Encode(int oneBasedChannel)
     {
         if ((uint)oneBasedChannel > byte.MaxValue)
+        {
             throw new ArgumentOutOfRangeException(nameof(oneBasedChannel));
+        }
+
         return oneBasedChannel / (float)byte.MaxValue;
     }
 

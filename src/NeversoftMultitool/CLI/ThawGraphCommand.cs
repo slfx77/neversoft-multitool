@@ -46,7 +46,11 @@ public static class ThawGraphCommand
             var sources = SourceSafeOutputFile.PrepareSources(Directory.GetFiles(Path.GetDirectoryName(input)!), token);
             var joined = JamdatArchive.ReadData(input);
             var entries = JamdatArchive.GetFileList(joined);
-            if (!resolve && languageCode != 7) throw new ArgumentException("--language-code requires --resolve.");
+            if (!resolve && languageCode != 7)
+            {
+                throw new ArgumentException("--language-code requires --resolve.");
+            }
+
             var resolved = resolve
                 ? ThawGraphBundleFile.Parse(joined,
                     ReadLoader(Path.Combine(Path.GetDirectoryName(input)!, "i.class")), languageCode, token)
@@ -64,7 +68,10 @@ public static class ThawGraphCommand
                 var graph = resolved?.Graphs[index] ?? ThawGraphFile.Parse(bytes);
                 integerElements += graph.Nodes.Sum(node => (long)(node.IntegerValues?.Length ?? 0));
                 if (integerElements > ThawGraphFile.MaximumIntegerElements)
+                {
                     throw new InvalidDataException("THAW graph batch exceeds the aggregate integer-element budget.");
+                }
+
                 var directory = Path.Combine(output, $"member_{index:D3}");
                 const string originalFile = "original.bin";
                 outputs.Add((Path.Combine(directory, originalFile), path => File.WriteAllBytes(path, bytes)));
@@ -81,10 +88,16 @@ public static class ThawGraphCommand
                         {
                             pixels += (long)node.Width * node.Height;
                             if (pixels > 16 * 1024 * 1024)
+                            {
                                 throw new InvalidDataException("THAW graph batch exceeds sixteen megapixels.");
+                            }
+
                             pngBytes += node.Png.Length;
                             if (pngBytes > 64 * 1024 * 1024)
+                            {
                                 throw new InvalidDataException("THAW graph PNG output exceeds 64 MiB.");
+                            }
+
                             name = $"node_{node.Index:D5}.png";
                             data = node.Png;
                             images++;
@@ -94,10 +107,17 @@ public static class ThawGraphCommand
                             var extension = node.PayloadKind == "SMF MIDI" ? ".mid" : ".bin";
                             name = $"node_{node.Index:D5}{extension}";
                             data = node.Bytes;
-                            if (node.Type == 12) media++;
+                            if (node.Type == 12)
+                            {
+                                media++;
+                            }
                         }
 
-                        if (name == null || data == null) continue;
+                        if (name == null || data == null)
+                        {
+                            continue;
+                        }
+
                         files.Add(node.Index, name);
                         outputs.Add((Path.Combine(directory, name), path => File.WriteAllBytes(path, data)));
                     }
@@ -127,7 +147,10 @@ public static class ThawGraphCommand
             }
 
             foreach (var item in outputs)
+            {
                 SourceSafeOutputFile.WriteTransactionally(item.Path, sources, item.Write, token);
+            }
+
             var supported = summaries.Count(item => item.Complete);
             AnsiConsole.MarkupLine(
                 $"Exported [green]{supported}[/]/{entries.Count} complete THAW graphs, [green]{images}[/] PNGs and [green]{media}[/] media payloads. Preserved all members; [yellow]{entries.Count - supported}[/] unresolved members are recorded in bundle.json.");
@@ -136,7 +159,11 @@ public static class ThawGraphCommand
             void PlanJson(string path, byte[] json)
             {
                 jsonBytes += json.Length;
-                if (jsonBytes > 64 * 1024 * 1024) throw new InvalidDataException("THAW graph JSON exceeds 64 MiB.");
+                if (jsonBytes > 64 * 1024 * 1024)
+                {
+                    throw new InvalidDataException("THAW graph JSON exceeds 64 MiB.");
+                }
+
                 outputs.Add((path, temporary => File.WriteAllBytes(temporary, json)));
             }
         }
@@ -155,10 +182,18 @@ public static class ThawGraphCommand
     private static byte[] ReadLoader(string path)
     {
         using var stream = File.OpenRead(path);
-        if (stream.Length > 1024 * 1024) throw new InvalidDataException("THAW loader class exceeds one MiB.");
+        if (stream.Length > 1024 * 1024)
+        {
+            throw new InvalidDataException("THAW loader class exceeds one MiB.");
+        }
+
         var data = new byte[checked((int)stream.Length)];
         stream.ReadExactly(data);
-        if (stream.ReadByte() != -1) throw new InvalidDataException("THAW loader class changed while reading.");
+        if (stream.ReadByte() != -1)
+        {
+            throw new InvalidDataException("THAW loader class changed while reading.");
+        }
+
         return data;
     }
 }

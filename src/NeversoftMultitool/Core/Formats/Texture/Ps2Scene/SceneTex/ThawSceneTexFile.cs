@@ -80,7 +80,9 @@ public static class ThawSceneTexFile
     {
         var exact = Parse(data);
         if (exact.Success)
+        {
             return exact;
+        }
 
         var textures = new List<Ps2Texture>();
         var byChecksum = new Dictionary<uint, int>();
@@ -106,14 +108,19 @@ public static class ThawSceneTexFile
             }
 
             if (!parsed.Success || parsed.Textures.Count == 0)
+            {
                 continue;
+            }
 
             foreach (var tex in parsed.Textures)
             {
                 if (byChecksum.TryGetValue(tex.Checksum, out var existingIndex))
                 {
                     if (textures[existingIndex].Pixels == null && tex.Pixels != null)
+                    {
                         textures[existingIndex] = tex;
+                    }
+
                     continue;
                 }
 
@@ -136,7 +143,9 @@ public static class ThawSceneTexFile
         var map = new Dictionary<(uint Tbp, uint Cbp), uint>();
 
         if (TryReadHeader(data, MaxExactTextureCount, out var numTex, out var off1, out _, false))
+        {
             MergeTbpCbpMap(data, numTex, off1, map);
+        }
 
         foreach (var offset in FindEmbeddedOffsets(data))
         {
@@ -156,14 +165,20 @@ public static class ThawSceneTexFile
         bool requireDeclaredCount = true)
     {
         if (data.Length < 0x40)
+        {
             return Ps2TexResult.Fail("File too small for THAW scene tex");
+        }
 
         var version = BitConverter.ToUInt16(data);
         if (version != 6)
+        {
             return Ps2TexResult.Fail($"Version {version} (expected 6)");
+        }
 
         if (!TryReadHeader(data, MaxExactTextureCount, out var numTex, out var off1, out var off2))
+        {
             return Ps2TexResult.Fail("Invalid offsets");
+        }
 
         var entries = ScanTex0Entries(data, 0x40, off1, numTex);
         if (requireDeclaredCount && entries.Count != numTex)
@@ -173,7 +188,9 @@ public static class ThawSceneTexFile
         }
 
         if (entries.Count == 0)
+        {
             return Ps2TexResult.Fail("No valid TEX0 entries found in metadata");
+        }
 
         var textures = DecodeEntries(data, entries, off2);
         return textures.Any(static texture => texture.Pixels != null)
@@ -189,22 +206,33 @@ public static class ThawSceneTexFile
         off2 = 0;
 
         if (data.Length < 0x40)
+        {
             return false;
+        }
 
         if (BitConverter.ToUInt16(data) != 6)
+        {
             return false;
+        }
 
         numTex = (int)BitConverter.ToUInt32(data[4..]);
         off1 = (int)BitConverter.ToUInt32(data[8..]);
         off2 = (int)BitConverter.ToUInt32(data[0x0C..]);
 
         if (numTex <= 0 || numTex > maxTextures)
+        {
             return false;
+        }
+
         if (off1 <= 0x40 || off1 >= data.Length)
+        {
             return false;
+        }
 
         if (requireOff2)
+        {
             return off2 > off1 && off2 < data.Length;
+        }
 
         return off2 == 0 || (off2 > off1 && off2 < data.Length);
     }
@@ -223,7 +251,9 @@ public static class ThawSceneTexFile
 
             var entries = ScanTex0Entries(data[off..], 0x40, off1, numTex);
             if (entries.Count == 0)
+            {
                 continue;
+            }
 
             offsets.Add(off);
         }
@@ -276,19 +306,25 @@ public static class ThawSceneTexFile
             var clutBpp = Ps2TexPixelDecoder.GetBitsPerPixel(cpsm);
             var clutBytes = paletteEntries * clutBpp / 8;
             if (dataPos + clutBytes > data.Length)
+            {
                 return new Ps2Texture(entry.Checksum, width, height, psm, cpsm, null);
+            }
 
             clut = data.Slice(dataPos, clutBytes).ToArray();
             dataPos += clutBytes;
 
             if (psm == Ps2TexPixelDecoder.PSMT8)
+            {
                 UnswizzleClutCsm1(clut, clutBpp / 8);
+            }
         }
 
         var bpp = Ps2TexPixelDecoder.GetBitsPerPixel(psm);
         var pixelBytes = width * height * bpp / 8;
         if (dataPos + pixelBytes > data.Length)
+        {
             return new Ps2Texture(entry.Checksum, width, height, psm, cpsm, null);
+        }
 
         var texData = data.Slice(dataPos, pixelBytes);
         dataPos += pixelBytes;
@@ -299,14 +335,21 @@ public static class ThawSceneTexFile
             var mipH = Math.Max(1, height >> mip);
             var mipBytes = mipW * mipH * bpp / 8;
             if (mipBytes < 1 || dataPos + mipBytes > data.Length)
+            {
                 break;
+            }
+
             dataPos += mipBytes;
         }
 
         if (psm == Ps2TexPixelDecoder.PSMT8 && width >= height)
+        {
             texData = Ps2TexSwizzle.UnswizzlePsmt8(texData, width, height);
+        }
         else if (psm == Ps2TexPixelDecoder.PSMT4)
+        {
             texData = Ps2TexSwizzle.UnswizzlePsmt4(texData, width, height);
+        }
 
         var pixels = Ps2TexPixelDecoder.DecodePixels(texData, width, height, psm, cpsm, clut);
         return new Ps2Texture(entry.Checksum, width, height, psm, cpsm, pixels);
@@ -316,7 +359,9 @@ public static class ThawSceneTexFile
         int expected, int off1, Dictionary<(uint Tbp, uint Cbp), uint> map)
     {
         foreach (var entry in ScanTex0Entries(data, 0x40, off1, expected))
+        {
             map.TryAdd((entry.Tbp, entry.Cbp), entry.Checksum);
+        }
     }
 
     /// <summary>
@@ -339,19 +384,40 @@ public static class ThawSceneTexFile
             var th = (int)((val >> 30) & 0xF);
             var cpsm = (uint)((val >> 51) & 0xF);
 
-            if (!Ps2TexPixelDecoder.IsValidPsm(psm)) continue;
-            if (tw < 1 || tw > 10 || th < 1 || th > 10) continue;
-            if (tbp < 0x2BC0 || tbw < 1) continue;
+            if (!Ps2TexPixelDecoder.IsValidPsm(psm))
+            {
+                continue;
+            }
+
+            if (tw < 1 || tw > 10 || th < 1 || th > 10)
+            {
+                continue;
+            }
+
+            if (tbp < 0x2BC0 || tbw < 1)
+            {
+                continue;
+            }
 
             // Checksum at TEX0 - 0x10, mip count at TEX0 - 0x08
             var ckOff = off - 0x10;
-            if (ckOff < start) continue;
+            if (ckOff < start)
+            {
+                continue;
+            }
+
             var checksum = BitConverter.ToUInt32(data[ckOff..]);
-            if (checksum <= 0xFFFF) continue;
+            if (checksum <= 0xFFFF)
+            {
+                continue;
+            }
 
             var mipOff = off - 0x08;
             var mipCount = mipOff >= start ? (int)BitConverter.ToUInt32(data[mipOff..]) : 0;
-            if (mipCount is < 0 or > 7) mipCount = 0; // Sanity clamp
+            if (mipCount is < 0 or > 7)
+            {
+                mipCount = 0; // Sanity clamp
+            }
 
             var cbp = (uint)((val >> 37) & 0x3FFF);
             entries.Add(new Tex0Entry(checksum, tbp, cbp, psm, cpsm, 1 << tw, 1 << th, mipCount));
@@ -360,7 +426,9 @@ public static class ThawSceneTexFile
         // If we found more than expected (mipmap TEX0s slipping through),
         // take only the first 'expected' entries since they appear in order.
         if (entries.Count > expected)
+        {
             entries = entries.GetRange(0, expected);
+        }
 
         return entries;
     }
@@ -378,9 +446,14 @@ public static class ThawSceneTexFile
                 var posA = (group * 32 + 8 + i) * entrySize;
                 var posB = (group * 32 + 16 + i) * entrySize;
                 if (posA + entrySize > clut.Length || posB + entrySize > clut.Length)
+                {
                     return;
+                }
+
                 for (var j = 0; j < entrySize; j++)
+                {
                     (clut[posA + j], clut[posB + j]) = (clut[posB + j], clut[posA + j]);
+                }
             }
         }
     }

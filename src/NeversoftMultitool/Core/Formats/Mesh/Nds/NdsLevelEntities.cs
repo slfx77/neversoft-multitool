@@ -40,14 +40,17 @@ public static class NdsLevelEntities
     public static string? DataFileFor(string levelSetName)
     {
         if (!NdsSetNames.IsLevel(levelSetName))
+        {
             return null;
+        }
+
         return levelSetName[..^NdsSetNames.LevelSuffix.Length] + "_Collision.prp";
     }
 
     /// <summary>
     ///     Reads every placement the file states. Returns empty for anything that is
     ///     not a well-formed <c>.prp</c>, or whose tags cannot be identified against
-    ///     <paramref name="knownSets" />.
+    ///     <paramref name="knownSetIds" />.
     /// </summary>
     /// <param name="data">The <c>.prp</c> bytes.</param>
     /// <param name="knownSetIds">
@@ -65,14 +68,22 @@ public static class NdsLevelEntities
         ArgumentNullException.ThrowIfNull(knownSetIds);
         var known = knownSetIds as HashSet<uint> ?? [.. knownSetIds];
         if (!TryReadRecords(data, out var records, out var poolStart))
+        {
             return [];
+        }
 
         var nameTag = FindNameTag(data, records, poolStart, known);
         if (nameTag == null)
+        {
             return [];
+        }
+
         var positionTag = FindPositionTag(data, records, poolStart, nameTag.Value);
         if (positionTag == null)
+        {
             return [];
+        }
+
         var rotationTag = FindRotationTag(records, nameTag.Value);
 
         var placements = new List<NdsEntityPlacement>();
@@ -101,7 +112,9 @@ public static class NdsLevelEntities
             }
 
             if (name != null && position != null)
+            {
                 placements.Add(new NdsEntityPlacement(name, setId, position.Value, rotation));
+            }
         }
 
         return placements;
@@ -136,24 +149,35 @@ public static class NdsLevelEntities
         var count = BinaryPrimitives.ReadInt32LittleEndian(data[8..]);
         var dataEnd = BinaryPrimitives.ReadInt32LittleEndian(data[16..]);
         if (count <= 0 || count > 1 << 20 || dataEnd > data.Length)
+        {
             return false;
+        }
 
         var tableEnd = 0x14 + count * 4;
         if (tableEnd > data.Length)
+        {
             return false;
+        }
 
         var offsets = new int[count];
         for (var i = 0; i < count; i++)
         {
             offsets[i] = BinaryPrimitives.ReadInt32LittleEndian(data[(0x14 + i * 4)..]);
             if (offsets[i] < tableEnd || offsets[i] >= dataEnd)
+            {
                 return false;
+            }
+
             if (i > 0 && offsets[i] <= offsets[i - 1])
+            {
                 return false;
+            }
         }
 
         if (offsets[0] != tableEnd)
+        {
             return false;
+        }
 
         var parsed = new List<List<(uint, int, int)>>(count);
         for (var i = 0; i < count; i++)
@@ -164,7 +188,10 @@ public static class NdsLevelEntities
             while (true)
             {
                 if (at + 8 > limit)
+                {
                     return false;
+                }
+
                 var tag = BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
                 var value = BinaryPrimitives.ReadInt32LittleEndian(data[(at + 4)..]);
                 if (tag == 0)
@@ -179,7 +206,10 @@ public static class NdsLevelEntities
 
             // Each record must consume exactly up to the next one's start.
             if (i + 1 < count && at != limit)
+            {
                 return false;
+            }
+
             parsed.Add(props);
             poolStart = at;
         }
@@ -197,13 +227,17 @@ public static class NdsLevelEntities
         var hits = new Dictionary<uint, int>();
         var total = new Dictionary<uint, int>();
         foreach (var record in records)
-        foreach (var (tag, value, at) in record)
+        {
+            foreach (var (tag, value, at) in record)
         {
             total[tag] = total.GetValueOrDefault(tag) + 1;
             if (at + value >= poolStart
                 && TryReadString(data, at + value, out var text)
                 && knownSetIds.Contains(NdsSetNames.Hash(text)))
-                hits[tag] = hits.GetValueOrDefault(tag) + 1;
+                {
+                    hits[tag] = hits.GetValueOrDefault(tag) + 1;
+                }
+            }
         }
 
         return BestTag(hits, total);
@@ -234,19 +268,29 @@ public static class NdsLevelEntities
             // Only records that name a model set: a level also stores waypoint and
             // path positions, which are not placements.
             if (!record.Any(p => p.Tag == nameTag))
+            {
                 continue;
+            }
+
             var counted = new HashSet<uint>();
             foreach (var (tag, value, at) in record)
             {
                 if (tag == nameTag)
+                {
                     continue;
+                }
+
                 total[tag] = total.GetValueOrDefault(tag) + 1;
                 if (at + value < poolStart || !TryReadVector(data, at + value, out _))
+                {
                     continue;
+                }
                 // Coverage is per RECORD: a tag appearing twice in one record is one
                 // record's worth of evidence, not two.
                 if (counted.Add(tag))
+                {
                     hits[tag] = hits.GetValueOrDefault(tag) + 1;
+                }
             }
         }
 
@@ -265,14 +309,22 @@ public static class NdsLevelEntities
         foreach (var record in records)
         {
             if (!record.Any(p => p.Tag == nameTag))
+            {
                 continue;
+            }
+
             foreach (var (tag, value, _) in record)
             {
                 if (tag == nameTag)
+                {
                     continue;
+                }
+
                 total[tag] = total.GetValueOrDefault(tag) + 1;
                 if (value is >= -180 and <= 360 && value % 5 == 0)
+                {
                     hits[tag] = hits.GetValueOrDefault(tag) + 1;
+                }
             }
         }
 
@@ -286,9 +338,15 @@ public static class NdsLevelEntities
         foreach (var (tag, hit) in hits)
         {
             if (hit < MinimumTagEvidence || hit < total[tag] * MinimumPurity)
+            {
                 continue;
+            }
+
             if (hit <= bestHits)
+            {
                 continue;
+            }
+
             bestHits = hit;
             best = tag;
         }
@@ -300,7 +358,10 @@ public static class NdsLevelEntities
     {
         vector = default;
         if (at < 0 || at + 12 > data.Length)
+        {
             return false;
+        }
+
         vector = new Vector3(
             BinaryPrimitives.ReadInt32LittleEndian(data[at..]) / PositionScale,
             BinaryPrimitives.ReadInt32LittleEndian(data[(at + 4)..]) / PositionScale,
@@ -313,19 +374,27 @@ public static class NdsLevelEntities
         text = string.Empty;
         // A real string start is preceded by the NUL that ends the previous one.
         if (at <= 0 || at >= data.Length || data[at - 1] != 0)
+        {
             return false;
+        }
 
         var end = at;
         while (end < data.Length && data[end] != 0)
         {
             var c = data[end];
             if (c < 0x20 || c > 0x7E)
+            {
                 return false;
+            }
+
             end++;
         }
 
         if (end == at || end >= data.Length || end - at > 64)
+        {
             return false;
+        }
+
         text = Encoding.ASCII.GetString(data[at..end]);
         return true;
     }

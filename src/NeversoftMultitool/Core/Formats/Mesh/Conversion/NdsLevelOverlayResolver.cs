@@ -34,22 +34,33 @@ internal static class NdsLevelOverlayResolver
         cancellationToken.ThrowIfCancellationRequested();
         var planes = new Dictionary<PlaneKey, List<Face>>();
         foreach (var mesh in document.Meshes)
-        foreach (var primitive in mesh.Primitives)
+        {
+            foreach (var primitive in mesh.Primitives)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!pieceOf.TryGetValue(primitive, out var piece))
-                continue;
-            for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
+                {
+                    continue;
+                }
+
+                for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var face = Describe(primitive, piece, i);
                 if (face == null)
-                    continue;
-                var key = KeyOf(face);
+                    {
+                        continue;
+                    }
+
+                    var key = KeyOf(face);
                 if (!planes.TryGetValue(key, out var list))
-                    planes[key] = list = [];
-                list.Add(face);
+                    {
+                        planes[key] = list = [];
+                    }
+
+                    list.Add(face);
             }
+        }
         }
 
         var liftedVertices = new HashSet<(ModelPrimitive, int)>();
@@ -58,33 +69,48 @@ internal static class NdsLevelOverlayResolver
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (list.Count < 2)
+            {
                 continue;
+            }
+
             for (var i = 0; i < list.Count; i++)
-            for (var j = i + 1; j < list.Count; j++)
+            {
+                for (var j = i + 1; j < list.Count; j++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var a = list[i];
                 var b = list[j];
                 if (a.PieceTag == b.PieceTag)
-                    continue;
-                if (!Overlaps(a, b))
-                    continue;
+                    {
+                        continue;
+                    }
 
-                var (decal, other) = a.Area <= b.Area ? (a, b) : (b, a);
+                    if (!Overlaps(a, b))
+                    {
+                        continue;
+                    }
+
+                    var (decal, other) = a.Area <= b.Area ? (a, b) : (b, a);
                 if (decal.Area > other.Area * SizeBranch)
-                    continue;
+                    {
+                        continue;
+                    }
 
-                liftedFaces.Add(decal);
+                    liftedFaces.Add(decal);
                 foreach (var index in (ReadOnlySpan<int>)[decal.I0, decal.I1, decal.I2])
                 {
                     if (!liftedVertices.Add((decal.Primitive, index)))
-                        continue;
-                    var vertex = decal.Primitive.Vertices[index];
+                        {
+                            continue;
+                        }
+
+                        var vertex = decal.Primitive.Vertices[index];
                     decal.Primitive.Vertices[index] = vertex with
                     {
                         Position = vertex.Position + decal.Normal * Lift
                     };
                 }
+            }
             }
         }
 
@@ -102,7 +128,10 @@ internal static class NdsLevelOverlayResolver
         var cross = Vector3.Cross(p1 - p0, p2 - p0);
         var length = cross.Length();
         if (length < 1e-9f)
+        {
             return null;
+        }
+
         var normal = cross / length;
         return new Face(primitive, piece, i0, i1, i2, normal, length * 0.5f,
             Vector3.Min(p0, Vector3.Min(p1, p2)), Vector3.Max(p0, Vector3.Max(p1, p2)));

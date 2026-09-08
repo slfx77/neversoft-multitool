@@ -163,7 +163,9 @@ public static class GlbRenderCommand
         error = null;
 
         if (!probe && string.IsNullOrWhiteSpace(probeAt))
+        {
             return true;
+        }
 
         if (pose is not { } camera)
         {

@@ -46,7 +46,10 @@ public static class ZodiacActorSceneCommand
         command.Arguments.Add(archive);
         foreach (var option in new Option[]
                      { output, level, mask, start, position, heading, frame, outfit, board, state, gates })
+        {
             command.Options.Add(option);
+        }
+
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(archive)!,
             result.GetValue(output), result.GetValue(level), result.GetValue(mask), result.GetValue(start),
             result.GetValue(position), result.GetValue(heading), result.GetValue(frame), result.GetValue(outfit),
@@ -62,9 +65,15 @@ public static class ZodiacActorSceneCommand
         try
         {
             if (heading is < 0 or > 255 || actorState is < 0 or > 255)
+            {
                 throw new ArgumentException("Heading and actor-state values must fit one unsigned byte");
+            }
+
             if ((rawPosition != null || startIndex != null) && level == null)
+            {
                 throw new ArgumentException("Explicit position or start index requires --level");
+            }
+
             var position = ParsePosition(rawPosition);
             var overrides = ParseGates(rawGates);
             using var prcStream = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -92,7 +101,11 @@ public static class ZodiacActorSceneCommand
                 Add(name + "/occlusion.png", () =>
                 {
                     var pixels = new byte[4096 * 4];
-                    for (var i = 0; i < actor.Mask.Length; i++) pixels.AsSpan(i * 4, 4).Fill(actor.Mask[i]);
+                    for (var i = 0; i < actor.Mask.Length; i++)
+                    {
+                        pixels.AsSpan(i * 4, 4).Fill(actor.Mask[i]);
+                    }
+
                     return ImageWriter.WritePngToMemory(64, 64, pixels);
                 });
                 Add(name + "/background.png", () =>
@@ -133,7 +146,11 @@ public static class ZodiacActorSceneCommand
             void Add(string relative, Func<byte[]> content)
             {
                 var path = ArchiveExtractionPath.GetContainedPath(root, relative, "Zodiac actor scene");
-                if (!unique.Add(path)) throw new InvalidDataException("Duplicate Zodiac actor output path");
+                if (!unique.Add(path))
+                {
+                    throw new InvalidDataException("Duplicate Zodiac actor output path");
+                }
+
                 protectedSources.RejectAliases(path);
                 outputs.Add((path, content));
             }
@@ -156,7 +173,10 @@ public static class ZodiacActorSceneCommand
             token.ThrowIfCancellationRequested();
             var content = output.Content();
             if (content.Length > maximumBytes - total)
+            {
                 throw new InvalidDataException("Zodiac export exceeds its materialized byte bound");
+            }
+
             total += content.Length;
             materialized.Add((output.Path, content));
         }
@@ -179,9 +199,17 @@ public static class ZodiacActorSceneCommand
 
     internal static ZodiacNativeData.Point? ParsePosition(string? value)
     {
-        if (value == null) return null;
+        if (value == null)
+        {
+            return null;
+        }
+
         var fields = value.Split(',');
-        if (fields.Length != 3) throw new ArgumentException("Explicit position must contain exactly X,Y,Z");
+        if (fields.Length != 3)
+        {
+            throw new ArgumentException("Explicit position must contain exactly X,Y,Z");
+        }
+
         var coordinates = fields.Select(field =>
             int.TryParse(field, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
                 ? number
@@ -192,7 +220,11 @@ public static class ZodiacActorSceneCommand
     internal static IReadOnlyDictionary<int, byte> ParseGates(string? value)
     {
         var result = new Dictionary<int, byte>();
-        if (value == null) return result;
+        if (value == null)
+        {
+            return result;
+        }
+
         foreach (var field in value.Split(','))
         {
             var pair = field.Split('=');
@@ -201,8 +233,10 @@ public static class ZodiacActorSceneCommand
                                  || (uint)index >= 32 || !byte.TryParse(pair[1], NumberStyles.Integer,
                                      CultureInfo.InvariantCulture, out var enabled)
                                  || enabled > 1 || !result.TryAdd(index, enabled))
+            {
                 throw new ArgumentException(
                     "Gate overrides require unique index=value pairs, indices 0..31 and values 0 or 1");
+            }
         }
 
         return result;
@@ -214,13 +248,21 @@ public static class ZodiacActorSceneCommand
         long bytes = 0;
         foreach (var directory in selected.Select(path => Path.GetDirectoryName(Path.GetFullPath(path))!)
                      .Distinct(StringComparer.OrdinalIgnoreCase))
-        foreach (var path in Directory.EnumerateFiles(directory))
+        {
+            foreach (var path in Directory.EnumerateFiles(directory))
         {
             token.ThrowIfCancellationRequested();
-            if (!files.Add(path)) continue;
-            bytes += new FileInfo(path).Length;
+            if (!files.Add(path))
+                {
+                    continue;
+                }
+
+                bytes += new FileInfo(path).Length;
             if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
-                throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
+                {
+                    throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
+                }
+            }
         }
 
         return files.Order(StringComparer.OrdinalIgnoreCase).ToArray();

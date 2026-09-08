@@ -161,7 +161,7 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
             source,
             source.EntryName,
             ModelSourceKind.XbxScene,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
 
         var plain = Parse(levelPath!, false);
         var overlaid = Parse(levelPath!, true);

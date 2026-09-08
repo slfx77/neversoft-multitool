@@ -31,7 +31,10 @@ public static class NdsTextureCompanions
         return id =>
         {
             if (cache.TryGetValue(id, out var cached))
+            {
                 return cached;
+            }
+
             byte[]? bytes;
             try
             {

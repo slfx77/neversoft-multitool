@@ -32,7 +32,9 @@ internal static class TransactionalOutputFile
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(sourcePath))
+            {
                 continue;
+            }
 
             var fullSourcePath = ResolveReplacementEntryPath(sourcePath);
             if (string.Equals(fullOutputPath, fullSourcePath, comparison) ||
@@ -90,7 +92,10 @@ internal static class TransactionalOutputFile
         var fullOutputPath = ResolveReplacementEntryPath(outputPath);
         var directory = Path.GetDirectoryName(fullOutputPath);
         if (string.IsNullOrEmpty(directory))
+        {
             throw new InvalidDataException("output path has no parent directory");
+        }
+
         Directory.CreateDirectory(directory);
 
         var temporaryPath = Path.Combine(
@@ -110,7 +115,9 @@ internal static class TransactionalOutputFile
         finally
         {
             if (File.Exists(temporaryPath))
+            {
                 File.Delete(temporaryPath);
+            }
         }
     }
 
@@ -134,12 +141,16 @@ internal static class TransactionalOutputFile
         CancellationToken cancellationToken)
     {
         if (!File.Exists(firstPath) || !File.Exists(secondPath))
+        {
             return false;
+        }
 
         using var first = OpenForComparison(firstPath);
         using var second = OpenForComparison(secondPath);
         if (first.Length != second.Length)
+        {
             return false;
+        }
 
         var firstBuffer = new byte[ComparisonBufferSize];
         var secondBuffer = new byte[ComparisonBufferSize];
@@ -179,7 +190,9 @@ internal static class TransactionalOutputFile
         var directory = Path.GetDirectoryName(fullPath);
         var fileName = Path.GetFileName(fullPath);
         if (string.IsNullOrEmpty(directory) || string.IsNullOrEmpty(fileName))
+        {
             throw new InvalidDataException("source/output path has no file-name entry");
+        }
 
         return Path.Combine(ResolveDirectoryLinks(directory), fileName);
     }
@@ -196,7 +209,9 @@ internal static class TransactionalOutputFile
         var fullPath = Path.GetFullPath(directoryPath);
         var root = Path.GetPathRoot(fullPath);
         if (string.IsNullOrEmpty(root))
+        {
             throw new InvalidDataException("directory path has no filesystem root");
+        }
 
         var resolved = root;
         var segments = fullPath[root.Length..].Split(
@@ -236,9 +251,17 @@ internal static class TransactionalOutputFile
             foreach (var path in sourcePaths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (string.IsNullOrWhiteSpace(path)) continue;
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    continue;
+                }
+
                 var resolved = ResolveReplacementEntryPath(path);
-                if (!_resolvedPaths.Add(resolved) || !File.Exists(resolved)) continue;
+                if (!_resolvedPaths.Add(resolved) || !File.Exists(resolved))
+                {
+                    continue;
+                }
+
                 using var source = OpenForComparison(resolved);
                 var fingerprint = Fingerprint(source);
                 _contents.Add(fingerprint);
@@ -258,7 +281,9 @@ internal static class TransactionalOutputFile
             }
 
             if (aliases)
+            {
                 throw new InvalidDataException("output path aliases, or is byte-identical to, a protected source file");
+            }
         }
 
         private static (long Length, string Hash) Fingerprint(Stream stream)

@@ -22,7 +22,9 @@ internal static class SkaCompressedParser
         const int sizeTablesOffset = allocationHeaderOffset + 8;
 
         if (data.Length < sizeTablesOffset)
+        {
             throw new InvalidDataException("SKA compressed: header is truncated");
+        }
 
         // Remix's complete physical CUT population uses two compact flag
         // families. THUG2 PS2's runtime independently proves scalar lookups
@@ -38,10 +40,15 @@ internal static class SkaCompressedParser
             or 0x0683C000u or 0x0683D000u // THUG2 loose, compact
             or 0x068B4000u or 0x068B5000u or 0x068BC000u; // THUG2 partial
         if (compact && !scalar)
+        {
             throw new InvalidDataException(
                 $"SKA compressed: unsupported compact family version {version}, flags 0x{flags:X8}");
+        }
+
         if (scalar && (!float.IsFinite(duration) || duration < 0))
+        {
             throw new InvalidDataException("SKA scalar compressed: invalid duration");
+        }
 
         var requireExactStreams = requireExactContainer || scalar;
         var off = 12;
@@ -87,23 +94,31 @@ internal static class SkaCompressedParser
 
         // 4-byte alignment
         if ((off & 3) != 0)
+        {
             off += 4 - (off & 3);
+        }
 
         ReadOnlySpan<byte> partialMask = default;
         if (scalar && (flags & SkaFile.FlagPartialAnim) != 0)
         {
             // BonedAnim.cpp plat_read_compressed_stream: original bone count
             // and ceil(N/32) mask words precede Q/T. The interpolation loop
-            // tests bit (bone % 32), but always advances that bone's sizes;
-            // tracks are NOT renumbered. Bits beyond original N are ignored
+            // tests bit (bone % 32), but always advances that bone's sizes.
+            // Tracks are NOT renumbered. Bits beyond original N are ignored
             // (all 87 THUG2 PS2 files actually set those unused high bits).
             if (off > data.Length - 4)
+            {
                 throw new InvalidDataException("SKA scalar compressed: partial-animation header is truncated");
+            }
+
             var originalBones = BitConverter.ToUInt32(data[off..]);
             var maskBytes = 4L * (((long)originalBones + 31) / 32);
             if (originalBones == 0 || originalBones < numBonesRaw ||
                 (long)off + 4 + maskBytes > data.Length)
+            {
                 throw new InvalidDataException("SKA scalar compressed: partial-animation mask cannot cover its tracks");
+            }
+
             off += 4;
             partialMask = data.Slice(off, (int)maskBytes);
             off += (int)maskBytes;
@@ -181,7 +196,9 @@ internal static class SkaCompressedParser
         }
 
         if (requireExactStreams && (qOff != qDataEnd || tOff != streamsEnd))
+        {
             throw new InvalidDataException("SKA compressed: per-bone sizes did not consume the declared Q/T streams");
+        }
 
         if (requireExactStreams && decodedQKeys != numQKeysRaw)
         {

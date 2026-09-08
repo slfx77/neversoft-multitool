@@ -26,7 +26,9 @@ internal static class PsxWhatIfContentGate
         var placements = resolved.Placements;
         var gatedNodes = resolved.WhatIfNodeIndices;
         if (gatedNodes.Count == 0)
+        {
             return placements;
+        }
 
         var gatedNodeIndices = placements.Values
             .SelectMany(static list => list)
@@ -36,7 +38,9 @@ internal static class PsxWhatIfContentGate
             .Order()
             .ToArray();
         if (gatedNodeIndices.Length == 0)
+        {
             return placements;
+        }
 
         var id = $"psx.whatif.{assetHash:X8}";
         var enabled = visibilityOverrides?.TryGetValue(id, out var selected) == true && selected;
@@ -50,7 +54,9 @@ internal static class PsxWhatIfContentGate
             SourceReference = "C_IF_WHAT_IF PLATFORM nodes " + string.Join(", ", gatedNodeIndices)
         });
         if (enabled)
+        {
             return placements;
+        }
 
         var filtered =
             new Dictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>(placements.Count);
@@ -60,7 +66,9 @@ internal static class PsxWhatIfContentGate
                 .Where(placement => !gatedNodes.Contains(placement.TriggerNodeIndex))
                 .ToArray();
             if (kept.Length > 0)
+            {
                 filtered[objectIndex] = kept;
+            }
         }
 
         return filtered;

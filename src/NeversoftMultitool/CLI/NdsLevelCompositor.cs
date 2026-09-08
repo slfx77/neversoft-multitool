@@ -32,7 +32,10 @@ internal static class NdsLevelCompositor
             }
 
             if (!sets.TryGetValue(idA, out var list))
+            {
                 sets[idA] = list = [];
+            }
+
             list.Add((idB, entry));
         }
 

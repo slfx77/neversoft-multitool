@@ -39,7 +39,11 @@ internal sealed class N64RomAudioSession : IDisposable
     {
         lock (_sync)
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
             _catalog = null;
             _lifetime.Cancel();
@@ -81,14 +85,21 @@ internal sealed class N64RomAudioSession : IDisposable
             lock (_sync)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (_catalog != null) return _catalog;
+                if (_catalog != null)
+                {
+                    return _catalog;
+                }
             }
 
             var catalog = _load(_source, cancellationToken);
             lock (_sync)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (_disposed) throw new OperationCanceledException("The ROM audio scan was released.");
+                if (_disposed)
+                {
+                    throw new OperationCanceledException("The ROM audio scan was released.");
+                }
+
                 return _catalog = catalog;
             }
         }

@@ -38,7 +38,9 @@ public static class RiffWaveReader
     {
         info = default;
         if (!IsRiffWave(data))
+        {
             return false;
+        }
 
         var haveFormat = false;
         int formatTag = 0, channels = 0, sampleRate = 0, avgBytesPerSec = 0;
@@ -54,7 +56,9 @@ public static class RiffWaveReader
             if (id.SequenceEqual("fmt "u8))
             {
                 if (size < 16 || payload + 16 > data.Length)
+                {
                     return false;
+                }
 
                 formatTag = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(payload, 2));
                 channels = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(payload + 2, 2));
@@ -77,7 +81,9 @@ public static class RiffWaveReader
             else if (id.SequenceEqual("data"u8))
             {
                 if (!haveFormat)
+                {
                     return false;
+                }
 
                 // Clamp: the declared size is not trustworthy (see class remarks).
                 var available = data.Length - payload;
@@ -92,7 +98,10 @@ public static class RiffWaveReader
             // would overflow or walk backwards.
             var advance = 8L + size + (size & 1);
             if (advance <= 0 || offset + advance > data.Length)
+            {
                 return false;
+            }
+
             offset += (int)advance;
         }
 
@@ -114,7 +123,9 @@ public static class RiffWaveReader
             var buffer = new byte[length];
             stream.ReadExactly(buffer, 0, length);
             if (!TryRead(buffer, out info))
+            {
                 return false;
+            }
 
             // TryRead clamps the data chunk to its input span. For a bounded
             // header probe, replace that prefix length with the same clamp

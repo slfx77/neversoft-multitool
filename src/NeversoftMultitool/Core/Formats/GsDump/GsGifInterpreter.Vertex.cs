@@ -25,7 +25,10 @@ internal sealed partial class GsGifInterpreter
         var rawY = (int)((value >> 16) & 0xFFFF);
         var z = xyzf ? (uint)((value >> 32) & 0x00FFFFFF) : (uint)(value >> 32);
         if (xyzf)
+        {
             state.Fog = (byte)(value >> 56);
+        }
+
         ProcessXyz(rawX, rawY, z, forceNoKick);
     }
 
@@ -121,15 +124,21 @@ internal sealed partial class GsGifInterpreter
         {
             case 0:
                 if (!vertex.NoKick)
+                {
                     DrawPoint(vertex);
+                }
+
                 break;
             case 3:
                 state.PrimitiveVertices.Add(vertex);
                 if (state.PrimitiveVertices.Count == 3)
                 {
                     if (!state.PrimitiveVertices.Any(static v => v.NoKick))
+                    {
                         DrawTriangle(state.PrimitiveVertices[0], state.PrimitiveVertices[1],
                             state.PrimitiveVertices[2]);
+                    }
+
                     state.PrimitiveVertices.Clear();
                 }
 
@@ -150,9 +159,13 @@ internal sealed partial class GsGifInterpreter
                     if (!IsDegenerateXy(v0, v1, v2))
                     {
                         if ((n & 1) == 1)
+                        {
                             DrawTriangle(v0, v1, v2);
+                        }
                         else
+                        {
                             DrawTriangle(v1, v0, v2);
+                        }
                     }
                 }
 
@@ -166,7 +179,9 @@ internal sealed partial class GsGifInterpreter
                     var v1 = state.PrimitiveVertices[n - 2];
                     var v2 = state.PrimitiveVertices[n - 1];
                     if (!IsDegenerateXy(v0, v1, v2))
+                    {
                         DrawTriangle(v0, v1, v2);
+                    }
                 }
 
                 break;
@@ -175,7 +190,10 @@ internal sealed partial class GsGifInterpreter
                 if (state.PrimitiveVertices.Count == 2)
                 {
                     if (!state.PrimitiveVertices.Any(static v => v.NoKick))
+                    {
                         DrawSprite(state.PrimitiveVertices[0], state.PrimitiveVertices[1]);
+                    }
+
                     state.PrimitiveVertices.Clear();
                 }
 
@@ -213,9 +231,14 @@ internal sealed partial class GsGifInterpreter
         }
 
         if (state.Abe)
+        {
             NoteApproximation("gs_alpha_blend_approximated");
+        }
+
         if (!IsFramebufferPsmSupported(framebufferTarget.Psm))
+        {
             NoteUnsupported($"framebuffer_psm_0x{framebufferTarget.Psm:X2}");
+        }
 
         var material = BeginMaterialDraw("POINT", framebufferTarget, x, y, x, y, false, vertex, default, default, 1);
         RecordFramebufferDraw(framebufferTarget);
@@ -235,15 +258,21 @@ internal sealed partial class GsGifInterpreter
         if (state.Tme)
         {
             if (state.Fst)
+            {
                 renderAudit.FixedTexturePixels++;
+            }
             else
+            {
                 renderAudit.PerspectiveTexturePixels++;
+            }
         }
 
         CombineTextureFunction(context, sample, vertex.R, vertex.G, vertex.B, vertex.A,
             out var srcR, out var srcG, out var srcB, out var srcA);
         if (state.Fge)
+        {
             ApplyFog(vertex.Fog, ref srcR, ref srcG, ref srcB);
+        }
 
         var alphaTest = EvaluateAlphaTest(srcA, context);
         if (alphaTest != GsAlphaTestResult.Pass)
@@ -288,7 +317,10 @@ internal sealed partial class GsGifInterpreter
         if (state.Abe)
         {
             if (probe && TryReadFramebufferPixel(framebufferTarget, x, y, out var dstSample))
+            {
                 preBlendDst = dstSample;
+            }
+
             var blended = BlendPixel(context, framebufferTarget, x, y, p, srcR, srcG, srcB, srcA);
             written = WriteFramebufferPixel(
                 framebufferTarget,
@@ -323,8 +355,11 @@ internal sealed partial class GsGifInterpreter
         // scene at screen Y=0..50) no longer happens — the two FBPs stay separate
         // until PCRTC composes them with proper source-rect / dest-pos mapping.
         if (probe)
+        {
             EmitPixelProbe(x, y, "POINT", framebufferTarget, context, state.Tme, sample,
                 vertex.R, vertex.G, vertex.B, vertex.A, srcR, srcG, srcB, srcA, vertex.Z, preBlendDst, written);
+        }
+
         _ = p;
         renderAudit.PixelsTouched++;
         material.PixelsWritten++;
@@ -349,11 +384,15 @@ internal sealed partial class GsGifInterpreter
     private void DrawTriangle(GsVertex a, GsVertex b, GsVertex c, bool countDraw = true)
     {
         if (countDraw)
+        {
             renderAudit.DrawsSeen++;
+        }
 
         var denom = (b.Y - c.Y) * (a.X - c.X) + (c.X - b.X) * (a.Y - c.Y);
         if (MathF.Abs(denom) < 0.0001f)
+        {
             return;
+        }
 
         var minX = MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X)));
         var maxX = MathF.Ceiling(MathF.Max(a.X, MathF.Max(b.X, c.X)));
@@ -367,7 +406,9 @@ internal sealed partial class GsGifInterpreter
         var y0 = Math.Max(scissor.Y0, Math.Clamp((int)minY, 0, options.Height - 1));
         var y1 = Math.Min(scissor.Y1, Math.Clamp((int)maxY, 0, options.Height - 1));
         if (x0 > x1 || y0 > y1)
+        {
             return;
+        }
 
         var primitiveName = PrimitiveNames[Math.Clamp(state.PrimType, 0, 7)];
         var invDenom = 1f / denom;
@@ -382,9 +423,14 @@ internal sealed partial class GsGifInterpreter
         }
 
         if (state.Abe)
+        {
             NoteApproximation("gs_alpha_blend_approximated");
+        }
+
         if (!IsFramebufferPsmSupported(framebufferTarget.Psm))
+        {
             NoteUnsupported($"framebuffer_psm_0x{framebufferTarget.Psm:X2}");
+        }
 
         var material = BeginMaterialDraw(primitiveName, framebufferTarget, x0, y0, x1, y1, false, a, b, c, 3);
         RecordFramebufferDraw(framebufferTarget);
@@ -406,7 +452,9 @@ internal sealed partial class GsGifInterpreter
                 var w1 = ((c.Y - a.Y) * (px - c.X) + (a.X - c.X) * (py - c.Y)) * invDenom;
                 var w2 = 1f - w0 - w1;
                 if (w0 < 0 || w1 < 0 || w2 < 0)
+                {
                     continue;
+                }
 
                 // Interpolate Z in double precision then round to the integer the GS
                 // depth buffer actually stores. float32 cannot represent consecutive
@@ -439,9 +487,13 @@ internal sealed partial class GsGifInterpreter
                 if (state.Tme)
                 {
                     if (state.Fst)
+                    {
                         renderAudit.FixedTexturePixels++;
+                    }
                     else
+                    {
                         renderAudit.PerspectiveTexturePixels++;
+                    }
                 }
 
                 var vr = a.R * w0 + b.R * w1 + c.R * w2;
@@ -498,7 +550,10 @@ internal sealed partial class GsGifInterpreter
                 {
                     GsSample? preBlendDst = null;
                     if (probe && TryReadFramebufferPixel(framebufferTarget, x, y, out var dstSample))
+                    {
                         preBlendDst = dstSample;
+                    }
+
                     var blended = BlendPixel(context, framebufferTarget, x, y, p, srcR, srcG, srcB, srcA);
                     var written = WriteFramebufferPixel(
                         framebufferTarget,
@@ -514,8 +569,10 @@ internal sealed partial class GsGifInterpreter
                     // by the rasterizer — PCRTC composition at frame end fills it.
                     _ = p;
                     if (probe)
+                    {
                         EmitPixelProbe(x, y, "TRIANGLE", framebufferTarget, context, state.Tme, sample,
                             vr, vg, vb, va, srcR, srcG, srcB, srcA, z, preBlendDst, written);
+                    }
                 }
                 else
                 {
@@ -529,8 +586,10 @@ internal sealed partial class GsGifInterpreter
                     var written = WriteFramebufferPixel(framebufferTarget, context, x, y, outR, outG, outB, outA,
                         extraFbmsk);
                     if (probe)
+                    {
                         EmitPixelProbe(x, y, "TRIANGLE", framebufferTarget, context, state.Tme, sample,
                             vr, vg, vb, va, srcR, srcG, srcB, srcA, z, null, written);
+                    }
                 }
 
                 renderAudit.PixelsTouched++;
@@ -545,10 +604,15 @@ internal sealed partial class GsGifInterpreter
         RecordFramebufferPixels(framebufferTarget, context.Tex0, pixelsWritten, writeMinX, writeMinY, writeMaxX,
             writeMaxY);
         if (pixelsWritten > 0)
+        {
             InvalidateTextureCacheForFramebufferWrite(framebufferTarget);
+        }
+
         material.PixelsWritten += pixelsWritten;
         renderAudit.TrianglesDrawn++;
         if (countDraw)
+        {
             MaybeSaveDrawRt(framebufferTarget);
+        }
     }
 }

@@ -56,11 +56,15 @@ public sealed class StrMediaSource : IDisposable
     public static MediaSource? Create(byte[] strData)
     {
         if (!StrDemuxer.IsStrFile(strData))
+        {
             return null;
+        }
 
         var frames = StrDemuxer.EnumerateFrames(strData).ToList();
         if (frames.Count == 0)
+        {
             return null;
+        }
 
         var width = frames[0].Width;
         var height = frames[0].Height;
@@ -151,9 +155,13 @@ public sealed class StrMediaSource : IDisposable
     private void OnSampleRequested(MediaStreamSource sender, MediaStreamSourceSampleRequestedEventArgs args)
     {
         if (args.Request.StreamDescriptor is VideoStreamDescriptor)
+        {
             ProvideVideoSample(args.Request);
+        }
         else if (args.Request.StreamDescriptor is AudioStreamDescriptor)
+        {
             ProvideAudioSample(args.Request);
+        }
     }
 
     private void ProvideVideoSample(MediaStreamSourceSampleRequest request)

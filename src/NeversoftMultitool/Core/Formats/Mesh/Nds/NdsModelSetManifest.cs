@@ -118,7 +118,9 @@ public sealed class NdsModelSetManifest
     {
         var idA = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at));
         if (!geometry.TryGetValue(idA, out var group) || group.Count < MinimumRecords)
+        {
             return 0;
+        }
 
         var seen = new HashSet<uint>();
         var members = group as IReadOnlySet<uint> ?? group.ToHashSet();
@@ -127,10 +129,16 @@ public sealed class NdsModelSetManifest
         {
             var offset = at + count * stride;
             if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset)) != idA)
+            {
                 break;
+            }
+
             var idB = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset + 4));
             if (!members.Contains(idB) || !seen.Add(idB))
+            {
                 break;
+            }
+
             count++;
         }
 
@@ -188,11 +196,15 @@ public sealed class NdsModelSetManifest
         var empty = new Dictionary<int, string>();
         var arrayAt = at + count * stride;
         if (arrayAt + 8 > data.Length)
+        {
             return empty;
+        }
 
         var recordOffsets = new HashSet<int>();
         for (var i = 0; i < count; i++)
+        {
             recordOffsets.Add(at + i * stride);
+        }
 
         // Every record offset is a candidate target for the array's first pointer, so
         // each gives a candidate base. Take the one that names the MOST records rather
@@ -204,7 +216,9 @@ public sealed class NdsModelSetManifest
         {
             var candidate = first - (uint)offset;
             if (virtualBase != 0 && candidate != virtualBase)
+            {
                 continue;
+            }
 
             var mapped = new List<int>(count);
             var used = new HashSet<int>();
@@ -231,7 +245,10 @@ public sealed class NdsModelSetManifest
                 var names = ReadNameArray(
                     data, candidate, arrayAt + length * 4, mapped.Take(length).ToList());
                 if (names == null)
+                {
                     continue;
+                }
+
                 best = names;
                 break;
             }
@@ -244,7 +261,9 @@ public sealed class NdsModelSetManifest
         byte[] data, uint virtualBase, int arrayAt, List<int> records)
     {
         if (arrayAt + records.Count * 4 > data.Length)
+        {
             return null;
+        }
 
         var names = new Dictionary<int, string>(records.Count);
         string? previous = null;
@@ -253,12 +272,21 @@ public sealed class NdsModelSetManifest
             var pointer = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(arrayAt + i * 4));
             var target = (long)pointer - virtualBase;
             if (target < 0 || target >= data.Length)
+            {
                 return null;
+            }
+
             var text = ReadCString(data, (int)target);
             if (text == null)
+            {
                 return null;
+            }
+
             if (previous != null && string.CompareOrdinal(previous, text) > 0)
+            {
                 return null;
+            }
+
             previous = text;
             names[records[i]] = text;
         }
@@ -272,7 +300,10 @@ public sealed class NdsModelSetManifest
         while (end < data.Length && data[end] != 0)
         {
             if (data[end] < 0x20 || data[end] > 0x7E)
+            {
                 return null;
+            }
+
             end++;
         }
 

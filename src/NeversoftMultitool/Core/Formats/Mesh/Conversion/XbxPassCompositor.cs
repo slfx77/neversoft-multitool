@@ -96,7 +96,9 @@ internal static class XbxPassCompositor
         MeshChecksumTextureResolver textureProvider)
     {
         if (material.Passes.Length <= 1)
+        {
             return (basePng, 0);
+        }
 
         Image<Rgba32>? canvas = null;
         var composited = 0;
@@ -114,7 +116,9 @@ internal static class XbxPassCompositor
 
                 var overlayPng = textureProvider(pass.TextureChecksum);
                 if (overlayPng == null)
+                {
                     continue;
+                }
 
                 using var overlay = Image.Load<Rgba32>(overlayPng);
                 canvas ??= Image.Load<Rgba32>(basePng);
@@ -126,14 +130,18 @@ internal static class XbxPassCompositor
                 var outputWidth = Math.Max(canvas.Width, overlay.Width);
                 var outputHeight = Math.Max(canvas.Height, overlay.Height);
                 if (outputWidth != canvas.Width || outputHeight != canvas.Height)
+                {
                     canvas.Mutate(op => op.Resize(outputWidth, outputHeight));
+                }
 
                 BlendOverlayOntoCanvas(canvas, overlay, pass);
                 composited++;
             }
 
             if (canvas == null || composited == 0)
+            {
                 return (basePng, 0);
+            }
 
             using var ms = new MemoryStream();
             canvas.SaveAsPng(ms);
@@ -239,7 +247,9 @@ internal static class XbxPassCompositor
 
                     var a = fixedScale >= 0f ? fixedScale : o.A / 255f;
                     if (a <= 0f)
+                    {
                         continue;
+                    }
 
                     var or = Math.Min(255f, o.R * factorR);
                     var og = Math.Min(255f, o.G * factorG);

@@ -43,7 +43,9 @@ public sealed class PsxMesh
                                       ? FaceReadInfos.Any(static face => (face.Flags & 0x0004) != 0)
                                       : Faces.Exists(static face => (face.Flags & 0x0004) != 0));
             if (!hasLightingFlag)
+            {
                 return false;
+            }
 
             var rawFaceCount = FaceReadInfos.Count > 0
                 ? FaceReadInfos.Count

@@ -85,7 +85,9 @@ public static class VidCommand
             var probe = probeFile(candidate);
             cancellationToken.ThrowIfCancellationRequested();
             if (probe != null)
+            {
                 vidFiles.Add((candidate, probe));
+            }
         }
 
         if (vidFiles.Count == 0)
@@ -112,7 +114,7 @@ public static class VidCommand
 
         if (convertOverride == null)
         {
-            var ffmpegPath = SfdConverter.FindFfmpeg();
+            var ffmpegPath = SfdConverter.FindFfmpeg(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (ffmpegPath == null)
             {
@@ -155,7 +157,9 @@ public static class VidCommand
             {
                 totalConverted++;
                 if (verbose)
+                {
                     AnsiConsole.MarkupLine("    → [green]OK[/]");
+                }
             }
             else
             {

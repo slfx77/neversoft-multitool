@@ -54,7 +54,10 @@ public static class XbxSceneCommand
             var verbose = parseResult.GetValue(verboseOption);
             var coordinateScale = parseResult.GetValue(coordinateScaleOption);
             if (!MeshExportCliOptions.ValidateFormat(parseResult.GetValue(formatOption), out var format))
+            {
                 return Task.FromResult(1);
+            }
+
             var blenderHelper = parseResult.GetValue(blenderHelperOption);
             if (!float.IsFinite(coordinateScale) || coordinateScale <= 0f)
             {
@@ -77,17 +80,17 @@ public static class XbxSceneCommand
         cancellationToken.ThrowIfCancellationRequested();
 
         var files = CollectFiles(input);
-        if (files == null) return 1;
+        if (files == null)
+        {
+            return 1;
+        }
+
         if (files.Count == 0)
         {
             AnsiConsole.MarkupLine("[yellow]No Xbox scene files found.[/]");
             return 0;
         }
 
-        var allExts = XbxSceneFile.SupportedExtensions
-            .Concat(ThawSceneFile.SupportedExtensions)
-            .Distinct()
-            .ToArray();
         AnsiConsole.MarkupLine($"Found [green]{files.Count}[/] Xbox scene file(s)");
         return MeshExportCliOptions.ExportFiles(
             files,
@@ -106,7 +109,9 @@ public static class XbxSceneCommand
     private static List<string>? CollectFiles(string input)
     {
         if (File.Exists(input))
+        {
             return [input];
+        }
 
         if (Directory.Exists(input))
         {

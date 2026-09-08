@@ -37,10 +37,16 @@ public sealed class ZodiacPedestrianBank
             token.ThrowIfCancellationRequested();
             var count = (int)(U32(arm, loader) & 255);
             if ((U32(arm, loader) & 0xFFFFFF00) != 0xE3A06000 || count == 0)
+            {
                 throw new InvalidDataException("Unverified pedestrian frame relocation loop");
+            }
+
             var load = loader + 16;
             if ((U32(arm, load) & 0xFFFFF000) != 0xE59F0000)
+            {
                 throw new InvalidDataException("Unverified pedestrian table literal");
+            }
+
             var literal = load + 8 + (int)(U32(arm, load) & 4095);
             var table = Offset(arm, U32(arm, literal), count * 4);
             var offsets = Enumerable.Range(0, count).Select(index => Offset(bank, U32(arm, table + index * 4), 8))
@@ -51,7 +57,10 @@ public sealed class ZodiacPedestrianBank
         var starts = tableRows.SelectMany(table => table.Offsets).Distinct().Order().ToArray();
         if (tableRows.Count != 31 || starts.Length != 583 || starts[0] != 0 ||
             tableRows.Sum(table => table.Offsets.Length) != 934)
+        {
             throw new InvalidDataException("Unexpected pedestrian source census");
+        }
+
         frames = starts.Select((start, index) => ParseFrame(bank, index, start,
             index + 1 < starts.Length ? starts[index + 1] : bank.Length)).ToArray();
         var byOffset = frames.ToDictionary(frame => frame.Source.Offset, frame => frame.Index);
@@ -62,7 +71,10 @@ public sealed class ZodiacPedestrianBank
         var literals = Enumerable.Range(0, 31)
             .ToDictionary(index => (int)U32(arm, 0x62258 + index * 4), index => 0x62258 + index * 4);
         if (!literals.Keys.Order().SequenceEqual(Enumerable.Range(0, 31).Select(index => 0x9B8F4 + index * 24)))
+        {
             throw new InvalidDataException("Unexpected pedestrian configuration directory");
+        }
+
         var poolStarts = literals.Keys.SelectMany(offset => new[] { (int)U32(arm, offset), (int)U32(arm, offset + 4) })
             .Distinct().Order().ToArray();
         configs = new Config[31];
@@ -75,7 +87,10 @@ public sealed class ZodiacPedestrianBank
             var end = poolStarts.First(start => start > clipsAt);
             var paletteIndex = (int)U32(arm, offset + 8);
             if ((end - clipsAt) % 12 != 0 || paletteIndex is < 5 or > 9)
+            {
                 throw new InvalidDataException("Unexpected pedestrian clip table or palette");
+            }
+
             var clips = new List<Clip>();
             for (var at = clipsAt; at < end; at += 12)
             {
@@ -87,7 +102,10 @@ public sealed class ZodiacPedestrianBank
                 if (first < 0 || count <= 0 || first + count > frameTable.FrameOffsets.Count || restart < 0 ||
                     restart >= count
                     || step <= 0 || step >= 256 || (flags & ~0x30000000U) != 0)
+                {
                     throw new InvalidDataException("Unbounded pedestrian clip interval");
+                }
+
                 clips.Add(new Clip(clips.Count, new SourceBytes(arm, at, 12), step, first, count, restart, flags));
             }
 
@@ -96,7 +114,10 @@ public sealed class ZodiacPedestrianBank
         }
 
         if (configs.Sum(config => config.Clips.Count) != 236)
+        {
             throw new InvalidDataException("Unexpected pedestrian clip count");
+        }
+
         palette = Enumerable.Range(0, 160).Select(index => ConvertColor(U16(arm, PaletteOffset + index * 2))).ToArray();
         PaletteSource = new SourceBytes(arm, PaletteOffset, 320);
         Configs = ReadOnly(configs);
@@ -129,12 +150,18 @@ public sealed class ZodiacPedestrianBank
         ArgumentNullException.ThrowIfNull(decodedBank);
         token.ThrowIfCancellationRequested();
         if (prc.Length > 16 * 1024 * 1024 || decodedBank.Length != 347456)
+        {
             throw new InvalidDataException("Zodiac pedestrian carrier exceeds its verified size");
+        }
+
         var prcCopy = prc.ToArray();
         var bankCopy = decodedBank.ToArray();
         var (arm, offset, size) = ZodiacNativeData.ReadArmResource(prcCopy, token);
         if (Hash(arm) != ZodiacNativeData.SupportedArmSha256 || Hash(bankCopy) != SupportedBankSha256)
+        {
             throw new NotSupportedException("Unverified Zodiac pedestrian native or bank revision");
+        }
+
         return new ZodiacPedestrianBank(arm, bankCopy, offset, size, token);
     }
 
@@ -145,10 +172,16 @@ public sealed class ZodiacPedestrianBank
         var config = GetConfig(configIndex);
         var table = tables[config.FrameTableIndex];
         if ((uint)frameReferenceIndex >= table.PhysicalFrames.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(frameReferenceIndex));
+        }
+
         if ((drawFlags & ~0x30000000U) != 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(drawFlags),
                 "Only explicit XY flip flags 0x30000000 are supported");
+        }
+
         var frame = frames[table.PhysicalFrames[frameReferenceIndex]];
         var flipX = (drawFlags & 0x10000000) != 0;
         var flipY = (drawFlags & 0x20000000) != 0;
@@ -159,13 +192,25 @@ public sealed class ZodiacPedestrianBank
             var sy = component.Attribute0 & 255;
             var x = (flipX ? frame.WidthTiles * 8 - sx : sx) & 511;
             var y = (flipY ? frame.HeightTiles * 8 - sy : sy) & 255;
-            if (x >= 376) x -= 512;
-            if (y >= 208) y -= 256;
+            if (x >= 376)
+            {
+                x -= 512;
+            }
+
+            if (y >= 208)
+            {
+                y -= 256;
+            }
+
             for (var row = 0; row < component.TileHeight; row++)
-            for (var column = 0; column < component.TileWidth; column++)
-                draws.Add(new TileDraw(component.Index, row, column,
+            {
+                for (var column = 0; column < component.TileWidth; column++)
+                {
+                    draws.Add(new TileDraw(component.Index, row, column,
                     component.TileOffset + (row * component.TileWidth + column) * 32,
                     x + column * (flipX ? -8 : 8), y + row * (flipY ? -8 : 8), flipX, flipY));
+                }
+            }
         }
 
         var left = draws.Min(draw => draw.X);
@@ -173,7 +218,10 @@ public sealed class ZodiacPedestrianBank
         var width = draws.Max(draw => draw.X + 8) - left;
         var height = draws.Max(draw => draw.Y + 8) - top;
         if (width is <= 0 or > 512 || height is <= 0 or > 256)
+        {
             throw new InvalidDataException("Unbounded pedestrian raster");
+        }
+
         var rgba = new byte[checked(width * height * 4)];
         // Source queue entries are components: visit them backwards, retaining
         // forward tile row/column iteration inside each component.
@@ -186,17 +234,23 @@ public sealed class ZodiacPedestrianBank
                 token.ThrowIfCancellationRequested();
                 var draw = draws[drawIndex];
                 for (var py = 0; py < 8; py++)
-                for (var px = 0; px < 8; px++)
+                {
+                    for (var px = 0; px < 8; px++)
                 {
                     var pixel = (flipY ? 7 - py : py) * 8 + (flipX ? 7 - px : px);
                     var index = (bank[draw.SourceOffset + pixel / 2] >> (pixel % 2 * 4)) & 15;
-                    if (index == 0) continue;
-                    var color = palette[config.PaletteIndex * 16 + index];
+                    if (index == 0)
+                        {
+                            continue;
+                        }
+
+                        var color = palette[config.PaletteIndex * 16 + index];
                     var at = ((draw.Y + py - top) * width + draw.X + px - left) * 4;
                     rgba[at] = color.R;
                     rgba[at + 1] = color.G;
                     rgba[at + 2] = color.B;
                     rgba[at + 3] = 255;
+                }
                 }
             }
 
@@ -213,25 +267,48 @@ public sealed class ZodiacPedestrianBank
         ArgumentNullException.ThrowIfNull(updates);
         token.ThrowIfCancellationRequested();
         var config = GetConfig(configIndex);
-        if ((uint)clipIndex >= config.Clips.Count) throw new ArgumentOutOfRangeException(nameof(clipIndex));
+        if ((uint)clipIndex >= config.Clips.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(clipIndex));
+        }
+
         var sampleCount = updates.Count;
-        if (sampleCount is < 1 or > MaximumSamples) throw new ArgumentOutOfRangeException(nameof(updates));
+        if (sampleCount is < 1 or > MaximumSamples)
+        {
+            throw new ArgumentOutOfRangeException(nameof(updates));
+        }
+
         if (stepOverride is < short.MinValue or > short.MaxValue)
+        {
             throw new ArgumentOutOfRangeException(nameof(stepOverride));
+        }
+
         var snapshot = new List<int>(sampleCount);
         foreach (var update in updates)
         {
             token.ThrowIfCancellationRequested();
             if (snapshot.Count >= MaximumSamples)
+            {
                 throw new ArgumentException("Update enumeration exceeds 4096 samples", nameof(updates));
+            }
+
             snapshot.Add(update);
         }
 
-        if (snapshot.Count == 0) throw new ArgumentException("Update enumeration must not be empty", nameof(updates));
+        if (snapshot.Count == 0)
+        {
+            throw new ArgumentException("Update enumeration must not be empty", nameof(updates));
+        }
+
         var requested = snapshot.ToArray();
         for (var i = 0; i < requested.Length; i++)
+        {
             if ((uint)requested[i] > MaximumUpdate || (i > 0 && requested[i] < requested[i - 1]))
+            {
                 throw new ArgumentException("Updates must be nondecreasing and within 0..65536", nameof(updates));
+            }
+        }
+
         var clip = config.Clips[clipIndex];
         var table = tables[config.FrameTableIndex];
         var state = new ClockState(0, (short)(stepOverride ?? clip.Step), false);
@@ -241,7 +318,11 @@ public sealed class ZodiacPedestrianBank
         {
             while (current < requested[i])
             {
-                if ((current & 255) == 0) token.ThrowIfCancellationRequested();
+                if ((current & 255) == 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                }
+
                 state = Advance(state, clip.TickCount, clip.RestartTick);
                 current++;
             }
@@ -260,11 +341,19 @@ public sealed class ZodiacPedestrianBank
 
     internal static ClockState Advance(ClockState state, short count, short restart)
     {
-        if (count == 0) return state;
+        if (count == 0)
+        {
+            return state;
+        }
+
         var cursor = unchecked(state.Cursor + state.Step);
         var tick = cursor >> 8;
         var crossed = tick >= count;
-        if (crossed) cursor = unchecked((tick - count + restart) << 8);
+        if (crossed)
+        {
+            cursor = unchecked((tick - count + restart) << 8);
+        }
+
         return new ClockState(cursor, state.Step, crossed);
     }
 
@@ -279,7 +368,10 @@ public sealed class ZodiacPedestrianBank
         var count = bank[start + 3];
         var tiles = bank[start + 2];
         if (count == 0 || tiles == 0 || end - start != 8 + count * 8 + tiles * 32)
+        {
             throw new InvalidDataException("Invalid pedestrian frame extent");
+        }
+
         var components = new List<Component>();
         var consumed = 0;
         for (var component = 0; component < count; component++)
@@ -300,7 +392,10 @@ public sealed class ZodiacPedestrianBank
             };
             if (width * height != size || (width, height) != dimensions || order != count - component - 1
                 || (a0 & 0x3F00) != 0 || (a1 & 0x3000) != 0)
+            {
                 throw new InvalidDataException("Unsupported pedestrian component attributes or order");
+            }
+
             var tileAt = start + 8 + count * 8 + consumed * 32;
             Range(bank, tileAt, size * 32);
             components.Add(new Component(component, new SourceBytes(bank, at, 8), width, height, size, order, a0, a1,
@@ -308,7 +403,11 @@ public sealed class ZodiacPedestrianBank
             consumed += size;
         }
 
-        if (consumed != tiles) throw new InvalidDataException("Unaccounted pedestrian tile bytes");
+        if (consumed != tiles)
+        {
+            throw new InvalidDataException("Unaccounted pedestrian tile bytes");
+        }
+
         return new Frame(index, new SourceBytes(bank, start, end - start), bank[start], bank[start + 1], tiles, count,
             U32(bank, start + 4), components.AsReadOnly());
     }
@@ -326,7 +425,10 @@ public sealed class ZodiacPedestrianBank
         {
             token.ThrowIfCancellationRequested();
             if (U32(arm, 0xA39D0 + index * 60 + 48) != PaletteOffset)
+            {
                 throw new InvalidDataException("Unverified pedestrian level palette");
+            }
+
             var start = Offset(arm, U32(arm, headers[index] + 40), 36);
             var end = pointers.Where(pointer => pointer > start).DefaultIfEmpty(arm.Length).Min();
             var at = start;
@@ -335,9 +437,16 @@ public sealed class ZodiacPedestrianBank
             {
                 token.ThrowIfCancellationRequested();
                 if (at > end - 36 || records.Count >= 4096)
+                {
                     throw new InvalidDataException("Unbounded pedestrian placement table");
+                }
+
                 var configAt = U32(arm, at + 32);
-                if (configAt == 0) break;
+                if (configAt == 0)
+                {
+                    break;
+                }
+
                 var config = configs.SingleOrDefault(config => config.Source.Offset == configAt)
                              ?? throw new InvalidDataException("Unknown authored pedestrian configuration");
                 records.Add(new Placement(records.Count, new SourceBytes(arm, at, 36), config.Index, arm[at + 1],
@@ -370,7 +479,11 @@ public sealed class ZodiacPedestrianBank
 
     private static int Offset(byte[] data, uint offset, int size)
     {
-        if (offset > int.MaxValue) throw new InvalidDataException("Invalid pedestrian source offset");
+        if (offset > int.MaxValue)
+        {
+            throw new InvalidDataException("Invalid pedestrian source offset");
+        }
+
         Range(data, (int)offset, size);
         return (int)offset;
     }
@@ -378,7 +491,9 @@ public sealed class ZodiacPedestrianBank
     private static void Range(byte[] data, int offset, int size)
     {
         if (offset < 0 || size < 0 || offset > data.Length - size)
+        {
             throw new InvalidDataException("Pedestrian source range exceeds its carrier");
+        }
     }
 
     private static uint U32(byte[] data, int at)

@@ -50,7 +50,9 @@ internal static class ViewProbe
     {
         var hits = new List<ProbeHit>();
         if (direction.LengthSquared() <= 0f)
+        {
             return hits;
+        }
 
         direction = Vector3.Normalize(direction);
 
@@ -67,14 +69,18 @@ internal static class ViewProbe
                 var i2 = indices[t + 2] * 3;
                 if (i0 + 2 >= positions.Length || i1 + 2 >= positions.Length ||
                     i2 + 2 >= positions.Length)
+                {
                     continue;
+                }
 
                 var v0 = new Vector3(positions[i0], positions[i0 + 1], positions[i0 + 2]);
                 var v1 = new Vector3(positions[i1], positions[i1 + 1], positions[i1 + 2]);
                 var v2 = new Vector3(positions[i2], positions[i2 + 1], positions[i2 + 2]);
 
                 if (!TryIntersect(origin, direction, v0, v1, v2, out var distance, out var backFacing))
+                {
                     continue;
+                }
 
                 hits.Add(new ProbeHit(
                     distance,
@@ -113,23 +119,31 @@ internal static class ViewProbe
         var det = Vector3.Dot(edge1, pvec);
 
         if (MathF.Abs(det) < ParallelEpsilon)
+        {
             return false;
+        }
 
         var invDet = 1f / det;
         var tvec = origin - v0;
 
         var u = Vector3.Dot(tvec, pvec) * invDet;
         if (u < 0f || u > 1f)
+        {
             return false;
+        }
 
         var qvec = Vector3.Cross(tvec, edge1);
         var v = Vector3.Dot(direction, qvec) * invDet;
         if (v < 0f || u + v > 1f)
+        {
             return false;
+        }
 
         var t = Vector3.Dot(edge2, qvec) * invDet;
         if (t < MinDistance)
+        {
             return false;
+        }
 
         distance = t;
         isBackFacing = det < 0f;

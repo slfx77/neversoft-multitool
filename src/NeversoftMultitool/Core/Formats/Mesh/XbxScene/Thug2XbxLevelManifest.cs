@@ -58,7 +58,9 @@ internal static class Thug2XbxLevelManifest
     {
         ArgumentNullException.ThrowIfNull(source);
         if (source.FileSystemPath is not { } scenePath)
+        {
             return false;
+        }
 
         try
         {
@@ -91,7 +93,9 @@ internal static class Thug2XbxLevelManifest
     {
         resolved = null;
         if (string.IsNullOrWhiteSpace(scenePath) || !File.Exists(scenePath))
+        {
             return false;
+        }
 
         try
         {
@@ -175,7 +179,9 @@ internal static class Thug2XbxLevelManifest
             var expectedMain = FindUniqueChildFile(
                 location.OwnerDirectory, expectedMainName, cancellationToken);
             if (expectedMain == null || !PathsEqual(expectedMain, fullScenePath))
+            {
                 return false;
+            }
 
             var skyName = levelName + "_Sky";
             var skyDirectory = FindUniqueChildDirectory(
@@ -193,7 +199,9 @@ internal static class Thug2XbxLevelManifest
                 : FindUniqueChildFile(
                     skyDirectory, skyName + TextureSuffix, cancellationToken);
             if (skyScenePath == null || levelTexturePath == null || skyTexturePath == null)
+            {
                 return false;
+            }
 
             var collisionPath = location.IsExtractedPre
                 ? FindExtractedCollision(location, levelName, cancellationToken)
@@ -278,7 +286,10 @@ internal static class Thug2XbxLevelManifest
             }
 
             if (profile != null)
+            {
                 return false;
+            }
+
             profile = candidate;
         }
 
@@ -310,7 +321,9 @@ internal static class Thug2XbxLevelManifest
             ? null
             : FindUniqueChildDirectory(scripts, "game", cancellationToken);
         if (game == null)
+        {
             return false;
+        }
 
         levelsPath = FindUniqueChildFile(game, "Levels.qb", cancellationToken);
         var menu = FindUniqueChildDirectory(game, "menu", cancellationToken);
@@ -351,7 +364,10 @@ internal static class Thug2XbxLevelManifest
         CancellationToken cancellationToken)
     {
         if (!Directory.Exists(directory))
+        {
             yield break;
+        }
+
         foreach (var candidate in Directory.EnumerateDirectories(directory))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -388,7 +404,10 @@ internal static class Thug2XbxLevelManifest
 
         var parent = Path.GetDirectoryName(levelsDirectory);
         if (parent == null)
+        {
             return false;
+        }
+
         if (Path.GetFileName(parent).Equals("data", StringComparison.OrdinalIgnoreCase))
         {
             location = new SceneLocation(
@@ -484,7 +503,10 @@ internal static class Thug2XbxLevelManifest
             }
 
             if (match != null)
+            {
                 return null;
+            }
+
             match = candidate;
         }
 

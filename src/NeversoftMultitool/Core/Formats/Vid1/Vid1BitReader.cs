@@ -25,7 +25,9 @@ internal sealed class Vid1BitReader(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (!ReferenceEquals(_data, snapshot._data))
+        {
             throw new InvalidOperationException("VID1 bit reader snapshot targets a different buffer");
+        }
 
         BitPosition = snapshot.BitPosition;
     }
@@ -34,8 +36,10 @@ internal sealed class Vid1BitReader(byte[] data)
     {
         var totalBits = (long)_data.Length * 8;
         if (bitPosition < 0 || bitPosition > totalBits)
+        {
             throw new EndOfStreamException(
                 $"VID1 bitstream is truncated: need absolute position {bitPosition}/{totalBits}");
+        }
 
         BitPosition = bitPosition;
     }
@@ -103,7 +107,9 @@ internal sealed class Vid1BitReader(byte[] data)
     public void AlignToNextByte()
     {
         if ((BitPosition & 7) != 0)
+        {
             SkipBits(8 - (BitPosition & 7));
+        }
     }
 
     private int EnsureAvailable(int bitCount)
@@ -111,9 +117,11 @@ internal sealed class Vid1BitReader(byte[] data)
         var totalBits = (long)_data.Length * 8;
         var endPosition = (long)BitPosition + bitCount;
         if (bitCount < 0 || BitPosition < 0 || endPosition > totalBits || endPosition > int.MaxValue)
+        {
             throw new EndOfStreamException(
                 $"VID1 bitstream is truncated: need {bitCount} bits at pos {BitPosition}/{totalBits} " +
                 $"(remaining {totalBits - BitPosition})");
+        }
 
         return (int)endPosition;
     }

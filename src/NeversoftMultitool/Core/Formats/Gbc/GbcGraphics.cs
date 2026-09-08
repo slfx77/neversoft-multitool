@@ -25,11 +25,18 @@ public static class GbcGraphics
     public static void DecodeTile(ReadOnlySpan<byte> source, Span<byte> indices)
     {
         if (source.Length != 16 || indices.Length != 64)
+        {
             throw new ArgumentException("A GBC tile requires 16 source bytes and 64 destination pixels");
+        }
+
         for (var y = 0; y < 8; y++)
-        for (var x = 0; x < 8; x++)
-            indices[y * 8 + x] = (byte)(((source[y * 2] >> (7 - x)) & 1)
+        {
+            for (var x = 0; x < 8; x++)
+            {
+                indices[y * 8 + x] = (byte)(((source[y * 2] >> (7 - x)) & 1)
                                         | (((source[y * 2 + 1] >> (7 - x)) & 1) << 1));
+            }
+        }
     }
 
     /// <summary>Renders a packed logical map using both 8 KiB VRAM banks and eight palettes.</summary>
@@ -42,10 +49,16 @@ public static class GbcGraphics
         // pixel bound while allowing that source-authored vertical extent.
         if (widthTiles is < 1 or > 1024 || heightTiles is < 1 or > 2048
                                         || (long)widthTiles * heightTiles > 262144)
+        {
             throw new ArgumentOutOfRangeException(nameof(widthTiles), "GBC map exceeds 16 million pixels");
+        }
+
         var cells = widthTiles * heightTiles;
         if (map.Length != cells || attributes.Length != cells)
+        {
             throw new InvalidDataException("GBC tile and attribute map extents must match their dimensions");
+        }
+
         var result = new Image<Rgba32>(widthTiles * 8, heightTiles * 8);
         for (var cell = 0; cell < cells; cell++)
         {
@@ -85,7 +98,9 @@ public static class GbcGraphics
     private static void ValidateMemory(ReadOnlySpan<byte> vram, ReadOnlySpan<byte> palettes)
     {
         if (vram.Length != 16384 || palettes.Length != 64)
+        {
             throw new InvalidDataException("CGB graphics require two 8 KiB VRAM banks and 64 palette bytes");
+        }
     }
 
     private static void DrawCell(Image<Rgba32> output, ReadOnlySpan<byte> tile, ReadOnlySpan<byte> palette,
@@ -95,10 +110,21 @@ public static class GbcGraphics
         DecodeTile(tile, indices);
         Span<Rgba32> colors = stackalloc Rgba32[4];
         for (var index = 0; index < 4; index++)
+        {
             colors[index] = DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.Slice(index * 2, 2)));
-        if (transparentZero) colors[0] = default;
+        }
+
+        if (transparentZero)
+        {
+            colors[0] = default;
+        }
+
         for (var y = 0; y < 8; y++)
-        for (var x = 0; x < 8; x++)
-            output[left + x, top + y] = colors[indices[(flipY ? 7 - y : y) * 8 + (flipX ? 7 - x : x)]];
+        {
+            for (var x = 0; x < 8; x++)
+            {
+                output[left + x, top + y] = colors[indices[(flipY ? 7 - y : y) * 8 + (flipX ? 7 - x : x)]];
+            }
+        }
     }
 }

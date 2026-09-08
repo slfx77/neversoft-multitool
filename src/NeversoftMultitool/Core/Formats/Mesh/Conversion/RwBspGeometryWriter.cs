@@ -22,7 +22,9 @@ internal static class RwBspGeometryWriter
         bool includeUntexturedMaterials = false)
     {
         if (materialStartIndex < 0 || materialStartIndex > document.Materials.Count)
+        {
             throw new ArgumentOutOfRangeException(nameof(materialStartIndex));
+        }
 
         var prefix = namePrefix ?? string.Empty;
         for (var i = 0;
@@ -45,7 +47,9 @@ internal static class RwBspGeometryWriter
         {
             var localMaterialIndex = group.Key;
             if (localMaterialIndex < 0 || localMaterialIndex >= world.Materials.Length)
+            {
                 continue;
+            }
 
             var rwMaterial = world.Materials[localMaterialIndex];
             if ((!includeUntexturedMaterials && string.IsNullOrEmpty(rwMaterial.TextureName)) ||
@@ -77,7 +81,9 @@ internal static class RwBspGeometryWriter
             var primitive = ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, $"mat_{group.Key:D3}", materialIndex, vertices, indices);
             if (primitive != null && primitiveMetadata != null)
+            {
                 primitive.NativeMetadata.Add(primitiveMetadata);
+            }
         }
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, prefix + "world", mesh);

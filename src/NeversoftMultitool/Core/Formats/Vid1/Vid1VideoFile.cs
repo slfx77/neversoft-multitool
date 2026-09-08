@@ -60,7 +60,9 @@ public sealed class Vid1VideoFile
     public static Vid1VideoFile Parse(string inputPath)
     {
         if (!TryParse(inputPath, out var file, out var error))
+        {
             throw new InvalidOperationException(error);
+        }
 
         return file!;
     }
@@ -73,7 +75,9 @@ public sealed class Vid1VideoFile
         {
             var data = File.ReadAllBytes(inputPath);
             if (!TryParse(data, Path.GetFileName(inputPath), out file, out error))
+            {
                 return false;
+            }
 
             file = new Vid1VideoFile(
                 inputPath,
@@ -102,7 +106,9 @@ public sealed class Vid1VideoFile
         file = null;
 
         if (!TryReadChunk(data, 0, data.Length, out var rootChunk, out error))
+        {
             return false;
+        }
 
         if (rootChunk.Tag != "VID1")
         {
@@ -111,7 +117,9 @@ public sealed class Vid1VideoFile
         }
 
         if (!TryReadChunk(data, rootChunk.EndOffset, data.Length, out var headChunk, out error))
+        {
             return false;
+        }
 
         if (headChunk.Tag != "HEAD")
         {
@@ -121,14 +129,20 @@ public sealed class Vid1VideoFile
 
         if (!TryFindChunk(data, headChunk.Offset + HeadChildOffset, headChunk.EndOffset, "VIDH", out var vidhChunk,
                 out error))
+        {
             return false;
+        }
 
         if (!TryParseVideoHeader(data, vidhChunk, out var width, out var height, out var frameCount,
                 out var frameRateNumerator, out var frameRateDenominator, out error))
+        {
             return false;
+        }
 
         if (!TryParseFrames(data, headChunk.EndOffset, out var frames, out error))
+        {
             return false;
+        }
 
         if (frames.Count == 0)
         {
@@ -176,10 +190,14 @@ public sealed class Vid1VideoFile
         var atviCount = tag16Values.Count(static tag16 => tag16 is 0x4016 or 0x5016 or 0x8026 or 0x8029 or 0x8046);
 
         if (atviCount > longFormCount && atviCount > 0)
+        {
             return Vid1VideoVariant.ThawAtvi;
+        }
 
         if (longFormCount > 0)
+        {
             return Vid1VideoVariant.ThawLongForm;
+        }
 
         return Vid1VideoVariant.Unknown;
     }
@@ -250,23 +268,33 @@ public sealed class Vid1VideoFile
         while (offset + 8 <= data.Length)
         {
             if (TryIsZeroPadding(data, offset, data.Length))
+            {
                 break;
+            }
 
             if (!TryReadChunk(data, offset, data.Length, out var frameChunk, out error))
+            {
                 return false;
+            }
 
             if (frameChunk.Tag != "FRAM")
+            {
                 break;
+            }
 
             var childOffset = frameChunk.Offset + FrameChildOffset;
             while (childOffset + 8 <= frameChunk.EndOffset)
             {
                 if (!TryReadChunk(data, childOffset, frameChunk.EndOffset, out var childChunk, out error))
+                {
                     return false;
+                }
 
                 childOffset = childChunk.EndOffset;
                 if (childChunk.Tag != "VIDD")
+                {
                     continue;
+                }
 
                 if (!TryParseVideoFrame(
                         data,
@@ -276,7 +304,9 @@ public sealed class Vid1VideoFile
                         ref spriteWarpAccuracy,
                         out var frame,
                         out error))
+                {
                     return false;
+                }
 
                 frames.Add(frame);
             }
@@ -343,7 +373,9 @@ public sealed class Vid1VideoFile
             // those bytes causes early EOF/implicit-skip behavior near the tail
             // of some frames (most visibly credits.vid motion text).
             if (payload.Length < ViddFlagSeedOffset)
+            {
                 throw new EndOfStreamException("VIDD payload is too small");
+            }
 
             bitstream = payload.AsSpan(ViddFlagSeedOffset).ToArray();
             var reader = new Vid1BitReader(bitstream);
@@ -370,9 +402,14 @@ public sealed class Vid1VideoFile
                 if (usesCustomQuantMatrices)
                 {
                     if (reader.ReadFlag())
+                    {
                         customIntraMatrix = ParseMatrix(reader);
+                    }
+
                     if (reader.ReadFlag())
+                    {
                         customInterMatrix = ParseMatrix(reader);
+                    }
                 }
 
                 stateFlag3c = reader.ReadFlag();
@@ -384,14 +421,23 @@ public sealed class Vid1VideoFile
             quantizer = reader.ReadBits(5);
 
             if (preambleClass != 0)
+            {
                 forwardCode = reader.ReadBits(3);
-            if (preambleClass == 2)
-                backwardCode = reader.ReadBits(3);
+            }
 
             if (preambleClass == 2)
+            {
+                backwardCode = reader.ReadBits(3);
+            }
+
+            if (preambleClass == 2)
+            {
                 alternateFrameStateWord = reader.ReadBitsUInt32();
+            }
             else
+            {
                 currentFrameStateWord = reader.ReadBitsUInt32();
+            }
 
             if (preambleClass == 3 && spritePointCount.HasValue)
             {
@@ -400,11 +446,15 @@ public sealed class Vid1VideoFile
                 {
                     var dx = reader.ReadBits(14);
                     if (reader.ReadFlag())
+                    {
                         dx = -dx;
+                    }
 
                     var dy = reader.ReadBits(14);
                     if (reader.ReadFlag())
+                    {
                         dy = -dy;
+                    }
 
                     spriteTrajectoryDeltas[i * 2] = dx;
                     spriteTrajectoryDeltas[i * 2 + 1] = dy;
@@ -423,7 +473,9 @@ public sealed class Vid1VideoFile
             var codedDataOffset = ViddFlagSeedOffset + reader.BytesConsumed;
             var codedDataEnd = payload.Length;
             if (codedDataOffset > codedDataEnd)
+            {
                 throw new EndOfStreamException("VIDD coded payload is truncated");
+            }
 
             // CodedPayload is the post-header VLC window. A separate flag
             // reader starts from Bitstream at the same post-header bit offset.
@@ -478,12 +530,17 @@ public sealed class Vid1VideoFile
             var value = reader.ReadBits(8);
             output[zigzag[i]] = (byte)value;
             if (value == 0)
+            {
                 break;
+            }
+
             prev = value;
         }
 
         for (; i < 64; i++)
+        {
             output[zigzag[i]] = (byte)prev;
+        }
 
         return output;
     }
@@ -503,10 +560,14 @@ public sealed class Vid1VideoFile
         while (currentOffset + 8 <= endOffset)
         {
             if (TryIsZeroPadding(data, currentOffset, endOffset))
+            {
                 break;
+            }
 
             if (!TryReadChunk(data, currentOffset, endOffset, out var candidate, out error))
+            {
                 return false;
+            }
 
             if (candidate.Tag == tag)
             {
@@ -571,7 +632,9 @@ public sealed class Vid1VideoFile
         for (var i = start; i < end; i++)
         {
             if (data[i] != 0)
+            {
                 return false;
+            }
         }
 
         return true;

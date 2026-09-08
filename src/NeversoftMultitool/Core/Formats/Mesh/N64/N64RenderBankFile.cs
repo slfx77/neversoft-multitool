@@ -108,14 +108,18 @@ public static class N64RenderBankFile
         var meshes = new List<N64RenderMesh>();
         var root = ReadTable(data, 0, data.Length);
         if (root == null)
+        {
             return meshes;
+        }
 
         for (var nodeIndex = 0; nodeIndex < root.Count; nodeIndex++)
         {
             var (start, end) = root[nodeIndex];
             var mesh = TryParseNode(data, start, end, nodeIndex);
             if (mesh != null)
+            {
                 meshes.Add(mesh);
+            }
         }
 
         return meshes;
@@ -125,12 +129,16 @@ public static class N64RenderBankFile
     {
         var node = ReadTable(data, start, end);
         if (node is not { Count: 3 })
+        {
             return null;
+        }
 
         var bounds = ReadFloats(data, node[0].Start, node[0].End);
         var vertices = TryReadPool(data, node[2].Start, node[2].End, bounds);
         if (vertices == null)
+        {
             return null;
+        }
 
         var triangles = ReadGeometry(data, node[1].Start, node[1].End, vertices, out var lit);
         return new N64RenderMesh(vertices, triangles, bounds, lit, nodeIndex);
@@ -146,21 +154,29 @@ public static class N64RenderBankFile
     private static List<N64Vertex>? TryReadPool(byte[] data, int start, int end, float[] bounds)
     {
         if (end - start < 8)
+        {
             return null;
+        }
 
         if (BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(start + 4)) != 0)
+        {
             return null;
+        }
 
         var count = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(start));
         if (count == 0 || count > (end - start - 8) / VertexStride)
+        {
             return null;
+        }
 
         var body = data.AsSpan(start + 8, (int)count * VertexStride);
         var plain = DecodeVertices(body, (int)count, false);
         var transposed = DecodeVertices(body, (int)count, true);
 
         if (bounds.Length < 6)
+        {
             return transposed;
+        }
 
         return BoundsError(transposed, bounds) <= BoundsError(plain, bounds) ? transposed : plain;
     }
@@ -173,7 +189,9 @@ public static class N64RenderBankFile
     private static double BoundsError(List<N64Vertex> vertices, float[] bounds)
     {
         if (vertices.Count == 0)
+        {
             return double.MaxValue;
+        }
 
         int minX = int.MaxValue, minY = int.MaxValue, minZ = int.MaxValue;
         int maxX = int.MinValue, maxY = int.MinValue, maxZ = int.MinValue;
@@ -206,7 +224,9 @@ public static class N64RenderBankFile
             {
                 // 16 planes of `count` bytes: element i's byte k is at plane k, index i.
                 for (var k = 0; k < VertexStride; k++)
+                {
                     record[k] = body[k * count + i];
+                }
             }
             else
             {
@@ -238,7 +258,9 @@ public static class N64RenderBankFile
         var triangles = new List<N64Triangle>();
         var groups = ReadTable(data, start, end);
         if (groups == null)
+        {
             return triangles;
+        }
 
         var cache = new int[VertexCacheSize];
         Array.Fill(cache, -1);
@@ -254,18 +276,24 @@ public static class N64RenderBankFile
         {
             var group = ReadTable(data, groupStart, groupEnd);
             if (group is not { Count: 3 } || group[0].End - group[0].Start != DescriptorSize)
+            {
                 continue;
+            }
 
             var kind = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(group[0].Start + 6));
             if ((kind & (KindNonDisplayList | KindSkip)) != 0)
+            {
                 continue;
+            }
 
             // The lighting bit is per GROUP, but no node in the corpus mixes it
             // (0 of 41,905 across the four ROMs, including 7,000+ nodes with
             // more than one group), so one verdict per node is faithful and
             // keeps the pool decode - which is per node - coherent.
             if ((kind & LightingDisabledBit) == 0)
+            {
                 lit = true;
+            }
 
             // Descriptor word 0 is a GLOBAL texture-dictionary slot index and
             // kind bit 0 is its enable flag. Both are decomp-verified:
@@ -307,12 +335,17 @@ public static class N64RenderBankFile
         {
             var op = tokens[p];
             if (op == 0x00) // G_ENDDL
+            {
                 break;
+            }
 
             if ((op & 0x80) != 0) // triangle
             {
                 if (p + 1 >= tokens.Length)
+                {
                     break;
+                }
+
                 var word = (op << 8) | tokens[p + 1];
                 // Corner slots are packed low-to-high, but the resulting
                 // triangle faces AWAY from the PS1 sibling's: pairing every
@@ -343,11 +376,17 @@ public static class N64RenderBankFile
             else if ((op & 0xE0) == 0x20) // G_VTX
             {
                 if (p + 1 >= tokens.Length)
+                {
                     break;
+                }
+
                 var word = (op << 8) | tokens[p + 1];
                 var n = word & 31;
                 if (n == 0)
+                {
                     n = 32;
+                }
+
                 var v0 = (word >> 5) & 31;
                 for (var k = 0; k < n; k++)
                 {
@@ -373,14 +412,20 @@ public static class N64RenderBankFile
             else if ((op & 0xE0) == 0x40) // G_MTX
             {
                 if (p + 1 >= tokens.Length)
+                {
                     break;
+                }
+
                 matrixIndex = tokens[p + 1];
                 p += 2;
             }
             else if ((op & 0xE0) == 0x60) // G_MODIFYVTX(ST): rewrite a slot's UV
             {
                 if (p + 4 >= tokens.Length)
+                {
                     break;
+                }
+
                 var slot = op & 31;
                 cacheS[slot] = BinaryPrimitives.ReadInt16BigEndian(tokens[(p + 1)..]);
                 cacheT[slot] = BinaryPrimitives.ReadInt16BigEndian(tokens[(p + 3)..]);
@@ -398,14 +443,20 @@ public static class N64RenderBankFile
     {
         var flags = new List<uint>();
         if (end - start < 4)
+        {
             return flags;
+        }
 
         var count = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(start));
         if (count > (end - start - 4) / 4)
+        {
             return flags;
+        }
 
         for (var i = 0; i < count; i++)
+        {
             flags.Add(BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(start + 4 + i * 4)));
+        }
 
         return flags;
     }
@@ -415,7 +466,10 @@ public static class N64RenderBankFile
         var count = (end - start) / 4;
         var values = new float[count];
         for (var i = 0; i < count; i++)
+        {
             values[i] = BinaryPrimitives.ReadSingleBigEndian(data.AsSpan(start + i * 4));
+        }
+
         return values;
     }
 
@@ -428,40 +482,58 @@ public static class N64RenderBankFile
     private static List<(int Start, int End)>? ReadTable(byte[] data, int offset, int limit)
     {
         if (offset < 0 || limit < 0 || limit > data.Length || offset > limit || limit - offset < 8)
+        {
             return null;
+        }
 
         var count = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset));
         if (count == 0 || count > 65535)
+        {
             return null;
+        }
 
         var headerSize = 4 + 4 * ((int)count + 1);
         if (headerSize > limit - offset)
+        {
             return null;
+        }
 
         var offsets = new int[count + 1];
         for (var i = 0; i <= count; i++)
         {
             var relativeOffset = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset + 4 + i * 4));
             if (relativeOffset > int.MaxValue)
+            {
                 return null;
+            }
+
             offsets[i] = (int)relativeOffset;
         }
 
         if (offsets[0] != headerSize && offsets[0] != headerSize + 4)
+        {
             return null;
+        }
 
         for (var i = 0; i < count; i++)
         {
             if (offsets[i + 1] < offsets[i])
+            {
                 return null;
+            }
         }
 
         if (offsets[count] > limit - offset)
+        {
             return null;
+        }
 
         var children = new List<(int, int)>((int)count);
         for (var i = 0; i < count; i++)
+        {
             children.Add((offset + offsets[i], offset + offsets[i + 1]));
+        }
+
         return children;
     }
 

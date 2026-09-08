@@ -29,12 +29,16 @@ internal static class ArchiveRwDffCopyDeduplicator
                          .GroupBy(index => candidates[index].Fingerprint!.Value))
             {
                 if (!fingerprintGroup.Any(index => candidates[index].NestingDepth == 0))
+                {
                     continue;
+                }
 
                 foreach (var index in fingerprintGroup)
                 {
                     if (candidates[index].NestingDepth > 0)
+                    {
                         keep[index] = false;
+                    }
                 }
             }
         }

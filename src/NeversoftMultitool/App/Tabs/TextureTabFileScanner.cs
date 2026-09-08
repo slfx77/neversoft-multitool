@@ -51,7 +51,9 @@ internal static class TextureTabFileScanner
                 }
 
                 if (progress != null)
+                {
                     progress.Report(Interlocked.Increment(ref processed));
+                }
             });
 
         return new ScanResult(
@@ -84,7 +86,9 @@ internal static class TextureTabFileScanner
 
         var backend = ArchiveAssetBackend.TryOpen(archivePath);
         if (backend == null)
+        {
             return new ScanResult([], []);
+        }
 
         // Breadth-first over nested archives: THPS3 level .tex dictionaries live
         // inside .pre entries of SKATE3.WAD; THAW zone textures inside pak
@@ -117,7 +121,10 @@ internal static class TextureTabFileScanner
 
                     if (InfospaceImageBank.IsCandidateFileName(archiveEntry.Name) &&
                         !InfospaceImageBank.Parse(source.ReadBytes()).Success)
+                    {
                         continue; // Other J2ME binary resources are not image candidates.
+                    }
+
                     if (StandardImageFile.IsCandidateFileName(archiveEntry.Name))
                     {
                         var image = StandardImageFile.Parse(source.ReadBytes());
@@ -204,7 +211,9 @@ internal static class TextureTabFileScanner
 
                 var nested = current.TryOpenNested(archiveEntry);
                 if (nested != null)
+                {
                     pending.Enqueue(nested);
+                }
             }
         }
 
@@ -217,7 +226,11 @@ internal static class TextureTabFileScanner
 
     private static string MakeRelativePath(string file, string rootDir)
     {
-        if (string.IsNullOrEmpty(rootDir)) return Path.GetFileName(file);
+        if (string.IsNullOrEmpty(rootDir))
+        {
+            return Path.GetFileName(file);
+        }
+
         try
         {
             return Path.GetRelativePath(rootDir, file);

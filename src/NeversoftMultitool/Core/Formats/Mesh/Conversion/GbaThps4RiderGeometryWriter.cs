@@ -91,7 +91,9 @@ internal static class GbaThps4RiderGeometryWriter
             var indices = new List<int>();
             var sources = morphTargets == null ? null : new List<int>();
             foreach (var face in group)
+            {
                 AppendFace(vertices, indices, sources, pose, normals, bases, face);
+            }
 
             ModelDocumentGeometryAdapter.AddPrimitive(
                 mesh, $"m{group.Key:D2}", materialIndex, vertices, indices,
@@ -113,7 +115,9 @@ internal static class GbaThps4RiderGeometryWriter
                 complex.DirectoryOffset + model.Index * GbaThps4RiderModel.DirectoryRecordSize,
                 GbaThps4RiderModel.DirectoryRecordSize);
             if (record.SequenceEqual(native.Record))
+            {
                 return model;
+            }
         }
 
         throw new InvalidDataException("The record does not belong to the companion ROM's model directory");
@@ -156,7 +160,9 @@ internal static class GbaThps4RiderGeometryWriter
             var rigid = GbaThps4RiderModel.ReadRigidPose(model, part, frame);
             var (dx, dy, dz) = rigid == null ? (0, 0, 0) : (rigid.Value.X, rigid.Value.Y, rigid.Value.Z);
             foreach (var v in vertices)
+            {
                 pose.Add(ToGlb(v[0] + dx, v[1] + dy, v[2] + dz));
+            }
         }
 
         return [.. pose];
@@ -200,7 +206,9 @@ internal static class GbaThps4RiderGeometryWriter
         var s1 = bases[face.Part] + face.V1;
         var s2 = bases[face.Part] + face.V2;
         if (s0 >= pose.Length || s1 >= pose.Length || s2 >= pose.Length)
+        {
             return;
+        }
 
         var a = pose[s0];
         var b = pose[s1];
@@ -214,7 +222,9 @@ internal static class GbaThps4RiderGeometryWriter
             new ModelVertex(b, normals?[s1] ?? faceNormal, Vector4.One, ToTexCoord(face.T1)),
             new ModelVertex(c, normals?[s2] ?? faceNormal, Vector4.One, ToTexCoord(face.T2)));
         if (sources == null || vertices.Count == before)
+        {
             return; // a degenerate triangle the adapter dropped
+        }
 
         sources.Add(s0);
         sources.Add(s1);
@@ -233,10 +243,16 @@ internal static class GbaThps4RiderGeometryWriter
             var s1 = bases[face.Part] + face.V1;
             var s2 = bases[face.Part] + face.V2;
             if (s0 >= pose.Length || s1 >= pose.Length || s2 >= pose.Length)
+            {
                 continue;
+            }
+
             var normal = Vector3.Cross(pose[s1] - pose[s0], pose[s2] - pose[s0]);
             if (normal.LengthSquared() < 1e-12f)
+            {
                 continue;
+            }
+
             normal = Vector3.Normalize(normal);
             normals[s0] += normal;
             normals[s1] += normal;
@@ -244,7 +260,10 @@ internal static class GbaThps4RiderGeometryWriter
         }
 
         for (var i = 0; i < normals.Length; i++)
+        {
             normals[i] = normals[i].LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(normals[i]);
+        }
+
         return normals;
     }
 }

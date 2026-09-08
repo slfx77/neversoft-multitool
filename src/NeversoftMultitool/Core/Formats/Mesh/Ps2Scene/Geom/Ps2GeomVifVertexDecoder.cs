@@ -16,7 +16,9 @@ internal static class Ps2GeomVifVertexDecoder
         var pEnd = dmaOffset + 16 + (qwc << 4);
 
         if (pEnd > data.Length)
+        {
             return [];
+        }
 
         return ExtractVerticesFromVif(data, pStart, pEnd, center);
     }
@@ -34,10 +36,15 @@ internal static class Ps2GeomVifVertexDecoder
         foreach (var (batch, batchStart, batchEnd) in batches)
         {
             if (batch.PositionCount == 0)
+            {
                 continue;
+            }
+
             var verts = BuildVertices(data, batch, center, false);
             if (verts.Length > 0)
+            {
                 decoded.Add(new Ps2GeomBatch(verts, batchStart, batchEnd));
+            }
         }
 
         return decoded;
@@ -98,7 +105,9 @@ internal static class Ps2GeomVifVertexDecoder
         }
 
         if (!mscalSeen || positionDataOffset < 0 || positionDataOffset + 64 > data.Length)
+        {
             return null;
+        }
 
         // Read all four V4_32 quadwords: anchor, size, pvl, axis.
         var anchorX = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(positionDataOffset));
@@ -183,20 +192,26 @@ internal static class Ps2GeomVifVertexDecoder
     {
         var batches = ParseBatches(data, pStart, pEnd);
         if (batches.Count == 0)
+        {
             return [];
+        }
 
         var allVertices = new List<Ps2Vertex>();
         var firstBatchEmitted = false;
         foreach (var (batch, _, _) in batches)
         {
             if (batch.PositionCount == 0)
+            {
                 continue;
+            }
 
             // Force strip restart on the first vertex of every batch after the first so
             // we never form a phantom triangle that bridges two MSCAL batches.
             var verts = BuildVertices(data, batch, center, firstBatchEmitted);
             if (verts.Length == 0)
+            {
                 continue;
+            }
 
             allVertices.AddRange(verts);
             firstBatchEmitted = true;
@@ -214,7 +229,9 @@ internal static class Ps2GeomVifVertexDecoder
         byte[] data, int pStart, int pEnd)
     {
         if (pStart < 0 || pEnd < pStart || pEnd > data.Length)
+        {
             return [];
+        }
 
         var batches = new List<(VifBatch, int, int)>();
         var currentBatch = new VifBatch();
@@ -232,12 +249,16 @@ internal static class Ps2GeomVifVertexDecoder
         while (pCode < pEnd)
         {
             if (pEnd - pCode < 4)
+            {
                 return [];
+            }
 
             var cmd = data[pCode + 3];
             var nextCode = VifNextCode(data, pCode, pEnd);
             if (nextCode <= pCode || nextCode > pEnd || nextCode > data.Length)
+            {
                 return [];
+            }
 
             if ((cmd & 0x7F) == 0x05)
             {
@@ -250,7 +271,9 @@ internal static class Ps2GeomVifVertexDecoder
             {
                 var batchEnd = nextCode;
                 if (currentBatch.PositionOffset >= 0)
+                {
                     batches.Add((currentBatch, currentBatchStart, batchEnd));
+                }
 
                 currentBatch = new VifBatch();
                 stmodActive = false;
@@ -336,7 +359,9 @@ internal static class Ps2GeomVifVertexDecoder
         }
 
         if (currentBatch.PositionOffset >= 0)
+        {
             batches.Add((currentBatch, currentBatchStart, pEnd));
+        }
 
         return batches;
     }
@@ -349,7 +374,9 @@ internal static class Ps2GeomVifVertexDecoder
     private static Ps2Vertex[] BuildVertices(byte[] data, VifBatch batch, Vector3 center, bool forceFirstRestart)
     {
         if (batch.PositionCount == 0)
+        {
             return [];
+        }
 
         // World z_bh fits in ±20,000 units; ±200k gives 10x headroom for outlier
         // billboards while still rejecting wrong-attribute decodes (UV sint16 / 16
@@ -362,7 +389,10 @@ internal static class Ps2GeomVifVertexDecoder
         {
             var preview = ReadPosition(data, batch, i, center);
             if (!preview.HasValue)
+            {
                 return [];
+            }
+
             var (px0, py0, pz0, _) = preview.Value;
             if (!float.IsFinite(px0) || !float.IsFinite(py0) || !float.IsFinite(pz0) ||
                 Math.Abs(px0) > SanityLimit || Math.Abs(py0) > SanityLimit || Math.Abs(pz0) > SanityLimit)
@@ -376,7 +406,9 @@ internal static class Ps2GeomVifVertexDecoder
         {
             var position = ReadPosition(data, batch, i, center);
             if (!position.HasValue)
+            {
                 break;
+            }
 
             var (px, py, pz, isStripRestart) = position.Value;
             var (u, v, hasUv) = ReadUv(data, batch, i);
@@ -384,7 +416,9 @@ internal static class Ps2GeomVifVertexDecoder
             var (normal, hasNormal) = ReadNormal(data, batch, i);
 
             if (i == 0 && forceFirstRestart)
+            {
                 isStripRestart = true;
+            }
 
             verts.Add(new Ps2Vertex(
                 new Vector3(px, py, pz), normal,
@@ -398,7 +432,9 @@ internal static class Ps2GeomVifVertexDecoder
     internal static int VifNextCode(byte[] data, int offset, int end)
     {
         if (offset >= end || offset + 4 > data.Length)
+        {
             return end;
+        }
 
         var cmd = data[offset + 3];
         if ((cmd & 0x60) != 0x60)
@@ -427,13 +463,17 @@ internal static class Ps2GeomVifVertexDecoder
     internal static Ps2GeomGsContext ExtractGsContextFromDma(byte[] data, int dmaOffset)
     {
         if (dmaOffset + 16 > data.Length)
+        {
             return new Ps2GeomGsContext();
+        }
 
         var qwc = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(dmaOffset));
         var pStart = dmaOffset + 16;
         var pEnd = dmaOffset + 16 + (qwc << 4);
         if (pEnd > data.Length)
+        {
             return new Ps2GeomGsContext();
+        }
 
         return ExtractGsContextFromVif(data, pStart, pEnd);
     }
@@ -452,7 +492,9 @@ internal static class Ps2GeomVifVertexDecoder
             {
                 var nextP = pCode + 4 + 16;
                 if (nextP + 4 > data.Length)
+                {
                     break;
+                }
 
                 var nextCmd = data[nextP + 3];
                 var nextNum = data[nextP + 2];
@@ -467,7 +509,9 @@ internal static class Ps2GeomVifVertexDecoder
                 {
                     var off = regDataStart + i * 12;
                     if (off + 12 > data.Length)
+                    {
                         break;
+                    }
 
                     var lo32 = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(off));
                     var hi32 = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(off + 4));
@@ -507,7 +551,9 @@ internal static class Ps2GeomVifVertexDecoder
         {
             var off = batch.PositionOffset + index * 8;
             if (off + 8 > data.Length)
+            {
                 return null;
+            }
 
             var sx = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(off));
             var sy = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(off + 2));
@@ -519,7 +565,9 @@ internal static class Ps2GeomVifVertexDecoder
 
         var off32 = batch.PositionOffset + index * 16;
         if (off32 + 16 > data.Length)
+        {
             return null;
+        }
 
         var x = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(off32));
         var y = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(off32 + 4));
@@ -532,14 +580,18 @@ internal static class Ps2GeomVifVertexDecoder
     private static (float U, float V, bool HasUv) ReadUv(byte[] data, VifBatch batch, int index)
     {
         if (batch.UvOffset < 0 || index >= batch.UvCount)
+        {
             return (0, 0, false);
+        }
 
         if (batch.UvIs16Bit)
         {
             var componentCount = Math.Max(batch.UvComponentCount, 2);
             var off = batch.UvOffset + index * componentCount * 2;
             if (off + 4 > data.Length)
+            {
                 return (0, 0, false);
+            }
 
             return (
                 BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(off)) * UvScale,
@@ -548,12 +600,16 @@ internal static class Ps2GeomVifVertexDecoder
         }
 
         if (!batch.UvIs32Bit)
+        {
             return (0, 0, false);
+        }
 
         var componentCount32 = Math.Max(batch.UvComponentCount, 2);
         var off32 = batch.UvOffset + index * componentCount32 * 4;
         if (off32 + 8 > data.Length)
+        {
             return (0, 0, false);
+        }
 
         return (
             BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(off32)) * UvScale,
@@ -564,20 +620,26 @@ internal static class Ps2GeomVifVertexDecoder
     private static (byte R, byte G, byte B, byte A, bool HasColor) ReadColor(byte[] data, VifBatch batch, int index)
     {
         if (batch.ColorOffset < 0 || index >= batch.ColorCount)
+        {
             return (128, 128, 128, 128, false);
+        }
 
         if (batch.ColorIs3Byte)
         {
             var off = batch.ColorOffset + index * 3;
             if (off + 3 > data.Length)
+            {
                 return (128, 128, 128, 128, false);
+            }
 
             return (data[off], data[off + 1], data[off + 2], 128, true);
         }
 
         var off32 = batch.ColorOffset + index * 4;
         if (off32 + 4 > data.Length)
+        {
             return (128, 128, 128, 128, false);
+        }
 
         return (data[off32], data[off32 + 1], data[off32 + 2], data[off32 + 3], true);
     }
@@ -585,11 +647,15 @@ internal static class Ps2GeomVifVertexDecoder
     private static (Vector3 Normal, bool HasNormal) ReadNormal(byte[] data, VifBatch batch, int index)
     {
         if (batch.NormalOffset < 0 || index >= batch.NormalCount)
+        {
             return (Vector3.UnitY, false);
+        }
 
         var off = batch.NormalOffset + index * 6;
         if (off + 6 > data.Length)
+        {
             return (Vector3.UnitY, false);
+        }
 
         var nx = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(off));
         var ny = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(off + 2));
@@ -597,9 +663,13 @@ internal static class Ps2GeomVifVertexDecoder
         var normal = new Vector3(nx / 32767f, ny / 32767f, nz / 32767f);
         var length = normal.Length();
         if (length > 0.001f)
+        {
             normal /= length;
+        }
         else
+        {
             normal = Vector3.UnitY;
+        }
 
         return (normal, true);
     }

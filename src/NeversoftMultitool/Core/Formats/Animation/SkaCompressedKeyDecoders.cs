@@ -35,8 +35,10 @@ internal static class SkaCompressedKeyDecoders
                     off += 1;
 
                     if (table == null)
+                    {
                         throw new InvalidDataException(
                             $"SKA compressed Q lookup index {index} requires a Q48 compression table.");
+                    }
 
                     qx = table.Q48[index].X / 16384f;
                     qy = table.Q48[index].Y / 16384f;
@@ -151,8 +153,10 @@ internal static class SkaCompressedKeyDecoders
                 off += 1;
 
                 if (table == null)
+                {
                     throw new InvalidDataException(
                         $"SKA compressed T lookup index {index} requires a T48 compression table.");
+                }
 
                 tx = table.T48[index].X / 32f;
                 ty = table.T48[index].Y / 32f;

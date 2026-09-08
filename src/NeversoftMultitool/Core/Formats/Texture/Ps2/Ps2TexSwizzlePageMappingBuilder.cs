@@ -84,7 +84,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
 
         var identity = new int[width * height];
         for (var i = 0; i < identity.Length; i++)
+        {
             identity[i] = i;
+        }
 
         var output = new int[width * height];
 
@@ -102,7 +104,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     {
                         var srcIdx = srcStart + c;
                         if (srcIdx < identity.Length)
+                        {
                             inputPage[k * psmt8PageW + c] = identity[srcIdx];
+                        }
                     }
                 }
 
@@ -117,7 +121,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     {
                         var dstIdx = dstStart + c;
                         if (dstIdx < output.Length)
+                        {
                             output[dstIdx] = outputPage[k * psmct32PageW * 4 + c];
+                        }
                     }
                 }
             }
@@ -165,7 +171,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
         var totalNibbles = width * height;
         var identity = new int[totalNibbles];
         for (var i = 0; i < identity.Length; i++)
+        {
             identity[i] = i;
+        }
 
         var output = new int[totalNibbles];
 
@@ -183,7 +191,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     {
                         var srcIdx = srcStart + c;
                         if (srcIdx < identity.Length)
+                        {
                             inputPage[k * psmt4PageW + c] = identity[srcIdx];
+                        }
                     }
                 }
 
@@ -198,7 +208,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     {
                         var dstIdx = dstStart + c;
                         if (dstIdx < output.Length)
+                        {
                             output[dstIdx] = outputPage[k * psmct32PageWNibbles + c];
+                        }
                     }
                 }
             }
@@ -267,7 +279,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     for (var c = 0; c < psmt8BlockW; c++)
                     {
                         if (srcOff + c < inputPage.Length)
+                        {
                             inputBlock[k * psmt8BlockW + c] = inputPage[srcOff + c];
+                        }
                     }
                 }
 
@@ -282,7 +296,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     {
                         var outOff = (outBaseRow + k) * outputPageLineSize + outBaseCol + c;
                         if (outOff < outputPage.Length)
+                        {
                             outputPage[outOff] = outputBlock[k * psmct32BlockW * 4 + c];
+                        }
                     }
                 }
             }
@@ -314,7 +330,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
             for (var i = 0; i < 16; i++)
             {
                 for (var j = 0; j < 4; j++)
+                {
                     output[index1++] = input[inputBase + lut[index0++]];
+                }
             }
         }
 
@@ -370,7 +388,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     for (var c = 0; c < psmt4BlockW; c++)
                     {
                         if (srcOff + c < inputPage.Length)
+                        {
                             inputBlock[k * psmt4BlockW + c] = inputPage[srcOff + c];
+                        }
                     }
                 }
 
@@ -385,7 +405,9 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     {
                         var outOff = (outBaseRow + k) * outputPageLineNibbles + outBaseCol + c;
                         if (outOff < outputPage.Length)
+                        {
                             outputPage[outOff] = outputBlock[k * outputBlockRowNibbles + c];
+                        }
                     }
                 }
             }

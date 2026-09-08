@@ -13,7 +13,11 @@ public static class BinaryReaderExtensions
         while (true)
         {
             var b = reader.ReadByte();
-            if (b == 0) break;
+            if (b == 0)
+            {
+                break;
+            }
+
             bytes.Add(b);
         }
 

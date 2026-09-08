@@ -106,7 +106,10 @@ public sealed class TricksFile
     /// </summary>
     public static TricksFile? Parse(ReadOnlySpan<byte> data)
     {
-        if (data.Length < 16) return null;
+        if (data.Length < 16)
+        {
+            return null;
+        }
 
         TricksFile? best = null;
         var bestScore = (Plausible: -1, Terminated: -1);
@@ -115,18 +118,29 @@ public sealed class TricksFile
             // The halfword reading finds no anchors in a byte-opcoded file and
             // vice versa, so a wrong dialect scores zero rather than competing.
             var anchors = FindNameAnchors(data, dialect);
-            if (anchors.Count == 0) continue;
+            if (anchors.Count == 0)
+            {
+                continue;
+            }
 
             foreach (var bigEndian in new[] { false, true })
             {
                 var tricks = new List<TrickEntry>(anchors.Count);
                 foreach (var (offset, name) in anchors)
+                {
                     tricks.Add(ReadTrick(data, offset, name, dialect, bigEndian));
+                }
 
-                if (!IsCredible(tricks)) continue;
+                if (!IsCredible(tricks))
+                {
+                    continue;
+                }
 
                 var score = Score(tricks);
-                if (score.CompareTo(bestScore) <= 0) continue;
+                if (score.CompareTo(bestScore) <= 0)
+                {
+                    continue;
+                }
 
                 bestScore = score;
                 best = new TricksFile
@@ -168,17 +182,28 @@ public sealed class TricksFile
     /// </summary>
     private static bool IsCredible(List<TrickEntry> tricks)
     {
-        if (tricks.Count < MinimumTricks) return false;
+        if (tricks.Count < MinimumTricks)
+        {
+            return false;
+        }
 
         var names = new HashSet<string>(StringComparer.Ordinal);
         var carryingSlots = 0;
         foreach (var trick in tricks)
         {
-            if (!trick.Terminated) return false;
+            if (!trick.Terminated)
+            {
+                return false;
+            }
+
             names.Add(trick.Name);
             foreach (var slot in trick.AnimationIds)
             {
-                if (slot is < 0 or >= PlausibleSlotBound) continue;
+                if (slot is < 0 or >= PlausibleSlotBound)
+                {
+                    continue;
+                }
+
                 carryingSlots++;
                 break;
             }
@@ -196,10 +221,17 @@ public sealed class TricksFile
         var terminated = 0;
         foreach (var trick in tricks)
         {
-            if (trick.Terminated) terminated++;
+            if (trick.Terminated)
+            {
+                terminated++;
+            }
+
             foreach (var slot in trick.AnimationIds)
             {
-                if (slot is >= 0 and < PlausibleSlotBound) plausible++;
+                if (slot is >= 0 and < PlausibleSlotBound)
+                {
+                    plausible++;
+                }
             }
         }
 
@@ -235,12 +267,20 @@ public sealed class TricksFile
             if (opcode == AnimationOpcode)
             {
                 var operandAt = offset + OpcodeWidth(dialect);
-                if (operandAt + 2 > data.Length) break;
+                if (operandAt + 2 > data.Length)
+                {
+                    break;
+                }
+
                 ids.Add(ReadOperand(data, operandAt, bigEndian));
             }
 
             var next = Skip(data, offset, dialect, bigEndian);
-            if (next <= offset || next > data.Length) break;
+            if (next <= offset || next > data.Length)
+            {
+                break;
+            }
+
             offset = next;
         }
 
@@ -267,16 +307,23 @@ public sealed class TricksFile
         var anchors = new List<(int, string)>();
         for (var offset = 0; offset + width + MinNameLength < data.Length; offset += width)
         {
-            if (ReadOpcode(data, offset, dialect) != NameOpcode) continue;
+            if (ReadOpcode(data, offset, dialect) != NameOpcode)
+            {
+                continue;
+            }
 
             var start = offset + width;
             var end = start;
             while (end < data.Length && data[end] is >= 0x20 and <= 0x7E
                                      && end - start <= MaxNameLength)
+            {
                 end++;
+            }
 
             if (end - start < MinNameLength || end >= data.Length || data[end] != 0)
+            {
                 continue;
+            }
 
             anchors.Add((offset, Encoding.ASCII.GetString(data[start..end])));
         }
@@ -291,7 +338,11 @@ public sealed class TricksFile
 
     private static int ReadOpcode(ReadOnlySpan<byte> data, int offset, TricksDialect dialect)
     {
-        if (dialect == TricksDialect.ByteOpcode) return data[offset];
+        if (dialect == TricksDialect.ByteOpcode)
+        {
+            return data[offset];
+        }
+
         return offset + 2 <= data.Length
             ? BinaryPrimitives.ReadUInt16LittleEndian(data[offset..])
             : -1;
@@ -314,7 +365,11 @@ public sealed class TricksFile
         ReadOnlySpan<byte> data, int offset, TricksDialect dialect, bool bigEndian)
     {
         var opcode = ReadOpcode(data, offset, dialect);
-        if (opcode < 0) return -1;
+        if (opcode < 0)
+        {
+            return -1;
+        }
+
         var width = OpcodeWidth(dialect);
 
         var kind = dialect == TricksDialect.ByteOpcode
@@ -331,10 +386,18 @@ public sealed class TricksFile
             case OpcodeKind.CountedOperands:
             {
                 var countAt = offset + width;
-                if (countAt + 2 > data.Length) return -1;
-                var count = ReadOperand(data, countAt, bigEndian);
-                if (count < 0) return -1;
-                return countAt + 2 + count * 2;
+                if (countAt + 2 > data.Length)
+                    {
+                        return -1;
+                    }
+
+                    var count = ReadOperand(data, countAt, bigEndian);
+                if (count < 0)
+                    {
+                        return -1;
+                    }
+
+                    return countAt + 2 + count * 2;
             }
             default:
                 return offset + (int)kind;
@@ -354,16 +417,28 @@ public sealed class TricksFile
     /// </summary>
     private static int SkipString(ReadOnlySpan<byte> data, int start, int alignment)
     {
-        if (start >= data.Length) return -1;
+        if (start >= data.Length)
+        {
+            return -1;
+        }
+
         var terminator = data[start..].IndexOf((byte)0);
-        if (terminator < 0) return -1;
+        if (terminator < 0)
+        {
+            return -1;
+        }
+
         var end = start + terminator + 1;
         return alignment > 1 ? (end + alignment - 1) / alignment * alignment : end;
     }
 
     private static OpcodeKind RetailKind(int opcode)
     {
-        if (opcode < 0 || opcode >= RetailKinds.Length) return OpcodeKind.Size1;
+        if (opcode < 0 || opcode >= RetailKinds.Length)
+        {
+            return OpcodeKind.Size1;
+        }
+
         return RetailKinds[opcode] switch
         {
             '2' => OpcodeKind.Size2,
@@ -380,7 +455,11 @@ public sealed class TricksFile
 
     private static OpcodeKind PrototypeKind(int opcode)
     {
-        if (opcode < 0 || opcode >= PrototypeKinds.Length) return OpcodeKind.Size2;
+        if (opcode < 0 || opcode >= PrototypeKinds.Length)
+        {
+            return OpcodeKind.Size2;
+        }
+
         return PrototypeKinds[opcode] switch
         {
             '4' => OpcodeKind.Size4,

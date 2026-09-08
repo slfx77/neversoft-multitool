@@ -43,7 +43,9 @@ public static class NdsModelCompanions
         }
 
         if (bankData == null)
+        {
             return null;
+        }
 
         var texels = NdsTextureCompanions.BuildReader(source);
         return NdsTextureBank.TryParseValidated(
@@ -83,7 +85,9 @@ public static class NdsModelCompanions
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!TryReadSetIds(source, out var idA, out var idB))
+        {
             return [];
+        }
 
         var clips = new List<(int, NdsAnimationFile)>();
         for (var n = 0; n < limit; n++)
@@ -100,9 +104,15 @@ public static class NdsModelCompanions
             }
 
             if (data == null)
+            {
                 break;
+            }
+
             if (!NdsAnimationFile.TryParse(data, out var clip))
+            {
                 break;
+            }
+
             clips.Add((n, clip));
         }
 
@@ -118,10 +128,15 @@ public static class NdsModelCompanions
         AssetSource source, uint idA, uint idB)
     {
         if (source is not ArchiveAssetSource archive)
+        {
             return [];
+        }
+
         var animationId = NdsModelNaming.For(archive.Backend.FileSystem).AnimationIdFor(idA, idB);
         if (animationId == 0)
+        {
             return [];
+        }
 
         byte[]? data;
         try

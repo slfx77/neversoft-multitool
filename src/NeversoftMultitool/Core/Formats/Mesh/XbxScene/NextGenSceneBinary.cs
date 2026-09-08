@@ -105,13 +105,17 @@ internal static class NextGenSceneBinary
         for (var o = 0; o + BufferDescriptorSize <= data.Length; o += 4)
         {
             if (!span.Slice(o, 4).SequenceEqual(BufferMagic))
+            {
                 continue;
+            }
 
             if (o + 16 <= data.Length &&
                 span.Slice(o + 4, 4).SequenceEqual(BufferMagic) &&
                 span.Slice(o + 8, 4).SequenceEqual(BufferMagic) &&
                 span.Slice(o + 12, 4).SequenceEqual(BufferMagic))
+            {
                 found.Add(o);
+            }
         }
 
         return found;

@@ -107,7 +107,10 @@ public static class Ps2TexCommand
                 $"Found [green]{files.Count}[/] files " +
                 $"([green]{supported.Count}[/] supported, [yellow]{unsupported.Count}[/] unsupported)");
             foreach (var (fileName, reason) in unsupported)
+            {
                 AnsiConsole.MarkupLine($"  [yellow]\u26a0[/] {Markup.Escape(fileName)}: {Markup.Escape(reason)}");
+            }
+
             files = supported;
         }
 
@@ -132,9 +135,13 @@ public static class Ps2TexCommand
             {
                 var data = File.ReadAllBytes(file);
                 if (ThawZoneTexFile.IsThawZoneTex(data))
+                {
                     zoneTexFiles.Add(file);
+                }
                 else
+                {
                     standardFiles.Add(file);
+                }
             }
             catch
             {
@@ -157,7 +164,11 @@ public static class Ps2TexCommand
                 gifQwordWordOrder,
                 cancellationToken);
             totalTextures += zoneResult.Textures;
-            if (zoneResult.Textures > 0) converted += zoneResult.FilesConverted;
+            if (zoneResult.Textures > 0)
+            {
+                converted += zoneResult.FilesConverted;
+            }
+
             failed += zoneResult.FilesFailed;
         }
 
@@ -168,7 +179,9 @@ public static class Ps2TexCommand
             GetStandardStem,
             Directory.Exists(input) ? input : null);
         if (standardPlan.Count > 0)
+        {
             AnsiConsole.MarkupLine($"Processing [green]{standardPlan.Count}[/] standard TEX/IMG file(s)");
+        }
 
         foreach (var (file, subdirectory, stem) in standardPlan)
         {
@@ -177,7 +190,9 @@ public static class Ps2TexCommand
 
             var result = Ps2TexFile.Parse(file);
             if (!result.Success)
+            {
                 result = ThawSceneTexFile.Parse(file);
+            }
 
             if (!result.Success)
             {
@@ -241,7 +256,9 @@ public static class Ps2TexCommand
             var textures = ThawZoneTexFile.DecodeAllFromFile(data, gifQwordWordOrder);
 
             foreach (var texture in textures)
+            {
                 textureMap.TryAdd(texture.Checksum, texture);
+            }
 
             if (verbose)
             {

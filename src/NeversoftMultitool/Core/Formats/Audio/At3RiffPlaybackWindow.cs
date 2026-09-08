@@ -36,14 +36,22 @@ internal sealed record At3RiffPlaybackWindow(
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(input);
         if (!input.CanRead || !input.CanSeek)
+        {
             throw new ArgumentException("A readable, seekable AT3 stream is required", nameof(input));
+        }
+
         input.Position = 0;
         if (input.Length < 12)
+        {
             return null;
+        }
+
         Span<byte> header = stackalloc byte[12];
         input.ReadExactly(header);
         if (!At3Decoder.IsAt3(header))
+        {
             return null;
+        }
 
         var problem = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) + 8L == input.Length
             ? null
@@ -87,13 +95,17 @@ internal sealed record At3RiffPlaybackWindow(
                               && prefix.Slice(24, 16).SequenceEqual(Atrac3PlusGuid);
                 format = prefix[..prefixLength].ToArray();
                 if (size != 52 || dataCount != 0)
+                {
                     problem ??= "expected one complete 52-byte fmt before data";
+                }
             }
             else if (isFact)
             {
                 factCount++;
                 if (size != 8 || prefixLength != 8 || dataCount != 0)
+                {
                     problem ??= "expected one complete eight-byte fact before data";
+                }
                 else
                 {
                     sampleCount = BinaryPrimitives.ReadUInt32LittleEndian(prefix);
@@ -107,18 +119,27 @@ internal sealed record At3RiffPlaybackWindow(
                 // this corpus. Its sampler-data size is retained as opaque:
                 // SND0 authors 24 despite having no bytes beyond the loop.
                 if (size != 60 || prefixLength != 60)
+                {
                     problem ??= "unsupported or incomplete sampler chunk";
+                }
                 else
+                {
                     sampler = prefix.ToArray();
+                }
             }
             else if (chunk[..4].SequenceEqual("data"u8))
             {
                 dataCount++;
                 dataSize = size;
                 if (formatCount != 1 || factCount != 1)
+                {
                     problem ??= "data must follow the unique fmt and fact chunks";
+                }
+
                 if (next != input.Length)
+                {
                     problem ??= "the encoded data chunk must be terminal";
+                }
             }
 
             if (next > input.Length)
@@ -132,9 +153,15 @@ internal sealed record At3RiffPlaybackWindow(
 
         cancellationToken.ThrowIfCancellationRequested();
         if (!recognized)
+        {
             return null;
+        }
+
         if (problem != null)
+        {
             throw Invalid(problem);
+        }
+
         if (formatCount != 1 || factCount != 1 || dataCount != 1 || samplerCount > 1
             || format is not { Length: 52 })
         {
@@ -162,7 +189,9 @@ internal sealed record At3RiffPlaybackWindow(
         var firstValid = (long)firstOffset + DecoderDelay;
         var endPadding = capacity - firstValid - sampleCount;
         if (endPadding < 0 || endPadding >= SamplesPerEncodedBlock)
+        {
             throw Invalid("authored window must leave only the final block's padding");
+        }
 
         Pcm16WavLoop? loop = null;
         if (sampler != null)
@@ -208,7 +237,10 @@ internal sealed record At3RiffPlaybackWindow(
             var success = transcoder(input, output, out error, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (!success)
+            {
                 return false;
+            }
+
             if (!XmaRiffAudio.IsPcm16WaveFile(output, SampleRate, Channels, cancellationToken))
             {
                 error = "ATRAC3+ decoder did not produce a complete authored-layout PCM16 WAV";
@@ -270,7 +302,9 @@ internal sealed record At3RiffPlaybackWindow(
                 }
 
                 if (Loop is { } loop)
+                {
                     WriteLoop(writer, loop);
+                }
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -280,7 +314,10 @@ internal sealed record At3RiffPlaybackWindow(
         {
             try
             {
-                if (File.Exists(trimmedPath)) File.Delete(trimmedPath);
+                if (File.Exists(trimmedPath))
+                {
+                    File.Delete(trimmedPath);
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -323,7 +360,10 @@ internal sealed record At3RiffPlaybackWindow(
             stream.ReadExactly(header);
             var size = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
             if (header[..4].SequenceEqual("data"u8))
+            {
                 return (stream.Position, size);
+            }
+
             stream.Position += (long)size + (size & 1u);
         }
 

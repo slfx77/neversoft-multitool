@@ -42,7 +42,9 @@ public static class GltfWriter
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
+        {
             Directory.CreateDirectory(directory);
+        }
 
         var (model, triangles) = BuildDdmModel(ddm, texturePath, ddmName, ddxTextures, lights);
         GltfNormalSmoother.SmoothNormals(model);
@@ -63,7 +65,9 @@ public static class GltfWriter
         foreach (var obj in ddm.Objects)
         {
             if (obj.Vertices.Count == 0 || obj.Indices.Length == 0)
+            {
                 continue;
+            }
 
             var mesh = BuildDdmMesh(obj, textureDirs, materialCache, ddxTextures, out var tris);
             totalTriangles += tris;
@@ -73,7 +77,9 @@ public static class GltfWriter
         }
 
         if (lights != null)
+        {
             GltfLightWriter.AddLightsToScene(scene, lights);
+        }
 
         return (scene.ToGltf2(), totalTriangles);
     }
@@ -112,7 +118,11 @@ public static class GltfWriter
         var levelScene = new SceneBuilder();
         var levelMats = new Dictionary<MaterialCacheKey, MaterialBuilder>();
         var levelTriangles = AddDdmToScene(levelScene, levelDdm, levelPsx, textureDirs, levelMats, ddxTextures);
-        if (lights != null) GltfLightWriter.AddLightsToScene(levelScene, lights);
+        if (lights != null)
+        {
+            GltfLightWriter.AddLightsToScene(levelScene, lights);
+        }
+
         var levelModel = levelScene.ToGltf2();
         GltfNormalSmoother.SmoothNormals(levelModel);
         levelModel.SaveGLB(Path.Combine(outputDir, levelName + "_level.glb"));
@@ -139,8 +149,15 @@ public static class GltfWriter
         var combinedMats = new Dictionary<MaterialCacheKey, MaterialBuilder>();
         AddDdmToScene(combinedScene, levelDdm, levelPsx, textureDirs, combinedMats, ddxTextures);
         if (objectsDdm != null)
+        {
             AddDdmToScene(combinedScene, objectsDdm, objectsPsx, textureDirs, combinedMats, ddxTextures);
-        if (lights != null) GltfLightWriter.AddLightsToScene(combinedScene, lights);
+        }
+
+        if (lights != null)
+        {
+            GltfLightWriter.AddLightsToScene(combinedScene, lights);
+        }
+
         var combinedModel = combinedScene.ToGltf2();
         GltfNormalSmoother.SmoothNormals(combinedModel);
         combinedModel.SaveGLB(Path.Combine(outputDir, levelName + ".glb"));
@@ -187,7 +204,9 @@ public static class GltfWriter
         foreach (var psxObj in psxFile.Objects)
         {
             if (!meshSlotToDdm.TryGetValue(psxObj.MeshIndex, out var ddmIndex))
+            {
                 continue;
+            }
 
             placedIndices.Add(ddmIndex);
             var obj = ddm.Objects[ddmIndex];
@@ -195,7 +214,10 @@ public static class GltfWriter
             if (!meshCache.TryGetValue(ddmIndex, out var mesh))
             {
                 if (obj.Vertices.Count == 0 || obj.Indices.Length == 0)
+                {
                     continue;
+                }
+
                 mesh = BuildDdmMesh(obj, textureDirs, materialCache, ddxTextures, out var tris);
                 totalTriangles += tris;
                 meshCache[ddmIndex] = mesh;
@@ -222,11 +244,15 @@ public static class GltfWriter
         for (var i = 0; i < ddm.Objects.Count; i++)
         {
             if (placedIndices.Contains(i))
+            {
                 continue;
+            }
 
             var obj = ddm.Objects[i];
             if (obj.Vertices.Count == 0 || obj.Indices.Length == 0)
+            {
                 continue;
+            }
 
             var mesh = BuildDdmMesh(obj, textureDirs, materialCache, ddxTextures, out _);
             var node = new NodeBuilder(obj.Name);
@@ -248,7 +274,9 @@ public static class GltfWriter
         var isAdditive = blendFamily == MaterialBlendFamily.Additive;
         var key = new MaterialCacheKey(mat.TextureName, blendFamily);
         if (cache.TryGetValue(key, out var cached))
+        {
             return cached;
+        }
 
         var builder = new MaterialBuilder(mat.Name)
             .WithDoubleSide(true)
@@ -293,9 +321,13 @@ public static class GltfWriter
         // BlendMode 2   = alpha test/cutout (MASK preserves Z-order for fences, leaves, etc.)
         // BlendMode 0   = opaque unless texture has transparent pixels
         if (isAdditive || hasTextureAlpha)
+        {
             builder.WithAlpha(AlphaMode.BLEND);
+        }
         else if (mat.BlendMode == 2)
+        {
             builder.WithAlpha(AlphaMode.MASK);
+        }
 
         cache[key] = builder;
         return builder;
@@ -321,7 +353,9 @@ public static class GltfWriter
 
             // Skip degenerate triangles (strip restart markers)
             if (ai == bi || ai == ci || bi == ci)
+            {
                 continue;
+            }
 
             var va = MakeVertex(obj.Vertices[ai], normalOffset);
             var vb = MakeVertex(obj.Vertices[bi], normalOffset);
@@ -330,9 +364,13 @@ public static class GltfWriter
             // Flip winding on odd triangles to maintain consistent face orientation
             var stripIndex = i - split.IndexOffset;
             if (stripIndex % 2 == 0)
+            {
                 prim.AddTriangle(va, vb, vc);
+            }
             else
+            {
                 prim.AddTriangle(vb, va, vc);
+            }
 
             triangleCount++;
         }
@@ -346,7 +384,9 @@ public static class GltfWriter
         var normal = new Vector3(-v.NX, -v.NY, v.NZ);
 
         if (normalOffset > 0f)
+        {
             pos += normal * normalOffset;
+        }
 
         return new VERTEX(
             new VertexPositionNormal(pos, normal),
@@ -380,7 +420,9 @@ public static class GltfWriter
         {
             var split = obj.Splits[splitIndex];
             if (split.IndexCount < 3 || split.MaterialIndex >= obj.Materials.Count)
+            {
                 continue;
+            }
 
             var mat = obj.Materials[split.MaterialIndex];
             var material = GetOrCreateMaterial(mat, textureDirs, materialCache, ddxTextures);

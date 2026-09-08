@@ -15,7 +15,9 @@ public sealed record GdiTrack(
         get
         {
             if (SectorSize <= 0 || FileByteOffset < 0 || !File.Exists(FilePath))
+            {
                 return 0;
+            }
 
             var fileLength = new FileInfo(FilePath).Length;
             return FileByteOffset <= fileLength

@@ -60,9 +60,16 @@ public sealed class GbcThps3TextCatalog
     {
         token.ThrowIfCancellationRequested();
         if (rom.Length != GbcThps3SpriteCatalog.SupportedRomBytes)
+        {
             throw new InvalidDataException("Unsupported THPS3 font cartridge size");
+        }
+
         var snapshot = rom.ToArray();
-        if (!IsSupported(snapshot)) throw new InvalidDataException("Unverified THPS3 font cartridge");
+        if (!IsSupported(snapshot))
+        {
+            throw new InvalidDataException("Unverified THPS3 font cartridge");
+        }
+
         GbcCartridgeHeader.Read(snapshot);
         var catalog = new GbcThps3TextCatalog(snapshot);
         token.ThrowIfCancellationRequested();
@@ -72,7 +79,11 @@ public sealed class GbcThps3TextCatalog
     public byte[] ReadSource(Source source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        if (!_sources.Contains(source)) throw new ArgumentException("Unregistered THPS3 font source", nameof(source));
+        if (!_sources.Contains(source))
+        {
+            throw new ArgumentException("Unregistered THPS3 font source", nameof(source));
+        }
+
         return _rom.AsSpan(source.RomOffset, source.Bytes).ToArray();
     }
 
@@ -108,7 +119,10 @@ public sealed class GbcThps3TextCatalog
         ValidateLine(firstLine);
         ValidateLine(secondLine);
         if (firstLine.Length + secondLine.Length == 0)
+        {
             throw new ArgumentException("Both-empty input has no bounded native text sprite");
+        }
+
         var original = new[] { firstLine, secondLine };
         var effective = new string[2];
         var widths = new int[2];
@@ -138,7 +152,11 @@ public sealed class GbcThps3TextCatalog
 
         var pieces = (widths.Max() + 7) / 8;
         var art = new byte[pieces * 32];
-        for (var row = 0; row < 2; row++) BlitLine(effective[row], widths[row], pieces, row, art, token);
+        for (var row = 0; row < 2; row++)
+        {
+            BlitLine(effective[row], widths[row], pieces, row, art, token);
+        }
+
         var template = ReadSource(Template);
         template[1] = (byte)(pieces * 8 - 1);
         template[4] = (byte)pieces;
@@ -196,10 +214,12 @@ public sealed class GbcThps3TextCatalog
         try
         {
             for (var piece = 0; piece < composition.PieceCount; piece++)
-            for (var row = 0; row < 2; row++)
+            {
+                for (var row = 0; row < 2; row++)
             {
                 token.ThrowIfCancellationRequested();
                 Draw(image, art.AsSpan(piece * 32 + row * 16, 16), colors, piece * 8, row * 8, flip);
+            }
             }
 
             return image;
@@ -231,13 +251,19 @@ public sealed class GbcThps3TextCatalog
             {
                 var value = glyph[index];
                 var target = offset + index;
-                if (shift == 0) output[target] = (byte)((output[target] & 0x80) | value);
+                if (shift == 0)
+                {
+                    output[target] = (byte)((output[target] & 0x80) | value);
+                }
                 else if (value != 0)
                 {
                     var mask = (255 << (7 - shift)) & 255;
                     output[target] = (byte)((output[target] & mask) | (value >> shift));
                     var spill = (value << (8 - shift)) & 255;
-                    if (spill != 0) output[target + 32] = (byte)spill;
+                    if (spill != 0)
+                    {
+                        output[target + 32] = (byte)spill;
+                    }
                 }
             }
 
@@ -266,7 +292,9 @@ public sealed class GbcThps3TextCatalog
     {
         ArgumentNullException.ThrowIfNull(line);
         if (line.Length > MaximumLineBytes || line.Any(value => value is < ' ' or > '_'))
+        {
             throw new ArgumentException("THPS3 text requires at most31 ASCII20..5F characters per line", nameof(line));
+        }
     }
 
     private FontSheet GetSheet(int sheet)
@@ -315,7 +343,10 @@ public sealed class GbcThps3TextCatalog
 
     private static void ValidateFlip(byte flip)
     {
-        if ((flip & ~0x60) != 0) throw new ArgumentOutOfRangeException(nameof(flip));
+        if ((flip & ~0x60) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(flip));
+        }
     }
 
     private static void Draw(Image<Rgba32> image, ReadOnlySpan<byte> tile, Rgba32[] colors, int left, int top,
@@ -324,11 +355,13 @@ public sealed class GbcThps3TextCatalog
         Span<byte> indices = stackalloc byte[64];
         GbcGraphics.DecodeTile(tile, indices);
         for (var y = 0; y < 8; y++)
-        for (var x = 0; x < 8; x++)
+        {
+            for (var x = 0; x < 8; x++)
         {
             var targetX = (flip & 32) != 0 ? image.Width - 1 - left - x : left + x;
             var targetY = (flip & 64) != 0 ? image.Height - 1 - top - y : top + y;
             image[targetX, targetY] = colors[indices[y * 8 + x]];
+        }
         }
     }
 

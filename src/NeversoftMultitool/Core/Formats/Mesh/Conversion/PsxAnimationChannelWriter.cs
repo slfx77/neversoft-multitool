@@ -53,9 +53,14 @@ internal static class PsxAnimationChannelWriter
         PsxAnimationOptions options)
     {
         if ((uint)skeletonIndex >= (uint)document.Skeletons.Count)
+        {
             return;
+        }
+
         if (animations.Count == 0)
+        {
             return;
+        }
 
         foreach (var clip in animations)
         {
@@ -87,14 +92,18 @@ internal static class PsxAnimationChannelWriter
         PsxAnimationOptions options)
     {
         if ((uint)skeletonIndex >= (uint)document.Skeletons.Count)
+        {
             return false;
+        }
 
         var initialChannelCount = modelAnimation.Channels.Count;
         var skeleton = document.Skeletons[skeletonIndex];
         var jointCount = skeleton.Bones.Count;
         var gltfParentIndices = new int[jointCount];
         for (var i = 0; i < jointCount; i++)
+        {
             gltfParentIndices[i] = skeleton.Bones[i].ParentIndex;
+        }
 
         // Anim s16 Tx/Ty/Tz are copied raw into SMatrix.t by
         // Decomp_GetAnimTransform and stay at world×16 through the whole
@@ -138,7 +147,9 @@ internal static class PsxAnimationChannelWriter
         var boneCount = Math.Min(jointCount, animation.BoneCount);
         var frameCount = animation.FrameCount;
         if (boneCount == 0 || frameCount == 0)
+        {
             return false;
+        }
 
         // Translation hierarchy: the engine composes anim translations
         // through the hierarchy that ships WITH the anim data (pHierarchy /
@@ -155,11 +166,18 @@ internal static class PsxAnimationChannelWriter
         var flatTranslations = flatSuperEngine || clip.Animation.AbsoluteWorldTranslations;
         int[] engineParentIndices;
         if (flatTranslations)
+        {
             engineParentIndices = BuildFlatParentIndices(boneCount);
+        }
         else if (clip.TranslationParentIndices != null)
+        {
             engineParentIndices = NormalizeParentIndices(clip.TranslationParentIndices, boneCount);
+        }
         else
+        {
             engineParentIndices = BuildPsxEngineParentIndices(psxFile, boneCount);
+        }
+
         if (!options.SkipRotation)
         {
             var rotationContext = new PsxRotationChannelContext(
@@ -194,17 +212,23 @@ internal static class PsxAnimationChannelWriter
     {
         var mask = new bool[ctx.BoneCount];
         for (var bone = 0; bone < ctx.BoneCount; bone++)
+        {
             mask[bone] = ctx.Animation.IsRotationAnimated(bone);
+        }
 
         if (ctx.Legacy)
+        {
             return mask;
+        }
 
         var children = BuildChildLists(ctx.ParentIndices, ctx.BoneCount);
         var pending = new Queue<int>();
         for (var bone = 0; bone < ctx.BoneCount; bone++)
         {
             if (mask[bone])
+            {
                 pending.Enqueue(bone);
+            }
         }
 
         while (pending.Count > 0)
@@ -213,7 +237,9 @@ internal static class PsxAnimationChannelWriter
             foreach (var child in children[parent])
             {
                 if (mask[child])
+                {
                     continue;
+                }
 
                 mask[child] = true;
                 pending.Enqueue(child);
@@ -227,13 +253,17 @@ internal static class PsxAnimationChannelWriter
     {
         var children = new List<int>[boneCount];
         for (var i = 0; i < children.Length; i++)
+        {
             children[i] = [];
+        }
 
         for (var child = 0; child < boneCount; child++)
         {
             var parent = parentIndices[child];
             if (parent >= 0 && parent < boneCount && parent != child)
+            {
                 children[parent].Add(child);
+            }
         }
 
         return children;
@@ -259,9 +289,14 @@ internal static class PsxAnimationChannelWriter
         {
             var gltfParent = bone < gltfParents.Length ? gltfParents[bone] : -1;
             if (!IsUsableParent(gltfParent, bone, boneCount))
+            {
                 gltfParent = -1;
+            }
+
             if (engineParents[bone] != gltfParent)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -301,12 +336,18 @@ internal static class PsxAnimationChannelWriter
             for (var frame = 0; frame < ctx.FrameCount; frame++)
             {
                 if (!animated)
+                {
                     engineLocal[bone, frame] = Quaternion.Identity;
+                }
                 else if (useDirect)
+                {
                     engineLocal[bone, frame] = direct![bone, frame];
+                }
                 else
+                {
                     engineLocal[bone, frame] =
                         ctx.Animation.GetBoneRotation(bone, frame, ctx.Compose, ctx.RotationScale);
+                }
             }
         }
 
@@ -321,7 +362,9 @@ internal static class PsxAnimationChannelWriter
         for (var bone = 0; bone < ctx.BoneCount; bone++)
         {
             if (!mask[bone])
+            {
                 continue;
+            }
 
             modelAnim.Channels.Add(BuildCorrectedRotationChannel(in ctx, engineLocal, bone));
         }
@@ -357,7 +400,9 @@ internal static class PsxAnimationChannelWriter
                 var dot = gltfRot.X * previous.X + gltfRot.Y * previous.Y
                                                  + gltfRot.Z * previous.Z + gltfRot.W * previous.W;
                 if (dot < 0f)
+                {
                     gltfRot = new Quaternion(-gltfRot.X, -gltfRot.Y, -gltfRot.Z, -gltfRot.W);
+                }
             }
 
             times[frame] = frame / ctx.Fps;
@@ -421,7 +466,9 @@ internal static class PsxAnimationChannelWriter
         int frame)
     {
         if (computed[bone])
+        {
             return world[bone, frame];
+        }
 
         var local = skipRotation
             ? Quaternion.Identity

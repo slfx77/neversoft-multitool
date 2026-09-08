@@ -22,7 +22,9 @@ internal static class PsxInlineCollisionGeometryWriter
         // actor supers are level surfaces, emitting the raw topology would not
         // coincide with the rendered model and must fail closed.
         if (PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(level))
+        {
             return false;
+        }
 
         // A rejected declared face means the parsed topology is incomplete.
         // Never present a partial collision surface as authoritative.
@@ -36,13 +38,17 @@ internal static class PsxInlineCollisionGeometryWriter
         foreach (var obj in level.Objects)
         {
             if (obj.MeshIndex >= level.Meshes.Count)
+            {
                 return false;
+            }
 
             var mesh = level.Meshes[obj.MeshIndex];
             var offset = PsxMeshSemantics.ToGltfPosition(
                 PsxMeshSemantics.GetObjectOffset(level, obj));
             if (!ValidateFaces(mesh.Faces) || !ValidateFaces(mesh.InvisibleFaces))
+            {
                 return false;
+            }
 
             bool ValidateFaces(IEnumerable<PsxFace> faces)
             {
@@ -52,10 +58,15 @@ internal static class PsxInlineCollisionGeometryWriter
                     // any indices, so malformed/stale indices in that class do
                     // not invalidate an otherwise exact collision surface.
                     if (!ParticipatesInRuntimeCollision(face))
+                    {
                         continue;
+                    }
 
                     if (!ValidateTriangle(face.Index0, face.Index2, face.Index1))
+                    {
                         return false;
+                    }
+
                     if (face.IsQuad
                         && !ValidateTriangle(face.Index1, face.Index2, face.Index3))
                     {
@@ -105,14 +116,18 @@ internal static class PsxInlineCollisionGeometryWriter
     internal static int PopulateOverlay(ModelDocument document, PsxMeshFile level)
     {
         if (!CanPopulate(level))
+        {
             return 0;
+        }
 
         var groups = new SortedDictionary<FaceGroupKey, GeometryGroup>();
         var allTrianglesResolved = true;
         foreach (var obj in level.Objects)
         {
             if (obj.MeshIndex >= level.Meshes.Count)
+            {
                 continue;
+            }
 
             var mesh = level.Meshes[obj.MeshIndex];
             var offset = PsxMeshSemantics.ToGltfPosition(
@@ -125,7 +140,9 @@ internal static class PsxInlineCollisionGeometryWriter
                 foreach (var face in faces)
                 {
                     if (!ParticipatesInRuntimeCollision(face))
+                    {
                         continue;
+                    }
 
                     var key = new FaceGroupKey(face.CollisionFlags, loaderInvisible);
                     if (!groups.TryGetValue(key, out var group))
@@ -136,7 +153,9 @@ internal static class PsxInlineCollisionGeometryWriter
 
                     AddTriangle(group, face.Index0, face.Index2, face.Index1);
                     if (face.IsQuad)
+                    {
                         AddTriangle(group, face.Index1, face.Index2, face.Index3);
+                    }
                 }
             }
 
@@ -159,11 +178,15 @@ internal static class PsxInlineCollisionGeometryWriter
         // mutation. Keep this defensive check in case vertex resolution ever
         // becomes stateful between the two passes.
         if (!allTrianglesResolved)
+        {
             return 0;
+        }
 
         var triangleCount = groups.Values.Sum(static group => group.Indices.Count / 3);
         if (triangleCount == 0)
+        {
             return 0;
+        }
 
         var materialIndex = document.Materials.Count;
         document.Materials.Add(new RenderMaterial
@@ -203,7 +226,9 @@ internal static class PsxInlineCollisionGeometryWriter
     {
         vertex = default;
         if (!TryPosition(mesh, index, offset, out var position))
+        {
             return false;
+        }
 
         vertex = new ModelVertex(position, Vector3.UnitY, Vector4.One, Vector2.Zero);
         return true;
@@ -217,7 +242,9 @@ internal static class PsxInlineCollisionGeometryWriter
     {
         position = default;
         if (index >= mesh.Vertices.Count)
+        {
             return false;
+        }
 
         var source = mesh.Vertices[(int)index];
         // The render path expands type-bit-4 vertices around their referenced

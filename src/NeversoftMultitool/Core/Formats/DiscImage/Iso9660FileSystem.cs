@@ -26,13 +26,19 @@ public static class Iso9660FileSystem
             {
                 source.ReadSector(lba, sector);
                 if (!sector.Slice(1, 5).SequenceEqual("CD001"u8))
+                {
                     return false;
+                }
 
                 if (sector[0] == 1)
+                {
                     return true;
+                }
 
                 if (sector[0] == 255)
+                {
                     return false;
+                }
             }
 
             return false;
@@ -53,7 +59,9 @@ public static class Iso9660FileSystem
         {
             source.ReadSector(lba, sector);
             if (!sector.AsSpan(1, 5).SequenceEqual("CD001"u8))
+            {
                 break;
+            }
 
             switch (sector[0])
             {
@@ -67,7 +75,9 @@ public static class Iso9660FileSystem
             }
 
             if (sector[0] == 255)
+            {
                 break;
+            }
         }
 
         var root = jolietRoot ?? primaryRoot
@@ -98,12 +108,16 @@ public static class Iso9660FileSystem
         int depth)
     {
         if (depth > MaxDepth)
+        {
             return;
+        }
 
         var sectors = (extentSize + SectorSize - 1) / SectorSize;
         var data = new byte[sectors * SectorSize];
         for (long i = 0; i < sectors; i++)
+        {
             source.ReadSector(extentLba + i, data.AsSpan((int)(i * SectorSize), SectorSize));
+        }
 
         var offset = 0;
         while (offset < extentSize)
@@ -136,15 +150,21 @@ public static class Iso9660FileSystem
 
             var nameLength = record[32];
             if (nameLength == 0 || 33 + nameLength > recordLength)
+            {
                 continue;
+            }
 
             // "\0" = self, "\1" = parent.
             if (nameLength == 1 && record[33] <= 1)
+            {
                 continue;
+            }
 
             var name = DecodeName(record.Slice(33, nameLength), joliet);
             if (name.Length == 0)
+            {
                 continue;
+            }
 
             var childLba = BinaryPrimitives.ReadUInt32LittleEndian(record[2..]);
             var childSize = BinaryPrimitives.ReadUInt32LittleEndian(record[10..]);
@@ -172,7 +192,10 @@ public static class Iso9660FileSystem
         // extensionless primary names ("README." → "README").
         var semi = name.IndexOf(';');
         if (semi >= 0)
+        {
             name = name[..semi];
+        }
+
         return name.TrimEnd('.');
     }
 }

@@ -45,11 +45,15 @@ internal static class RwGeometryWriter
         foreach (var atomic in clump.Atomics)
         {
             if (atomic.GeometryIndex < 0 || atomic.GeometryIndex >= clump.Geometries.Length)
+            {
                 continue;
+            }
 
             var geometry = clump.Geometries[atomic.GeometryIndex];
             if (geometry.Vertices.Length == 0 || geometry.Triangles.Length == 0)
+            {
                 continue;
+            }
 
             var mesh = new ModelMesh { Name = $"geom_{atomic.GeometryIndex}" };
             foreach (var group in geometry.Triangles.GroupBy(static tri => tri.MaterialIndex))
@@ -184,11 +188,17 @@ internal static class RwGeometryWriter
         }
 
         if (material.A < 255 || material.IsBlend)
+        {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
+        }
         else if (textureHasAlpha || textureAlphaMode == "MASK")
+        {
             renderMaterial.AlphaMode = ModelAlphaMode.Mask;
+        }
         else if (textureAlphaMode == "BLEND")
+        {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
+        }
     }
 
     private static void PopulateRwDffSkinned(
@@ -204,16 +214,22 @@ internal static class RwGeometryWriter
         foreach (var atomic in clump.Atomics)
         {
             if (atomic.GeometryIndex < 0 || atomic.GeometryIndex >= clump.Geometries.Length)
+            {
                 continue;
+            }
 
             var geometry = clump.Geometries[atomic.GeometryIndex];
             if (geometry.Vertices.Length == 0 || geometry.Triangles.Length == 0)
+            {
                 continue;
+            }
 
             var skin = atomic.SkinData ?? skinRef;
             foreach (var group in geometry.Triangles.GroupBy(static tri => tri.MaterialIndex))
+            {
                 AddRwDffSkinnedPrimitive(document, mesh, geometry, skin, atomic.GeometryIndex,
                     group.Key, group, materialMap, skeletonIndex);
+            }
         }
 
         ModelDocumentGeometryAdapter.AddMeshNode(document, "skinned_mesh", mesh);
@@ -247,7 +263,9 @@ internal static class RwGeometryWriter
         }
 
         if (indices.Count == 0)
+        {
             return;
+        }
 
         ModelDocumentGeometryAdapter.AddPrimitive(mesh, $"mat_{materialKey:D3}", materialIndex, vertices, indices,
             new ModelSkinBinding
@@ -265,7 +283,10 @@ internal static class RwGeometryWriter
         for (var i = 0; i < skin.NumBones; i++)
         {
             if (!Matrix4x4.Invert(skin.Bones[i].InverseBindMatrix, out var bind))
+            {
                 bind = Matrix4x4.Identity;
+            }
+
             globalBind[i] = bind;
         }
 
@@ -321,10 +342,15 @@ internal static class RwGeometryWriter
             parentIndex[i] = currentParent;
             var flags = skin.Bones[i].Flags & 0x03;
             if ((flags & 0x02) != 0)
+            {
                 parentStack.Push(currentParent);
+            }
+
             currentParent = i;
             if ((flags & 0x01) != 0)
+            {
                 currentParent = parentStack.Count > 0 ? parentStack.Pop() : -1;
+            }
         }
 
         return parentIndex;
@@ -334,7 +360,9 @@ internal static class RwGeometryWriter
     {
         var baseIdx = vertexIndex * 4;
         if (baseIdx + 3 >= skin.BoneIndices.Length)
+        {
             return ModelBoneInfluences.Single(0);
+        }
 
         return new ModelBoneInfluences(
             skin.BoneIndices[baseIdx],

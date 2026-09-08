@@ -88,9 +88,14 @@ internal static class PsxGeometryWriter
         {
             var obj = psxFile.Objects[objectIndex];
             if (obj.MeshIndex >= psxFile.Meshes.Count)
+            {
                 continue;
+            }
+
             if (hiddenObjectIndices?.Contains(objectIndex) == true)
+            {
                 continue;
+            }
 
             var isSky = skyObjectIndices?.Contains(objectIndex) == true;
             var skyLayerIndex = isSky && skyLayerOrder?.TryGetValue(objectIndex, out var rank) == true
@@ -99,7 +104,9 @@ internal static class PsxGeometryWriter
             if (objectPlacements != null)
             {
                 if (!objectPlacements.TryGetValue(objectIndex, out var placements))
+                {
                     continue;
+                }
 
                 // An object whose mesh has ONLY loader-invisible faces normally
                 // contributes nothing — but when a TRG entity node places it,
@@ -118,7 +125,9 @@ internal static class PsxGeometryWriter
                     if (!RegisterGhostVisibilityGroup(
                             document, ghostOptions, psxFile, objectIndex,
                             obj.MeshIndex, nodeNamePrefix))
+                    {
                         continue;
+                    }
 
                     ghostFaces = PsxGhostFaces.CreateForcedBlendFaces(psxMesh);
                 }
@@ -210,7 +219,9 @@ internal static class PsxGeometryWriter
     private static void PublishColourPulseTable(ModelDocument document, PsxColourPulseChannels channels)
     {
         if (!channels.HasChannels)
+        {
             return;
+        }
 
         document.NativeMetadata.RemoveAll(static metadata => metadata is PsxColourPulseTableMetadata);
         document.NativeMetadata.Add(new PsxColourPulseTableMetadata(channels.Channels));
@@ -244,7 +255,9 @@ internal static class PsxGeometryWriter
         var psxMesh = psxFile.Meshes[meshIndex];
         var emittedFaces = ghostFaces ?? psxMesh.Faces;
         if (emittedFaces.Count == 0)
+        {
             return;
+        }
 
         // Detected opaque coplanar overlays (decals authored directly on a
         // larger face) split into their own per-plane-group mesh: the PS1 wins
@@ -264,7 +277,9 @@ internal static class PsxGeometryWriter
         }
 
         if (ghostFaces != null)
+        {
             meshName = $"{meshName}__ghost";
+        }
 
         var indexedFaces = emittedFaces
             .Select((face, faceIndex) => (Face: face, FaceIndex: faceIndex))
@@ -322,9 +337,13 @@ internal static class PsxGeometryWriter
                 .Where(static item => item.Face.IsSemiTransparent)
                 .ToList();
             if (semiTransparentFaces.Count == 0)
+            {
                 semiTransparentFaces = null;
+            }
             else
+            {
                 baseFaces = baseFaces.Where(static item => !item.Face.IsSemiTransparent);
+            }
         }
 
         var mesh = BuildPsxFaceMesh(
@@ -336,7 +355,9 @@ internal static class PsxGeometryWriter
             if (isSky)
             {
                 foreach (var primitive in mesh.Primitives)
+                {
                     primitive.NativeMetadata.Add(new PsxSkyRenderMetadata(skyColor, skyLayerIndex));
+                }
             }
 
             ApplyAxialBillboardMetadata(mesh, liftContext.SpriteResolver);
@@ -360,14 +381,18 @@ internal static class PsxGeometryWriter
                 overlayGroup, materialCache, textureDims, untexturedMaterial, textureProvider,
                 liftContext);
             if (overlayMesh == null)
+            {
                 continue;
+            }
 
             var offset = ComputePsxOverlayLiftVector(
                 psxFile.Version, psxMesh, overlayGroup, liftContext.SpriteResolver) * drawRank;
             foreach (var primitive in overlayMesh.Primitives)
             {
                 if (isSky)
+                {
                     primitive.NativeMetadata.Add(new PsxSkyRenderMetadata(skyColor, skyLayerIndex));
+                }
 
                 primitive.NativeMetadata.Add(new MeshDrawOrderMetadata(
                     drawRank, drawRank, groupId, offset.X, offset.Y, offset.Z));
@@ -429,7 +454,9 @@ internal static class PsxGeometryWriter
                 [item], materialCache, textureDims, untexturedMaterial, textureProvider,
                 liftContext);
             if (faceMesh == null)
+            {
                 continue;
+            }
 
             // Round-trip provision: record the baked lift so a future GLB→PSX
             // importer can subtract it. Inert by design — the type implements
@@ -471,13 +498,17 @@ internal static class PsxGeometryWriter
         }
 
         if (count == 0)
+        {
             return Vector3.Zero;
+        }
 
         var centroid = sum / count;
         foreach (var vertices in mesh.Primitives.Select(static primitive => primitive.Vertices))
         {
             for (var i = 0; i < vertices.Length; i++)
+            {
                 vertices[i] = vertices[i] with { Position = vertices[i].Position - centroid };
+            }
         }
 
         return centroid;
@@ -493,10 +524,14 @@ internal static class PsxGeometryWriter
         ModelMesh mesh, PsxSpriteVertexResolver? spriteResolver)
     {
         if (spriteResolver?.BillboardMetadata is not { } billboard)
+        {
             return;
+        }
 
         foreach (var primitive in mesh.Primitives)
+        {
             primitive.NativeMetadata.Add(billboard);
+        }
     }
 
     /// <summary>
@@ -581,6 +616,7 @@ internal static class PsxGeometryWriter
             var vertices = new List<ModelVertex>();
             var indices = new List<int>();
             foreach (var item in group)
+            {
                 AddPsxFace(
                     vertices,
                     indices,
@@ -595,6 +631,7 @@ internal static class PsxGeometryWriter
                     liftContext.SpriteResolver,
                     liftContext.ColourPulses,
                     psxFile);
+            }
 
             ModelDocumentGeometryAdapter.AddPrimitive(mesh, $"mat_{materialIndex:D3}", materialIndex, vertices,
                 indices);
@@ -604,7 +641,9 @@ internal static class PsxGeometryWriter
             // nodes, and ghost apparitions all build through this method.
             var pulsed = vertices.Count(static vertex => vertex.ColourPulseChannel > 0);
             if (pulsed > 0)
+            {
                 mesh.Primitives[^1].NativeMetadata.Add(new PsxColourPulseMetadata(pulsed));
+            }
         }
 
         return mesh.Primitives.Count > 0 ? mesh : null;
@@ -634,7 +673,9 @@ internal static class PsxGeometryWriter
                 v2.Position - v0.Position, v1.Position - v0.Position);
             var lengthSquared = geometricNormal.LengthSquared();
             if (lengthSquared <= 1e-12f)
+            {
                 continue;
+            }
 
             return geometricNormal / MathF.Sqrt(lengthSquared) * PsxOverlayFaceLift;
         }
@@ -681,7 +722,9 @@ internal static class PsxGeometryWriter
             c1 = PsxGeometryHelpers.BakeEngineLight(mesh, face, 1, engineLight!);
             c2 = PsxGeometryHelpers.BakeEngineLight(mesh, face, 2, engineLight!);
             if (face.IsQuad)
+            {
                 c3 = PsxGeometryHelpers.BakeEngineLight(mesh, face, 3, engineLight!);
+            }
         }
 
         var isPs1TexturedModulation = isPs1 && face.IsTextured;
@@ -765,7 +808,9 @@ internal static class PsxGeometryWriter
                 v1 = LiftVertex(v1, direction, magnitude, directions, offset);
                 v2 = LiftVertex(v2, direction, magnitude, directions, offset);
                 if (face.IsQuad)
+                {
                     v3 = LiftVertex(v3, direction, magnitude, directions, offset);
+                }
             }
         }
 
@@ -776,7 +821,9 @@ internal static class PsxGeometryWriter
         ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, v0, v2, v1);
 
         if (face.IsQuad)
+        {
             ModelDocumentGeometryAdapter.AddTriangle(vertices, indices, v1, v2, v3);
+        }
     }
 
     private static ModelVertex LiftVertex(
@@ -814,7 +861,9 @@ internal static class PsxGeometryWriter
         {
             var obj = psxFile.Objects[objectIndex];
             if (obj.MeshIndex >= psxFile.Meshes.Count)
+            {
                 continue;
+            }
 
             var mesh = psxFile.Meshes[obj.MeshIndex];
             var offset = PsxMeshSemantics.ToGltfPosition(
@@ -823,7 +872,9 @@ internal static class PsxGeometryWriter
             {
                 var face = mesh.Faces[faceIndex];
                 if (!face.IsSemiTransparent)
+                {
                     continue;
+                }
 
                 var count = face.IsQuad ? 4 : 3;
                 var points = new Vector3[count];
@@ -842,13 +893,17 @@ internal static class PsxGeometryWriter
                 }
 
                 if (!valid)
+                {
                     continue;
+                }
 
                 // Same winding as the emitted (v0, v2, v1) triangle in AddPsxFace.
                 var normal = Vector3.Cross(points[2] - points[0], points[1] - points[0]);
                 var lengthSquared = normal.LengthSquared();
                 if (lengthSquared <= 1e-12f)
+                {
                     continue;
+                }
 
                 normal /= MathF.Sqrt(lengthSquared);
                 sums ??= [];
@@ -861,14 +916,18 @@ internal static class PsxGeometryWriter
         }
 
         if (sums == null)
+        {
             return null;
+        }
 
         Dictionary<(int X, int Y, int Z), Vector3>? directions = null;
         foreach (var (key, sum) in sums)
         {
             var lengthSquared = sum.LengthSquared();
             if (lengthSquared <= 1e-12f)
+            {
                 continue;
+            }
 
             directions ??= [];
             directions[key] = sum / MathF.Sqrt(lengthSquared);
@@ -901,7 +960,9 @@ internal static class PsxGeometryWriter
         (Vector4 C0, Vector4 C1, Vector4 C2, Vector4 C3) exported)
     {
         if (colourPulses == null || psxFile == null || !face.IsGouraud)
+        {
             return (0, 0, 0, 0);
+        }
 
         // An engine-lit face never takes its colour from the palette, in EITHER
         // mode: with a rig the colour is the baked light, and without one
@@ -981,7 +1042,10 @@ internal static class PsxGeometryWriter
             : new Vector3(nativeVertex.X, -nativeVertex.Y, -nativeVertex.Z);
         var normal = PsxGeometryHelpers.ComputePsxVertexNormal(mesh, face, vertexIndex);
         if (normalWelder != null)
+        {
             normal = normalWelder.Resolve(position, normal);
+        }
+
         return new ModelVertex(
             position,
             normal,
@@ -1098,11 +1162,15 @@ internal static class PsxGeometryWriter
         {
             TextureDimensions.Clear();
             foreach (var pair in rollbackPoint.TextureDimensions)
+            {
                 TextureDimensions.Add(pair.Key, pair.Value);
+            }
 
             Materials.Clear();
             foreach (var pair in rollbackPoint.Materials)
+            {
                 Materials.Add(pair.Key, pair.Value);
+            }
 
             UntexturedMaterialIndex = rollbackPoint.UntexturedMaterialIndex;
             ColourPulses.Truncate(rollbackPoint.ColourPulseCount);
