@@ -153,11 +153,13 @@ public sealed class P8SceneFile
         {
             var mapped = !reduced
                 ? relative
-                : relative switch
+: relative switch
                 {
                     15 => 10, 17 => 12, 18 => 13, 19 => 14,
                     30 => individualImages ? 106 : 23, 31 => 24,
-                    32 => individualImages ? 107 : 25, 33 => individualImages ? 108 : 26, _ => relative
+                    32 => individualImages ? 107 : 25,
+                    33 => individualImages ? 108 : 26,
+                    _ => relative
                 };
             return resources.TryGetValue(baseId + mapped, out var data) && data.Length <= 2 * 1024 * 1024
                 ? data
@@ -417,10 +419,17 @@ public sealed class P8SceneFile
                     var coordinateBytes = (identifier >> 7) + 1;
                     var length = 5 + ((flags & 1) != 0 ? coordinateBytes * 2 : 0);
                     Require(bytes, offset, length);
-                    var width = (flags & 1) == 0 ? 0 :
-                        coordinateBytes == 1 ? bytes[offset + 5] * 10 : U16(bytes, offset + 5) * 10;
-                    var height = (flags & 1) == 0 ? 0 :
-                        coordinateBytes == 1 ? bytes[offset + 6] * 10 : U16(bytes, offset + 7) * 10;
+                    var width = 0;
+                    var height = 0;
+                    if ((flags & 1) != 0)
+                    {
+                        width = coordinateBytes == 1
+                            ? bytes[offset + 5] * 10
+                            : U16(bytes, offset + 5) * 10;
+                        height = coordinateBytes == 1
+                            ? bytes[offset + 6] * 10
+                            : U16(bytes, offset + 7) * 10;
+                    }
                     placements.Add(new P8Placement(layer, id, offset, typeId, identifier, U16(bytes, offset + 1) * 10,
                         U16(bytes, offset + 3) * 10, width, height));
                     offset += length;
@@ -474,7 +483,13 @@ public sealed class P8SceneFile
                     throw Invalid("Unsupported P8 object flags.");
                 }
 
-                var length = (flags & 4) != 0 ? 6 : (flags & 2) != 0 ? 5 : (flags & 1) != 0 ? 4 : 1;
+                var length = flags switch
+                {
+                    _ when (flags & 4) != 0 => 6,
+                    _ when (flags & 2) != 0 => 5,
+                    _ when (flags & 1) != 0 => 4,
+                    _ => 1
+                };
                 Require(data, definition, length);
                 result.Add(new P8ObjectType(layer, id, definition, false, flags,
                     (flags & 1) != 0 ? Rgb(data, definition + 1) : 0,
@@ -584,7 +599,15 @@ public sealed class P8SceneFile
                 Require(shapes, shapeOffset, 3);
             }
 
-            var length = (flags & 32) != 0 ? Byte() * 50 : shapeOffset >= 0 ? shapes[shapeOffset + 2] * 50 * repeat : 0;
+            int length;
+            if ((flags & 32) != 0)
+            {
+                length = Byte() * 50;
+            }
+            else
+            {
+                length = shapeOffset >= 0 ? shapes[shapeOffset + 2] * 50 * repeat : 0;
+            }
             var distance = (flags & 1) != 0 ? lastDistance : Word() * 50;
             var x = (flags & 2) != 0 ? lastX : Word() * 10;
             var y = (flags & 2) != 0 ? lastY : Word() * 10;
@@ -602,9 +625,19 @@ public sealed class P8SceneFile
                 }
 
                 Require(shapes, point, xBytes + yBytes);
-                var dx = xBytes == 2 ? S16(shapes, point) : xBytes == 1 ? (sbyte)shapes[point] : 0;
+                var dx = xBytes switch
+                {
+                    2 => S16(shapes, point),
+                    1 => (sbyte)shapes[point],
+                    _ => 0
+                };
                 point += xBytes;
-                var dy = yBytes == 2 ? S16(shapes, point) : yBytes == 1 ? (sbyte)shapes[point] : 0;
+                var dy = yBytes switch
+                {
+                    2 => S16(shapes, point),
+                    1 => (sbyte)shapes[point],
+                    _ => 0
+                };
                 endX += dx * 10 * repeat * ((flags & 4) != 0 ? -1 : 1);
                 endY += dy * 10 * repeat;
             }

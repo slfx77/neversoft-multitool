@@ -180,7 +180,12 @@ internal static class MobileAudioFormatSupport
         ReadOnlySpan<int> rates = [44100, 48000, 32000];
         ReadOnlySpan<int> mpeg1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
         ReadOnlySpan<int> mpeg2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
-        var sampleRate = rates[rate] / (version == 3 ? 1 : version == 2 ? 2 : 4);
+        var sampleRate = rates[rate] / version switch
+        {
+            3 => 1,
+            2 => 2,
+            _ => 4
+        };
         return (version == 3 ? 144 * mpeg1[bitrate] : 72 * mpeg2[bitrate]) * 1000 / sampleRate
                + (int)((header >> 9) & 1);
     }
@@ -211,7 +216,12 @@ internal static class MobileAudioFormatSupport
             frames++;
         }
 
-        return frames > 0 ? new Info("AMR", wide ? 16000 : 8000, 1, frames * (wide ? 320L : 160L)) : null;
+        if (frames == 0)
+        {
+            return null;
+        }
+
+        return new Info("AMR", wide ? 16000 : 8000, 1, frames * (wide ? 320L : 160L));
     }
 
     // Complete single logical stream only. The reader checks framing/CRC and

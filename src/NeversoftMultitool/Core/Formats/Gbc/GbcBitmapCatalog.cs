@@ -60,15 +60,29 @@ public sealed class GbcBitmapCatalog
     public GbcThps3BitmapCatalog? Thps3 { get; }
     public GbcThps3HighColorCatalog? Thps3HighColor { get; }
     public IReadOnlyList<Entry> Entries { get; }
-    public string TitleId => Thps1 != null ? "thps-gbc" : Thps2 != null ? "thps2-gbc" : "thps3-gbc";
-    public string TitleLabel => Thps1 != null ? "THPS1" : Thps2 != null ? "THPS2" : "THPS3";
+    public string TitleId => Which("thps-gbc", "thps2-gbc", "thps3-gbc");
+    public string TitleLabel => Which("THPS1", "THPS2", "THPS3");
     public string RomSha256 => Thps1?.RomSha256 ?? Thps2?.RomSha256 ?? Thps3!.RomSha256;
 
-    public string RasterPolicy => Thps1 != null
-        ? GbcThps1ScreenCatalog.RasterPolicy
-        : Thps2 != null
-            ? "Source-owned ordinary CGB map layers plus one high-color title with its ROM scanline palette-half schedule; authored pixels before live fades, sprites or scene overlays"
-            : "Source-owned ordinary CGB bitmaps plus three high-color backgrounds with native scanline palette halves; authored backgrounds before scene overlays, with separate title-prompt source metadata";
+    public string RasterPolicy => Which(
+        GbcThps1ScreenCatalog.RasterPolicy,
+        "Source-owned ordinary CGB map layers plus one high-color title with its ROM scanline palette-half schedule; authored pixels before live fades, sprites or scene overlays",
+        "Source-owned ordinary CGB bitmaps plus three high-color backgrounds with native scanline palette halves; authored backgrounds before scene overlays, with separate title-prompt source metadata");
+
+    /// <summary>
+    ///     Exactly one of the three catalogs is loaded, so every per-title value is
+    ///     selected the same way. Stated once here rather than repeated as a chain
+    ///     of conditionals at each property.
+    /// </summary>
+    private T Which<T>(T thps1, T thps2, T thps3)
+    {
+        if (Thps1 != null)
+        {
+            return thps1;
+        }
+
+        return Thps2 != null ? thps2 : thps3;
+    }
 
     public string FormatLabel => $"{TitleLabel} GBC bitmaps ({Entries.Count} screens)";
 

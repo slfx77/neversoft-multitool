@@ -141,7 +141,14 @@ public sealed class SmafTimeline
                             };
                     }
 
-                    var depth = value == 0 ? 0 : value <= 16 ? 1 : value <= 48 ? 2 : value <= 80 ? 3 : 4;
+                    var depth = value switch
+                    {
+                        0 => 0,
+                        <= 16 => 1,
+                        <= 48 => 2,
+                        <= 80 => 3,
+                        _ => 4
+                    };
                     command = command with { Kind = "modulation", Value = depth };
                     break;
                 case "note":
@@ -151,7 +158,12 @@ public sealed class SmafTimeline
                     }
 
                     var key = ((source.Octave + octave[channel]) * 12 + source.Note) & 255;
-                    key = key < 12 ? 0 : key > 139 ? 127 : key - 12;
+                    key = key switch
+                    {
+                        < 12 => 0,
+                        > 139 => 127,
+                        _ => key - 12
+                    };
                     command = command with
                     {
                         Kind = "note_on", Value = 127, Key = (uint)key,

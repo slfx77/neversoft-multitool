@@ -175,24 +175,50 @@ public class MeshFileEntry : BaseFileEntry
     ///     measured world-scale role and complete active matrix ownership.
     /// </summary>
     internal bool HasSupportedCollisionOverlayCompanion =>
-        CollisionOverlayResolver.HasSupportedCompanion(
-            Source,
-            FileName,
-            HasPlacedPsxCompanion
-                ? ModelSourceKind.Ddm
-                : IsPsx
-                    ? ModelSourceKind.Psx
-                    : IsN64Model
-                        ? ModelSourceKind.N64Model
-                        : IsRwBsp
-                            ? ModelSourceKind.RenderWareBsp
-                            : IsPs2Geom
-                                ? ModelSourceKind.Ps2Geom
-                                : IsXbxScene
-                                    ? ModelSourceKind.XbxScene
-                                    : IsNdsLevel
-                                        ? ModelSourceKind.NdsLevel
-                                        : ModelSourceKind.Generic);
+        CollisionOverlayResolver.HasSupportedCompanion(Source, FileName, OverlaySourceKind);
+
+    /// <summary>
+    ///     The source kind the overlay resolver is asked about. First match wins, so
+    ///     the order here is the precedence: a placed PSX companion is a DDM before
+    ///     the entry's own format is considered.
+    /// </summary>
+    private ModelSourceKind OverlaySourceKind
+    {
+        get
+        {
+            if (HasPlacedPsxCompanion)
+            {
+                return ModelSourceKind.Ddm;
+            }
+
+            if (IsPsx)
+            {
+                return ModelSourceKind.Psx;
+            }
+
+            if (IsN64Model)
+            {
+                return ModelSourceKind.N64Model;
+            }
+
+            if (IsRwBsp)
+            {
+                return ModelSourceKind.RenderWareBsp;
+            }
+
+            if (IsPs2Geom)
+            {
+                return ModelSourceKind.Ps2Geom;
+            }
+
+            if (IsXbxScene)
+            {
+                return ModelSourceKind.XbxScene;
+            }
+
+            return IsNdsLevel ? ModelSourceKind.NdsLevel : ModelSourceKind.Generic;
+        }
+    }
 
     // Skeleton resolution cache for the Animations panel (probed once per entry).
     internal int? SkeletonBoneCount { get; set; }
